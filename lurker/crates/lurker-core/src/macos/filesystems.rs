@@ -1,6 +1,5 @@
 //! Optional filesystems over authenticated native Apple or VeraCrypt storage.
-//! VeraCrypt stays in the login session. Only native ZFS filesystem tools
-//! may request separate administrator authorization.
+//! Formatters and filesystem drivers always run as the login user.
 use super::*;
 use crate::CreateFilesystem;
 use serde::{Deserialize, Serialize};
@@ -11,8 +10,6 @@ use std::os::unix::process::CommandExt;
 use std::thread;
 use std::time::{Duration, Instant};
 mod guardian;
-mod native_format;
-mod native_mount;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 enum Kind {
@@ -204,10 +201,6 @@ fn formatter(kind: Kind) -> AppResult<PathBuf> {
 }
 
 pub(super) fn create_args(c: &CreateCommand, size: u64) -> AppResult<Option<Vec<OsString>>> {
-    if let Some(formatter) = native_format::select(c.volume_type, c.filesystem) {
-        formatter.program()?;
-        return unformatted_veracrypt(c, size);
-    }
     let Some(kind) = requested(c.filesystem)
         .filter(|_| matches!(c.volume_type, VolumeType::Veracrypt | VolumeType::Apple))
     else {
@@ -259,10 +252,6 @@ pub(super) fn create_args(c: &CreateCommand, size: u64) -> AppResult<Option<Vec<
             c.filesystem,
         )?));
     }
-    unformatted_veracrypt(c, size)
-}
-
-fn unformatted_veracrypt(c: &CreateCommand, size: u64) -> AppResult<Option<Vec<OsString>>> {
     let mut arguments =
         crate::workflow::macos_veracrypt_create_args(c.cipher, size, c.keyfile.as_deref(), None)?;
     let filesystem = arguments
@@ -361,16 +350,6 @@ struct OpenImage {
     device: PathBuf,
     apple: bool,
 }
-
-pub(super) fn open_file(
-    source: &Path,
-    pass: &[u8],
-    readonly: bool,
-    keyfile: Option<&Path>,
-) -> AppResult<()> {
-    open_image(source, pass, readonly, keyfile, false).map(|_| ())
-}
-
 fn open_image(
     source: &Path,
     pass: &[u8],
@@ -378,21 +357,6 @@ fn open_image(
     keyfile: Option<&Path>,
     detach_native: bool,
 ) -> AppResult<OpenImage> {
-    authority::require_login()?;
-    if !fs::symlink_metadata(source).is_ok_and(|m| m.is_file()) {
-        return Err(AppError::new("VeraCrypt file access requires a regular file."));
-    }
-    let pinned = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
-        .open(source)
-        .map_err(|e| AppError::io("Pin VeraCrypt file", e))?;
-    let metadata = pinned
-        .metadata()
-        .map_err(|e| AppError::io("Inspect VeraCrypt file", e))?;
-    if !metadata.is_file() {
-        return Err(AppError::new("VeraCrypt file access requires a regular file."));
-    }
     let mut arguments = args(&[
         "-t",
         "--mount",
@@ -408,59 +372,35 @@ fn open_image(
         arguments.push("--mount-options=ro".into());
     }
     arguments.push(source.into());
-    let program = require_veracrypt()?;
-    let unchanged = || fs::symlink_metadata(source).is_ok_and(|m| {
-        m.is_file() && (m.dev(), m.ino(), m.len()) == (metadata.dev(), metadata.ino(), metadata.len())
-    });
-    if !unchanged() {
-        return Err(AppError::new("VeraCrypt file changed before unlock."));
-    }
-    checked(&program, &arguments, Some(pass))?;
-    let image = identified_image(source)?;
-    if !unchanged() {
-        return Err(AppError::new("VeraCrypt file changed during unlock. Preserving the session."));
-    }
-    if detach_native {
-        if let Err(error) = checked(
-            Path::new(HDIUTIL),
-            &["detach".into(), image.device.as_os_str().into()],
-            None,
-        ) {
-            close_identified_crypto(source, &image.path)?;
-            return Err(error);
+    checked(&require_veracrypt()?, &arguments, Some(pass))?;
+    let result = identified_image(source).and_then(|image| {
+        if detach_native {
+            checked(
+                Path::new(HDIUTIL),
+                &["detach".into(), image.device.as_os_str().into()],
+                None,
+            )?;
         }
+        Ok(image)
+    });
+    if result.is_err() {
+        close_crypto(source)?;
     }
-    Ok(image)
+    result
 }
 fn identified_image(source: &Path) -> AppResult<OpenImage> {
-    let mut matches = read_veracrypt_volumes(false)?
+    let volume = read_veracrypt_volumes(false)?
         .into_iter()
-        .filter(|volume| same_path(&volume.source, source));
-    let volume = matches
-        .next()
+        .find(|volume| same_path(&volume.source, source))
         .ok_or_else(|| AppError::new("VeraCrypt did not publish the authenticated volume."))?;
-    if matches.next().is_some()
-        || volume.devices.len() != 1
-        || authority::mode(&volume) != crate::PrivilegeMode::Unprivileged
-    {
-        return Err(AppError::new("Cannot verify one login-user VeraCrypt provider. Preserving the session."));
-    }
     let device = volume
         .devices
         .first()
         .ok_or_else(|| AppError::new("VeraCrypt has no identified auxiliary virtual device."))?;
-    let mut matching_images = images()?
+    let image = images()?
         .into_iter()
-        .filter(|image| image.entities.iter().any(|entity| &entity.device == device));
-    let image = matching_images
-        .next()
+        .find(|image| image.entities.iter().any(|entity| &entity.device == device))
         .ok_or_else(|| AppError::new("Cannot identify VeraCrypt's decrypted image."))?;
-    if matching_images.next().is_some()
-        || image.encrypted
-        || image.owner.is_some_and(|owner| owner != crate::effective_uid())
-    {
-        return Err(AppError::new("VeraCrypt's decrypted device has ambiguous ownership."));
-    }
     let path = existing(&image.path)?;
     let metadata = fs::symlink_metadata(&path)
         .map_err(|e| AppError::io("Cannot inspect decrypted image", e))?;
@@ -741,7 +681,25 @@ pub(super) fn mount_apple_missing(
                 "This foreign Apple filesystem has no qualified native device transport.",
             ))
         }
-        None => try_mount_zfs(&registry, source, mountpoint, &image, readonly),
+        None => {
+            if Path::new("/usr/local/zfs/bin/zdb").exists() {
+                if let Some((device, pool)) = zfs::resolve_device(&image.device, source)? {
+                    return start_native_zfs(
+                        &registry,
+                        source,
+                        mountpoint,
+                        &OpenImage {
+                            path: source.into(),
+                            device,
+                            apple: true,
+                        },
+                        readonly,
+                        pool,
+                    );
+                }
+            }
+            Ok(false)
+        }
     })();
     if !matches!(result, Ok(true))
         && !registry
@@ -761,12 +719,6 @@ pub(super) fn format(
     pass: &[u8],
     keyfile: Option<&Path>,
 ) -> AppResult<()> {
-    if let Some(formatter) = native_format::select(crypto, filesystem) {
-        let opened = open_image(source, pass, false, keyfile, false)?;
-        let result = formatter.initialize(&opened);
-        close_identified_crypto(source, &opened.path)?;
-        return result;
-    }
     let Some(kind) = requested(filesystem) else {
         return Ok(());
     };
@@ -781,8 +733,7 @@ pub(super) fn format(
         return format_ufs2(source, pass, keyfile);
     }
     if kind == Kind::Zfs {
-        let image = open_image(source, pass, false, keyfile, false)?;
-        return format_zfs_image(source, image);
+        return format_zfs(source, pass, keyfile);
     }
     let opened = open_image(source, pass, false, keyfile, kind != Kind::Ntfs)?;
     let image = &opened.path;
@@ -1354,6 +1305,10 @@ fn remember_zfs_mount(path: &Path, session: &mut Session) -> AppResult<()> {
     Ok(())
 }
 
+fn format_zfs(source: &Path, pass: &[u8], keyfile: Option<&Path>) -> AppResult<()> {
+    let image = open_image(source, pass, false, keyfile, false)?;
+    format_zfs_image(source, image)
+}
 fn format_zfs_image(source: &Path, image: OpenImage) -> AppResult<()> {
     let registry = Registry::lock()?;
     let target = source
@@ -1375,7 +1330,6 @@ fn format_zfs_image(source: &Path, image: OpenImage) -> AppResult<()> {
         image.apple,
     )?;
     // Recovery ownership is durable before zpool can change the authenticated device.
-    validate_image(&session)?;
     let (device, identity) = zfs::create(&image.device, &image.path)?;
     session.native_device = Some(device.clone());
     session.zfs_pool = Some(identity.clone());
@@ -1387,21 +1341,15 @@ fn format_zfs_image(source: &Path, image: OpenImage) -> AppResult<()> {
     fs::remove_dir(&target).map_err(|error| AppError::io("Remove ZFS initialization mount", error))
 }
 
-fn try_mount_zfs(
+fn start_native_zfs(
     registry: &Registry,
     source: &Path,
     mountpoint: &Path,
     image: &OpenImage,
     readonly: bool,
+    pool: zfs::PoolIdentity,
 ) -> AppResult<bool> {
-    if !Path::new("/usr/local/zfs/bin/zdb").exists() {
-        return Ok(false);
-    }
-    let Some((device, pool)) = zfs::discover_device(&image.device, &image.path)? else {
-        return Ok(false);
-    };
-    native_mount::prepare_target(mountpoint)?;
-    validate_native_device(&image.path, &device)?;
+    validate_native_device(&image.path, &image.device)?;
     let (path, mut session) = reserve_session(
         registry,
         source,
@@ -1409,13 +1357,12 @@ fn try_mount_zfs(
         &image.path,
         Kind::Zfs,
         readonly,
-        Some(device.clone()),
+        Some(image.device.clone()),
         image.apple,
     )?;
     session.zfs_pool = Some(pool.clone());
     save(&path, &session)?;
-    validate_image(&session)?;
-    let result = zfs::mount(&device, &pool, mountpoint, readonly);
+    let result = zfs::mount(&image.device, &pool, mountpoint, readonly);
     remember_zfs_mount(&path, &mut session)?;
     result?;
     if session.mount_identity.is_none() || mount_is_readonly(mountpoint)? != readonly {
@@ -1842,13 +1789,13 @@ fn start_driver(
     }
 }
 
-pub(super) fn mount_file(
+pub(super) fn mount_missing(
     source: &Path,
     mountpoint: &Path,
     pass: &[u8],
     readonly: bool,
     keyfile: Option<&Path>,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     let registry = Registry::lock()?;
     if registry
         .sessions()?
@@ -1863,19 +1810,23 @@ pub(super) fn mount_file(
     let result = (|| {
         let kind = opened_image_kind(&image);
         if let Some(kind) = kind {
-            if let Some(filesystem) = CreateFilesystem::parse(kind.name()) {
-                filesystem.require_stable("macos")?;
-            }
             require_persistent_driver(kind)?;
         }
         if kind == Some(Kind::Ntfs) {
             start_native_ntfs(&registry, source, mountpoint, &image, readonly)
-        } else if kind.is_none() {
-            if native_mount::mount(&image, mountpoint, readonly)? {
-                return Ok(true);
-            }
-            try_mount_zfs(&registry, source, mountpoint, &image, readonly)
         } else {
+            if kind.is_none() && Path::new("/usr/local/zfs/bin/zdb").exists() {
+                if let Some((device, pool)) = zfs::resolve_device(&image.device, &image.path)? {
+                    let native = OpenImage {
+                        path: image.path.clone(),
+                        device,
+                        apple: false,
+                    };
+                    return start_native_zfs(
+                        &registry, source, mountpoint, &native, readonly, pool,
+                    );
+                }
+            }
             checked(
                 Path::new(HDIUTIL),
                 &["detach".into(), image.device.as_os_str().into()],
@@ -1890,15 +1841,9 @@ pub(super) fn mount_file(
             .iter()
             .any(|(_, session)| same_path(&session.source, source))
     {
-        if mount_identity(mountpoint)?.is_some() {
-            return Err(AppError::new("An unexpected mount remains. Preserving the VeraCrypt session."));
-        }
         close_identified_crypto(source, &image.path)?;
     }
-    if !result? {
-        return Err(AppError::new("No supported filesystem on this VeraCrypt file."));
-    }
-    Ok(())
+    result
 }
 pub(super) fn unmount(target: &Path, kind: VolumeType) -> AppResult<bool> {
     if !registry_path().exists() {
@@ -1960,16 +1905,6 @@ pub(super) fn augment(volumes: &mut [Volume]) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn veracrypt_zfs_requires_a_regular_file_before_formatting() {
-        let fs = Some(CreateFilesystem::Zfs);
-        assert_eq!(requested(fs), Some(Kind::Zfs));
-        let directory = tempfile::tempdir().unwrap();
-        let error = format(directory.path(), VolumeType::Veracrypt, fs, b"", None).unwrap_err();
-        assert!(error.message.contains("regular file"));
-    }
-
     #[test]
     fn apple_foreign_format_requires_one_owned_encrypted_virtual_disk() {
         let source = Path::new("/private/tmp/owned/encrypted.dmg");

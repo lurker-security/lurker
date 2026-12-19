@@ -94,12 +94,12 @@ def native_header_library():
     return path, digest
 
 
-def native_header_profiles(regions, cipher, credential, library, *, library_link=LIBRARY):
+def native_header_profiles(regions, cipher, credential, library):
     path, digest = library
     if set(regions) != {'primary', 'backup'} or any(len(region) != VERACRYPT_HEADER_REGION for region in regions.values()):
         raise ValueError('VeraCrypt header verification requires both original regions')
     decoder = HeaderCipher(path)
     profiles = {name: decoder.profile(region[:HEADER_BYTES], cipher, credential) for name, region in regions.items()}
-    if administrator_file(library_link, digest)[0] != path:
+    if administrator_file(LIBRARY, digest)[0] != path:
         raise ValueError('Native libgcrypt changed during VeraCrypt verification')
     return {'profiles': profiles, 'library_sha256': digest}

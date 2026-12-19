@@ -394,7 +394,7 @@ pub(in crate::bsd) fn reconcile(registry: &Registry, session: &mut Session) -> A
         }
     } else if mapping.removing && session.mounted.is_none() {
         if session.physical.is_some() {
-            super::sync_source(session)?;
+            sync_backing(session)?;
         }
         session.mapped = None;
         session.dragonfly_veracrypt = None;
@@ -430,7 +430,7 @@ pub(in crate::bsd) fn remove(registry: &Registry, session: &mut Session) -> AppR
         COMMAND_TIMEOUT,
     )?;
     if session.physical.is_some() {
-        super::sync_source(session)?;
+        sync_backing(session)?;
     }
     session.dragonfly_veracrypt = None;
     Ok(())
@@ -732,6 +732,10 @@ pub(in crate::bsd) fn verify_access(
             "Missing DragonFly VeraCrypt filesystem record.",
         )),
     }
+}
+
+pub(in crate::bsd) fn sync_backing(session: &Session) -> AppResult<()> {
+    super::sync_source(session)
 }
 
 #[cfg(test)]

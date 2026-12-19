@@ -10,7 +10,6 @@ import zlib
 from lurker_lab.common.formats.arch_metadata import PKG_FIELDS, inspect_metadata, parse_metadata
 from lurker_lab.common.formats.arch_package import ZSTD, archive_inventory
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.common.formats import linux_luks
 from lurker_lab.common.formats.linux_payload import validate_files
 from .desktop_assets import desktop_digests
 from lurker_lab.common.checks.native_probe import native_query
@@ -74,7 +73,6 @@ def _provenance(source, members, manifest):
             'creator-source.json', 'userspace-crypto-source.json', 'licenses/VeraCrypt.txt'} <= vera_files.keys():
         raise ValueError('incomplete Arch VeraCrypt engine or notices')
     allowed = {BACKENDS + name for name in ('cryfs', 'gocryptfs', 'private-libraries.json')}
-    allowed.update(linux_luks.verify_luks(manifest, read))
     allowed.update(PROVENANCE + name for name in ('cryfs.json', 'gocryptfs.json', 'rust-binaries.json',
                                                  'veracrypt-userspace/artifact-manifest.json'))
     allowed.update(LICENSES + name for name in ('LURKER-LICENSE', 'fonts/InterTight-OFL.txt',

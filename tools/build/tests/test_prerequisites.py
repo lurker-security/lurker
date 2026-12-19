@@ -108,29 +108,16 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         self.assertEqual(tools["readelf"], str(llvm))
         self.assertTrue(llvm.samefile(shutil.which("readelf", path=env["PATH"])))
 
-    def test_linux_checks_all_headers_individually(self):
+    def test_linux_checks_all_six_headers_individually(self):
         self.install("pkg-config", 'if [ "$2" = xkbcommon-x11 ]; then echo unavailable >&2; exit 1; fi\necho 1.2')
         rows = self.observe("debian")
-        headers = ["fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig",
-                   "libgcrypt", "libargon2", "json-c", "uuid", "devmapper", "popt", "gpg-error"]
+        headers = ["fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig"]
         self.assertEqual([key for key in rows if key.startswith("headers.")], ["headers." + name for name in headers])
         for library in headers:
             row = rows["headers." + library]
             self.assertEqual(row["observed"]["argv"][1:], ["--modversion", library])
             self.assertEqual(row["status"], "blocked" if library == "xkbcommon-x11" else "ready")
         self.assertEqual(rows["headers.xkbcommon-x11"]["observed"]["version"], "unavailable")
-
-    def test_linux_missing_luks_inputs_do_not_affect_bsd_or_rust_source_checks(self):
-        self.install("pkg-config", 'test "$2" != libargon2')
-        del self.tools["gpgv"]
-        for target in ("debian", "ubuntu", "archlinux", "gentoo", "fedora", "opensuse"):
-            records = self.observe(target)
-            self.assertEqual(records["tool.gpgv"]["status"], "blocked")
-            self.assertEqual(records["headers.libargon2"]["status"], "blocked")
-            self.assertEqual(records["headers.libgcrypt"]["status"], "ready")
-        self.assertNotIn("tool.gpgv", self.observe("freebsd"))
-        rows = prerequisites.check("debian", SimpleNamespace(system="Linux"), self.tools, self.env, source=True)
-        self.assertTrue(all(row["status"] == "ready" for row in rows))
 
     def test_missing_or_stale_tool_never_falls_back_to_another_installation(self):
         self.env["PATH"] = str(self.root)

@@ -48,7 +48,7 @@ def run(output):
             stamp = sha256(data).hexdigest()
             atomic_bytes(traces / (stamp + ".json"), data)
             records[name] = {"name": name, "sha256": stamp}
-        packet = {"format": "coordinator-v3", "check": check, "observations": [records[name] for name in names]}
+        packet = {"format": "coordinator-v2", "check": check, "observations": [records[name] for name in names]}
         result = observation(output, check, traces.name, packet)
         atomic_json(output / "supplemental" / check / "coordinator" / (traces.name + ".json"), packet)
         statuses.add(result["status"])

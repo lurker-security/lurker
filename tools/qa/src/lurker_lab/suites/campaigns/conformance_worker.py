@@ -8,32 +8,18 @@ import shutil
 
 from lurker_lab.common.records import bounded_regular_file, sha256_file
 from lurker_lab.suites.bundles import load_json
-from .campaign_assets import protected_program, script_bytes, stage_scripts
-from lurker_lab.common.recipes.pkg_inputs import administrator_file
+from .campaign_assets import stage_scripts
 from .conformance_campaign import DESCRIPTOR, conformance_recipe, proof_matches
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
-def system_python(host):
-    if host == "openbsd":
-        from lurker_lab.common.openbsd_guard import administrator_python
-    elif host == "netbsd":
-        from lurker_lab.suites.netbsd.netbsd_guard import administrator_python
-    elif host in {"freebsd", "dragonflybsd"}:
-        from lurker_lab.suites.packages.pkg_program import administrator_python
-    else:
-        raise ValueError("No administrator campaign interpreter on this platform")
-    return administrator_python()
-
-
 def campaign_args(case, inputs, identity, cli, env):
-    admin = case.recipe["privilege"] != "login-user"
-    scripts = {}
+    script = stage_scripts(inputs, case.work, "dragonfly-platform", ("test-backends.py",))
     extra = []
     if identity.host_id == "openbsd":
-        scripts.update(script_bytes(inputs, "openbsd-platform", ("test-openbsd-raid1c.py",)))
+        script = stage_scripts(inputs, case.work, "openbsd-platform", ("test-openbsd-raid1c.py",))
         if case.recipe["operation"] == DESCRIPTOR:
             extra.append("--descriptor-recovery")
         else:
@@ -45,20 +31,12 @@ def campaign_args(case, inputs, identity, cli, env):
         browser = shutil.which("firefox", path=env["PATH"]) or shutil.which("firefox-esr", path=env["PATH"])
         if not browser or not Path(browser).is_absolute():
             case.block("setup", {"capability": "firefox-headless", "path": env["PATH"]})
-        if admin:
-            browser, browser_sha = administrator_file(browser)
-        else:
-            browser_sha = sha256_file(Path(browser).resolve(strict=True))
+        browser_sha = sha256_file(Path(browser).resolve(strict=True))
         extra.extend(["--firefox", browser])
-    if admin:
-        scripts.update(script_bytes(inputs, "dragonfly-platform", ("test-backends.py",)))
-        program, control = protected_program(identity.sudo, system_python(identity.host_id), scripts)
-    else:
-        script = stage_scripts(inputs, case.work, "dragonfly-platform", ("test-backends.py",))
-        program, control = [inputs.tools["python"], "-ISB", str(script)], None
-    scratch = "/tmp" if admin else inputs.environment["TMPDIR"]
-    return [*program, "--worker-report", "--binary", cli, "--commit", inputs.product["commit"],
-            "--root", scratch, *extra], browser_sha, control
+    prefix = [] if case.recipe["privilege"] == "login-user" else [identity.sudo, "-n", "--"]
+    scratch = "/tmp" if prefix else inputs.environment["TMPDIR"]
+    return [*prefix, inputs.tools["python"], "-ISB", str(script), "--worker-report", "--binary", cli,
+            "--commit", inputs.product["commit"], "--root", scratch, *extra], browser_sha
 
 
 def check_steps(case, report, detail):
@@ -85,7 +63,7 @@ def run_conformance(case, context):
     if not re.fullmatch("[0-9a-f]{40}", commit or ""):
         case.block("setup", {"capability": "installed-package-revision"})
     env = private_environment(case, inputs)
-    argv, browser_sha, control = campaign_args(case, inputs, identity, cli, env)
+    argv, browser_sha = campaign_args(case, inputs, identity, cli, env)
     _, before = capture_storage(case, inputs, identity, env, "campaign-before")
     if case.retained:
         case.check("storage-inventory-readable", False, failure_reason="timeout")
@@ -95,7 +73,7 @@ def run_conformance(case, context):
     case.cleanup = "unknown"
     report = {}
     try:
-        command = case.operation("campaign", argv, case.work, env, timeout_seconds=5000, control_input=control)
+        command = case.operation("campaign", argv, case.work, env, timeout_seconds=5000)
         detail = dict(argv=argv, exit_value=command["exit"], duration_ms=command["duration_ms"], log=command["published_log"])
         if case.retained or command["status"] == "timeout":
             case.check(case.recipe["parameters"]["steps"][0], False, failure_reason="timeout", **detail)

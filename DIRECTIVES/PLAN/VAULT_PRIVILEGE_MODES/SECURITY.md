@@ -1,6 +1,6 @@
 # Security work for all four vault modes
 
-Status — IN PROGRESS
+Status — TODO
 
 Apply the [authority contract](README.md#acceptance-contract) to the
 [threat assessment](../../../docs/research/vault-privilege-modes.md).

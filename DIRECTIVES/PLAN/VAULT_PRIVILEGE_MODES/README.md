@@ -1,6 +1,6 @@
 # Selectable privilege for LUKS and VeraCrypt file vaults
 
-Status — IN PROGRESS
+Status — TODO
 
 Limit privilege selection to [implemented file vaults](PLATFORMS.md#current-implementations).
 Cover LUKS1, LUKS2 and VeraCrypt on all six Linux distributions, VeraCrypt

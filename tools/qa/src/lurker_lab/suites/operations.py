@@ -350,7 +350,7 @@ def execute_case(case, context):
     if operation == BSD_DESTINATION_REFUSAL:
         return bsd_destination_refusal(case, inputs, identity, state)
     if operation == "linux-cross-mode":
-        return cross_mode(case, inputs, identity, state, context["archive"], context["lock"])
+        return cross_mode(case, inputs, identity, state)
     if operation == "linux-tagged-mount":
         return tagged_mount(case, inputs, identity, state)
     if operation == 'helper-smoke':

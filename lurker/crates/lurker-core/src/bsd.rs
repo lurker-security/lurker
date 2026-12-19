@@ -1008,8 +1008,8 @@ fn remove_initialization_directory(registry: &Registry, session: &mut Session) -
         if owner == 0 {
             return Err(AppError::new("Invalid initialization leaf owner."));
         }
-        let expected =
-            freebsd::guardian::recorded_initialization_target(&session.id, &record.path)?;
+        let expected = Path::new(freebsd::guardian::INITIALIZATION_PARENT)
+            .join(format!("init-{}", session.id));
         crate::trust::trusted_runtime_directory(expected.parent().unwrap())?;
         expected
     } else {
@@ -1592,11 +1592,6 @@ fn unmount_matching(c: UnmountCommand, output: Output, source_only: bool) -> App
             "Ambiguous BSD session target; refusing cleanup.",
         ));
     }
-    if c.assert_file_vault && (session.physical.is_some()
-        || !crate::vault_modes::eligible(std::env::consts::OS, session.backend))
-    {
-        return Err(AppError::new("Mode assertion requires an owned regular-file vault."));
-    }
     if c.volume_type != VolumeType::Auto && c.volume_type != session.backend {
         return Err(AppError::new(
             "Requested backend differs from the recorded BSD session.",
@@ -1815,9 +1810,9 @@ fn close_session_with_flags(registry: &Registry, s: &mut Session, force: bool) -
         if s.physical.is_none() {
             #[cfg(target_os = "dragonfly")]
             {
-                // Both LUKS1 and VeraCrypt write through a vnode. Sync the
-                // verified ciphertext before recording intent to detach.
-                dragonfly::sync_source(s)?;
+                if s.backend == VolumeType::Veracrypt {
+                    dragonfly_vc::sync_backing(s)?;
+                }
                 s.dragonfly_backing_detach_requested = true;
                 registry.save(s)?;
             }
@@ -1832,8 +1827,6 @@ fn close_session_with_flags(registry: &Registry, s: &mut Session, force: bool) -
                 registry.save(s)?;
             }
             native::detach_file(backing)?;
-            #[cfg(target_os = "dragonfly")]
-            dragonfly::sync_source(s)?;
         }
         s.backing = None;
         #[cfg(target_os = "freebsd")]
@@ -1892,13 +1885,6 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
                 .as_ref()
                 .filter(|m| current.iter().any(|now| now == *m));
             Ok(ActiveVolume {
-                backend: Some(match (std::env::consts::OS, s.backend) {
-                    ("dragonfly", VolumeType::Veracrypt) => "lurker-tcplay",
-                    ("dragonfly", VolumeType::Luks1) => "cryptsetup",
-                    ("freebsd", VolumeType::Veracrypt) => "veracrypt-md",
-                    ("openbsd", VolumeType::Veracrypt) => "veracrypt-vnd",
-                    _ => crate::actions::method_name(s.backend),
-                }.into()),
                 privilege_mode: PrivilegeMode::Privileged,
                 source_path: Some(s.source),
                 readonly: s.readonly,
@@ -2567,7 +2553,6 @@ mod tests {
         let (output, messages) = Output::buffered();
         run(
             CommandAction::Unmount(UnmountCommand {
-                assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 target: requested,
@@ -2624,7 +2609,6 @@ mod tests {
         let close = || {
             unmount(
                 UnmountCommand {
-                    assert_file_vault: false,
                     force: false,
                     privilege_mode: PrivilegeMode::Privileged,
                     target: mountpoint.clone(),
@@ -2873,7 +2857,6 @@ mod tests {
             );
             unmount(
                 UnmountCommand {
-                    assert_file_vault: false,
                     force: false,
                     privilege_mode: PrivilegeMode::Privileged,
                     target: mountpoint.clone(),

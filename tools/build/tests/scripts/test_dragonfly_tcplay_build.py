@@ -30,7 +30,6 @@ class PhysicalSourceProvenance(unittest.TestCase):
         (self.native / "wrapper.c").write_text("reviewed physical wrapper fixture\n")
         (self.native / "lurker.patch").write_text("reviewed patch fixture\n")
         self.output = self.root / "output"
-        self.check_io = self.enterContext(patch.object(builder, "check_header_writes"))
 
     def fake_compile(self, arguments, **kwargs):
         if arguments[0] == "/usr/bin/cc":
@@ -42,7 +41,6 @@ class PhysicalSourceProvenance(unittest.TestCase):
              patch.object(builder.subprocess, "check_output",
                           side_effect=["lurker-tcplay 2\n", "lurker-tcplay physical 1\n"]) as query:
             builder.build(self.cache, self.output, True)
-        self.check_io.assert_called_once()
         self.assertEqual([call.args[0][-1] for call in query.call_args_list],
                          ["protocol", "physical-protocol"])
         manifest = json.loads((self.output / "dragonfly-tcplay-source.json").read_text())

@@ -14,7 +14,6 @@
     "direnv",
     "base-devel", "git", "python", "uv", "rustup", "go", "jdk-openjdk",
     "maven", "cmake", "ninja", "boost", "boost-libs", "fuse2", "fuse3", "pcsclite",
-    "libgcrypt", "libgpg-error", "argon2", "device-mapper", "json-c", "popt",
     "cryptsetup", "btrfs-progs", "xfsprogs", "e2fsprogs", "ntfs-3g", "ntfsprogs", "exfatprogs",
     "dosfstools", "zstd", "zlib", "libtirpc", "lzo", "util-linux", "pkgconf", "libxkbcommon", "libxkbcommon-x11", "fontconfig",
     "libx11", "libxcursor", "libxrandr", "libxi", "wayland", "ttf-dejavu", "openssl",

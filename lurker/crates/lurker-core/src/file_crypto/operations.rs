@@ -64,14 +64,14 @@ pub(crate) fn detect(path: &Path) -> AppResult<Option<&'static str>> {
 }
 
 impl Request {
-    fn run_file_request(
+    fn file_request(
         &self,
         backend: FileBackend,
         operation: FileOperation,
         input: PathBuf,
         output: PathBuf,
         secrets: &Secrets,
-    ) -> AppResult<()> {
+    ) -> AppResult<FileRequest> {
         if (self.has("key-file") && !matches!(backend, OpenSsl))
             || (self.has("passphrase-file") && !matches!(backend, GnuPg))
         {
@@ -82,15 +82,19 @@ impl Request {
         let enc = operation == FileOperation::Encrypt;
         let replace = self.action == Action::RecipientSet;
         let read_secret = !replace || !enc;
-        let prompt = (read_secret && self.has("passphrase")).then_some(|| secrets.password(enc));
+        let passphrase = if read_secret && self.has("passphrase") {
+            Some(secrets.password(enc)?)
+        } else {
+            None
+        };
         let path = |name: &str| self.path(name).map(Path::to_owned);
-        let request = FileRequest {
+        Ok(FileRequest {
             backend,
             operation,
             input,
             output,
             force: self.has("force"),
-            passphrase: None,
+            passphrase,
             key_file: if read_secret {
                 path("key-file").or_else(|| path("passphrase-file"))
             } else {
@@ -103,8 +107,7 @@ impl Request {
                 vec![]
             },
             certificate: if !enc { path("certificate") } else { None },
-        };
-        super::run_with_prompt(request, prompt)
+        })
     }
 
     pub fn run_file(&self, backend: FileBackend, secrets: &Secrets) -> AppResult<String> {
@@ -150,20 +153,24 @@ impl Request {
                 } else {
                     FileOperation::Decrypt
                 };
-                self.run_file_request(
+                let req = self.file_request(
                     backend,
                     operation,
                     inputs[0].clone(),
                     output.clone(),
                     secrets,
                 )?;
+                super::run(req, false)?;
                 if self.action == RecipientSet {
-                    self.run_file_request(
-                        backend,
-                        FileOperation::Encrypt,
-                        output,
-                        inputs[1].clone(),
-                        secrets,
+                    super::run(
+                        self.file_request(
+                            backend,
+                            FileOperation::Encrypt,
+                            output,
+                            inputs[1].clone(),
+                            secrets,
+                        )?,
+                        false,
                     )?;
                 }
                 if let Some(dir) = temp {
@@ -642,54 +649,6 @@ fn signature(req: &Request, backend: FileBackend, secrets: &Secrets) -> AppResul
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn file_destination_refusals_precede_secret_collection() {
-        use std::os::unix::fs::symlink;
-        let temp = tempfile::tempdir().unwrap();
-        let source = temp.path().join("source");
-        let occupied = temp.path().join("occupied");
-        let alias = temp.path().join("alias");
-        let link = temp.path().join("link");
-        fs::write(&source, b"original").unwrap();
-        fs::write(&occupied, b"sentinel").unwrap();
-        fs::hard_link(&source, &alias).unwrap();
-        symlink(&source, &link).unwrap();
-        let exists = "Output already exists. --force replaces an existing regular file.";
-        let same = "Input and output refer to the same file.";
-        for (method, backend) in [("age", Age), ("gnupg", GnuPg), ("openssl", OpenSsl)] {
-            for action in ["encrypt", "decrypt"] {
-                for (target, force, message) in [
-                    (&occupied, false, exists),
-                    (&source, true, same),
-                    (&alias, true, same),
-                    (&link, true, same),
-                ] {
-                    let mut args = vec![
-                        action.into(),
-                        "--method".into(),
-                        method.into(),
-                        "--passphrase".into(),
-                    ];
-                    if force {
-                        args.push("--force".into());
-                    }
-                    args.extend([
-                        source.clone().into_os_string(),
-                        target.clone().into_os_string(),
-                    ]);
-                    let req = Request::parse(&args).unwrap();
-                    // No input is available. An eager secret request would
-                    // fail with a password diagnostic before this check.
-                    let error = req.run_file(backend, &Secrets::default()).unwrap_err();
-                    assert_eq!(error.message, message);
-                }
-            }
-        }
-        assert_eq!(fs::read(&source).unwrap(), b"original");
-        assert_eq!(fs::read(&occupied).unwrap(), b"sentinel");
-        assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 4);
-    }
-
     #[test]
     fn hybrid_roundtrip_and_wrong_recipient() {
         let temp = tempfile::tempdir().unwrap();

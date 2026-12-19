@@ -3111,7 +3111,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
- "zeroize",
 ]
 
 [[package]]
@@ -3128,7 +3127,6 @@ dependencies = [
  "slint",
  "slint-build",
  "tempfile",
- "zeroize",
 ]
 
 [[package]]
@@ -3138,7 +3136,6 @@ dependencies = [
  "lurker-core",
  "serde",
  "serde_json",
- "zeroize",
 ]
 
 [[package]]

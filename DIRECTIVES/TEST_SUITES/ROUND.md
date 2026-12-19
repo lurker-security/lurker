@@ -261,25 +261,7 @@ Use `--suite linux-keyslots` on a Linux host for the four smoke cases plus four 
 The two header cases use a private regular file, confirm slot changes and refusals, and authenticate each surviving slot with cryptsetup.
 The two mounted cases use ext4 inside LUKS1 and LUKS2 files. Reopen the same payload with each key before removing the original key. Check that the removed key fails and the remaining key opens the original payload.
 Use `--suite linux-cross-mode` on a Linux host for the four smoke cases plus L02.
-The L02 Btrfs cases cover three ciphers and both credential classes.
-The baseline across the six Linux hosts has 144 same-mode creation cases
-and 72 VeraCrypt interchange cases. A further 12 cases require login-user
-LUKS create, open and mount refusals. Each independently qualified new
-LUKS version adds six same-mode profiles per host plus both directions
-of interchange. With both versions on all hosts, require 216 same-mode
-profiles. The expected matrix is independent of client discovery.
-Count creation, interchange, refusal and race results separately.
-
-The independent `tools/qa/cases/test-linux-luks-sectors.py` control
-compares reads, partial writes and durability against a stock dm-crypt
-mapping before filesystem tests. Use one fresh private scratch directory
-per geometry, cipher and version on an assigned disposable guest. Verify
-the installed provider digest separately. Run the worker as the login
-user. Administrator operations in this comparison are restricted to the
-stock reference. A missing prerequisite or reduced profile earns no
-interoperability credit.
-
-The L02 race uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads after a separate reopen in each mode, and requires one owner when both modes try to open the file together.
+L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads after a separate reopen in each mode, and requires one owner when both modes try to open the file together.
 Provide the installed VeraCrypt tools, `cryptsetup`, `losetup`, writable ext4 support, and the verified Linux filesystem helper.
 The running kernel must support FUSE and dm-crypt. The login user needs access to `/dev/fuse` and passwordless sudo for the native loop inspection and privileged mode.
 Use `--suite linux-force` on a Linux host for the four smoke cases plus the two L03 credential cases. The script creates and replaces a private closed LUKS2 file. It verifies that the old file bytes stay the same and that the new file enters the directory in one rename after the write. It opens the new vault, writes fixed data, and tries the force command while the vault is open. The command must refuse it and preserve the mounted data. The script closes and removes the test fixture.

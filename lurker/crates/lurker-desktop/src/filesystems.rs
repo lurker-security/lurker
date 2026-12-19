@@ -87,10 +87,9 @@ pub fn refresh(window: &MainWindow, force: bool) {
     pending.reasons = logic::strings(pending.choices.iter().map(|_| "Checking…"));
     fields.set_row_data(index, pending);
 
-    let mode = lurker_core::PrivilegeMode::parse(&window.get_requested_mode());
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let results = Fs::vault_choices_for_mode(method, target, mode);
+        let results = Fs::vault_choices(method, target);
         let _ = weak.upgrade_in_event_loop(move |window| {
             // Action, method or destination may have changed during the check.
             if revision != window.get_filesystem_revision() {

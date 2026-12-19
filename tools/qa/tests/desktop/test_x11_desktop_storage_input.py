@@ -23,9 +23,7 @@ class InputOwner:
     def dispatch(self, request):
         self.requests.append(request.copy())
 
-    def checkpoint(self, *, expected_selection=None):
-        if expected_selection is not None and self.requests[-1].get('key') != 'copy':
-            raise DesktopInputUnavailable('selection-not-requested')
+    def checkpoint(self):
         return {'input_count': len(self.requests)}
 
     def children_idle(self):
@@ -95,51 +93,6 @@ class DesktopStorageInputControls(unittest.TestCase):
         self.assertFalse(any(text in json.dumps(flow.phases).encode() for text in texts))
         with self.assertRaises(ValueError):
             flow.create()
-
-    def test_luks_mount_rechecks_shifted_public_fields_before_entering_secret(self):
-        for system in ('Linux', 'DragonFly'):
-            with self.subTest(system=system):
-                self.claim['scope'] = ('installed-storage-fixture' if system == 'Linux'
-                                       else 'installed-dragonfly-storage-fixture')
-                self.owner = InputOwner()
-                with patch('lurker_lab.suites.desktop.x11_desktop_storage_input.DRAGONFLY_FIXTURE_BASE', str(self.base)):
-                    flow = self.flow(system=system)
-                flow.create()
-                flow.open('write')
-                clicks = [(r['x'], r['y']) for r in self.owner.requests if r['action'] == 'click']
-                self.assertEqual(clicks, [
-                    (600, 463), (600, 521), (602, 463), (602, 521), (600, 578), (600, 636), (1004, 780),
-                    (75, 246), (600, 353), (600, 521), (602, 463), (602, 521), (600, 578), (1004, 780),
-                ])
-
-    def test_unverified_layout_stops_before_secret_or_submission(self):
-        for action in ('create', 'open'):
-            with self.subTest(action=action):
-                self.owner = InputOwner()
-                flow = self.flow()
-                if action == 'open':
-                    flow.create()
-                    self.owner.requests.clear()
-                self.executions.clear()
-                checked = []
-
-                def mismatch(*, expected_selection=None):
-                    if expected_selection is not None:
-                        checked.append(expected_selection)
-                        if len(checked) == 2:
-                            raise DesktopInputUnavailable('unverified-public-field')
-
-                self.owner.checkpoint = mismatch
-                with self.assertRaisesRegex(DesktopInputUnavailable, 'unverified-public-field'):
-                    if action == 'create':
-                        flow.create()
-                    else:
-                        flow.open('write')
-                second = b'512MiB' if action == 'create' else self.claim['mountpoint'].encode('ascii')
-                self.assertEqual(checked, [self.claim['image'].encode('ascii'), second])
-                self.assertFalse(any(r.get('text') == self.secret or r.get('y') == 780 for r in self.owner.requests))
-                self.assertEqual(self.executions, [])
-                self.assertTrue(flow.failed)
 
     def test_existing_source_entry_or_changed_leaf_identity_refuses_before_input(self):
         (self.prefix / 'source/original').write_bytes(b'preserve')

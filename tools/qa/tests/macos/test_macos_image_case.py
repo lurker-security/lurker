@@ -8,7 +8,6 @@ import unittest
 from unittest.mock import call, patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.common.source import private_directory
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.macos.macos_directory_storage import MacDirectoryStorage, macos_directory_storage_recipe
@@ -39,48 +38,6 @@ class MacImageCaseControls(unittest.TestCase):
         frozen.update(created=utc_text(utc_now()), deadline=utc_text(utc_now() + timedelta(minutes=1)),
                       plan=[planned], hosts=['macos'])
         return Case(frozen, planned, recipe, '1' * 64, self.root / 'results', self.root / 'work', '2' * 64)
-
-    def test_native_image_uses_one_physical_path_from_create_through_cleanup(self):
-        physical = self.root / 'private'
-        physical.mkdir(mode=0o700)
-        alias = self.root / 'site'
-        alias.symlink_to(physical, target_is_directory=True)
-        self.root = alias
-        case = self.case('apfs')
-        with patch('lurker_lab.suites.macos.macos_image_case.installed_candidate', return_value='/candidate/lurker'):
-            lifecycle = MacImageLifecycle(case, SimpleNamespace(environment={}), {}, 'apfs')
-        payload = physical / 'work' / case.prefix / 'payload'
-        self.assertEqual(lifecycle.source, payload / 'vault.dmg')
-        self.assertEqual(lifecycle.mountpoint, str(payload / 'mount'))
-        self.assertEqual(lifecycle.close_arguments()[-1], str(payload / 'mount'))
-        self.assertTrue((alias / 'work' / case.prefix / 'claim.json').is_file())
-
-    def test_native_image_still_rejects_a_link_instead_of_the_private_work_directory(self):
-        target = self.root / 'target'
-        target.mkdir(mode=0o700)
-        (self.root / 'work').symlink_to(target, target_is_directory=True)
-        with self.assertRaisesRegex(ValueError, 'private directory'):
-            self.case('apfs')
-        self.assertEqual(list(target.iterdir()), [])
-
-    def test_native_image_rejects_a_changed_site_alias_before_claiming_work(self):
-        original, other, alias = (self.root / name for name in ('original', 'other', 'alias'))
-        for parent in original, other:
-            (parent / 'work').mkdir(mode=0o700, parents=True)
-        alias.symlink_to(original, target_is_directory=True)
-        self.root = alias
-
-        def redirect(path):
-            if path == alias / 'work':
-                alias.unlink()
-                alias.symlink_to(other, target_is_directory=True)
-            return private_directory(path)
-
-        with patch('lurker_lab.suites.cases.private_directory', side_effect=redirect), \
-             self.assertRaisesRegex(ValueError, 'changed during admission'):
-            self.case('apfs')
-        for parent in original, other:
-            self.assertEqual(list((parent / 'work').iterdir()), [])
 
     def run_image(self, backend, *, bad_read=False, unavailable_mount=False):
         case = self.case(backend)

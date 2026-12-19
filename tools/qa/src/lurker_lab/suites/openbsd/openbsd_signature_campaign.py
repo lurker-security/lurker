@@ -8,8 +8,7 @@ import shutil
 
 from lurker_lab.common.records import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.common.openbsd_guard import administrator_python
-from lurker_lab.suites.campaigns.campaign_assets import protected_program, script_bytes
+from lurker_lab.suites.campaigns.campaign_assets import stage_scripts
 from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.packages.installed import private_environment
 from lurker_lab.suites.packages.portable import inspect_assignment, verify_file
@@ -67,12 +66,11 @@ def run_signature(case, context):
     available = shutil.disk_usage("/tmp").free
     if available < needed:
         case.block("setup", {"capability": "signature-storage", "path": "/tmp", "required": needed, "available": available})
-    scripts = dict(script_bytes(inputs, "signatures", SCRIPTS))
-    argv, control = protected_program(identity.sudo, administrator_python(), scripts)
-    argv.extend(["--worker", "--disposable", "--sha256", record["sha256"], str(path)])
+    script = stage_scripts(inputs, case.work, "signatures", SCRIPTS)
+    argv = [identity.sudo, "-n", "--", inputs.tools["python"], "-ISB", str(script), "--worker", "--disposable", str(path)]
     env = private_environment(case, inputs)
     case.cleanup = "unknown"
-    result = case.operation("native-signatures", argv, case.work, env, timeout_seconds=2000, control_input=control)
+    result = case.operation("native-signatures", argv, case.work, env, timeout_seconds=2000)
     detail = dict(argv=argv, exit_value=result["exit"], duration_ms=result["duration_ms"], log=result["published_log"])
     if result["status"] == "timeout":
         case.check("native-signature-policy", False, failure_reason="timeout", **detail)

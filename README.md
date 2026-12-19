@@ -321,7 +321,7 @@ lurker mount vault.img vault
 lurker unmount vault
 ```
 
-Lurker chooses the native format for your OS. For VeraCrypt files, specify `--method veracrypt`. For a LUKS or VeraCrypt regular-file vault, choose **Privileged** or **Unprivileged** beside the method, or pass `--mode privileged` or `--mode unprivileged`. Linux LUKS currently requires Privileged. Linux VeraCrypt prefers the login user when available. macOS uses the login session for VeraCrypt files. The supported BSD vault routes require Privileged. See [vault mode selection](docs/usage.md#choosing-a-vault-mode). See the [39 actions](docs/actions.md).
+Lurker chooses the native format for your OS. For VeraCrypt files, specify `--method veracrypt`. Lurker selects the least privilege available and asks for authorization when needed. See the [39 actions](docs/actions.md).
 
 FreeBSD GELI and VeraCrypt XFS/Btrfs containers and guarded data partitions require the separately installed native guardian and an empty, private mountpoint owned by the login user below administrator-controlled ancestors. VeraCrypt partitions also require the current private backend with native device-cache flush support. See [FreeBSD setup](DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md).
 

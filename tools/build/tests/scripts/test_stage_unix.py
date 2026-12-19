@@ -535,50 +535,6 @@ Version needs section '.gnu.version_r' contains 2 entries:
         with self.assertRaisesRegex(ValueError, "pinned private static"):
             stager.verify_linux_static_wx(self.root, manifest, source)
 
-    def test_luks_provider_binds_native_inputs_and_rejects_host_libcryptsetup(self):
-        native = mock.Mock()
-        key = SCRIPT.parents[1] / "backends/cryptsetup-release.gpg"
-        native.read.side_effect = lambda name: (key.read_bytes() if name == "tools/build/backends/" + key.name
-                                                else Path(name).name.encode())
-        def sha(name):
-            return hashlib.sha256(name.encode()).hexdigest()
-        (self.root / "lurker-luks").write_bytes(b"lurker-luks")
-        (self.root / "lurker-luks").chmod(0o755)
-        (self.root / "licenses/cryptsetup").mkdir(parents=True)
-        for name in stager.LUKS_NOTICES:
-            (self.root / name).write_text(name)
-        constants = {"OPTIONS": ["--disable-keyring"], "CFLAGS": ["-fPIE"], "LDFLAGS": ["-pie"],
-                     "PUBLIC_KEY_HASH": stager.digest(key),
-                     "PATCH_HASH": sha("cryptsetup.patch"), "LIBRARIES": ["libargon2"]}
-        native.constant.side_effect = lambda _, key: constants[key]
-        data = stager.LUKS_PIN | {"binary_sha256": sha("lurker-luks"),
-            "configure": constants["OPTIONS"], "cflags": constants["CFLAGS"], "ldflags": constants["LDFLAGS"],
-            "compiler": "cc", "dependencies": {"libargon2": "1"},
-            "inputs": {name: sha(name) for name in ("main.c", "storage.c", "storage.h")},
-            "patch_sha256": sha("cryptsetup.patch")}
-        provenance = self.root / "luks-source.json"
-        info = {"needed": ["libgcrypt.so.20", "libjson-c.so.5", "libargon2.so.1", "libfuse3.so.4", "libgcc_s.so.1"],
-                "search": [], "interpreters": ["/lib64/ld-linux-x86-64.so.2"]}
-        data["needed"] = sorted(info["needed"])
-        with mock.patch.dict(stager.LUKS_NOTICES, {name: sha(name) for name in stager.LUKS_NOTICES}), \
-                mock.patch.object(stager, "elf_info", return_value=info), \
-                mock.patch.object(stager.shutil, "which", return_value="/trusted/readelf"):
-            for field in ("version", "signer_fingerprint", "inputs", "binary_sha256", "patch_sha256", "protocol",
-                          "configure", "cflags", "ldflags", "signature_sha256", "signing_key_sha256", "dependencies", "target"):
-                provenance.write_text(json.dumps(data | {field: "wrong"}))
-                with self.subTest(field=field), self.assertRaisesRegex(ValueError, "provenance"):
-                    stager.verify_linux_luks(self.root, native)
-            provenance.write_text(json.dumps(data))
-            stager.verify_linux_luks(self.root, native)
-            info["needed"].append("libcryptsetup.so.12")
-            data["needed"] = sorted(info["needed"])
-            provenance.write_text(json.dumps(data))
-            with self.assertRaisesRegex(ValueError, "loader"):
-                stager.verify_linux_luks(self.root, native)
-            (self.root / "licenses/cryptsetup/COPYING").write_text("wrong")
-            with self.assertRaisesRegex(ValueError, "checksum"):
-                stager.verify_linux_luks(self.root, native)
-
     def _linux_closure(self):
         (self.root / "lib").mkdir()
         (self.root / "licenses").mkdir()
@@ -888,31 +844,6 @@ Version needs section '.gnu.version_r' contains 2 entries:
             with self.assertRaisesRegex(ValueError, "notice inventory differs"):
                 stager.stage(args)
             self.assertFalse(args.output.exists())
-
-    def test_luks1_stages_the_shared_provider_and_protocol_without_private_libraries(self):
-        args, source = self._stage_fixture()
-        provider = self.root / "luks-input"
-        (provider / "licenses/cryptsetup").mkdir(parents=True)
-        for name in ("lurker-luks", "luks-source.json", *stager.LUKS_NOTICES):
-            (provider / name).write_text(name)
-        args.select = ["luks1"]
-        args.backend = ["luks-userspace=" + str(provider)]
-        with (mock.patch.object(stager, "Source", return_value=source),
-              mock.patch.object(stager.platform, "system", return_value="Linux"),
-              mock.patch.object(stager.shutil, "which", return_value="/trusted/tool"),
-              mock.patch.object(stager, "validate_backend", return_value=provider),
-              mock.patch.object(stager, "audit_dependencies", return_value=[])):
-            self.assertEqual(0, stager.stage(args))
-        data = args.output / "share/lurker"
-        manifest = json.loads((data / "manifest.json").read_text())
-        self.assertEqual(["luks-userspace"], manifest["bundled_artifacts"])
-        self.assertEqual(5, manifest["userspace_filesystem"]["protocol"])
-        self.assertIn("fusermount3", manifest["host_tools"])
-        self.assertEqual("luks-source.json", (data / "provenance/luks-userspace.json").read_text())
-        self.assertEqual("licenses/cryptsetup/AUTHORS", (data / "licenses/luks-userspace/cryptsetup/AUTHORS").read_text())
-        private = args.output / "libexec/lurker/backends"
-        self.assertEqual(["lurker-luks"], [item.name for item in private.iterdir()])
-        self.assertEqual(0o755, stat.S_IMODE((private / "lurker-luks").stat().st_mode))
 
     def test_creator_only_staging_keeps_private_libraries_and_provenance(self):
         args, source = self._stage_fixture()

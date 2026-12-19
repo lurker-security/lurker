@@ -82,7 +82,7 @@ def cli_size(gib):
 
 
 def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=None, create_profile=None,
-                        open_backend=None, replace_existing=False, login_user=False):
+                        open_backend=None, replace_existing=False):
     profile=default_storage_profile(host);storage_paths(image,mountpoint)
     if (not isinstance(binary,str) or not binary.startswith('/') or binary.startswith('//')
             or str(PurePosixPath(binary))!=binary or '..' in PurePosixPath(binary).parts
@@ -94,10 +94,6 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
     }.get(host, ())
     if filesystem is not None and filesystem not in filesystems:
         raise ValueError("unknown installed storage filesystem")
-    if type(login_user) is not bool or (login_user and not (
-            host in LINUX and action == 'create' and isinstance(create_profile, dict)
-            and create_profile.get('backend') == 'veracrypt')):
-        raise ValueError('The login-user metadata control requires Linux VeraCrypt creation')
     if type(replace_existing) is not bool:
         raise ValueError('invalid existing-file replacement setting')
     if replace_existing:
@@ -108,10 +104,7 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
         if (host not in LINUX or (action != 'open-write' and not (action.startswith('open-') and open_backend == 'veracrypt')) or open_backend not in ('luks1', 'veracrypt')
                 or filesystem is not None or create_profile is not None):
             raise ValueError('explicit encrypted open requires an assigned Linux file mount')
-        # This observer requires the kernel loop and TCRYPT prompt, even
-        # when an installed login-user provider would win default selection.
-        mode = ['--mode', 'privileged'] if open_backend == 'veracrypt' else []
-        return [binary, 'mount', *mode, *method_options(open_backend), image, mountpoint]
+        return [binary, 'mount', *method_options(open_backend), image, mountpoint]
     if create_profile is not None:
         if host == 'dragonflybsd' and action == 'create' and filesystem is None:
             backend, cipher = linux_create_cipher(create_profile)
@@ -127,8 +120,7 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
         else:
             backend, cipher = linux_explicit_create_profile(create_profile, filesystem)
         options = ['--filesystem', filesystem] if filesystem is not None else []
-        mode = ['--mode', 'unprivileged' if login_user else 'privileged'] if backend == 'veracrypt' else []
-        return [binary, 'create', *mode, *method_options(backend), '--cipher', cipher, *options, image, cli_size(profile['size_gb'])]
+        return [binary, 'create', *method_options(backend), '--cipher', cipher, *options, image, cli_size(profile['size_gb'])]
     if action=='create':
         options = [*method_options(profile["backend"]), "--filesystem", filesystem] if filesystem is not None else []
         size = netbsd_cgd_hammer2_size()['size_gb'] if host == 'netbsd' and filesystem == 'hammer2' else profile['size_gb']

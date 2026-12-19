@@ -13,7 +13,8 @@ from lurker_lab.common.commands import BUILD_ENVIRONMENT, utc_now, utc_text
 from lurker_lab.suites.schema import digest, integer, sequence, text, timestamp
 from .terminal_worker import WITHHELD_LOG, output_options, redact
 from .terminal_credentials import TERMINAL_INPUT_ERROR, encode_terminal_credentials
-from lurker_lab.suites.storage.storage_prompts import storage_prompt_command, storage_prompt_sequence, validate_linux_prompt_context
+from lurker_lab.suites.storage.storage_commands import storage_cli_command
+from lurker_lab.suites.storage.storage_prompts import storage_prompt_sequence, validate_linux_prompt_context
 from lurker_lab.suites.storage.tcrypt_header import TCRYPT_CIPHERS, expected_tcrypt_header
 from lurker_lab.suites.storage.veracrypt_device_confirmation import verify_veracrypt_quick_format_loop
 
@@ -56,7 +57,12 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         expected=storage_prompt_sequence(storage_context)
         if (not withhold_output or prompts!=expected or len(set(credentials))!=1 or len(credentials[0])>64
                 or ('lease_tools' in storage_context and argv[0]!='/usr/lib/lurker/bin/lurker')
-                or argv!=storage_prompt_command(storage_context, argv[0])):
+                or argv!=storage_cli_command(storage_context['host'],argv[0],storage_context['action'],
+                                            storage_context['image'],storage_context['mountpoint'],
+                                            filesystem=storage_context.get("filesystem"),
+                                            create_profile=storage_context.get('create_profile'),
+                                            open_backend=storage_context.get('open_backend'),
+                                            replace_existing='replace_source' in storage_context)):
             raise ValueError('Linux storage terminal requires its exact frozen command, private output and prompt sequence')
         encoded_context=json_bytes(storage_context)
         if any(form in encoded_context for secret in credentials for form in
@@ -116,10 +122,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         valid = type(result.get('generated_passphrase_valid')) is bool
     if output_profile == 'tcrypt-header' and valid:
         header = result.get('tcrypt_header')
-        compact = result.get('tcrypt_compact_cipher')
-        valid = ('tcrypt_compact_cipher' in result and compact in (None, *TCRYPT_CIPHERS)
-                 and (compact is None or header is None))
-        valid = valid and 'tcrypt_header' in result and (header is None or (
+        valid = 'tcrypt_header' in result and (header is None or (
             isinstance(header, dict) and header.get('cipher') in TCRYPT_CIPHERS
             and json_bytes(header) == json_bytes(expected_tcrypt_header(header['cipher']))
         ))
@@ -141,7 +144,6 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
             result.setdefault('generated_passphrase_valid', False)
         if output_profile == 'tcrypt-header':
             result.setdefault('tcrypt_header', None)
-            result.setdefault('tcrypt_compact_cipher', None)
     if not result["retained"]:
         try:
             process.wait(timeout=max(0, observation_deadline - time.monotonic()))

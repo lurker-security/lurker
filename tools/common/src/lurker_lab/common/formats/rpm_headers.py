@@ -19,11 +19,9 @@ HEADER_QUERY += '[' + '\\t'.join('%{' + tag + ':json}' for tag in FILE_TAGS) + '
 REQUIRES_QUERY = '[%{REQUIRENAME:json}\\t%{REQUIREVERSION:json}\\t%{REQUIREFLAGS:json}\\n]'
 COMMON = {'cryptsetup', 'util-linux', 'fuse', 'fuse3', 'fontconfig', 'sudo'}
 DEPENDENCIES = {
-    'fedora': COMMON | {'libargon2', 'device-mapper-libs', 'libgcrypt', 'json-c', 'libuuid',
-                        'btrfs-progs', 'fuse-libs', 'fuse3-libs', 'libgcc', 'libgomp', 'libstdc++', 'dejavu-sans-fonts',
+    'fedora': COMMON | {'btrfs-progs', 'fuse-libs', 'fuse3-libs', 'libgcc', 'libgomp', 'libstdc++', 'dejavu-sans-fonts',
                         'libX11', 'libX11-xcb', 'libXcursor', 'libXi', 'libxcb', 'libxkbcommon', 'libxkbcommon-x11', 'libwayland-client'},
-    'opensuse-leap': COMMON | {'libargon2-1', 'libdevmapper1_03', 'libgcrypt20', 'libjson-c5', 'libuuid1',
-                        'btrfsprogs', 'libfuse2', 'libgcc_s1', 'libgomp1', 'libstdc++6', 'dejavu-fonts', 'libX11-6',
+    'opensuse-leap': COMMON | {'btrfsprogs', 'libfuse2', 'libgcc_s1', 'libgomp1', 'libstdc++6', 'dejavu-fonts', 'libX11-6',
                               'libX11-xcb1', 'libXcursor1', 'libXi6', 'libxcb1', 'libxkbcommon0', 'libxkbcommon-x11-0', 'libwayland-client0', 'libfuse3-3'},
 }
 RPMLIB = {'rpmlib(CompressedFileNames)': '3.0.4-1', 'rpmlib(FileDigests)': '4.6.0-1',

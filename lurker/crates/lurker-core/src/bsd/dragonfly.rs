@@ -80,7 +80,7 @@ fn open_source(session: &Session, writable: bool) -> AppResult<File> {
     Ok(file)
 }
 
-pub(super) fn sync_source(session: &Session) -> AppResult<()> {
+fn sync_source(session: &Session) -> AppResult<()> {
     open_source(session, false)?.sync_all()
         .map_err(|e| AppError::io("Sync DragonFly ciphertext", e))
 }
@@ -273,9 +273,6 @@ pub(super) fn reconcile_backing_detach(
         && session.identity.matches(&session.source)
         && backing_inactive(backing)?
     {
-        // A successful detach may have been followed by a failed final sync.
-        // Recheck the same inode and barrier before forgetting the journal.
-        sync_source(session)?;
         session.backing = None;
         registry.save(session)?;
     }
@@ -634,43 +631,6 @@ fn mapping_sectors(mapped: &str, backing: &str) -> AppResult<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn ciphertext_sync_refuses_a_replaced_file_in_both_backends() {
-        let dir = tempfile::tempdir().unwrap();
-        let source = dir.path().join("image");
-        File::create(&source).unwrap().set_len(4096).unwrap();
-        let identity = Identity::read(&source).unwrap();
-        let mut session = Session {
-            version: 1,
-            id: crate::bsd::unique_id(),
-            backend: crate::VolumeType::Luks1,
-            source: source.clone(),
-            create_target: None,
-            peer_sources: Vec::new(),
-            identity,
-            physical: None,
-            backing: None,
-            dragonfly_backing_reservation: None,
-            dragonfly_backing_detach_requested: false,
-            dragonfly_layer: None,
-            dragonfly_veracrypt: None,
-            mapped: None,
-            mounted: None,
-            intended_mountpoint: None,
-            initialization_directory: None,
-            readonly: false,
-        };
-        for backend in [crate::VolumeType::Luks1, crate::VolumeType::Veracrypt] {
-            session.backend = backend;
-            sync_source(&session).unwrap();
-            let original = dir.path().join("original");
-            std::fs::rename(&source, &original).unwrap();
-            File::create(&source).unwrap().set_len(4096).unwrap();
-            assert!(sync_source(&session).is_err());
-            std::fs::rename(&original, &source).unwrap();
-        }
-    }
 
     #[test]
     fn cleanup_rejects_devices_outside_owned_namespaces() {

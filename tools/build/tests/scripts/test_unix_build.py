@@ -64,19 +64,6 @@ class UnixBuild(unittest.TestCase):
         self.assertIn("build-cryptomator", stages)
         self.assertTrue(any(value.startswith("veracrypt-userspace=") for value in stages["package"]))
 
-    def test_linux_luks_build_is_shared_and_never_selected_for_dragonfly(self):
-        for selection in ({"luks1"}, {"luks"}, {"luks", "luks1"}):
-            plan = self.recipe("Linux", selection)
-            self.assertEqual(1, sum(name == "build-luks-userspace" for name, _ in plan))
-            command = dict(plan)["build-luks-userspace"]
-            provider = Path(command[command.index("--output") + 1])
-            self.assertEqual(provider.name, "lurker-luks")
-            self.assertIn("luks-userspace=" + str(provider.parent), dict(plan)["package"])
-        self.assertNotIn("build-luks-userspace", dict(self.recipe("DragonFly", {"luks1"})))
-        self.assertNotIn("build-luks-userspace", dict(self.recipe("Linux", {"veracrypt"})))
-        with self.assertRaisesRegex(ValueError, "native OS"):
-            builder.supplied_artifacts(["luks-userspace=" + str(self.root)], {"luks1"}, "DragonFly", self.module)
-
     def test_bsd_uses_native_engine_without_linux_builds(self):
         stages = dict(self.recipe("FreeBSD", {"veracrypt", "gocryptfs", "geli", "pefs"}))
         self.assertIn("build-veracrypt-bsd", stages)
@@ -227,22 +214,6 @@ class UnixBuild(unittest.TestCase):
         result = builder.execute([("compile", [sys.executable, "-c", "import time;time.sleep(60)"])], work, 0.05, "a" * 40)
         self.assertEqual("timeout", result["stages"][0]["status"])
         self.assertEqual(124, result["stages"][0]["exit_code"])
-
-    def test_permission_error_requires_both_reaped_leader_and_absent_group(self):
-        for result, probe in [(None, None), (0, None), (0, PermissionError()), (0, ProcessLookupError())]:
-            child = mock.Mock(pid=987654321, returncode=None)
-            child.poll.return_value = result
-            with (mock.patch.object(builder.os, "killpg", side_effect=[None, PermissionError(), probe]) as kill,
-                  mock.patch.object(builder.time, "sleep")):
-                if isinstance(probe, ProcessLookupError):
-                    builder.stop_child(child)
-                else:
-                    with self.assertRaises(PermissionError):
-                        builder.stop_child(child)
-            calls = [mock.call(child.pid, builder.signal.SIGTERM), mock.call(child.pid, builder.signal.SIGKILL)]
-            if result is not None:
-                calls.append(mock.call(child.pid, 0))
-            self.assertEqual(kill.call_args_list, calls)
 
     def test_interrupt_terminates_owned_child_and_records_cancelled(self):
         work = self.root / "interrupted"

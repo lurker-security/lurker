@@ -50,23 +50,8 @@ pub fn list_gnupg_keys() -> AppResult<Vec<String>> {
     gpg::list_keys()
 }
 
-pub fn run(request: FileRequest, ask_passphrase: bool) -> AppResult<()> {
-    let encrypt = request.operation == FileOperation::Encrypt;
-    let prompt = ask_passphrase.then_some(|| {
-        let passphrase = prompt_passphrase("Passphrase: ")?;
-        if encrypt && passphrase != prompt_passphrase("Confirm passphrase: ")? {
-            return Err(AppError::new("Passphrases do not match."));
-        }
-        Ok(passphrase)
-    });
-    run_with_prompt(request, prompt)
-}
-
-fn run_with_prompt(
-    mut request: FileRequest,
-    prompt: Option<impl FnOnce() -> AppResult<String>>,
-) -> AppResult<()> {
-    validate_credentials(&request, prompt.is_some() || request.passphrase.is_some())?;
+pub fn run(mut request: FileRequest, ask_passphrase: bool) -> AppResult<()> {
+    validate_credentials(&request, ask_passphrase || request.passphrase.is_some())?;
     let input_metadata = fs::metadata(&request.input)
         .map_err(|error| AppError::io("Cannot inspect input file", error))?;
     if !input_metadata.is_file() {
@@ -90,11 +75,17 @@ fn run_with_prompt(
     let output = output_parent.join(output_name);
     validate_destination(&output, &input_metadata, request.force)?;
 
-    if let Some(read) = prompt {
+    if ask_passphrase {
         if request.passphrase.is_some() {
             return Err(AppError::new("Specify the passphrase only once."));
         }
-        request.passphrase = Some(read()?);
+        let passphrase = prompt_passphrase("Passphrase: ")?;
+        if request.operation == FileOperation::Encrypt
+            && passphrase != prompt_passphrase("Confirm passphrase: ")?
+        {
+            return Err(AppError::new("Passphrases do not match."));
+        }
+        request.passphrase = Some(passphrase);
     }
     if request
         .passphrase

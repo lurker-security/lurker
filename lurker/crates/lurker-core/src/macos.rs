@@ -14,10 +14,8 @@ use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output as ProcessOutput, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
-use zeroize::Zeroizing;
 
 mod apfs;
-mod authority;
 mod filesystems;
 pub(crate) use filesystems::missing_prerequisite;
 mod veracrypt_device;
@@ -107,9 +105,7 @@ fn veracrypt() -> Option<PathBuf> {
     let current = std::env::current_exe().ok()?;
     private_veracrypt_candidates(&current)
         .into_iter()
-        .find(|path| {
-            executable(path) && fs::metadata(path).is_ok_and(|meta| meta.mode() & 0o6000 == 0)
-        })
+        .find(|path| executable(path))
 }
 
 fn private_veracrypt_candidates(current: &Path) -> Vec<PathBuf> {
@@ -212,24 +208,20 @@ fn require_no_tag(tag: Option<&str>) -> AppResult<()> {
     }
 }
 
-fn secret(supplied: Option<&str>, create: bool) -> AppResult<Zeroizing<Vec<u8>>> {
+fn secret(supplied: Option<&str>, create: bool) -> AppResult<Vec<u8>> {
     let pass = if let Some(pass) = supplied {
-        Zeroizing::new(pass.to_string())
+        pass.to_string()
     } else {
         if !std::io::stdin().is_terminal() {
             return Err(AppError::new(
                 "Passphrase entry requires a terminal or the desktop app.",
             ));
         }
-        let pass = Zeroizing::new(
-            crate::credentials::prompt_passphrase("Passphrase: ")
-                .map_err(|e| AppError::io("Failed to read passphrase", e))?,
-        );
+        let pass = crate::credentials::prompt_passphrase("Passphrase: ")
+            .map_err(|e| AppError::io("Failed to read passphrase", e))?;
         if create {
-            let confirm = Zeroizing::new(
-                crate::credentials::prompt_passphrase("Confirm passphrase: ")
-                    .map_err(|e| AppError::io("Failed to read confirmation", e))?,
-            );
+            let confirm = crate::credentials::prompt_passphrase("Confirm passphrase: ")
+                .map_err(|e| AppError::io("Failed to read confirmation", e))?;
             if pass != confirm {
                 return Err(AppError::new("Passphrase confirmation does not match."));
             }
@@ -241,11 +233,7 @@ fn secret(supplied: Option<&str>, create: bool) -> AppResult<Zeroizing<Vec<u8>>>
             "Passphrase must be non-empty and contain no NUL or newline characters.",
         ));
     }
-    // Reserve the protocol delimiter now. Extending a full secret buffer
-    // could leave its previous allocation uncleared.
-    let mut input = Zeroizing::new(Vec::with_capacity(pass.len() + 1));
-    input.extend_from_slice(pass.as_bytes());
-    Ok(input)
+    Ok(pass.into_bytes())
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -434,12 +422,7 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     Ok(volumes()?
         .into_iter()
         .map(|v| ActiveVolume {
-            backend: match v.kind {
-                VolumeType::Veracrypt => Some("veracrypt-macfuse".into()),
-                VolumeType::Apple => Some("hdiutil".into()),
-                _ => None,
-            },
-            privilege_mode: authority::mode(&v),
+            privilege_mode: crate::PrivilegeMode::Privileged,
             mapper_name: v
                 .source
                 .file_name()
@@ -505,9 +488,6 @@ fn plain_image_info(bytes: &[u8]) -> AppResult<Option<bool>> {
 
 pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
     match &command {
-        CommandAction::Unmount(c) if c.privilege_mode == crate::PrivilegeMode::Unprivileged => {
-            return unmount(c.clone(), output);
-        }
         CommandAction::Create(c) if c.volume_type == VolumeType::Apfs => {
             return apfs::create(c.clone(), output);
         }
@@ -583,7 +563,7 @@ fn assert_target(path: &Path, force: bool) -> AppResult<()> {
     }
 }
 
-fn create(mut c: CreateCommand, output: Output) -> AppResult<()> {
+fn create(c: CreateCommand, output: Output) -> AppResult<()> {
     require_type(c.volume_type)?;
     if c.volume_type == VolumeType::Auto {
         return Err(AppError::new(
@@ -593,12 +573,8 @@ fn create(mut c: CreateCommand, output: Output) -> AppResult<()> {
     if c.source_kind == SourceKind::Block && c.volume_type == VolumeType::Veracrypt {
         return veracrypt_device::create(c, output);
     }
-    let supplied = Zeroizing::new(c.passphrase.take());
     if c.source_kind != SourceKind::File {
         return Err(AppError::new("macOS create supports file containers only."));
-    }
-    if c.volume_type == VolumeType::Veracrypt {
-        authority::require_login()?;
     }
     if c.volume_type == VolumeType::Apple && c.cipher != CreateCipher::Aes {
         return Err(AppError::new(
@@ -655,11 +631,10 @@ fn create(mut c: CreateCommand, output: Output) -> AppResult<()> {
         "container.hc"
     });
     let mut pass = if c.keyfile.is_some() {
-        Zeroizing::new(Vec::new())
+        Vec::new()
     } else {
-        secret(supplied.as_deref(), true)?
+        secret(c.passphrase.as_deref(), true)?
     };
-    drop(supplied);
     output.msg2(&format!("Creating {} container", c.volume_type));
     let program = if c.volume_type == VolumeType::Apple {
         pass.push(0);
@@ -776,20 +751,13 @@ fn same_path(left: &Path, right: &Path) -> bool {
         == fs::canonicalize(right).unwrap_or_else(|_| right.into())
 }
 
-fn mount(mut c: MountCommand, output: Output) -> AppResult<()> {
-    let supplied = Zeroizing::new(c.passphrase.take());
+fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     require_type(c.volume_type)?;
     require_no_tag(c.tag.as_deref())?;
     let source = existing(&c.source)?;
     let device = if source.is_file() {
-        if c.volume_type == VolumeType::Veracrypt {
-            authority::require_login()?;
-        }
         None
     } else {
-        if c.privilege_mode == crate::PrivilegeMode::Unprivileged {
-            return Err(AppError::new("Unprivileged mode requires a regular file."));
-        }
         if !matches!(c.volume_type, VolumeType::Auto | VolumeType::Veracrypt) {
             return Err(AppError::new(
                 "This macOS backend requires a file container.",
@@ -856,28 +824,10 @@ fn mount(mut c: MountCommand, output: Output) -> AppResult<()> {
         ));
     }
     let mut pass = if c.keyfile.is_some() {
-        Zeroizing::new(Vec::new())
+        Vec::new()
     } else {
-        secret(supplied.as_deref(), false)?
+        secret(c.passphrase.as_deref(), false)?
     };
-    drop(supplied);
-    if kind == VolumeType::Veracrypt && device.is_none() {
-        pass.push(b'\n');
-        if c.open_only {
-            filesystems::open_file(&source, &pass, c.readonly, c.keyfile.as_deref())?;
-            output.success(&format!("Unlocked {}", source.display()));
-        } else {
-            filesystems::mount_file(
-                &source,
-                &mountpoint,
-                &pass,
-                c.readonly,
-                c.keyfile.as_deref(),
-            )?;
-            output.msg2(&format!("Mounted {} at {}", source.display(), mountpoint.display()));
-        }
-        return Ok(());
-    }
     let (program, mut arguments) = if kind == VolumeType::Apple {
         pass.push(0);
         // Honor stored ownership instead of Darwin's removable-volume
@@ -911,7 +861,14 @@ fn mount(mut c: MountCommand, output: Output) -> AppResult<()> {
         if c.readonly {
             a.push("--mount-options=ro".into());
         }
-        (device_program.ok_or_else(|| AppError::new("Missing device backend."))?, a)
+        (
+            if let Some(program) = device_program {
+                program
+            } else {
+                require_veracrypt()?
+            },
+            a,
+        )
     };
     arguments.push(source.as_os_str().into());
     if kind == VolumeType::Veracrypt {
@@ -930,6 +887,25 @@ fn mount(mut c: MountCommand, output: Output) -> AppResult<()> {
         return Ok(());
     }
     if let Err(error) = checked(&program, &arguments, Some(&pass)) {
+        if kind == VolumeType::Veracrypt
+            && device.is_none()
+            && (error.message.contains("no mountable file systems")
+                || error.message.contains("Unable to invoke task"))
+            && filesystems::mount_missing(
+                &source,
+                &mountpoint,
+                &pass,
+                c.readonly,
+                c.keyfile.as_deref(),
+            )?
+        {
+            output.msg2(&format!(
+                "Mounted {} at {}",
+                source.display(),
+                mountpoint.display()
+            ));
+            return Ok(());
+        }
         if kind == VolumeType::Apple
             && error.message.contains("no mountable file systems")
             && filesystems::mount_apple_missing(&source, &mountpoint, &pass, c.readonly)?
@@ -1006,36 +982,15 @@ fn unmount(c: UnmountCommand, output: Output) -> AppResult<()> {
     require_type(c.volume_type)?;
     require_no_tag(c.tag.as_deref())?;
     let target = existing(&c.target)?;
+    if filesystems::unmount(&target, c.volume_type)? {
+        output.msg2(&format!("Unmounted {}", target.display()));
+        return Ok(());
+    }
     let matches_target = |v: &Volume| {
         same_path(&v.source, &target)
             || v.mountpoint.as_ref().is_some_and(|p| same_path(p, &target))
             || v.devices.iter().any(|p| same_path(p, &target))
     };
-    if c.privilege_mode == crate::PrivilegeMode::Unprivileged {
-        authority::require_login()?;
-        // Resolve even a virtual-device target to the exact file before any
-        // teardown. An external filesystem lease must be drained first.
-        let mut matches = vera_volumes()?.into_iter().filter(matches_target);
-        let volume = matches
-            .next()
-            .filter(|v| {
-                matches!(c.volume_type, VolumeType::Auto | VolumeType::Veracrypt)
-                    && matches.next().is_none()
-                    && authority::mode(v) == crate::PrivilegeMode::Unprivileged
-            })
-            .ok_or_else(|| {
-                AppError::new("Target must identify a verified login-user VeraCrypt file session.")
-            })?;
-        if !filesystems::unmount(&volume.source, VolumeType::Veracrypt)? {
-            detach_with_flags(&volume, c.force)?;
-        }
-        output.msg2(&format!("Unmounted {}", volume.source.display()));
-        return Ok(());
-    }
-    if filesystems::unmount(&target, c.volume_type)? {
-        output.msg2(&format!("Unmounted {}", target.display()));
-        return Ok(());
-    }
     let mut matches: Vec<_> = apple_volumes()?
         .into_iter()
         .filter(matches_target)
@@ -1258,10 +1213,6 @@ mod tests {
         for pass in ["", "a\0b", "a\nb", "a\rb"] {
             assert!(secret(Some(pass), false).is_err());
         }
-        let mut input = secret(Some("  secret  "), false).unwrap();
-        let buffer = input.as_ptr();
-        input.push(b'\n');
-        assert_eq!(buffer, input.as_ptr());
-        assert_eq!(input.as_slice(), b"  secret  \n");
+        assert_eq!(secret(Some("  secret  "), false).unwrap(), b"  secret  ");
     }
 }

@@ -39,12 +39,12 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(datetime.fromisoformat(plan["deadline"]) - datetime.fromisoformat(plan["created"]), timedelta(hours=12))
             result = read_json(archive / "reports/1/results.json")
             self.assertEqual(result, replay_snapshot(archive, 1))
-            self.assertEqual(len(result["cases"]), 2114 - 282 - 56 - 25)
+            self.assertEqual(len(result["cases"]), 1886 - 56 - 32)
             baseline = freeze_baseline(archive / "reports/1/snapshot.json")
             self.assertEqual(set(baseline["cases"]), {row["key"] for row in result["cases"]})
             self.assertEqual(len(result["hosts"]), 11)
             self.assertEqual(result["counts"]["PASS"], 0)
-            self.assertEqual(result["counts"]["ERROR"], 2114 - 282 - 56 - 25)
+            self.assertEqual(result["counts"]["ERROR"], 1886 - 56 - 32)
             self.assertEqual({case["reason"] for case in result["cases"]}, {"SSH_UNREACHABLE"})
             self.assertTrue((root / "lab/test/full-report/index.html").is_file())
 
@@ -71,7 +71,7 @@ class PackageCommandTests(unittest.TestCase):
             repeat = read_repeat(archive)
             self.assertEqual(repeat["revisions"], [1, 2])
             self.assertIsNone(repeat["hosts"]["debian"]["machine"])
-            self.assertEqual(sum(len(entry["cases"]) for entry in repeat["hosts"].values()), 2114 - 282 - 56 - 25)
+            self.assertEqual(sum(len(entry["cases"]) for entry in repeat["hosts"].values()), 1886 - 56 - 32)
 
     def test_campaign_error_replays_outside_ordinary_results(self):
         from lurker_lab.common.transport.ssh import RemoteError

@@ -127,22 +127,11 @@ class X11DesktopStorageInput:
         self.owner.dispatch({'action': 'key', 'key': 'escape'})
         return self._complete(action, before, after)
 
-    def _verify_public_fields(self, first, second):
-        # Verify distinct public values after both edits. A stale selection
-        # cannot confirm them both. Never copy a credential into the clipboard.
-        for y, expected in (first, second):
-            self.owner.dispatch({'action': 'click', 'x': 602, 'y': y})
-            self.owner.dispatch({'action': 'key', 'key': 'select-all'})
-            self.owner.dispatch({'action': 'key', 'key': 'copy'})
-            self.owner.checkpoint(expected_selection=expected)
-
     def create(self):
         self._start('create')
         destination, size, password, confirm, _ = CREATE_LAYOUTS[self.system]
         _field(self.owner, 600, destination, self._image)
         _field(self.owner, 600, size, b'512MiB')
-        if self.system in {'Linux', 'DragonFly'}:
-            self._verify_public_fields((destination, self._image), (size, b'512MiB'))
         _field(self.owner, 600, password, self._secret)
         _field(self.owner, 600, confirm, self._secret)
         return self._submit('create')
@@ -151,20 +140,9 @@ class X11DesktopStorageInput:
         action = 'open-' + phase
         self._start(action)
         self.owner.dispatch({'action': 'click', 'x': 75, 'y': 246})
-        # Automatic starts without mode choices. The first field moves
-        # only after the application identifies the original LUKS file.
         _field(self.owner, 600, 353, self._image)
-        if self.system in {'Linux', 'DragonFly'}:
-            source, mount, password, _, _ = CREATE_LAYOUTS[self.system]
-            # Allow the 140ms preview debounce within the existing deadline.
-            # Require observed form contents before dispatching the secret.
-            time.sleep(0.2)
-            _field(self.owner, 600, mount, self._mount)
-            self._verify_public_fields((source, self._image), (mount, self._mount))
-        else:
-            _field(self.owner, 600, 411, self._mount)
-            password = 468
-        _field(self.owner, 600, password, self._secret)
+        _field(self.owner, 600, 411, self._mount)
+        _field(self.owner, 600, 468, self._secret)
         return self._submit(action)
 
     def close(self, phase):

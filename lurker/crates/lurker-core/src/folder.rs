@@ -1023,7 +1023,6 @@ fn create_common(runtime: &Runtime, c: CreateCommand, output: Output) -> AppResu
             unmount(
                 runtime,
                 UnmountCommand {
-                    assert_file_vault: false,
                     force: false,
                     privilege_mode: initialize_privilege,
                     target: mp.clone(),
@@ -1215,7 +1214,6 @@ pub(crate) fn maintain(
         unmount(
             &runtime,
             UnmountCommand {
-                assert_file_vault: false,
                 force: false,
                 privilege_mode,
                 target: mp.clone(),
@@ -1862,7 +1860,6 @@ pub(crate) fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
         let native_retained = false;
         if mounted || running || managed_retained || native_retained || s.fence.as_ref().is_some_and(|journal| journal.armed) {
             result.push(ActiveVolume {
-                backend: Some(s.backend.to_string()),
                 privilege_mode: if cfg!(any(target_os = "openbsd", target_os = "dragonfly")) { PrivilegeMode::Privileged } else { PrivilegeMode::Unprivileged },
                 source_path: Some(s.source),
                 readonly: s.readonly,

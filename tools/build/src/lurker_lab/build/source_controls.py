@@ -7,7 +7,6 @@ from lurker_lab.common.recipes import script_test_directories
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from .source_check import source_clean
 from . import cargo_observations
-from .dragonfly_workspace import dragonfly_test_argv
 from .freebsd_script_inputs import freebsd_script_inputs
 from .openbsd_script_inputs import openbsd_script_inputs
 from lurker_lab.common.validation import fields
@@ -51,8 +50,6 @@ def workspace_tests(case, inputs):
         argv = cargo_argv(inputs, 'test', ('--package', 'lurker-cli', '--bin', 'lurker')) + [exact, '--', '--exact']
     else:
         argv = cargo_argv(inputs, 'test')
-        if case.recipe['host'] == 'dragonflybsd':
-            argv = dragonfly_test_argv(case, inputs, argv)
     observed = {}
 
     def collect(result):
@@ -71,7 +68,7 @@ def workspace_tests(case, inputs):
         case.check('bounded-close-control-observed', observed['bounded_close_control_observed'])
 
 
-def script_tests(case, inputs, *, downloads=None):
+def script_tests(case, inputs):
     source_clean(case, inputs)
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError("script test helper differs from the frozen suite archive")
@@ -111,7 +108,7 @@ def script_tests(case, inputs, *, downloads=None):
         environment = freebsd_script_inputs(case, inputs, environment)
     elif case.recipe['host'] == 'openbsd' and any(
             (directory / 'test_build_openbsd_lkl.py').is_file() for directory in script_test_directories(inputs.source)):
-        environment = openbsd_script_inputs(case, inputs, environment, downloads)
+        environment = openbsd_script_inputs(case, inputs, environment)
     case.command("unittest-exit", argv, inputs.source, environment, collect=collect)
     case.check("test-count", observed["executed"])
     case.check("unexpected-skips", observed["unexpected_skips"])

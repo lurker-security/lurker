@@ -1,6 +1,6 @@
 # Verification and release gates for vault privilege selection
 
-Status — IN PROGRESS
+Status — TODO
 
 Use the [mode contract](README.md), [platform decisions](PLATFORMS.md) and
 [security requirements](SECURITY.md). Require positive evidence for every

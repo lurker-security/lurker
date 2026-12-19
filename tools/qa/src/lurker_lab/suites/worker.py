@@ -84,16 +84,6 @@ from .snapshots import exit_code
 from lurker_lab.common.recipes.native_inputs import NativeInputs
 
 
-def netbsd_fuse_status(host, python, environment, journal):
-    from dataclasses import replace
-    from lurker_lab.common.checks import netbsd_fuse_probe
-
-    # Private providers are probed after installation. Bind the same interpreter
-    # checked at dispatch even when the frozen inventory has no Python override.
-    selected = replace(host, tools=host.tools | {"python": python})
-    return netbsd_fuse_probe.probe(selected, environment, journal)["status"]
-
-
 def required_capabilities(recipe):
     if (recipe['operation'] in {'dragonfly-preferences', 'openbsd-preferences'}
             and recipe['id'] == 'V09' and recipe['parameters']['backend'] == 'cryfs'):
@@ -227,11 +217,7 @@ def required_capabilities(recipe):
     if recipe['operation'] == 'linux-create-refusal' and recipe['privilege'] == 'login-user':
         return {'host.linux-filesystem'}
     if recipe['operation'] == 'linux-cross-mode':
-        modes = recipe['parameters'].get('modes', ['privileged', 'unprivileged'])
-        requirements = {'kernel.module.dm_crypt'} if 'privileged' in modes else set()
-        if 'unprivileged' in modes:
-            requirements.update({'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse'})
-        return requirements
+        return {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse', 'kernel.module.dm_crypt'}
     if recipe['operation'] in {'linux-tagged-mount', 'linux-keyslot-payload'}:
         return {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'file-dependencies':
@@ -287,7 +273,7 @@ def required_tools(recipe):
         return {'python', 'cc'}
     if operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile', 'bsd-file-destination-refusal',
                      'linux-userspace-veracrypt-refusal',
-                     'linux-userspace-veracrypt-file', 'linux-cross-mode'}:
+                     'linux-userspace-veracrypt-file'}:
         return {'python'}
     if operation == 'storage-option-refusal' and recipe['host'] in {'openbsd', 'dragonflybsd'}:
         return {'python', 'cc'}
@@ -637,8 +623,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             if required:
                 capabilities = {item['id']: item['status'] for item in observed['capabilities']}
                 if 'host.netbsd-fuse' in required:
-                    capabilities['host.netbsd-fuse'] = netbsd_fuse_status(
-                        host, request["python"], environment, current.work)
+                    from lurker_lab.common.checks import netbsd_fuse_probe
+                    capabilities['host.netbsd-fuse'] = netbsd_fuse_probe.probe(host, environment, current.work)['status']
                 unavailable = {name: capabilities.get(name, 'missing') for name in sorted(required)
                                if capabilities.get(name) != 'ready'}
                 if unavailable:

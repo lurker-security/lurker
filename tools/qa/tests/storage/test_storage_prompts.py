@@ -12,7 +12,7 @@ from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.storage.storage_commands import LINUX_STORAGE_FILESYSTEMS, TCRYPT_STORAGE_FILESYSTEMS, storage_cli_command
 from lurker_lab.suites.storage.storage_prompts import (LinuxStoragePrompts,linux_prompt_context,storage_prompt_sequence,
-                                               storage_prompt_command, validate_linux_prompt_context)
+                                               validate_linux_prompt_context)
 from lurker_lab.suites.interfaces.terminal_protocol import terminal_prompt
 from lurker_lab.suites.interfaces.terminal import execute_terminal
 from lurker_lab.suites.interfaces.terminal_worker import serve
@@ -74,40 +74,6 @@ class StoragePromptControls(unittest.TestCase):
                              ['linux-veracrypt-password', 'linux-veracrypt-confirm', 'linux-initialize'])
         with self.assertRaises(ValueError):
             validate_linux_prompt_context(context | {'filesystem': 'fat32'})
-
-    def test_native_veracrypt_cannot_select_login_user_by_default(self):
-        binary = '/usr/lib/lurker/bin/lurker'
-        for phase in ('write', 'append', 'verify'):
-            context = self.context('open-' + phase) | {
-                'open_backend': 'veracrypt', 'lease_tools': {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64},
-            }
-            command = storage_prompt_command(validate_linux_prompt_context(context), binary)
-            self.assertEqual(command, [binary, 'mount', '--mode', 'privileged', '--method', 'veracrypt',
-                                       self.image, self.mountpoint])
-        with self.assertRaises(ValueError):
-            storage_cli_command('ubuntu', binary, 'create', self.image, self.mountpoint, login_user=True)
-
-    def test_explicit_cross_mode_prompts_bind_native_profile_and_lease(self):
-        binary = '/usr/lib/lurker/bin/lurker'
-        tools = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
-        for method in ('luks1', 'luks2', 'veracrypt'):
-            profile = {'backend': 'luks' if method == 'luks2' else method, 'cipher': 'serpent'}
-            create = self.context() | {'privileged_method': method, 'create_profile': profile}
-            if method != 'veracrypt':
-                create['lease_tools'] = tools
-            opened = self.context('open-append') | {'privileged_method': method, 'lease_tools': tools}
-            mode = ['--mode', 'privileged', '--method', method]
-            self.assertEqual(storage_prompt_command(validate_linux_prompt_context(create), binary),
-                             [binary, 'create', *mode, '--cipher', 'serpent', self.image, '--size=512MiB'])
-            self.assertEqual(storage_prompt_command(validate_linux_prompt_context(opened), binary),
-                             [binary, 'mount', *mode, self.image, self.mountpoint])
-            for changed in (create | {'privileged_method': 'luks2' if method == 'luks1' else 'luks1'},
-                            opened | {'privileged_method': 'auto'}, opened | {'open_backend': 'veracrypt'},
-                            self.context('open-append') | {'privileged_method': method}):
-                with self.assertRaises(ValueError):
-                    validate_linux_prompt_context(changed)
-            with self.assertRaises(ValueError):
-                storage_prompt_command(create, '/tmp/lurker')
 
     def test_luks1_first_open_is_bound_at_both_terminal_dispatch_checks(self):
         base = self.context('open-write')

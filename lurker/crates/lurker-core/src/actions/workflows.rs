@@ -177,7 +177,6 @@ impl Request {
             return Err(AppError::new("Select a storage source method."));
         }
         let old = Secrets {
-            new: None,
             current: if src.has("key-file") {
                 None
             } else {
@@ -185,8 +184,7 @@ impl Request {
             },
             ..Default::default()
         };
-        let mut new = Secrets {
-            current: None,
+        let new = Secrets {
             new: if dst.has("key-file") {
                 None
             } else {
@@ -200,8 +198,7 @@ impl Request {
             operation(&dst, &new, run)?;
             dst.options.retain(|k, _| k == "method" || k == "key-file");
             let unlock = Secrets {
-                current: new.new.take(),
-                new: None,
+                current: new.new,
                 ..Default::default()
             };
             mounted(&dst, &unlock, run, |to, _| copy_tree(from, to))
@@ -292,7 +289,7 @@ fn bench(method: &str, run: &mut Run) -> AppResult<Value> {
         .map_err(io_error)?;
     fs::write(&plain, &data).map_err(io_error)?;
     let secret = crate::generate_passphrase()?;
-    let mut secrets = Secrets {
+    let secrets = Secrets {
         new: Some(secret.clone()),
         current: Some(secret),
         ..Default::default()
@@ -332,8 +329,7 @@ fn bench(method: &str, run: &mut Run) -> AppResult<Value> {
         operation(
             &create,
             &Secrets {
-                new: secrets.new.take(),
-                current: None,
+                new: secrets.new,
                 ..Default::default()
             },
             run,
@@ -343,8 +339,7 @@ fn bench(method: &str, run: &mut Run) -> AppResult<Value> {
         mounted(
             &create,
             &Secrets {
-                current: secrets.current.take(),
-                new: None,
+                current: secrets.current,
                 ..Default::default()
             },
             run,
@@ -404,18 +399,7 @@ impl Request {
                     "luks1" | "luks2" | "pefs" | "geli" | "veracrypt" => "password or key file",
                     _ => "password",
                 };
-                let mut row = json!({"method":method,"available":ready.is_ok(),"reason":ready.err(),"requires":tool(method),"credentials":credentials,"actions":actions});
-                if self.has("json") {
-                    if let Some(kind) = super::volume_type(method).filter(|k| crate::vault_modes::eligible(std::env::consts::OS,*k)) {
-                        for spec in ACTIONS.iter().filter(|s| s.accepts("mode") && s.supports(method)) {
-                            for mode in [crate::PrivilegeMode::Privileged, crate::PrivilegeMode::Unprivileged] {
-                                let plan = crate::vault_modes::choice(spec.action,kind,mode,None);
-                                row["vault_modes"][spec.name][mode.as_str()] = json!(plan);
-                            }
-                        }
-                    }
-                }
-                row
+                json!({"method":method,"available":ready.is_ok(),"reason":ready.err(),"requires":tool(method),"credentials":credentials,"actions":actions})
             };
             rows.push(result);
         }

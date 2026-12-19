@@ -37,29 +37,15 @@ def mount_at(path):
     return rows[0] if rows else None
 
 
-def prove_kernel_backing(source_info, mount_row, loop_records, *, btrfs_uuid=None):
-    """Correlate the held filesystem, whole mapper, loop and original source."""
+def prove_kernel_backing(source_info, mount_row, loop_records):
+    """Correlate the native ext4 mount, device-mapper slave and source inode."""
     _, device, filesystem, provider, options = mount_row
-    expected = "ext4" if btrfs_uuid is None else "btrfs"
-    if filesystem != expected or "rw" not in options or "ro" in options:
-        raise ValueError("expected one writable native " + expected + " mount")
+    if filesystem != "ext4" or "rw" not in options:
+        raise ValueError("expected one writable native ext4 mount")
     mapper = Path(provider).resolve(strict=True)
     if re.fullmatch(r"/dev/dm-[0-9]+", str(mapper)) is None:
-        raise ValueError("native source is not a whole mapper")
+        raise ValueError("native ext4 source is not a whole mapper")
     topology = Path("/sys/class/block") / mapper.name
-    if btrfs_uuid is not None:
-        # Btrfs mountinfo can contain an anonymous device number. Match the
-        # UUID from the held root to its sole registered block device.
-        import uuid
-        if str(uuid.UUID(btrfs_uuid)) != btrfs_uuid:
-            raise ValueError("invalid Btrfs filesystem identifier")
-        devices = Path("/sys/fs/btrfs") / btrfs_uuid / "devices"
-        if [item.resolve(strict=True) for item in devices.iterdir()] != [topology.resolve(strict=True)]:
-            raise ValueError("Btrfs does not use the one expected mapper")
-        block = mapper.stat()
-        if not stat.S_ISBLK(block.st_mode):
-            raise ValueError("Btrfs mapper is not a block device")
-        device = f"{os.major(block.st_rdev)}:{os.minor(block.st_rdev)}"
     if (topology / "dev").read_text().strip() != device:
         raise ValueError("mount and mapper device numbers differ")
     slaves = tuple((topology / "slaves").iterdir())
@@ -97,19 +83,15 @@ class CrossMode:
         self.binary, self.sudo, self.losetup = binary, sudo, losetup
         self.directory, self.runtime = directory, runtime
         self.source, self.key = directory / "volume.hc", directory / "key.bin"
-        # Both contenders get a private mountpoint inside the admitted runtime.
-        # The encrypted file and credential remain on the assigned work volume.
-        self.mounts = {mode: runtime / mode for mode in ("privileged", "unprivileged")}
-        self.allocated = {}
+        self.mounts = {mode: directory / mode for mode in ("privileged", "unprivileged")}
         self.claim = None
         self.retained = False
         self.observations = {}
         self.race_outcome = {}
 
     def command(self, action, mode, *arguments):
-        # Both product routes start as the same login user. Only the independent
-        # read-only loop inventory receives the observer's authority.
-        return [self.binary, action, "--method", "veracrypt", "--mode", mode, *map(str, arguments)]
+        prefix = [self.sudo, "-n", "--"] if mode == "privileged" else []
+        return [*prefix, self.binary, action, "--method", "veracrypt", *map(str, arguments)]
 
     def run(self, argv):
         # Report only status and reviewed observations. Native output can include
@@ -127,10 +109,9 @@ class CrossMode:
                     or stat.S_IMODE(info.st_mode) != 0o700 or info.st_uid != os.getuid() or any(directory.iterdir())):
                 raise ValueError("cross-mode test requires empty login-owned directories")
         with self.key.open("xb") as stream:
-            stream.write(b'\0\n' + os.urandom(30))
+            stream.write(os.urandom(32))
         for mount in self.mounts.values():
             mount.mkdir(mode=0o700)
-            self.allocated[mount] = mount.lstat()
         result = self.run(self.command("create", "unprivileged", "--filesystem", "ext4", "--key-file",
                                        self.key, self.source, "--size=512MiB"))
         info = self.source.lstat() if result.returncode == 0 else None
@@ -235,21 +216,9 @@ class CrossMode:
         if self.retained:
             return False
         if self.claim is None:
-            if (any(path.is_relative_to(self.runtime) or path.is_relative_to(self.directory) for path, _ in mounts())
-                    or self.login_sessions() or os.path.lexists(self.source)):
-                return False
-        elif not self.closed():
-            return False
-        for mount, original in self.allocated.items():
-            if not os.path.lexists(mount):
-                return False
-            info = mount.lstat()
-            if (not os.path.samestat(info, original) or info.st_mode != 0o40700
-                    or info.st_uid != os.getuid() or any(mount.iterdir())):
-                return False
-        for mount in self.allocated:
-            mount.rmdir()
-        return True
+            return (not any(path.is_relative_to(self.runtime) or path.is_relative_to(self.directory) for path, _ in mounts())
+                    and not self.login_sessions() and not os.path.lexists(self.source))
+        return self.closed()
 
 
 def main():

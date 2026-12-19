@@ -131,7 +131,7 @@ from lurker_lab.suites.linux.linux_device_policy_recipe import linux_device_poli
 from lurker_lab.suites.linux.linux_destination_recipe import LINUX_DESTINATION_ROUTES, linux_destination_recipe
 from lurker_lab.suites.linux.linux_keyslot_payload import keyslot_payload_recipe
 from lurker_lab.suites.linux.linux_keyslots_recipe import linux_keyslots_recipe
-from lurker_lab.suites.linux.linux_cross_mode import cross_mode_recipes
+from lurker_lab.suites.linux.linux_cross_mode import cross_mode_recipe
 from lurker_lab.suites.linux.linux_userspace_file import FILESYSTEM_READERS as USERSPACE_FILESYSTEMS, linux_userspace_file_recipe
 from lurker_lab.suites.linux.linux_userspace_veracrypt import linux_userspace_veracrypt_recipe
 from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount_recipe
@@ -554,7 +554,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend((directory_wrong_credential_recipe(fixture), directory_duplicate_recipe(fixture),
                                   directory_busy_recipe(fixture), directory_destination_recipe(fixture)))
         if suite == "linux-cross-mode":
-            additions.extend(cross_mode_recipes(host))
+            additions.append(cross_mode_recipe(host))
         if suite == "linux-ufs2-namespace":
             additions.append(storage_case_recipe(host, "L05"))
             additions.extend(storage_case_recipe(host, 'V01', filesystem='ufs2', backend=backend)

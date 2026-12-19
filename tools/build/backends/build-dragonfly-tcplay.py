@@ -55,18 +55,6 @@ def notices(pin, work):
     return "\n\n".join(texts) + "\n"
 
 
-def check_header_writes(work):
-    # Exercise the patched function itself with no device or real crypto calls.
-    source = (work / "lib/libtcplay/io.c").read_text()
-    start = source.index("\nint\nwrite_to_disk(")
-    stop = source.index("\n}\n", start) + 3
-    (work / "header-write.inc").write_text(source[start:stop])
-    control = work / "header-write-test"
-    subprocess.run(["/usr/bin/cc", "-std=gnu11", "-O2", "-I.", "-o", str(control),
-                    str(NATIVE / "header-write-test.c")], cwd=work, check=True)
-    subprocess.run([str(control)], cwd=work, check=True)
-
-
 def build(cache, output, offline):
     pin = json.loads((NATIVE / "sources.json").read_text())
     with tempfile.TemporaryDirectory(prefix="work-", dir=cache) as temp:
@@ -77,7 +65,6 @@ def build(cache, output, offline):
         wrapper = NATIVE / "wrapper.c"
         with patch.open("rb") as stream:
             subprocess.run(["/usr/bin/patch", "-s", "-p1"], cwd=work, stdin=stream, check=True)
-        check_header_writes(work)
         binary = work / BINARY
         # Use the same base LibreSSL ABI as the DragonFly 6.4 tcplay binary.
         subprocess.run([

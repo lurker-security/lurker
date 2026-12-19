@@ -13,12 +13,9 @@ use std::time::{Duration, Instant};
 const COMPONENT: &str = "/usr/local/sbin/lklfuse-host-guardian";
 const MARKER: &str = "freebsd-lkl-guardian-5";
 const FRAME: usize = 512;
-// Older builds could leave the original shared parent at 0700 under a
-// private umask. Never change its permissions or reuse it for new mounts.
-const LEGACY_INITIALIZATION_PARENT: &str = "/var/run/lurker-init";
-const INITIALIZATION_PARENT: &str = "/var/run/lurker-init-v2";
+pub(in crate::bsd) const INITIALIZATION_PARENT: &str = "/var/run/lurker-init";
 
-fn initialization_leaf(session_id: &str) -> AppResult<String> {
+pub(in crate::bsd) fn initialization_target(session_id: &str) -> AppResult<PathBuf> {
     if session_id.is_empty()
         || session_id.len() > 128
         || !session_id
@@ -27,67 +24,22 @@ fn initialization_leaf(session_id: &str) -> AppResult<String> {
     {
         return Err(retained());
     }
-    Ok(format!("init-{session_id}"))
-}
-
-// Keep existing recovery journals usable. Accept only the exact recorded
-// leaf for this session under one of the two fixed root-owned parents.
-pub(in crate::bsd) fn recorded_initialization_target(
-    session_id: &str,
-    recorded: &Path,
-) -> AppResult<PathBuf> {
-    let leaf = initialization_leaf(session_id)?;
-    [INITIALIZATION_PARENT, LEGACY_INITIALIZATION_PARENT]
-        .into_iter()
-        .map(|parent| Path::new(parent).join(&leaf))
-        .find(|expected| expected.as_os_str() == recorded.as_os_str())
-        .ok_or_else(retained)
-}
-
-pub(in crate::bsd) fn initialization_target(session_id: &str) -> AppResult<PathBuf> {
-    let leaf = initialization_leaf(session_id)?;
     let parent = Path::new(INITIALIZATION_PARENT);
-    crate::trust::trusted_runtime_directory(parent.parent().ok_or_else(retained)?)?;
-    ensure_initialization_parent(parent)?;
-    crate::trust::trusted_runtime_directory(parent)?;
-    Ok(parent.join(leaf))
-}
-
-// The caller has verified the root-owned ancestor chain. An inherited 0077
-// mask must not make a freshly created traversal directory inaccessible to
-// the login user. Never change the mode of a pre-existing directory.
-fn ensure_initialization_parent(parent: &Path) -> AppResult<()> {
-    use std::os::unix::fs::PermissionsExt;
-    let fresh = match fs::DirBuilder::new().mode(0o700).create(parent) {
-        Ok(()) => true,
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+    match fs::DirBuilder::new().mode(0o711).create(parent) {
+        Ok(()) => sync_directory(parent.parent().ok_or_else(retained)?)?,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
         Err(e) => return Err(AppError::io("Create native initialization parent", e)),
-    };
-    let directory = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
-        .open(parent)
-        .map_err(|e| AppError::io("Open initialization parent", e))?;
-    if fresh {
-        directory
-            .set_permissions(fs::Permissions::from_mode(0o711))
-            .map_err(|e| AppError::io("Set initialization parent traversal mode", e))?;
-        directory
-            .sync_all()
-            .map_err(|e| AppError::io("Sync initialization parent", e))?;
-        sync_directory(parent.parent().ok_or_else(retained)?)?;
     }
-    let mode = directory
-        .metadata()
+    crate::trust::trusted_runtime_directory(parent)?;
+    if fs::symlink_metadata(parent)
         .map_err(|e| AppError::io("Inspect initialization parent", e))?
-        .mode();
-    if mode & 0o7777 != 0o711 {
-        return Err(AppError::new(format!(
-            "FreeBSD initialization parent must be mode 0711. Inspect {} before retrying.",
-            parent.display()
-        )));
+        .mode()
+        & 0o7777
+        != 0o711
+    {
+        return Err(retained());
     }
-    Ok(())
+    Ok(parent.join(format!("init-{session_id}")))
 }
 
 pub(in crate::bsd) fn filesystem_type(mapped: &str) -> AppResult<Option<&'static str>> {
@@ -835,47 +787,6 @@ pub(in crate::bsd) fn retire(registry: &Registry, session: &mut Session) -> AppR
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn initialization_preserves_legacy_journals_without_broadening_cleanup() {
-        let id = "123-456-0";
-        let leaf = initialization_leaf(id).unwrap();
-        assert_eq!(leaf, "init-123-456-0");
-        assert_eq!(INITIALIZATION_PARENT, "/var/run/lurker-init-v2");
-        for parent in ["/var/run/lurker-init", "/var/run/lurker-init-v2"] {
-            let old = Path::new(parent).join(&leaf);
-            assert_eq!(recorded_initialization_target(id, &old).unwrap(), old);
-            assert!(recorded_initialization_target("123-456-1", &old).is_err());
-        }
-        for path in [
-            "/var/run/lurker-init-v2/../lurker-init/init-123-456-0",
-            "/var/run/lurker-init-v2//init-123-456-0",
-            "/var/run/lurker-init-v2/init-123-456-0/child",
-            "/tmp/init-123-456-0",
-        ] {
-            assert!(recorded_initialization_target(id, Path::new(path)).is_err());
-        }
-        for bad in ["", "../leaf", "x/y", ".", "a b"] {
-            assert!(initialization_leaf(bad).is_err());
-        }
-    }
-
-    #[test]
-    fn only_a_fresh_initialization_parent_receives_traversal_permissions() {
-        use std::os::unix::fs::{symlink, PermissionsExt};
-        let root = tempfile::tempdir().unwrap();
-        let path = root.path().join("init");
-        ensure_initialization_parent(&path).unwrap();
-        assert_eq!(path.metadata().unwrap().mode() & 0o7777, 0o711);
-        ensure_initialization_parent(&path).unwrap();
-        let alias = root.path().join("alias");
-        symlink(&path, &alias).unwrap();
-        assert!(ensure_initialization_parent(&alias).is_err());
-        assert_eq!(path.metadata().unwrap().mode() & 0o7777, 0o711);
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
-        assert!(ensure_initialization_parent(&path).is_err());
-        assert_eq!(path.metadata().unwrap().mode() & 0o7777, 0o700);
-    }
 
     fn old_session() -> Session {
         serde_json::from_value(serde_json::json!({

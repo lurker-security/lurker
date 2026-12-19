@@ -7,7 +7,6 @@ import re
 import tarfile
 from collections import deque
 
-from lurker_lab.common.formats.linux_luks import verify_luks
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.records import load_json
 from lurker_lab.common.validation import digest, evidence_path, fields, sequence, text
@@ -185,8 +184,6 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         backend_evidence = {}
         selected = manifest["selected_backends"]
         sequence(selected, text, unique=True)
-        if system == "Linux" and {"luks", "luks1"}.intersection(selected):
-            verify_luks(manifest, metadata)
         for backend in ("gocryptfs", "cryfs"):
             if backend in selected:
                 executable = "libexec/lurker/backends/" + backend

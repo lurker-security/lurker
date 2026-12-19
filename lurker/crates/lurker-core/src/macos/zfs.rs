@@ -10,11 +10,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, OsStr, OsString};
 use std::fs::File;
-use std::io::{IsTerminal, Read};
+use std::io::Read;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub(super) struct PoolIdentity {
@@ -42,31 +41,16 @@ fn tool(name: &str) -> AppResult<PathBuf> {
     )))
 }
 
-// sudo obtains its own credentials from the terminal or the system-configured
-// askpass program. Never inherit SUDO_ASKPASS or the helper's input stream.
-fn authorized_command(sudo: &Path, program: &Path, arguments: &[OsString], tty: bool) -> Command {
-    let mut cmd = Command::new(sudo);
-    cmd.env_clear()
-        .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null());
-    if !tty {
-        cmd.arg("-A");
-    }
-    cmd.arg("--").arg(program).args(arguments);
-    cmd
-}
-
 fn output_path(program: &Path, arguments: &[OsString]) -> AppResult<std::process::Output> {
     let program = crate::trusted_privileged_executable(program)?;
     if crate::effective_uid() == 0 {
         execute(&program, arguments, None)
     } else {
         let sudo = crate::trusted_privileged_executable(Path::new("/usr/bin/sudo"))?;
-        let tty = std::io::stdin().is_terminal() || std::io::stderr().is_terminal();
-        authorized_command(&sudo, &program, arguments, tty)
-            .output()
-            .map_err(|e| AppError::io("Authorize native ZFS operation", e))
+        let mut elevated = args(&["-n", "--"]);
+        elevated.push(program.into_os_string());
+        elevated.extend_from_slice(arguments);
+        execute(&sudo, &elevated, None)
     }
 }
 
@@ -86,10 +70,6 @@ fn command_error(program: &Path, output: &std::process::Output) -> AppError {
 
 fn run_path(program: &Path, arguments: &[OsString]) -> AppResult<String> {
     let output = output_path(program, arguments)?;
-    text_output(program, output)
-}
-
-fn text_output(program: &Path, output: std::process::Output) -> AppResult<String> {
     if !output.status.success() {
         return Err(command_error(program, &output));
     }
@@ -99,24 +79,6 @@ fn text_output(program: &Path, output: std::process::Output) -> AppResult<String
 
 fn run(name: &str, arguments: &[OsString]) -> AppResult<String> {
     run_path(&tool(name)?, arguments)
-}
-
-// Only for read-only queries on explicit or verified ZFS operations. Unknown
-// filesystem discovery always uses execute() directly, without authorization.
-fn query_output(program: &Path, arguments: &[OsString]) -> AppResult<std::process::Output> {
-    let output = execute(program, arguments, None)?;
-    if !output.status.success() && crate::effective_uid() != 0 {
-        let error = String::from_utf8_lossy(&output.stderr).to_ascii_lowercase();
-        if error.contains("permission denied") || error.contains("operation not permitted") {
-            return output_path(program, arguments);
-        }
-    }
-    Ok(output)
-}
-
-fn query(name: &str, arguments: &[OsString]) -> AppResult<String> {
-    let program = tool(name)?;
-    text_output(&program, query_output(&program, arguments)?)
 }
 
 pub(super) fn check_tools() -> AppResult<()> {
@@ -129,7 +91,7 @@ pub(super) fn check_tools() -> AppResult<()> {
 pub(super) fn available() -> AppResult<()> {
     check_tools()?;
     // This also diagnoses an installed but unapproved/unloaded kernel module.
-    query("zpool", &args(&["list", "-H", "-o", "name,guid"]))?;
+    run("zpool", &args(&["list", "-H", "-o", "name,guid"]))?;
     Ok(())
 }
 
@@ -298,9 +260,9 @@ fn parse_labels(labels: &str) -> AppResult<Option<PoolIdentity>> {
     Ok(identity)
 }
 
-fn probe(device: &Path, run: Probe) -> AppResult<Option<PoolIdentity>> {
+pub(super) fn probe(device: &Path) -> AppResult<Option<PoolIdentity>> {
     let program = tool("zdb")?;
-    let output = run(&program, &["-l".into(), device.as_os_str().into()])?;
+    let output = output_path(&program, &["-l".into(), device.as_os_str().into()])?;
     if !output.status.success() && output.status.code() != Some(2) {
         return Err(command_error(&program, &output));
     }
@@ -413,38 +375,18 @@ fn verify_device_family(parent: &Path, devices: &[PathBuf]) -> AppResult<()> {
     Ok(())
 }
 
-type Probe = fn(&Path, &[OsString]) -> AppResult<std::process::Output>;
-
-/// An unknown filesystem is never authority to run sudo, even with a cached
-/// grant. Permission failure here must not cause a privileged second probe.
-pub(super) fn discover_device(
-    parent: &Path,
-    image: &Path,
-) -> AppResult<Option<(PathBuf, PoolIdentity)>> {
-    resolve_with(parent, image, |program, args| execute(program, args, None))
-}
-
-/// Only for an explicit ZFS create or recovery of an existing ZFS session.
-pub(super) fn resolve_device(
-    parent: &Path,
-    image: &Path,
-) -> AppResult<Option<(PathBuf, PoolIdentity)>> {
-    resolve_with(parent, image, query_output)
-}
-
 /// Resolve OpenZFS's GPT data partition using only the expected image's native
 /// attachment metadata. The caller must authenticate `image` and `parent` first
 /// and retain the recorded image inode while calling this resolver.
-fn resolve_with(
+pub(super) fn resolve_device(
     parent: &Path,
     image: &Path,
-    run: Probe,
 ) -> AppResult<Option<(PathBuf, PoolIdentity)>> {
     let devices = associated_devices(&super::images()?, parent, image)?;
     verify_device_family(parent, &devices)?;
     let mut selected = None;
     for device in &devices {
-        if let Some(identity) = probe(device, run)? {
+        if let Some(identity) = probe(device)? {
             if selected.replace((device.clone(), identity)).is_some() {
                 return Err(AppError::new(
                     "More than one ZFS device is associated with this image; refusing an ambiguous pool.",
@@ -465,7 +407,7 @@ fn resolve_with(
 
 fn imported(identity: &PoolIdentity) -> AppResult<bool> {
     validate_identity(identity)?;
-    let listing = query("zpool", &args(&["list", "-H", "-p", "-o", "name,guid"]))?;
+    let listing = run("zpool", &args(&["list", "-H", "-p", "-o", "name,guid"]))?;
     let mut matched = false;
     for row in listing.lines().filter(|row| !row.trim().is_empty()) {
         let fields: Vec<_> = row.split('\t').collect();
@@ -516,17 +458,17 @@ fn verify_pool(device: &Path, identity: &PoolIdentity, readonly: Option<bool>) -
     if !imported(identity)? {
         return Err(AppError::new("The recorded ZFS pool is not imported."));
     }
-    let status = query("zpool", &args(&["status", "-P", &identity.name]))?;
+    let status = run("zpool", &args(&["status", "-P", &identity.name]))?;
     if Path::new(&status_leaf(&status, &identity.name)?) != device {
         return Err(AppError::new(
             "ZFS vdev is not the authenticated decrypted device.",
         ));
     }
-    let status = query("zpool", &args(&["status", "-g", &identity.name]))?;
+    let status = run("zpool", &args(&["status", "-g", &identity.name]))?;
     if status_leaf(&status, &identity.name)? != identity.vdev_guid {
         return Err(AppError::new("ZFS vdev GUID changed."));
     }
-    let properties = query(
+    let properties = run(
         "zpool",
         &args(&[
             "get",
@@ -556,7 +498,7 @@ fn verify_pool(device: &Path, identity: &PoolIdentity, readonly: Option<bool>) -
             "ZFS import identity, cache or read-only policy changed.",
         ));
     }
-    let datasets = query(
+    let datasets = run(
         "zfs",
         &args(&[
             "list",
@@ -614,7 +556,7 @@ fn mounts() -> AppResult<Vec<Mounted>> {
     // macOS exposes synthetic /dev/diskNsM dataset devices in getmntinfo, not
     // dataset names. Bind the native table to OpenZFS's own dataset inventory
     // through exact mount targets before making any pool cleanup decision.
-    let bindings = mount_bindings(&query("zfs", &args(&["mount"]))?)?;
+    let bindings = mount_bindings(&run("zfs", &args(&["mount"]))?)?;
     let mut seen = HashSet::new();
     let mut table: *mut libc::statfs = std::ptr::null_mut();
     // SAFETY: getmntinfo supplies count initialized statfs entries. Copy every
@@ -769,7 +711,7 @@ pub(super) fn mount(
     readonly: bool,
 ) -> AppResult<()> {
     validate_identity(identity)?;
-    if probe(device, query_output)?.as_ref() != Some(identity) {
+    if probe(device)?.as_ref() != Some(identity) {
         return Err(AppError::new("ZFS device labels changed."));
     }
     if imported(identity)? {
@@ -850,7 +792,7 @@ pub(super) fn initialize(device: &Path, identity: &PoolIdentity, target: &Path) 
 }
 
 pub(super) fn close(device: &Path, identity: &PoolIdentity, target: &Path) -> AppResult<()> {
-    if probe(device, query_output)?.as_ref() != Some(identity) {
+    if probe(device)?.as_ref() != Some(identity) {
         return Err(AppError::new("ZFS labels no longer match the session."));
     }
     let mounted = mounted_root(identity, target, None)?;
@@ -877,24 +819,6 @@ pub(super) fn close(device: &Path, identity: &PoolIdentity, target: &Path) -> Ap
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn zfs_authorization_keeps_native_arguments_separate_from_the_prompt() {
-        let sudo = Path::new("/usr/bin/sudo");
-        let mount = Path::new("/usr/local/zfs/bin/mount_zfs");
-        let arguments = args(&["-o", "rw", "tank", "/private/test mount"]);
-        for tty in [true, false] {
-            let cmd = authorized_command(sudo, mount, &arguments, tty);
-            assert_eq!(cmd.get_program(), sudo);
-            let mut words = cmd.get_args();
-            if !tty {
-                assert_eq!(words.next(), Some(OsStr::new("-A")));
-            }
-            assert_eq!(words.next(), Some(OsStr::new("--")));
-            assert_eq!(words.next(), Some(mount.as_os_str()));
-            assert!(words.eq(arguments.iter()));
-        }
-    }
-
     #[test]
     fn native_dataset_bindings_preserve_paths_and_reject_ambiguity() {
         let bindings = mount_bindings("tank                 /private/zfs initialize/root with spaces\notherpool/data       /Volumes/another root \n").unwrap();

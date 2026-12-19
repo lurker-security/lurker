@@ -9,8 +9,6 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
-
-from packages import test_linux_luks as luks
 from unittest.mock import patch
 
 from lurker_lab.common.transport.ssh import Identity
@@ -147,7 +145,6 @@ def release(commit):
     """Construct inert native streams and their independent nested inventories."""
     platform = {"schema": 1, "architecture": "x86_64", "os": "Linux", "source_commit": commit}
     files = {p: versioned_elf() for p in deb.EXECUTABLES}
-    files.update(luks.components(sha(files[deb.BACKENDS + "lurker-luks"])))
     files[deb.JAVA + "lurker-cryptomator"] = b"#!/bin/sh\n"
     files[deb.JAVA + "runtime/lib/server/libjvm.so"] = versioned_elf()
     for name in ("runtime/lib/modules", "mods/lurker-cryptomator-1.0.0.jar", "licenses/CRYPTOMATOR-NOTICES.md"):
@@ -189,7 +186,7 @@ def release(commit):
             for name, versions in ((LOADER, []), ("libc.so.6", ["GLIBC_2.39"]))]
     files[deb.MANIFEST] = encoded(platform | {
         "selected_backends": ["cryfs", "gocryptfs", "cryptomator", "luks", "luks1", "veracrypt"],
-        "bundled_artifacts": luks.ARTIFACTS,
+        "bundled_artifacts": ["cryfs", "gocryptfs", "cryptomator", "veracrypt-userspace"],
         "userspace_filesystem": {"bundled": False, "helper": "lurker-fs", "protocol": 5,
                                  "contract": "private-crypto-external-filesystem"},
         "desktop_runtime": {"system_fonts": "Fontconfig"}, "self_contained": False,

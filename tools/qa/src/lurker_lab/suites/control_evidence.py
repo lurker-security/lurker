@@ -45,13 +45,8 @@ ORIGINAL = {
 
 
 DAMAGED = CONSOLE + "package_integrity_worker_crash_and_script_error_are_distinct"
-VERSION_TWO = ORIGINAL | {key: [*ORIGINAL[key], DAMAGED] for key in ("T08", "T09")}
-# The planner now consumes the build assignment. Preserve prior trace
-# identities for offline replay instead of relabelling historical records.
-CONTROLS = VERSION_TWO | {
-    "T04-preflight": [MIXED, "test_qa_planner.PackagePlannerTests.test_build_assignment_without_ssh_or_package_copy"]
-}
-SELECTIONS = {"coordinator-v1": ORIGINAL, "coordinator-v2": VERSION_TWO, "coordinator-v3": CONTROLS}
+CONTROLS = ORIGINAL | {key: [*ORIGINAL[key], DAMAGED] for key in ("T08", "T09")}
+SELECTIONS = {"coordinator-v1": ORIGINAL, "coordinator-v2": CONTROLS}
 
 
 def observation(output, check, run, packet):

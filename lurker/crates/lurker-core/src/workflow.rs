@@ -243,13 +243,6 @@ mod linux_backend;
 
 #[cfg(target_os = "linux")]
 pub use linux_backend::run;
-#[cfg(target_os = "linux")]
-pub(crate) use linux_backend::descriptor_mount_id;
-
-#[cfg(target_os = "linux")]
-pub(crate) fn userspace_luks_format_args(cipher: CreateCipher, luks1: bool) -> Vec<OsString> {
-    linux_backend::luks_format_arguments(cipher_profile(cipher), luks1, None)
-}
 
 // Native APFS volume profiles are delegated to diskutil apfs with a Disk user password.
 // macOS uses VeraCrypt's native formatter instead of Linux's Btrfs step.

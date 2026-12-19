@@ -18,45 +18,6 @@ component Small inherits Text {
     vertical-alignment: center;
 }
 component Rule inherits Rectangle { height: 1px; background: Style.edge; }
-component ModeChoice inherits Rectangle {
-    in property <string> label;
-    in property <string> reason;
-    in property <bool> selected;
-    in property <bool> busy;
-    property <bool> available: !busy && reason == "";
-    callback choose;
-    accessible-role: button;
-    accessible-enabled: available;
-    accessible-label: label + (selected ? ", selected" : "") + (reason == "" ? "" : ", " + reason);
-    accessible-action-default => { if root.available { root.choose(); } }
-    height: 36px * Style.z;
-    border-radius: 8px * Style.z;
-    border-width: keys.has-focus || selected ? 2px : 1px;
-    border-color: keys.has-focus ? Style.ink : selected ? Style.accent : Style.button-edge;
-    background: !available ? Style.disabled : selected ? Style.primary : hit.has-hover ? Style.button-hover : Style.button;
-    Text {
-        text: root.label;
-        color: !root.available ? Style.muted-option : root.selected ? white : Style.ink;
-        font-size: 14px * Style.z; font-weight: 600;
-        vertical-alignment: center; horizontal-alignment: center;
-    }
-    keys := FocusScope {
-        enabled: root.available;
-        key-pressed(event) => {
-            if root.available && (event.text == Key.Return || event.text == Key.Space) {
-                root.choose();
-                return accept;
-            }
-            return reject;
-        }
-    }
-    hit := TouchArea {
-        enabled: root.available;
-        mouse-cursor: pointer;
-        clicked => { keys.focus(); root.choose(); }
-    }
-}
-
 component Press inherits Rectangle {
     in property <string> label;
     in property <bool> primary;
@@ -201,15 +162,6 @@ export component MainWindow inherits Window {
     in-out property <int> basic-count;
     callback more;
     callback destination-edited;
-    callback choose-mode(string);
-    in-out property <bool> mode-visible;
-    in-out property <bool> mode-blocked;
-    in-out property <int> mode-revision;
-    in-out property <string> requested-mode;
-    in-out property <string> effective-mode;
-    in-out property <string> admin-reason;
-    in-out property <string> user-reason;
-    in-out property <string> mode-detail;
     in-out property <bool> filesystem-device;
     in-out property <int> filesystem-revision;
     callback credential(string);
@@ -376,34 +328,12 @@ export component MainWindow inherits Window {
                         }
                         if root.methods.length > 0: Rectangle {
                             background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
-                            height: ((root.credentials.length > 0 ? 114px : 58px) + (root.mode-visible ? 110px : 0px)) * Style.z;
+                            height: (root.credentials.length > 0 ? 114px : 58px) * Style.z;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
                         HorizontalLayout { height: 57px * Style.z;
                             Text { text: "Method"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                             Rectangle { horizontal-stretch: 1; }
                             Selector { width: 241px * Style.z; y: 10px * Style.z; items: root.methods; value: root.method; choose(v) => { root.choose-method(v); } }
-                        }
-                        if root.mode-visible: Rule { background: Style.divider; }
-                        if root.mode-visible: HorizontalLayout {
-                            height: 49px * Style.z; spacing: 8px * Style.z;
-                            Text { text: "Mode"; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
-                            ModeChoice {
-                                y: 7px * Style.z; width: 132px * Style.z;
-                                label: "Privileged"; selected: root.effective-mode == "privileged";
-                                busy: root.busy; reason: root.admin-reason;
-                                choose => { root.choose-mode("privileged"); }
-                            }
-                            ModeChoice {
-                                y: 7px * Style.z; width: 132px * Style.z;
-                                label: "Unprivileged"; selected: root.effective-mode == "unprivileged";
-                                busy: root.busy; reason: root.user-reason;
-                                choose => { root.choose-mode("unprivileged"); }
-                            }
-                        }
-                        if root.mode-visible: Text {
-                            height: 60px * Style.z; wrap: word-wrap;
-                            text: root.mode-detail; color: Style.secondary; font-size: 13px * Style.z;
-                            vertical-alignment: center;
                         }
                         if root.credentials.length > 0: Rule { background: Style.divider; }
                         if root.credentials.length > 0: HorizontalLayout { height: 57px * Style.z;
@@ -432,7 +362,7 @@ export component MainWindow inherits Window {
                                 Text { text: f.label; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                                 Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f; edit(v) => {
                                     f.value = v;
-                                    if f.key == "@source" || f.key == "filesystem" || f.key == "cipher" || f.key == "tag" { root.destination-edited(); }
+                                    if f.key == "@source" && root.action == "create" { root.destination-edited(); }
                                 } browse => { root.browse(i); } }
                             }
                         }
@@ -450,7 +380,7 @@ export component MainWindow inherits Window {
                     HorizontalLayout { padding-left: root.gutter; padding-right: root.gutter; spacing: 12px * Style.z;
                         Text { text: "lurker " + root.action; color: Style.secondary; font-size: 13px * Style.z; font-family: Style.mono; vertical-alignment: center; overflow: elide; }
                         Press { y: 17px * Style.z; label: "Reset"; width: 95px * Style.z; enabled: !root.busy; clicked => { root.reset(); } }
-                        Press { y: 17px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.heading; width: 205px * Style.z; clicked => { root.submit(false); } }
+                        Press { y: 17px * Style.z; primary: true; enabled: !root.busy && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.heading; width: 205px * Style.z; clicked => { root.submit(false); } }
                     }
                 }
             }

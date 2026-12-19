@@ -68,7 +68,11 @@ fn merge_native_and_user_volumes(
 }
 
 fn list_native_from_helper(helper_path: &Path) -> Result<Vec<ActiveVolume>, String> {
-    let capabilities = probe_output(Command::new(helper_path).arg("capabilities"), PROBE_TIMEOUT)?;
+    let capabilities = Command::new(helper_path)
+        .arg("capabilities")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| format!("Failed to check helper listing capabilities: {error}"))?;
     let values: serde_json::Value =
         serde_json::from_slice(&capabilities.stdout).unwrap_or_default();
     if !capabilities.status.success()
@@ -92,76 +96,6 @@ fn list_native_from_helper(helper_path: &Path) -> Result<Vec<ActiveVolume>, Stri
             .unwrap_or_else(|| "Native volume listing failed.".into()));
     }
     Ok(response.volumes)
-}
-
-const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
-
-// A probe never needs terminal input, a secret or administrator authorization.
-// Bound both the child and its pipe, including a writer inherited by another process.
-fn probe_output(cmd: &mut Command, timeout: std::time::Duration) -> Result<std::process::Output, String> {
-    use std::io::{ErrorKind, Read};
-    use std::os::fd::AsRawFd;
-    use std::time::{Duration, Instant};
-    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
-        .spawn().map_err(|e| format!("Failed to start helper probe: {e}"))?;
-    let deadline = Instant::now() + timeout;
-    let result = (|| {
-        let mut pipe = child.stdout.take().unwrap();
-        let fd = pipe.as_raw_fd();
-        // SAFETY: only the read end of our own anonymous pipe is changed.
-        let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
-        if flags < 0 || unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
-            return Err("Cannot bound the helper response.".into());
-        }
-        let mut stdout = Vec::new();
-        let mut buf = [0; 4096];
-        while Instant::now() < deadline {
-            match pipe.read(&mut buf) {
-                Ok(0) => {
-                    if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-                        return Ok(std::process::Output { status, stdout, stderr: Vec::new() });
-                    }
-                }
-                Ok(n) if stdout.len() + n <= 65536 => {
-                    stdout.extend_from_slice(&buf[..n]);
-                    continue;
-                }
-                Ok(_) => return Err("Oversized helper capability response.".into()),
-                Err(e) if matches!(e.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock) => {}
-                Err(e) => return Err(e.to_string()),
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        Err("Timed out checking helper capabilities.".into())
-    })();
-    if result.is_err() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-    result
-}
-
-#[test]
-fn helper_probe_bounds_time_and_bytes_and_has_no_terminal_input() {
-    let run = |script: &str, timeout| probe_output(Command::new("/bin/sh").args(["-c", script]), timeout);
-    let ok = run("if read input; then exit 1; fi; printf ok", PROBE_TIMEOUT).unwrap();
-    assert!(ok.status.success());
-    assert_eq!(ok.stdout, b"ok");
-    assert!(run("while :; do printf '%1024s' x; done", PROBE_TIMEOUT).unwrap_err().contains("Oversized"));
-    assert!(run("exec sleep 30", std::time::Duration::from_millis(50)).unwrap_err().contains("Timed out"));
-}
-
-pub fn negotiate_vault(helper_path:&Path, command:&CommandAction) -> Result<(),String> {
-    let Some(probe) = lurker_core::vault_modes::Preflight::for_command(command) else { return Ok(()); };
-    let expected = probe.response().map_err(|e| e.message)?;
-    let query = serde_json::to_string(&probe).map_err(|e|e.to_string())?;
-    let output = probe_output(Command::new(helper_path).args(["vault-plan", &query]), PROBE_TIMEOUT)?;
-    // This private protocol uses the same canonical JSON writer on both ends.
-    // Do not accept duplicate fields, a second reply or an unsolicited prompt.
-    if !output.status.success() || output.stdout != format!("{expected}\n").as_bytes() {
-        return Err("Helper did not confirm this vault mode, method and filesystem plan. Update the helper and refresh the form.".into());
-    }
-    Ok(())
 }
 
 pub fn run_helper(helper_path: &Path, command: CommandAction) -> Result<OperationResponse, String> {
@@ -190,19 +124,11 @@ fn run_helper_checked(
         lurker_core::VolumeType::Auto | lurker_core::VolumeType::Gocryptfs);
     // Directory requests have their own login-session capability. A row's
     // Unprivileged mode must not require Linux's separate VeraCrypt transport.
-    let user_vault = !directory_backend && command.privilege_mode() == PrivilegeMode::Unprivileged;
-    if user_vault && !cfg!(any(target_os = "linux", target_os = "macos")) {
-        return Err("This platform does not support unprivileged file vaults.".into());
-    }
-    let unprivileged = cfg!(target_os = "linux") && user_vault;
-    let luks = unprivileged && matches!(
-        command.volume_type(), lurker_core::VolumeType::Luks | lurker_core::VolumeType::Luks1
-    );
+    let unprivileged =
+        !directory_backend && command.privilege_mode() == lurker_core::PrivilegeMode::Unprivileged;
     // Closing an owned userspace session needs its existing processes and
     // fusermount, even if package helpers have since been removed.
-    let check_userspace_ready = unprivileged && command.volume_type() == lurker_core::VolumeType::Veracrypt
-        && !matches!(&command, CommandAction::Unmount(_))
-        && !matches!(&command, CommandAction::Mount(c) if c.open_only);
+    let check_userspace_ready = unprivileged && !matches!(&command, CommandAction::Unmount(_));
     let privileged_tools = !cfg!(target_os = "macos")
         && !user_session
         && command.privilege_mode() == lurker_core::PrivilegeMode::Privileged;
@@ -248,7 +174,9 @@ fn run_helper_checked(
         if check_userspace_ready {
             query.arg("--userspace-readiness");
         }
-        let result = probe_output(&mut query, PROBE_TIMEOUT)?;
+        let result = query.stdin(Stdio::null())
+            .output()
+            .map_err(|error| format!("Failed to check helper capabilities: {error}"))?;
         let capabilities: serde_json::Value =
             serde_json::from_slice(&result.stdout).unwrap_or_default();
         if !result.status.success()
@@ -291,13 +219,7 @@ fn run_helper_checked(
         {
             return Err("Installed lurker-helper does not support the current DragonFly directory lifecycle. Update it together with the desktop app.".into());
         }
-        if luks && (capabilities["protocol_version"] != 3
-            || capabilities["luks_session_protocol"].as_u64() != Some(2)
-            || capabilities["vault_mode_protocol"] != lurker_core::vault_modes::PROTOCOL)
-        {
-            return Err("Installed lurker-helper cannot manage this login-user LUKS session.".into());
-        }
-        if unprivileged && !luks && capabilities["unprivileged_veracrypt"] != true {
+        if unprivileged && capabilities["unprivileged_veracrypt"] != true {
             return Err("Installed lurker-helper does not support unprivileged operation. Update it together with the desktop app.".into());
         }
         let userspace_protocol = capabilities["userspace_backend_protocol"].as_u64();
@@ -306,7 +228,7 @@ fn run_helper_checked(
         } else {
             matches!(userspace_protocol, Some(4 | 5))
         };
-        if unprivileged && !luks
+        if unprivileged
             && (capabilities["protocol_version"] != 3 || !userspace_protocol_supported)
         {
             return Err("Installed lurker-helper does not support the durable userspace backend protocol. Update the helper and native components together.".into());
@@ -359,42 +281,24 @@ fn run_helper_checked(
             return Err("Installed lurker-helper does not support native guardian sessions on FreeBSD. Update it together with the desktop app.".into());
         }
     }
-    let payload = encode_request(&command)?;
-    drop(command);
-    submit(helper_path, payload)
+    let payload = serde_json::to_vec(&command)
+        .map_err(|err| format!("Failed to encode helper request: {err}"))?;
+
+    submit(helper_path, &payload)
 }
 
 pub fn maintenance(helper_path:&Path, request: lurker_core::actions::Maintenance) -> Result<OperationResponse,String>{
     request.validate().map_err(|e|e.message)?;
-    let out = probe_output(Command::new(helper_path).arg("capabilities"), PROBE_TIMEOUT)?;
+    let out=Command::new(helper_path).arg("capabilities").output().map_err(|e|e.to_string())?;
     let caps:serde_json::Value=serde_json::from_slice(&out.stdout).unwrap_or_default();
     if !out.status.success() || caps["maintenance_protocol"]!=1 || caps["trusted_privileged_tools"]!=true {
         return Err("Update lurker-helper before running maintenance.".into())
     }
-    let payload = encode_request(&request)?;
-    drop(request);
-    submit(helper_path, payload)
+    let payload=serde_json::to_vec(&request).map_err(|e|e.to_string())?;
+    submit(helper_path,&payload)
 }
 
-fn encode_request<T: serde::Serialize>(request: &T) -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
-    let mut bytes = zeroize::Zeroizing::new(vec![0u8; 1024 * 1024]);
-    let mut writer = std::io::Cursor::new(bytes.as_mut_slice());
-    serde_json::to_writer(&mut writer, request)
-        .map_err(|_| "Invalid or oversized helper request.".to_string())?;
-    let len = writer.position() as usize;
-    bytes.truncate(len);
-    Ok(bytes)
-}
-
-#[test]
-fn helper_encoding_is_exact_and_rejects_oversized_inputs_without_echoing() {
-    let input = serde_json::json!({"passphrase":"  punctuation \" "});
-    assert_eq!(*encode_request(&input).unwrap(), serde_json::to_vec(&input).unwrap());
-    let huge = "private marker".repeat(100_000);
-    assert_eq!(encode_request(&huge).unwrap_err(), "Invalid or oversized helper request.");
-}
-
-fn submit(helper_path:&Path,payload:zeroize::Zeroizing<Vec<u8>>)->Result<OperationResponse,String>{
+fn submit(helper_path:&Path,payload:&[u8])->Result<OperationResponse,String>{
     let mut child = Command::new(helper_path)
         .arg("run")
         .stdin(Stdio::piped())
@@ -409,7 +313,6 @@ fn submit(helper_path:&Path,payload:zeroize::Zeroizing<Vec<u8>>)->Result<Operati
             .map_err(|err| format!("Failed to write helper request: {err}"))?;
     }
 
-    drop(payload);
     let output = child
         .wait_with_output()
         .map_err(|err| format!("Failed waiting for lurker-helper: {err}"))?;
@@ -481,7 +384,6 @@ mod tests {
                 tag: None, volume_type: kind, passphrase: Some("fixture password".into()), keyfile: None, readonly: false,
             }));
             commands.push(CommandAction::Unmount(UnmountCommand {
-                assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged, target: directory.join("mount"), tag: None, volume_type: kind,
             }));
@@ -531,7 +433,6 @@ mod tests {
                 readonly: false,
             }));
             commands.push(CommandAction::Unmount(UnmountCommand {
-                assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 target: directory.join("mount"),
@@ -573,8 +474,6 @@ mod tests {
                 "cryptomator_managed_close_protocol":1,
                 "cryptomator_fence_protocol":1,
                 "dragonfly_directory_protocol":1,
-                // Keep the OpenBSD member fence satisfied while isolating the guardian.
-                "raid1c_members":true,
                 "freebsd_native_guardian_protocol":capability
             });
             fs::write(
@@ -782,7 +681,6 @@ fi
                 passphrase: Some("synthetic test password".into()), keyfile: None, readonly: false,
             }),
             CommandAction::Unmount(lurker_core::UnmountCommand {
-                assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 target: directory.join("mount"), tag: None, volume_type: VolumeType::Auto,
@@ -918,7 +816,6 @@ fi
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         fn row(name: &str, mode: PrivilegeMode) -> ActiveVolume {
             ActiveVolume {
-                backend: None,
                 privilege_mode: mode,
                 source_path: Some(format!("/tmp/{name}").into()),
                 readonly: false,
@@ -974,7 +871,6 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Privileged,
             target: directory.join("unused"),
@@ -1055,7 +951,6 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Privileged,
             target: directory.join("unused"),
@@ -1126,7 +1021,6 @@ fi
         fs::write(&helper, "#!/bin/sh\nif [ \"$1\" = capabilities ]; then printf '%s\\n' '{\"protocol_version\":2}'; else : > \"${0}.ran\"; fi\n").unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Privileged,
             target: directory.join("unused"),
@@ -1163,7 +1057,6 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             target: directory.join("unused"),
@@ -1185,12 +1078,11 @@ fi
         let helper = directory.join("old-helper");
         fs::write(
             &helper,
-            "#!/bin/sh\n: > \"$0.called\"\nif [ \"$1\" = run ]; then : > \"${0}.ran\"; fi\nexit 64\n",
+            "#!/bin/sh\nif [ \"$1\" = run ]; then : > \"${0}.ran\"; fi\nexit 64\n",
         )
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             target: directory.join("unused"),
@@ -1202,47 +1094,8 @@ fi
         assert!(run_helper(&helper, command)
             .unwrap_err()
             .contains("does not support unprivileged"));
-        assert_eq!(
-            directory.join("old-helper.called").exists(),
-            cfg!(any(target_os = "linux", target_os = "macos"))
-        );
         assert!(!directory.join("old-helper.ran").exists());
         fs::remove_dir_all(directory).unwrap();
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn luks_close_negotiates_its_own_session_protocol_without_veracrypt() {
-        let _guard = HELPER_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("lurker-luks-helper-{}", std::process::id()));
-        fs::create_dir(&dir).unwrap();
-        let helper = dir.join("helper");
-        for (version, accepted) in [("null", false), ("1", false), ("true", false), ("2", true)] {
-            fs::write(&helper, format!(r#"#!/bin/sh
-if [ "$1" = capabilities ] && [ "$#" -eq 1 ]; then
-  printf '%s\n' '{{"protocol_version":3,"vault_mode_protocol":2,"luks_session_protocol":{version},"unprivileged_veracrypt":false}}'
-else
-  cat > "$0.input"
-  printf '%s\n' '{{"ok":true,"logs":[],"error":null}}'
-fi
-"#)).unwrap();
-            fs::set_permissions(&helper, fs::Permissions::from_mode(0o700)).unwrap();
-            for volume_type in [VolumeType::Luks1, VolumeType::Luks] {
-                let command = CommandAction::Unmount(UnmountCommand {
-                    assert_file_vault: true, force: false, privilege_mode: PrivilegeMode::Unprivileged,
-                    target: dir.join("unused"), tag: None, volume_type,
-                });
-                let result = run_helper(&helper, command);
-                assert_eq!(dir.join("helper.input").exists(), accepted);
-                if accepted {
-                    assert!(result.unwrap().ok);
-                    fs::remove_file(dir.join("helper.input")).unwrap();
-                } else {
-                    assert!(result.unwrap_err().contains("login-user LUKS session"));
-                }
-            }
-        }
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[cfg(target_os = "linux")]
@@ -1266,7 +1119,6 @@ fi
 "#).unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             target: directory.join("unused"),
@@ -1320,7 +1172,6 @@ fi
         assert!(!directory.join("helper.request").exists());
         fs::remove_file(directory.join("helper.readiness")).unwrap();
         let close = CommandAction::Unmount(UnmountCommand {
-            assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             target: directory.join("mount"),
@@ -1419,7 +1270,6 @@ fi
             .contains("durable userspace backend protocol"));
         assert!(!directory.join("helper.request").exists());
         let close = CommandAction::Unmount(UnmountCommand {
-            assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             target: directory.join("mount"),
@@ -1457,7 +1307,6 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Privileged,
             target: directory.join("unused"),

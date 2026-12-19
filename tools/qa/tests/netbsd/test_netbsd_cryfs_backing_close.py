@@ -3,12 +3,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
-from lurker_lab.common.inventory import Host
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.netbsd.netbsd_cryfs_backing_close import close_cryfs_backing
 from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe
 from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
-from lurker_lab.suites.worker import netbsd_fuse_status, required_capabilities
+from lurker_lab.suites.worker import required_capabilities
 
 
 class NetBSDCryFSBackingCloseTests(unittest.TestCase):
@@ -59,18 +58,6 @@ class NetBSDCryFSBackingCloseTests(unittest.TestCase):
                 with self.assertRaises(CaseFailed):
                     self.run_close(busy=busy, exit_value=exit_value, status=status)
         self.case.cleanup_private_terminal_operation.assert_not_called()
-
-    def test_deferred_fuse_probe_uses_worker_python_without_a_site_override(self):
-        host = Host("netbsd", "assigned", {}, {}, 1, ())
-        self.assertEqual(required_capabilities(self.case.recipe), {"host.netbsd-fuse"})
-        for status in ("ready", "blocked"):
-            with self.subTest(status=status), patch("lurker_lab.common.checks.netbsd_fuse_probe.probe") as probe:
-                probe.return_value = {"status": status}
-                self.assertEqual(netbsd_fuse_status(host, "/chosen/python", {}, self.case.work), status)
-                selected, environment, journal = probe.call_args.args
-                self.assertEqual(selected.tools, {"python": "/chosen/python"})
-                self.assertEqual(host.tools, {})
-                self.assertEqual((environment, journal), ({}, self.case.work))
 
     def test_n04_frozen_assertions_require_cryfs_close_before_backing_close(self):
         recipe = storage_case_recipe("netbsd", "N04")

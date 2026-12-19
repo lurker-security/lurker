@@ -19,15 +19,14 @@ PACKAGERS = {
     "freebsd": "pkg", "dragonflybsd": "pkg", "netbsd": "pkg_create",
     "openbsd": "pkg_create", "macos": "hdiutil",
 }
-LINUX_HEADERS = ("fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig",
-                 "libgcrypt", "libargon2", "json-c", "uuid", "devmapper", "popt", "gpg-error")
+LINUX_HEADERS = ("fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig")
 COMMANDS = {"python": "python3", "maven": "mvn"}
 VERSION_ARGS = {
     "go": ["version"], "java": ["-version"],
     "bash": ["--noprofile", "--norc", "-c", 'echo "$BASH_VERSION"'],
 }
 VERSIONED = {"git", "python", "rustc", "cargo", "cc", "c++", "cmake", "make", "patch",
-             "go", "maven", "java", "javac", "jlink", "uv", "jextract", "pkg-config", "bash", "gpg", "gpgv"}
+             "go", "maven", "java", "javac", "jlink", "uv", "jextract", "pkg-config", "bash"}
 
 
 def required_tools(target):
@@ -49,7 +48,7 @@ def required_tools(target):
     elif target == "macos":
         names.update({"uv", "clang", "xcrun", "otool", "lipo", "install_name_tool", "codesign", "diskutil", "iconutil"})
     else:
-        names.update({"gcc", "g++", "strip", "uv", "gpg", "gpgv", "gpgrt-config"})
+        names.update({"gcc", "g++", "strip", "uv"})
         if target == "archlinux":
             names.add("zstd")
     if PACKAGERS[target]:

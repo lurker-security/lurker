@@ -17,30 +17,6 @@ pub struct MountInfo {
     pub fs_type: String,
 }
 
-#[cfg(target_os = "linux")]
-pub(crate) fn verify_file_vault_target(target: &ResolvedUmountTarget) -> AppResult<()> {
-    let mismatch = || AppError::new("Mode or method does not match the active file vault owner.");
-    if !matches!(target.target_kind, ResolvedTargetKind::File | ResolvedTargetKind::Mountpoint)
-        || !target.mapper_name.starts_with("lurker_")
-    {
-        return Err(mismatch());
-    }
-    // For a mountpoint require a single loop backing. File targets
-    // are also checked against the live loop inode during teardown.
-    if target.target_kind == ResolvedTargetKind::Mountpoint {
-        let mapper = fs::canonicalize(&target.mapper_path).map_err(|_| mismatch())?;
-        let slaves = Path::new("/sys/class/block")
-            .join(mapper.file_name().ok_or_else(mismatch)?)
-            .join("slaves");
-        let mut entries = fs::read_dir(slaves).map_err(|_| mismatch())?;
-        let dev = entries.next().and_then(Result::ok).ok_or_else(mismatch)?;
-        if entries.next().is_some() || !dev.path().join("loop/backing_file").is_file() {
-            return Err(mismatch());
-        }
-    }
-    Ok(())
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ResolvedUmountTarget {
     pub target_kind: ResolvedTargetKind,
@@ -518,27 +494,6 @@ fn unescape_mount_field(value: &str) -> OsString {
 #[cfg(test)]
 mod tests {
     use super::{mapper_name_for_tag, parse_mountinfo_line, size_gb_to_mib, unescape_mount_field};
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn mode_assertions_refuse_non_file_owners_before_any_device_lookup() {
-        use super::{verify_file_vault_target, ResolvedTargetKind, ResolvedUmountTarget};
-        use std::path::PathBuf;
-        let mut target = ResolvedUmountTarget {
-            target_kind: ResolvedTargetKind::Block,
-            mapper_name: "lurker_test".to_owned(),
-            mapper_path: PathBuf::new(),
-            mountpoint: None,
-            origin: PathBuf::new(),
-        };
-        assert!(verify_file_vault_target(&target).is_err());
-        target.target_kind = ResolvedTargetKind::Mapper;
-        assert!(verify_file_vault_target(&target).is_err());
-        target.target_kind = ResolvedTargetKind::File;
-        assert!(verify_file_vault_target(&target).is_ok());
-        target.mapper_name = "foreign".to_owned();
-        assert!(verify_file_vault_target(&target).is_err());
-    }
 
     #[test]
     fn size_parser_accepts_decimals() {

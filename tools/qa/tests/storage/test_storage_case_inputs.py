@@ -63,52 +63,6 @@ class StorageCaseInputControls(unittest.TestCase):
         self.case.plan['fixtures_sha256'] = hashlib.sha256(json_bytes(self.lock)).hexdigest()
         return path
 
-    def mac_job(self):
-        from lurker_lab.suites.macos.macos_reopen import macos_reopen_recipe
-
-        physical = self.root / 'physical'
-        job = physical / 'round'
-        job.mkdir(mode=0o700, parents=True)
-        self.archive.rename(job / 'inputs')
-        alias = self.root / 'site'
-        alias.symlink_to(physical, target_is_directory=True)
-        recipe = macos_reopen_recipe('apfs')
-        recipe['parameters']['inputs'] = self.pins
-        planned = {'host': 'macos', 'key': recipe['key'],
-                   'recipe_sha256': hashlib.sha256(json_bytes(recipe)).hexdigest(),
-                   'assertions': [step['id'] for step in recipe['assertions']]}
-        case = Case(self.case.plan, planned, recipe, '1' * 64, self.root / 'mac-results', alias / 'round/cases')
-        case.check('installed-artifact-match', True)
-        self.assertEqual(case.work.parent, job / 'cases')
-        return case, alias / 'round/inputs'
-
-    def test_macos_reopen_admits_the_original_round_through_the_site_alias(self):
-        case, archive = self.mac_job()
-        target = prepare_storage_case_inputs(case, str(archive))
-        self.assertEqual({path.name: path.read_bytes() for path in target.iterdir()}, self.content)
-        self.assertEqual(case.steps[-1]['status'], 'PASS')
-
-    def test_macos_reopen_rejects_a_redirected_site_even_with_the_original_fixture_bytes(self):
-        case, archive = self.mac_job()
-        replacement = self.root / 'other/round'
-        replacement.mkdir(mode=0o700, parents=True)
-        from shutil import copytree
-        copytree(archive, replacement / 'inputs')
-        alias = archive.parent.parent
-        alias.unlink()
-        alias.symlink_to(replacement.parent, target_is_directory=True)
-        with self.assertRaises(CaseFailed):
-            prepare_storage_case_inputs(case, archive)
-        self.assertFalse((case.work / 'storage-inputs').exists())
-
-    def test_macos_reopen_rejects_an_input_directory_link(self):
-        case, archive = self.mac_job()
-        archive.rename(self.archive)
-        archive.symlink_to(self.archive, target_is_directory=True)
-        with self.assertRaises(CaseFailed):
-            prepare_storage_case_inputs(case, archive)
-        self.assertFalse((case.work / 'storage-inputs').exists())
-
     def test_storage_inputs_allow_verified_reader_bundle_without_materializing_it(self):
         self.set_reader_bundle()
         target = prepare_storage_case_inputs(self.case, self.archive)

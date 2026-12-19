@@ -11,7 +11,6 @@ from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from .linux_create_policy import no_private_sessions
-from .linux_login_mounts import LoginMounts
 from .linux_cross_mode_control import mount_at, prove_login_backing
 from .linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
@@ -66,26 +65,6 @@ def linux_userspace_veracrypt_recipe(host, identifier='V04'):
 
 class UserspaceVeraCrypt:
     filesystem_name = 'btrfs'
-    login_mounts = None
-
-    def reserve_mounts(self):
-        # Leave encrypted bytes and keys on the assigned storage. Only FUSE
-        # mountpoints and transient session state need the login runtime.
-        if self.identity.host_id != 'ubuntu':
-            return
-        parent = Path('/run/user') / str(self.identity.uid)
-        try:
-            LoginMounts.inspect(parent)
-        except (OSError, ValueError):
-            self.case.block('setup', {'capability': 'private-login-runtime'})
-        self.login_mounts = LoginMounts(parent, self.case)
-        self.login_mounts.initialize()
-        self.temporary = self.login_mounts.tmp
-        self.runtime = self.login_mounts.runtime
-        self.target = self.point = self.login_mounts.target
-        # Use the product's ordinary TMPDIR fallback. The frozen command
-        # environment excludes inherited XDG session state.
-        self.environment = self.environment | {'TMPDIR': str(self.temporary)}
 
     def __init__(self, case, inputs, identity, state):
         self.case, self.inputs, self.identity = case, inputs, identity
@@ -103,8 +82,7 @@ class UserspaceVeraCrypt:
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
 
     def released(self, label, *, cleanup=False):
-        return (self.inventory(label, cleanup=cleanup) == self.before and no_private_sessions(self.temporary)
-                and (self.login_mounts is None or no_private_sessions(self.case.work / 'tmp')))
+        return (self.inventory(label, cleanup=cleanup) == self.before and no_private_sessions(self.temporary))
 
     def argv(self, action, operands):
         return [self.binary, action, '--method', 'veracrypt', *map(str, operands)]
@@ -284,8 +262,6 @@ class UserspaceVeraCrypt:
                 if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
                     return {'clean': False, 'problem': 'original-volume-close-unverified'}
             if self.released('cleanup-closed', cleanup=True):
-                if self.login_mounts is not None:
-                    self.login_mounts.release(self.source)
                 return cleanup_private_trees(case)
         except (OSError, ValueError, TypeError, KeyError) as error:
             return {'clean': False, 'problem': str(error)}
@@ -312,7 +288,6 @@ def run_user_veracrypt(lifecycle):
                              'required_bytes': required, 'path': str(lifecycle.source.parent)})
     case.cleanup = 'unknown'
     try:
-        lifecycle.reserve_mounts()
         lifecycle.exercise()
     except (OSError, ValueError, TypeError, KeyError) as error:
         case.add_evidence('userspace-veracrypt-error', {'problem': str(error)})

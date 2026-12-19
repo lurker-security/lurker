@@ -1,7 +1,6 @@
 """One native case owns its work, ordered observations and terminal receipt."""
 
 import hashlib
-import os
 from pathlib import Path
 from subprocess import SubprocessError
 import time
@@ -50,15 +49,7 @@ class Case:
         if (self.result_root / case_path(planned["key"])).exists():
             raise ValueError("case already has a terminal receipt; no replacement is permitted")
         self.prefix = hashlib.sha256(planned["key"].encode()).hexdigest()
-        directory = private_directory(work_root)
-        if recipe.get("host") == "macos" and recipe.get("artifact_kind") == "installed":
-            # diskutil and Lurker report canonical image and mount paths. Keep
-            # one spelling from allocation through cleanup, even if the site
-            # root has an alias. Never resolve a fixture or an observed path.
-            if directory.resolve(strict=True) != work_path or not os.path.samestat(directory.lstat(), work_path.lstat()):
-                raise ValueError("Mac case work directory changed during admission")
-            directory = work_path
-        self.work = directory / self.prefix
+        self.work = private_directory(work_root) / self.prefix
         self.started, self.beginning = utc_text(utc_now()), time.monotonic()
         self.elapsed_ms = 0
         self.steps, self.evidence, self.retained = [], [], []

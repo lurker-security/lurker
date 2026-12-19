@@ -12,7 +12,7 @@ def helper_capabilities(system):
     if system not in SYSTEMS:
         raise ValueError('unknown native helper protocol profile')
     linux, mac = system == 'Linux', system == 'Darwin'
-    return {'protocol_version': 3, 'vault_mode_protocol': 2, 'unlock_protocol': 1, 'maintenance_protocol': 1,
+    return {'protocol_version': 3, 'unlock_protocol': 1, 'maintenance_protocol': 1,
             'directory_backends': True, 'folder_supervision_protocol': 1,
             'native_volume_listing': 1 if system in SYSTEMS - {'Linux', 'Darwin'} else None,
             'dragonfly_directory_protocol': 1 if system == 'DragonFly' else None,
@@ -22,7 +22,6 @@ def helper_capabilities(system):
             'macos_native_guardian_protocol': 1 if mac else None,
             'raid1c_members': system == 'OpenBSD', 'dragonfly_veracrypt_filesystem': system == 'DragonFly',
             'noninteractive_sudo': not mac, 'trusted_privileged_tools': not mac,
-            'luks_session_protocol': 2 if linux else None,
             'unprivileged_veracrypt': linux, 'userspace_backend_protocol': 5 if linux else None,
             'userspace_backend_ready': None, 'userspace_backend_error': None,
             'linux_loop_lease_protocol': 1 if linux else None,
