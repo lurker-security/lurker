@@ -203,7 +203,11 @@ pub fn find_mountpoint_for_source(source: &Path) -> AppResult<Option<PathBuf>> {
 
 pub fn mapper_name_from_device_path(device_path: &Path) -> AppResult<String> {
     if device_path.starts_with("/dev/mapper") {
-        return Ok(normalize_mapper_name(device_path));
+        let name = normalize_mapper_name(device_path);
+        if name.is_empty() || name.starts_with('-') || name.contains('/') || matches!(name.as_str(), "." | "..") {
+            return Err(AppError::new("Invalid mapper name."));
+        }
+        return Ok(name);
     }
 
     let canonical_device = canonical_device_path(device_path);
@@ -589,6 +593,14 @@ mod tests {
         assert_eq!(
             super::mapper_name_for_path(path).unwrap(),
             super::mapper_name_for_path(&std::env::current_dir().unwrap().join(path)).unwrap()
+    #[test]
+    fn mapper_references_must_be_a_single_device_name() {
+        for bad in ["../other", "", "-h", ".", "a/b", "/elsewhere"] {
+            let path = format!("/dev/mapper/{bad}");
+            assert!(super::mapper_name_from_device_path(path.as_ref()).is_err());
+        }
+    }
+
         );
     }
 
