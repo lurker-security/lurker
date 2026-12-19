@@ -19,7 +19,7 @@ GO_MINIMUM = inputs("folders")["gocryptfs"]["go_minimum"]
 
 
 def suitable(record):
-    match = re.search(r"\bgo(\d+[.]\d+(?:[.]\d+)?)(?=\s|$)", record.get("version", ""))
+    match = re.search(r"\bgo(\d+[.]\d+(?:[.]\d+)?)(?:-X:[a-z0-9,]+)?(?=\s|$)", record.get("version", ""))
     return record.get("exit") == 0 and bool(match) and at_least(match[1], GO_MINIMUM)
 
 

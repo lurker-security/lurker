@@ -43,6 +43,7 @@ class GoTests(unittest.TestCase):
 
     def test_native_version_is_checked_against_builder_minimum(self):
         self.assertTrue(suitable({"exit": 0, "version": COMPILER}))
+        self.assertTrue(suitable({"exit": 0, "version": f"go version go{GO_VERSION}-X:nodwarf5 linux/amd64"}))
         self.assertFalse(suitable({"exit": 0, "version": f"go{GO_VERSION}rc1"}))
         self.assertFalse(suitable({"exit": 0, "version": "go version go1.24.9 linux/amd64"}))
         self.assertFalse(suitable({"exit": 1, "version": COMPILER}))
