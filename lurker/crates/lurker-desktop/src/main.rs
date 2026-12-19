@@ -73,23 +73,43 @@ fn storage(cmd: CommandAction) -> AppResult<String> {
     helper::negotiate_vault(&helper, &cmd).map_err(AppError::new)?;
     response(run_helper(&helper, cmd))
 }
-// This route must never enter storage(), which can ask the OS for authorization.
-fn configured_session_close(cmd: lurker_core::UnmountCommand) -> AppResult<String> {
-    #[cfg(not(target_os = "macos"))]
-    if !cmd.force
-        && lurker_core::effective_uid() != 0
-        && (cmd.privilege_mode == lurker_core::PrivilegeMode::Unprivileged
-            || lurker_core::request_requires_user_session(&CommandAction::Unmount(cmd.clone()))?)
-    {
-        lurker_core::run_configured_close(cmd, lurker_core::Output::silent())?;
-        return Ok("Closed the configured source.".to_owned());
+#[cfg(not(target_os = "macos"))]
+fn configured_close_allowed(cmd: &lurker_core::UnmountCommand, root: bool) -> AppResult<bool> {
+    use lurker_core::PrivilegeMode;
+    if cmd.force || cmd.privilege_mode == PrivilegeMode::Unknown {
+        return Ok(false);
     }
-    #[cfg(target_os = "macos")]
-    let _ = cmd;
-    Err(AppError::new(
-        "Session close requires existing authority. Use ordinary Close for interactive authorization.",
-    ))
+    let login = cmd.privilege_mode == PrivilegeMode::Unprivileged
+        || lurker_core::request_requires_user_session(&CommandAction::Unmount(cmd.clone()))?;
+    Ok(if login { !root } else { root })
 }
+
+// Never enter storage() here. It can ask the OS for authorization.
+#[cfg(not(target_os = "macos"))]
+fn configured_session_close(mut cmd: lurker_core::UnmountCommand) -> AppResult<String> {
+    let root = lurker_core::effective_uid() == 0;
+    if !configured_close_allowed(&cmd, root)? {
+        return Err(AppError::new(
+            "Session close requires existing authority. Use ordinary Close for interactive authorization.",
+        ));
+    }
+    if root {
+        cmd.target = lurker_core::trusted_privileged_storage_source(&cmd.target)?;
+    }
+    let metadata = std::fs::metadata(&cmd.target)
+        .map_err(|e| AppError::io("Inspect shutdown source", e))?;
+    let valid = if cmd.volume_type.is_directory() {
+        metadata.is_dir()
+    } else {
+        metadata.is_file()
+    };
+    if !valid {
+        return Err(AppError::new("Use the encrypted source file or directory."));
+    }
+    lurker_core::run_configured_close(cmd, lurker_core::Output::silent())?;
+    Ok("Closed the configured source.".to_owned())
+}
+
 fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
     let req = Request::parse(&args.iter().map(OsString::from).collect::<Vec<_>>())?;
     match req.route(&secrets)? {
@@ -113,16 +133,10 @@ fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
                 helper::list_desktop_volumes(helper.as_deref()).map_err(AppError::new)?;
             req.sessions(sessions)
         }
+        #[cfg(target_os = "macos")]
+        Route::Shutdown(_) => Err(AppError::new("sessionClose is available on Linux and BSD.")),
+        #[cfg(not(target_os = "macos"))]
         Route::Shutdown(cmd) => {
-            let metadata = std::fs::metadata(&cmd.target)
-                .map_err(|e| AppError::io("Inspect shutdown source", e))?;
-            if !(if cmd.volume_type.is_directory() {
-                metadata.is_dir()
-            } else {
-                metadata.is_file()
-            }) {
-                return Err(AppError::new("Use the encrypted source file or directory."));
-            }
             let timeout = req.text("timeout").and_then(|s| s.parse::<u64>().ok());
             let close = move || configured_session_close(cmd);
             if let Some(seconds) = timeout {
@@ -461,23 +475,30 @@ mod tests {
             MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     }
 
+    #[cfg(not(target_os = "macos"))]
     #[test]
-    fn configured_close_refuses_native_or_forced_teardown_without_authorization() {
+    fn configured_close_requires_matching_authority_and_never_forces() {
         use lurker_core::{PrivilegeMode, UnmountCommand, VolumeType};
-        for (privilege_mode, force) in [
-            (PrivilegeMode::Privileged, false),
-            (PrivilegeMode::Unprivileged, true),
-        ] {
-            let command = UnmountCommand {
-                assert_file_vault: false,
-                force,
-                privilege_mode,
-                target: "/unopened-vault".into(),
-                tag: None,
-                volume_type: VolumeType::Luks1,
-            };
-            let error = configured_session_close(command).unwrap_err();
-            assert!(error.message.contains("requires existing authority"));
+        let mut cmd = UnmountCommand {
+            assert_file_vault: false,
+            force: false,
+            privilege_mode: PrivilegeMode::Privileged,
+            target: "/unopened-vault".into(),
+            tag: None,
+            volume_type: VolumeType::Luks1,
+        };
+        for root in [false, true] {
+            for (mode, allowed) in [
+                (PrivilegeMode::Privileged, root),
+                (PrivilegeMode::Unprivileged, !root),
+                (PrivilegeMode::Unknown, false),
+            ] {
+                cmd.privilege_mode = mode;
+                cmd.force = false;
+                assert_eq!(configured_close_allowed(&cmd, root).unwrap(), allowed);
+                cmd.force = true;
+                assert!(!configured_close_allowed(&cmd, root).unwrap());
+            }
         }
     }
 
