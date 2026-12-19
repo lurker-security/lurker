@@ -1,0 +1,9 @@
+{
+  "url": "https://cdn.openbsd.org/pub/OpenBSD/8.0/amd64/xserv80.tgz",
+  "bytes": 12021505,
+  "sha256": "2aaf32fc22e987d36dd2f0b8182a557eaa1b03e76a6d7c43c6a56776c83b9a45",
+  "xvfb": {
+    "bytes": 2570160,
+    "sha256": "679c712d6469250c93442aa0af218acebad8fc26d09cf3cb71f7c34aba46f643"
+  }
+}
