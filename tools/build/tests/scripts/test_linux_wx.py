@@ -36,7 +36,7 @@ class LinuxWxTests(unittest.TestCase):
         return {"schema": 1, "inputs": self.inputs, "files": wx.inventory(self.prefix)}
 
     def legacy_evidence(self):
-        config = self.prefix / "lib/wx/config/base-unicode-static-3.2"; config.write_text("not executed")
+        config = self.prefix / f"lib/wx/config/base-unicode-static-{wx.ABI}"; config.write_text("not executed")
         (self.prefix / "bin").mkdir(); (self.prefix / "bin/wx-config").symlink_to(config)
         directory = self.root / "minimal-build"; directory.mkdir()
         executable = str(Path(sys.executable).resolve())

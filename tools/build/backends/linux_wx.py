@@ -1,4 +1,4 @@
-"""Pinned build-only wxBase dependency for private Linux VeraCrypt helpers.
+"""Build-only wxBase dependency for private Linux VeraCrypt helpers.
 
 Source, compiler/configuration and the installed headers/static archives are
 checked before reuse. All compilation is out of tree; no host installation,
@@ -18,9 +18,16 @@ import tarfile
 import tempfile
 import urllib.request
 
-VERSION = "3.2.8.1"
-URL = "https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.8.1/wxWidgets-3.2.8.1.tar.bz2"
-SHA256 = "ad0cf6c18815dcf1a6a89ad3c3d21a306cd7b5d99a602f77372ef1d92cb7d756"
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+try:
+    from lurker_lab.common.dependencies import inputs as release_inputs
+finally:
+    sys.path.pop(0)
+
+WX = release_inputs("veracrypt", ROOT)["wxwidgets"]
+VERSION, URL, SHA256 = WX["version"], WX["url"], WX["sha256"]
+ABI = ".".join(VERSION.split(".")[:2])
 FLAGS = ("--disable-shared", "--disable-gui", "--disable-secretstore", "--disable-debug",
          "--disable-protocol", "--disable-protocols", "--disable-url", "--disable-ipc", "--disable-sockets",
          "--without-libcurl", "--disable-fs_inet", "--without-expat", "--with-regex=builtin", "--with-zlib=sys")
@@ -194,7 +201,7 @@ def adopt_experiment(root, inputs, prefix):
     if old_files.get("files") != regular:
         raise RuntimeError("Legacy wx installed artifacts differ from verified inventory")
     links = {name: value for name, value in actual.items() if "symlink" in value}
-    expected = str(prefix / "lib/wx/config/base-unicode-static-3.2")
+    expected = str(prefix / f"lib/wx/config/base-unicode-static-{ABI}")
     if links != {"bin/wx-config": {"symlink": expected}}:
         raise RuntimeError("Legacy wx installation has unexpected/unverified symlinks")
     return {"method": "verified-experiment-adoption", "specification_sha256": digest(specification),
@@ -240,12 +247,13 @@ def build(cache_dir, jobs=8, offline=False):
             subprocess.run(["make", "install"], cwd=directory, env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
         provenance = {"method": "pinned-source-out-of-tree-build", "historical_compiler_binary_hash_recorded": True}
     files = inventory(prefix)
-    required = ("lib/libwx_baseu-3.2.a", "lib/libwxregexu-3.2.a", "lib/wx/include/base-unicode-static-3.2/wx/setup.h")
+    required = (f"lib/libwx_baseu-{ABI}.a", f"lib/libwxregexu-{ABI}.a",
+                f"lib/wx/include/base-unicode-static-{ABI}/wx/setup.h")
     if any(name not in files or "sha256" not in files[name] for name in required):
         raise RuntimeError("Private static wxBase installation is incomplete")
     config = prefix / "bin/wx-config"
     libs = subprocess.check_output([config, "--libs", "base"], text=True).strip()
-    if str(prefix / "lib/libwx_baseu-3.2.a") not in libs or any(name in libs for name in ("-lcurl", "-lexpat", "-lsecret", "-lglib", "-lgio")):
+    if str(prefix / required[0]) not in libs or any(name in libs for name in ("-lcurl", "-lexpat", "-lsecret", "-lglib", "-lgio")):
         raise RuntimeError("wxBase is not static/minimal as required")
     metadata = {"schema": 1, "inputs": inputs, "source_dir": str(source), "archive": str(archive),
                 "wx_config": str(config), "config": flags, "files": files, "provenance": provenance,

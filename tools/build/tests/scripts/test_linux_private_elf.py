@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import json
 from pathlib import Path
 import shutil
@@ -200,17 +201,24 @@ class PrivateElfTests(unittest.TestCase):
         self.assertEqual(recorded["package"], package)
         self.assertEqual(recorded["notice_sources"][0]["notice_package"], donor)
 
+    def test_bad_download_does_not_poison_the_release_cache(self):
+        with mock.patch.object(elf.urllib.request, "urlopen", return_value=io.BytesIO(b"invalid archive")):
+            with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
+                elf.patcher(self.root)
+        self.assertFalse(list(self.root.rglob("source.tar.bz2")))
+
     def test_mutated_bootstrap_archive_is_rejected(self):
-        cache = self.root / "patchelf-0.18.0"; cache.mkdir()
+        cache = self.root / f"patchelf-{elf.PATCHELF_VERSION}"; cache.mkdir()
         (cache / "source.tar.bz2").write_bytes(b"invalid archive")
         with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
             elf.patcher(self.root, offline=True)
 
     def test_changed_cached_bootstrap_binary_is_rejected(self):
-        cache = self.root / "patchelf-0.18.0"; (cache / "source/src").mkdir(parents=True)
+        cache = self.root / f"patchelf-{elf.PATCHELF_VERSION}"; (cache / "source/src").mkdir(parents=True)
         (cache / "source.tar.bz2").write_bytes(b"archive checked by mock")
         (cache / "source/src/patchelf").write_bytes(b"changed cached tool")
-        (cache / "build.json").write_text(json.dumps({"archive_sha256": elf.PATCHELF_SHA256, "binary_sha256": "original"}))
+        (cache / "build.json").write_text(json.dumps({"archive_url": elf.PATCHELF_URL,
+                                                     "archive_sha256": elf.PATCHELF_SHA256, "binary_sha256": "original"}))
         with mock.patch.object(elf, "digest", side_effect=lambda p: elf.PATCHELF_SHA256 if Path(p).name == "source.tar.bz2" else "changed"):
             with self.assertRaisesRegex(RuntimeError, "differs from its receipt"):
                 elf.patcher(self.root, offline=True)

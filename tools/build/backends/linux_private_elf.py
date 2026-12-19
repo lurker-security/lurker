@@ -14,13 +14,22 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tarfile
 import tempfile
 import urllib.request
 
-PATCHELF_VERSION = "0.18.0"
-PATCHELF_URL = "https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0.tar.bz2"
-PATCHELF_SHA256 = "1952b2a782ba576279c211ee942e341748fdb44997f704dd53def46cd055470b"
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+try:
+    from lurker_lab.common.dependencies import inputs
+finally:
+    sys.path.pop(0)
+
+PATCHELF = inputs("veracrypt", ROOT)["patchelf"]
+PATCHELF_VERSION = PATCHELF["version"]
+PATCHELF_URL = PATCHELF["url"]
+PATCHELF_SHA256 = PATCHELF["sha256"]
 SYSTEM = re.compile(r"^(?:ld(?:-linux[^/]*|64)?\.so(?:\..*)?|lib(?:c|m|pthread|dl|rt|resolv|util|anl|nss_[^/]+|BrokenLocale)\.so(?:\..*)?)$")
 BASELINE = re.compile(r"^(?:ld(?:-linux[^/]*|64)?\.so(?:\..*)?|lib(?:c|m|pthread|dl|rt|resolv|util|anl|nss_[^/]+|BrokenLocale|stdc\+\+|gcc_s)\.so(?:\..*)?)$")
 HOST_FUSE = re.compile(r"^lib(?:fuse(?:3|-t)?|osxfuse|refuse|puffs)\.so(?:\.[0-9]+)*$")
@@ -175,7 +184,7 @@ def private_closure(helpers, host_libraries=None):
 
 def patcher(cache_dir, offline=False):
     """Use a pinned private build tool, without modifying the host installation."""
-    cache = Path(cache_dir).resolve() / "patchelf-0.18.0"
+    cache = Path(cache_dir).resolve() / f"patchelf-{PATCHELF_VERSION}"
     cache.mkdir(parents=True, exist_ok=True)
     archive = cache / "source.tar.bz2"
     if not archive.exists():
@@ -185,6 +194,8 @@ def patcher(cache_dir, offline=False):
         try:
             with urllib.request.urlopen(PATCHELF_URL, timeout=120) as source, temporary.open("xb") as target:
                 shutil.copyfileobj(source, target)
+            if digest(temporary) != PATCHELF_SHA256:
+                raise RuntimeError("Downloaded patchelf source checksum mismatch")
             temporary.replace(archive)
         finally:
             temporary.unlink(missing_ok=True)
@@ -196,7 +207,8 @@ def patcher(cache_dir, offline=False):
         if not receipt.exists():
             raise RuntimeError("Private patchelf cache has no verified build receipt")
         previous = json.loads(receipt.read_text())
-        if previous.get("archive_sha256") != PATCHELF_SHA256 or previous.get("binary_sha256") != digest(executable):
+        if (previous.get("archive_url") != PATCHELF_URL or previous.get("archive_sha256") != PATCHELF_SHA256
+                or previous.get("binary_sha256") != digest(executable)):
             raise RuntimeError("Private patchelf cached build differs from its receipt")
     else:
         source = cache / "source"
