@@ -59,8 +59,8 @@ class ReleasedInputs(unittest.TestCase):
             builder.release_provenance(self.source, self.library, self.include,
                                        self.provenance, "0" * 64)
 
-    def test_historical_pin_cannot_be_relabeled(self):
-        self.value["lkl_commit"] = "c4d0895ead9badb52f7bbffe3d529c61c8fc9485"
+    def test_wrong_source_commit(self):
+        self.value["lkl_commit"] = "0" * 40
         with self.assertRaises(ValueError): self.verify()
 
     def test_wrong_release_tree(self):

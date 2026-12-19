@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "lkl": {
+    "repository": "https://github.com/HuanchuanTech/lkl.git",
+    "commit": "2cdd0e976095d14a63bbb1e9462b0e20cda9ea5b",
+    "tree": "10b8a68c688ff76ea76537f2fca965b718f3c349",
+    "tar_sha256": "1fe2a80c0df5d778f7a1d3f0b3ecaded16230caa859f6086eb3069331746dc4f",
+    "deployment_target": "15.4",
+    "pre_patch_sha256": {
+      "tools/lkl/lib/virtio_blk.c": "7f8cd122383ebca3ba5f497c6eddfcf302a35c6ed108be56b7823f2528dd370a",
+      "tools/lkl/darwin/build.py": "1be623b2eeceeea13c40653cb2f37ad068d71dd7f9f82085215644d1c6f8ec0e"
+    }
+  },
+  "exfat": {
+    "commit": "0372fdeab2b878736fa20c9c510a0766a7996cdc",
+    "url": "https://codeload.github.com/relan/exfat/tar.gz/0372fdeab2b878736fa20c9c510a0766a7996cdc",
+    "bytes": 62470,
+    "sha256": "21e113f9385ebeac8874239729a28d07790495e4855f3bb29300ba8f49d66369"
+  },
+  "ntfs-3g": {
+    "version": "2026.12.17",
+    "url": "https://codeload.github.com/tuxera/ntfs-3g/tar.gz/refs/tags/2026.12.17",
+    "bytes": 917248,
+    "sha256": "ef5265214fb71bcd3afebc03f6b2da613431d15c6500c3135a2dcf45591e026a"
+  },
+  "ntfs2btrfs": {
+    "commit": "a13f5713f6a49522e4fac896c1982884fb784799",
+    "version": "20260810",
+    "url": "https://codeload.github.com/maharmstone/ntfs2btrfs/tar.gz/a13f5713f6a49522e4fac896c1982884fb784799",
+    "bytes": 98951,
+    "sha256": "344809bb4bebe5f27e13082b6dd9bdf7833af429de25936b44e4c3972c6aeab3"
+  },
+  "xfsprogs": {
+    "version": "7.3.0",
+    "commit": "e02d0a8efd81d454481641c9bd5680b5febb1261",
+    "tracked_files": 738,
+    "manifest_sha256": "a9c6e3f0430e6f01ceca9a11df4f7713efda820e92fa8aac6af0806cb2a93b74",
+    "signer": "AE1B2A9562721A6FC4307C1F46A7EA18AC33E108",
+    "sources": {
+      "xfsprogs.tar.gz": {
+        "url": "https://www.kernel.org/pub/linux/utils/fs/xfs/xfsprogs/xfsprogs-7.3.0.tar.gz",
+        "sha256": "715d4d91a1753d255080e7059db45273b1908f15324c87ca812d5d9ef08a44c0"
+      },
+      "xfsprogs.tar.sign": {
+        "url": "https://www.kernel.org/pub/linux/utils/fs/xfs/xfsprogs/xfsprogs-7.3.0.tar.sign",
+        "sha256": "85ccf3ce59cec2023c3eecf31051011a8af6e8b25ef1f21b4f7fcd92236135d1"
+      },
+      "maintainer-key.asc": {
+        "url": "https://kernel.googlesource.com/pub/scm/docs/kernel/pgpkeys/+/f3929937e22ba70c987bbf0dc89acc6f0ce9a53e/keys/46A7EA18AC33E108.asc?format=TEXT",
+        "sha256": "fa1561e87ce7dec01bb793aef29b14fb2b58edcc2ef492c498d8dd6fff9b5b5f"
+      },
+      "inih.tar.gz": {
+        "url": "https://codeload.github.com/benhoyt/inih/tar.gz/refs/tags/r63",
+        "sha256": "5d7967de62c5bfdc4f9f5ab06ce44c9e498bae021c7dac5792c0696e76aa9963"
+      },
+      "urcu.tar.bz2": {
+        "url": "https://lttng.org/files/urcu/userspace-rcu-0.15.7.tar.bz2",
+        "sha256": "2556b83adc0f9b3ac8024e613e17d014d04c4c49110604ce55fcb14eae32edd3"
+      }
+    }
+  },
+  "patches": {
+    "exfat-macfuse-exclusive.patch": "8da5872d6b49786c6d28fd780f381f486659347979da65a97430f92fc8b932ea",
+    "lkl-darwin-flush.patch": "0dd2c89942ede5a2c373191601054dcd9b2e4e17c4e1b1c568d02a2bfc8fcf8b",
+    "lkl-darwin-symbols.patch": "1cfb168395c2253003e52dcdaa3724702c8d2f89817b817be1cb902ebbd2bd25",
+    "lklfuse-darwin.patch": "6e89bb733001ab894bcd5b9f2c2873d1fe8b1e23cee44ec6fe65053a71ca6e82",
+    "ntfs2btrfs-darwin.patch": "6bb7fd24cf83a3f15374e1d38efc0a01336d3d202060418b75637a2344ac1fd9",
+    "xfsprogs-darwin.patch": "cc01ca2a7c78f37a5646ce1fcf44ad6da04b89013b02a3b6e5b3b8a51b644447"
+  }
+}

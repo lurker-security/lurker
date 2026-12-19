@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Build the separate native Darwin mkfs.xfs prerequisite, without executing it.
-
-The release tar and v7.3.0 tag were signed by the pinned kernel.org maintainer
-key; all 738 tracked files matched commit SOURCE_COMMIT byte for byte. Recheck
-the signed tar and that complete source-content inventory before patching. The
-build uses native SDK APIs, never Linux headers, syscall numbers or ABI shims.
-Nothing is installed and no storage is formatted or mounted by this builder.
-"""
+"""Verify the signed release and Git inventory, then build native Darwin mkfs.xfs."""
 from __future__ import annotations
 
 import argparse
@@ -20,36 +13,21 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import time
 import urllib.request
 
-SOURCE_COMMIT = "e02d0a8efd81d454481641c9bd5680b5febb1261"
-SOURCE_MANIFEST_SHA256 = "a9c6e3f0430e6f01ceca9a11df4f7713efda820e92fa8aac6af0806cb2a93b74"
-SIGNER = "AE1B2A9562721A6FC4307C1F46A7EA18AC33E108"
-SOURCES = {
-    "xfsprogs.tar.gz": (
-        "https://www.kernel.org/pub/linux/utils/fs/xfs/xfsprogs/xfsprogs-7.3.0.tar.gz",
-        "715d4d91a1753d255080e7059db45273b1908f15324c87ca812d5d9ef08a44c0",
-    ),
-    "xfsprogs.tar.sign": (
-        "https://www.kernel.org/pub/linux/utils/fs/xfs/xfsprogs/xfsprogs-7.3.0.tar.sign",
-        "85ccf3ce59cec2023c3eecf31051011a8af6e8b25ef1f21b4f7fcd92236135d1",
-    ),
-    "maintainer-key.asc": (
-        "https://kernel.googlesource.com/pub/scm/docs/kernel/pgpkeys/+/"
-        "f3929937e22ba70c987bbf0dc89acc6f0ce9a53e/keys/46A7EA18AC33E108.asc?format=TEXT",
-        "fa1561e87ce7dec01bb793aef29b14fb2b58edcc2ef492c498d8dd6fff9b5b5f",
-    ),
-    "inih.tar.gz": (
-        "https://codeload.github.com/benhoyt/inih/tar.gz/refs/tags/r63",
-        "5d7967de62c5bfdc4f9f5ab06ce44c9e498bae021c7dac5792c0696e76aa9963",
-    ),
-    "urcu.tar.bz2": (
-        "https://lttng.org/files/urcu/userspace-rcu-0.15.7.tar.bz2",
-        "2556b83adc0f9b3ac8024e613e17d014d04c4c49110604ce55fcb14eae32edd3",
-    ),
-}
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+from lurker_lab.common.dependencies import inputs
+
+RELEASE = inputs("macos-filesystems")
+XFS = RELEASE["xfsprogs"]
+SOURCE_COMMIT = XFS["commit"]
+SOURCE_MANIFEST_SHA256 = XFS["manifest_sha256"]
+SIGNER = XFS["signer"]
+SOURCES = XFS["sources"]
 FROG_OBJECTS = (
     "avl64", "bitmap", "convert", "crc32", "fsgeom", "fsproperties",
     "list_sort", "logging", "projects", "radix-tree", "randbytes", "util", "darwin",
@@ -62,7 +40,7 @@ def digest(path: Path) -> str:
 
 
 def fetch(name: str, cache: Path, offline: bool) -> Path:
-    url, expected = SOURCES[name]
+    url, expected = SOURCES[name]["url"], SOURCES[name]["sha256"]
     path = cache / name
     if path.is_symlink():
         raise ValueError(f"Refusing a source-cache symlink: {path}")
@@ -101,7 +79,7 @@ def extract(archive: Path, output: Path) -> Path:
 
 def verify_source_tree(source: Path) -> dict:
     names = (source / ".gitcensus").read_text().splitlines()
-    if len(names) != 738 or len(names) != len(set(names)):
+    if len(names) != XFS["tracked_files"] or len(names) != len(set(names)):
         raise ValueError("Unexpected pinned Git source inventory")
     entries = []
     for name in sorted(names):
@@ -179,7 +157,7 @@ def main() -> int:
 
     try:
         files = {name: fetch(name, cache, args.offline) for name in SOURCES}
-        record["sources"] = {name: {"url": SOURCES[name][0], "sha256": digest(path)}
+        record["sources"] = {name: {"url": SOURCES[name]["url"], "sha256": digest(path)}
                              for name, path in files.items()}
         gnupg = output / "gnupg"
         gnupg.mkdir(mode=0o700)
@@ -194,7 +172,9 @@ def main() -> int:
         record["signer"] = SIGNER
         source = extract(files["xfsprogs.tar.gz"], output / "source")
         record["verified_source"] = verify_source_tree(source)
-        patch = Path(__file__).resolve().parents[3] / "lurker/native/macos/xfsprogs-darwin.patch"
+        patch = ROOT / "lurker/native/macos/xfsprogs-darwin.patch"
+        if digest(patch) != RELEASE["patches"][patch.name]:
+            raise ValueError("Unexpected XFS formatter patch")
         record["patch"] = {"path": str(patch), "sha256": digest(patch)}
         run(["git", "apply", "--check", patch], cwd=source)
         run(["git", "apply", patch], cwd=source)
@@ -223,7 +203,7 @@ def main() -> int:
         flags = ["-std=gnu11", "-O2", "-funsigned-char", "-fno-strict-aliasing",
                  "-Werror=implicit-function-declaration", "-Wno-address-of-packed-member",
                  "-DLURKER_DARWIN_MKFS", "-D_LGPL_SOURCE", "-DHAVE_LIBURCU_ATOMIC64",
-                 '-DVERSION="7.3.0"', '-DPACKAGE="xfsprogs"', '-DLOCALEDIR=""',
+                 f'-DVERSION="{XFS["version"]}"', '-DPACKAGE="xfsprogs"', '-DLOCALEDIR=""',
                  "-isysroot", sdk, "-I" + str(source / "include"),
                  "-I" + str(source / "libxfs/stubs"), "-I" + str(source / "libxfs"),
                  "-I" + str(source), "-I" + str(urcu_include), "-I" + str(ini)]

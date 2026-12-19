@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Build the separate native macFUSE3 LKL driver; never install or elevate it.
-
-The static Darwin LKL archive and its matching exported headers are explicit,
-verified inputs. Build them from the pinned source with lkl-darwin-flush.patch
-as described in DIRECTIVES/ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md. This script does not change them.
-"""
+"""Build the native macFUSE3 driver from a verified Darwin LKL library."""
 from __future__ import annotations
 
 import argparse
@@ -19,12 +14,15 @@ import subprocess
 import sys
 import time
 
-LKL_COMMIT = "2cdd0e976095d14a63bbb1e9462b0e20cda9ea5b"
-LKL_TREE = "10b8a68c688ff76ea76537f2fca965b718f3c349"
-RELEASE_BASES = {
-    "tools/lkl/lib/virtio_blk.c": "7f8cd122383ebca3ba5f497c6eddfcf302a35c6ed108be56b7823f2528dd370a",
-    "tools/lkl/darwin/build.py": "1be623b2eeceeea13c40653cb2f37ad068d71dd7f9f82085215644d1c6f8ec0e",
-}
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+from lurker_lab.common.dependencies import inputs
+
+RELEASE = inputs("macos-filesystems")
+LKL = RELEASE["lkl"]
+LKL_COMMIT = LKL["commit"]
+LKL_TREE = LKL["tree"]
+RELEASE_BASES = LKL["pre_patch_sha256"]
 KERNEL_EXPORTS = {
     "_lkl_cleanup", "_lkl_cpu_change_owner", "_lkl_cpu_get", "_lkl_cpu_init",
     "_lkl_cpu_put", "_lkl_cpu_shutdown", "_lkl_cpu_try_run_irq", "_lkl_cpu_wait_shutdown",
@@ -127,13 +125,18 @@ def main() -> int:
         revision = subprocess.check_output(
             ["/usr/bin/git", "-C", str(source), "rev-parse", "HEAD"], text=True
         ).strip()
-        if revision != LKL_COMMIT:
+        tree = subprocess.check_output(
+            ["/usr/bin/git", "-C", str(source), "rev-parse", "HEAD^{tree}"], text=True
+        ).strip()
+        if revision != LKL_COMMIT or tree != LKL_TREE:
             parser.error(f"Expected pinned companion LKL {LKL_COMMIT}")
     checked_host_dependency(MACFUSE_LIBRARY)
-    root = Path(__file__).resolve().parents[3]
-    patch = root / "lurker/native/macos/lklfuse-darwin.patch"
-    flush_patch = root / "lurker/native/macos/lkl-darwin-flush.patch"
-    symbols_patch = root / "lurker/native/macos/lkl-darwin-symbols.patch"
+    patch = ROOT / "lurker/native/macos/lklfuse-darwin.patch"
+    flush_patch = ROOT / "lurker/native/macos/lkl-darwin-flush.patch"
+    symbols_patch = ROOT / "lurker/native/macos/lkl-darwin-symbols.patch"
+    for path in (patch, flush_patch, symbols_patch):
+        if sha256(path) != RELEASE["patches"][path.name]:
+            parser.error(f"Unexpected filesystem patch: {path.name}")
     output = args.output_dir.resolve()
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     work = output / "source"
@@ -142,7 +145,7 @@ def main() -> int:
     logs.mkdir(mode=0o700)
     manifest = {
         "schema": 1,
-        "scope": "Separate host filesystem driver only; no install, elevation, app bundle or core policy change",
+        "scope": "Darwin LKL guardian build only",
         "started": time.time(),
         "uid": os.getuid(),
         "gid": os.getgid(),
@@ -205,7 +208,7 @@ def main() -> int:
         if provenance:
             shutil.copy2(args.source_provenance, output / "source-provenance.json")
         guardian_headers = {
-            name: root / directory / name for directory, names in (
+            name: ROOT / directory / name for directory, names in (
                 ("lurker/native/shared/lkl", ("guardian-protocol.h", "guardian-runtime.h")),
                 ("lurker/native/macos", ("lkl-guardian.h", "guardian-service.h", "guardian-client.h",
                                   "lkl-guardian-native.h", "lkl-guardian-worker.h",
@@ -224,7 +227,7 @@ def main() -> int:
         manifest["driver_source_sha256"] = sha256(driver_source)
         binary = output / "lklfuse-macfuse"
         run([
-            "/usr/bin/xcrun", "clang", "-arch", "arm64", "-mmacosx-version-min=15.4",
+            "/usr/bin/xcrun", "clang", "-arch", "arm64", "-mmacosx-version-min=" + LKL["deployment_target"],
             "-O2", "-Wall", "-Wextra", "-Wno-unused-parameter",
             "-Werror=implicit-function-declaration", "-Werror=incompatible-function-pointer-types",
             "-DLKL_HOST_CONFIG_POSIX", "-I" + str(include), "-I/usr/local/include",

@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Build a separate Darwin fresh-file formatter candidate, without installation.
-
-This script never formats, mounts, opens a device, elevates, or adds a tool to an
-application bundle. The guarded converter is an unqualified host prerequisite.
-"""
+"""Build the Darwin Btrfs formatter for fresh regular files."""
 from __future__ import annotations
 
 import argparse
@@ -20,11 +16,16 @@ import tarfile
 import time
 
 ROOT = Path(__file__).resolve().parents[3]
-COMMIT = "a13f5713f6a49522e4fac896c1982884fb784799"
-ARCHIVE_SHA256 = "344809bb4bebe5f27e13082b6dd9bdf7833af429de25936b44e4c3972c6aeab3"
-SOURCE_URL = f"https://codeload.github.com/maharmstone/ntfs2btrfs/tar.gz/{COMMIT}"
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+from lurker_lab.common.dependencies import inputs
+
+RELEASE = inputs("macos-filesystems")
+CONVERTER = RELEASE["ntfs2btrfs"]
+COMMIT = CONVERTER["commit"]
+ARCHIVE_SHA256 = CONVERTER["sha256"]
+SOURCE_URL = CONVERTER["url"]
 PATCH = ROOT / "lurker/native/macos/ntfs2btrfs-darwin.patch"
-PATCH_SHA256 = "6bb7fd24cf83a3f15374e1d38efc0a01336d3d202060418b75637a2344ac1fd9"
+PATCH_SHA256 = RELEASE["patches"][PATCH.name]
 PATCH_FILES = {
     "CMakeLists.txt", "src/crc32c.cpp", "src/rollback.cpp", "src/ntfs.cpp",
     "src/ntfs2.cpp", "src/ntfs2btrfs.cpp", "src/darwin_crc_check.cpp",
@@ -153,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     source = output / "source"
     build = output / "build"
     manifest = {
-        "schema": 1, "scope": "Separate uninstalled Darwin fresh regular-file formatter candidate; no app bundle, elevation, format, device or mount operations",
+        "schema": 1, "scope": "Darwin Btrfs fresh regular-file formatter build only",
         "qualification": "Build-only; native fresh-format and durability gates remain unproven",
         "source_commit": COMMIT, "source_url": SOURCE_URL,
         "builder": {"path": str(Path(__file__).resolve()), "sha256": digest(Path(__file__).resolve())},
@@ -164,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
                  "uid": os.getuid(), "euid": os.geteuid(), "gid": os.getgid()},
         "tools": {name: {"path": str(path), "sha256": digest(path)} for name, path in tools.items()},
         "started": time.time(), "commands": [], "status": "running",
-        "licenses": "Preserve pinned source/header notices: overall GPL2-or-later, CRC LGPL3-or-later, BSD2 xxHash, public-domain SHA256 and selected BLAKE2 license. Distribution closure is a separate gate.",
+        "licenses": "Preserve pinned source/header notices: overall GPL2-or-later, CRC LGPL3-or-later, BSD2 xxHash, public-domain SHA256 and selected BLAKE2 license.",
     }
     receipt = output / "build-manifest.json"
     env = os.environ.copy()
@@ -266,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError("Expected a native Mach-O executable")
         manifest["linkage"] = run(["/usr/bin/otool", "-L", str(binary)], "binary-linkage")
         version = run([str(binary), "--version"], "binary-version", accepted=(1,))
-        if version.strip() != "ntfs2btrfs 20260810":
+        if version.strip() != "ntfs2btrfs " + CONVERTER["version"]:
             raise RuntimeError("Unexpected upstream converter version output")
         manifest["crc32c"] = run([str(build / "ntfs2btrfs-crc32c-check")], "crc32c-check")
         # These invalid profiles must fail before any input is opened. They do
