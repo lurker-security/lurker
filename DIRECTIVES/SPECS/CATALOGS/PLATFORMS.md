@@ -7,54 +7,16 @@ Applications use the mounted filesystem for the duration of the session.
 
 ## Stable installation
 
-The [support catalog](README.md#platforms) covers eleven build targets on
-six OS families. Apply the [stable installation policy](../DEVELOPMENT.md#release-targets)
-to every target. The [reference machines](../../TEST_SUITES/SCOPE.md#upstream-test-machines)
-record test inputs. See [host prerequisites](../../ENVIRONMENT_SETUP/HOSTS.md)
-for package names and OS configuration.
+On each [stable target](../DEVELOPMENT.md#release-targets), Lurker wraps
+native encryption and ships age and the selected portable engines.
+GnuPG and OpenSSL CMS use optional installed tools. The [routing table](#request-routing)
+shows which provider handles each operation.
 
-Choose [encryption sources](../DEVELOPMENT.md#encryption-sources) by who
-maintains and delivers each component.
-
-- Wrap system facilities such as Linux LUKS through cryptsetup, Apple
-  disk images and APFS Encrypted, and native BSD disk encryption.
-  FreeBSD PEFS stays with the platform because its utility and kernel
-  module must match. GnuPG and OpenSSL CMS use optional installed tools.
-- Embed age and ship the selected private VeraCrypt and portable directory
-  engines with Lurker. Linux can open VeraCrypt through cryptsetup while
-  creation uses the private engine. DragonFly BSD packages its own copy
-  of the tcplay wrapper and relies on the native device mapper.
-- Select [filesystem dependencies](../DEVELOPMENT.md#filesystem-sources)
-  independently. A bundled engine can still require a host formatter,
-  a matching module or a separately approved FUSE runtime.
-
-The catalog classifies what capability an integration adds, independently
-of who ships the binary. Consider privilege, source type and access mode.
-
-- **Platform or upstream support** includes OS facilities, platform
-  packages and eligible stable upstream releases users can install directly.
-  Shipping an upstream engine privately preserves this classification.
-- **Lurker-provided support** requires an adapter, helper or patch that
-  adds an operation on the stable OS. It can ship with Lurker or as
-  a dependency. A pending entry stays unavailable until the dependency
-  works through a normal install.
-- **Experimental support** describes the maturity of an operation on a
-  stable OS. It may ship and be tested through the same [installation
-  routes](../DEVELOPMENT.md#delivery-of-patches-and-extensions). A
-  development kernel or a test-host-only fix makes a path unavailable
-  even as an experiment for users.
-
-Follow the [kernel policy](../DEVELOPMENT.md#kernel-integration-boundary)
-for supported configuration, extensions and package-managed module builds.
-Use local FUSE, FSKit or embedded LKL. Keep guest VMs, microVMs, WSL
-and network transports such as loopback SMB, NFS and SSHFS out of the
-storage path.
-
-The tables distinguish normal support from experimental candidates. Check the
-[encryption cases](../../TEST_SUITES/ENCRYPTION.md) and
-[filesystem cases](../../TEST_SUITES/FILESYSTEMS.md) for the packaged
-workflows on each host. CLI results do not establish desktop coverage,
-fault recovery or every possible method and filesystem combination.
+A bundled engine can still need a host formatter, a matching kernel module
+or a separately approved FUSE runtime. See [host prerequisites](../../ENVIRONMENT_SETUP/HOSTS.md)
+for packages and settings and the [support catalog](README.md#platforms)
+for available operations. Check [encryption](../../TEST_SUITES/ENCRYPTION.md)
+and [filesystem](../../TEST_SUITES/FILESYSTEMS.md) coverage separately.
 
 ## Planned integrations
 
@@ -88,7 +50,7 @@ implementation compiled for the target.
 | --- | --- |
 | Linux | The kernel route uses cryptsetup for LUKS and for opening VeraCrypt. VeraCrypt creation uses a private creator. The separate unprivileged file route uses FUSE, private crypto helpers and the LKL userspace helper `lurker-fs`. It refuses root. |
 | macOS | Apple disk images use `hdiutil`. Encrypted APFS device operations use `diskutil`. VeraCrypt uses a private backend and native macFUSE with its kernel extension. |
-| FreeBSD | GELI uses native device tools. PEFS needs its utility and a matching kernel module. VeraCrypt uses a private build. |
+| FreeBSD | GELI uses native device tools. Lurker wraps the utility and kernel module from `pefs-kmod`. VeraCrypt uses a private build. |
 | NetBSD | CGD uses native device tools. |
 | OpenBSD | The softraid CRYPTO and RAID1C workflows use `bioctl`. VeraCrypt uses a private build. |
 | DragonFly BSD | LUKS1 uses native cryptsetup. VeraCrypt uses the private `lurker-tcplay` implementation. |
@@ -197,14 +159,10 @@ a battery or holding the power button. Lurker assumes cleanup may never run.
   The [Linux userspace resolver](../../../lurker/crates/lurker-core/src/userspace.rs)
   also recognizes the legacy `userspace` directory. The Mac bundle uses
   `Contents/Helpers`, `Contents/Frameworks` and `Contents/Resources`.
-- Ship eligible userspace filesystem helpers, formatters and drivers
-  privately, as package dependencies or as matching release components. Apply the [source and patch rules](../DEVELOPMENT.md#filesystem-sources)
-  to LKL and private libraries as well. Prefer system
-  FUSE libraries. A backend may include a private, patched userspace library
-  when needed. Scope it to that backend and leave system libraries intact.
-  Both layouts must meet the same ABI, access, shutdown and integrity checks.
-  The host manages kernel modules, FUSE devices and privileged mount tools,
-  including modules delivered as Lurker companion packages.
+- [Deliver filesystem helpers](../DEVELOPMENT.md#delivery-of-patches-and-extensions)
+  with their required libraries. Prefer system FUSE. Scope a patched
+  userspace library to its backend and leave system libraries intact.
+  The host manages kernel modules, FUSE devices and privileged mount tools.
 - Private tools use resolved paths and argument lists without shell evaluation.
   Development overrides apply only to unprivileged execution. Elevated code
   requires administrator-controlled executables, libraries and search paths.

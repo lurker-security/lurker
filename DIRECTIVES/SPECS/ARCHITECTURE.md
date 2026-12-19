@@ -36,19 +36,14 @@ Use the [support catalog](CATALOGS/README.md) for platform, encryption and
 filesystem scope. [Platform requirements](CATALOGS/PLATFORMS.md) cover
 request routing, native adapters, packaging and qualification.
 
-Use one shared core and reusable backend integrations with small OS-specific adapters. Share upstream encryption code and backend policy; isolate native mounts, devices, authorization and discovery. All six Linux distributions use the same Linux integration code, with differences handled through packaging and demonstrated tool capabilities. Do not copy entire workflows per OS or reimplement encryption primitives. The [host profiles](../ENVIRONMENT_SETUP/HOSTS.md) identify the native build and test targets.
+Share encryption code and backend policy in the core. Keep native mounts,
+devices, authorization and discovery in OS adapters. All six Linux targets
+share one implementation. Handle distribution differences through packaging
+and detected capabilities. Never reimplement encryption primitives.
 
-Lurker wraps platform-managed encryption and builds portable engines from
-verified upstream sources. Users get embedded age and the selected private
-engines with the product. [Dependency selection](DEVELOPMENT.md#encryption-sources)
-applies separately to the encryption engine, filesystem and host kernel.
-Each release targets a [specific stable system](DEVELOPMENT.md#release-targets).
-[Experimental filesystem support](DEVELOPMENT.md#experimental-filesystem-support)
-can ship with that release if users can install the tested components.
-Elevated code must execute only administrator-controlled backend paths.
-Development overrides are unprivileged. macOS FUSE is installed separately.
-
-Use the [development policy](DEVELOPMENT.md), [environment setup](../ENVIRONMENT_SETUP/README.md), [build and packaging](../BUILD_AND_PACKAGING/README.md) and [test suite](../TEST_SUITES/README.md) for native work.
+[Wrap platform tools and bundle portable engines](DEVELOPMENT.md#encryption-sources).
+Elevated operations use administrator-controlled executables and libraries.
+Development overrides apply only to unprivileged operations.
 
 ## Workspace Map
 
@@ -122,11 +117,13 @@ check out or rebuild Lurker.
   Apply the [driver eligibility rules](DEVELOPMENT.md#filesystem-sources)
   to each route, including any embedded filesystem code.
 
-- **The product goal is Create + Read/Write for every targeted OS/filesystem pair.** Cannot create, cannot mount, or can only read does not complete that goal. An available reader remains usable through ordinary mount.
-- **There is one mount action and one unmount action.** Do not add a user-selectable read-only/read-write mode, CLI flag, API option or desktop toggle. Ordinary mount uses read/write when an eligible filesystem/driver route supports it; otherwise it automatically uses the available read-only route, without an additional warning, prompt or special notice. Preserve the access restriction at every applicable layer. Creation still requires a writable route. Document reader-only capability in support tables; do not disable an existing reader merely because it cannot satisfy Create + Read/Write.
-- Use the [filesystem catalog](CATALOGS/FILESYSTEMS.md) for encrypted volumes. Apply [folder backing limits](CATALOGS/FOLDERS.md#backing-filesystem-limits) separately.
-- Qualify filesystem support with the ordinary create, mount, write, normal close, reopen, verify, append and reopen flow. Research establishes the expected filesystem/driver capabilities; a successful representative Lurker flow with no discovered blocker can fulfill that expectation without an exhaustive filesystem-feature audit. Record every shortcoming against Create + Read/Write, including any historical promise limited to imports or reading.
-- Use the [filesystem qualification benchmark](../TEST_SUITES/SUPPORT.md) when assessing support.
+- Aim for creation and read/write access on each target. The single mount
+  action selects a writer when available, otherwise an eligible reader.
+  Enforce read-only access at every layer without a mode switch or prompt.
+  Keep one unmount action. See [access rules](CATALOGS/FILESYSTEMS.md#access-rules)
+  and [folder backing limits](CATALOGS/FOLDERS.md#backing-filesystem-limits).
+- Use the [filesystem benchmark](../TEST_SUITES/SUPPORT.md) to verify creation,
+  writes and persistence across close and reopen. Record any limits.
 - Use the [device adapter scope](CATALOGS/VAULTS.md#physical-device-setup-scope) for current device routes. Qualify each route separately. BSD physical providers use the identity-checked session journal without vnode detach ownership.
 - Container defaults: Linux `luks` (LUKS2), macOS `apple`, FreeBSD `geli`, NetBSD `cgd`, OpenBSD `softraid`, DragonFly `luks1`. Explicit Linux `luks1` preserves its compatible PBKDF2 profile. Directory backends are explicit selections with no size or generic cipher option.
 - Apple image encryption is fixed AES-256 at the disk-image layer, with APFS by default and native host-tool routes for explicit exFAT, FAT32, NTFS and ZFS. The image profiles in `workflow.rs` are distinct from FileVault and native APFS-volume encryption. The ext4 writer remains experimental.

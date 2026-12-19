@@ -6,21 +6,17 @@
 - **macOS** · Apple silicon
 - **BSD** · FreeBSD, OpenBSD, NetBSD and DragonFly BSD on x86-64
 
-Use the [stable target and dependency rules](../DEVELOPMENT.md).
 The six Linux distributions share a column. Check package availability
-on each distribution separately. [Platform requirements](PLATFORMS.md#stable-installation)
-explain which engines ship with Lurker and which use installed tools.
-[Planned integrations](PLATFORMS.md#planned-integrations) include Windows,
-BitLocker, EFS and securefs.
+on each [stable target](../DEVELOPMENT.md#release-targets) separately.
 
-- **Platform or upstream support** comes with the OS, a platform repository
-  or a stable upstream release.
-- **Lurker-provided support** adds a capability through Lurker's own
-  integration or eligible upstream patches. The same method can appear in both tables.
-- **Experimental support** covers less mature operations on stable systems.
-  [Delivery and testing](../DEVELOPMENT.md#experimental-filesystem-support)
-  determine what a release can offer. Entries awaiting a suitable package
-  or OS facility remain candidates.
+- **Platform or upstream support** covers operations provided by the OS
+  or upstream, even when Lurker bundles the engine.
+- **Lurker-provided support** adds an operation through an integration,
+  helper or patch. A method can have both kinds of support.
+- **Experimental support** identifies an operation under evaluation.
+
+See [what ships with Lurker](PLATFORMS.md#stable-installation) and
+[planned integrations](PLATFORMS.md#planned-integrations).
 
 **✓** marks a method in scope. **RW** includes creation, reading and writing.
 **RO** covers existing volumes only. **—** means no entry in that category. Read each
@@ -99,9 +95,7 @@ on each of the eleven platforms.
 ## Filesystems
 
 [Drivers, access limits and combinations](FILESYSTEMS.md) cover the
-filesystem **inside** an encrypted volume. Experimental entries give the
-affected operation. Check the [individual limits](FILESYSTEMS.md#experimental-paths)
-before treating a candidate as available.
+filesystem **inside** an encrypted volume.
 
 ### Platform or upstream support
 
@@ -142,9 +136,7 @@ GPT data partitions.
 
 ### Experimental support
 
-These are candidates and limits. The table alone does not indicate that a
-release contains a driver or that writes are safe. DragonFly BSD entries
-await writable FUSE on a supported system.
+Check [availability and write restrictions](FILESYSTEMS.md#experimental-paths) for each target.
 
 | Filesystem | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
 | --- | --- | --- | --- | --- | --- | --- |
