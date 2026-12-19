@@ -133,6 +133,14 @@ pub(crate) fn pin_keyfile(path: &Path) -> AppResult<File> {
         .map_err(|e| AppError::io("Read pinned keyfile", e))
 }
 
+// VeraCrypt mixes a separate binary keyfile into the password. Keep the
+// verified descriptor open in the parent while the child reads this path.
+#[cfg(target_os = "linux")]
+pub(crate) fn veracrypt_keyfile_arg(file: Option<&File>) -> std::ffi::OsString {
+    file.map(|f| format!("/proc/{}/fd/{}", std::process::id(), f.as_raw_fd()).into())
+        .unwrap_or_default()
+}
+
 #[cfg(target_os = "linux")]
 pub(crate) fn luks_credential(password: &str, keyfile: Option<&Path>) -> AppResult<Zeroizing<Vec<u8>>> {
     const MAX_CREDENTIAL: usize = 8 * 1024 * 1024;

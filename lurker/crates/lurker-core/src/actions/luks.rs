@@ -281,7 +281,7 @@ impl Request {
                     // TCRYPT mixes --key-file into the password. For a password alone
                     // cryptsetup expects line input, never --key-file -.
                     if let Some(file) = self.path("key-file") {
-                        credentials::validate(None, Some(file))?;
+                        let pin = credentials::pin_keyfile(file)?;
                         run_piped(
                             tool("open")?
                                 .args([
@@ -292,7 +292,7 @@ impl Request {
                                     "--batch-mode",
                                     "--key-file",
                                 ])
-                                .arg(file.canonicalize().map_err(io_error)?)
+                                .arg(credentials::veracrypt_keyfile_arg(Some(&pin)))
                                 .arg(&source),
                             b"\n",
                         )?;

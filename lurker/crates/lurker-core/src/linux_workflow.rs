@@ -1,5 +1,6 @@
 use super::*;
 use crate::api::{CommandAction, CreateCommand, CreateFilesystem, MountCommand, UnmountCommand};
+use crate::credentials::{pin_keyfile, veracrypt_keyfile_arg};
 use crate::error::{AppError, AppResult};
 use crate::linux::{
     absolute_path, is_block_device_target, mapper_device_path, mapper_name_for_source,
@@ -369,6 +370,7 @@ fn create_file_vault(
     let vc = command.volume_type == VolumeType::Veracrypt;
     let pass = command.passphrase.as_deref();
     let key = command.keyfile.as_deref();
+    let vc_key = if vc { key.map(pin_keyfile).transpose()? } else { None };
     let secret = if vc { None } else { luks_input(pass, key)? };
     let input = secret.as_deref().map(Vec::as_slice);
     let mut stage = TempFileGuard::new(&command.target, &mapper, ctx.output.clone())?;
@@ -376,7 +378,7 @@ fn create_file_vault(
     ctx.output.msg(&format!("Creating {method} container at {}", command.target.display()));
     ctx.output.msg2(&format!("Target size: {size} MiB, cipher: {}", profile.label));
     let formatted = if vc {
-        veracrypt_create(ctx, path, SourceKind::File, Some(size), profile, pass, key)?;
+        veracrypt_create(ctx, path, SourceKind::File, Some(size), profile, pass, vc_key.as_ref())?;
         None
     } else {
         let image = write_random_file(&ctx.output, path, size)?;
@@ -389,12 +391,13 @@ fn create_file_vault(
     let image = Staged::from_creator(path, formatted, size)?;
     let device = attach_locked_source(ctx, &image.file, path, false)?;
     if vc {
-        tcrypt_open(ctx, &device, &mapper, pass, key, false)?;
+        tcrypt_open(ctx, &device, &mapper, pass, vc_key.as_ref(), false)?;
     } else {
         let tuning = (command.volume_type == VolumeType::Luks).then_some(profile);
         luks_open(ctx, &device, &mapper, command.volume_type, input, tuning, false)?;
     }
     drop(secret);
+    drop(vc_key);
     ctx.set_cleanup_mapper(mapper.clone());
     verify_mapper_source(ctx, &mapper, &image.file, path)?;
     ctx.release_cleanup_loop()?;
@@ -535,6 +538,7 @@ fn veracrypt_create_device(
                 "Creating VeraCrypt header (normal, {}, SHA-512, filesystem=none)",
                 profile.label
             ));
+            let key = command.keyfile.as_deref().map(pin_keyfile).transpose()?;
             veracrypt_create(
                 ctx,
                 &command.target,
@@ -542,7 +546,7 @@ fn veracrypt_create_device(
                 None,
                 profile,
                 command.passphrase.as_deref(),
-                command.keyfile.as_deref(),
+                key.as_ref(),
             )?;
 
             ctx.output.msg2(&format!(
@@ -554,10 +558,11 @@ fn veracrypt_create_device(
                 &command.target,
                 &mapper_name,
                 command.passphrase.as_deref(),
-                command.keyfile.as_deref(),
+                key.as_ref(),
                 false,
             )?;
 
+            drop(key);
             ctx.set_cleanup_mapper(mapper_name.clone());
             format_filesystem(
                 ctx,
@@ -676,7 +681,7 @@ fn tcrypt_mount_device(
         crypto_source,
         &mapper_name,
         passphrase,
-        keyfile,
+        keyfile.map(pin_keyfile).transpose()?.as_ref(),
         readonly,
     )?;
     ctx.set_cleanup_mapper(mapper_name.clone());
@@ -1707,7 +1712,7 @@ fn tcrypt_open(
     source: &Path,
     mapper_name: &str,
     passphrase: Option<&str>,
-    keyfile: Option<&Path>,
+    keyfile: Option<&File>,
     readonly: bool,
 ) -> AppResult<()> {
     validate_veracrypt_passphrase(passphrase)?;
@@ -1725,13 +1730,9 @@ fn tcrypt_open(
     if readonly {
         args.push(OsString::from("--readonly"));
     }
-    if let Some(keyfile) = keyfile {
+    if keyfile.is_some() {
         args.push("--key-file".into());
-        args.push(
-            fs::canonicalize(keyfile)
-                .map_err(|e| AppError::io("Failed to resolve keyfile", e))?
-                .into_os_string(),
-        );
+        args.push(veracrypt_keyfile_arg(keyfile));
     }
     // TCRYPT --key-file mixes a keyfile with the password. Read the password
     // directly from stdin instead; it is line based in this mode.
@@ -1773,7 +1774,7 @@ fn veracrypt_create(
     size_mib: Option<u64>,
     profile: &CreateCipherProfile,
     passphrase: Option<&str>,
-    keyfile: Option<&Path>,
+    keyfile: Option<&File>,
 ) -> AppResult<()> {
     let passphrase = if keyfile.is_some() {
         Some("")
@@ -1793,7 +1794,7 @@ fn veracrypt_create(
         args.push(OsString::from("--non-interactive"));
     }
     args.push("-k".into());
-    args.push(crate::credentials::veracrypt_keyfiles(keyfile)?);
+    args.push(veracrypt_keyfile_arg(keyfile));
     match target_kind {
         SourceKind::Directory => {
             return Err(AppError::new(

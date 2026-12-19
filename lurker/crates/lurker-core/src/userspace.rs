@@ -964,6 +964,17 @@ fn open_raw(
     if session.provider != Provider::Veracrypt4 {
         return luks::open(tools, dir, session, secret, keyfile);
     }
+    let pin = keyfile.map(crate::credentials::pin_keyfile).transpose()?;
+    open_veracrypt(tools, dir, session, secret, pin.as_ref())
+}
+
+fn open_veracrypt(
+    tools: &Tools,
+    dir: &Path,
+    session: &mut Session,
+    secret: &str,
+    keyfile: Option<&File>,
+) -> AppResult<()> {
     let mut args: Vec<OsString> = [
         "-t",
         "--mount",
@@ -978,7 +989,7 @@ fn open_raw(
     .map(OsString::from)
     .into();
     let key_index = args.iter().position(|arg| arg == "-k").unwrap() + 1;
-    args[key_index] = crate::credentials::veracrypt_keyfiles(keyfile)?;
+    args[key_index] = crate::credentials::veracrypt_keyfile_arg(keyfile);
     args.push(
         if session.readonly {
             "--mount-options=nokernelcrypto,ro"
@@ -1670,10 +1681,13 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
     let result = (|| {
         let mut credential = None;
         let mut sector_size = 512;
+        let mut vc_key = None;
         let formatted = if veracrypt {
             output.msg2("Creating VeraCrypt container without elevation");
-            let mut args =
-                crate::workflow::userspace_veracrypt_create_args(c.cipher, size, c.keyfile.as_deref())?;
+            vc_key = c.keyfile.as_deref().map(crate::credentials::pin_keyfile).transpose()?;
+            let mut args = crate::workflow::userspace_veracrypt_create_args(
+                c.cipher, size, crate::credentials::veracrypt_keyfile_arg(vc_key.as_ref()),
+            );
             args.push(temporary.as_os_str().into());
             checked(
                 Command::new(&tools.crypto).args(&args),
@@ -1703,8 +1717,9 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             if let Some(bytes) = credential.take() {
                 luks::serve(tools, &dir, &mut session, &bytes)?;
             } else {
-                open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
+                open_veracrypt(tools, &dir, &mut session, &secret, vc_key.as_ref())?;
             }
+            drop(vc_key);
             drop(secret);
             // Keep the formatter's mount-table lookups inside our private session.
             let args = crate::system::linux_format_args(
