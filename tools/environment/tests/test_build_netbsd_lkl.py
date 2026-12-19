@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Focused native tests for pinned inputs and bounded LKL diagnostic jobs."""
+"""Focused native tests for release inputs and bounded LKL diagnostic jobs."""
 import hashlib
 import importlib.util
 import io
@@ -301,16 +301,27 @@ int main(void) {
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             print(result.stdout, end="")
 
+    def test_selected_diagnostic_sources_match_the_release(self):
+        for path, expected in ((BUILDER.HOST_PATCH, BUILDER.HOST_PATCH_SHA256),
+                               (BUILDER.REFUSE_PATCH, BUILDER.REFUSE_PATCH_SHA256),
+                               (BUILDER.FLUSH_PATCH, BUILDER.FLUSH_PATCH_SHA256),
+                               (BUILDER.TIMER_HEADER, BUILDER.TIMER_HEADER_SHA256)):
+            self.assertEqual(BUILDER.digest(BUILDER.ROOT / path), expected)
+        for name, expected in BUILDER.OBSERVER_INPUTS.items():
+            self.assertEqual(BUILDER.digest(BUILDER.ROOT / "lurker/native/netbsd/lkl" / name), expected)
+
     def test_cached_archive_is_rehashed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            archive = Path(tmp) / "cached.tar.gz"
-            archive.write_bytes(b"original")
+            cache = Path(tmp) / "sources"
+            cache.mkdir(mode=0o700)
             expected = hashlib.sha256(b"original").hexdigest()
-            with mock.patch.object(BUILDER, "SOURCE_SHA256", expected):
-                self.assertEqual(BUILDER.fetch(archive), archive)
+            archive = cache / expected
+            archive.write_bytes(b"original")
+            with mock.patch.dict(BUILDER.LKL, sha256=expected, bytes=8):
+                self.assertEqual(BUILDER.fetch_pinned(BUILDER.LKL, cache), archive)
                 archive.write_bytes(b"replacement")
-                with self.assertRaisesRegex(RuntimeError, "SHA-256"):
-                    BUILDER.fetch(archive)
+                with self.assertRaisesRegex(ValueError, "digest"):
+                    BUILDER.prepare(Path(tmp), False)
 
     def test_native_timer_copy_preserves_unknown_cache_and_requires_pinned_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
