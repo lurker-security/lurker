@@ -75,8 +75,9 @@ readers available when writes are unsafe.
 
 Use the supported stable kernel for builds, tests and users. Matching
 modules, package-managed module builds, `mkinitcpio` hooks and macOS
-Reduced Security for separately installed macFUSE are valid. Check module
-compatibility after kernel updates.
+Reduced Security for separately installed macFUSE are valid.
+The OS manages its modules. Lurker targets the supported kernel when
+building modules it ships.
 
 Never require a testing kernel, a custom kernel patch or a manual driver
 build. Lurker integrates existing kernels and drivers without writing its own.

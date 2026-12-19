@@ -29,8 +29,7 @@ when packaging.
 Use the [six Linux distribution setup profiles](LINUX.md) for package names, kernel/module configuration and host driver installation.
 
 - **FreeBSD** needs X11, sudo, FUSE, user mounts and device permissions.
-  - Install `pefs-kmod`. If the ports and kmods catalogs differ, choose
-    the package whose `FreeBSD_version` matches `sysctl -n kern.osreldate`.
+  - Install `pefs-kmod` with `pkg`.
   - Prepare the [guardian](native/freebsd/lkl/README.md) for XFS/Btrfs.
     The builder accepts the verified LKL distfile from the ports mirror.
     Source tests use the cached guardian client and generated headers.

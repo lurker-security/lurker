@@ -32,7 +32,6 @@ the private helper alongside the desktop binary. Administrators supply the
 sudo policy and any native FUSE device access.
 
 On **FreeBSD**, Lurker wraps PEFS. Declare `pefs-kmod` as a native dependency.
-Check that it supplies both `pefs` and `pefs.ko` and matches the running kernel.
 
 FreeBSD Cryptomator packages declare the host FUSE3 library separately from the
 private Java runtime, including the library loaded dynamically through Java FFM.

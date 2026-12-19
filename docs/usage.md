@@ -10,7 +10,7 @@ https://github.com/lurker-security/lurker/releases and keep your system up to da
 | What you want to use | What you need |
 | --- | --- |
 | age, VeraCrypt or a portable directory engine | Lurker includes the engines [supported on your platform](../DIRECTIVES/SPECS/CATALOGS/README.md). |
-| LUKS, Apple disk images, APFS Encrypted or native BSD encryption | Use the OS tools. Linux needs `cryptsetup` for LUKS. FreeBSD needs `pefs-kmod` matching the running kernel for PEFS. |
+| LUKS, Apple disk images, APFS Encrypted or native BSD encryption | Use the OS tools. Linux needs `cryptsetup` for LUKS. FreeBSD uses `pefs-kmod` for PEFS. |
 | GnuPG or OpenSSL CMS | Install the corresponding supported tool if it is missing. CMS needs OpenSSL 3 or newer and its matching libcrypto. |
 | An additional filesystem | Prefer your OS's official stable formatter and driver packages. Check the [filesystem requirements](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md) for any separate helper or extension. |
 
@@ -19,16 +19,12 @@ inside it. You may need to enable user mounts, load a module, update
 `mkinitcpio` hooks or approve macFUSE with Reduced Security on macOS.
 Check the release notes for [experimental filesystem limits](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
 
-### After an upgrade
+### If a vault won't open
 
-If a vault stops opening, check `reason` and `requires` in
-`lurker methodList --json`. Check filesystem drivers separately.
-Never use `create` to reopen existing data.
-
-- **FreeBSD PEFS** needs `pefs-kmod` matching the running kernel. Update
-  the package after a kernel change and keep `.pefs.conf` and `.pefs.db`.
-- **NetBSD CGD** needs the original `.cgdparams`. Restore it from backup
-  if missing. A new file will not work with the old password.
+Check `reason` and `requires` in `lurker methodList --json`. Never use
+`create` to reopen existing data. Restore missing metadata from the
+original backup. PEFS needs `.pefs.conf` and `.pefs.db` together.
+NetBSD CGD needs the original `.cgdparams`.
 
 ## Current Products
 
@@ -122,7 +118,7 @@ Omit the size, cipher and replacement options.
 | Platform | Directory requirements |
 | --- | --- |
 | macOS | Install FUSE-T and enable File System Extensions in System Settings. For gocryptfs use the [helper version for your release](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes). |
-| FreeBSD | Run CryFS and Cryptomator as the login user. Cryptomator includes Java and needs native FUSE3 and `fusefs`. Keep the desktop and helper together. For PEFS use the native `pefs-kmod` package. |
+| FreeBSD | Run CryFS and Cryptomator as the login user. Cryptomator includes Java and needs native FUSE3 and `fusefs`. Keep the desktop and helper together. |
 | OpenBSD | Authorize CryFS through the CLI or desktop helper. Use base FUSE and private parent directories owned by your account for the vault and mountpoint. |
 
 ### Native BSD volumes

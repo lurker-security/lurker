@@ -32,7 +32,7 @@ takes no size, alternate cipher or replacement flag.
   https://raw.githubusercontent.com/rfjakob/gocryptfs/master/README.md
 - **FreeBSD** supports basic gocryptfs upstream. Lurker corrects timestamp
   changes to use the open file descriptor. CryFS uses unmodified upstream
-  code. Lurker wraps PEFS from the kernel's matching `pefs-kmod` package.
+  code. Lurker wraps the system `pefs` command.
 - FreeBSD Cryptomator uses the private native Java runtime and genuine FreeBSD/amd64
   FUSE3 provider as the login user. It requires managed close protocol 1: a
   correlated native FSID normal-unmount worker receipt and natural FUSE loop

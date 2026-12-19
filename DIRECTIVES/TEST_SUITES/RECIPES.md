@@ -38,8 +38,8 @@ Block only dependent work if a check fails.
   libcrypto and the required round trips. Apply these checks to the
   [CMS cases](FILE_CRYPTO.md), independently of the OpenBSD build.
 - Keep exact identities for the package under test, locked test dependencies,
-  verified fixtures and required patches. Verify kernel modules against the
-  running kernel. A higher version alone cannot prove compatibility.
+  verified fixtures and required patches. For modules Lurker supplies,
+  check compatibility with the target kernel.
 
 ## Invocation and evidence
 

@@ -50,7 +50,7 @@ implementation compiled for the target.
 | --- | --- |
 | Linux | The kernel route uses cryptsetup for LUKS and for opening VeraCrypt. VeraCrypt creation uses a private creator. The separate unprivileged file route uses FUSE, private crypto helpers and the LKL userspace helper `lurker-fs`. It refuses root. |
 | macOS | Apple disk images use `hdiutil`. Encrypted APFS device operations use `diskutil`. VeraCrypt uses a private backend and native macFUSE with its kernel extension. |
-| FreeBSD | GELI uses native device tools. Lurker wraps the utility and kernel module from `pefs-kmod`. VeraCrypt uses a private build. |
+| FreeBSD | GELI uses native device tools. Lurker calls `pefs` from the native `pefs-kmod` package. VeraCrypt uses a private build. |
 | NetBSD | CGD uses native device tools. |
 | OpenBSD | The softraid CRYPTO and RAID1C workflows use `bioctl`. VeraCrypt uses a private build. |
 | DragonFly BSD | LUKS1 uses native cryptsetup. VeraCrypt uses the private `lurker-tcplay` implementation. |
@@ -181,5 +181,4 @@ a battery or holding the power button. Lurker assumes cleanup may never run.
 - [Native qualification](../../TEST_SUITES/README.md) covers shared contracts,
   lifecycle, recovery and packaging per target and source type. Specific
   risks include CryFS crash and storage exhaustion, gocryptfs permissions
-  on macOS and FreeBSD, PEFS kernel compatibility and DragonFly native
-  crypto versions and patches. Compilation alone establishes none of these.
+  on macOS and FreeBSD, PEFS directory access and DragonFly native crypto.

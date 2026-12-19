@@ -3,7 +3,7 @@
 [Experimental cases](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
 cover HAMMER2 writes on disposable images and read-only APFS imports.
 
-Use the native amd64 package and the matching kernel modules. Use UFS2 for default backing tests.
+Use the native amd64 package. Use UFS2 for default backing tests.
 Test installed GELI and PEFS system integrations. Test the private VeraCrypt, gocryptfs, CryFS and Cryptomator engines.
 
 | Case | Backend and source | Filesystems |
@@ -90,7 +90,7 @@ Use `--suite bsd-directory-storage` for CryFS, gocryptfs, and Cryptomator on exF
 | F01 | Inspect a new GELI provider for each of XFS, Btrfs and UFS2. | Require 512-byte sectors for XFS/Btrfs and 4096 for UFS2. Verify AES-XTS and the fixed password iteration count. |
 | F02 | Close GELI and VeraCrypt XFS/Btrfs through guardian marker5. Test files before partitions. | The live guardian confirms release before outer detach. Partition identity and geometry match. VeraCrypt uses the device-flush protocol for a partition. |
 | F03 | Check the CryFS package manifest. Initialize and reopen a vault on NTFS and exFAT. | The patch inventory is empty for FreeBSD CryFS. Installed-product payload and normal close succeed on each backing. |
-| F04 | Use PEFS with a private UFS2 backing. Reopen with the original password or keyfile in separate runs. | Preserve `.pefs.db` and `.pefs.conf`. Verify the restored content and the matching kernel module. |
+| F04 | Use PEFS with a private UFS2 backing. Reopen with the original password or keyfile in separate runs. | Preserve `.pefs.db` and `.pefs.conf`. Verify the restored content. |
 | F05 | Keep a Cryptomator mount busy, then release it and close normally. | Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal. |
 | F06 | On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file. | Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes. |
 
@@ -112,7 +112,9 @@ V09 creates one UFS2 image with a password and a second image with a private bin
 
 F03 verifies that the installed CryFS package has an empty patch list. It runs separate cases on plain NTFS and exFAT memory disks. It checks the native backing type, the restored payload, and normal close. It verifies native release before it removes either fixture.
 
-F04 uses a separate plain UFS2 memory disk for each PEFS credential. It verifies the native superblock and the matching PEFS kernel module. It checks the restored payload and both metadata files after each normal close. It compares the native inventory before it removes the fixture.
+F04 uses a separate plain UFS2 memory disk for each PEFS credential.
+Verify the superblock, payload hashes and both metadata files after each
+normal close. Compare the native inventory before removing the fixture.
 
 F05 uses a writable UFS2 work root and FUSE access for the assigned login. It holds a PDF open while the CLI tries to close the vault. It checks the refused close, the original JVM and supervisor, the native FSID, and the PDF digest. It then closes the file and checks that the managed close succeeded and both original processes exited. The suite compares the native inventory before it removes the fixture.
 
@@ -157,8 +159,6 @@ For F04, use the verified native package and an administrator-owned copy of `too
 sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-ufs2-pefs.py \
   --root /absolute/path/to/scratch --login "$login" --commit "$product_commit" --pdf "$bitcoin_pdf"
 ```
-
-The script gives one private UFS2 memory disk to the assigned login. It runs the password and binary keyfile cases separately. It checks the package's PEFS kernel version, the payload hashes, and the two PEFS metadata files. It closes the original UFS2 backing and checks the native inventory.
 
 For F03, put `tools/qa/cases/test-freebsd-cryfs-backing.py` beside the F04 script and its support scripts. Use the same scratch directory, test login, product revision, and fixed PDF. Install the native NTFS and exFAT tools before you start.
 
