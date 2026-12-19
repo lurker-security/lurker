@@ -310,7 +310,7 @@ Choose the binary for your stable OS release and architecture. Keep the system u
   </tbody>
 </table>
 
-On Linux, login-user VeraCrypt also needs the [separate filesystem helper](DIRECTIVES/ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md). macOS users install and approve the [FUSE runtimes](DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes) separately.
+On Linux, creating or mounting a LUKS or VeraCrypt file as the login user requires the [separate filesystem helper](DIRECTIVES/ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md). macOS users install and approve the [FUSE runtimes](DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes) separately.
 
 For file encryption, age is included with Lurker. GnuPG requires an installed `gpg`. OpenSSL CMS requires OpenSSL 3 or newer and its matching `libcrypto`. macOS, OpenBSD and DragonFly BSD may require a separate OpenSSL package alongside system LibreSSL. These dependencies are needed only for their respective backends.
 
@@ -323,7 +323,7 @@ lurker mount vault.img vault
 lurker unmount vault
 ```
 
-Lurker chooses the native format for your OS. For VeraCrypt files, specify `--method veracrypt`. Lurker selects the least privilege available and asks for authorization when needed. See the [39 actions](docs/actions.md).
+Lurker chooses the native format for your OS. For VeraCrypt files, specify `--method veracrypt`. Choose a [file vault mode](docs/usage.md#luks-and-veracrypt-file-modes) with `--mode privileged` or `--mode unprivileged`. Linux defaults to privileged LUKS and prefers login-user VeraCrypt when available. See the [39 actions](docs/actions.md).
 
 FreeBSD GELI and VeraCrypt XFS/Btrfs containers and guarded data partitions require the separately installed native guardian and an empty, private mountpoint owned by the login user below administrator-controlled ancestors. VeraCrypt partitions also require the current private backend with native device-cache flush support. See [FreeBSD setup](DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md).
 
@@ -384,7 +384,7 @@ Check that any required helper or driver is available for your release before ch
 - **³** NetBSD NTFS uses fixed ownership and permissions. Named ACL changes are unavailable.
 - **⁴** Linux OpenZFS requires compatible tools and a module for the stable distribution kernel. Availability varies by distribution. NetBSD reboot tests require graceful pool export.
 
-Linux login-user VeraCrypt supports regular files with Btrfs, ext4, XFS, NTFS, exFAT or FAT32. DragonFly BSD offers FAT32 for [VeraCrypt file exchange](docs/usage.md#dragonfly-bsd-veracrypt-file-containers). OpenBSD reads a [restricted ext4 profile](DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#openbsd).
+With the [LUKS worker](lurker/native/linux/luks/README.md) or the private VeraCrypt engine, Linux login-user mode supports regular files with Btrfs, ext4, XFS, NTFS, exFAT or FAT32. DragonFly BSD offers FAT32 for [VeraCrypt file exchange](docs/usage.md#dragonfly-bsd-veracrypt-file-containers). OpenBSD reads a [restricted ext4 profile](DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#openbsd).
 
 [Native qualification](DIRECTIVES/TEST_SUITES/SUPPORT.md) covers specific workflows and does not guarantee recovery after power loss. FreeBSD ordinary reboot tests require the opt-in shutdown service and a correctly sized watchdog. Keep NetBSD CGD recovery parameters with the vault. [NetBSD filesystem checks](DIRECTIVES/SPECS/CATALOGS/README.md#filesystems) remain open for some combinations. macOS reboot and Linux/macOS interoperability remain unqualified.
 

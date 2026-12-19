@@ -58,6 +58,45 @@ Choose `--method` to select a format. Files require a binary size such as `512Mi
 
 For vaults and directories `encrypt` initializes storage and `decrypt` mounts it. Neither operation converts existing plaintext files in place. To migrate data, use `migrateEncryption SOURCE DESTINATION --method METHOD` with a fresh destination. The copy handles regular files and directories and verifies their contents. It refuses symlinks and special files.
 
+### LUKS and VeraCrypt file modes
+
+Use `--mode privileged` or `--mode unprivileged` for a regular file with
+`create`, `open`, `mount` or the vault forms of `encrypt` and `decrypt`.
+The choice applies to one operation. After closing the vault you can open
+the same file in another supported mode without conversion.
+
+On Linux, for example, create a LUKS2 file as your login user and then
+mount it through the native kernel driver.
+
+```sh
+lurker create --method luks2 --mode unprivileged --size 1GiB vault.luks
+mkdir private
+lurker mount --mode=privileged vault.luks private
+lurker sessionStatus private
+lurker unmount private
+```
+
+- Linux defaults to privileged LUKS1 and LUKS2. VeraCrypt prefers the
+  login-user route when available. Only native Linux LUKS accepts `--tag`.
+- For unprivileged Linux access, run without `sudo`. Enable FUSE and install
+  the [LUKS worker](../lurker/native/linux/luks/README.md) or the private
+  VeraCrypt engine. Creation and mounting also need `lurker-fs`. Opening
+  without mounting works independently of that filesystem helper.
+- macOS runs VeraCrypt file encryption as the login user. ZFS filesystem
+  operations may ask for separate administrator approval.
+- FreeBSD and OpenBSD support privileged VeraCrypt. DragonFly BSD supports
+  privileged LUKS1 and VeraCrypt.
+
+An unavailable explicit choice stops the operation. Lurker never retries a
+failed unlock with more privilege. Omit `--mode` on `close`, `unmount` and
+`sessionClose` to use the session owner. A supplied mode must match.
+Devices, directories, individual-file encryption and maintenance have
+their own authorization rules and reject `--mode`.
+
+Use `lurker methodList --json` to see availability and reasons under
+`vault_modes` for each action. Session JSON reports `effective_mode`,
+`backend` and `filesystem_authority`.
+
 ### Encrypt and decrypt individual files
 
 ```sh
@@ -79,6 +118,10 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 
 Choose **Vault**, **Directory** or **File**, then an action and method. The sidebar follows the [CLI groups](actions.md). The File tab accepts one dropped regular file or a file picked in the form. Choose an output path and credential. Credentials are cleared after submission. Use the zoom controls for text sizing.
 
+For a supported file vault, choose **Privileged** or **Unprivileged** beside
+the method. Unavailable choices explain what is missing. The session list
+shows which mode owns each open vault.
+
 In **Shredder**, drop or choose one regular file. **Scramble** overwrites its contents with random bytes and keeps the file. **Shred** also deletes it after verification, bypassing Trash. Once you click either action, **it starts automatically in 10 seconds**. Click the action in the dialog to start immediately, or cancel with **Cancel**, Escape or by closing the window. Earlier copies may survive on SSDs, in snapshots or in backups.
 
 For **Vault → Create** and **Migrate encryption**, open **Advanced options → Filesystem**. The menu marks the default for the destination and shows which filesystems the platform and encryption method support. Greyed-out entries explain what is missing. After installing a prerequisite, close and reopen Advanced options to refresh the list. The backend checks the actual target and size before formatting.
@@ -90,7 +133,7 @@ Use the sun or moon beside **Lurker** to switch between light and dark. Open the
 ```sh
 lurker create --method veracrypt vault.hc --size 1GiB
 mkdir private
-lurker mount --method veracrypt vault.hc private
+lurker mount --method veracrypt --mode unprivileged vault.hc private
 lurker unmount private
 ```
 
