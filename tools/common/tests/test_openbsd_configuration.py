@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import call, patch
 
 from lurker_lab.common.openbsd_configuration import memory_configuration, native_python
+from lurker_lab.common.openbsd_guard import administrator_python
 
 
 class OpenbsdConfigurationControls(unittest.TestCase):
@@ -12,11 +13,17 @@ class OpenbsdConfigurationControls(unittest.TestCase):
             bin_dir = Path(root).resolve()
             alias = bin_dir / 'python3'
             installed = bin_dir / 'python3.99'
-            installed.touch()
+            installed.touch(mode=0o755)
             alias.symlink_to(installed)
             check.side_effect = [bin_dir, installed]
             self.assertEqual(native_python(), str(installed))
             self.assertEqual(check.call_args_list, [call('/usr/local/bin', True), call(installed)])
+            check.side_effect = [bin_dir, installed]
+            self.assertEqual(administrator_python(), str(installed))
+            installed.chmod(0o600)
+            check.side_effect = [bin_dir, installed]
+            with self.assertRaisesRegex(ValueError, 'administrator Python'):
+                administrator_python()
             alias.unlink()
             alias.symlink_to('/bin/sh')
             check.side_effect = [bin_dir]
