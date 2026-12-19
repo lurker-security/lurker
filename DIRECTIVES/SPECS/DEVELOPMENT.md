@@ -17,6 +17,22 @@ required settings. Keep compilers, observers and test fixtures separate
 from runtime requirements. Recheck affected operations when the target
 changes. A version in a past report does not prescribe the next release.
 
+## Release updates
+
+Use the regular release schedule to review changes in the stable OS
+targets, official packages and bundled upstream releases. Start each
+cycle with the current supported choices. Refresh the affected sources,
+hashes, patches and build recipes together. Retest what changed,
+including installation and upgrades from the preceding release.
+
+Exact versions make a particular build reproducible. Review each pin
+again for the next release. Keep old manifests and locks
+for reproducing old builds. Avoid permanent version ceilings and system
+package holds. Prefer a capability or compatible version range where
+possible. When an ABI, helper path or security check requires an exact
+match, update the check and its evidence alongside the component.
+Document the reason for any temporary hold and revisit it each cycle.
+
 ## Encryption sources
 
 Choose the provider per operation. A single format can use both kinds.

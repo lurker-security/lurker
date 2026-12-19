@@ -83,6 +83,14 @@ wrapped operations, including module compatibility where applicable.
 Exclude testing kernels, custom driver replacements and paid or trial
 drivers from the package and its documented prerequisites.
 
+For each [experimental or separately delivered component](BUILD.md#experimental-filesystems-and-companion-packages),
+identify the installable package or OS facility. Otherwise verify that
+the corresponding source includes all needed code and patches and the
+release contains the built component. Check the target ABI, artifacts,
+notices and installation instructions, including any separate module.
+A passing build that found an unpublished dependency in Setup's cache
+leaves the affected operation unqualified.
+
 Verify both public programs, the helper, desktop integration, private engines,
 the private Java runtime where applicable, manifests, dependencies and permissions.
 Record the signing status and signer identity on macOS.

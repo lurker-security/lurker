@@ -62,8 +62,11 @@ module and tools as an ordinary user in a temporary tree. It builds no
 bootable kernel. Do not bypass the ABI check when the OS changes.
 Verify [driver eligibility](../../SPECS/DEVELOPMENT.md#filesystem-sources)
 and [clean installation](../../PLAN/OPTIONAL_STORAGE.md#filesystem-support)
-before claiming support. Users install the resulting package and load
-its matching module. They need no kernel sources or compiler.
+before claiming support. When Lurker supplies this module, include its
+sources and patches and [publish the matching package](../BUILD.md#experimental-filesystems-and-companion-packages)
+with the release. Users install that package and load its module. They
+need no kernel sources or compiler. Refresh the target and rebuild the
+package when the supported ABI changes.
 
 ```sh
 python3 tools/build/backends/build-netbsd-hammer2.py --output-dir /path/to/packages

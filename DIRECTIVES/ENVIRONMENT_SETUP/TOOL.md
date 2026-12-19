@@ -98,7 +98,11 @@ gocryptfs needs Go 1.26 or later. Cryptomator needs a JDK 25 or later with
 Apply requests missing packages and packages below a specified minimum.
 It leaves routine system updates to the administrator. The dependency
 lock records the selected versions for this operation. Never use it to
-force an unsupported version for a wrapped tool or filesystem.
+force an unsupported version for a wrapped tool or filesystem. At the
+[next release review](../SPECS/DEVELOPMENT.md#release-updates), update the
+host through its normal repositories, refresh affected recipes and run
+a fresh Apply for changed prerequisites. Retain the old receipt for its
+original operation. Do not downgrade the host to satisfy it.
 The native manager can resolve dependencies. On Arch, setup uses the current
 catalog and stops if the plan would change installed packages. Update the
 host separately if necessary. After a transaction the worker checks the

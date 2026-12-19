@@ -74,15 +74,17 @@ for every driver and patch. Building a Linux Kernel Library (LKL) helper
 creates a userspace executable. It neither supplies host kernel modules
 nor authorizes a private fork of a filesystem driver.
 
-Under the [packaging policy](../../SPECS/CATALOGS/PLATFORMS.md#integration-and-release-requirements),
-a package may supply `lurker-fs` and any required private userspace FUSE
-library. Declare which components ship and which the host provides. Check
-the libraries the backend actually loads. Keep the Linux protocol 5 checks
-and system `fusermount3` in either layout.
+Apply the [delivery rule](../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
+to helpers, guardians, patched libraries and modules. Keep the Linux
+protocol 5 checks and system `fusermount3`. Verify the libraries and
+executable paths actually used after installation.
 
-Unix staging permits the [NetBSD private providers](bsd-packaging.md#netbsd)
-at their fixed package paths. Other FUSE libraries and filesystem helpers
-remain external. The Linux resolver expects a separate helper.
+Unix staging includes the [NetBSD private providers](bsd-packaging.md#netbsd)
+at fixed package paths. Linux currently expects a separate `lurker-fs`.
+The Linux helper and FreeBSD guardian built by Setup are separate from
+the standard package. Where a package users can install does not provide
+them, include their sources and patches and ship the binaries as part of
+the release. A successful Setup build alone leaves a delivery gap.
 
 ## Portable Unix archives
 

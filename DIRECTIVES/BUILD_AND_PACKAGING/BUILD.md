@@ -64,8 +64,9 @@ create or manage a VM, resize storage or change persistent host configuration.
 
 ## Select release inputs
 
-Apply the [stable dependency policy](../SPECS/DEVELOPMENT.md) when selecting
-or refreshing sources. Freeze that decision in the committed build inputs.
+At each scheduled release, [review the targets and dependencies](../SPECS/DEVELOPMENT.md#release-updates).
+Record the selected stable OS, architecture and update level or rolling
+snapshot. Freeze the chosen sources in the build inputs for this release.
 Build reproduces the selection. It never searches for a newer release during
 compilation or changes the host to accommodate an engine.
 
@@ -85,19 +86,32 @@ compilation or changes the host to accommodate an engine.
 - **Filesystem support.** Prefer the target's official stable packages.
   For each exception, identify the missing operation, established upstream
   solution, provenance and evidence of use on the stable target. Include
-  redistributable patches with the source. Verify the resulting helper or
-  separate module package against the target ABI. Respect independent
-  installation and approval requirements for host extensions.
+  the source and patches for anything users cannot obtain through an
+  eligible package or OS mechanism. Build and distribute the working
+  component with Lurker. Verify helpers and companion packages against
+  the target ABI. Respect independent installation and approval
+  requirements for host extensions.
 
 Use the [release profile](../../tools/common/src/lurker_lab/common/recipes/release_profile.py)
 for the selected backends. If a required backend cannot be built, report
 the affected target. Never silently ship a reduced set. Missing optional
 host drivers limit their dependent operations. They do not justify
-building a kernel or adding an experimental dependency.
+changing the target kernel.
 
-Keep experimental sources and patches inactive in local builds, source
-checks and release packages. Apply the same restrictions to cached inputs.
-There is no experimental release target.
+### Experimental filesystems and companion packages
+
+An [experimental filesystem](../SPECS/DEVELOPMENT.md#experimental-filesystem-support)
+can ship in the normal release. Record the supported operations, limitations
+and exact delivery route. Prefer existing packages. If Lurker supplies
+the extension, include it in the source distribution and release build.
+For a separate package, publish its matching binary, target, version,
+digest and installation instructions alongside the main package.
+Verify the same files in QA.
+
+The [current package interface](packaging/package-interface.md) exchanges
+one main package per host. A standalone builder or a cached Setup result
+does not publish a companion package. Account for any additional artifacts
+before claiming that route. Archived research samples remain outside Build.
 
 ## Build procedure
 

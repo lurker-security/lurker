@@ -51,9 +51,11 @@ method, filesystem or OS to a later phase.
 ## Upstream test machines
 
 Use the [stable OS and package policy](../SPECS/DEVELOPMENT.md) for release
-qualification. These are reference systems for this phase. The release numbers
-describe the test environment. They do not set minimum or maximum versions.
-A test result applies only to the machine and release recorded for that run.
+qualification. Select each release's stable targets before Build and use
+the same targets for QA. The table records reference systems for this
+phase. Review it at each [release update](../SPECS/DEVELOPMENT.md#release-updates).
+Record the exact macOS release and rolling package snapshot as applicable.
+A result applies only to the system and package recorded for that run.
 
 | Host ID | Upstream reference system | Architecture |
 | --- | --- | --- |
@@ -70,9 +72,10 @@ A test result applies only to the machine and release recorded for that run.
 | `macos` | Physical Mac with Apple silicon | arm64 |
 
 Record the observed OS, architecture, kernel release and Linux distribution
-version when available. Do not reject a host because its release differs
-from this table or the installer profile. Verify the assigned platform and
-the capabilities each case needs. For a [saved package](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs),
+version when available. Check the selected release target and its required
+capabilities. An older reference table or installer profile alone cannot
+exclude a newly selected stable version. Investigate any mismatch with
+the actual build target before crediting the result. For a [saved package](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs),
 check compatibility on the current host. Within a reboot case, still check
 that the expected machine and kernel returned.
 
