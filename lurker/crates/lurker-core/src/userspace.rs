@@ -1637,8 +1637,9 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             None
         } else {
             output.msg2("Initializing a private LUKS file without elevation");
+            let file = crate::workflow::write_random_file(&output, &temporary, size)?;
             let bytes = luks::credential(&secret, c.keyfile.as_deref())?;
-            let file = luks::format(&temporary, size, &c, &bytes)?;
+            luks::format(&file, &temporary, size, &c, &bytes)?;
             credential = Some(bytes);
             Some(file)
         };

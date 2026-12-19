@@ -384,7 +384,7 @@ fn luks_create_device(
             ctx.output.msg2(&format!("LUKS profile: {}", profile.label));
             ctx.output
                 .msg2(&format!("Target size: {} GB ({} MiB)", size_gb, size_mib));
-            write_random_file(ctx.output.clone(), &temp_path, size_mib)?;
+            let image = write_random_file(&ctx.output, &temp_path, size_mib)?;
 
             ctx.output
                 .msg2(if command.volume_type == VolumeType::Luks1 {
@@ -392,9 +392,10 @@ fn luks_create_device(
                 } else {
                     "Formatting LUKS2 header"
                 });
+            let pinned_path = PathBuf::from(format!("/proc/{}/fd/{}", std::process::id(), image.as_raw_fd()));
             luks_format(
                 ctx,
-                &temp_path,
+                &pinned_path,
                 command.passphrase.as_deref(),
                 command.keyfile.as_deref(),
                 profile,
@@ -406,9 +407,10 @@ fn luks_create_device(
                 "Opening mapper {}",
                 mapper_device_path(&mapper_name).display()
             ));
+            crate::linux_source::verify_path_identity(&image, &temp_path)?;
             luks_open(
                 ctx,
-                &temp_path,
+                &pinned_path,
                 &mapper_name,
                 command.volume_type,
                 command.passphrase.as_deref(),
@@ -432,6 +434,7 @@ fn luks_create_device(
             crypt_close(ctx, &mapper_name)?;
             ctx.clear_cleanup_mapper();
 
+            crate::linux_source::verify_path_identity(&image, &temp_path)?;
             assign_new_image_owner(&temp_path, owner)?;
             publish_container(&temp_path, &command.target, command.force, existing_source)?;
             temp_guard.persist();
@@ -2745,11 +2748,12 @@ fn temp_container_path(target: &Path) -> AppResult<PathBuf> {
     )))
 }
 
-fn write_random_file(output: Output, path: &Path, size_mib: u64) -> AppResult<()> {
+pub(crate) fn write_random_file(output: &Output, path: &Path, size_mib: u64) -> AppResult<File> {
     let mut random = File::open("/dev/urandom")
         .map_err(|err| AppError::io("Failed to open /dev/urandom", err))?;
     let mut file = OpenOptions::new()
         .create_new(true)
+        .read(true)
         .write(true)
         .mode(0o600)
         .open(path)
@@ -2796,7 +2800,8 @@ fn write_random_file(output: Output, path: &Path, size_mib: u64) -> AppResult<()
         output.progress("  -> Writing random data: 100%");
         output.finish_progress();
     }
-    Ok(())
+    crate::linux_source::verify_path_identity(&file, path)?;
+    Ok(file)
 }
 
 struct TempFileGuard {

@@ -59,21 +59,12 @@ pub(super) fn credential(password: &str, keyfile: Option<&Path>) -> AppResult<Ze
     Ok(bytes)
 }
 
-pub(super) fn format(path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]) -> AppResult<File> {
+pub(super) fn format(file: &File, path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]) -> AppResult<()> {
     require_login_user(crate::effective_uid())?;
     let len = mib
         .checked_mul(1024 * 1024)
         .ok_or_else(|| AppError::new("Invalid vault size."))?;
     let tool = crate::trusted_system_executable("cryptsetup")?;
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|e| AppError::io("Create LUKS staging file", e))?;
-    file.set_len(len)
-        .map_err(|e| AppError::io("Size LUKS staging file", e))?;
     let luks1 = create.volume_type == VolumeType::Luks1;
     let args = crate::workflow::userspace_luks_format_args(create.cipher, luks1);
     // Reopen the exact staging inode through a live descriptor. The child's
@@ -104,7 +95,7 @@ pub(super) fn format(path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]
     }
     file.sync_all()
         .map_err(|e| AppError::io("Sync LUKS header", e))?;
-    crate::linux_source::verify_path_identity(&file, path)?;
+    crate::linux_source::verify_path_identity(file, path)?;
     let mut dump = Command::new(tool);
     dump.env("LC_ALL", "C").arg("luksDump");
     if !luks1 {
@@ -126,8 +117,7 @@ pub(super) fn format(path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]
             "The recorded LUKS profile differs from the requested costs or geometry.",
         ));
     }
-    crate::linux_source::verify_path_identity(&file, path)?;
-    Ok(file)
+    crate::linux_source::verify_path_identity(file, path)
 }
 
 // Validate the stock formatter's report for a fresh image only. The worker
