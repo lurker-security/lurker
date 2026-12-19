@@ -199,9 +199,16 @@ On macOS, both cases use an encrypted Apple disk image with APFS. They use norma
 Both cases require a verified installation and all four frozen storage inputs. B05 checks the supplied package and installation. An unavailable input blocks its dependent cases before fixture preparation.
 On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.
 Use `--suite bsd-file-storage` for V01 on the default FreeBSD, NetBSD, OpenBSD, or DragonFly file vault. The script verifies the namespace actions and final hashes, checks access for the login user and an unrelated account, and records the optional filesystem features before the final close.
-On FreeBSD, use this selection for separate GELI and VeraCrypt files with UFS1, UFS2, ext4, HAMMER2, ZFS, exFAT, NTFS, XFS, or Btrfs. The test checks the original encryption provider and native filesystem identity on every open. The [ZFS cases](platforms/FREEBSD.md#v01-zfs-file-vaults) also check pool export after each close. The [XFS and Btrfs cases](platforms/FREEBSD.md#v01-xfs-and-btrfs-file-vaults) check release through the live guardian.
-Use `--suite freebsd-device-storage` for all 36 FreeBSD V01 cases in one package cycle. It runs GELI and VeraCrypt on separate files and GPT partitions. It covers UFS1, UFS2, ext4, HAMMER2, exFAT, NTFS, ZFS, XFS, and Btrfs. Without an assignment, use one private file-backed disk on the local CTL CAM SIM. This also applies to F02 device cases. Block the device case if the local port cannot be isolated or an explicit assignment is invalid. See the [FreeBSD partition procedures](platforms/FREEBSD.md#v01-xfs-and-btrfs-partitions).
-On NetBSD, this selection uses separate CGD files for FFSv1, FFSv2, NTFS, FAT32, HAMMER2, ext4, exFAT, and ZFS. On each open it checks the native mount and expected filesystem identity. It also checks the ext4, exFAT, and ZFS filesystem sizes against the original CGD slice before test writes. Use `--suite netbsd-wedge` for N02, V01 with these eight filesystems on an assigned wedge, and V01 with NTFS, FAT32, HAMMER2, ext4, exFAT, and ZFS files in one package cycle. Each case retires its fixture before the next case starts. The `netbsd` selection also includes the wedge cases.
+
+- On FreeBSD use `freebsd-device-storage` for GELI and VeraCrypt files
+  and GPT partitions. Follow the [partition procedures](platforms/FREEBSD.md#v01-xfs-and-btrfs-partitions).
+  Without an assignment, use a private file-backed disk on the local CTL
+  CAM SIM, including for F02. Block the case if the port cannot be isolated
+  or an explicit assignment is invalid.
+- On NetBSD use `netbsd-wedge` for N02 and [CGD file and wedge checks](platforms/NETBSD.md#assigned-wedge-check-for-n02).
+  Verify the native mount and filesystem size against the original slice
+  before writing. Retire each fixture before the next case.
+
 On OpenBSD, this selection uses separate CRYPTO and VeraCrypt files and separate RAID1C file pairs for FFSv1 and FFSv2. It verifies the original vnodes and filesystem identity on every open. RAID1C also checks the original pair and its descriptor.
 On DragonFly BSD, use the [stable disk cases](platforms/DRAGONFLYBSD.md#stable-disk-cases)
 in `bsd-file-storage`, `dragonfly-platform` and `dragonfly-device`.
@@ -275,7 +282,7 @@ Use `--suite macos-images` for the Apple disk image, native APFS, and VeraCrypt 
 Use `--suite macos-storage` for V01 file and virtual GPT cases and V02 plain backing images. See the [Mac file routes](platforms/MACOS.md#v01-file-storage-pilot), [partition prerequisites](platforms/MACOS.md#v01-virtual-gpt-partitions) and [directory cases](platforms/MACOS.md#v02-directory-storage-pilot).
 Use `--suite linux-create-refusal` for the Linux V07 file and directory cases. It checks LUKS1, LUKS2, both VeraCrypt privilege modes, CryFS, gocryptfs, and Cryptomator.
 The cases verify that create preserves the existing destination and leaves no live lease or session.
-Use `--suite policy` on a Linux host for the four smoke cases plus four L08 file refusals and one device refusal.
+Use `--suite policy` for the four smoke cases and [applicable L08 refusals](LINUX_CREATE_POLICY.md).
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
@@ -303,11 +310,13 @@ Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4
 Use `--suite linux-wayland` for L07. The script starts a private Sway compositor with software rendering. It verifies a shared-memory buffer commit on the installed Lurker window. It sends one Tab press and release and verifies that the window receives both. It checks normal close on the same toplevel, application exit, and display release.
 Provide `sway`, `swaymsg`, and `wtype` on the selected Linux host.
 
-**Conditional UFS workloads.** Keep disabled operations out of ordinary qualification. Never rebuild the host driver to enable writes. The `distribution` suite includes four smoke cases and the host's assigned filesystem case D01–D06.
-The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
-On all six Linux hosts, this selection also runs V01 on LUKS1, LUKS2, and VeraCrypt with native UFS1. V02 uses plain UFS1 backing for gocryptfs, CryFS, and Cryptomator. The suite checks the loaded UFS module, both accounts, and optional filesystem features. The workload assumes a writable UFS module and `makefs-freebsd`. When the verified build configuration disables UFS write support, the suite blocks the writable cases before they create a vault. The test records unknown build configuration separately and checks writable access on the owned fixture.
+The `distribution` suite includes four smoke cases and the host's
+[package check](platforms/LINUX.md#distribution-checks). For experimental
+UFS workloads, check the installed formatter and driver. Keep the stock
+kernel configuration. Check native write access and both accounts on a
+disposable fixture only when the selected operation permits writes.
 
-Use `--suite implemented` to combine the file, frontend, and storage cases with all five Linux L08 cases.
+Use `--suite implemented` to combine the file, frontend, and storage cases with the applicable Linux L08 cases.
 The selection has 31 cases on each Linux host, 27 on NetBSD and 26 on each other target.
 Run each selected case once. Restore package changes after the final case.
 All selections use the same scripted worker, collection, cleanup, and report procedure.

@@ -1,9 +1,7 @@
 # NetBSD cases
 
-Treat ext4 writes as experimental, including directory backings.
-Use disposable images only.
-Apply the [installation and test requirements](../FILESYSTEMS.md) and
-[operation limits](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+Limit [experimental ext4 writes](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+to disposable images, including directory backings.
 
 Use the native amd64 package. Test CGD with passwords and CryFS with its fixed password profile.
 Use FFSv2 for default fixtures. Record the puffs, ReFUSE and perfuse prerequisites and user-mount permissions.
@@ -30,7 +28,8 @@ Require clean ordinary close and verify that the host process and mount inventor
 
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
-| V01 | CGD on a regular file and a checked GPT wedge | ext4, ufs1, ufs2, hammer2, ntfs, exfat, zfs, fat32 |
+| V01 | CGD on a regular file and a checked GPT wedge | ufs1, ufs2, hammer2, ntfs, exfat, zfs, fat32 |
+| V01 | CGD on a disposable image | ext4 (experimental writes) |
 | V02 | CryFS on plain scratch filesystems | ext4, ufs1, ufs2, hammer2, ntfs, zfs |
 
 Use the NetBSD ext4 feature profile. Verify active WAPBL for writable FFS and the write-enabled external HAMMER2 driver.
@@ -48,11 +47,11 @@ Keep VeraCrypt, gocryptfs and Cryptomator outside the positive matrix.
 
 ## Assigned wedge check for N02
 
-N02 and the eight V01 device cases need a permitted disk assignment.
+N02 and the V01 device cases need a permitted disk assignment.
 NetBSD can attach a GPT image to a vnode disk. In this configuration,
 `dkctl getwedgeinfo` reports a `vnd` parent for the `dk` wedge.
 The [CGD device check](../../../lurker/crates/lurker-core/src/bsd/netbsd/physical.rs)
-accepts only `ld`, `sd` and `wd` parents. Keep these nine cases out of the
+accepts only `ld`, `sd` and `wd` parents. Keep these cases out of the
 plan when the host has no permitted disk. Keep the CGD file cases in the plan.
 If the assigned disk fails verification, block the device cases. Do not use
 another disk or a file in its place.
@@ -65,7 +64,7 @@ sudo -n "$suite_python" -m lurker_lab.suites.netbsd.netbsd_partition \
   --partition-uuid "$partition_uuid"
 ```
 
-The command reads the native disk and wedge geometry twice. It checks the GPT identity, the root device, mounts, swap, CGD mappings, and open device references. It prints `ready` or `blocked` and makes no disk changes. Stock NetBSD 11.1 returned `blocked` before the lab supplied a separate ATA disk. After assignment, the check matched the original serial, GPT UUID, device nodes, and geometry and returned `ready`.
+The command reads the native disk and wedge geometry twice. It checks the GPT identity, the root device, mounts, swap, CGD mappings, and open device references. It prints `ready` or `blocked` and makes no disk changes.
 
 The worker records the lock owner, disk assignment, partition, filesystem
 and empty mount directory in a root-owned file. It checks the idle wedge
@@ -78,7 +77,7 @@ N02 checks the same FFSv2 filesystem through the native WAPBL mount.
 It verifies write, append and reopen as the login user.
 Use a disposable data partition because this procedure writes to the wedge.
 
-V01 starts with a fresh CGD vault on the same assigned wedge for each filesystem. FFSv1 and FFSv2 use the whole CGD provider with WAPBL. FAT32, NTFS, HAMMER2, ext4, exFAT, and ZFS use the first data slice on a wedge with 512-byte sectors. The script checks the disklabel recovery record and the filesystem identity. For HAMMER2, supply a wedge with at least 1025 MiB. The script verifies the bounded slice, the native `@DATA` mount, and both DATA UUIDs. For ext4 and exFAT, it identifies the CGD slice by the PUFFS filesystem name and checks that the complete filesystem fits in the slice before test writes. For ZFS, it checks the original CGD slice, one healthy storage device, and the pool and dataset GUIDs. After close, it verifies that the pool and its import directory are gone. V01 runs the namespace actions after the first write. After the last reopen, it verifies the payload and checks access for the owner and a separate account. N02 and each V01 case verify the assigned wedge again before each close.
+V01 starts with a fresh CGD vault on the same assigned wedge for each filesystem. FFSv1 and FFSv2 use the whole CGD provider with WAPBL. FAT32, NTFS, HAMMER2, exFAT and ZFS use the first data slice on a wedge with 512-byte sectors. The script checks the disklabel recovery record and the filesystem identity. For HAMMER2, supply a wedge with at least 1025 MiB. The script verifies the bounded slice, the native `@DATA` mount, and both DATA UUIDs. For exFAT, it identifies the CGD slice by the PUFFS filesystem name and checks that the complete filesystem fits in the slice before test writes. For ZFS, it checks the original CGD slice, one healthy storage device, and the pool and dataset GUIDs. After close, it verifies that the pool and its import directory are gone. V01 runs the namespace actions after the first write. After the last reopen, it verifies the payload and checks access for the owner and a separate account. N02 and each V01 case verify the assigned wedge again before each close.
 
 Use `--suite netbsd-wedge` for the paired HAMMER2 file and wedge checks.
 On FAT32 compare the new path with the held file descriptor after a rename.
@@ -86,8 +85,7 @@ Verify the original bytes and absence of the old name.
 
 ### CGD and CryFS checks
 
-The ext4, exFAT and NTFS filesystems can exceed the CGD data slice on
-both files and wedges. Compare the full filesystem extent to the original
+The ext4, exFAT and NTFS filesystems can exceed the CGD data slice. Compare the full filesystem extent to the original
 slice before writing. Stop on overflow. For ZFS, reject an oversized pool.
 Verify the pool and dataset identities after import.
 

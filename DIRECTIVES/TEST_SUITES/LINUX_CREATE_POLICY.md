@@ -3,14 +3,18 @@
 Use this contract for the file and device requests in L08 in platforms/LINUX.md.
 Passing these refusal cases gives no filesystem support or physical-device qualification credit.
 
-Use `linux_create_policy_recipe()` for APFS, UFS1, UFS2 and HAMMER2 on each Linux host.
+Use `linux_create_policy_recipe()` for disabled VeraCrypt file operations
+among APFS, UFS1, UFS2 and HAMMER2. For an enabled experiment, apply
+[the matching storage case](platforms/LINUX.md) instead. Fix the expected
+outcome from the release scope before dispatch.
 Each variant requires the [verified installation](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs) of the supplied package.
 Require the ready `host.linux-filesystem` capability from the current preflight. Check the private case filesystem space before dispatch.
 Run as the login user. Use VeraCrypt, AES, the selected filesystem, and a new 0.5 GiB file target.
 Use `--method veracrypt --size=512MiB` with a private random 32-byte keyfile. Keep its bytes and digest out of evidence.
 Do not supply force, a device path, or a development backend override.
 
-Require the selected filesystem name followed by ` is unavailable in stable builds on linux.` and a nonzero exit.
+Require a nonzero exit and a diagnostic identifying the requested
+filesystem as unavailable on this target.
 A failed command alone is insufficient. Withhold command output through the private channel.
 Require the target to remain absent. Preserve a separate sentinel and the original keyfile.
 Inspect the private userspace registry. Permit an empty private operation lock only.
@@ -25,14 +29,14 @@ Use `test_linux_create_policy.py` for script controls.
 These controls mock the installed product and native inventory. They give no Lurker acceptance credit.
 Native acceptance requires the installed command's ordered receipt and verified cleanup.
 
-Run all four file variants with one console command:
+Run the applicable variants together.
 
 ```sh
 lurker-test pilot --build BUILD_ID --host archlinux --suite policy
 ```
 
-Replace `archlinux` with the assigned Linux host ID. The package pilot selects nine cases.
-The combined `implemented` selection includes the same five L08 variants on each Linux host.
+Replace `archlinux` with the assigned Linux host ID. The `implemented`
+selection includes the same L08 refusals.
 
 ## Device refusal
 

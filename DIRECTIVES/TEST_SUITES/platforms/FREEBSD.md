@@ -1,16 +1,15 @@
 # FreeBSD cases
 
-Test packaged HAMMER2 writes on disposable images only. For experimental
-APFS import, verify that access remains read-only.
-Apply the [installation and test requirements](../FILESYSTEMS.md) and
-[operation limits](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+[Experimental cases](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+cover HAMMER2 writes on disposable images and read-only APFS imports.
 
 Use the native amd64 package and the matching kernel modules. Use UFS2 for default backing tests.
 Test installed GELI and PEFS system integrations. Test the private VeraCrypt, gocryptfs, CryFS and Cryptomator engines.
 
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
-| V01 | GELI and VeraCrypt, each on a file and a guarded GEOM data partition | ext4, btrfs, xfs, ufs1, ufs2, hammer2, ntfs, exfat, zfs |
+| V01 | GELI and VeraCrypt on files and guarded GEOM data partitions | ext4, btrfs, xfs, ufs1, ufs2, ntfs, exfat, zfs |
+| V01 | GELI and VeraCrypt on disposable images | hammer2 (experimental writes) |
 | V02 | gocryptfs, vanilla CryFS and Cryptomator on plain scratch filesystems | ext4, ufs1, ufs2, hammer2, ntfs, exfat, zfs |
 | V02 | PEFS on plain scratch filesystems | ext4, ufs1, ufs2, hammer2, zfs |
 | V03 | Existing VeraCrypt regular file, automatic reader | apfs |
@@ -48,7 +47,7 @@ To test a specific disposable disk, supply its kind, serial, byte length, transp
 
 ## V01 XFS and Btrfs partitions
 
-Use `--suite freebsd-device-storage` to run all 36 FreeBSD V01 cases in one package cycle. This selection includes 18 file cases and 18 partition cases. The observer checks the idle disk again before create and before each mount. It checks the original partition after each close and requires the VeraCrypt device-flush protocol for VeraCrypt. The administrator owns the traversable parent of each private guardian mountpoint. The login user owns only the mountpoint leaf and the case work directory.
+Use `--suite freebsd-device-storage` for the applicable V01 file and partition cases. The observer checks the idle disk again before create and before each mount. It checks the original partition after each close and requires the VeraCrypt device-flush protocol for VeraCrypt. The administrator owns the traversable parent of each private guardian mountpoint. The login user owns only the mountpoint leaf and the case work directory.
 
 ## V01 UFS1 and UFS2 partitions
 
@@ -58,9 +57,9 @@ On each open, verify the original decrypted provider, the UFS superblock, the fi
 
 ## V01 additional GELI partition filesystems
 
-Use `--suite freebsd-device-storage` for GELI and VeraCrypt on ext4, HAMMER2, exFAT, NTFS, and ZFS data partitions. Use the same partition requirements as for UFS1 and UFS2. Supply the native formatter and driver for each filesystem. The suite verifies the original decrypted provider before it reads the filesystem identity. For VeraCrypt, it checks the private auxiliary volume, the kernel MD identity, and the AES profile. It records both original header digests and compares them after the final close.
+Use `--suite freebsd-device-storage` for GELI and VeraCrypt on ext4, exFAT, NTFS, and ZFS data partitions. Use the same partition requirements as for UFS1 and UFS2. Supply the native formatter and driver for each filesystem. The suite verifies the original decrypted provider before it reads the filesystem identity. For VeraCrypt, it checks the private auxiliary volume, the kernel MD identity, and the AES profile. It records both original header digests and compares them after the final close.
 
-For ext4, read the superblock and verify the UUID and filesystem size. For HAMMER2, verify the volume signature and both DATA UUIDs. For exFAT and NTFS, check the boot sector, volume serial, and size. For ZFS, verify one dataset, the pool and dataset GUIDs, and the sole decrypted device. Check that normal close exports the original pool. Each case runs the full payload, namespace, and access workload and checks the original partition again after close.
+For ext4, read the superblock and verify the UUID and filesystem size. For exFAT and NTFS, check the boot sector, volume serial, and size. For ZFS, verify one dataset, the pool and dataset GUIDs, and the sole decrypted device. Check that normal close exports the original pool. Each case runs the full payload, namespace, and access workload and checks the original partition again after close.
 
 Calculate the expected GELI data key count from the encrypted extent and sector size. Check that renames preserve protected timestamps as well as bytes, identity, ownership and mode.
 

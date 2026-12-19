@@ -1,9 +1,7 @@
 # macOS cases
 
-Limit experimental ext4 and UFS2 writes to disposable images, including
-directory backings. Preserve the physical Mac safeguards.
-Apply the [installation and test requirements](../FILESYSTEMS.md) and
-[operation limits](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+Limit [experimental ext4 and UFS2 writes](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+to disposable images, including directory backings.
 
 Use the installed arm64 app, CLI and helper from the same DMG.
 Use macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. Verify the [gocryptfs helper version](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes) selected for this release.
