@@ -18,6 +18,17 @@ SPEC.loader.exec_module(BSD)
 
 
 class NativeDependencyTests(unittest.TestCase):
+    def test_freebsd_uses_the_native_pefs_utility_owner(self):
+        manifest = {"selected_backends": ["pefs"], "host_tools": {"pefs": "/usr/local/sbin/pefs"},
+                    "native_dependencies": []}
+        _, paths = BSD.dependency_paths("FreeBSD", manifest, False)
+        self.assertEqual(paths, ["/usr/local/sbin/pefs"])
+        with patch.object(BSD, "command", side_effect=["pefs-kmod-1", "pefs-kmod 1 sysutils/pefs-kmod"]):
+            self.assertEqual(BSD.pkg_dependencies(paths), {"pefs-kmod": {"origin": "sysutils/pefs-kmod", "version": "1"}})
+        with patch.object(BSD, "command", side_effect=["other-1", "other 1 sysutils/other"]):
+            with self.assertRaisesRegex(ValueError, "pefs-kmod"):
+                BSD.pkg_dependencies(paths)
+
     def test_netbsd_build_info_is_public_under_a_private_umask(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(BSD, "command", return_value="fixture"):
             work = Path(folder)

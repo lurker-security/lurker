@@ -80,14 +80,8 @@ def dependency_paths(system, manifest, desktop):
         if not sudo.is_file() or not os.access(sudo, os.X_OK):
             raise ValueError("BSD desktop package requires the native sudo package")
         tools.add(str(sudo))
-    if "pefs" in manifest["selected_backends"]:
-        module = "/boot/modules/pefs.ko"
-        if not Path(module).is_file():
-            raise ValueError("FreeBSD PEFS packaging requires the native pefs-kmod dependency")
-        tools.add(module)
     local_prefix = PREFIXES[system] + "/"
-    external = sorted(path for path in tools | libraries.keys()
-                      if path.startswith((local_prefix, "/boot/modules/")))
+    external = sorted(path for path in tools | libraries.keys() if path.startswith(local_prefix))
     return libraries, external
 
 
@@ -96,6 +90,8 @@ def pkg_dependencies(paths):
     for path in paths:
         owner = command(PKG, "which", "-q", path)
         name, version, origin = command(PKG, "query", "%n %v %o", owner).split()
+        if path == "/usr/local/sbin/pefs" and name != "pefs-kmod":
+            raise ValueError("FreeBSD PEFS requires the native pefs-kmod package")
         dependencies[name] = {"origin": origin, "version": version}
     return dependencies
 
@@ -103,13 +99,6 @@ def pkg_dependencies(paths):
 def pkg_package(system, prefix, work, files, version, description, paths):
     dependencies = pkg_dependencies(paths)
     osreldate = command("/sbin/sysctl", "-n", "kern.osreldate")
-    if "pefs-kmod" in dependencies:
-        annotations = dict(line.split(maxsplit=1) for line in
-                           command(PKG, "query", "%At %Av", "pefs-kmod").splitlines())
-        if annotations.get("FreeBSD_version") != osreldate:
-            raise ValueError("installed pefs-kmod was built for a different FreeBSD kernel version")
-        if command(PKG, "which", "-q", "/usr/local/sbin/pefs") != command(PKG, "which", "-q", "/boot/modules/pefs.ko"):
-            raise ValueError("PEFS utility and module must come from the same native package")
     install = PREFIXES[system]
     root = work / "destdir"
     destination = root / install.lstrip("/")

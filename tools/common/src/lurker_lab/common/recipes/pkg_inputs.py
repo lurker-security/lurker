@@ -53,9 +53,6 @@ def dependency_paths(manifest, system):
             raise ValueError("native FreeBSD Cryptomator FUSE3 dependency is unavailable")
         path, actual = administrator_file(value, fuse["sha256"])
         paths[path] = actual
-    if "pefs" in manifest["selected_backends"]:
-        path, actual = administrator_file("/boot/modules/pefs.ko")
-        paths[path] = actual
     return paths
 
 
@@ -91,15 +88,8 @@ def observe_inputs(case, inputs, identity, manifest):
             raise ValueError("native PKG dependency changed during observation")
         dependencies[name], owners[path] = record, name
     validate_dependencies(dependencies)
-    if "pefs" in manifest["selected_backends"]:
-        pefs, _ = administrator_file("/usr/local/sbin/pefs")
-        module, _ = administrator_file("/boot/modules/pefs.ko")
-        if owners.get(pefs) != owners.get(module) or owners.get(module) != "pefs-kmod":
-            raise ValueError("native PEFS utility and module require one pefs-kmod package")
-        annotations = query([PKG, "query", "%At\t%Av", "pefs-kmod"])
-        rows = [line.split("\t") for line in annotations.splitlines()]
-        if any(len(row) != 2 for row in rows) or dict(rows).get("FreeBSD_version") != release:
-            raise ValueError("native PEFS module package differs from the running kernel cohort")
+    if "pefs" in manifest["selected_backends"] and owners.get("/usr/local/sbin/pefs") != "pefs-kmod":
+        raise ValueError("FreeBSD PEFS requires the native pefs-kmod package")
     result = {"schema": 1, "abi": abi, "altabi": altabi, "osreldate": release, "dependencies": dependencies,
               "paths": {path: {"sha256": paths[path], "owner": owners[path]} for path in sorted(paths)}}
     case.add_evidence("native-pkg-inputs", result)
