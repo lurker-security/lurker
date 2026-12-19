@@ -18,24 +18,10 @@ import tarfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[3] / "lurker"
-REVISION = "86dd3afb590eccc1903611bdaa8bac87757eb80d"
-SOURCE_SHA256 = "d63cccf64ab8938389b0054e3e68ee467100bfc98475b1864ab7dac542d51317"
-PORT_REVISION = "46cf3d9696491c61d91ecd22db11c7f7c1e62c24"
-HEADER_INSTALL_SHA256 = "7ac5daf12ca64e5e90ae458b851210f8f2248d9c3c7a7d7d87a191bb079f287b"
-PORT_PATCHES = {
-    "files/patch-tools_lkl_lib_virtio__blk.c": "38e2ea6c21ae0caba4840826917df94585bc561d313b1c9633b23888c0ffd03a",
-    "files/patch-arch_lkl_Kconfig": "6fbd96666085b6658ee4ae6418fc627c324c417d573aabf45fcc6ff9ffb01e4f",
-    "files/patch-arch_lkl_Makefile": "9643fc707c6242e38017023b0e1b48f143f2e7ac46348272c198cb1af5290516",
-    "files/patch-arch_lkl_include_uapi_asm_host__ops.h": "3c817231e9b07d74f9d946a466b2d503813399b50e90105b772e6869347bbb67",
-    "files/patch-tools_lkl_Makefile": "cfb6a6d1ea93e8f15ebcddb61aef659b28ad843e788fed484cc416edc3c503b6",
-    "files/patch-tools_lkl_Makefile.autoconf": "d9c44960322240f9266e929ce4ad2288d38d1c8b0cf1e46308c46306499a398f",
-    "files/patch-tools_lkl_Targets": "b70063fd07507813ea54984d7fc709f3fd7bb80445d3c85a083145e282d2222e",
-}
-# Filled only from the reviewed native patch, never from downloaded metadata.
-HOST_PATCH_SHA256 = "4fd6e10bbd70b132c0c0742acd574eec458d2f16725406c65a4f738e32ec10f6"
+RELEASE_FILE = ROOT.parent / "tools/common/src/lurker_lab/common/dependencies/freebsd-guardian.json"
+RELEASE = json.loads(RELEASE_FILE.read_bytes())
 HOST_PATCH = "native/freebsd/lkl/host-io.patch"
 GUARDIAN_PATCH = "native/freebsd/lkl/guardian-io.patch"
-GUARDIAN_PATCH_SHA256 = "19552a495f841b3f0b86ec8ef5e16f0ecf1a1c0419a96f3f59c413a336cfeacb"
 GUARDIAN_FILES = (
     "native/shared/lkl/guardian-protocol.h", "native/shared/lkl/guardian-runtime.h",
     "native/freebsd/lkl/guardian-platform.h", "native/freebsd/lkl/guardian-service.h",
@@ -131,7 +117,7 @@ def source_inventory(source):
 
 
 def guardian_inputs():
-    if digest(ROOT / GUARDIAN_PATCH) != GUARDIAN_PATCH_SHA256:
+    if digest(ROOT / GUARDIAN_PATCH) != RELEASE["guardian_patch_sha256"]:
         raise RuntimeError("Guardian userspace patch failed SHA-256 verification")
     result = {}
     for name in GUARDIAN_FILES:
@@ -142,23 +128,26 @@ def guardian_inputs():
     return result
 
 
-def prepare(work, guardian=False):
-    patch = ROOT / HOST_PATCH
-    if digest(patch) != HOST_PATCH_SHA256:
+def source_identity(guardian):
+    if digest(ROOT / HOST_PATCH) != RELEASE["host_patch_sha256"]:
         raise RuntimeError("Local host-tool patch failed SHA-256 verification")
-    downloads = work / "downloads"
-    archive = fetch(f"https://codeload.github.com/lkl/linux/tar.gz/{REVISION}", downloads / "linux.tar.gz", SOURCE_SHA256)
-    patches = []
-    for name, expected in PORT_PATCHES.items():
-        url = f"https://raw.githubusercontent.com/freebsd/freebsd-ports/{PORT_REVISION}/filesystems/lkl/{name}"
-        patches.append(fetch(url, downloads / Path(name).name, expected))
-    identity = {"source_revision": REVISION, "source_sha256": SOURCE_SHA256,
-                "port_revision": PORT_REVISION, "port_patches": PORT_PATCHES,
-                "host_patch_sha256": HOST_PATCH_SHA256,
-                "port_shebang_python": str(Path(sys.executable).resolve())}
+    identity = RELEASE | {"port_shebang_python": str(Path(sys.executable).resolve())}
     if guardian:
-        identity.update(guardian_patch_sha256=GUARDIAN_PATCH_SHA256,
-                        guardian_inputs=guardian_inputs())
+        identity["guardian_inputs"] = guardian_inputs()
+    else:
+        del identity["guardian_patch_sha256"]
+    return identity
+
+
+def prepare(work, guardian=False):
+    identity = source_identity(guardian)
+    downloads = work / "downloads"
+    archive = fetch("https://codeload.github.com/lkl/linux/tar.gz/" + identity["source_revision"],
+                    downloads / "linux.tar.gz", identity["source_sha256"])
+    patches = []
+    for name, expected in identity["port_patches"]:
+        url = f"https://raw.githubusercontent.com/freebsd/freebsd-ports/{identity['port_revision']}/filesystems/lkl/{name}"
+        patches.append(fetch(url, downloads / Path(name).name, expected))
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     source = work / ("source-" + key[:20])
     receipt = source / ".host-tool-inputs.json"
@@ -176,9 +165,9 @@ def prepare(work, guardian=False):
         raise RuntimeError("Unexpected host-tool source archive layout")
     extracted = children[0]
     header_installer = extracted / "arch/lkl/scripts/headers_install.py"
-    if digest(header_installer) != HEADER_INSTALL_SHA256:
-        raise RuntimeError("Unexpected pinned header installer input")
-    for entry in [*patches, patch]:
+    if digest(header_installer) != identity["header_install_sha256"]:
+        raise RuntimeError("Unexpected header installer input")
+    for entry in [*patches, ROOT / HOST_PATCH]:
         apply_patch(extracted, entry)
     if guardian:
         apply_patch(extracted, ROOT / GUARDIAN_PATCH)
@@ -222,8 +211,8 @@ def capture_kernel(output, destination, cc):
     manifest = json.loads(manifest_path.read_text())
     source = Path(manifest["build_command"][-1]).parent.parent.parent
     original = json.loads((source / ".host-tool-inputs.json").read_text())
-    if (manifest["source_revision"] != REVISION or manifest["source_sha256"] != SOURCE_SHA256
-            or manifest["port_patches"] != PORT_PATCHES
+    if (original["identity"] != source_identity("guardian_patch_sha256" in manifest)
+            or any(manifest.get(key) != value for key, value in original["identity"].items())
             or digest(source / "tools/lkl/lklfuse") != manifest["binary_sha256"]
             or subprocess.check_output([str(cc), "--version"], text=True) != manifest["compiler"]):
         raise RuntimeError("Kernel cache requires the exact completed native factory build")
@@ -258,7 +247,8 @@ def reuse_kernel(source, cache, cc):
     receipt_path = cache / "kernel-inputs.json"
     receipt = json.loads(receipt_path.read_text())
     current = json.loads((source / ".host-tool-inputs.json").read_text())
-    for name in ["source_revision", "source_sha256", "port_revision", "port_patches", "port_shebang_python"]:
+    for name in ["source_revision", "source_sha256", "port_revision", "port_patches",
+                 "header_install_sha256", "port_shebang_python"]:
         if receipt["identity"][name] != current["identity"][name]:
             raise RuntimeError("Kernel cache source/build identity mismatch")
     changes = kernel_source_changes(receipt["source_files"], current["source_files"])
@@ -314,20 +304,16 @@ def restage(output, previous, cc, guardian=False):
     """Keep proven engine bytes only after rechecking every factory source input."""
     manifest_path = previous / "host-tool.json"
     manifest = json.loads(manifest_path.read_text())
-    if bool(manifest.get("guardian_patch_sha256")) != guardian or (guardian and (
-            manifest.get("guardian_patch_sha256") != GUARDIAN_PATCH_SHA256 or
-            manifest.get("guardian_inputs") != guardian_inputs())):
-        raise RuntimeError("Restaging requires exact verified guardian source inputs")
-    if (manifest.get("source_revision") != REVISION or manifest.get("source_sha256") != SOURCE_SHA256
-            or manifest.get("port_revision") != PORT_REVISION or manifest.get("port_patches") != PORT_PATCHES
-            or manifest.get("host_patch_sha256") != HOST_PATCH_SHA256
+    identity = source_identity(guardian)
+    if (("guardian_patch_sha256" in manifest) != guardian
+            or any(manifest.get(key) != value for key, value in identity.items())
             or manifest.get("protocol") != "freebsd-lkl-host-io-1"
             or digest(previous / "lklfuse") != manifest.get("binary_sha256")
             or subprocess.check_output([str(cc), "--version"], text=True) != manifest.get("compiler")):
         raise RuntimeError("Restaging requires exact verified native factory inputs and binary")
     source = Path(manifest["build_command"][-1]).parent.parent.parent
     original = json.loads((source / ".host-tool-inputs.json").read_text())
-    if any(manifest.get(key) != value for key, value in original["identity"].items()):
+    if original["identity"] != identity:
         raise RuntimeError("Factory source identity differs from its output manifest")
     for name, expected in original["source_files"].items():
         path = source / name
@@ -356,7 +342,7 @@ def main():
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--prepare-only", action="store_true")
-    parser.add_argument("--cc", default="/usr/local/bin/gcc14")
+    parser.add_argument("--cc", default=RELEASE["default_cc"])
     parser.add_argument("--capture-kernel-from", type=Path)
     parser.add_argument("--kernel-cache", type=Path)
     parser.add_argument("--restage-from", type=Path)

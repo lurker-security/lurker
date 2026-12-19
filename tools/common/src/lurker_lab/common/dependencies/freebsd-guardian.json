@@ -1,0 +1,20 @@
+{
+  "source_revision": "86dd3afb590eccc1903611bdaa8bac87757eb80d",
+  "source_sha256": "d63cccf64ab8938389b0054e3e68ee467100bfc98475b1864ab7dac542d51317",
+  "source_bytes": 164254140,
+  "header_install_sha256": "7ac5daf12ca64e5e90ae458b851210f8f2248d9c3c7a7d7d87a191bb079f287b",
+  "port_distfile": "lkl-linux-4.16.g20180628-{revision}_GH0.tar.gz",
+  "port_revision": "46cf3d9696491c61d91ecd22db11c7f7c1e62c24",
+  "port_patches": [
+    ["files/patch-tools_lkl_lib_virtio__blk.c", "38e2ea6c21ae0caba4840826917df94585bc561d313b1c9633b23888c0ffd03a"],
+    ["files/patch-arch_lkl_Kconfig", "6fbd96666085b6658ee4ae6418fc627c324c417d573aabf45fcc6ff9ffb01e4f"],
+    ["files/patch-arch_lkl_Makefile", "9643fc707c6242e38017023b0e1b48f143f2e7ac46348272c198cb1af5290516"],
+    ["files/patch-arch_lkl_include_uapi_asm_host__ops.h", "3c817231e9b07d74f9d946a466b2d503813399b50e90105b772e6869347bbb67"],
+    ["files/patch-tools_lkl_Makefile", "cfb6a6d1ea93e8f15ebcddb61aef659b28ad843e788fed484cc416edc3c503b6"],
+    ["files/patch-tools_lkl_Makefile.autoconf", "d9c44960322240f9266e929ce4ad2288d38d1c8b0cf1e46308c46306499a398f"],
+    ["files/patch-tools_lkl_Targets", "b70063fd07507813ea54984d7fc709f3fd7bb80445d3c85a083145e282d2222e"]
+  ],
+  "host_patch_sha256": "4fd6e10bbd70b132c0c0742acd574eec458d2f16725406c65a4f738e32ec10f6",
+  "guardian_patch_sha256": "19552a495f841b3f0b86ec8ef5e16f0ecf1a1c0419a96f3f59c413a336cfeacb",
+  "default_cc": "/usr/local/bin/gcc14"
+}
