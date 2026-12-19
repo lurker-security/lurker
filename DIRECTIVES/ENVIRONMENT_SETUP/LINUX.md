@@ -35,7 +35,7 @@ Where the stable kernel lacks `ntfs3`, Setup accepts the distribution’s NTFS-3
   gaps on the stable kernel.
 - **HAMMER2** needs a matching module and formatter for
   [experimental use](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
-  Use a suitable package or prepare both for the Lurker release.
+  Use a suitable package or the [matching Lurker bundle](../BUILD_AND_PACKAGING/packaging/linux-native-packaging.md#optional-hammer2-bundle).
 - **Unprivileged VeraCrypt** needs login-user FUSE access and
   [`lurker-fs`](native/linux-userspace/HOST_FILESYSTEM.md). Its embedded
   LKL runs in userspace.
