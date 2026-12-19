@@ -1,18 +1,17 @@
-"""Install a missing native Homebrew with the pinned official installer."""
+"""Install a missing native Homebrew with the verified official installer."""
 
 import base64
 import subprocess
 from pathlib import Path
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.transport.ssh import RemoteCommandError, RemoteError
 from lurker_lab.common.transport import bootstrap_jobs
 
 
-INSTALLER = {"commit": "1ab2a262b99a9ad41ad610719358647902ede66a",
-             "url": "https://raw.githubusercontent.com/Homebrew/install/1ab2a262b99a9ad41ad610719358647902ede66a/install.sh",
-             "sha256": "1a3e980f037257256f665a6dd3a67091d6f760e62459ea73c1bbd2e454c6530b", "bytes": 35663}
+INSTALLER = inputs("setup")["homebrew"]
 
 PROBE = r'''
 set -eu
