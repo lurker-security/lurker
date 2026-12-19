@@ -15,6 +15,7 @@ PROJECT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(PROJECT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import inputs
+    from lurker_lab.common.macos import FUSE_T_HELPER
     from lurker_lab.common.recipes.veracrypt import macos_sources
 finally:
     sys.path.pop(0)
@@ -26,8 +27,6 @@ VERACRYPT_FUSE_T_MINIMUM = RELEASE["macos_fuse_t_minimum"]
 SOURCES = macos_sources(RELEASE)
 
 FOLDER_FUSE_MOUNT = {"runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
-GOCRYPTFS_FUSE_HELPER = Path("/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9")
-GOCRYPTFS_FUSE_HELPER_SHA256 = "348361a699b768d555ec41803e492075b9179691dbfac6b9020db5c20add5fa7"
 # Explicit native transport for hosts with the separately approved kernel driver.
 MACFUSE_REFERENCE = {"package": "fuse", "library": "/usr/local/lib/libfuse.2.dylib",
                      "info": "/Library/Filesystems/macfuse.fs/Contents/Info.plist"}
@@ -267,10 +266,8 @@ def verify_folder_manifest(root, backend, manifest, project_root, architecture):
 
 
 def verify_gocryptfs_fuse_helper():
-    require_administrator_controlled(GOCRYPTFS_FUSE_HELPER)
-    if sha256(GOCRYPTFS_FUSE_HELPER) != GOCRYPTFS_FUSE_HELPER_SHA256:
-        raise RuntimeError("Install the qualified FUSE-T 1.2.9 helper for gocryptfs")
-    run("codesign", "--verify", "--strict", GOCRYPTFS_FUSE_HELPER)
+    require_administrator_controlled(FUSE_T_HELPER)
+    run("codesign", "--verify", "--strict", FUSE_T_HELPER)
 
 
 def verify_cryptomator_manifest(root, manifest, project_root, architecture):

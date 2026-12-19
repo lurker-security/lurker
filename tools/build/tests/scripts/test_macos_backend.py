@@ -105,6 +105,13 @@ class MacBackendTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "provenance mismatch"):
                 backend.verify_folder_manifest(root, "cryfs", manifest, project, "arm64")
 
+    def test_gocryptfs_uses_the_system_fuse_t_helper_with_native_signature_checks(self):
+        with patch.object(backend, "require_administrator_controlled") as controlled, \
+             patch.object(backend, "run") as run:
+            backend.verify_gocryptfs_fuse_helper()
+        controlled.assert_called_once_with(backend.FUSE_T_HELPER)
+        run.assert_called_once_with("codesign", "--verify", "--strict", backend.FUSE_T_HELPER)
+
     def test_cryptomator_package_rejects_old_helper_even_with_current_dependency_lock(self):
         import json
         project = Path(__file__).parents[4]
