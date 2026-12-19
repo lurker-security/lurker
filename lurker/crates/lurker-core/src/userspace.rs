@@ -781,6 +781,10 @@ impl Tools {
         };
         let legacy = std::env::var_os("LURKER_USERSPACE_DIR").map(PathBuf::from);
         if let Some(kind) = crypto {
+            // SAFETY: access checks the calling user's permissions without opening FUSE.
+            if unsafe { libc::access(c"/dev/fuse".as_ptr(), libc::R_OK | libc::W_OK) } != 0 {
+                return Err(AppError::new("Login-user vaults require access to /dev/fuse."));
+            }
             let mut directories = Vec::new();
             if let Some(path) = &legacy {
                 directories.push(path.clone());
@@ -1564,15 +1568,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             .ok_or_else(|| AppError::new("File container size is required."))?,
     )?;
     let filesystem = c.filesystem.unwrap_or(crate::api::CreateFilesystem::Btrfs);
-    if matches!(
-        filesystem,
-        crate::api::CreateFilesystem::Zfs
-            | crate::api::CreateFilesystem::Apfs
-            | crate::api::CreateFilesystem::Hammer2
-            | crate::api::CreateFilesystem::Ufs2
-    ) {
-        return Err(AppError::new("The login-user filesystem helper cannot format APFS, HAMMER2, UFS2 or OpenZFS."));
-    }
+    crate::vault_modes::admit(crate::actions::Action::Create, c.volume_type, PrivilegeMode::Unprivileged, Some(filesystem))?;
     let formatter_name = crate::system::linux_formatter(Some(filesystem))?;
     let minimum = if filesystem == crate::api::CreateFilesystem::Xfs {
         384

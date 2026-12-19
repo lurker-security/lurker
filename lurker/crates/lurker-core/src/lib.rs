@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod vault_modes;
 mod api;
 #[cfg(any(
     target_os = "freebsd",
@@ -70,16 +71,13 @@ use std::fs;
 use std::path::Path;
 
 pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
-    credentials::validate_request(&command)?;
     validate_platform(&command)?;
+    credentials::validate_request(&command)?;
     if !native_directory_request(&command) && folder::handles(&command)? {
         return folder::run(command, output);
     }
     #[cfg(target_os = "macos")]
     {
-        if command.privilege_mode() == PrivilegeMode::Unprivileged {
-            return Err(AppError::new("The privilege mode selector is Linux-only. macOS already runs in your user session."));
-        }
         macos::run(command, output)
     }
     #[cfg(target_os = "linux")]
@@ -224,6 +222,37 @@ fn native_directory_request(command: &CommandAction) -> bool {
 }
 
 fn validate_platform(command: &CommandAction) -> AppResult<()> {
+    if command.privilege_mode() == PrivilegeMode::Unprivileged && !command.volume_type().is_directory() {
+        if effective_uid() == 0 {
+            return Err(AppError::new("Unprivileged mode must run as your login user, without sudo."));
+        }
+        if matches!(command,CommandAction::Create(c) if c.source_kind != SourceKind::File) {
+            return Err(AppError::new("Unprivileged mode supports regular file vaults only."));
+        }
+        if vault_modes::eligible(std::env::consts::OS, command.volume_type()) {
+            let (action, fs) = match command {
+                CommandAction::Create(c) => (actions::Action::Create,c.filesystem),
+                CommandAction::Mount(c) => (if c.open_only { actions::Action::Open } else { actions::Action::Mount },None),
+                CommandAction::Unmount(_) => (actions::Action::Unmount,None),
+                CommandAction::Keyslots(_) => return Err(AppError::new("LUKS keyslot management requires Privileged mode.")),
+            };
+            vault_modes::admit(action,command.volume_type(),command.privilege_mode(),fs)?;
+            #[cfg(target_os = "linux")]
+            userspace::validate_command(command)?;
+        }
+        #[cfg(target_os = "macos")]
+        if !matches!(command,
+            CommandAction::Create(c) if c.volume_type == VolumeType::Veracrypt && c.source_kind == SourceKind::File
+        ) && !matches!(command,
+            CommandAction::Mount(c) if c.volume_type == VolumeType::Veracrypt && c.source.is_file()
+        ) && !matches!(command, CommandAction::Unmount(c) if matches!(c.volume_type, VolumeType::Veracrypt | VolumeType::Auto)) {
+            return Err(AppError::new("macOS login-user mode requires a VeraCrypt file vault."));
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        if !matches!(command.volume_type(), VolumeType::Auto) || !folder::handles(command)? {
+            return Err(AppError::new("No qualified login-user file provider on this platform."));
+        }
+    }
     if command.privilege_mode() == PrivilegeMode::Unknown {
         return Err(AppError::new("Unknown session authority cannot authorize a command."));
     }
@@ -249,8 +278,8 @@ fn validate_platform(command: &CommandAction) -> AppResult<()> {
 /// Called before a desktop helper elevates, so a privileged request cannot
 /// overwrite a container already served by the login user's userspace backend.
 pub fn validate_request(command: &CommandAction) -> AppResult<()> {
-    credentials::validate_request(command)?;
     validate_platform(command)?;
+    credentials::validate_request(command)?;
     #[cfg(target_os = "linux")]
     if command.privilege_mode() == PrivilegeMode::Privileged {
         userspace::check_privileged_conflicts(command)?;
