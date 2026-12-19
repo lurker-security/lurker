@@ -60,7 +60,7 @@ pub(super) fn credential(password: &str, keyfile: Option<&Path>) -> AppResult<Ze
 }
 
 pub(super) fn format(file: &File, path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]) -> AppResult<()> {
-    require_login_user(crate::effective_uid())?;
+    require_login_user()?;
     let len = mib
         .checked_mul(1024 * 1024)
         .ok_or_else(|| AppError::new("Invalid vault size."))?;
@@ -235,7 +235,7 @@ pub(super) fn serve(
     session: &mut Session,
     bytes: &[u8],
 ) -> AppResult<()> {
-    require_login_user(crate::effective_uid())?;
+    require_login_user()?;
     let raw = dir.join("raw");
     if mount_at(&raw)?.is_some() || dir.join("crypto-mount").try_exists().unwrap_or(true) {
         return Err(AppError::new("LUKS session path already in use."));

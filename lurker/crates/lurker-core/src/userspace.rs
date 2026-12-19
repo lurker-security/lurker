@@ -112,11 +112,6 @@ pub(crate) fn unmount_source(command: UnmountCommand, output: Output) -> AppResu
 }
 
 fn run_inner(command: CommandAction, output: Output, source_only: bool) -> AppResult<()> {
-    if crate::effective_uid() == 0 {
-        return Err(AppError::new(
-            "Unprivileged mode must run as your login user, without sudo.",
-        ));
-    }
     validate_command(&command)?;
     let runtime = Runtime::lock()?;
     let tools = match &command {
@@ -135,6 +130,7 @@ fn run_inner(command: CommandAction, output: Output, source_only: bool) -> AppRe
 }
 
 pub(crate) fn validate_command(command: &CommandAction) -> AppResult<()> {
+    require_login_user()?;
     let (kind, tag) = match command {
         CommandAction::Create(c) => {
             if c.source_kind != SourceKind::File {
@@ -378,7 +374,12 @@ fn save_session(dir: &Path, session: &Session) -> AppResult<()> {
 }
 
 fn executable(path: &Path) -> bool {
-    fs::metadata(path).is_ok_and(|m| m.is_file() && m.mode() & 0o111 != 0)
+    use rustix::io::Errno;
+    fs::metadata(path).is_ok_and(|m| m.is_file() && m.mode() & 0o111 != 0 && m.mode() & 0o6000 == 0)
+        && matches!(
+            rustix::fs::getxattr_query(path, "security.capability"),
+            Err(Errno::NODATA | Errno::OPNOTSUPP)
+        )
 }
 
 pub(crate) fn find_program(name: &str) -> AppResult<PathBuf> {
@@ -501,8 +502,12 @@ mod split_helper_tests {
 
     #[test]
     fn root_is_rejected_before_helper_resolution() {
-        assert!(require_login_user(0).is_err());
-        assert!(require_login_user(1300).is_ok());
+        let status = "Uid:\t1300 1300 1300 1300\nGid:\t100 100 100 100\nCapInh: 0\nCapPrm: 0\nCapEff: 0\n";
+        assert!(login_identity(status));
+        assert!(!login_identity(&status.replace("1300", "0")));
+        assert!(!login_identity(&status.replacen("100", "10", 1)));
+        assert!(!login_identity(&status.replace("CapPrm: 0", "CapPrm: 10")));
+        assert!(!login_identity(""));
     }
 
     #[test]
@@ -668,10 +673,25 @@ pub fn unprivileged_veracrypt_readiness() -> AppResult<()> {
     readiness(VolumeType::Veracrypt, true)
 }
 
-fn require_login_user(uid: u32) -> AppResult<()> {
-    if uid == 0 {
+// Linux reports real, effective, saved and filesystem IDs for this thread.
+// Ambient capabilities are a subset of permitted and inheritable capabilities.
+fn login_identity(status: &str) -> bool {
+    let field = |name| status.lines().find_map(|line| line.strip_prefix(name));
+    ["Uid:", "Gid:"].into_iter().all(|name| {
+        let mut ids = field(name).unwrap_or_default().split_ascii_whitespace();
+        let Some(id) = ids.next() else { return false };
+        id != "0" && ids.eq([id, id, id])
+    }) && ["CapEff:", "CapPrm:", "CapInh:"].into_iter().all(|name| {
+        field(name).is_some_and(|bits| u64::from_str_radix(bits.trim(), 16) == Ok(0))
+    })
+}
+
+fn require_login_user() -> AppResult<()> {
+    if crate::effective_uid() == 0
+        || !fs::read_to_string("/proc/thread-self/status").is_ok_and(|s| login_identity(&s))
+    {
         return Err(AppError::new(
-            "Unprivileged helper readiness must be checked as your login user, without sudo.",
+            "Unprivileged mode requires a login user without elevated IDs or capabilities.",
         ));
     }
     Ok(())
@@ -773,7 +793,7 @@ impl Tools {
     // An ordinary close only needs fusermount3. Journal recovery may need
     // the filesystem driver, but never reopens crypto or accepts credentials.
     fn for_operation(crypto: Option<VolumeType>, needs_filesystem: bool) -> AppResult<Self> {
-        require_login_user(crate::effective_uid())?;
+        require_login_user()?;
         let mut tools = Self {
             crypto: PathBuf::new(),
             filesystem: PathBuf::new(),
@@ -1810,7 +1830,14 @@ pub fn check_privileged_conflicts(command: &CommandAction) -> AppResult<()> {
     let source = match command {
         CommandAction::Create(c) => &c.target,
         CommandAction::Mount(c) => &c.source,
-        CommandAction::Unmount(_) => return Ok(()),
+        CommandAction::Unmount(c) => {
+            if (c.volume_type == VolumeType::Auto || crate::vault_modes::eligible("linux", c.volume_type))
+                && owner(&c.target)?.is_some()
+            {
+                return Err(AppError::new("Mode does not match the active file vault owner."));
+            }
+            return Ok(());
+        }
         CommandAction::Keyslots(c) => &c.source,
     };
     let source = absolute_path(&expand(source)?)?;
