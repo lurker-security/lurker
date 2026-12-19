@@ -22,51 +22,28 @@ upstream binary for the workspace. It preserves existing denials.
 
 ## Kernel and filesystem preparation
 
-Use the current stable distribution kernel. Install the platform's
-supported cryptsetup and prefer official filesystem packages. The
-[repository rules](../SPECS/DEVELOPMENT.md#filesystem-sources) include
-Debian `contrib` and Gentoo's stable source and binary packages. Do not
-enable testing keywords, the AUR or a Launchpad PPA to fill a gap.
-
+Use the distribution’s stable kernel, cryptsetup and
+[official filesystem packages](../SPECS/DEVELOPMENT.md#filesystem-sources).
 The [Setup worker](../../tools/environment/src/lurker_lab/environment/worker.py)
 checks `dm_crypt`, `btrfs`, `ext4`, `xfs`, `exfat`, `fuse` and `ntfs3`.
-It does not install a kernel, replace host drivers or require headers
-for external module builds. A supported distribution package may
-automatically build a matching module. Apply the [kernel policy](../SPECS/DEVELOPMENT.md#kernel-integration-boundary)
-to build hosts as well as user machines.
+Keep the distribution's driver configuration.
 
-**OpenZFS** is optional for Lurker. The Ubuntu development profile
-requests `zfsutils-linux` through APT. The standard Linux module check
-does not require ZFS. For a ZFS case, verify the package origins,
-running kernel, matching module and compatible native tools together.
-Keep the [optional installation checks](../PLAN/OPTIONAL_STORAGE.md#filesystem-support)
-separate from general readiness. A leftover module cannot establish
-support. Do not switch kernels or install a newer upstream pin to pass
-a case. If official packages are missing, evaluate a supported upstream
-package for the same stable kernel.
+- **OpenZFS** is optional. Ubuntu's profile requests `zfsutils-linux`.
+  For [ZFS cases](../PLAN/OPTIONAL_STORAGE.md#filesystem-support), check
+  the package source, tools and module against the running kernel. A
+  compatible upstream package or an automatic module build can fill a
+  repository gap. If none works, report ZFS unavailable on that kernel.
+- **HAMMER2** is [experimental](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+  The [builder](../../tools/environment/scripts/build-linux-hammer2.py)
+  stages a module and formatter. Setup does not install them.
+- **Unprivileged VeraCrypt** needs login-user FUSE access and
+  [`lurker-fs`](native/linux-userspace/HOST_FILESYSTEM.md). Its embedded
+  LKL runs in userspace.
 
-The [standalone ZFS builder](../../tools/environment/scripts/build-linux-zfs.py)
-pins upstream source and builds modules against the running kernel.
-The [filesystem module builder](../../tools/environment/scripts/build-linux-fs-module.py)
-can rebuild NTFS3 or UFS with different options. The [legacy installer](../../tools/environment/src/lurker_lab/environment/linux_drivers.py)
-can put these builds on a host. The standard Setup and Build workflows
-do not invoke these recipes. Keep them out of release preparation.
-Their pins do not select the next release's kernel or filesystem versions.
-
-Use native drivers for ordinary ext4, Btrfs, XFS, exFAT and NTFS cases.
-Keep the distribution's NTFS3 and UFS configuration. Do not rebuild
-them with extra write options. For a missing filesystem such as HAMMER2,
-use the [experimental delivery rules](../SPECS/DEVELOPMENT.md#experimental-filesystem-support).
-The [standalone builder](../../tools/environment/scripts/build-linux-hammer2.py)
-can stage a module and formatter. Setup does not install them. Require
-an installable package before counting a test as release evidence.
-
-Check FUSE device access as the login user. Install the
-[external userspace filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md)
-where selected. Its embedded LKL build produces a userspace program
-and leaves the booted kernel and its modules intact. Stage encryption
-engines privately. Supply native formatters and drivers on the host. See `tools/build/packaging/build-linux-package.py`
-for runtime dependencies.
+Setup and Build do not use the standalone [ZFS pin](../../tools/environment/scripts/build-linux-zfs.py),
+[NTFS3 or UFS rebuilds](../../tools/environment/scripts/build-linux-fs-module.py)
+or [legacy installer](../../tools/environment/src/lurker_lab/environment/linux_drivers.py).
+Keep them out of release preparation.
 
 ## Distribution packages and host tools
 

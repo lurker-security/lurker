@@ -1,6 +1,5 @@
 # Native host profiles
 
-
 | Target | Bootstrap and native install | Required profile checks |
 | --- | --- | --- |
 | archlinux | pacman, then pacman package install | makepkg, FUSE2/FUSE3 and Fontconfig fonts |
@@ -24,17 +23,22 @@ and [QA estimates](../TEST_SUITES/PACKAGE_INSTALLATION.md#test-stages-and-capaci
 
 ## Host customizations
 
-Use the [release delivery rules](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
-for nonstandard components below. Source builds describe how maintainers
-prepare them. End users install the resulting packages. Verify availability
-outside the development host before claiming a feature.
+For extensions built during Setup, follow the [release delivery rule](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
+when packaging.
 
 Use the [six Linux distribution setup profiles](LINUX.md) for package names, kernel/module configuration and host driver installation.
 
-- **FreeBSD.** Install X11, sudo, FUSE, PEFS matching the running kernel and the [external guardian](native/freebsd/lkl/README.md) for XFS/Btrfs. Enable the user mount sysctl and device permissions. Install the `patch`, `yasm`, and `pcsc-lite` packages for source tests and native VeraCrypt builds. Supply SQLite for the selected Python. Setup checks the import and selects the matching binding, such as `py315-sqlite3` for Python 3.15. The native source tests use the guardian client source and generated headers from the setup cache. Configure the [optional shutdown service](native/freebsd/README.md) only for its assigned cohort.
-  When the ports and kmods catalogs disagree, match the `FreeBSD_version` annotation of `pefs-kmod` to `sysctl -n kern.osreldate`. Keep exactly one matching version. The guardian builder can reuse the verified LKL distfile from the FreeBSD ports mirror.
-  The optional APFS reader is experimental. Verify the package and read-only operation separately.
-  Install `exfat-utils` to format the disposable exFAT backing for the CryFS case.
+- **FreeBSD** needs X11, sudo, FUSE, user mounts and device permissions.
+  - Install `pefs-kmod`. If the ports and kmods catalogs differ, choose
+    the package whose `FreeBSD_version` matches `sysctl -n kern.osreldate`.
+  - Prepare the [guardian](native/freebsd/lkl/README.md) for XFS/Btrfs.
+    The builder accepts the verified LKL distfile from the ports mirror.
+    Source tests use the cached guardian client and generated headers.
+  - Install `patch`, `yasm` and `pcsc-lite` for source tests and VeraCrypt.
+    Setup selects the SQLite binding for the active Python.
+  - Use `exfat-utils` for the CryFS backing test. Check experimental APFS
+    imports read-only. Enable the [shutdown service](native/freebsd/README.md)
+    only for its assigned tests.
 - **NetBSD.** Install the X11 sets and pkgsrc tools. Check the [puffs, perfuse and ReFUSE capabilities](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Do not replace base libraries to qualify stable support. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. On the assigned N06 guest, install the [ZFS shutdown hook](native/netbsd/README.md#zfs-shutdown-hook-for-n06) to export the test pool before CGD teardown. Preserve existing shutdown hooks.
   On 11.1, Apply supplies missing X11 headers, Xvfb and fonts, prepares `/tmp/.X11-unix` and raises `kern.sbmax` to at least 4194304 for libperfuse. Run Apply after a reboot if the temporary X11 directory disappeared.
 - **OpenBSD.** Install the matching X sets, sudo, package tools and FUSE. Setup installs the native `uv` package for the CryFS build. Verify bioctl, vnconfig and softraid, administrator-owned CryFS and its helper. Assign two distinct scratch members for RAID1C. Package removal tests use native `procmap` to find mapped files, including files with no open descriptor. Setup preserves `/etc/sysctl.conf` and sets `kern.allowkmem=1` for startup. Setup reports a blocked capability until this value is active. Assign the VM with `allow_reboot=true`, use the managed reboot command, then verify setup. Do not lower the securelevel. See https://man.openbsd.org/procmap and https://man.openbsd.org/sysctl.conf and https://man.openbsd.org/securelevel.
@@ -119,14 +123,14 @@ through Homebrew as the login user. It checks Git, Python, uv, rustup, Rust,
 GNU make, pkg-config, Go, CMake, the JDK and Maven. Homebrew can install
 dependencies of the requested formulae.
 
-Install and approve native macFUSE for VeraCrypt and the local FUSE-T FSKit
-extension for directory engines. The administrator handles any required
-Reduced Security setting in macOS Recovery. Lurker does not install these
-runtimes. Enable File System Extensions in System
-Settings. FSKit needs macOS 26 or later. The current gocryptfs build checks for the
-versioned FUSE-T 1.2.9 helper. On upgrade, refresh the helper path in
-Setup, the packager and native checks together. Verify the installed
-helper and local FSKit transport before changing the requirement.
+Install the runtimes separately.
+
+- **VeraCrypt** uses native macFUSE. Approval may require Reduced Security
+  in macOS Recovery.
+- **Directory engines** use local FUSE-T FSKit on macOS 26 or later.
+  Enable File System Extensions in System Settings. The gocryptfs build
+  checks the FUSE-T 1.2.9 helper. When upgrading, update its path in Setup,
+  packaging and native checks together and verify the local FSKit mount.
 
 ### Python tools for DMG builds
 

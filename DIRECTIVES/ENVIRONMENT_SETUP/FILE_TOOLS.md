@@ -1,18 +1,12 @@
 # Single-file encryption toolchains
 
-The CLI embeds the age library. Setup uses the separate `age` and
-`age-keygen` commands as independent references for its
-[interoperability probe](../../tools/common/src/lurker_lab/common/checks/age_probe.py).
-End users need neither command for Lurker's age operations.
+Lurker embeds age. The [interoperability probe](../../tools/common/src/lurker_lab/common/checks/age_probe.py)
+needs the separate `age` and `age-keygen` commands.
 
-Use the latest supported stable GnuPG and OpenSSL packages for the target
-under the same login environment as the installed CLI. These tools are
-optional for users of other methods. Keep real keys outside test fixtures.
-
-Setup uses installed GnuPG and OpenSSL 3 or newer with matching libcrypto.
-Explicit site paths take precedence. Select only [supported sources](../SPECS/DEVELOPMENT.md#encryption-sources).
-Apply does not build private PQ providers.
-It updates managed aliases that previously selected those providers.
+For GnuPG and CMS, use the target's [supported stable tools](../SPECS/DEVELOPMENT.md#encryption-sources)
+in the CLI user's environment. CMS requires OpenSSL 3 or later and matching
+libcrypto. Keep real keys outside test fixtures. Explicit site paths take
+precedence. Apply updates old managed aliases without building private PQ providers.
 
 The probes check GnuPG passphrase and CMS shared credentials for readiness.
 They also record GnuPG's `--require-pqc-encryption` and protected key support

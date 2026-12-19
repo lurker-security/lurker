@@ -69,22 +69,11 @@ passwordless elevation nor loads kernel modules.
 
 ## Filesystem components
 
-Follow the [filesystem source rules](../../SPECS/DEVELOPMENT.md#filesystem-sources)
-for every driver and patch. Building a Linux Kernel Library (LKL) helper
-creates a userspace executable. It neither supplies host kernel modules
-nor authorizes a private fork of a filesystem driver.
-
-Apply the [delivery rule](../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
-to helpers, guardians, patched libraries and modules. Keep the Linux
-protocol 5 checks and system `fusermount3`. Verify the libraries and
-executable paths actually used after installation.
-
-Unix staging includes the [NetBSD private providers](bsd-packaging.md#netbsd)
-at fixed package paths. Linux currently expects a separate `lurker-fs`.
-The Linux helper and FreeBSD guardian built by Setup are separate from
-the standard package. Where a package users can install does not provide
-them, include their sources and patches and ship the binaries as part of
-the release. A successful Setup build alone leaves a delivery gap.
+Unix staging includes the [NetBSD private providers](bsd-packaging.md#netbsd).
+Setup builds Linux `lurker-fs` and the FreeBSD guardian separately. These
+helpers still need [release packaging](../../PLAN/OPTIONAL_STORAGE.md#release-delivery).
+Verify the installed executable paths and loaded libraries. On Linux,
+check protocol 5 and the system `fusermount3`.
 
 ## Portable Unix archives
 
@@ -205,8 +194,7 @@ Linux wxWidgets in `tools/build/backends/linux_wx.py`, BSD inputs in
 `tools/build/backends/build-folder-backends.py`. The Cryptomator dependencies are in
 `lurker/native/folder/cryptomator/dependencies.lock.json`. Record the build JDK
 distribution and version as well as the private runtime manifest.
-The shared Linux source file also pins the separate LKL prerequisite.
-Its presence there does not put a filesystem driver in the crypto package.
+The Linux source file also pins LKL for the separate filesystem helper.
 
 When an upstream release or advisory affects a shipped component, identify
 the affected builds from their installed manifests. Review the new source,

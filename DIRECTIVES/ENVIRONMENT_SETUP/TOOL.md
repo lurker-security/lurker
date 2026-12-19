@@ -40,22 +40,13 @@ outside Git. Never assign a shared system disk as scratch storage.
 
 ### Stable host prerequisites
 
-Use the [stable target policy](../SPECS/DEVELOPMENT.md) before dispatch.
-Supply an updated host and check which repositories supply its storage
-packages. A package manager can select a third-party candidate even when
-the package name also appears in an official repository. An explicit
-tool path, a successful probe or a package version lock alone cannot
-establish origin.
+Check the [stable OS and package sources](../SPECS/DEVELOPMENT.md)
+before dispatch. Setup checks installed capabilities but does not audit
+every package origin. On Linux use the [running distribution kernel](LINUX.md#kernel-and-filesystem-preparation).
 
-The [profiles](../../tools/environment/src/lurker_lab/environment/profiles/)
-give reference releases. Setup checks prerequisites on the selected host.
-It does not generally enforce a release channel or audit every package's
-origin. The NetBSD FUSE recipe requires NetBSD 11. The [guest reboot command](#start-an-assigned-guest-on-its-installed-kernel)
-also checks the release pattern in each profile. Refresh those patterns
-when changing targets. Keep the identity and reboot checks in place.
-On Linux, check the
-[stable kernel capabilities](LINUX.md#kernel-and-filesystem-preparation)
-using the running distribution kernel.
+When changing targets, update the [profile](../../tools/environment/src/lurker_lab/environment/profiles/)
+release patterns used by [guest reboot](#start-an-assigned-guest-on-its-installed-kernel).
+The NetBSD FUSE recipe also checks for NetBSD 11.
 
 ## Run setup
 
@@ -99,13 +90,10 @@ gocryptfs needs Go 1.26 or later. Cryptomator needs a JDK 25 or later with
 `javac` and `jlink`. NetBSD builds need Bash 5 or later.
 
 Apply requests missing packages and packages below a specified minimum.
-It leaves routine system updates to the administrator. The dependency
-lock records the selected versions for this operation. Never use it to
-force an unsupported version for a wrapped tool or filesystem. At the
-[next release review](../SPECS/DEVELOPMENT.md#release-updates), update the
-host through its normal repositories, refresh affected recipes and run
-a fresh Apply for changed prerequisites. Retain the old receipt for its
-original operation. Do not downgrade the host to satisfy it.
+The administrator handles system updates. After an upgrade, refresh any
+affected recipes and run Apply for changed prerequisites. The dependency
+lock describes one operation. Do not downgrade the host to match an old receipt.
+
 The native manager can resolve dependencies. On Arch, setup uses the current
 catalog and stops if the plan would change installed packages. Update the
 host separately if necessary. After a transaction the worker checks the
