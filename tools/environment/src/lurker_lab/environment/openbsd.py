@@ -10,7 +10,7 @@ from pathlib import Path
 
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json
-from lurker_lab.common.openbsd_configuration import NATIVE_PYTHON, OBSERVE, observe_memory, protected_path
+from lurker_lab.common.openbsd_configuration import OBSERVE, native_python, observe_memory, protected_path
 from .packages import command
 
 
@@ -74,8 +74,7 @@ SETTINGS = '\n'.join((OBSERVE, inspect.getsource(publish_memory),
 
 
 def snapshot(identity, owner, action='inspect'):
-    protected_path(NATIVE_PYTHON)
-    result = command([identity.sudo, '-n', NATIVE_PYTHON, '-I', '-S', '-B', '-c', SETTINGS,
+    result = command([identity.sudo, '-n', native_python(), '-I', '-S', '-B', '-c', SETTINGS,
                       action, str(identity.uid), json.dumps(owner, sort_keys=True)])
     return json.loads(result.stdout)
 
@@ -121,14 +120,13 @@ def prepare_xvfb(identity, journal, *, apply, owner):
     changes = []
     if (apply and not os.path.lexists(XVFB)
             and (identity.system, identity.release, identity.arch) == ('OpenBSD', '8.0', 'amd64')):
-        protected_path(NATIVE_PYTHON)
         with tempfile.TemporaryDirectory(dir=journal) as scratch:
             with tarfile.open(fetch_pinned(XSERV, scratch), 'r:gz') as archive:
                 member = archive.getmember('./usr/X11R6/bin/Xvfb')
                 if not member.isfile() or member.size != 2570160:
                     raise ValueError('unexpected Xvfb member in OpenBSD xserv80')
                 payload = archive.extractfile(member).read()
-        subprocess.run([identity.sudo, '-n', NATIVE_PYTHON, '-I', '-S', '-B', '-c', INSTALL_XVFB,
+        subprocess.run([identity.sudo, '-n', native_python(), '-I', '-S', '-B', '-c', INSTALL_XVFB,
                         str(identity.uid), json.dumps(owner)], input=payload, capture_output=True, check=True, timeout=60)
         if not os.access(protected_path(XVFB), os.X_OK):
             raise RuntimeError('OpenBSD xserv80 did not supply an executable Xvfb')

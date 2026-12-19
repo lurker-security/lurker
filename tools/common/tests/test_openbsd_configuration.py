@@ -1,9 +1,28 @@
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import call, patch
 
-from lurker_lab.common.openbsd_configuration import memory_configuration
+from lurker_lab.common.openbsd_configuration import memory_configuration, native_python
 
 
 class OpenbsdConfigurationControls(unittest.TestCase):
+    def test_native_python_rechecks_the_package_alias_and_its_protected_target(self):
+        with tempfile.TemporaryDirectory() as root, patch('lurker_lab.common.openbsd_configuration.protected_path') as check:
+            bin_dir = Path(root).resolve()
+            alias = bin_dir / 'python3'
+            installed = bin_dir / 'python3.99'
+            installed.touch()
+            alias.symlink_to(installed)
+            check.side_effect = [bin_dir, installed]
+            self.assertEqual(native_python(), str(installed))
+            self.assertEqual(check.call_args_list, [call('/usr/local/bin', True), call(installed)])
+            alias.unlink()
+            alias.symlink_to('/bin/sh')
+            check.side_effect = [bin_dir]
+            with self.assertRaisesRegex(ValueError, 'unexpected OpenBSD Python alias'):
+                native_python()
+
     def test_preserves_existing_settings_comments_and_missing_final_newline(self):
         original = b'# native settings\nnet.inet.ip.forwarding=1\nkern.allowkmem=0'
         value, updated = memory_configuration(original)

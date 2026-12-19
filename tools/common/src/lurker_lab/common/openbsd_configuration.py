@@ -3,6 +3,7 @@
 
 import inspect
 import json
+import re
 import subprocess
 
 
@@ -30,9 +31,6 @@ def memory_configuration(data):
     return value, data + addition
 
 
-NATIVE_PYTHON = '/usr/local/bin/python3.14'
-
-
 def protected_path(value, directory=False):
     from pathlib import Path
     import stat
@@ -49,6 +47,14 @@ def protected_path(value, directory=False):
     if not directory and info.st_nlink != 1:
         raise ValueError('OpenBSD setup record has multiple hard links')
     return path
+
+
+def native_python():
+    directory = protected_path('/usr/local/bin', True)
+    python = (directory / 'python3').resolve(strict=True)
+    if python.parent != directory or not re.fullmatch(r'python3(?:\.[0-9]+)?', python.name):
+        raise ValueError('unexpected OpenBSD Python alias')
+    return str(protected_path(python))
 
 
 def observe_memory(uid, owner, publish=None):
@@ -129,8 +135,7 @@ INSPECT = OBSERVE + '\nimport json, sys\nprint(json.dumps(observe_memory(int(sys
 
 
 def snapshot(identity, owner):
-    protected_path(NATIVE_PYTHON)
-    result = subprocess.run([identity.sudo, '-n', NATIVE_PYTHON, '-I', '-S', '-B', '-c', INSPECT,
+    result = subprocess.run([identity.sudo, '-n', native_python(), '-I', '-S', '-B', '-c', INSPECT,
                              str(identity.uid), json.dumps(owner, sort_keys=True)],
                             check=True, text=True, capture_output=True, timeout=120)
     return json.loads(result.stdout)
