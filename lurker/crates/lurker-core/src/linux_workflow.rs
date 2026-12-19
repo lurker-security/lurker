@@ -1262,6 +1262,58 @@ fn is_hammer2_magic(bytes: &[u8]) -> bool {
         || u64::from_be_bytes(magic) == 0x4841_4d32_0517_2011
 }
 
+// Never pass probed text through as a driver name. In particular ZFS must
+// take the verified single-vdev import path, never a generic filesystem mount.
+fn linux_mount_driver(filesystem: CreateFilesystem) -> AppResult<&'static str> {
+    use CreateFilesystem::*;
+    match filesystem {
+        Fat32 => Ok("vfat"),
+        Ntfs => Ok(crate::system::linux_ntfs_mount_driver()),
+        Ufs1 | Ufs2 => Ok("ufs"),
+        Btrfs | Ext4 | Xfs | Exfat | Apfs | Hammer2 => Ok(filesystem.as_str()),
+        Zfs => Err(AppError::new("ZFS requires verified pool import.")),
+    }
+}
+
+fn native_mount_args(
+    driver: &str,
+    source: &Path,
+    target: &Path,
+    readonly: bool,
+    extra: Option<&str>,
+) -> Vec<OsString> {
+    let mut args = Vec::new();
+    // Only these two workflows need mount.<type>. In particular mount.ntfs
+    // can be an alias for an entirely different userspace driver.
+    if !matches!(driver, "ntfs-3g" | "zfs") {
+        args.push("-i".into());
+    }
+    let mut options = String::from("nosuid,nodev");
+    if driver == "btrfs" {
+        options.push_str(",compress=zstd");
+    }
+    if readonly && driver == "ext4" {
+        // A read-only ext4 mount alone can still replay the journal.
+        options.push_str(",noload");
+    }
+    if let Some(extra) = extra {
+        options.push(',');
+        options.push_str(extra);
+    }
+    args.extend([
+        "-t".into(),
+        driver.into(),
+        // -w prevents mount from silently retrying a writer as a reader.
+        if readonly { "-r" } else { "-w" }.into(),
+        "-o".into(),
+        options.into(),
+        "--".into(),
+        source.as_os_str().to_os_string(),
+        target.as_os_str().to_os_string(),
+    ]);
+    args
+}
+
 fn mount_open_mapper(
     ctx: &mut AppContext,
     mapper_name: &str,
@@ -1274,13 +1326,14 @@ fn mount_open_mapper(
         return mount_zfs(ctx, mapper_name, mountpoint, readonly);
     }
     // Never delegate unknown signatures to mount's driver auto-selection.
-    match filesystem_type.as_deref() {
+    let filesystem = match filesystem_type.as_deref() {
         Some("vfat") => CreateFilesystem::Fat32,
         Some(kind) => CreateFilesystem::parse(kind)
             .ok_or_else(|| AppError::new("Unsupported Linux filesystem."))?,
         None => return Err(AppError::new("Cannot identify the filesystem. Mount refused.")),
-    }
-    .require_stable("linux")?;
+    };
+    filesystem.require_stable("linux")?;
+    let driver = linux_mount_driver(filesystem)?;
     if let Some(kind) = &filesystem_type {
         ctx.output.msg2(&format!("Detected filesystem: {kind}"));
     }
@@ -1305,44 +1358,20 @@ fn mount_open_mapper(
             }
         }
     }
-    let mut args = Vec::new();
-    // Name separately installed native drivers explicitly so mount can load
-    // them after a reboot, without selecting an older read-only helper.
-    if let Some(filesystem @ ("apfs" | "hammer2")) = filesystem_type.as_deref() {
-        args.extend(["-i".into(), "-t".into(), filesystem.into()]);
-    }
-    let mut options: Vec<String> = Vec::new();
-    if filesystem_type
-        .as_deref()
-        .map(|value| value.eq_ignore_ascii_case("btrfs"))
-        .unwrap_or(false)
-    {
-        options.push("compress=zstd".into());
-    }
-    if matches!(filesystem_type.as_deref(), Some("ntfs" | "exfat" | "vfat")) {
+    let mut options = None;
+    if matches!(
+        filesystem,
+        CreateFilesystem::Ntfs | CreateFilesystem::Exfat | CreateFilesystem::Fat32
+    ) {
         let owner = crate::new_filesystem::invoking_owner()?;
-        options.extend([
-            format!("uid={}", owner.uid),
-            format!("gid={}", owner.gid),
-            "umask=0077".into(),
-        ]);
-    }
-    if filesystem_type.as_deref() == Some("ntfs") {
-        // Prefer the writable native driver; retain NTFS-3G on hosts without it.
-        let driver = crate::system::linux_ntfs_mount_driver();
-        if driver != "ntfs-3g" {
-            // mount.ntfs can be an alias for the userspace NTFS-3G helper.
-            args.push("-i".into());
-        }
-        args.extend([OsString::from("-t"), OsString::from(driver)]);
+        options = Some(format!("uid={},gid={},umask=0077", owner.uid, owner.gid));
     }
     if filesystem_type.as_deref() == Some("apfs") && !readonly {
         // The separately installed upstream Linux APFS module requires this
         // explicit opt-in to its experimental writable implementation.
-        options.push("readwrite".into());
+        options = Some("readwrite".into());
     }
-    if filesystem_type.as_deref() == Some("ufs") {
-        args.extend(["-i".into(), "-t".into(), "ufs".into()]);
+    if driver == "ufs" {
         let blkid = ctx
             .blkid_path()
             .ok_or_else(|| AppError::new("blkid is required for Linux UFS variant detection."))?
@@ -1362,7 +1391,7 @@ fn mount_open_mapper(
             "Inspect UFS variant",
         )?;
         match trim_stdout(&probe).as_str() {
-            "1" => options.push("ufstype=44bsd".into()),
+            "1" => options = Some("ufstype=44bsd".into()),
             "2" => {
                 if let Ok(driver) = crate::trusted_system_executable("fuse-ufs") {
                     return mount_fuse_filesystem(ctx, &driver, &mapper_path, mountpoint, readonly);
@@ -1370,7 +1399,7 @@ fn mount_open_mapper(
                 if !readonly {
                     return Err(AppError::new("Writable Linux UFS2 imports require fuse-ufs; native UFS2 writes are not qualified."));
                 }
-                options.push("ufstype=ufs2".into());
+                options = Some("ufstype=ufs2".into());
             }
             _ => {
                 return Err(AppError::new(
@@ -1379,15 +1408,7 @@ fn mount_open_mapper(
             }
         }
     }
-    if readonly {
-        options.push("ro".into());
-    }
-    if !options.is_empty() {
-        args.push(OsString::from("-o"));
-        args.push(OsString::from(options.join(",")));
-    }
-    args.push(mapper_path.as_os_str().to_os_string());
-    args.push(mountpoint.as_os_str().to_os_string());
+    let args = native_mount_args(driver, &mapper_path, mountpoint, readonly, options.as_deref());
     let mount = ctx.mount_path()?.to_path_buf();
     ctx.run_command(&mount, &args, true, false, "Failed to mount filesystem")?;
     let mounted = wait_for_native_mount(&mapper_path, mountpoint, readonly)?;
@@ -1968,7 +1989,7 @@ fn mount_fuse_filesystem(
     readonly: bool,
 ) -> AppResult<()> {
     let mut options = format!(
-        "{},allow_other,fsname={}",
+        "{},nosuid,nodev,allow_other,fsname={}",
         if readonly { "ro" } else { "rw" },
         mapper.display()
     );
@@ -2226,11 +2247,7 @@ fn mount_zfs(ctx: &mut AppContext, pool: &str, mountpoint: &Path, readonly: bool
     args.extend([ids[0].into(), pool.into()]);
     zfs_command(ctx, &args, false)?;
     verify_zfs_mapper(ctx, pool)?;
-    let mut args = vec!["-t".into(), "zfs".into()];
-    if readonly {
-        args.extend(["-o".into(), "ro".into()]);
-    }
-    args.extend([pool.into(), mountpoint.as_os_str().to_os_string()]);
+    let args = native_mount_args("zfs", Path::new(pool), mountpoint, readonly, None);
     let mount = crate::trusted_system_executable("mount")?;
     let result = ctx.run_command(
         &mount,
@@ -2300,14 +2317,7 @@ fn initialize_native_root(
         mount_fuse_filesystem(ctx, &driver, Path::new(source), &seed.path, false)?;
     } else {
         let mount = crate::trusted_system_executable("mount")?;
-        let mut args: Vec<OsString> = vec!["-t".into(), filesystem.into()];
-        if matches!(filesystem, "apfs" | "ntfs3" | "ntfs") {
-            args.insert(0, "-i".into());
-        }
-        if let Some(options) = options {
-            args.extend(["-o".into(), options.into()]);
-        }
-        args.extend([source.to_os_string(), seed.path.clone().into_os_string()]);
+        let args = native_mount_args(filesystem, Path::new(source), &seed.path, false, options);
         ctx.run_command(&mount, &args, true, false, "Initialize new filesystem root")?;
     }
     let mounted = read_mountinfo()?
@@ -2641,6 +2651,48 @@ impl Drop for TempFileGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_mount_commands_select_the_driver_and_confine_every_mount() {
+        let source = Path::new("/dev/mapper/lurker_example");
+        let target = Path::new("/private/vault with spaces");
+        for (filesystem, driver) in [
+            (CreateFilesystem::Ext4, "ext4"),
+            (CreateFilesystem::Btrfs, "btrfs"),
+            (CreateFilesystem::Xfs, "xfs"),
+            (CreateFilesystem::Exfat, "exfat"),
+            (CreateFilesystem::Fat32, "vfat"),
+        ] {
+            assert_eq!(linux_mount_driver(filesystem).unwrap(), driver);
+        }
+        assert!(linux_mount_driver(CreateFilesystem::Zfs).is_err());
+        for driver in [
+            "ext4", "btrfs", "xfs", "exfat", "vfat", "ntfs3", "ntfs", "ntfs-3g", "zfs",
+        ] {
+            for readonly in [false, true] {
+                let args = native_mount_args(driver, source, target, readonly, None);
+                let kernel = !matches!(driver, "ntfs-3g" | "zfs");
+                assert_eq!(args[0] == "-i", kernel);
+                let args = &args[usize::from(kernel)..];
+                assert_eq!(args[0], "-t");
+                assert_eq!(args[1], driver);
+                assert_eq!(args[2], if readonly { "-r" } else { "-w" });
+                assert_eq!(args[3], "-o");
+                let expected = match (driver, readonly) {
+                    ("ext4", true) => "nosuid,nodev,noload",
+                    ("btrfs", _) => "nosuid,nodev,compress=zstd",
+                    _ => "nosuid,nodev",
+                };
+                assert_eq!(args[4], expected);
+                assert_eq!(args[5], "--");
+                assert_eq!(args[6], source.as_os_str());
+                assert_eq!(args[7], target.as_os_str());
+            }
+        }
+        let owner = "uid=123,gid=456,umask=0077";
+        let args = native_mount_args("vfat", source, target, false, Some(owner));
+        assert_eq!(args[5], "nosuid,nodev,uid=123,gid=456,umask=0077");
+    }
 
     #[test]
     fn zfs_labels_require_one_disk_without_auxiliary_or_missing_topology() {
