@@ -11,6 +11,7 @@ from lurker_lab.common.commands import stop_group
 from lurker_lab.common.validation import seconds_left
 from lurker_lab.common.transport.jobs import birth_signature
 from lurker_lab.common.records import sha256_file
+from lurker_lab.common.runtime_inputs import RUNTIMES, inputs as runtime_inputs
 
 
 PACKAGERS = {
@@ -185,11 +186,12 @@ def check(host, identity, tools, environment, *, minimums, source=False, deadlin
             cache = Path(env["HOME"]) / cache[2:]
         runtime = packaging_runtime(python["observed"]["path"], env, cache, deadline) if python["status"] == "ready" else None
         rows.append(_record("build.macos-dmg-runtime", runtime or {"required": DMG_VERSIONS}, bool(runtime),
-                            "Provide ds-store 1.3.3 and mac-alias 2.2.2 for the selected Mac Python."))
+                            "Provide the declared ds-store and mac-alias packages for the selected Mac Python."))
     return rows
 
 
-DMG_VERSIONS = {"ds-store": "1.3.3", "mac-alias": "2.2.2"}
+DMG_PACKAGES = runtime_inputs("macos-dmg")["packages"]
+DMG_VERSIONS = {name: DMG_PACKAGES[name]["version"] for name in RUNTIMES["macos-dmg"]["packages"]}
 DMG_CHECK = """
 import importlib.metadata as metadata, json, pathlib, sys, tempfile
 site = pathlib.Path(sys.argv[1]).resolve()
@@ -208,12 +210,6 @@ with tempfile.TemporaryDirectory() as root:
             raise ValueError("DMG metadata probe failed")
 print(json.dumps({name: metadata.version(name) for name in ("ds-store", "mac-alias")}))
 """
-
-
-def runtime_inputs(kind):
-    if kind != "macos-dmg":
-        raise ValueError("unknown Build runtime")
-    return {"schema": 1, "packages": {name: {"version": ver} for name, ver in DMG_VERSIONS.items()}}
 
 
 def inventory(site):
