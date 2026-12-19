@@ -22,9 +22,9 @@ and OpenSSL CMS's ML-KEM operations. Missing PQ support blocks only the
 | Gentoo | Use Portage `app-crypt/gnupg` and `dev-libs/openssl`. |
 | FreeBSD | Install `gnupg` with pkg. Use a compatible native OpenSSL and matching library. |
 | NetBSD | Install pkgsrc `gnupg2`. Check `/usr/pkg/bin` and the native OpenSSL and library selection. |
-| OpenBSD | Use `gnupg` and the OpenSSL package. The 3.5 branch supports classical CMS recipients. The 4.0 port supplies `/usr/local/bin/eopenssl40` for the ML-KEM cases. |
+| OpenBSD | Use `gnupg` and the packaged `eopenssl` or its versioned executable. Probe CMS recipient support. |
 | DragonFly BSD | Keep the native GnuPG and OpenSSL packages. Use only a compatible platform-supported provider for ML-KEM tests. |
-| macOS | Use Homebrew GnuPG and OpenSSL. Select the executable in the installed openssl@3 or openssl@4 prefix and matching libcrypto. |
+| macOS | Use Homebrew GnuPG and OpenSSL. Select the executable and libcrypto from the same Homebrew prefix. |
 
 If an alternate provider would remove or replace a required system
 package, cancel the transaction. Use a supported parallel installation

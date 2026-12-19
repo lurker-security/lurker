@@ -5,7 +5,8 @@
 ## Installation requirements
 
 Choose the binary for your OS release and architecture from
-https://github.com/lurker-security/lurker/releases and keep your system up to date.
+https://github.com/lurker-security/lurker/releases.
+Use your package manager to update system tools. Bundled engines update with Lurker.
 
 | What you want to use | What you need |
 | --- | --- |

@@ -10,7 +10,7 @@ Do not remove, rename, or replace host executables to create an absent dependenc
 
 `file_discovery.py` freezes the product's GnuPG and OpenSSL discovery paths.
 GnuPG tries both `gpg` and `gpg2`. Both backends try fixed paths after PATH.
-Include `eopenssl`, `eopenssl40`, `eopenssl35` and the versioned Homebrew paths in the observation.
+Include `eopenssl` and all versioned OpenBSD and Homebrew paths the CLI checks.
 An empty PATH does not prove dependency absence.
 
 On Linux and the BSDs, inspect each candidate through directory descriptors without following symbolic links.
