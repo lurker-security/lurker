@@ -737,8 +737,9 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
             conan = ["uv", "tool", "run", "--from", "conan==" + INPUTS["conan"], "conan"]
             run(conan + ["profile", "detect", "--exist-ok"], src, log, env)
             lock = ROOT / "native/folder/cryfs/conan.lock"
+            # Parallel downloads contend for the same Conan cache lock on busy hosts.
             build_options = ["-s", "build_type=Release", "--build=missing",
-                             "-c", f"tools.build:jobs={jobs}",
+                             "-cc", "core.download:parallel=0", "-c", f"tools.build:jobs={jobs}",
                              "-o", "&:build_tests=False", "-o", "&:update_checks=False",
                              "--lockfile", str(lock)]
             if build_system == "Linux":
