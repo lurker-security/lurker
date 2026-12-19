@@ -19,6 +19,13 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+try:
+    from lurker_lab.common.dependencies import DIRECTORY
+    from lurker_lab.common.recipes.veracrypt import bsd_sources
+finally:
+    sys.path.pop(0)
+
 SUPPORTED = {"Linux", "FreeBSD", "DragonFly", "NetBSD", "OpenBSD"}
 ALLOW = {
     "luks": {"Linux"}, "luks1": {"Linux", "DragonFly"},
@@ -197,6 +204,9 @@ class Source:
             names = output.decode().rstrip("\0").split("\0")
         return sorted(name for name in names if name.startswith(prefix))
 
+    def dependency(self, name):
+        return json.loads(self.read(f"{DIRECTORY}/{name}.json"))
+
     def constant(self, name, variable):
         tree = ast.parse(self.read(name))
         for node in tree.body:
@@ -257,21 +267,11 @@ def require_executable(path):
 
 
 def verify_bsd_patches(manifest, source):
-    patches = [
-        ("native/shared/veracrypt/utf8-console.patch", "COMMON_PATCH_SHA256"),
-        ("native/shared/bsd-veracrypt/auxiliary-path.patch", "PATCH_SHA256"),
-    ]
-    target = manifest.get("platform")
-    if target == "FreeBSD":
-        patches.append(("native/shared/bsd-veracrypt/freebsd-md-sync.patch", "FREEBSD_MD_PATCH_SHA256"))
-    elif target == "OpenBSD":
-        patches.append(("native/shared/bsd-veracrypt/openbsd-vnd-io.patch", "OPENBSD_VND_PATCH_SHA256"))
-        patches.append(("native/shared/bsd-veracrypt/openbsd-ffs-shutdown.patch", "OPENBSD_FFS_SHUTDOWN_PATCH_SHA256"))
-        patches.append(("native/shared/bsd-veracrypt/openbsd-device-discovery.patch", "OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256"))
+    release = source.dependency("veracrypt")
     expected = []
-    for name, constant in patches:
+    for name in release["patch_series"][manifest["platform"]]:
         actual = hashlib.sha256(source.read("lurker/" + name)).hexdigest()
-        if source.constant("tools/build/backends/build-bsd-backends.py", constant) != actual:
+        if release["patches"][name] != actual:
             fail("BSD VeraCrypt source patch differs from its reviewed digest: " + name)
         expected.append({"path": name, "sha256": actual})
     if manifest.get("patches") != expected:
@@ -631,10 +631,10 @@ def verify_linux_static_wx(root, manifest, source):
     verify_files(root, {name: manifest["files"][name]})
     receipt = json_file(root / name)
     inputs = receipt.get("inputs", {})
-    constants = {key: source.constant("tools/build/backends/linux_wx.py", key) for key in
-                 ("VERSION", "URL", "SHA256", "FLAGS", "LICENSES", "ENV_FLAGS")}
-    if receipt.get("schema") != 1 or any(inputs.get(key) != constants[constant] for key, constant in
-            (("version", "VERSION"), ("url", "URL"), ("archive_sha256", "SHA256"))):
+    constants = {key: source.constant("tools/build/backends/linux_wx.py", key) for key in ("FLAGS", "LICENSES", "ENV_FLAGS")}
+    wx = source.dependency("veracrypt")["wxwidgets"]
+    if (receipt.get("schema") != 1 or inputs.get("version") != wx["version"]
+            or inputs.get("url") != wx["url"] or inputs.get("archive_sha256") != wx["sha256"]):
         fail("Linux static wxWidgets source pin differs from selected source")
     flags = inputs.get("flags", [])
     if not flags or not flags[0].startswith("--prefix=/") or flags[1:] != list(constants["FLAGS"]):
@@ -643,7 +643,7 @@ def verify_linux_static_wx(root, manifest, source):
     if sorted(record.get("license_files", [])) != sorted(notices) or sorted(receipt.get("license_files", [])) != sorted(notices):
         fail("Linux static wxWidgets license list differs from selected source")
     verify_files(root, {path: manifest["files"].get(path, {}) for path in notices})
-    major_minor = ".".join(constants["VERSION"].split(".")[:2])
+    major_minor = ".".join(wx["version"].split(".")[:2])
     expected = {"lib/libwx_baseu-" + major_minor + ".a", "lib/libwxregexu-" + major_minor + ".a"}
     libraries = receipt.get("static_libraries", {})
     if set(libraries) != expected or any(not re.fullmatch(r"[0-9a-f]{64}", value) for value in libraries.values()):
@@ -791,13 +791,22 @@ def verify_linux_private_libraries(root, kind):
     return manifest
 
 
-def verify_linux_crypto_contract(root, source, pin, archives):
+def linux_crypto_inputs(source, kind):
+    release = source.dependency("veracrypt")
+    engine = release["veracrypt"]
+    name = f"native/linux/userspace/patches/{kind}.patch"
+    actual = hashlib.sha256(source.read("lurker/" + name)).hexdigest()
+    if actual != release["patches"][name]:
+        fail("VeraCrypt patch differs from the selected release: " + name)
+    return {"source": [engine["repository"], engine["revision"]],
+            "source_archive_sha256": engine["sha256"], "patch_sha256": actual}
+
+
+def verify_linux_crypto_contract(root, source):
     crypto = json_file(root / "userspace-crypto-source.json")
     expected = {"schema": 1, "protocol": "lurker-userspace-4",
         "contract": "private-crypto-external-filesystem",
-        "source": list(pin["veracrypt"]),
-        "source_archive_sha256": archives["veracrypt"],
-        "patch_sha256": hashlib.sha256(source.read("lurker/native/linux/userspace/patches/veracrypt.patch")).hexdigest(),
+        **linux_crypto_inputs(source, "veracrypt"),
         "binary_sha256": digest(root / "lurker-veracrypt"),
         "private_libraries_sha256": digest(root / "private-libraries.json")}
     if crypto != expected:
@@ -859,19 +868,15 @@ def validate_backend(kind, directory, source):
             fail("Cryptomator private Java runtime/modules are incomplete")
     elif kind in {"veracrypt-create", "veracrypt-userspace"}:
         manifest = json_file(root / "creator-source.json")
-        pin = source.constant("tools/common/scripts/linux_sources.py", "SOURCES")
-        patch = source.read("lurker/native/linux/userspace/patches/veracrypt-create.patch")
-        if tuple(manifest.get("source", [])) != tuple(pin["veracrypt-create"]) or manifest.get("patch_sha256") != hashlib.sha256(patch).hexdigest():
-            fail("VeraCrypt creator source/patch provenance differs")
-        archives = source.constant("tools/common/scripts/linux_sources.py", "SOURCE_ARCHIVE_SHA256")
-        if manifest.get("source_archive_sha256") != archives["veracrypt-create"]:
-            fail("VeraCrypt creator source archive checksum differs")
+        expected = linux_crypto_inputs(source, "veracrypt-create")
+        if any(manifest.get(key) != value for key, value in expected.items()):
+            fail("VeraCrypt creator archive or patch differs from the selected release")
         if manifest.get("binary_sha256") != digest(root / "lurker-veracrypt-create"):
             fail("VeraCrypt creator binary checksum differs")
         private_manifest = verify_linux_private_libraries(root, kind)
         verify_linux_static_wx(root, private_manifest, source)
         if kind == "veracrypt-userspace":
-            verify_linux_crypto_contract(root, source, pin, archives)
+            verify_linux_crypto_contract(root, source)
             envelope = json_file(root / "artifact-manifest.json")
             verify_envelope(envelope, root, source, kind)
     else:
@@ -879,7 +884,7 @@ def validate_backend(kind, directory, source):
         verify_platform(manifest)
         verify_bsd_patches(manifest, source)
         verify_bsd_host_fuse(root, manifest)
-        pins = source.constant("tools/build/backends/build-bsd-backends.py", "PINS")
+        pins = bsd_sources(source.dependency("veracrypt"))
         actual_pins = manifest.get("sources", {})
         expected_pins = {key: value for key, value in pins.items() if key != "libiconv" or platform.system() == "FreeBSD"}
         if actual_pins != expected_pins or manifest.get("binary") != "lurker-veracrypt-bsd":

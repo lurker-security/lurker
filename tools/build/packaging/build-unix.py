@@ -86,11 +86,13 @@ def supplied_artifacts(values, selected, system, module):
 
 
 def veracrypt_inputs(system):
+    common = ["tools/common/src/lurker_lab/common/dependencies/veracrypt.json",
+              "tools/common/src/lurker_lab/common/recipes/veracrypt.py", "lurker/native/shared/veracrypt"]
     if system == "Linux":
-        return ["tools/build/backends/build-linux-userspace.py", "tools/common/scripts/linux_sources.py",
+        return common + ["tools/build/backends/build-linux-userspace.py", "tools/common/scripts/linux_sources.py",
                 "tools/build/backends/linux_wx.py",
-                "tools/build/backends/linux_private_elf.py", "lurker/native/linux/userspace", "lurker/native/shared/veracrypt"]
-    return ["tools/build/backends/build-bsd-backends.py", "lurker/native/shared/bsd-veracrypt", "lurker/native/shared/veracrypt"]
+                "tools/build/backends/linux_private_elf.py", "lurker/native/linux/userspace"]
+    return common + ["tools/build/backends/build-bsd-backends.py", "lurker/native/shared/bsd-veracrypt"]
 
 
 def native_key(source, system, prefixes, java_home=None):
@@ -160,6 +162,7 @@ def recipe(args, system, selected, artifacts, cache, work, module):
                                   "--verify-userspace-cache", str(directory)]))
             native("veracrypt-userspace", directory, "userspace-crypto-source.json",
                    [python, str(scripts / "backends/build-linux-userspace.py"), "--crypto-only", "--source-dir", str(directory.parent / "src"),
+                    "--wx-cache-dir", str(directory.parent / "wx"), "--tool-cache-dir", str(directory.parent / "tools"),
                     "--output-dir", str(directory), "--jobs", str(args.jobs)])
             envelope = directory / "artifact-manifest.json"
             stages.append(("userspace-provenance", [python, str(scripts / "packaging/stage-unix.py"), "record", *source_args,

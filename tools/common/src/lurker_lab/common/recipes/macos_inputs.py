@@ -3,7 +3,9 @@
 import ast
 from pathlib import Path, PurePosixPath
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.recipes import checkout_scripts
+from lurker_lab.common.recipes.veracrypt import macos_sources
 from lurker_lab.common.recipes.desktop_assets import EXPORTS, MANIFEST, MASTER
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.records import load_json
@@ -80,10 +82,12 @@ def verify_hashes(inventory, declared, *, resolve_links=False):
 
 def verify_veracrypt(source, root, architecture, inventory):
     manifest = metadata(root, 'provenance.json')
-    recipe = checkout_scripts(source) / 'packaging/macos_backend.py'
-    pins = {name: {'url': value[0], 'sha256': value[1]} for name, value in constant(recipe, 'SOURCES').items()}
-    patches = {name: sha256_file(Path(source) / 'lurker' / evidence_path(name)) for name in constant(recipe, 'VERACRYPT_PATCHES')}
-    if (manifest.get('veracrypt_revision') != constant(recipe, 'VC_REVISION') or manifest.get('source_archives') != pins
+    release = inputs('veracrypt', source)
+    patches = {name: sha256_file(Path(source) / 'lurker' / evidence_path(name))
+               for name in release['patch_series']['Darwin']}
+    if (manifest.get('veracrypt_revision') != release['veracrypt']['revision']
+            or manifest.get('source_archives') != macos_sources(release)
+            or any(release['patches'][name] != value for name, value in patches.items())
             or manifest.get('patches') != patches or manifest.get('architecture') != architecture
             or manifest.get('fuse_runtime', {}).get('implementation') != 'macfuse'
             or manifest.get('fuse_runtime', {}).get('library') != '/usr/local/lib/libfuse.2.dylib'

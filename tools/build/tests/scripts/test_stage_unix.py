@@ -410,16 +410,15 @@ Version needs section '.gnu.version_r' contains 2 entries:
         import hashlib
         patches = {"native/shared/veracrypt/utf8-console.patch": b"shared utf8 patch",
                    "native/shared/bsd-veracrypt/auxiliary-path.patch": b"bsd auxiliary patch"}
-        constants = {"COMMON_PATCH_SHA256": hashlib.sha256(patches["native/shared/veracrypt/utf8-console.patch"]).hexdigest(),
-                     "PATCH_SHA256": hashlib.sha256(patches["native/shared/bsd-veracrypt/auxiliary-path.patch"]).hexdigest()}
         source = mock.Mock()
         source.read.side_effect = lambda name: patches[name.removeprefix("lurker/")]
-        source.constant.side_effect = lambda path, name: constants[name]
-        manifest = {"patches": [{"path": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in patches.items()]}
+        source.dependency.return_value = {"patch_series": {"FreeBSD": list(patches)},
+                                          "patches": {k: hashlib.sha256(v).hexdigest() for k, v in patches.items()}}
+        manifest = {"platform": "FreeBSD", "patches": [{"path": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in patches.items()]}
         stager.verify_bsd_patches(manifest, source)
         for absent in ([], manifest["patches"][:1], manifest["patches"][1:]):
             with self.assertRaisesRegex(ValueError, "artifact patch provenance"):
-                stager.verify_bsd_patches({"patches": absent}, source)
+                stager.verify_bsd_patches({"platform": "FreeBSD", "patches": absent}, source)
         for name in list(patches):
             original = patches[name]
             patches[name] = b"changed patch"
@@ -429,25 +428,16 @@ Version needs section '.gnu.version_r' contains 2 entries:
 
     def test_bsd_patches_require_the_platform_specific_patches(self):
         source = mock.Mock()
-        source.read.side_effect = lambda name: name.removeprefix("lurker/").encode()
-        entries = [
-            ("native/shared/veracrypt/utf8-console.patch", "COMMON_PATCH_SHA256"),
-            ("native/shared/bsd-veracrypt/auxiliary-path.patch", "PATCH_SHA256"),
-            ("native/shared/bsd-veracrypt/openbsd-vnd-io.patch", "OPENBSD_VND_PATCH_SHA256"),
-            ("native/shared/bsd-veracrypt/openbsd-ffs-shutdown.patch", "OPENBSD_FFS_SHUTDOWN_PATCH_SHA256"),
-            ("native/shared/bsd-veracrypt/openbsd-device-discovery.patch", "OPENBSD_DEVICE_DISCOVERY_PATCH_SHA256"),
-            ("native/shared/bsd-veracrypt/freebsd-md-sync.patch", "FREEBSD_MD_PATCH_SHA256"),
-        ]
-        hashes = {constant: stager.hashlib.sha256(name.encode()).hexdigest() for name, constant in entries}
-        source.constant.side_effect = lambda _path, name: hashes[name]
-        provenance = [{"path": name, "sha256": hashes[constant]} for name, constant in entries]
-        common = provenance[:2]
-        openbsd = provenance[2:5]
-        freebsd = provenance[5:]
-        for system, local, other in (("OpenBSD", openbsd, freebsd), ("FreeBSD", freebsd, openbsd)):
+        source.read.side_effect = lambda name: (stager.ROOT / name).read_bytes()
+        release = stager.Source.dependency(source, "veracrypt")
+        source.dependency.return_value = release
+        for system, other in (("FreeBSD", "OpenBSD"), ("OpenBSD", "FreeBSD")):
             with self.subTest(platform=system):
-                stager.verify_bsd_patches({"platform": system, "patches": common + local}, source)
-                for invalid in (common + local[:-1], common + other, provenance):
+                def series(name):
+                    return [{"path": p, "sha256": release["patches"][p]} for p in release["patch_series"][name]]
+                patches = series(system)
+                stager.verify_bsd_patches({"platform": system, "patches": patches}, source)
+                for invalid in (patches[:-1], series(other), patches[::-1]):
                     with self.assertRaisesRegex(ValueError, "artifact patch provenance"):
                         stager.verify_bsd_patches({"platform": system, "patches": invalid}, source)
 
@@ -475,6 +465,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
                      "FLAGS": ("--disable-shared", "--disable-secretstore"), "LICENSES": ("docs/licence.txt", "3rdparty/pcre/LICENCE"),
                      "ENV_FLAGS": ("CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS")}
         source.constant.side_effect = lambda path, key: constants[key]
+        source.dependency.return_value = {"wxwidgets": {key.lower(): constants[key] for key in ("VERSION", "URL", "SHA256")}}
         notices = ["licenses/wxwidgets/" + name for name in constants["LICENSES"]]
         for name in notices:
             path = self.root / name
@@ -685,10 +676,13 @@ Version needs section '.gnu.version_r' contains 2 entries:
         (self.root / "licenses").mkdir()
         exception = self.root / "licenses/wxWidgets.txt"
         exception.write_text("Exception notice")
-        pins = {"veracrypt": {"revision": "qualified"}}
+        release = json.loads((stager.ROOT / stager.DIRECTORY / "veracrypt.json").read_bytes())
+        pins = {name: data for name, data in stager.bsd_sources(release).items()
+                if name != "libiconv" or stager.platform.system() == "FreeBSD"}
         notices = {"docs/licence.txt": "wxWidgets.txt", "docs/lgpl.txt": "wxWidgets-LGPL.txt"}
         source = mock.Mock()
-        source.constant.side_effect = lambda _, name: {"PINS": pins, "WX_NOTICES": notices}[name]
+        source.dependency.return_value = release
+        source.constant.return_value = notices
         manifest = {"sources": pins, "binary": engine.name, "binary_sha256": stager.digest(engine),
                     "files": {engine.name: stager.digest(engine), "licenses/wxWidgets.txt": stager.digest(exception)}}
         receipt = self.root / "bsd-veracrypt-source.json"
@@ -885,22 +879,25 @@ Version needs section '.gnu.version_r' contains 2 entries:
         root = self.root / "crypto-contract"; root.mkdir()
         (root / "lurker-veracrypt").write_bytes(b"crypto")
         (root / "private-libraries.json").write_text("{}")
-        pin = {"veracrypt": ["upstream", "revision"]}; archives = {"veracrypt": "archive"}
-        source = mock.Mock(); source.read.return_value = b"patch"
+        source = mock.Mock()
+        source.read.return_value = b"patch"
+        source.dependency.return_value = {
+            "veracrypt": {"repository": "upstream", "revision": "revision", "sha256": "archive"},
+            "patches": {"native/linux/userspace/patches/veracrypt.patch": hashlib.sha256(b"patch").hexdigest()}}
         manifest = {"schema": 1, "protocol": "lurker-userspace-4",
-            "contract": "private-crypto-external-filesystem", "source": pin["veracrypt"],
+            "contract": "private-crypto-external-filesystem", "source": ["upstream", "revision"],
             "source_archive_sha256": "archive", "patch_sha256": hashlib.sha256(b"patch").hexdigest(),
             "binary_sha256": stager.digest(root / "lurker-veracrypt"),
             "private_libraries_sha256": stager.digest(root / "private-libraries.json")}
         path = root / "userspace-crypto-source.json"; path.write_text(json.dumps(manifest))
-        stager.verify_linux_crypto_contract(root, source, pin, archives)
+        stager.verify_linux_crypto_contract(root, source)
         driver = root / "lurker-fs"; driver.write_bytes(b"external only")
         with self.assertRaisesRegex(ValueError, "filesystem driver"):
-            stager.verify_linux_crypto_contract(root, source, pin, archives)
+            stager.verify_linux_crypto_contract(root, source)
         driver.unlink()
         manifest["contract"] = "legacy-bundled-filesystem"; path.write_text(json.dumps(manifest))
         with self.assertRaisesRegex(ValueError, "contract or provenance"):
-            stager.verify_linux_crypto_contract(root, source, pin, archives)
+            stager.verify_linux_crypto_contract(root, source)
 
     def test_dragonfly_binding_derivatives_cannot_change_crypto_or_add_modules(self):
         modules = self.root / "mods"
