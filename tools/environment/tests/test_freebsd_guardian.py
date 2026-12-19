@@ -8,23 +8,28 @@ from urllib.error import URLError
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.environment.build_inputs import fingerprint, script_input
-from lurker_lab.environment.freebsd_guardian import BUILDER, PINS, RECIPES, prepare, stage_archive, verify_output
+from lurker_lab.environment.freebsd_guardian import BUILDER, RECIPES, ROLE, prepare, release_inputs, stage_archive, verify_output
+
+
+CHECKOUT = Path(__file__).resolve().parents[3]
 
 
 class FreeBSDGuardianTests(unittest.TestCase):
-    def test_distfile_and_upstream_fallback_share_the_archive_pin(self):
+    def test_distfile_and_upstream_fallback_share_the_selected_archive(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            release = release_inputs(CHECKOUT)
             archive = root / "archive"
             archive.write_bytes(b"verified archive")
             with patch("lurker_lab.environment.freebsd_guardian.fetch_pinned",
                        side_effect=[URLError("unavailable"), archive]) as fetch:
-                stage_archive(root / "cache", root)
+                stage_archive(root / "cache", root, release)
             mirror, upstream = [call.args[0] for call in fetch.call_args_list]
             self.assertTrue(mirror.pop("url").startswith("https://pkg.freebsd.org/ports-distfiles/"))
-            self.assertTrue(upstream.pop("url").endswith("/" + PINS["source_revision"]))
+            self.assertTrue(upstream.pop("url").endswith("/" + release["source_revision"]))
             self.assertEqual(mirror, upstream)
-            self.assertEqual(mirror["sha256"], PINS["source_sha256"])
+            self.assertEqual(mirror["sha256"], release["source_sha256"])
+            self.assertEqual(mirror["bytes"], release["source_bytes"])
             self.assertTrue((root / "downloads/linux.tar.gz").samefile(archive))
 
     def test_archive_digest_errors_do_not_fall_back(self):
@@ -32,7 +37,7 @@ class FreeBSDGuardianTests(unittest.TestCase):
             root = Path(directory)
             with patch("lurker_lab.environment.freebsd_guardian.fetch_pinned", side_effect=ValueError("digest")) as fetch:
                 with self.assertRaisesRegex(ValueError, "digest"):
-                    stage_archive(root / "cache", root)
+                    stage_archive(root / "cache", root, release_inputs(CHECKOUT))
                 fetch.assert_called_once()
 
     def test_legacy_guardian_link_blocks_verify_and_apply_reuses_its_verified_artifact(self):
@@ -62,7 +67,7 @@ class FreeBSDGuardianTests(unittest.TestCase):
                  patch("lurker_lab.environment.freebsd_guardian.fingerprint", return_value=("recipe", inputs)), \
                  patch("lurker_lab.environment.freebsd_guardian.command") as build, \
                  patch("lurker_lab.environment.freebsd_guardian.install", side_effect=migrate) as install:
-                args = (None, identity, {"cache_root": str(root)}, root, {}, {}, {}, lock, root)
+                args = (None, identity, {"cache_root": str(root)}, CHECKOUT, {}, {}, {}, lock, root)
                 changes, capability, _ = prepare(*args, apply=False, expected=proof)
                 self.assertEqual((changes, capability["status"]), ([], "blocked"))
                 install.assert_not_called()
@@ -101,7 +106,7 @@ class FreeBSDGuardianTests(unittest.TestCase):
                  patch("lurker_lab.environment.freebsd_guardian.install", return_value={"observed": {"changed": False}}):
                 changes, capability, _ = prepare(
                     SimpleNamespace(tools={"python": "python3"}), SimpleNamespace(system="FreeBSD"),
-                    {"cache_root": str(root)}, root, {"commit": "original"}, {}, {},
+                    {"cache_root": str(root)}, CHECKOUT, {"commit": "original"}, {}, {},
                     {"operation": operation}, root, apply=True)
             proof = read_json(output / "lab-inputs.json")
             self.assertEqual(proof["build"]["source"]["source"]["commit"], "original")
@@ -114,13 +119,15 @@ class FreeBSDGuardianTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "lklfuse").write_bytes(b"native ELF fixture")
-            checkout = Path(__file__).resolve().parents[3]
-            recipe = script_input(checkout, BUILDER)
-            _, inputs = fingerprint(checkout, [recipe, *RECIPES], {})
+            recipe = script_input(CHECKOUT, BUILDER)
+            release = release_inputs(CHECKOUT)
+            _, inputs = fingerprint(CHECKOUT, [recipe, *RECIPES], {ROLE: release})
             self.assertEqual(set(inputs["files"]), {recipe, *RECIPES})
-            builder = runpy.run_path(str(checkout / recipe))
+            builder = runpy.run_path(str(CHECKOUT / recipe))
             source = builder["guardian_inputs"]()
-            manifest = PINS | {"guardian_inputs": source, "binary_sha256": sha256_file(root / "lklfuse")}
+            manifest = builder["source_identity"](True) | {
+                "protocol": release["protocol"], "guardian_protocol": release["guardian_protocol"],
+                "binary_sha256": sha256_file(root / "lklfuse")}
             atomic_json(root / "host-tool.json", manifest)
             with patch("lurker_lab.environment.freebsd_guardian.marker", return_value=True):
                 verify_output(root, {"inputs": inputs}, {})
@@ -132,6 +139,9 @@ class FreeBSDGuardianTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "header input"):
                     verify_output(root, {"inputs": inputs}, {})
                 atomic_json(root / "host-tool.json", manifest | {"guardian_protocol": "freebsd-lkl-guardian-4"})
+                with self.assertRaisesRegex(ValueError, "approved"):
+                    verify_output(root, {"inputs": inputs}, {})
+                atomic_json(root / "host-tool.json", manifest | {"port_patches": release["port_patches"][::-1]})
                 with self.assertRaisesRegex(ValueError, "approved"):
                     verify_output(root, {"inputs": inputs}, {})
                 atomic_json(root / "host-tool.json", manifest)

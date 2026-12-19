@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.environment.freebsd_guardian import GUARDIAN_INPUTS, PINS, recover_completed_output
+from lurker_lab.environment.freebsd_guardian import GUARDIAN_INPUTS, ROLE, recover_completed_output, release_inputs
 
 
 class FreeBSDGuardianRecoveryTests(unittest.TestCase):
@@ -20,10 +20,11 @@ class FreeBSDGuardianRecoveryTests(unittest.TestCase):
             path.mkdir(parents=True)
         (output / "lklfuse").write_bytes(b"native guardian")
         headers = {name: "a" * 64 for name in GUARDIAN_INPUTS}
-        inputs = {"files": {"lurker/" + name: digest for name, digest in headers.items()}}
+        release = release_inputs()
+        inputs = {"files": {"lurker/" + name: digest for name, digest in headers.items()}, "context": {ROLE: release}}
         proof = {"operation": operation, "fingerprint": "recipe", "inputs": inputs,
                  "source": {"commit": "product", "tree": "tree"}}
-        manifest = PINS | {"guardian_inputs": headers, "binary_sha256": sha256_file(output / "lklfuse")}
+        manifest = release | {"guardian_inputs": headers, "binary_sha256": sha256_file(output / "lklfuse")}
         atomic_json(output / "host-tool.json", manifest)
         (kernel / "lkl.o").write_bytes(b"kernel object")
         (kernel / "headers/api.h").write_bytes(b"kernel header")
