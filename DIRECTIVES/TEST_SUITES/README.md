@@ -42,11 +42,6 @@ Use the [round procedure](ROUND.md) for dispatch and collection. A full QA
 pass requires verified results for all applicable cases and cleanup on eleven hosts.
 The two report views summarize the round and show individual assertions.
 
-Check the [QA catalog](CASE_SELECTION.md) before full dispatch. The
-generated inventory includes [experimental cases](FILESYSTEMS.md).
-Verify that the release exposes the operation and users can install its
-prerequisites on the selected stable OS.
-
 ## Coordinator specifications
 
 | Specification | Use |

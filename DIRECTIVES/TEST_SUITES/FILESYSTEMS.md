@@ -1,11 +1,11 @@
 # Filesystem support cases
 
 Use the [filesystem catalog](../SPECS/CATALOGS/FILESYSTEMS.md) to select
-eligible paths. Test [experimental operations](../SPECS/DEVELOPMENT.md#experimental-filesystem-support)
-on the same stable target using disposable fixtures. Identify the driver
-and the operations exercised. Report experimental results separately.
+operations by target. Mark experiments in the report and use disposable data.
 
-Run the applicable profile independently on each named build host. The platform tables enumerate each filesystem, backend and source kind. A writable disk case (V01) creates a filesystem inside one encrypted file or assigned device. A directory case (V02) exercises one encrypted directory on a plain native filesystem. A reader case (V03) opens a seeded existing volume and checks native access flags and readback.
+- **V01** creates a filesystem inside an encrypted file or assigned device.
+- **V02** exercises a directory vault on a plain filesystem.
+- **V03** opens an existing volume and verifies read-only access and contents.
 
 | Hosts | Native filesystem cases | Additional selection |
 | --- | --- | --- |
@@ -17,5 +17,4 @@ Run the applicable profile independently on each named build host. The platform 
 | DragonFly BSD | [DragonFly BSD](platforms/DRAGONFLYBSD.md) | Use native HAMMER2, UFS1 and the FAT32 exchange case. Keep writable FUSE cases inactive. |
 
 Use the [storage checks](STORAGE.md), [fixed fixtures](FIXTURES.md)
-and [filesystem benchmark](SUPPORT.md). Report the tested operation and
-its outcome separately from the catalog's support category.
+and [filesystem benchmark](SUPPORT.md).

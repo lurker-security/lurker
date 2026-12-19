@@ -11,11 +11,8 @@ Start with [prepared hosts](SCOPE.md). In this guide, `TEST_ROOT` means the test
 Replace `BUILD_ID` with the operation ID printed by Build.
 The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
 
-The suite lists below describe the executable inventory, which also
-contains [experimental cases](CASE_SELECTION.md). Apply the
-[filesystem](FILESYSTEMS.md) and [encryption](ENCRYPTION.md) limits
-throughout. Do not provision a driver or change the host
-kernel just because a named suite lists it.
+The inventory includes experiments. Apply the [case selection rules](CASE_SELECTION.md)
+to the suites below.
 
 ## Package console
 
