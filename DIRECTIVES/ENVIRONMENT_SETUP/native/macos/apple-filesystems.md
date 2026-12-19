@@ -2,7 +2,8 @@
 
 Use the [stable driver policy](../../../SPECS/DEVELOPMENT.md#filesystem-sources)
 for each extension. Keep the [experimental ext4 writer](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
-out of host preparation.
+out of default host preparation. Use only packaged builds and disposable
+images for experimental evaluation.
 
 - APFS, exFAT and FAT32 use system facilities.
 - NTFS uses the host mkntfs formatter and the permanently free TT NTFS Native
