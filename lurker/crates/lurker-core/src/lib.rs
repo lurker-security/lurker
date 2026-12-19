@@ -224,6 +224,9 @@ fn native_directory_request(command: &CommandAction) -> bool {
 }
 
 fn validate_platform(command: &CommandAction) -> AppResult<()> {
+    if command.privilege_mode() == PrivilegeMode::Unknown {
+        return Err(AppError::new("Unknown session authority cannot authorize a command."));
+    }
     if let CommandAction::Mount(c) = command {
         if c.open_only != c.mountpoint.as_os_str().is_empty() || (c.open_only && (c.volume_type.is_directory() || c.source.is_dir())) {
             return Err(AppError::new("Open requires a vault and no mountpoint. Mount requires a mountpoint."));

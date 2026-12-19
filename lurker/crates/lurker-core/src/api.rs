@@ -357,7 +357,7 @@ pub struct SystemProbe {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ActiveVolume {
-    #[serde(default)]
+    #[serde(default = "unknown_authority")]
     pub privilege_mode: PrivilegeMode,
     #[serde(default)]
     pub source_path: Option<PathBuf>,
@@ -367,6 +367,19 @@ pub struct ActiveVolume {
     pub mapper_path: PathBuf,
     pub mountpoint: Option<PathBuf>,
     pub filesystem_type: Option<String>,
+}
+
+#[test]
+fn imported_session_without_authority_cannot_default_to_root() {
+    let row: ActiveVolume = serde_json::from_str(
+        r#"{"mapper_name":"legacy","mapper_path":"/example"}"#,
+    ).unwrap();
+    assert_eq!(row.privilege_mode, PrivilegeMode::Unknown);
+    assert_eq!(PrivilegeMode::parse("unknown"), None);
+}
+
+fn unknown_authority() -> PrivilegeMode {
+    PrivilegeMode::Unknown
 }
 
 /// Administrator-authorized native BSD sessions. The private registry remains
