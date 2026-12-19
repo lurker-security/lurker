@@ -77,6 +77,20 @@ class NativeSourcePreparation(unittest.TestCase):
         self.assertEqual(self.prepare(), self.source.resolve())
         self.assertEqual((self.source / 'example.c').read_text(), 'patched\n')
 
+    def test_veracrypt_uses_one_archive_and_separately_patched_trees(self):
+        archive = self.cache / 'veracrypt-fixed-revision.tar.gz'
+        self.archive.rename(archive)
+        for name in ('veracrypt-create', 'veracrypt'):
+            self.builder.SOURCES[name] = self.builder.SOURCES['example']
+            self.builder.SOURCE_ARCHIVE_SHA256[name] = self.builder.SOURCE_ARCHIVE_SHA256['example']
+            patch = self.patch.with_name(name + '.patch')
+            patch.write_text(self.patch.read_text().replace('+patched', '+' + name))
+            self.builder.PATCHES[patch.relative_to(self.root / 'lurker').as_posix()] = hashlib.sha256(patch.read_bytes()).hexdigest()
+            self.builder.prepare(name, self.cache, offline=True)
+        for name in ('veracrypt-create', 'veracrypt'):
+            self.assertEqual((self.cache / name / 'example.c').read_text(), name + '\n')
+        self.assertEqual(list(self.cache.glob('*.tar.gz')), [archive])
+
     def test_rejects_modified_release_patch_before_first_use(self):
         self.patch.write_text(self.patch.read_text().replace('+patched', '+unexpected'))
         with self.assertRaisesRegex(RuntimeError, 'Patch changed since release selection'):

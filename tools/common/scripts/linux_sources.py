@@ -217,7 +217,9 @@ def prepare(name, cache, offline):
 def prepare_source(name, cache, offline, patches):
     repository, revision = SOURCES[name]
     source = cache / (f"lkl-{LKL_STABLE_PATCH['version']}" if name == "lkl" else name)
-    archive = cache / f"{name}-{revision}.tar.gz"
+    # The opener and creator patch separate source trees from the same upstream release.
+    upstream = "veracrypt" if name == "veracrypt-create" else name
+    archive = cache / f"{upstream}-{revision}.tar.gz"
     if archive.exists():
         verify_archive(name, archive)
     elif source.exists():
