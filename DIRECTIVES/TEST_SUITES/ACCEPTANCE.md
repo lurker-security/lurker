@@ -43,7 +43,7 @@ Keep run output outside Git.
    and prerequisite installations. Verify fresh fixtures, original assertions,
    cleanup, raw log links and deterministic offline replay for each run.
 4. In the offline controls, reject a missing or mismatched manifest.
-   Verify retries, matching installations and clean installations.
+   Verify retries with the selected package already installed and with it absent.
    Check missing, damaged, ambiguous and wrong-target packages. Distinguish
    an unavailable prerequisite from a failed product installation. Continue
    independent hosts. During the native round, verify removal, reinstall and restoration where B06 can run. Apply the [in-place rules](REPORT.md#classify-each-planned-key) elsewhere.

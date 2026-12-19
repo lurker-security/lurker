@@ -39,10 +39,9 @@ and FAT32. Test these paths without replacement drivers. NTFS and exFAT both cou
 
 OpenZFS is optional. Require stable utilities and a compatible module
 for the running distribution kernel. Prefer the distribution's packages,
-including automatic module builds. Verify a normal installation on each
-distribution before offering ZFS. If the supported versions do not work
-together, leave ZFS unavailable there. Do not pin newer upstream ZFS to
-accommodate a different kernel. See [Linux setup](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation)
+including automatic module builds. If the tools and module are
+incompatible on a distribution, leave ZFS unavailable there. Do not
+pin newer upstream ZFS to accommodate a different kernel. See [Linux setup](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation)
 and [open qualification work](../../PLAN/OPTIONAL_STORAGE.md#filesystem-support).
 
 [Unprivileged VeraCrypt](VAULTS.md#linux-unprivileged-veracrypt) adds

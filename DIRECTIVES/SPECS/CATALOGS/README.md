@@ -136,9 +136,9 @@ leaves system libraries intact. [NTFS](FILESYSTEMS.md#netbsd) uses fixed
 ownership and modes and disallows named ACL changes. The optional HAMMER2
 package targets NetBSD 11.1 GENERIC amd64.
 
-[Clean-install qualification](../../TEST_SUITES/platforms/NETBSD.md) remains
-open for CryFS and for CGD with NTFS, exFAT and HAMMER2 on both file
-containers and GPT data partitions.
+[Remaining NetBSD checks](../../PLAN/NOTES.md#remaining-netbsd-qualification)
+cover CryFS and CGD with NTFS, exFAT and HAMMER2 on file containers and
+GPT data partitions.
 
 ### Experimental support
 

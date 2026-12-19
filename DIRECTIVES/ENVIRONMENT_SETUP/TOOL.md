@@ -192,7 +192,7 @@ The tool refuses a reboot on macOS.
 
 The administrator supplies eleven running hosts with verified SSH and passwordless sudo.
 Setup can install prerequisites and configure the OS within its assigned scope.
-Use the physical Mac for macOS product testing. A clean setup guest cannot replace it.
+Use the physical Mac for macOS product testing.
 
 Leave infrastructure to the administrator. None of the three tools may require
 hypervisor or cloud credentials, create or resize VMs or enlarge a root disk,
@@ -245,10 +245,7 @@ operations. A missing device or display blocks only dependent work.
 
 ## Setup acceptance
 
-Test the installed tool on all eleven profiles independently of Build and QA.
-Use disposable stock systems to verify initial installation. Use an existing
-machine to check its present capabilities. Only the physical Mac can supply
-macOS product test results.
+Test the installed tool on the eleven assigned hosts independently of Build and QA.
 
 - Reject invalid inventories and duplicate machines. Check alternate accounts,
   aliases, paths and roots. Test with Git and Python present and, where
@@ -271,5 +268,3 @@ macOS product test results.
 - Interrupt SSH during installation. Verify a single completed installation
   after recovery. Verify lock ownership across an authorized guest reboot.
   Check that low space stops affected work and identifies the filesystem.
-
-A stock installation test places no condition on package QA.

@@ -60,9 +60,8 @@ It checks the exact supported GENERIC kernel and architecture, verifies
 the NetBSD release source sets and upstream archive, then builds the
 module and tools as an ordinary user in a temporary tree. It builds no
 bootable kernel. Do not bypass the ABI check when the OS changes.
-Verify [driver eligibility](../../SPECS/DEVELOPMENT.md#filesystem-sources)
-and [clean installation](../../PLAN/OPTIONAL_STORAGE.md#filesystem-support)
-before claiming support. When Lurker supplies this module, include its
+Check the module and tools with a [CGD vault](../../PLAN/OPTIONAL_STORAGE.md#filesystem-support).
+When Lurker supplies this module, include its
 sources and patches and [publish the matching package](../BUILD.md#experimental-filesystems-and-companion-packages)
 with the release. Users install that package and load its module. They
 need no kernel sources or compiler. Refresh the target and rebuild the

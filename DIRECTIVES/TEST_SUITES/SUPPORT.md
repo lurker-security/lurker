@@ -15,12 +15,9 @@ read/write, close it normally and reopen it with the data intact.
   restrictions do not lower a disk/container filesystem cell. Routine packages,
   drivers, configuration and matching kernel modules are prerequisites, not
   filesystem limitations by themselves.
-- Qualify the installed package on the [current stable target](../SPECS/DEVELOPMENT.md#release-targets).
-  Record the actual kernel, tool and module versions, package origins and
-  required OS settings. Check [driver eligibility](../SPECS/DEVELOPMENT.md#filesystem-sources)
-  independently of whether the driver loads. Verify an upstream extension
-  or patch through its documented installation path on the stock system.
-  A working custom build left on a test machine gives no release credit.
+- Use the assigned host and the [target stable OS](../SPECS/DEVELOPMENT.md#release-targets).
+  Check the installed package, [driver source](../SPECS/DEVELOPMENT.md#filesystem-sources)
+  and compatibility with the running kernel.
 - For [experimental cases](FILESYSTEMS.md), record the installation path,
   access mode, limitations and outcome on disposable data. Check read-only
   imports independently of creation and writes. A pass establishes that

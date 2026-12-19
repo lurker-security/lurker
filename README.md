@@ -386,7 +386,7 @@ Check that any required helper or driver is available for your release before ch
 
 Linux login-user VeraCrypt supports regular files with Btrfs, ext4, XFS, NTFS, exFAT or FAT32. DragonFly BSD offers FAT32 for [VeraCrypt file exchange](docs/usage.md#dragonfly-bsd-veracrypt-file-containers). OpenBSD reads a [restricted ext4 profile](DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#openbsd).
 
-[Native qualification](DIRECTIVES/TEST_SUITES/SUPPORT.md) covers specific workflows and does not guarantee recovery after power loss. FreeBSD ordinary reboot tests require the opt-in shutdown service and a correctly sized watchdog. Keep NetBSD CGD recovery parameters with the vault. [Clean installation checks](DIRECTIVES/SPECS/CATALOGS/README.md#filesystems) remain open for some NetBSD combinations. macOS reboot and Linux/macOS interoperability remain unqualified.
+[Native qualification](DIRECTIVES/TEST_SUITES/SUPPORT.md) covers specific workflows and does not guarantee recovery after power loss. FreeBSD ordinary reboot tests require the opt-in shutdown service and a correctly sized watchdog. Keep NetBSD CGD recovery parameters with the vault. [NetBSD filesystem checks](DIRECTIVES/SPECS/CATALOGS/README.md#filesystems) remain open for some combinations. macOS reboot and Linux/macOS interoperability remain unqualified.
 
 ## Get started
 

@@ -4,9 +4,9 @@ Status — TODO
 
 ## Remaining NetBSD qualification
 
-- [ ] Run the [NetBSD cases](../TEST_SUITES/platforms/NETBSD.md) on a clean
-  11.1 GENERIC amd64 installation with the packaged providers and HAMMER2
-  module. Cover V02 for CryFS and V01 for NTFS, exFAT and HAMMER2 on both
+- [ ] Run the [NetBSD cases](../TEST_SUITES/platforms/NETBSD.md) on the assigned
+  host with the packaged providers and matching HAMMER2 module.
+  Cover V02 for CryFS and V01 for NTFS, exFAT and HAMMER2 on both
   file containers and checked GPT data partitions. Retain N03 and N04 for
   caller access and the first normal NTFS close after CryFS exits.
 

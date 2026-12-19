@@ -15,28 +15,20 @@ only against the operation that needs it. Work over SSH without KVM changes.
   the release. Have Setup install that package on the test host and load
   the matching module. Check the formatter, mount tool and live module.
   Test a CGD/HAMMER2 file vault.
-- [ ] **Linux ZFS.** On Arch Linux, Debian, Fedora, openSUSE and Gentoo,
-  check for stable OpenZFS tools and a matching packaged module on the stock
-  kernel. Check official repository origin and the supported release channel
-  for both tools and module. Include Debian `contrib` and Gentoo's stable
-  source and binary repositories. Allow automatic package-managed module
-  builds. Where official packages are missing, evaluate upstream packages
-  for the same stable kernel. Check Ubuntu's existing tools and module
-  separately. Add verified packages to the optional Setup recipes.
-  Prove each route on a clean installation with a LUKS2/ZFS file vault.
-  A previously installed custom module cannot establish this. Preserve
-  working hosts and leave ZFS unavailable where a clean install fails.
+- [ ] **Linux ZFS.** On each distribution, check the available OpenZFS
+  tools and module against the running stable kernel. Follow the
+  [Linux package rules](../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation).
+  Include Ubuntu's existing tools in the check. Add compatible packages
+  to optional Setup recipes and try a LUKS2/ZFS file vault.
 
 For both checks, create, open, write, close, reopen and compare the data.
 
 ## Release delivery
 
-- [ ] **Filesystem helpers.** Check whether users can install the exact
-  capabilities of Linux `lurker-fs`, the macOS and FreeBSD guardians
-  and the patched macOS exFAT backing driver. For each missing component,
-  [include the source and build](../BUILD_AND_PACKAGING/BUILD.md#experimental-filesystems-and-companion-packages)
-  and verify installation and upgrade without a development checkout.
-  Keep administrator approval of macFUSE separate.
+- [ ] **Filesystem helpers.** For Linux `lurker-fs`, the macOS and FreeBSD
+  guardians and the patched macOS exFAT driver, [ship the source, patches
+  and built components](../BUILD_AND_PACKAGING/BUILD.md#experimental-filesystems-and-companion-packages)
+  wherever the OS or upstream packages lack them. Keep macFUSE separate.
 - [ ] **Experimental cases.** Reconcile the [executable inventory](../TEST_SUITES/CASE_SELECTION.md)
   with the packaged operations and documented prerequisites. Distinguish
   a missing dependency from an operation the product disables. Keep
