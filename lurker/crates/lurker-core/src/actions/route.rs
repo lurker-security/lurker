@@ -95,7 +95,7 @@ fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Privilege
                 None | Some("ext4" | "btrfs" | "exfat" | "fat32" | "xfs" | "ntfs")
             );
             if use_user_vc(file, fs, effective_uid() == 0, || {
-                unprivileged_veracrypt_readiness().is_ok()
+                crate::userspace::veracrypt_readiness(req.action != Action::Open).is_ok()
             }) {
                 return Ok(PrivilegeMode::Unprivileged);
             }
