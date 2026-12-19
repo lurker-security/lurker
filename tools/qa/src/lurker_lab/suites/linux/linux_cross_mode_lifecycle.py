@@ -212,107 +212,19 @@ def login_workers(session, method, uid, gid, mount_id, raw_mount_id):
     return workers
 
 
-class LoginMounts:
-    """Keep FUSE mounts inside one owned login runtime on confined hosts."""
-
-    def __init__(self, parent, case):
-        from lurker_lab.common.build_temporary import prepare_temporary
-        self.parent = parent
-        self.original = self.inspect(parent)
-        self.claim = prepare_temporary(temp_root=parent)
-        self.base = Path(self.claim['path'])
-        case.add_evidence('login-mount-parent', self.claim)
-        self.tmp = self.base / 'tmp'
-        self.payload = self.base / 'payload'
-        self.target = self.payload / 'mount'
-        self.runtime = self.tmp / ('lurker-userspace-' + str(os.getuid()))
-
-    @staticmethod
-    def inspect(path):
-        fd = open_mount_directory(str(path))
-        try:
-            st = os.fstat(fd)
-            if st.st_uid != os.getuid() or st.st_mode != 0o40700:
-                raise ValueError('A private login mount directory is required')
-            return st.st_dev, st.st_ino
-        finally:
-            os.close(fd)
-
-    def check(self):
-        if (self.inspect(self.parent) != self.original or self.base.parent != self.parent
-                or self.inspect(self.base) != (self.claim['device'], self.claim['inode'])
-                or self.claim['device'] != self.original[0]):
-            raise ValueError('Login mount parent identity changed')
-
-    def initialize(self):
-        self.check()
-        self.directories = {}
-        for path in (self.tmp, self.payload, self.target):
-            path.mkdir(mode=0o700)
-            self.directories[path] = self.inspect(path)
-
-    def retire(self, operation_fd):
-        # Both the ordinary source and operation locks are held by the caller.
-        # The unrelated-user traversal check needs an otherwise empty parent.
-        self.check()
-        if (any(mount_at(p) is not None for p in (self.base, self.payload, self.target, self.tmp, self.runtime))
-                or len(self.directories) != 3
-                or any(self.inspect(path) != identity for path, identity in self.directories.items())
-                or not no_private_sessions(self.tmp)
-                or set(self.base.iterdir()) != {self.tmp, self.payload}
-                or list(self.payload.iterdir()) != [self.target] or list(self.target.iterdir())):
-            raise ValueError('Unreleased or changed login mount fixture')
-        lock = self.runtime / 'operation.lock'
-        if os.path.lexists(lock):
-            if operation_fd is None or not os.path.samestat(os.fstat(operation_fd), lock.lstat()):
-                raise ValueError('Changed login mount lock')
-            lock.unlink()
-        if os.path.lexists(self.runtime):
-            self.runtime.rmdir()
-        # No recursive deletion of user-runtime trees.
-        for path in (self.target, self.payload, self.tmp):
-            if self.inspect(path) != self.directories[path]:
-                raise ValueError('Changed login mount directory')
-            path.rmdir()
-        self.check()
-        self.base.rmdir()
-        if os.path.lexists(self.base):
-            raise ValueError('Unresolved login mount fixture')
-
-
 class Interchange(UserspaceFile):
     """One fixture per direction. Each command restarts the installed CLI."""
 
-    login_mounts = None
-
     def reserve_mounts(self):
-        # Use the same confined mount parent as the independent sector test.
-        # Leave credentials, ciphertext and all workload inputs in the case.
-        if self.identity.host_id != 'ubuntu' or USER not in self.modes:
-            return
-        parent = Path('/run/user') / str(self.identity.uid)
-        self.login_mounts = LoginMounts(parent, self.case)
-        self.login_mounts.initialize()
-        self.temporary = self.login_mounts.tmp
-        self.runtime = self.login_mounts.runtime
-        self.target = self.point = self.login_mounts.target
-        self.environment = self.environment | {'XDG_RUNTIME_DIR': str(self.temporary)}
-        self.fixture_dirs = (self.fixture_dirs[0], self.target.lstat())
-
-    def released(self, label, *, cleanup=False):
-        return (super().released(label, cleanup=cleanup)
-                and (self.login_mounts is None or no_private_sessions(self.case.work / 'tmp')))
+        if USER in self.modes:
+            super().reserve_mounts()
+            self.fixture_dirs = (self.fixture_dirs[0], self.target.lstat())
 
     def __init__(self, case, inputs, identity, state, owner):
         super().__init__(case, inputs, identity, state)
         self.state, self.owner = state, owner
         params = case.recipe['parameters']
         self.modes, self.method, self.cipher = params['modes'], params['backend'], params['cipher']
-        if identity.host_id == 'ubuntu' and USER in self.modes:
-            try:
-                LoginMounts.inspect(Path('/run/user') / str(identity.uid))
-            except (OSError, ValueError):
-                case.block('setup', {'capability': 'private-login-runtime'})
         self.key = case.work / 'home/credential.bin' if params['credential'] == 'keyfile' else None
         self.active = None
         self.filesystem_uuid = None
@@ -412,6 +324,7 @@ class Interchange(UserspaceFile):
     def released(self, label, *, cleanup=False):
         current = self.inventory(label, cleanup=cleanup)
         restored = (storage_restored(self.initial_inventory, current) and no_private_sessions(self.temporary)
+                    and (self.login_mounts is None or no_private_sessions(self.case.work / 'tmp'))
                     and not any(self.target.iterdir())
                     and (not os.path.lexists(self.source) if self.original is None else self.source_record() == self.original))
         if restored:

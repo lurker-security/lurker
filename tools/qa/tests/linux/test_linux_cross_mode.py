@@ -103,8 +103,28 @@ class CrossModeTests(unittest.TestCase):
                     if USER in row['modes']:
                         self.assertIn(row['backend'], ('veracrypt', *qualified))
 
+    def test_confined_mount_parent_never_moves_ciphertext_or_inherits_session_variables(self):
+        from lurker_lab.common.commands import BUILD_ENVIRONMENT
+        from lurker_lab.suites.linux.linux_userspace_veracrypt import UserspaceVeraCrypt
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            owner = SimpleNamespace(host_id='ubuntu', uid=os.getuid())
+            source = root / 'vault'
+            source.write_bytes(b'encrypted')
+            item = SimpleNamespace(identity=owner, case=Mock(), source=source, environment={'TMPDIR': str(root)})
+            with patch('lurker_lab.suites.linux.linux_userspace_veracrypt.Path', return_value=root):
+                parent = root / str(owner.uid)
+                parent.mkdir(mode=0o700)
+                UserspaceVeraCrypt.reserve_mounts(item)
+            self.assertTrue(item.target.is_relative_to(parent))
+            self.assertEqual(item.environment, {'TMPDIR': str(item.temporary)})
+            self.assertFalse(set(item.environment) - BUILD_ENVIRONMENT)
+            item.login_mounts.release(source)
+            self.assertFalse(list(parent.iterdir()))
+            self.assertEqual(source.read_bytes(), b'encrypted')
+
     def test_login_runtime_is_private_and_never_recursively_retired(self):
-        from lurker_lab.suites.linux.linux_cross_mode_lifecycle import LoginMounts
+        from lurker_lab.suites.linux.linux_login_mounts import LoginMounts
         with tempfile.TemporaryDirectory() as folder:
             parent = Path(folder).resolve()
             runtime = parent / 'runtime'
