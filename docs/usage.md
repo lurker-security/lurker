@@ -99,9 +99,9 @@ lurker unmount private
 Specify `--method veracrypt` if Lurker cannot identify the volume.
 Use a password or a single keyfile with the default PIM.
 
-Eligible regular files can open as the login user with FUSE and
-`lurker-fs`. The Linux package includes the VeraCrypt engine. Check
-your release for the [filesystem helper](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#linux).
+For [unprivileged file access](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#linux),
+use the VeraCrypt engine and `lurker-fs` helper from the same Lurker
+release. Enable FUSE for your login account.
 Device operations request authorization as needed. A wrong password
 never triggers an elevated retry.
 
@@ -153,8 +153,8 @@ filesystem supports native preallocation. On filesystems that decline
 preallocation, new images use sparse files.
 
 On FreeBSD, Btrfs and XFS need native formatters and the
-[guardian](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#freebsd).
-Check for the matching helper in your release. New GELI volumes use
+[guardian](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#freebsd) from the
+matching Lurker release. New GELI volumes use
 512-byte encrypted sectors for these filesystems and 4096 bytes otherwise.
 Existing volumes keep their geometry.
 
@@ -241,7 +241,9 @@ lurker mount ./vault.dmg "$HOME/vault-mount"
 lurker unmount "$HOME/vault-mount"
 ```
 
-For Apple disk images, select a new regular file of at least 32 MiB. The encryption profile is AES-256. Use an empty mountpoint. Passphrases are passed through stdin, never command arguments; spaces are preserved and embedded NUL/newline characters are rejected.
+For Apple disk images, use a new file of at least 32 MiB and an empty
+mountpoint. Enter the passphrase at the prompt. Spaces are preserved.
+NUL and newline characters are rejected.
 
 The Vault tab supports Apple images, APFS and VeraCrypt. The session list includes the current user's encrypted Apple disk images and VeraCrypt volumes, including containers mounted outside Lurker. Unmount accepts the container file, mountpoint, or its virtual device and detaches that one container. Tags remain Linux LUKS-only.
 
