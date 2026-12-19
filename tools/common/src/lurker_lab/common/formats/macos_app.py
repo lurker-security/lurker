@@ -1,5 +1,6 @@
 """Audit an inert app tree against independent pre-package file observations."""
 
+import gzip
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
@@ -7,7 +8,9 @@ import plistlib
 import re
 import stat
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.formats.mach_o import inspect_macho
+from lurker_lab.common.records import read_json
 from lurker_lab.common.validation import digest, evidence_path
 from lurker_lab.common.formats.unix_stage import HOST_FUSE, link_target
 
@@ -16,6 +19,61 @@ PRODUCTS = ("lurker", "lurker-helper", "lurker-desktop")
 GENERATED = {"Contents/Info.plist", "Contents/PkgInfo", "Contents/Resources/Lurker.icns", "Contents/_CodeSignature/CodeResources"}
 EXTERNAL = {"/usr/local/lib/libfuse.2.dylib", "/usr/local/lib/libfuse-t.dylib"}
 MACHO_MAGIC = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"}
+
+
+FILESYSTEM_HELPERS = {
+    "lklfuse-macfuse": "/usr/local/lib/libfuse3.4.dylib",
+    "fuse-exfat-macfuse": "/usr/local/lib/libfuse.2.dylib",
+    "mkfs.xfs": None,
+    "mkntfs": None,
+    "ntfs2btrfs": None,
+}
+FILESYSTEM_SOURCES = "Resources/backend-sources/filesystems/"
+FILESYSTEM_LICENSES = "Resources/backend-licenses/filesystems/"
+FILESYSTEM_MANIFEST = "Resources/filesystems-provenance.json"
+FILESYSTEM_NOTICES = (
+    "lkl/COPYING", "lkl/LICENSES/preferred/GPL-2.0", "exfat/COPYING",
+    "ntfs-3g/COPYING", "ntfs-3g/COPYING.LIB", "ntfs2btrfs/LICENCE",
+    "xfsprogs/xfsprogs-GPL-2.0", "xfsprogs/xfsprogs-LGPL-2.1",
+    "xfsprogs/inih-LICENSE.txt", "xfsprogs/userspace-rcu-LICENSE.md",
+)
+
+
+def verify_filesystem_stage(source, root, architecture):
+    """Check the private stage against this checkout before signing its helpers."""
+    inventory = tree_files(root)
+    release = inputs("macos-filesystems", source)
+    helpers = {"Helpers/" + name for name in FILESYSTEM_HELPERS}
+    if not helpers.issubset(inventory) or FILESYSTEM_MANIFEST not in inventory:
+        raise ValueError("macOS filesystem helper or provenance is missing")
+    for name, record in inventory.items():
+        if ("sha256" not in record or not record["bytes"]
+                or bool(record["mode"] & 0o111) != (name in helpers)
+                or (name not in helpers and name != FILESYSTEM_MANIFEST
+                    and not name.startswith((FILESYSTEM_SOURCES, FILESYSTEM_LICENSES)))):
+            raise ValueError(f"unexpected macOS filesystem stage entry: {name}")
+    manifest = read_json(root / FILESYSTEM_MANIFEST)
+    hashes = {name: info["sha256"] for name, info in inventory.items() if name != FILESYSTEM_MANIFEST}
+    if manifest != {"schema": 1, "architecture": architecture, "inputs": release, "artifacts": hashes}:
+        raise ValueError("macOS filesystem artifacts or source selection changed")
+    if any(FILESYSTEM_LICENSES + name not in hashes for name in FILESYSTEM_NOTICES):
+        raise ValueError("missing macOS filesystem notices")
+    sources = {name + ".tar.gz": release[name]["sha256"] for name in ("exfat", "ntfs-3g", "ntfs2btrfs")}
+    sources.update({name: record["sha256"] for name, record in release["xfsprogs"]["sources"].items()})
+    sources.update(release["patches"])
+    for name, expected in sources.items():
+        if hashes.get(FILESYSTEM_SOURCES + name) != expected:
+            raise ValueError(f"macOS filesystem source differs from its release input: {name}")
+    with gzip.open(root / FILESYSTEM_SOURCES / "lkl.tar.gz", "rb") as archive:
+        if hashlib.file_digest(archive, "sha256").hexdigest() != release["lkl"]["tar_sha256"]:
+            raise ValueError("unexpected Darwin LKL source archive")
+    for name, fuse in FILESYSTEM_HELPERS.items():
+        native = inspect_macho(root / "Helpers" / name, architecture)
+        external = {item["name"] for item in native["libraries"]
+                    if not item["name"].startswith(("/usr/lib/", "/System/Library/"))}
+        if native["filetype"] != 2 or native["rpaths"] or external != ({fuse} if fuse else set()):
+            raise ValueError(f"unexpected macOS filesystem linkage: {name}")
+    return inventory, manifest
 
 
 def tree_files(root, include_empty=False):
@@ -139,10 +197,14 @@ def linkage_targets(name, binary, native, inventory):
             if any(part in {"", ".", ".."} for part in value[1:].split("/")):
                 raise ValueError("app system dependency has an ambiguous path")
             target = value
-        elif value in EXTERNAL:
+        elif value in EXTERNAL or value == FILESYSTEM_HELPERS["lklfuse-macfuse"]:
             # Only native private backend consumers may use external FUSE.
             if name.startswith("Contents/MacOS/") or name.startswith(java):
                 raise ValueError("product or Java code links an external FUSE library")
+            helper = name.removeprefix("Contents/Helpers/")
+            if ((helper in FILESYSTEM_HELPERS and FILESYSTEM_HELPERS[helper] != value)
+                    or (helper not in FILESYSTEM_HELPERS and value not in EXTERNAL)):
+                raise ValueError("unexpected external FUSE consumer")
             target = value
         else:
             if value.startswith("@rpath/"):
