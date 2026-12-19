@@ -189,6 +189,8 @@ def prepare_packages(profile, sudo, journal, *, apply):
         selected.update({name: adapter.candidate(name) for name in missing})
     lock = {"schema": 1, "profile_sha256": profile["sha256"], "manager": adapter.manager,
             "packages": selected, "providers": providers, "observed_before": before, "repository": adapter.repository_state()}
+    if profile.get("optional_packages"):
+        lock["optional_packages"] = installed_versions(adapter, profile["optional_packages"])
     atomic_json(journal / "dependency-lock.json", lock)
     changes = []
     if missing and apply:

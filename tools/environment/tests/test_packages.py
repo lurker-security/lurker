@@ -41,7 +41,7 @@ class PackageTests(unittest.TestCase):
                     installed["two"] = "2.1"
                 return CompletedProcess(argv, 0, "", "")
 
-            with patch("lurker_lab.environment.packages.apt_installed", side_effect=lambda name: installed[name]), \
+            with patch("lurker_lab.environment.packages.apt_installed", side_effect=installed.get), \
                  patch("lurker_lab.environment.packages.apt_candidate", return_value="2.0"), \
                  patch("lurker_lab.environment.packages.apt_repository_state", return_value={"sources": {}}), \
                  patch("lurker_lab.environment.packages.command", side_effect=run):
@@ -89,7 +89,8 @@ class PackageTests(unittest.TestCase):
              patch("lurker_lab.environment.packages.apt_candidate", return_value="1.0"), \
              patch("lurker_lab.environment.packages.apt_repository_state", return_value={}), \
              patch("lurker_lab.environment.packages.command") as run:
-            _, changes, missing = prepare_packages(profile, "/usr/bin/sudo", directory, apply=False)
+            lock, changes, missing = prepare_packages(profile, "/usr/bin/sudo", directory, apply=False)
+            self.assertEqual(lock["optional_packages"], {"zfsutils-linux": None})
             self.assertEqual(changes, [])
             self.assertEqual(missing, ["one"])
             run.assert_not_called()

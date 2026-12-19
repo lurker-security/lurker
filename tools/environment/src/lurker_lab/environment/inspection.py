@@ -21,7 +21,7 @@ def inventory(profile, sudo):
         rows = arch_inventory()
     else:
         adapter = package_adapter(manager, sudo)
-        return installed_versions(adapter, profile["packages"]), None
+        return installed_versions(adapter, profile["packages"] + profile.get("optional_packages", [])), None
     return {name: rows.get(name) for name in profile["packages"]}, rows
 
 
@@ -37,6 +37,7 @@ def inspect_native(host, identity, profile, bootstrap, scratch):
     native = replace(host, tools=selected)
     os.environ["PATH"] = tool_environment(native, profile)["PATH"]
     installed, cohort = inventory(profile, identity.sudo)
+    optional = {name: installed.pop(name, None) for name in profile.get("optional_packages", [])}
     providers = alternatives(profile | {"probe_host": native}, installed) if bootstrap else {}
     proposals = []
     for name, version in installed.items():
@@ -57,6 +58,8 @@ def inspect_native(host, identity, profile, bootstrap, scratch):
     checks = []
     result = {"schema": 1, "installed": installed, "proposed": proposals, "providers": providers,
               "accepted_receipt": accepted, "scope": ["native-packages", "accepted-receipt"], "capabilities": checks}
+    if optional:
+        result["optional_packages"] = optional
     if not bootstrap:
         return result
     result["scope"].append("environment")
