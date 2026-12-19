@@ -2581,7 +2581,7 @@ fn create_zfs(
     initialized
 }
 
-fn descriptor_mount_id(file: &File) -> AppResult<u64> {
+pub(crate) fn descriptor_mount_id(file: &File) -> AppResult<u64> {
     let info = fs::read_to_string(format!("/proc/self/fdinfo/{}", file.as_raw_fd()))
         .map_err(|e| AppError::io("Inspect directory mount identity", e))?;
     info.lines()

@@ -1556,6 +1556,57 @@ fn assert_create_target(target: &Path, force: bool) -> AppResult<()> {
     }
 }
 
+/// Operate on the verified mount throughout initialization. Never chmod the
+/// surrounding staging directory or an unrelated overmount. The filesystem
+/// driver sets ownership before it exposes the fresh root.
+fn protect_new_root(path: &Path, mount_id: Option<u64>) -> AppResult<()> {
+    let root = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(path)
+        .map_err(|e| AppError::io("Open new filesystem root", e))?;
+    let owner = crate::new_filesystem::invoking_owner()?;
+    let inspect = || {
+        if Some(crate::workflow::descriptor_mount_id(&root)?) != mount_id
+            || mount_at(path)?.map(|mount| mount.mount_id) != mount_id
+        {
+            return Err(AppError::new("New filesystem mount changed before publication."));
+        }
+        let meta = root.metadata()
+            .map_err(|e| AppError::io("Inspect new filesystem root", e))?;
+        if meta.uid() != owner.uid || meta.gid() != owner.gid {
+            return Err(AppError::new("New filesystem root has unexpected ownership."));
+        }
+        Ok(meta.mode() & 0o7777)
+    };
+    if inspect()? != 0o700 {
+        root.set_permissions(fs::Permissions::from_mode(0o700))
+            .map_err(|e| AppError::io("Failed to protect new filesystem root", e))?;
+    }
+    root.sync_all()
+        .map_err(|e| AppError::io("Failed to sync new filesystem root", e))?;
+    if inspect()? != 0o700 {
+        return Err(AppError::new("New filesystem root is not private."));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn new_root_refuses_to_chmod_unmounted_or_substituted_directories() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("root");
+    let alias = dir.path().join("alias");
+    fs::create_dir(&root).unwrap();
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
+    std::os::unix::fs::symlink(&root, &alias).unwrap();
+    let id = crate::workflow::descriptor_mount_id(&File::open(&root).unwrap()).unwrap();
+    assert!(protect_new_root(&root, None).is_err());
+    assert!(protect_new_root(&root, Some(id)).is_err());
+    assert!(protect_new_root(&alias, Some(id)).is_err());
+    assert_eq!(fs::metadata(&root).unwrap().mode() & 0o7777, 0o755);
+}
+
 fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output) -> AppResult<()> {
     let secret = if c.keyfile.is_some() {
         Zeroizing::new(String::new())
@@ -1677,12 +1728,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             // Formatters commonly initialize the root as 0755. Protect only
             // this newly formatted root; reopening existing volumes preserves
             // their stored ownership and permissions.
-            fs::set_permissions(&init_mount, fs::Permissions::from_mode(0o700))
-                .map_err(|e| AppError::io("Failed to protect new filesystem root", e))?;
-            File::open(&init_mount)
-                .and_then(|root| root.sync_all())
-                .map_err(|e| AppError::io("Failed to sync new filesystem root", e))?;
-            Ok(())
+            protect_new_root(&init_mount, session.filesystem_mount_id)
         })();
         live_session = Some((dir.clone(), session.clone()));
         prepared?;
