@@ -66,7 +66,15 @@ class ProbeTests(unittest.TestCase):
                 probe_capabilities(self.host, SimpleNamespace(system="Darwin"), load_profile("macos"))
             self.assertNotIn("readelf", [call.args[0] for call in probe.call_args_list])
 
-    def test_stable_profiles_omit_experimental_filesystems(self):
+    def test_linux_profiles_leave_zfs_versions_to_the_distribution(self):
+        for host in ("archlinux", "debian", "fedora", "gentoo", "opensuse", "ubuntu"):
+            with self.subTest(host=host):
+                profile = load_profile(host)
+                pins = profile.get("package_pins", {})
+                self.assertFalse([name for name in pins if "zfs" in name])
+        self.assertIn("zfsutils-linux", load_profile("ubuntu")["packages"])
+
+    def test_default_profiles_omit_optional_filesystem_experiments(self):
         for host, excluded in {
             "freebsd": {"hammer2", "libfsapfs", "fusefs-ext2"},
             "openbsd": {"libfsapfs", "libfsxfs"},

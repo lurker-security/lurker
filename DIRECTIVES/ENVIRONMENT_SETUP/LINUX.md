@@ -40,10 +40,18 @@ requests `zfsutils-linux` through APT. The standard Linux module check
 does not require ZFS. For a ZFS case, verify the package origins,
 running kernel, matching module and compatible native tools together.
 Keep the [optional installation checks](../PLAN/OPTIONAL_STORAGE.md#filesystem-support)
-separate from general readiness. A leftover module or a successful
-build of the retained `build-linux-zfs.py` recipe cannot establish
-support. Leave that recipe and the `linux_drivers.py` installer inactive.
-Do not switch kernels or install a newer upstream pin to pass a case.
+separate from general readiness. A leftover module cannot establish
+support. Do not switch kernels or install a newer upstream pin to pass
+a case. If official packages are missing, evaluate a supported upstream
+package for the same stable kernel.
+
+Use native drivers for ordinary ext4, Btrfs, XFS, exFAT and NTFS cases.
+Keep the distribution's NTFS3 and UFS configuration. Do not rebuild
+them with extra write options. For a missing filesystem such as HAMMER2,
+use the [experimental delivery rules](../SPECS/DEVELOPMENT.md#experimental-filesystem-support).
+The [standalone builder](../../tools/environment/scripts/build-linux-hammer2.py)
+can stage a module and formatter. Setup does not install them. Require
+an installable package before counting a test as release evidence.
 
 Check FUSE device access as the login user. Install the
 [external userspace filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md)

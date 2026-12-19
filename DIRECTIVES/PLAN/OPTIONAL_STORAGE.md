@@ -18,8 +18,8 @@ only against the operation that needs it. Work over SSH without KVM changes.
   kernel. Check official repository origin and the supported release channel
   for both tools and module. Include Debian `contrib` and Gentoo's stable
   source and binary repositories. Allow automatic package-managed module
-  builds. Keep the standalone pinned ZFS builder inactive. Check Ubuntu's
-  existing tools and module separately. Add verified packages to the
+  builds. Where official packages are missing, evaluate upstream packages
+  for the same stable kernel. Check Ubuntu's existing tools and module separately. Add verified packages to the
   optional Setup recipes. Prove each route on a clean installation with
   a LUKS2/ZFS file vault. A previously installed custom module cannot
   establish this. Preserve working hosts and leave

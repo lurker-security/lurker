@@ -52,8 +52,9 @@ class DoctorTests(unittest.TestCase):
             for name in ("sdks.prepare", "tool_aliases.prepare", "report_runtime.prepare"):
                 self.assertIs(mocks[name].call_args.kwargs["apply"], False)
             modules = mocks["linux_kernel.probe"].call_args.kwargs["required"]
-            self.assertIn("kernel.module.dm_crypt", modules)
-            self.assertTrue(modules.isdisjoint({"kernel.module." + name for name in ("ufs", "apfs", "hammer2")}))
+            self.assertTrue({"kernel.module.dm_crypt", "kernel.module.ntfs3"} <= modules)
+            optional = {"kernel.module." + name for name in ("ufs", "apfs", "hammer2", "zfs")}
+            self.assertTrue(modules.isdisjoint(optional | {"kernel.matching-headers"}))
             for method in forbidden:
                 method.assert_not_called()
             self.assertEqual(list(root.iterdir()), [])
