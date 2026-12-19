@@ -78,8 +78,9 @@ class MacPipelineControls(unittest.TestCase):
 
     def test_full_build_command_plan_selects_native_backends_without_installation(self):
         commands = dict(build_commands(self.request, self.root / 'references'))
-        self.assertEqual(list(commands), ['veracrypt', 'folders', 'cryptomator', 'products', 'launcher', 'dmg'])
+        self.assertEqual(list(commands), ['veracrypt', 'folders', 'cryptomator', 'filesystems', 'products', 'launcher', 'dmg'])
         self.assertEqual(commands['veracrypt'][-2:], ['--fuse-runtime', 'macfuse'])
+        self.assertIn(str(Path(self.request['target']) / 'release/macos-filesystems'), commands['filesystems'])
         self.assertEqual(commands['products'][2:4], ["--manifest-path", "lurker/Cargo.toml"])
         self.assertIn('aarch64-apple-darwin', commands['products'])
         self.assertEqual(commands['dmg'][-6:-4], ['--prebuilt-dir', str(self.root / 'references')])

@@ -13,7 +13,8 @@ from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.build.prerequisites import runtime_inputs, inventory as runtime_inventory
 from lurker_lab.common.commands import BUILD_ENVIRONMENT, native_command
-from lurker_lab.common.recipes.macos_inputs import ASSETS, snapshot_inputs
+from lurker_lab.common.formats.macos_app import verify_filesystem_stage
+from lurker_lab.common.recipes.macos_inputs import ASSETS, input_record, snapshot_inputs
 from lurker_lab.common.validation import digest, fields, integer
 
 
@@ -68,6 +69,8 @@ def build_commands(request, references):
         ('veracrypt', script('packaging/build-macos-backends.py', ['--cache-dir', str(cache / 'veracrypt'), '--output-dir', str(target / 'release/macos-backends'), '--jobs', jobs, '--fuse-runtime', 'macfuse'])),
         ('folders', script('backends/build-folder-backends.py', ['gocryptfs', 'cryfs', '--cache', str(cache / 'folders'), '--output', str(target / 'release/backends'), '--jobs', jobs])),
         ('cryptomator', script('backends/build-cryptomator.py', ['--java-home', request['environment']['JAVA_HOME'], '--maven', tools['maven'], '--output', str(target / 'release/backends/cryptomator')])),
+        ('filesystems', script('backends/build-macos-filesystems.py',
+                               ['--output-dir', str(target / 'release/macos-filesystems'), '--jobs', jobs])),
         ('products', [tools['cargo'], 'build', '--manifest-path', 'lurker/Cargo.toml', '--release', '--locked', '--target', triple, '--jobs', jobs, '-p', 'lurker-desktop', '-p', 'lurker-helper', '-p', 'lurker-cli']),
         ('launcher', ['/usr/bin/xcrun', 'clang', '-arch', architecture, '-mmacosx-version-min=12.0', '-Os', '-Wall', '-Wextra', '-Werror', str(source / 'lurker/native/macos/cryptomator-launcher.c'), '-o', str(Path(references) / 'lurker-cryptomator')]),
         ('dmg', script('packaging/build-macos-dmg.py', ['--prebuilt-dir', str(references), '--folder-backends', 'gocryptfs', 'cryfs', 'cryptomator'])),
@@ -122,6 +125,15 @@ def build(request, journal):
     for name in ('lurker', 'lurker-helper', 'lurker-desktop'):
         copy_reference(target / triple / 'release' / name, references / name)
     observed = snapshot_inputs(source, target, references, request['architecture'], request['product']['commit'], request['assets'])
+    filesystem_root = target / 'release/macos-filesystems'
+    inventory, manifest = verify_filesystem_stage(source, filesystem_root, request['architecture'])
+    observed['provenance']['filesystems'] = manifest
+    for name, record in inventory.items():
+        destination = 'Contents/' + name
+        if destination in observed['files']:
+            raise ValueError('macOS filesystem and backend inputs collide')
+        observed['files'][destination] = input_record(
+            filesystem_root / name, record, request['architecture'], executable=name.startswith('Helpers/'))
     atomic_json(journal / 'inputs.json', observed)
     inputs_sha = sha256_file(journal / 'inputs.json')
     run(*commands[-1])
