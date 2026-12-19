@@ -1674,7 +1674,7 @@ fn block_device_tree_has_mounts(ctx: &mut AppContext, device_path: &Path) -> App
         .any(|line| !line.trim().is_empty()))
 }
 
-fn luks_format_arguments(
+pub(super) fn luks_format_arguments(
     profile: &CreateCipherProfile,
     luks1: bool,
     filesystem: Option<CreateFilesystem>,
