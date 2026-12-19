@@ -1,8 +1,10 @@
-# Inactive macOS ext4 backing experiment
+# Experimental macOS ext4 backing
 
-**Research only.** The [filesystem catalog](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
-excludes this writer from stable setup, packaging and tests. Do not run
-the retained procedure below.
+This maintainer recipe describes a candidate for a stable OS. Follow the
+[filesystem limits](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+For an experiment, use an installable driver or [supply the source, patch
+and build](../../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
+with the release. Use disposable data only.
 
 The FUSE-T FSKit transport lacks the hard links and exclusive rename
 used for CryFS block publication. The macFUSE variant explored a

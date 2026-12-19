@@ -1,10 +1,12 @@
 # Native macFUSE exFAT backing filesystem
 
 Apple's exFAT FSKit route does not provide the new-file exclusive publication
-primitive required by CryFS. A separately installed native macFUSE exFAT driver
-qualifies as an alternative backing filesystem for directory vaults. The
+primitive required by CryFS. The patched macFUSE exFAT driver provides an alternative for directory vaults. The
 container's selected filesystem and the directory vault's backing filesystem
-remain separate concepts. Lurker does not select or bundle this host driver.
+remain separate concepts. The current package omits this driver.
+If no upstream package supplies the needed behavior, [include the
+source, patch and built driver](../../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
+in the release. The following steps are for maintainers.
 
 Use the mature GPL-2.0-or-later Free exFAT implementation, v1.4.0, revision
 `0372fdeab2b878736fa20c9c510a0766a7996cdc`:

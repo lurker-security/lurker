@@ -1,9 +1,11 @@
-# Linux UFS2 userspace prerequisite correction
+# Experimental Linux UFS2 driver and formatter
 
-This patch applies to the external BSD-2-Clause fuse-ufs/rufs userspace driver.
-It changes no kernel, embedded kernel, ABI, filesystem format or encryption
-profile. This recipe installs the driver separately. `LICENSE.fuse-ufs` preserves the upstream BSD
-notice for the separately retained driver artifact.
+The current Setup worker does not install these components. This
+maintainer recipe records inputs for the userspace driver. Reassess the
+upstream code and patch provenance before packaging. Apply the
+[delivery rules](../../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
+to the driver and formatter. Preserve the BSD notice in `LICENSE.fuse-ufs`.
+Use disposable images and observe the [write limitations](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
 
 Upstream: https://github.com/realchonk/fuse-ufs
 
@@ -27,14 +29,15 @@ cargo test -p rufs --lib --locked --offline
 cargo build --release -p fuse-ufs --no-default-features -F Linux --locked --offline
 ```
 
-Install the verified driver as /usr/local/bin/fuse-ufs from administrator-owned staging. Record the original binary and digest, drain mounts before replacement, and validate the native driver on each distribution.
+For a packaged experiment, verify the installed program and digest in
+an administrator-controlled location. Drain mounts before replacement.
 
 ## Native UFS formatter
 
-`lurker-env` verifies that the protected `makefs-freebsd` can create both UFS1 and UFS2 images. The login user creates two temporary regular-file images and reads their superblock magic. The setup receipt records the formatter path, SHA-256 digest, and supported formats.
+Prefer a packaged `makefs-freebsd`. The [formatter recipe](../../../../tools/environment/src/lurker_lab/environment/linux_ufs_formatter.py)
+can build the upstream Linux port of FreeBSD makefs and check UFS1 and
+UFS2 superblock magic on temporary images. If Lurker supplies it, include
+the sources and license and deliver the verified executable with the release.
+A formatter alone cannot establish writable kernel support.
 
-If the system paths contain no formatter, `lurker-env apply` builds the Linux port of FreeBSD makefs. It uses upstream revision `607449619ef5f85b6a2b282e16182e342fdebeaa` and archive SHA-256 `4e043a71825599d678166412873e4f853d3ff5777b991a4a686db271dcb44cc1`. The build uses GNU make, a native C compiler, and OpenSSL development files. It sets `USE_HAMMER2=0 USE_EXFAT=0` and supplies the upstream copyright file with the executable. The setup tool verifies the build before it installs the executable at `/usr/local/bin/makefs-freebsd` through protected administrator staging.
-
-The administrator can supply a formatter in a protected system path. Setup verifies that copy and preserves it. An unavailable formatter blocks the UFS creation cases that need it.
-
-https://github.com/kusumi/makefs/tree/607449619ef5f85b6a2b282e16182e342fdebeaa
+https://github.com/kusumi/makefs

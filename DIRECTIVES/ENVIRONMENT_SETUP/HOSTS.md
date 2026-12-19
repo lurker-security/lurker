@@ -24,11 +24,16 @@ and [QA estimates](../TEST_SUITES/PACKAGE_INSTALLATION.md#test-stages-and-capaci
 
 ## Host customizations
 
+Use the [release delivery rules](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
+for nonstandard components below. Source builds describe how maintainers
+prepare them. End users install the resulting packages. Verify availability
+outside the development host before claiming a feature.
+
 Use the [six Linux distribution setup profiles](LINUX.md) for package names, kernel/module configuration and host driver installation.
 
 - **FreeBSD.** Install X11, sudo, FUSE, PEFS matching the running kernel and the [external guardian](native/freebsd/lkl/README.md) for XFS/Btrfs. Enable the user mount sysctl and device permissions. Install the `patch`, `yasm`, and `pcsc-lite` packages for source tests and native VeraCrypt builds. Supply SQLite for the selected Python. Setup checks the import and selects the matching binding, such as `py315-sqlite3` for Python 3.15. The native source tests use the guardian client source and generated headers from the setup cache. Configure the [optional shutdown service](native/freebsd/README.md) only for its assigned cohort.
   When the ports and kmods catalogs disagree, match the `FreeBSD_version` annotation of `pefs-kmod` to `sysctl -n kern.osreldate`. Keep exactly one matching version. The guardian builder can reuse the verified LKL distfile from the FreeBSD ports mirror.
-  Leave the experimental APFS reader inactive.
+  The optional APFS reader is experimental. Verify the package and read-only operation separately.
   Install `exfat-utils` to format the disposable exFAT backing for the CryFS case.
 - **NetBSD.** Install the X11 sets and pkgsrc tools. Check the [puffs, perfuse and ReFUSE capabilities](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Do not replace base libraries to qualify stable support. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. On the assigned N06 guest, install the [ZFS shutdown hook](native/netbsd/README.md#zfs-shutdown-hook-for-n06) to export the test pool before CGD teardown. Preserve existing shutdown hooks.
   On 11.1, Apply supplies missing X11 headers, Xvfb and fonts, prepares `/tmp/.X11-unix` and raises `kern.sbmax` to at least 4194304 for libperfuse. Run Apply after a reboot if the temporary X11 directory disappeared.
@@ -37,7 +42,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Install `pcsc-lite` for the VeraCrypt package build. The base system supplies FUSE and its pkg-config data.
   Install `gpatch`. Setup selects `/usr/local/bin/gpatch` as `patch` in the lab workspace for source tests.
   Install `gcc`, `binutils`, `gsed` and `coreutils` for the OpenBSD LKL tool check. It compiles one object with `egcc` and reads the object format with GNU `objdump`.
-  Use the native readers selected by the stable profile. Leave the experimental import tools inactive.
+  Select native readers by default. Evaluate packaged APFS and XFS readers separately for experimental read-only import.
   Setup installs `ntfs_3g` and `exfat-fuse` for writable NTFS and exFAT. These packages supply `mkntfs`, `ntfs-3g`, `mkexfatfs`, and `mount.exfat-fuse`.
   Check the build account's per-process data limit with `ulimit -Hd`. On OpenBSD 8.0 the default 1536 MiB limit can exhaust memory while compiling the desktop app. The stock `build` class provides 2560 MiB. For a dedicated build login using the default class, run `sudo /usr/sbin/usermod -L build "$(id -un)"` in that account. Reconnect over SSH and check `id -c` and `ulimit -Hd` (2621440 KiB) before Apply. Setup records both limits in bytes and leaves login classes under administrator control.
 - **DragonFly BSD.** Use the stable [reference system](../TEST_SUITES/SCOPE.md).
@@ -118,7 +123,10 @@ Install and approve native macFUSE for VeraCrypt and the local FUSE-T FSKit
 extension for directory engines. The administrator handles any required
 Reduced Security setting in macOS Recovery. Lurker does not install these
 runtimes. Enable File System Extensions in System
-Settings. FSKit needs macOS 26 or later. The gocryptfs helper requires FUSE-T 1.2.9.
+Settings. FSKit needs macOS 26 or later. The current gocryptfs build checks for the
+versioned FUSE-T 1.2.9 helper. On upgrade, refresh the helper path in
+Setup, the packager and native checks together. Verify the installed
+helper and local FSKit transport before changing the requirement.
 
 ### Python tools for DMG builds
 
@@ -146,9 +154,10 @@ for the build commands.
 - [exFAT macFUSE backing driver](native/macos/exfat-macfuse.md)
 - [Native guardian and XFS/Btrfs tools](native/macos/lkl-macfuse.md)
 
-The retained [ext4](native/macos/fuse-ext2-macfuse.md) and
-[UFS2](native/macos/fuse-ufs.md) writers are experimental. Leave them
-out of Setup, including for directory backings.
+The experimental [ext4](native/macos/fuse-ext2-macfuse.md) and
+[UFS2](native/macos/fuse-ufs.md) writers carry data-loss warnings.
+Keep them out of default Setup. Evaluate packaged versions on
+disposable fixtures only.
 
 For opt-in logout and shutdown integration see [managed close hooks](SHUTDOWN.md).
 

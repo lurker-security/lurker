@@ -3,7 +3,10 @@
 The current Linux build packages the private VeraCrypt engine and creator.
 This recipe installs `lurker-fs` separately. It runs filesystem code locally
 through LKL and host FUSE. The [packaging policy](../../../BUILD_AND_PACKAGING/packaging/unix-packaging.md#filesystem-components)
-also allows a private helper with the same protocol and permission checks.
+requires delivery of the helper with its sources and patches when no
+suitable package is available. These build steps are for maintainers.
+Verify a private or separately packaged helper with the same protocol
+and permission checks.
 There is no VM, network transport, loop device or device mapper in this route.
 
 Keep at least 2 GiB free throughout preparation and compilation; allow roughly

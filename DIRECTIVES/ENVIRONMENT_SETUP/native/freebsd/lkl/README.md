@@ -1,5 +1,10 @@
 # External FreeBSD LKL host driver
 
+This maintainer recipe produces a staging directory. For release use,
+[deliver the helper](../../../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
+with its sources and patches if a suitable package is unavailable.
+The upstream port alone does not supply the Lurker integration.
+
 This recipe builds a native FreeBSD filesystem tool, separately from Lurker's
 private encryption backends and packages. It embeds Linux Kernel Library
 filesystem code in a FreeBSD ELF process using native threads, disk I/O and

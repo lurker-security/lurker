@@ -7,6 +7,10 @@ for platform coverage.
 
 ## Directory create profiles
 
+Engine versions describe the selected builds. [Review them each release](../DEVELOPMENT.md#release-updates)
+and verify existing vaults still open. An engine update need not change
+the on-disk format or create profile.
+
 - gocryptfs 2.7: native AES-256-GCM contents, EME names and HKDF; explicit scrypt `N=2^16` for password wrapping.
 - CryFS stable 1.0.3: AES-256-GCM, 16384-byte blocks and the stable upstream scrypt configuration. CryFS 2.x alpha is excluded.
 - Cryptomator format 8: upstream `SIV_GCM` suite (AES-SIV names, AES-GCM contents), with upstream scrypt key wrapping.
@@ -83,14 +87,15 @@ The retained adapters have the following behavior.
   https://raw.githubusercontent.com/cryfs/cryfs/1.0.3/README.md
 - **macOS CryFS** cannot publish new blocks exclusively on Apple's exFAT
   driver. The [macFUSE exFAT adapter](../../ENVIRONMENT_SETUP/native/macos/exfat-macfuse.md)
-  provides the missing operation for folder backing. This restriction
-  does not affect exFAT inside a disk image.
+  provides the missing operation for folder backing. Verify that the
+  patched driver is available as an installable package before relying
+  on this route. This restriction does not affect exFAT inside a disk image.
 - **OpenBSD and NetBSD CryFS** exclude exFAT backing because the required
   hard links are unavailable.
 - **FreeBSD PEFS** excludes NTFS after nested access fails with `EBADF`
   and exFAT after symlink and lookup failures. With HAMMER2 ciphertext,
   exclude a ZFS plaintext mountpoint. Use a compatible mountpoint such
   as UFS2 for that combination.
-- Apply the [filesystem exclusions](FILESYSTEMS.md#experimental-paths)
+- Apply the [filesystem limits](FILESYSTEMS.md#experimental-paths)
   to the backing driver as well. An eligible encryption engine cannot
   make an unsafe writer eligible.

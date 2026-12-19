@@ -25,14 +25,17 @@ need a working combination on the same OS and source type.
 
 Apply the [filesystem source rules](../DEVELOPMENT.md#filesystem-sources)
 to each formatter, driver, extension and patch. A packaged formatter
-alone cannot supply missing kernel support. A private adapter cannot
-qualify an experimental driver.
+alone cannot supply missing kernel support. The [current create list](../../../lurker/crates/lurker-core/src/api.rs)
+limits the filesystems an installed driver can enable. Check both the
+application and driver. For separately built helpers, verify the
+[release package](../../BUILD_AND_PACKAGING/BUILD.md#experimental-filesystems-and-companion-packages)
+as well as the development recipe.
 
 ### Linux
 
 All six distributions use the same filesystem policy. Use the kernel or
 stable packaged drivers and formatters for ext4, Btrfs, XFS, NTFS, exFAT
-and FAT32. NTFS and exFAT both count as platform read/write support.
+and FAT32. Test these paths without replacement drivers. NTFS and exFAT both count as platform read/write support.
 
 OpenZFS is optional. Require stable utilities and a compatible module
 for the running distribution kernel. Prefer the distribution's packages,
@@ -107,28 +110,40 @@ experimental label alone neither authorizes writes nor rules out packaging.
 - **Linux APFS.** No creation or writes. The writer warns of corruption.
   Only a separately qualified read-only import could enter stable scope.
   https://raw.githubusercontent.com/linux-apfs/linux-apfs-rw/80f5db04ecd3b240fee4c67829a5b5465f11f63f/README.rst
-- **Linux HAMMER2.** The driver limits write testing to disposable images.
-  **FreeBSD HAMMER2** also labels writes experimental, even with a matching
-  package. Neither qualifies for stable creation or writes.
+- **Linux HAMMER2.** A reasonable extension where Linux lacks the
+  filesystem. The [builder](../../../tools/environment/scripts/build-linux-hammer2.py)
+  stages an upstream module and formatter. The current package omits
+  them and the application disables creation. Prefer a matching upstream package
+  or include the source, patches and built package in Lurker. Test writes
+  only on disposable images as upstream directs.
+  **FreeBSD HAMMER2** can use a matching platform package for experimental
+  evaluation. Its writes also remain experimental. The native DragonFly
+  implementation and the NetBSD port have separate support decisions.
   https://raw.githubusercontent.com/jdmanring/linux_hammer2/84b431b67b26e8f0f56f23455ac063be52e31757/README.md
   https://raw.githubusercontent.com/freebsd/freebsd-ports/main/filesystems/hammer2/Makefile
 - **Linux UFS1.** The kernel marks `CONFIG_UFS_FS_WRITE` dangerous.
-  Enabling it cannot qualify writes. The historical `makefs-freebsd` and
+  Use only capabilities already present on the target. Never rebuild the
+  system driver to enable writes. The historical `makefs-freebsd` and
   `44bsd` path uses 512-byte LUKS2 sectors for initial probing, even for
   Twofish. Preserve existing volume geometry on unlock.
   https://raw.githubusercontent.com/torvalds/linux/v7.3/fs/ufs/Kconfig
 - **Linux and macOS UFS2.** The upstream `fuse-ufs` writer is experimental.
   The [macOS fixes](../../ENVIRONMENT_SETUP/native/macos/fuse-ufs.md)
   address allocation and short writes and refuse directory moves between
-  parents. Linux lacks equivalent safeguards. Neither writer qualifies.
+  parents. The [Linux recipe](../../ENVIRONMENT_SETUP/native/linux-ufs2/README.md)
+  has different safeguards. Neither writer is a standard create option.
+  Any experimental package must carry its fixes and respect upstream
+  data-loss warnings.
   Native BSD UFS/FFS drivers are independent.
   https://github.com/realchonk/fuse-ufs
 - **macOS and NetBSD ext4.** The `fuse-ext2` writer carries a data-loss
-  warning. Keep writes disabled, including use as folder backing.
+  warning. Limit experiments to disposable data. Keep ordinary writes
+  disabled, including use as folder backing.
   https://github.com/alperakcan/fuse-ext2
 - **FreeBSD and OpenBSD APFS, OpenBSD XFS.** The existing VeraCrypt
   import cases are read-only. Both reader projects classify their
-  implementations as experimental.
+  implementations as experimental. Where installable, test read-only
+  enforcement and unchanged media before offering either reader.
   https://raw.githubusercontent.com/libyal/libfsapfs/main/README
   https://raw.githubusercontent.com/libyal/libfsxfs/main/README
 - **DragonFly BSD ext4, NTFS and exFAT.** The retained writers require

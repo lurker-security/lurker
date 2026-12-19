@@ -1,8 +1,10 @@
-# Inactive macOS UFS2 experiment
+# Experimental macOS UFS2 writer
 
-**Research only.** The [filesystem catalog](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
-excludes this writer from stable setup, packaging and tests. Do not
-apply the patches or run the retained procedure below.
+This maintainer recipe targets the stable OS. The current package omits
+the writer. Apply the [filesystem limits](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+and [delivery rules](../../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions).
+Review the patch set and supply a packaged build for any user-facing
+experiment. Restrict testing to disposable images.
 
 This development adapter combines a free formatter and a free writable driver.
 UFS2Tool creates the filesystem; fuse-ufs mounts it. Both are BSD-2-Clause.

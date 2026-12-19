@@ -1,4 +1,9 @@
 # macOS guardian and native filesystem tools
+
+This is a maintainer recipe. [Deliver the guardian and tools](../../../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
+with their sources and patches wherever ordinary packages lack these
+components. The administrator approves macFUSE separately.
+
 Build the external arm64 macFUSE driver with `tools/environment/scripts/build-macos-lkl-filesystem-driver.py`. Supply the pinned LKL source, matching archive, verified SHA-256 and matching include directory. Use `tools/environment/scripts/build-macos-ntfs2btrfs.py` and `tools/environment/scripts/build-macos-xfsprogs.py` for native formatter dependencies. Use the builder's pinned inputs, host FLUSH and symbol checks. Install the reviewed binaries in administrator-controlled locations and configure the native guardian. The supported Btrfs and XFS routes use regular VeraCrypt files.
 
 
