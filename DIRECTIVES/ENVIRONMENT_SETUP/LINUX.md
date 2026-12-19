@@ -45,6 +45,14 @@ support. Do not switch kernels or install a newer upstream pin to pass
 a case. If official packages are missing, evaluate a supported upstream
 package for the same stable kernel.
 
+The [standalone ZFS builder](../../tools/environment/scripts/build-linux-zfs.py)
+pins upstream source and builds modules against the running kernel.
+The [filesystem module builder](../../tools/environment/scripts/build-linux-fs-module.py)
+can rebuild NTFS3 or UFS with different options. The [legacy installer](../../tools/environment/src/lurker_lab/environment/linux_drivers.py)
+can put these builds on a host. The standard Setup and Build workflows
+do not invoke these recipes. Keep them out of release preparation.
+Their pins do not select the next release's kernel or filesystem versions.
+
 Use native drivers for ordinary ext4, Btrfs, XFS, exFAT and NTFS cases.
 Keep the distribution's NTFS3 and UFS configuration. Do not rebuild
 them with extra write options. For a missing filesystem such as HAMMER2,
