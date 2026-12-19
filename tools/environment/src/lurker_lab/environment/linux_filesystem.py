@@ -36,7 +36,7 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
             observed_marker = marker(installed["path"], environment)
             accepted = observed_marker == {"exit": 0, "marker": "lurker-userspace-5"}
     changes = []
-    new_sources = None
+    scratch = None
     record = {"schema": 1, "role": ROLE, "fingerprint": key, "inputs": inputs, "installed": installed}
     if accepted:
         record.update(fingerprint=saved["fingerprint"], inputs=saved["inputs"], requested_fingerprint=key,
@@ -53,14 +53,19 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         python = host.tools["python"]
         proof = {"fingerprint": key, "inputs": inputs, "source": source_record, "operation": lock["operation"]}
         state = directory / "build.json"
-        if state.exists() and read_json(state)["fingerprint"] != key:
-            raise ValueError("host filesystem build cache input identity mismatch")
-        if not state.exists():
-            atomic_json(state, proof | {"status": "started"})
+        sources = directory / "sources"
+        if state.exists():
+            prior = read_json(state)
+            if prior["fingerprint"] != key:
+                raise ValueError("host filesystem build cache input identity mismatch")
+            owned = prior.get("owns_sources", False)
+        else:
+            owned = not sources.exists()
+            atomic_json(state, proof | {"status": "started", "owns_sources": owned})
         if not output.exists():
-            if not (directory / "sources").exists():
-                new_sources = directory / "sources"
-            cache = private_directory(directory / "sources")
+            cache = private_directory(sources)
+            if owned:
+                scratch = cache
             share_lkl_archives(source, cache, Path(roots["cache_root"]) / "downloads")
             step = command("build-linux-filesystem", [python, str(builder), "--offline", "--source-dir", str(cache),
                            "--output-dir", str(output), "--jobs", str(host.build_jobs)], environment, journal, source=proof)
@@ -87,8 +92,8 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
     if installed and accepted:
         observed.update(marker(installed["path"], environment))
         accepted = observed["exit"] == 0 and observed["marker"] == "lurker-userspace-5"
-    if accepted and new_sources:
+    if accepted and scratch:
         # Keep the verified downloads and output. Failed builds retain their checkpoint.
-        shutil.rmtree(new_sources)
+        shutil.rmtree(scratch)
     return changes, capability("host.linux-filesystem", {"protocol": 5, "fingerprint": record["fingerprint"]}, observed, accepted,
                                "Apply setup to build and install the verified external Linux filesystem helper."), record

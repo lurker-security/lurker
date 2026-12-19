@@ -54,14 +54,16 @@ class LinuxFilesystemTests(unittest.TestCase):
         self.assertIn("lurker/native/linux/userspace/patches/lkl.patch", inputs["files"])
 
     def test_success_releases_only_the_new_source_and_object_tree(self):
-        for preexisting in (False, True):
-            with self.subTest(preexisting=preexisting), tempfile.TemporaryDirectory() as temporary:
+        for preexisting, retry in ((False, False), (True, False), (False, True)):
+            with self.subTest(preexisting=preexisting, retry=retry), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 key = "b" * 64
                 work = root / "prerequisites/linux-filesystem" / key
                 sources = work / "sources"
-                if preexisting:
+                if preexisting or retry:
                     private_directory(sources)
+                if retry:
+                    (work / "build.json").write_text(json.dumps({"status": "started", "fingerprint": key, "owns_sources": True}))
 
                 def command(step, argv, *args, **kwargs):
                     if step == "build-linux-filesystem":
