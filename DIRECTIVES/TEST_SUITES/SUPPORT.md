@@ -6,9 +6,7 @@ bytes after normal close and reopen.
 
 ## Scope and prerequisites
 
-- Check the installed package, driver and module on the assigned stable
-  OS. Check Linux distributions separately. Repeat affected cases when
-  an update changes a required capability or kernel interface.
+- Exercise the installed product on each target, including each Linux distribution.
 - Keep inner filesystems and [directory backings](../SPECS/CATALOGS/FOLDERS.md#backing-filesystem-limits)
   separate. A missing dependency blocks only the cases that use it.
 - Use disposable data for [experiments](FILESYSTEMS.md). Record the

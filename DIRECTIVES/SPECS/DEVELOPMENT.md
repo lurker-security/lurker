@@ -10,23 +10,17 @@ on the target by default. Commit coherent changes and identify the revision test
 
 ## Release targets
 
-For each of the [eleven targets](CATALOGS/README.md#platforms), build and
-test the binary package users install. Use the latest stable OS with updates
-or current stable packages on rolling systems. Record the OS release or
-rolling snapshot and architecture.
+Build and test the native package for each of the [eleven targets](CATALOGS/README.md#platforms)
+on the latest stable OS with updates, or current stable packages on rolling systems.
 
 ## Release updates
 
-Review OS packages and upstream releases on the regular release schedule.
-Pins reproduce a given build. Refresh sources, hashes, patches and affected
-ABI checks together when upgrading. Keep any necessary compatibility pin
-specific to the affected component and revisit it next release.
+Pins reproduce a build. Refresh bundled sources, hashes and patches as
+new stable versions become available.
 
-New creation defaults apply only to new data. When changing how Lurker
-opens existing data, try a sample from the previous release with its
-original credentials and metadata. Reopen the vault or decrypt the file
-and compare the plaintext with the original. If access fails, fix the
-adapter or defer the incompatible change. Never reinitialize the user's data.
+When changing how Lurker reads existing data, reopen a vault or decrypt a
+file from the previous release with the original credentials and metadata.
+Compare the recovered bytes with the original.
 
 ## Encryption sources
 
@@ -73,12 +67,10 @@ readers available when writes are unsafe.
 
 ## Kernel integration boundary
 
-Use the supported stable kernel for builds, tests and users. Matching
-modules, package-managed module builds, `mkinitcpio` hooks and macOS
-Reduced Security for separately installed macFUSE are valid.
-The OS manages its modules. Lurker targets the supported kernel when
-building modules it ships.
+Use the target OS's stable kernel. Users can enable modules, configure
+`mkinitcpio` hooks or enable Reduced Security for macFUSE on macOS.
+The OS manages its own drivers. When updating an experimental driver
+that Lurker supplies, verify it on the target kernel.
 
-Never require a testing kernel, a custom kernel patch or a manual driver
-build. Lurker integrates existing kernels and drivers without writing its own.
-Embedded LKL runs in userspace and leaves the host kernel intact.
+Use existing kernels and drivers. Never require a testing kernel, custom
+kernel patch or manual driver build. Embedded LKL runs in userspace.

@@ -38,16 +38,6 @@ absolute path.
 Keep the four remote roots separate. Keep credentials and device assignments
 outside Git. Never assign a shared system disk as scratch storage.
 
-### Stable host prerequisites
-
-Check the [stable OS and package sources](../SPECS/DEVELOPMENT.md)
-before dispatch. Setup checks installed capabilities but does not audit
-every package origin. On Linux use the [running distribution kernel](LINUX.md#kernel-and-filesystem-preparation).
-
-When changing targets, update the [profile](../../tools/environment/src/lurker_lab/environment/profiles/)
-release patterns used by [guest reboot](#start-an-assigned-guest-on-its-installed-kernel).
-The NetBSD FUSE recipe also checks for NetBSD 11.
-
 ## Run setup
 
 ```sh
@@ -90,9 +80,8 @@ gocryptfs needs Go 1.26 or later. Cryptomator needs a JDK 25 or later with
 `javac` and `jlink`. NetBSD builds need Bash 5 or later.
 
 Apply requests missing packages and packages below a specified minimum.
-The administrator handles system updates. After an upgrade, refresh any
-affected recipes and run Apply for changed prerequisites. The dependency
-lock describes one operation. Do not downgrade the host to match an old receipt.
+The administrator handles system updates. A previous Setup receipt
+does not pin the host's packages.
 
 The native manager can resolve dependencies. On Arch, setup uses the current
 catalog and stops if the plan would change installed packages. Update the
@@ -243,10 +232,6 @@ Test the installed tool on the eleven assigned hosts independently of Build and 
 - Run Doctor before Apply. Check that the host has no new checkout or setup
   state. Compare missing and incompatible packages with the native transaction.
   Check an alternate tool provider and a newer compatible package version.
-- Check a missing optional filesystem module and a package incompatible
-  with the installed kernel. Keep the host kernel, repository channels
-  and unrelated prerequisites intact. A matching module name alone gives
-  no evidence of package origin or usable write support.
 - With all vault prerequisites present, check that missing GnuPG
   post-quantum support or CMS ML-KEM leaves vault setup ready. Require
   the affected recipient checks to report the missing capability.
