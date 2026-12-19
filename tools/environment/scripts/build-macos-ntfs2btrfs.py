@@ -17,9 +17,12 @@ import time
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
-from lurker_lab.common.dependencies import inputs
+try:
+    from lurker_lab.common.dependencies import inputs
+finally:
+    sys.path.pop(0)
 
-RELEASE = inputs("macos-filesystems")
+RELEASE = inputs("macos-filesystems", ROOT)
 CONVERTER = RELEASE["ntfs2btrfs"]
 COMMIT = CONVERTER["commit"]
 ARCHIVE_SHA256 = CONVERTER["sha256"]

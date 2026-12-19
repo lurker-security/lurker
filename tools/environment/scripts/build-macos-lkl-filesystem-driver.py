@@ -16,9 +16,12 @@ import time
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
-from lurker_lab.common.dependencies import inputs
+try:
+    from lurker_lab.common.dependencies import inputs
+finally:
+    sys.path.pop(0)
 
-RELEASE = inputs("macos-filesystems")
+RELEASE = inputs("macos-filesystems", ROOT)
 LKL = RELEASE["lkl"]
 LKL_COMMIT = LKL["commit"]
 LKL_TREE = LKL["tree"]

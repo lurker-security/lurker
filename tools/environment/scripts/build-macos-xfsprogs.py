@@ -20,9 +20,12 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
-from lurker_lab.common.dependencies import inputs
+try:
+    from lurker_lab.common.dependencies import inputs
+finally:
+    sys.path.pop(0)
 
-RELEASE = inputs("macos-filesystems")
+RELEASE = inputs("macos-filesystems", ROOT)
 XFS = RELEASE["xfsprogs"]
 SOURCE_COMMIT = XFS["commit"]
 SOURCE_MANIFEST_SHA256 = XFS["manifest_sha256"]
