@@ -9,8 +9,9 @@
   "tools": {"make": "/usr/local/bin/gmake", "patch": "/usr/local/bin/gpatch"},
   "bootstrap": ["git", "python312", "ca_root_nss", "curl"],
   "tool_search": ["/usr/local/go127/bin", "/usr/local/go126/bin"],
+  "package_minimums": {"expat": "2.7.2"},
   "packages": [
-    "bash",
+    "bash", "expat",
     "git", "python312", "py312-sqlite3", "rust", "gmake", "pkgconf", "cmake-core", "ninja", "binutils", "patch",
     "libuuid", "go126",
     "libxkbcommon", "fontconfig", "libX11",
