@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import struct
 import subprocess
 import tempfile
@@ -15,7 +16,6 @@ SOURCE = "assets/branding/lurker.svg"
 GENERATED = "assets/branding/generated"
 MANIFEST = GENERATED + "/manifest.json"
 SIZES = (16, 22, 24, 32, 48, 64, 96, 128, 256, 512, 1024)
-RENDERER = "rsvg-convert version 2.63.5"
 
 
 def png(size):
@@ -29,14 +29,16 @@ def read_file(name):
     return path.read_bytes()
 
 
-def metadata(source, icons):
+def metadata(source, icons, renderer):
+    if not isinstance(renderer, str) or not re.fullmatch(r"rsvg-convert version [0-9]+(?:\.[0-9]+)+", renderer):
+        raise ValueError("invalid icon renderer identity")
     for size in SIZES:
         header = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + struct.pack(">IIBB", size, size, 8, 6)
         if not icons[size].startswith(header):
             raise ValueError(f"expected a {size}px RGBA PNG: {png(size)}")
     return {
         "schema": 1,
-        "renderer": RENDERER,
+        "renderer": renderer,
         "source": SOURCE,
         "source_sha256": hashlib.sha256(source).hexdigest(),
         "icons": {png(size): hashlib.sha256(icons[size]).hexdigest() for size in SIZES},
@@ -47,7 +49,8 @@ def verified_icons(read=read_file):
     """Use the same checks for a checkout, a pinned Git tree or a source archive."""
     source = read(SOURCE)
     icons = {n: read(png(n)) for n in SIZES}
-    if json.loads(read(MANIFEST)) != metadata(source, icons):
+    record = json.loads(read(MANIFEST))
+    if not isinstance(record, dict) or record != metadata(source, icons, record.get("renderer")):
         raise ValueError("stale application icons, run tools/build/packaging/desktop_icons.py --generate")
     return {SOURCE: source, **{png(n): data for n, data in icons.items()}}
 
@@ -102,8 +105,6 @@ def build_icns(work, destination, run):
 
 def render(check):
     version = subprocess.check_output(["rsvg-convert", "--version"], text=True).splitlines()[0]
-    if version != RENDERER:
-        raise ValueError(f"icon regeneration requires {RENDERER}, found {version}")
     source = read_file(SOURCE)
     with tempfile.TemporaryDirectory(prefix="lurker-icons-") as tmp:
         icons = {}
@@ -113,7 +114,8 @@ def render(check):
                            input=source, check=True)
             icons[size] = output.read_bytes()
     outputs = {png(n): data for n, data in icons.items()}
-    outputs[MANIFEST] = (json.dumps(metadata(source, icons), indent=2) + "\n").encode()
+    if not check:
+        outputs[MANIFEST] = (json.dumps(metadata(source, icons, version), indent=2) + "\n").encode()
     folder = ROOT / GENERATED
     if folder.is_symlink():
         raise ValueError("generated icon directory is a symlink")
