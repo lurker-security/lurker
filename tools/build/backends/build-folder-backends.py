@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build pinned private directory backends without installing them on the host.
+"""Build private directory backends from the release manifest without installing them on the host.
 
 Build tools are prerequisites; no package-manager or privilege changes are made.
 Verbose logs remain under target/folder-build. Runtime FUSE stays external.
@@ -22,35 +22,11 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[3] / "lurker"
-PINS = {
-    "gocryptfs": ("https://github.com/rfjakob/gocryptfs.git", "756cd453d7afe69fd2a00a7592fd2d9869a6f756", "v2.7.0"),
-    "cryfs": ("https://github.com/cryfs/cryfs.git", "5d0cc36785d93e12250696a3ffc928042f2e8d61", "1.0.3"),
-}
-# FreeBSD CryFS uses the verified upstream tree without source patches.
-# Keep other platforms' existing inputs explicit; their native ports have
-# separate qualification and must not inherit FreeBSD's source policy.
-PATCHES = {"cryfs": []}
-PLATFORM_PATCHES = {
-    "Linux": {"cryfs": ["native/folder/cryfs/fsyncdir.patch",
-                        "native/folder/cryfs/linux-localstate.patch",
-                        "native/folder/cryfs/linux-exclusive-publication.patch"]},
-    "Darwin": {"cryfs": ["native/folder/cryfs/fsyncdir.patch",
-                         "native/macos/cryfs-fuse-t.patch",
-                         "native/folder/cryfs/macos-exclusive-publication.patch"]},
-    "FreeBSD": {"gocryptfs": ["native/folder/gocryptfs/freebsd-futimes.patch"]},
-    "DragonFly": {"gocryptfs": ["native/folder/gocryptfs/dragonfly/gocryptfs.patch"],
-                  "cryfs": ["native/folder/cryfs/fsyncdir.patch",
-                             "native/folder/cryfs/dragonfly-platform.patch",
-                             "native/folder/cryfs/dragonfly-exclusive-create.patch"]},
-    "NetBSD": {"cryfs": ["native/folder/cryfs/fsyncdir.patch",
-                         "native/folder/cryfs/netbsd-platform.patch"]},
-    "OpenBSD": {"cryfs": ["native/folder/cryfs/fsyncdir.patch",
-                          "native/folder/cryfs/openbsd-platform.patch"]},
-}
-DARWIN_GO_FUSE = ("https://github.com/hanwen/go-fuse.git", "2d50fff207d78c197869fa492eff3a79bc1d8408")
-DARWIN_GO_FUSE_PATCH = "native/macos/gocryptfs-fuse-t.patch"
-DRAGONFLY_GO_FUSE_VERSION = "v2.12.1-0.20261018182834-2d50fff207d7"
-DRAGONFLY_GO_FUSE_PATCH = "native/folder/gocryptfs/dragonfly/go-fuse.patch"
+INPUTS = json.loads((ROOT.parent / "tools/common/src/lurker_lab/common/dependencies/folders.json").read_bytes())
+GO_FUSE = INPUTS["go_fuse"]
+DARWIN_GO_FUSE_PATCH = GO_FUSE["patches"]["Darwin"]
+DRAGONFLY_GO_FUSE_VERSION = GO_FUSE["version"]
+DRAGONFLY_GO_FUSE_PATCH = GO_FUSE["patches"]["DragonFly"]
 FREEBSD_LICENSE_ROOT = Path("/usr/local/share/licenses")
 NETBSD_NOTICE_INPUTS = {
     "boost-license": ("https://raw.githubusercontent.com/NetBSD/pkgsrc/trunk/licenses/boost-license",
@@ -71,7 +47,14 @@ OPENBSD_NOTICE_INPUTS = {
 
 
 def selected_patches(name: str, system: str | None = None) -> list[str]:
-    return PATCHES.get(name, []) + PLATFORM_PATCHES.get(system or platform.system(), {}).get(name, [])
+    return INPUTS[name]["patches"].get(system or platform.system(), [])
+
+
+def patch_bytes(relative: str) -> bytes:
+    data = (ROOT / relative).read_bytes()
+    if hashlib.sha256(data).hexdigest() != INPUTS["patch_sha256"][relative]:
+        raise RuntimeError("Folder patch checksum mismatch: " + relative)
+    return data
 
 
 def sha256(path: Path) -> str:
@@ -204,27 +187,31 @@ def source_notices(src: Path, destination: Path) -> None:
             copy_notice(src / relative, target)
 
 
-def source(name: str, cache: Path, log) -> Path:
-    url, revision, version = PINS[name]
-    path = cache / f"{name}-{revision}"
-    if not path.exists():
-        path.mkdir()
-        run(["git", "init", "-q"], path, log)
-        run(["git", "remote", "add", "origin", url], path, log)
-        run(["git", "fetch", "--depth=1", "origin", revision], path, log)
-        run(["git", "checkout", "--detach", "FETCH_HEAD"], path, log)
-        run(["git", "submodule", "update", "--init", "--recursive"], path, log)
-    # CryFS embeds a tag-derived version and refuses malformed untagged builds.
-    run(["git", "fetch", "--depth=1", "origin", "tag", version], path, log)
-    if capture(["git", "rev-parse", f"{version}^{{commit}}"], path) != revision:
-        raise RuntimeError(f"{name} release tag does not match its pinned revision")
-    if capture(["git", "rev-parse", "HEAD"], path) != revision:
-        raise RuntimeError(f"Unexpected {name} source revision: {path}")
+def verify_source(name: str, path: Path) -> None:
+    spec = INPUTS[name]
+    if capture(["git", "rev-parse", "HEAD", "HEAD^{tree}"], path).splitlines() != [spec["revision"], spec["tree"]]:
+        raise RuntimeError(f"Unexpected {name} source revision or tree: {path}")
     if capture(["git", "status", "--porcelain", "--untracked-files=all"], path):
         raise RuntimeError(f"Modified {name} source cache: {path}")
     status = capture(["git", "submodule", "status", "--recursive"], path)
     if any(line.startswith(("+", "-", "U")) for line in status.splitlines()):
         raise RuntimeError(f"Unverified {name} submodule state")
+
+
+def source(name: str, cache: Path, log) -> Path:
+    spec = INPUTS[name]
+    revision, version = spec["revision"], spec["version"]
+    path = cache / f"{name}-{revision}"
+    if not path.exists():
+        path.mkdir()
+        run(["git", "init", "-q"], path, log)
+        # CryFS derives its version from the release tag.
+        run(["git", "fetch", "--depth=1", spec["url"], "tag", version], path, log)
+        run(["git", "checkout", "--detach", revision], path, log)
+        run(["git", "submodule", "update", "--init", "--recursive"], path, log)
+    if capture(["git", "rev-parse", f"refs/tags/{version}^{{commit}}"], path) != revision:
+        raise RuntimeError(f"{name} release tag does not match the selected revision")
+    verify_source(name, path)
     return path
 
 
@@ -241,13 +228,14 @@ def patched_source(name: str, pristine: Path, cache: Path, log, *, system: str |
         inputs = Path(temporary)
         snapshots, identities = [], {}
         for number, relative in enumerate(paths):
-            content = (ROOT / relative).read_bytes()
-            identities[relative] = hashlib.sha256(content).hexdigest()
+            content = patch_bytes(relative)
+            identities[relative] = INPUTS["patch_sha256"][relative]
             path = inputs / f"{number}.patch"
             path.write_bytes(content)
             snapshots.append(str(path))
-        key = hashlib.sha256(json.dumps(identities, sort_keys=True).encode()).hexdigest()
-        worktree = cache / f"{name}-{PINS[name][1]}-patched-{key[:20]}"
+        key = hashlib.sha256(json.dumps(identities).encode()).hexdigest()
+        revision = INPUTS[name]["revision"]
+        worktree = cache / f"{name}-{revision}-patched-{key[:20]}"
         index_env = dict(os.environ, GIT_INDEX_FILE=str(inputs / "expected.index"))
         run(["git", "read-tree", "HEAD"], pristine, log, index_env)
         for snapshot in snapshots:
@@ -255,10 +243,10 @@ def patched_source(name: str, pristine: Path, cache: Path, log, *, system: str |
         flags = ["--binary", "--no-ext-diff", "--no-renames"]
         expected = capture(["git", "diff", *flags, "--cached", "HEAD"], pristine, index_env)
         if not worktree.exists():
-            run(["git", "worktree", "add", "--detach", str(worktree), PINS[name][1]], pristine, log)
+            run(["git", "worktree", "add", "--detach", str(worktree), revision], pristine, log)
             for snapshot in snapshots:
                 run(["git", "apply", "--index", "--whitespace=nowarn", snapshot], worktree, log)
-        if capture(["git", "rev-parse", "HEAD"], worktree) != PINS[name][1]:
+        if capture(["git", "rev-parse", "HEAD"], worktree) != revision:
             raise RuntimeError(f"Unexpected patched {name} source revision: {worktree}")
         actual = capture(["git", "diff", *flags, "HEAD"], worktree)
         unknown = capture(["git", "ls-files", "--others", "--exclude-standard"], worktree)
@@ -268,16 +256,15 @@ def patched_source(name: str, pristine: Path, cache: Path, log, *, system: str |
 
 
 def darwin_go_fuse(src: Path, workspace: Path, log, env) -> tuple[list[str], dict[str, str]]:
-    url, revision = DARWIN_GO_FUSE
+    url, revision = GO_FUSE["url"], GO_FUSE["revision"]
     fuse = workspace / "go-fuse"
     fuse.mkdir()
     run(["git", "init", "-q"], fuse, log)
     run(["git", "fetch", "--depth=1", url, revision], fuse, log)
     run(["git", "checkout", "--detach", "FETCH_HEAD"], fuse, log)
-    if capture(["git", "rev-parse", "HEAD"], fuse) != revision:
-        raise RuntimeError("Unexpected Darwin Go-FUSE source revision")
+    verify_source("go_fuse", fuse)
     patch = workspace / "go-fuse.patch"
-    patch.write_bytes((ROOT / DARWIN_GO_FUSE_PATCH).read_bytes())
+    patch.write_bytes(patch_bytes(DARWIN_GO_FUSE_PATCH))
     run(["git", "apply", "--unidiff-zero", str(patch)], fuse, log)
     for suffix in ("mod", "sum"):
         shutil.copyfile(src / f"go.{suffix}", workspace / f"darwin.{suffix}")
@@ -303,7 +290,7 @@ def dragonfly_go_fuse(src: Path, workspace: Path, log, env) -> tuple[list[str], 
     for path in [fuse, *fuse.rglob("*")]:
         path.chmod(path.stat().st_mode | 0o200)
     snapshot = workspace / "go-fuse.patch"
-    snapshot.write_bytes((ROOT / DRAGONFLY_GO_FUSE_PATCH).read_bytes())
+    snapshot.write_bytes(patch_bytes(DRAGONFLY_GO_FUSE_PATCH))
     run(["patch", "--batch", "--fuzz=0", "-p1", "-i", str(snapshot)], fuse, log)
     for suffix in ("mod", "sum"):
         shutil.copyfile(src / f"go.{suffix}", workspace / f"dragonfly.{suffix}")
@@ -683,7 +670,8 @@ def netbsd_runtime_packages(binary: Path, src: Path, licenses: Path, include=Pat
 
 
 def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
-    url, revision, version = PINS[name]
+    spec = INPUTS[name]
+    revision, version = spec["revision"], spec["version"]
     logpath = cache / f"{name}.log"
     with logpath.open("wb") as log, ExitStack() as cleanup:
         pristine = source(name, cache, log)
@@ -691,7 +679,7 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
         source_system = build_system
         if name == "gocryptfs":
             if not shutil.which("go"):
-                raise RuntimeError("Go 1.26+ is required as a build tool")
+                raise RuntimeError(f"Go {spec['go_minimum']} or later is required as a build tool")
             target_os, target_arch = capture(["go", "env", "GOOS", "GOARCH"], pristine).splitlines()
             source_system = {"linux": "Linux", "darwin": "Darwin", "freebsd": "FreeBSD",
                              "dragonfly": "DragonFly"}.get(target_os, target_os)
@@ -705,14 +693,16 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
             toolchain = capture(["go", "version"], src)
             env.update(CGO_ENABLED="0", GOMAXPROCS=str(jobs))
             module_flags, tags = [], []
-            ldflags = f"-X main.GitVersion={version} -X main.BuildDate=2026-11-11"
+            date = capture(["git", "show", "-s", "--format=%cs", revision], src)
+            ldflags = f"-X main.GitVersion={version} -X main.BuildDate={date}"
             if source_system == "Darwin":
                 workspace = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="darwin-go-fuse-", dir=cache)))
-                module_flags, patches = darwin_go_fuse(src, workspace, log, env)
+                module_flags, fuse_patches = darwin_go_fuse(src, workspace, log, env)
+                patches.update(fuse_patches)
                 tags = ["-tags", "lurkerfuset"]
                 ldflags += " -X github.com/hanwen/go-fuse/v2/fuse.fuseTTransport=fskit"
-                native_manifest = {"mount": macos_support().FOLDER_FUSE_MOUNT, "go_fuse_revision": DARWIN_GO_FUSE[1],
-                                   "external_libraries": []}
+                native_manifest = {"mount": macos_support().FOLDER_FUSE_MOUNT, "go_fuse_revision": GO_FUSE["revision"],
+                                   "go_fuse_tree": GO_FUSE["tree"], "external_libraries": []}
             elif source_system == "DragonFly":
                 workspace = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="dragonfly-go-fuse-", dir=cache)))
                 module_flags, fuse_patches, module = dragonfly_go_fuse(src, workspace, log, env)
@@ -762,7 +752,7 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
                 raise RuntimeError("uv and native CMake/compiler/FUSE development files are build prerequisites")
             # Isolated build-only Conan; never installs a Python package globally.
             env["CONAN_HOME"] = str(cache / "conan")
-            conan = ["uv", "tool", "run", "--from", "conan==2.32.0", "conan"]
+            conan = ["uv", "tool", "run", "--from", "conan==" + INPUTS["conan"], "conan"]
             run(conan + ["profile", "detect", "--exist-ok"], src, log, env)
             lock = ROOT / "native/folder/cryfs/conan.lock"
             build_options = ["-s", "build_type=Release", "--build=missing",
@@ -834,8 +824,10 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
             native_dependencies, dependencies, native_manifest["host_fuse"] = openbsd_runtime_packages(
                 output / name, src, license_dir / "native")
         else:
-            shutil.copy2(ROOT / "native/folder/cryfs/conan.lock", license_dir / "conan.lock")
+            shutil.copy2(lock, license_dir / "conan.lock")
             dependencies = json.loads((license_dir / "conan.lock").read_text())
+            dependency_files.append(lock)
+            native_manifest["conan"] = INPUTS["conan"]
             # Conan packages preserve dependency licenses separately from their
             # compiled archives. Retain those notices for the static linkage.
             copy_conan_notices(cache, license_dir / "dependencies", build_system)
@@ -848,8 +840,8 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
                     raise RuntimeError("CryFS still embeds runtime search paths; distribution is blocked")
         elif platform.system() == "Darwin":
             native_dependencies = capture(["otool", "-L", str(output / name)], src)
-        return {"schema": 1, "backend": name, "source": url, "revision": revision,
-                "version": version, "patches": patches, "build_platform": platform.platform(), "target": target,
+        return {"schema": 1, "backend": name, "source": spec["url"], "revision": revision,
+                "tree": spec["tree"], "version": version, "patches": patches, "build_platform": platform.platform(), "target": target,
                 "toolchain": toolchain, "sha256": sha256(output / name),
                 "dependencies": {p.name: sha256(p) for p in dependency_files},
                 "dependency_identities": dependencies,
@@ -860,7 +852,7 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("backends", nargs="+", choices=sorted(PINS))
+    parser.add_argument("backends", nargs="+", choices=("gocryptfs", "cryfs"))
     parser.add_argument("--cache", type=Path, default=ROOT / "target/folder-build")
     parser.add_argument("--output", type=Path, default=ROOT / "target/release/backends")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))

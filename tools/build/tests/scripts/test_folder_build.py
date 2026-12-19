@@ -135,6 +135,15 @@ class NoticeTests(unittest.TestCase):
 
 
 class PlatformPatchTests(unittest.TestCase):
+    def test_source_manifest_covers_each_target_patch(self):
+        patches = set(BUILD.GO_FUSE["patches"].values())
+        for backend in ("gocryptfs", "cryfs"):
+            for series in BUILD.INPUTS[backend]["patches"].values():
+                patches.update(series)
+        self.assertEqual(patches, BUILD.INPUTS["patch_sha256"].keys())
+        for path in patches:
+            self.assertTrue(BUILD.patch_bytes(path))
+
     def test_dragonfly_retains_only_platform_and_block_publication_fixes(self):
         self.assertEqual(BUILD.selected_patches("cryfs", "DragonFly"), [
             "native/folder/cryfs/fsyncdir.patch",
@@ -352,12 +361,20 @@ class PatchedSourceTests(unittest.TestCase):
             (source / "unit.cc").write_text("original\n")
             cache = root / "cache"
             cache.mkdir()
-            with patch.object(BUILD, "ROOT", root), patch.object(BUILD, "PINS", {"fake": (str(source), revision, "v1")}), patch.object(BUILD, "PATCHES", {"fake": ["first.patch", "fix.patch"]}), (root / "build.log").open("wb") as log:
+            paths = ["first.patch", "fix.patch"]
+            hashes = {name: BUILD.sha256(root / name) for name in paths}
+            spec = {"revision": revision, "patches": {BUILD.platform.system(): paths}}
+            with (patch.object(BUILD, "ROOT", root),
+                  patch.object(BUILD, "INPUTS", {"fake": spec, "patch_sha256": hashes}),
+                  (root / "build.log").open("wb") as log):
                 worktree, identities = BUILD.patched_source("fake", source, cache, log)
                 self.assertEqual((source / "unit.cc").read_text(), "original\n")
                 self.assertEqual((worktree / "unit.cc").read_text(), "patched\n")
                 self.assertEqual(identities["fix.patch"], BUILD.sha256(root / "fix.patch"))
                 self.assertEqual(BUILD.patched_source("fake", source, cache, log)[0], worktree)
+                with patch.dict(hashes, {"first.patch": "0" * 64}):
+                    with self.assertRaisesRegex(RuntimeError, "patch checksum"):
+                        BUILD.patched_source("fake", source, cache, log)
                 (worktree / "unit.cc").write_text("unexpected edit\n")
                 with self.assertRaisesRegex(RuntimeError, "Modified or incomplete"):
                     BUILD.patched_source("fake", source, cache, log)
@@ -366,11 +383,16 @@ class PatchedSourceTests(unittest.TestCase):
     def test_pristine_cache_rejects_untracked_source_injection(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source, revision, _ = self.make_source(root)
+            source, revision, git = self.make_source(root)
             cache = root / "cache"
             cache.mkdir()
-            with patch.object(BUILD, "PINS", {"fake": (str(source), revision, "v1")}), (root / "build.log").open("wb") as log:
+            spec = {"url": str(source), "revision": revision, "version": "v1",
+                    "tree": git("rev-parse", "HEAD^{tree}").strip()}
+            with patch.dict(BUILD.INPUTS, {"fake": spec}), (root / "build.log").open("wb") as log:
                 cached = BUILD.source("fake", cache, log)
+                with patch.dict(spec, {"tree": "0" * 40}):
+                    with self.assertRaisesRegex(RuntimeError, "revision or tree"):
+                        BUILD.source("fake", cache, log)
                 (cached / "injected.cc").write_text("unexpected build input\n")
                 with self.assertRaisesRegex(RuntimeError, "Modified fake source cache"):
                     BUILD.source("fake", cache, log)
