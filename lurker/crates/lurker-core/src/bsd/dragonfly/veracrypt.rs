@@ -1,7 +1,8 @@
-//! VeraCrypt headers are handled in the private tcplay process. Only a
-//! validated native mapper, identified by its journaled UUID, is mounted.
-use super::{AppError, AppResult, args, backing_device, exec, mapping_name, verify_backing};
-use crate::bsd::{Credential, Mounted, Registry, Session, exec_dragonfly_locked, mounts};
+//! DragonFly libtcplay creates and authenticates headers. Only a validated
+//! native mapper, identified by its journaled UUID, is mounted.
+mod tcplay;
+use super::{args, exec, mapping_name, verify_backing, AppError, AppResult};
+use crate::bsd::{exec_dragonfly_locked, mounts, Credential, Mounted, Registry, Session};
 use crate::new_filesystem::Owner;
 use crate::{CreateCipher, CreateFilesystem, VolumeType};
 use serde::{Deserialize, Serialize};
@@ -9,9 +10,10 @@ use std::ffi::CString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::{FileExt, FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use tcplay::Tcplay;
 
 const DMSETUP: &str = "/sbin/dmsetup";
 const SECTOR: u64 = 512;
@@ -20,8 +22,6 @@ const MIN_CREATE_MIB: u64 = 260;
 const ALIGNED_SECTORS: u64 = 8;
 const FAT32_ENTRY_BYTES: u64 = 4;
 const RESERVED: u64 = 128 * 1024;
-const MAX_KEYFILE: u64 = 1024 * 1024;
-const MAX_PASSWORD: usize = 64;
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(300);
 
 // DragonFly's sys/mount.h and vfs/hammer2/hammer2_mount.h ABI.
@@ -48,6 +48,8 @@ extern "C" {
 #[derive(Clone, Serialize, Deserialize)]
 pub(in crate::bsd) struct Mapping {
     sectors: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     filesystem: Option<CreateFilesystem>,
     #[serde(default)]
@@ -98,130 +100,49 @@ pub(in crate::bsd) fn classify(source: &Path) -> AppResult<VolumeType> {
 }
 
 pub(in crate::bsd) fn backend() -> AppResult<PathBuf> {
-    let executable = std::env::current_exe()
-        .map_err(|e| AppError::io("Locate Lurker's private backend directory", e))?;
-    let directory = executable
-        .parent()
-        .ok_or_else(|| AppError::new("Missing Lurker executable directory."))?;
-    let wrapper = directory.join("../libexec/lurker/backends/lurker-tcplay");
-    if !wrapper.is_file() {
+    if !Path::new(tcplay::LIBRARY).is_file() {
         return Err(AppError::new(
-            "DragonFly VeraCrypt requires the packaged lurker-tcplay wrapper.",
+            "DragonFly VeraCrypt requires system libtcplay.",
         ));
     }
-    crate::trusted_privileged_executable(&wrapper)
+    crate::trusted_privileged_executable(Path::new("/sbin/tcplay"))
 }
 
-pub(in crate::bsd) fn validate(
-    credential: &Credential,
-    source: Option<&Path>,
-) -> AppResult<PathBuf> {
-    if let Credential::Password(password) = credential {
-        if password.len() > MAX_PASSWORD {
-            return Err(AppError::new(
-                "DragonFly VeraCrypt passwords must fit in 64 UTF-8 bytes.",
-            ));
-        }
-    }
-    if let Some(source) = source.filter(|path| path.exists()) {
-        if source.is_file() && super::attached_private_copy(source)?.is_some() {
-            return Err(AppError::new(
-                "Container is already attached to a DragonFly vnode.",
-            ));
-        }
-    }
-    let program = backend()?;
-    if exec(
-        program
-            .to_str()
-            .ok_or_else(|| AppError::new("Invalid private wrapper path."))?,
-        &args(&["protocol"]),
-        None,
-    )?
-    .trim()
-        != "lurker-tcplay 2"
-    {
+pub(in crate::bsd) fn validate<'a>(
+    registry: &'a Registry,
+    credential: &'a Credential,
+    source: &Path,
+) -> AppResult<Tcplay<'a>> {
+    backend()?;
+    if source.is_file() && super::attached_private_copy(source)?.is_some() {
         return Err(AppError::new(
-            "Incompatible DragonFly VeraCrypt wrapper. Install a matching Lurker package.",
+            "Container is already attached to a DragonFly vnode.",
         ));
     }
-    if let Some(source) = source.filter(|path| {
-        fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_char_device())
-    }) {
+    if fs::symlink_metadata(source).is_ok_and(|metadata| metadata.file_type().is_char_device()) {
         super::physical_device(source)?;
-        require_physical_backend(&program)?;
     }
-    Ok(program)
+    Tcplay::new(registry, credential)
 }
 
-pub(in crate::bsd) fn require_physical_backend(program: &Path) -> AppResult<()> {
-    if exec(
-        program
-            .to_str()
-            .ok_or_else(|| AppError::new("Invalid private wrapper path."))?,
-        &args(&["physical-protocol"]),
-        None,
-    )?
-    .trim()
-        != "lurker-tcplay physical 1"
-    {
-        return Err(AppError::new(
-            "DragonFly physical VeraCrypt requires a matching packaged raw-device wrapper.",
-        ));
-    }
-    Ok(())
-}
-
-fn run(
-    registry: &Registry,
-    program: &Path,
-    operation: &str,
-    backing: &str,
-    parameters: &[&str],
-    credential: &Credential,
-    timeout: Duration,
-) -> AppResult<String> {
-    backing_device(backing)?;
-    let mut keyfile = Vec::new();
-    let (kind, bytes) = match credential {
-        Credential::Password(password) => ("password", password.as_slice()),
-        Credential::Keyfile(path) => {
-            let file = OpenOptions::new()
-                .read(true)
-                .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-                .open(path)
-                .map_err(|e| AppError::io("Open VeraCrypt keyfile", e))?;
-            if !file
-                .metadata()
-                .map_err(|e| AppError::io("Inspect VeraCrypt keyfile", e))?
-                .is_file()
-            {
-                return Err(AppError::new(
-                    "VeraCrypt requires a regular binary keyfile.",
-                ));
-            }
-            if let Err(error) = file.take(MAX_KEYFILE).read_to_end(&mut keyfile) {
-                keyfile.fill(0);
-                return Err(AppError::io("Read VeraCrypt keyfile", error));
-            }
-            if keyfile.is_empty() {
-                return Err(AppError::new("VeraCrypt requires a non-empty keyfile."));
-            }
-            ("keyfile", keyfile.as_slice())
-        }
-    };
-    let mut command = args(&[operation, backing, kind]);
-    command.extend(args(parameters));
-    let result = exec_dragonfly_locked(registry, program, &command, Some(bytes), timeout);
-    keyfile.fill(0);
-    result
-}
-
-fn coordinates(session: &Session) -> AppResult<(String, String)> {
-    let id = session.id.replace('-', "_");
-    let name = format!("lurker_vc_{id}");
+fn mapper_name(session: &Session) -> AppResult<String> {
+    let name = format!("lurker_vc_{}", session.id.replace('-', "_"));
     mapping_name(&name)?;
-    Ok((name, format!("LURKER-VERACRYPT-{id}")))
+    Ok(name)
+}
+
+fn mapper_uuid(name: &str) -> AppResult<String> {
+    // Only query identity, status and dependencies. dmsetup table can return keys.
+    let info = exec(DMSETUP, &args(&["info", name]), None)?;
+    let mut ids = info
+        .lines()
+        .filter_map(|line| line.strip_prefix("UUID:").map(str::trim));
+    match (ids.next(), ids.next()) {
+        (Some(uuid), None) if !uuid.is_empty() => Ok(uuid.to_owned()),
+        _ => Err(AppError::new(
+            "Cannot identify the DragonFly VeraCrypt mapper.",
+        )),
+    }
 }
 
 fn backing(session: &Session) -> AppResult<&str> {
@@ -283,29 +204,22 @@ pub(in crate::bsd) fn initialize_image(mut file: &File, size: u64) -> AppResult<
 }
 
 pub(in crate::bsd) fn create_header(
-    registry: &Registry,
     session: &Session,
-    program: &Path,
+    tc: &Tcplay<'_>,
     cipher: CreateCipher,
-    credential: &Credential,
 ) -> AppResult<()> {
     require_crypt()?;
-    let cipher = crate::workflow::dragonfly_veracrypt_cipher(cipher);
-    if run(
-        registry,
-        program,
-        "create-header",
+    let source = super::open_source(session, true)?;
+    crate::bsd::verify_session(session)?;
+    tc.create(
         backing(session)?,
-        &[&cipher],
-        credential,
-        COMMAND_TIMEOUT,
-    )?
-    .trim()
-        != "created"
-    {
-        return Err(AppError::new(
-            "Unexpected DragonFly VeraCrypt create response.",
-        ));
+        &crate::workflow::dragonfly_veracrypt_cipher(cipher),
+    )?;
+    crate::bsd::verify_session(session)?;
+    if session.physical.is_some() {
+        source
+            .sync_all()
+            .map_err(|e| AppError::io("Sync VeraCrypt partition header", e))?;
     }
     Ok(())
 }
@@ -313,55 +227,84 @@ pub(in crate::bsd) fn create_header(
 pub(in crate::bsd) fn activate(
     registry: &Registry,
     session: &mut Session,
-    program: &Path,
-    credential: &Credential,
+    tc: &Tcplay<'_>,
 ) -> AppResult<String> {
     require_crypt()?;
-    let (name, uuid) = coordinates(session)?;
+    let name = mapper_name(session)?;
     let device = format!("/dev/mapper/{name}");
     if super::linear::has_mapping(&device)? {
         return Err(AppError::new(
             "DragonFly VeraCrypt mapper name is already in use.",
         ));
     }
-    let bytes = super::source_bytes(session)?;
-    let sectors = payload_sectors(bytes)?;
+    let sectors = payload_sectors(super::source_bytes(session)?)?;
+    let source = super::open_source(session, false)?;
+    // Native info and map are separate operations. Reject a replaced header
+    // before activating the mapper or using it for any filesystem operation.
+    let header = || -> AppResult<[u8; SECTOR as usize]> {
+        let mut bytes = [0; SECTOR as usize];
+        source
+            .read_exact_at(&mut bytes, 0)
+            .map_err(|e| AppError::io("Read DragonFly VeraCrypt header", e))?;
+        Ok(bytes)
+    };
+    let original = header()?;
+    let unchanged = |session: &Session| -> AppResult<()> {
+        crate::bsd::verify_session(session)?;
+        if original != header()? {
+            return Err(AppError::new(
+                "DragonFly VeraCrypt header changed during activation.",
+            ));
+        }
+        Ok(())
+    };
+    crate::bsd::verify_session(session)?;
+    tc.authenticate(backing(session)?, sectors * SECTOR)?;
     session.dragonfly_veracrypt = Some(Mapping {
         sectors,
+        uuid: None,
         filesystem: None,
         removing: false,
     });
     registry.save(session)?;
-    let response = run(
-        registry,
-        program,
-        "map",
-        backing(session)?,
-        &[&name, &uuid],
-        credential,
-        COMMAND_TIMEOUT,
-    )?;
-    if response.trim() != format!("mapped {RESERVED} {}", sectors * SECTOR) {
+    unchanged(session)?;
+    tc.map(backing(session)?, &name)?;
+    // libtcplay assigns the UUID. Journal it before touching the new device.
+    let uuid = mapper_uuid(&name)?;
+    if !uuid.starts_with("CRYPT-TCPLAY-") {
         return Err(AppError::new(
-            "Unexpected authenticated VeraCrypt payload geometry.",
+            "Unexpected DragonFly tcplay mapper identity.",
         ));
     }
-    verify_device(session, &device, sectors)?;
+    session.dragonfly_veracrypt.as_mut().unwrap().uuid = Some(uuid);
+    registry.save(session)?;
+    unchanged(session)?;
+    verify_device(session, &device)?;
     Ok(device)
 }
 
-fn verify_device(session: &Session, device: &str, sectors: u64) -> AppResult<()> {
-    let (name, uuid) = coordinates(session)?;
+fn verify_device(session: &Session, device: &str) -> AppResult<()> {
+    let mapping = session
+        .dragonfly_veracrypt
+        .as_ref()
+        .ok_or_else(|| AppError::new("Missing DragonFly VeraCrypt mapper identity."))?;
+    let name = mapper_name(session)?;
     let path = format!("/dev/mapper/{name}");
     let backing = backing(session)?;
     verify_backing(backing, &session.source)?;
-    let info = exec(DMSETUP, &args(&["info", &name]), None)?;
-    let uuid_matches = info
-        .lines()
-        .filter_map(|line| line.strip_prefix("UUID:").map(str::trim))
-        .eq([uuid.as_str()]);
-    // Only query identity, status and dependencies. dmsetup table can return keys.
-    if device != path || !uuid_matches || super::mapping_sectors(device, backing)? != sectors {
+    let uuid = mapper_uuid(&name)?;
+    let uuid_matches = match &mapping.uuid {
+        Some(recorded) => *recorded == uuid,
+        // Already-open sessions from earlier releases used a deterministic UUID.
+        None => {
+            session.mapped.is_some()
+                && uuid == format!("LURKER-VERACRYPT-{}", session.id.replace('-', "_"))
+        }
+    };
+    if device != path
+        || !uuid_matches
+        || super::mapping_sectors(device, backing)? != mapping.sectors
+    {
         return Err(AppError::new(
             "DragonFly VeraCrypt mapping identity changed; preserving the session.",
         ));
@@ -371,11 +314,7 @@ fn verify_device(session: &Session, device: &str, sectors: u64) -> AppResult<()>
 
 pub(in crate::bsd) fn verify(session: &Session) -> AppResult<()> {
     if let Some(mapped) = &session.mapped {
-        let mapping = session
-            .dragonfly_veracrypt
-            .as_ref()
-            .ok_or_else(|| AppError::new("Missing DragonFly VeraCrypt mapper identity."))?;
-        verify_device(session, mapped, mapping.sectors)?;
+        verify_device(session, mapped)?;
     }
     Ok(())
 }
@@ -384,10 +323,10 @@ pub(in crate::bsd) fn reconcile(registry: &Registry, session: &mut Session) -> A
     let Some(mapping) = &session.dragonfly_veracrypt else {
         return Ok(());
     };
-    let (name, _) = coordinates(session)?;
+    let name = mapper_name(session)?;
     let device = format!("/dev/mapper/{name}");
     if super::linear::has_mapping(&device)? {
-        verify_device(session, &device, mapping.sectors)?;
+        verify_device(session, &device)?;
         if session.mapped.is_none() {
             session.mapped = Some(device.clone());
             registry.save(session)?;
@@ -419,7 +358,7 @@ pub(in crate::bsd) fn reconcile(registry: &Registry, session: &mut Session) -> A
 
 pub(in crate::bsd) fn remove(registry: &Registry, session: &mut Session) -> AppResult<()> {
     verify(session)?;
-    let (name, _) = coordinates(session)?;
+    let name = mapper_name(session)?;
     session.dragonfly_veracrypt.as_mut().unwrap().removing = true;
     registry.save(session)?;
     exec_dragonfly_locked(
@@ -764,6 +703,7 @@ mod tests {
     fn accepts_journal_from_before_filesystem_selection() {
         let old: Mapping = serde_json::from_str(r#"{"sectors":531968,"removing":false}"#).unwrap();
         assert!(old.filesystem.is_none());
+        assert!(old.uuid.is_none());
         assert_eq!(old.sectors, 531_968);
     }
 

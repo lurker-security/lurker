@@ -215,7 +215,7 @@ fn tool(method: &str) -> &str {
         "gnupg" => "gpg",
         "luks1" if cfg!(target_os = "dragonfly") => "cryptsetup",
         "luks1" | "luks2" => "cryptsetup",
-        "veracrypt" if cfg!(target_os = "dragonfly") => "lurker-tcplay",
+        "veracrypt" if cfg!(target_os = "dragonfly") => "tcplay",
         "veracrypt" if cfg!(target_os = "linux") => "cryptsetup or Lurker userspace helpers",
         "veracrypt" => "private VeraCrypt backend",
         "apple" => "hdiutil",
