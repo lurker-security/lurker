@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "hammer2": {
+    "minimum_linux": "7.3",
+    "sources": {
+      "linux_hammer2": {
+        "repository": "jdmanring/linux_hammer2",
+        "revision": "84b431b67b26e8f0f56f23455ac063be52e31757",
+        "bytes": 3807593,
+        "sha256": "39e7e41a889cf3ef700179fbd18d640c5fd26ed2fe54b998cb16ae677eb65f10"
+      },
+      "hammer2-utils": {
+        "repository": "kusumi/hammer2-utils",
+        "revision": "359b25bc2bb5d81e0bdbb5d48439314d80d13086",
+        "bytes": 54522,
+        "sha256": "d983a7ebe1cd8f7ac6f5353fec30fb4dd25026cb44d52a397880878f48481fdb"
+      }
+    }
+  },
+  "apfs": {
+    "sources": {
+      "linux-apfs-rw": {
+        "repository": "linux-apfs/linux-apfs-rw",
+        "revision": "80f5db04ecd3b240fee4c67829a5b5465f11f63f",
+        "bytes": 198022,
+        "sha256": "3dc61144b6ad5564ed8bf8c4911c01bf24cbaa31d832ea7d78371e87998c43b4"
+      },
+      "apfsprogs": {
+        "repository": "linux-apfs/apfsprogs",
+        "revision": "3721463ba7f539e532907bc1d10ed5b9a97d0449",
+        "bytes": 211931,
+        "sha256": "5cda1bf9678dc2ad9c99c77e243cc31d4941f1b873fc6b596b787fe176bfd08e"
+      }
+    }
+  }
+}
