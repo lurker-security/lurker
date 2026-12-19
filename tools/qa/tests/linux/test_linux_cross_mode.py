@@ -103,6 +103,40 @@ class CrossModeTests(unittest.TestCase):
                     if USER in row['modes']:
                         self.assertIn(row['backend'], ('veracrypt', *qualified))
 
+    def test_login_runtime_is_private_and_never_recursively_retired(self):
+        from lurker_lab.suites.linux.linux_cross_mode_lifecycle import LoginMounts
+        with tempfile.TemporaryDirectory() as folder:
+            parent = Path(folder).resolve()
+            runtime = parent / 'runtime'
+            runtime.mkdir(mode=0o700)
+            alias = parent / 'link'
+            alias.symlink_to(runtime, target_is_directory=True)
+            with self.assertRaises((OSError, ValueError)):
+                LoginMounts(alias, Mock())
+            runtime.chmod(0o755)
+            with self.assertRaises(ValueError):
+                LoginMounts(runtime, Mock())
+            runtime.chmod(0o700)
+            claim = LoginMounts(runtime, Mock())
+            claim.initialize()
+            claim.runtime.mkdir(mode=0o700)
+            lock = claim.runtime / 'operation.lock'
+            lock.touch(mode=0o600)
+            sentinel = claim.target / 'unreleased'
+            sentinel.touch()
+            with lock.open('rb') as stream:
+                import fcntl
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with self.assertRaises(ValueError):
+                    claim.retire(stream.fileno())
+                self.assertTrue(sentinel.exists())
+                sentinel.unlink()
+                with self.assertRaises(ValueError):
+                    claim.retire(None)
+                claim.retire(stream.fileno())
+            self.assertEqual(list(runtime.iterdir()), [])
+
+
     def test_version_gate_is_host_specific_and_cannot_enable_another_version(self):
         with patch.dict(USER_LUKS_HOSTS, {'luks1': frozenset({'opensuse'}), 'luks2': frozenset()}):
             self.assertIn((PRIVILEGED, USER), mode_pairs('opensuse', 'luks1'))
