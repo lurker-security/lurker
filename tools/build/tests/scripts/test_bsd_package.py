@@ -29,6 +29,16 @@ class NativeDependencyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "pefs-kmod"):
                 BSD.pkg_dependencies(paths)
 
+    def test_netbsd_accepts_newer_runtime_packages_and_keeps_exact_build_owners(self):
+        owners = ["fuse-ntfs-3g-2022.10.3nb1", "sudo-1.9.17p1"]
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+                BSD, "command", side_effect=[*owners, "x86_64", "20250101", ""]) as command:
+            work = Path(folder)
+            _, dependencies = BSD.netbsd_package(work, work, ["bin/lurker"], "1.0.0", "Lurker", ["ntfs-3g", "sudo"])
+            self.assertEqual(dependencies, owners)
+            args = command.call_args.args
+            self.assertEqual(args[args.index("-P") + 1], "fuse-ntfs-3g>=2022.10.3nb1 sudo>=1.9.17p1")
+
     def test_netbsd_build_info_is_public_under_a_private_umask(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(BSD, "command", return_value="fixture"):
             work = Path(folder)

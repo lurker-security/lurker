@@ -135,7 +135,15 @@ def netbsd_package(prefix, work, files, version, description, paths):
             "-B", str(build_info), "-f", str(plist), "-p", str(prefix), "-I", PREFIXES["NetBSD"],
             "-u", "root", "-g", "wheel"]
     if dependencies:
-        args.extend(["-P", " ".join(dependencies)])
+        # pkg_create records each exact build owner as @blddep and the supplied
+        # runtime constraint as @pkgdep.
+        runtime = []
+        for owner in dependencies:
+            match = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9_+.-]*)-([0-9][A-Za-z0-9._+]*)", owner)
+            if not match:
+                raise ValueError("invalid NetBSD package owner: " + owner)
+            runtime.append(f"{match[1]}>={match[2]}")
+        args.extend(["-P", " ".join(runtime)])
     command(*args, str(work / f"lurker-{version}.tgz"))
     return platform.release() + "/" + architecture, dependencies
 
