@@ -13,8 +13,6 @@ For both, write data, close the vault, reopen it and compare the contents.
 
 ## Release delivery
 
-- [ ] **Filesystem helpers.** Include Linux `lurker-fs`, the macOS and FreeBSD
-  guardians and the patched macOS exFAT driver in the [release build](../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs).
 - [ ] **Experimental cases.** Align the [case inventory](../TEST_SUITES/CASE_SELECTION.md)
   with enabled operations. Keep refusal checks for disabled operations.
 - [ ] **Linux HAMMER2.** Enable and test experimental creation and writes
