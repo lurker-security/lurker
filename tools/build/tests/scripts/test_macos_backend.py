@@ -68,15 +68,14 @@ class MacBackendTests(unittest.TestCase):
     def test_folder_package_binds_darwin_patches_private_libraries_and_notices(self):
         import copy
         project = Path(__file__).parents[4]
-        recipe = "tools/build/backends/build-folder-backends.py"
+        engine = backend.inputs("folders", project)["cryfs"]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for relative in ["cryfs", "cryfs-libs/libomp.dylib", "licenses/cryfs/LICENSE.txt", "licenses/cryfs/native/llvm-openmp/LICENSE.TXT"]:
                 path = root / relative; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(b"fixture")
-            url, revision, _ = backend.source_constant(project, recipe, "PINS")["cryfs"]
-            paths = backend.source_constant(project, recipe, "PATCHES")["cryfs"]
-            paths += backend.source_constant(project, recipe, "PLATFORM_PATCHES")["Darwin"]["cryfs"]
-            manifest = {"source": url, "revision": revision, "target": {"os": "Darwin", "machine": "arm64"},
+            paths = engine["patches"]["Darwin"]
+            manifest = {"source": engine["url"], "revision": engine["revision"], "tree": engine["tree"],
+                        "target": {"os": "Darwin", "machine": "arm64"},
                         "patches": {r: backend.sha256(project / "lurker" / r) for r in paths},
                         "sha256": backend.sha256(root / "cryfs"),
                         "private_libraries": {"cryfs-libs/libomp.dylib": backend.sha256(root / "cryfs-libs/libomp.dylib")},
@@ -85,6 +84,7 @@ class MacBackendTests(unittest.TestCase):
                         "fuse_runtime": {"implementation": "fuse-t"}, "mount": backend.FOLDER_FUSE_MOUNT}
             backend.verify_folder_manifest(root, "cryfs", manifest, project, "arm64")
             for changes, reason in [
+                ({"tree": "other"}, "reviewed source/patch"),
                 ({"mount": {"transport": "nfs"}}, "requires the FUSE-T FSKit profile"),
                 ({"fuse_runtime": {"implementation": "macfuse"}}, "manifest must select FUSE-T"),
             ]:

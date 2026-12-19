@@ -1,5 +1,4 @@
 """Native backend provenance and Mach-O staging; no package installation or FUSE copy."""
-import ast
 import hashlib
 import json
 import os
@@ -8,8 +7,16 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tarfile
 import urllib.request
+
+PROJECT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(PROJECT / "tools/common/src"))
+try:
+    from lurker_lab.common.dependencies import inputs
+finally:
+    sys.path.pop(0)
 
 VC_REVISION = "7afc449f2bc69366e8b67b82ad66201325d318c3"
 VERACRYPT_PATCHES = ("native/shared/veracrypt/utf8-console.patch",
@@ -218,25 +225,29 @@ def verify_veracrypt_manifest(root, provenance, project_root):
     return runtime
 
 
-def source_constant(project_root, filename, name):
-    for node in ast.parse((Path(project_root) / filename).read_text()).body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
-            return ast.literal_eval(node.value)
-    raise RuntimeError(f"Missing reviewed build constant: {name}")
+def verified_patches(project_root, paths, checksums):
+    expected = {}
+    for name in paths:
+        path = Path(project_root) / "lurker" / name
+        if path.is_symlink() or sha256(path) != checksums[name]:
+            raise RuntimeError(f"Release patch checksum mismatch: {name}")
+        expected[name] = checksums[name]
+    return expected
 
 
 def verify_folder_manifest(root, backend, manifest, project_root, architecture):
-    recipe = "tools/build/backends/build-folder-backends.py"
-    url, revision, _ = source_constant(project_root, recipe, "PINS")[backend]
-    patches = source_constant(project_root, recipe, "PATCHES").get(backend, [])
-    patches += source_constant(project_root, recipe, "PLATFORM_PATCHES").get("Darwin", {}).get(backend, [])
+    release = inputs("folders", project_root)
+    engine = release[backend]
+    patches = list(engine["patches"].get("Darwin", []))
     if backend == "gocryptfs":
-        patches.append(source_constant(project_root, recipe, "DARWIN_GO_FUSE_PATCH"))
-        revision_go_fuse = source_constant(project_root, recipe, "DARWIN_GO_FUSE")[1]
-        if manifest.get("go_fuse_revision") != revision_go_fuse or manifest.get("external_libraries") != []:
+        fuse = release["go_fuse"]
+        patches.append(fuse["patches"]["Darwin"])
+        if (manifest.get("go_fuse_revision") != fuse["revision"] or manifest.get("go_fuse_tree") != fuse["tree"]
+                or manifest.get("external_libraries") != []):
             raise RuntimeError("Private gocryptfs must use the reviewed FUSE-T helper transport")
-    expected = {relative: sha256(Path(project_root) / "lurker" / relative) for relative in patches}
-    if manifest.get("source") != url or manifest.get("revision") != revision or manifest.get("patches", {}) != expected:
+    expected = verified_patches(project_root, patches, release["patch_sha256"])
+    if (manifest.get("source") != engine["url"] or manifest.get("revision") != engine["revision"]
+            or manifest.get("tree") != engine["tree"] or manifest.get("patches", {}) != expected):
         raise RuntimeError(f"Private {backend} differs from reviewed source/patch pins")
     target = manifest.get("target", {})
     if target not in ({"GOOS": "darwin", "GOARCH": {"arm64": "arm64", "x86_64": "amd64"}[architecture]},
