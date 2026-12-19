@@ -201,6 +201,42 @@ pub fn find_mountpoint_for_source(source: &Path) -> AppResult<Option<PathBuf>> {
     Ok(None)
 }
 
+// Session display only. Native teardown rechecks the mapper and the live
+// loop backing inode independently, including when a pathname is reused.
+pub(crate) fn mapper_session(path: &Path) -> Option<(&'static str, Option<PathBuf>)> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = fs::metadata(path).ok()?;
+    if !meta.file_type().is_block_device() {
+        return None;
+    }
+    let dev = meta.rdev();
+    let sys = PathBuf::from(format!("/sys/dev/block/{}:{}", libc::major(dev), libc::minor(dev)));
+    let name = mapper_name_from_dm_sysfs_path(&sys).ok()??;
+    if path != mapper_device_path(&name) || !name.starts_with("lurker_") {
+        return None;
+    }
+    let uuid = fs::read_to_string(sys.join("dm/uuid")).ok()?;
+    let backend = match uuid.split('-').nth(1)? {
+        "TCRYPT" if uuid.starts_with("CRYPT-") => "cryptsetup-tcrypt",
+        "LUKS1" | "LUKS2" if uuid.starts_with("CRYPT-") => "cryptsetup",
+        _ => return None,
+    };
+    let source = (|| {
+        let mut slaves = fs::read_dir(sys.join("slaves")).ok()?;
+        let slave = slaves.next()?.ok()?;
+        if slaves.next().is_some() {
+            return None;
+        }
+        let mut bytes = fs::read(slave.path().join("loop/backing_file")).ok()?;
+        if bytes.pop()? != b'\n' || bytes.ends_with(b" (deleted)") {
+            return None;
+        }
+        let source = PathBuf::from(OsString::from_vec(bytes));
+        (source.is_absolute() && source.is_file()).then_some(source)
+    })();
+    Some((backend, source))
+}
+
 pub fn mapper_name_from_device_path(device_path: &Path) -> AppResult<String> {
     if device_path.starts_with("/dev/mapper") {
         let name = normalize_mapper_name(device_path);
@@ -558,6 +594,14 @@ mod tests {
     }
 
     #[test]
+    fn mapper_references_must_be_a_single_device_name() {
+        for bad in ["../other", "", "-h", ".", "a/b", "/elsewhere"] {
+            let path = format!("/dev/mapper/{bad}");
+            assert!(super::mapper_name_from_device_path(path.as_ref()).is_err());
+        }
+    }
+
+    #[test]
     fn size_parser_accepts_decimals() {
         assert_eq!(size_gb_to_mib("1").unwrap(), 1024);
         assert_eq!(size_gb_to_mib("1.5").unwrap(), 1536);
@@ -593,14 +637,6 @@ mod tests {
         assert_eq!(
             super::mapper_name_for_path(path).unwrap(),
             super::mapper_name_for_path(&std::env::current_dir().unwrap().join(path)).unwrap()
-    #[test]
-    fn mapper_references_must_be_a_single_device_name() {
-        for bad in ["../other", "", "-h", ".", "a/b", "/elsewhere"] {
-            let path = format!("/dev/mapper/{bad}");
-            assert!(super::mapper_name_from_device_path(path.as_ref()).is_err());
-        }
-    }
-
         );
     }
 

@@ -433,10 +433,14 @@ fn list_linux_volumes() -> AppResult<Vec<ActiveVolume>> {
                 .unwrap_or(false)
         });
 
+        let (backend, source_path) = match linux::mapper_session(&path) {
+            Some((backend, source)) => (Some(backend.to_owned()), source),
+            None => (None, None),
+        };
         volumes.push(ActiveVolume {
-            backend: Some("cryptsetup".into()),
-            privilege_mode: crate::PrivilegeMode::Privileged,
-            source_path: None,
+            privilege_mode: if backend.is_some() { PrivilegeMode::Privileged } else { PrivilegeMode::Unknown },
+            backend,
+            source_path,
             readonly: mount.is_some_and(|m| m.readonly),
             mapper_name: mapper_name.to_string(),
             mapper_path: path,

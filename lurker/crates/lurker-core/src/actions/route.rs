@@ -42,7 +42,7 @@ fn session_details(v: &ActiveVolume) -> (&str, &'static str) {
     let authority = match (v.mountpoint.is_some(), v.privilege_mode, backend) {
         (false, _, _) => "none",
         (_, PrivilegeMode::Unprivileged, "lurker-veracrypt" | "lurker-luks") => "login-user",
-        (_, PrivilegeMode::Privileged, "cryptsetup" | "lurker-tcplay"
+        (_, PrivilegeMode::Privileged, "cryptsetup" | "cryptsetup-tcrypt" | "lurker-tcplay"
             | "veracrypt-md" | "veracrypt-vnd") => "administrator",
         // A macOS filesystem service may have separate authority. Never
         // derive its privileges from the VeraCrypt process or a display path.
