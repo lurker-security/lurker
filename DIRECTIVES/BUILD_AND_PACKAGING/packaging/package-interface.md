@@ -36,6 +36,10 @@ fails, omit its package and record the reason in the Build results. Keep
 successful targets usable. Put any reports and logs outside the target
 directories. QA never reads them to select files or decide results.
 
+Record the target OS release or rolling distribution and runtime requirements
+in the package metadata. Keep bundled revisions and checksums in its
+component manifests. Reused packages retain their original metadata.
+
 ## Release manifest
 
 Build publishes `DIR/manifest.json` on the coordinator. The final manifest includes

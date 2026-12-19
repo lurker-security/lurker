@@ -24,22 +24,18 @@ Use the suite revision to supply all comparison rules. Case results cannot selec
 
 ## Host version policy
 
-Use the [upstream test machines](SCOPE.md#upstream-test-machines) as references.
-Record the actual OS and tool versions. Keep the assigned OS, distribution and architecture checks.
-The [native host profiles](../ENVIRONMENT_SETUP/HOSTS.md) describe packaging inputs.
-An installer package pin does not set a test requirement.
-
-Use a minimum compatible version when the operation has a known minimum.
-Check the required capabilities on the selected executable and its libraries.
-Block only dependent work if a check fails.
+Check the assigned OS, distribution and architecture. Use the
+[verified package](../BUILD_AND_PACKAGING/packaging/package-interface.md#qa-selection-and-verification)
+for its runtime requirements and the [target profile](../ENVIRONMENT_SETUP/INVENTORY.md#setup-recipes)
+for test tools. Record actual versions. Accept compatible updates that meet
+the required minimums and capability checks. Block only dependent cases.
 
 - For CMS passphrases and shared keys, check OpenSSL 3.0 or later. For
   ML-KEM recipients, check OpenSSL 3.6 or later. Verify the matching
   libcrypto and the required round trips. Apply these checks to the
   [CMS cases](FILE_CRYPTO.md), independently of the OpenBSD build.
-- Keep exact identities for the package under test, locked test dependencies,
-  verified fixtures and required patches. For modules Lurker supplies,
-  check compatibility with the target kernel.
+- Keep the package, locked test dependencies and fixtures fixed for the run.
+  Check kernel compatibility when upgrading an experimental driver Lurker supplies.
 
 ## Invocation and evidence
 

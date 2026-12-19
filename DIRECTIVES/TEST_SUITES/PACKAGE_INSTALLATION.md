@@ -285,9 +285,9 @@ Check root ownership of the protected files and match the executable SHA-256.
 Read the proof beside the resolved executable or in the component directory
 under `/usr/local/share/lurker-lab/`. A packaged directory can use its manifest
 digest as a subdirectory name. Verify all files in a supplied package manifest.
-Check `lab-inputs.json` for `binary_sha256` and the pinned
-upstream input. Verify both `retained-prerequisites.patch` and
-`fragment-boundary.patch` against the reviewed digests.
+Compare `lab-inputs.json` with the verified package's component manifest.
+Match `binary_sha256`, the upstream source and the digests of
+`retained-prerequisites.patch` and `fragment-boundary.patch`.
 
 The installed FreeBSD guardian cases check
 `/usr/local/sbin/lklfuse-host-guardian` and its protocol directly.
