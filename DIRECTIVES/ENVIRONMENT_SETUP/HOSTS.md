@@ -81,7 +81,7 @@ Do not substitute lexical version ordering for pkgin policy.
 Record the repository configuration and optional `preferred.conf` content and hashes.
 Read root-private configuration with native administrator tools. Keep its permissions.
 
-Current Linux packages use the [separately installed filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) for unprivileged VeraCrypt.
+For Linux unprivileged VeraCrypt, prepare [the filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) for packaging.
 Install the native PC/SC development headers and `libpcsclite` pkg-config metadata for these builds.
 Use `pcsclite` on Arch, `libpcsclite-dev` on Debian and Ubuntu, `pcsc-lite-devel` on Fedora and openSUSE,
 and `sys-apps/pcsc-lite` on Gentoo. Keep these packages explicit in the setup profiles.

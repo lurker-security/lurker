@@ -9,7 +9,9 @@ apply after file selection.
 
 ## Directory layout
 
-Use one directory per target directly under `DIR`. Put one package in each.
+Use one directory per target under `DIR` for the main application package.
+Deliver any [companion packages](../BUILD.md#experimental-filesystems-and-companion-packages)
+with the same release. QA uses the matching components on the target.
 Keep versioned native names when available. The names below are examples.
 Use the target ID exactly, independent of the site SSH alias.
 

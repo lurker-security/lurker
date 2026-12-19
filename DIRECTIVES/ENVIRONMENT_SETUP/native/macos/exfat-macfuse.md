@@ -2,7 +2,7 @@
 
 CryFS needs exclusive file publication, which Apple's exFAT driver lacks.
 This patch applies to folder backing. Disk images use the system driver.
-The patched driver still needs [release packaging](../../../PLAN/OPTIONAL_STORAGE.md#release-delivery).
+Include this driver in the [macOS release](../../../BUILD_AND_PACKAGING/packaging/macos-backends.md).
 
 This recipe uses Free exFAT v1.4.0 (GPL-2.0-or-later), revision
 `0372fdeab2b878736fa20c9c510a0766a7996cdc`.

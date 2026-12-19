@@ -1,13 +1,9 @@
 # Linux host filesystem prerequisite
 
-The current Linux build packages the private VeraCrypt engine and creator.
-Setup installs `lurker-fs` separately. It runs filesystem code locally
-through LKL and host FUSE. The [packaging policy](../../../BUILD_AND_PACKAGING/packaging/unix-packaging.md#filesystem-components)
-requires delivery of the helper with its sources and patches when no
-suitable package is available. These build steps are for maintainers.
-Verify a private or separately packaged helper with the same protocol
-and permission checks.
-There is no VM, network transport, loop device or device mapper in this route.
+Build `lurker-fs` separately from the VeraCrypt engine and
+[ship both](../../../BUILD_AND_PACKAGING/packaging/unix-packaging.md#filesystem-components).
+The helper runs filesystem code locally through LKL and host FUSE.
+It needs no VM, network transport, loop device or device mapper.
 
 Keep at least 2 GiB free throughout preparation and compilation; allow roughly
 8 GiB for a cold source/object cache on an uncompressed filesystem. Use a new

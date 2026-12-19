@@ -1,8 +1,8 @@
 # Experimental macOS UFS2 writer
 
 **Use disposable images only.** The upstream writer warns of data loss.
-The current package omits it. UFS2Tool formats the image and fuse-ufs
-mounts it. Both use BSD-2-Clause. Use separately installed native macFUSE.
+UFS2Tool formats the image and fuse-ufs mounts it. Both use BSD-2-Clause.
+Install native macFUSE separately.
 
 The adapter refuses directory moves between parents because upstream
 leaves `..` and link counts stale. Same-parent renames and regular file

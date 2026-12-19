@@ -1,5 +1,9 @@
 # Development policy
 
+The specifications in `DIRECTIVES/` and `docs/` take precedence over
+current code, scripts and tests. Use the [support catalog](CATALOGS/README.md)
+for scope and [plans](../PLAN/) for implementation gaps.
+
 Edit on the coordinator. [Prepare](../ENVIRONMENT_SETUP/README.md),
 [build](../BUILD_AND_PACKAGING/README.md) and [test](../TEST_SUITES/README.md)
 on the target by default. Commit coherent changes and identify the revision tested.
@@ -49,10 +53,11 @@ folder backings.
 
 ## Delivery of patches and extensions
 
-Users can install platform or upstream packages and enable OS features.
-Document any required steps. For everything else, **include the source
-and patches with Lurker and ship the built component** in the application
-or a matching package alongside it. Follow the [redistribution terms](CATALOGS/PLATFORMS.md#integration-and-release-requirements).
+Document any platform or upstream packages and OS settings users need.
+If those cannot supply a required component, **include its source and
+patches in Lurker, build it and ship it with the release**. It can be
+part of the application or a matching package. Respect the
+[redistribution terms](CATALOGS/PLATFORMS.md#integration-and-release-requirements).
 A missing optional component limits only the operations that need it.
 
 ## Experimental filesystem support

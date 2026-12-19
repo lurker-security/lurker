@@ -23,9 +23,9 @@ need a working combination on the same OS and source type.
 
 ## Stable installation paths
 
-Check the [creation options](../../../lurker/crates/lurker-core/src/api.rs),
-formatter and mount driver separately. See [release packaging work](../../PLAN/OPTIONAL_STORAGE.md#release-delivery)
-for helpers that Setup builds outside the main package.
+Creation needs a formatter and a writable driver. Follow the
+[delivery rules](../DEVELOPMENT.md#delivery-of-patches-and-extensions)
+for both, including any required helpers.
 
 ### Linux
 
@@ -98,10 +98,9 @@ to extensions for these operations. Use disposable data for experiments.
 - **Linux APFS.** No creation or writes. The writer warns of corruption.
   Only a separately qualified read-only import could enter stable scope.
   https://raw.githubusercontent.com/linux-apfs/linux-apfs-rw/80f5db04ecd3b240fee4c67829a5b5465f11f63f/README.rst
-- **Linux HAMMER2.** The [builder](../../../tools/environment/scripts/build-linux-hammer2.py)
-  stages a module and formatter. The package omits both and Lurker disables
-  creation. Use a matching package or bundle the upstream sources, patches
-  and binaries for the stable kernel. Upstream limits writes to disposable images.
+- **Linux HAMMER2.** Use a module and formatter for the stable kernel.
+  Where packages lack them, bundle the upstream source, patches and
+  binaries. Limit writes to disposable images. See [open work](../../PLAN/OPTIONAL_STORAGE.md#release-delivery).
   https://raw.githubusercontent.com/jdmanring/linux_hammer2/84b431b67b26e8f0f56f23455ac063be52e31757/README.md
 - **FreeBSD HAMMER2.** Use the platform package matching the kernel.
   Keep experimental writes on disposable images.

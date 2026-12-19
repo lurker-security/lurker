@@ -32,9 +32,12 @@ For both checks, create, open, write, close, reopen and compare the data.
 - [ ] **Experimental cases.** Reconcile the [executable inventory](../TEST_SUITES/CASE_SELECTION.md)
   with the packaged operations and documented prerequisites. Distinguish
   a missing dependency from an operation the product disables. Keep
-  refusal checks and report experiments separately. For Linux HAMMER2,
-  check upstream package availability and the existing builder's kernel
-  requirements against each target. Limit writes to disposable images.
+  refusal checks and report experiments separately.
+- [ ] **Linux HAMMER2.** The [builder](../../tools/environment/scripts/build-linux-hammer2.py)
+  stages the module and formatter. The package omits them and Lurker
+  disables creation. Check for compatible packages on each stable target.
+  Where needed, bundle both components for experimental use and verify
+  creation and writes on disposable images.
 
 ## Targeted tests
 

@@ -69,11 +69,12 @@ passwordless elevation nor loads kernel modules.
 
 ## Filesystem components
 
-Unix staging includes the [NetBSD private providers](bsd-packaging.md#netbsd).
-Setup builds Linux `lurker-fs` and the FreeBSD guardian separately. These
-helpers still need [release packaging](../../PLAN/OPTIONAL_STORAGE.md#release-delivery).
-Verify the installed executable paths and loaded libraries. On Linux,
-check protocol 5 and the system `fusermount3`.
+Ship the [Linux `lurker-fs` helper](../../ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md)
+and [FreeBSD guardian](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md)
+with their respective releases. Build each separately from the private
+encryption engine. Verify installed paths and libraries. Linux requires
+protocol 5 and the system `fusermount3`. Stage the [NetBSD providers](bsd-packaging.md#netbsd)
+privately.
 
 ## Portable Unix archives
 
@@ -121,7 +122,7 @@ Record mode is a build-caller attestation linking hashes to the verified clean s
 
 Backend build entry points (no installation):
 
-- Linux VeraCrypt uses `tools/build/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone. For the current layout, install the [filesystem helper](../../ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md) separately.
+- Linux VeraCrypt uses `tools/build/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone.
 - gocryptfs and stable CryFS: `tools/build/backends/build-folder-backends.py`.
 - Cryptomator and reduced private JRE: `tools/build/backends/build-cryptomator.py`.
 - DragonFly VeraCrypt uses `tools/build/backends/build-dragonfly-tcplay.py` to supply `lurker-tcplay`.

@@ -33,17 +33,15 @@ Keep the distribution's driver configuration.
   the package source, tools and module against the running kernel. A
   compatible upstream package or an automatic module build can fill a
   repository gap. If none works, report ZFS unavailable on that kernel.
-- **HAMMER2** is [experimental](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
-  The [builder](../../tools/environment/scripts/build-linux-hammer2.py)
-  stages a module and formatter. Setup does not install them.
+- **HAMMER2** needs a matching module and formatter for
+  [experimental use](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+  Use a suitable package or prepare both for the Lurker release.
 - **Unprivileged VeraCrypt** needs login-user FUSE access and
   [`lurker-fs`](native/linux-userspace/HOST_FILESYSTEM.md). Its embedded
   LKL runs in userspace.
 
-Setup and Build do not use the standalone [ZFS pin](../../tools/environment/scripts/build-linux-zfs.py),
-[NTFS3 or UFS rebuilds](../../tools/environment/scripts/build-linux-fs-module.py)
-or [legacy installer](../../tools/environment/src/lurker_lab/environment/linux_drivers.py).
-Keep them out of release preparation.
+Keep the distribution's NTFS3 and UFS drivers. Do not change kernels
+or force a newer ZFS version to pass a test.
 
 ## Distribution packages and host tools
 

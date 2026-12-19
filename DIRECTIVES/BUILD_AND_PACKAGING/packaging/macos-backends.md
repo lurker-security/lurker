@@ -8,6 +8,11 @@ from the system Python, the application payload and installed product commands.
 
 Build VeraCrypt with `python tools/build/packaging/build-macos-backends.py --fuse-runtime macfuse`. Stage gocryptfs and CryFS with `tools/build/backends/build-folder-backends.py` and the private Java runtime with `tools/build/backends/build-cryptomator.py`. From the same checkout build the full artifact with `python tools/build/packaging/build-macos-dmg.py --folder-backends gocryptfs cryfs cryptomator`. Use the native tools and deployment target recorded in the builder manifests.
 
+Include the [Btrfs and XFS guardian](../../ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md)
+and [patched exFAT driver for CryFS](../../ENVIRONMENT_SETUP/native/macos/exfat-macfuse.md)
+in the [release build](../BUILD.md#experimental-filesystems-and-companion-packages).
+Users install and approve macFUSE and FUSE-T separately as needed.
+
 Before signing, set the app directories to `0755` and the non-executable files to `0644`.
 Keep the executable modes and the runtime links. Apply these changes only to the staged copy.
 Record the expected modes in the build input manifest. Verify them on the mounted image and the detached copy.

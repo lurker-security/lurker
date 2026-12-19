@@ -64,9 +64,9 @@ create or manage a VM, resize storage or change persistent host configuration.
 
 ## Select release inputs
 
-[Review versions](../SPECS/DEVELOPMENT.md#release-updates) before building.
-Build uses the selected sources and [target backends](../../tools/common/src/lurker_lab/common/recipes/release_profile.py).
-Report a missing required backend instead of silently dropping it.
+Select backends from the [support catalog](../SPECS/CATALOGS/README.md)
+and [review versions](../SPECS/DEVELOPMENT.md#release-updates) before building.
+Report any missing required backend.
 
 - **Wrap** the target OS's stable encryption tools. Declare native dependencies
   such as FreeBSD's [`pefs-kmod`](packaging/bsd-packaging.md).
@@ -78,11 +78,9 @@ Report a missing required backend instead of silently dropping it.
 
 ### Experimental filesystems and companion packages
 
-Apply the same [delivery rule](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
-to experimental filesystems. A helper built during Setup can ship in
-the application or alongside it as a matching package. The current
-[Build to QA interface](packaging/package-interface.md) carries one main
-package per host.
+Include the source and patches for any [extension Lurker supplies](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions).
+Build it for the target and deliver it in the main package or alongside
+it. This includes experimental support and helpers built during Setup.
 
 ## Build procedure
 

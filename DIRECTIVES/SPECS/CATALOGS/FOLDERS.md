@@ -7,9 +7,8 @@ for platform coverage.
 
 ## Directory create profiles
 
-The [folder builder](../../../tools/build/backends/build-folder-backends.py)
-selects gocryptfs and CryFS versions and patches. [Check existing vaults](../DEVELOPMENT.md#release-updates)
-when upgrading. Keep format settings separate from engine versions.
+Use [stable upstream releases](../DEVELOPMENT.md#encryption-sources)
+for portable engines. Keep format settings separate from engine versions.
 
 | Method | New directory profile |
 | --- | --- |
@@ -78,8 +77,8 @@ and [jFUSE port](../../ROADMAP/DRAGONFLY_JFUSE_PORT/README.md).
   https://raw.githubusercontent.com/cryfs/cryfs/1.0.3/README.md
 - **macOS CryFS** cannot publish new blocks exclusively on Apple's exFAT
   driver. The [macFUSE exFAT adapter](../../ENVIRONMENT_SETUP/native/macos/exfat-macfuse.md)
-  supplies that operation but still needs [release packaging](../../PLAN/OPTIONAL_STORAGE.md#release-delivery).
-  This restriction does not affect exFAT inside a disk image.
+  supplies that operation. Include the patched driver with Lurker for
+  this use. Disk images use the system exFAT driver.
 - **OpenBSD and NetBSD CryFS** exclude exFAT backing because the required
   hard links are unavailable.
 - **FreeBSD PEFS** excludes NTFS after nested access fails with `EBADF`
