@@ -18,7 +18,9 @@ For R01, require WAL mode and synchronous FULL. Use one integer primary key and 
 Commit row `(1, 'first')` before the first close. Commit `(2, 'second')` after the first reopen.
 Compare both ordered rows after the second reopen. Require `PRAGMA integrity_check` to return only `ok`.
 For R02, use the UTF-8 bytes `first` and `second` without line endings. Preserve the separate sentinel file.
-For R03, use gocryptfs, CryFS and Cryptomator only on OS profiles that admit them.
+For R02 and R03, follow the [directory profiles](ENCRYPTION.md). DragonFly BSD
+[directory cases](platforms/DRAGONFLYBSD.md#inactive-cases-requiring-writable-fuse) remain inactive.
+R03 covers gocryptfs, CryFS and Cryptomator.
 Record the PID, birth identity, expected exit, actual exit and archived result.
 Do not treat a missing mount row as proof of a successful backend exit.
 For R07, cancel during a fresh create prompt. Test invalid unlock against an existing closed fixture.
@@ -68,15 +70,11 @@ On FreeBSD, select `--suite regression` or `--suite freebsd-profile`. Run gocryp
 
 On NetBSD and OpenBSD, select `--suite regression`. Run CryFS on a private plain FFSv2 image. The suite records the original image, vnode unit, and filesystem identity. On OpenBSD, the suite uses passwordless `sudo` for the installed CryFS commands and reads the native mount and session state with administrator authority. On both hosts, run all three preferences phases as the test login. Verify normal close before the suite detaches the vnode and removes the FFSv2 image.
 
-On DragonFly, select `--suite regression`. Run CryFS, gocryptfs, and Cryptomator on separate plain HAMMER2 images. The suite records the native DATA filesystem identity for each image. Use passwordless `sudo` for CryFS creation and for each mount and unmount. Create gocryptfs and Cryptomator vaults as the test login. Run all three preferences phases as the test login. Verify normal close before the suite detaches the vnode and removes its image.
-
 ## R03 folder worker recovery
 
 Select `--suite regression` on an assigned Linux test host. The suite runs one installed case for each of gocryptfs, CryFS, and Cryptomator. Use native FUSE, Python with SQLite, and Linux PID file descriptor support.
 
 The script commits fixed file and database data in a new vault. It identifies the original worker and sends SIGKILL through its PID file descriptor. It uses ordinary CLI close with the original ciphertext path. Require a failed close, an archived record for the original session, and evidence of the worker signal or of the missing exit result. Reopen the original vault. Verify the file bytes and the database before normal close.
-
-On DragonFly BSD, select `--suite regression` or `--suite dragonfly-platform`. Run gocryptfs, CryFS, and Cryptomator on separate plain HAMMER2 images. After the fixed files are synced, match the live worker to the native mount and the original monitor. Send SIGKILL to the worker and check its exit status. Run the installed CLI unmount command with the original ciphertext directory. Require exit 1, a diagnostic that reports SIGKILL, and the original failed session archive. Reopen with Auto. Verify the original bytes, append the fixed data, and verify all five final hashes after another reopen. Close normally and release the backing. Native installed results remain open.
 
 On FreeBSD, select `--suite regression` for gocryptfs, CryFS, and Cryptomator. On NetBSD, select it for CryFS. Use a separate plain UFS2 image for each case. Match the original mounted session to the worker and monitor. Verify the exit signal before the ordinary CLI close. Check the failed session archive and the cached mount table before access to the mountpoint. After a confirmed release, reopen the vault, verify and append the fixed bytes, and verify all five final hashes after another reopen. If the product retains an active session, keep the fixture and report the failure. These four cases still need native installed results.
 

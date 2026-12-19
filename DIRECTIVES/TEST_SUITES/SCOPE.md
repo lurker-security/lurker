@@ -50,12 +50,8 @@ method, filesystem or OS to a later phase.
 
 ## Upstream test machines
 
-Use the [stable OS and package policy](../SPECS/DEVELOPMENT.md) for release
-qualification. Select each release's stable targets before Build and use
-the same targets for QA. The table records reference systems for this
-phase. Review it at each [release update](../SPECS/DEVELOPMENT.md#release-updates).
-Record the exact macOS release and rolling package snapshot as applicable.
-A result applies only to the system and package recorded for that run.
+Build and QA use the same [stable targets](../SPECS/DEVELOPMENT.md#release-targets).
+Refresh these reference versions when the targets change.
 
 | Host ID | Upstream reference system | Architecture |
 | --- | --- | --- |
@@ -71,13 +67,9 @@ A result applies only to the system and package recorded for that run.
 | `dragonflybsd` | DragonFly BSD 6.4.2 | x86_64 |
 | `macos` | Physical Mac with Apple silicon | arm64 |
 
-Record the observed OS, architecture, kernel release and Linux distribution
-version when available. Check the selected release target and its required
-capabilities. An older reference table or installer profile alone cannot
-exclude a newly selected stable version. Investigate any mismatch with
-the actual build target before crediting the result. For a [saved package](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs),
-check compatibility on the current host. Within a reboot case, still check
-that the expected machine and kernel returned.
+Record the actual OS release or rolling snapshot, architecture and kernel.
+Check compatibility against the selected package, including [reused builds](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
+After reboot, verify the expected machine and kernel.
 
 ## Check readiness without changing the host configuration
 

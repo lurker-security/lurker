@@ -203,9 +203,17 @@ On FreeBSD, use this selection for separate GELI and VeraCrypt files with UFS1, 
 Use `--suite freebsd-device-storage` for all 36 FreeBSD V01 cases in one package cycle. It runs GELI and VeraCrypt on separate files and GPT partitions. It covers UFS1, UFS2, ext4, HAMMER2, exFAT, NTFS, ZFS, XFS, and Btrfs. Without an assignment, use one private file-backed disk on the local CTL CAM SIM. This also applies to F02 device cases. Block the device case if the local port cannot be isolated or an explicit assignment is invalid. See the [FreeBSD partition procedures](platforms/FREEBSD.md#v01-xfs-and-btrfs-partitions).
 On NetBSD, this selection uses separate CGD files for FFSv1, FFSv2, NTFS, FAT32, HAMMER2, ext4, exFAT, and ZFS. On each open it checks the native mount and expected filesystem identity. It also checks the ext4, exFAT, and ZFS filesystem sizes against the original CGD slice before test writes. Use `--suite netbsd-wedge` for N02, V01 with these eight filesystems on an assigned wedge, and V01 with NTFS, FAT32, HAMMER2, ext4, exFAT, and ZFS files in one package cycle. Each case retires its fixture before the next case starts. The `netbsd` selection also includes the wedge cases.
 On OpenBSD, this selection uses separate CRYPTO and VeraCrypt files and separate RAID1C file pairs for FFSv1 and FFSv2. It verifies the original vnodes and filesystem identity on every open. RAID1C also checks the original pair and its descriptor.
-On DragonFly BSD, this selection includes V01 LUKS1 on UFS1, HAMMER2, ext4, exFAT, and NTFS, V01 VeraCrypt on HAMMER2, UFS1, FAT32, ext4, exFAT, and NTFS, both Y01 file lifecycles, the Y02 HAMMER2 file, and the Y08 FAT32 exchange case. Y08 verifies geometry, caller ownership, and the fixed file after reopen.
-Use `--suite bsd-directory-storage` for V02 on plain backing. FreeBSD uses UFS1, UFS2, ext4, HAMMER2, and ZFS with CryFS, gocryptfs, Cryptomator, and PEFS. FreeBSD also uses exFAT and NTFS with CryFS, gocryptfs, and Cryptomator. DragonFly uses HAMMER2, UFS1, exFAT, ext4, and NTFS with those three engines. NetBSD uses FFSv1, FFSv2, ext4, NTFS, HAMMER2, and ZFS with CryFS. OpenBSD uses FFSv1, FFSv2, and NTFS with CryFS. The same fixed payload and namespace checks run inside the directory vault. The script checks both accounts, records the optional filesystem features, and releases the vault and the backing image.
-Use `--suite dragonfly-platform` to run both Y01 file lifecycles, the Y02 HAMMER2 file, the five Y04 gocryptfs backing cases, the Y05 replacement controls, the nine Y06 helper and process-loss cases, the Y08 exchange case, and all three DragonFly R03 CLI cases in one native package cycle. The Y02 file case checks namespace changes and sync, then compares the original DATA filesystem and cluster UUID on each open. Use `--suite dragonfly-device` for file and partition coverage. Only the encrypted device routes require a [disposable assigned ATA partition](platforms/DRAGONFLYBSD.md#assigned-data-partition). Each V01 and Y02 partition case requires its matching file case to pass first. V01 runs LUKS1 and VeraCrypt on UFS1, HAMMER2, ext4, exFAT, and NTFS. Y02 uses VeraCrypt with HAMMER2. V02 runs fifteen image cases and three plain HAMMER2 partition cases. For V02 without an assignment, create a private 1026 MiB GPT vnode disk. An invalid assignment blocks the affected operation. Never substitute another disk.
+On DragonFly BSD, use the [stable disk cases](platforms/DRAGONFLYBSD.md#stable-disk-cases)
+in `bsd-file-storage`, `dragonfly-platform` and `dragonfly-device`.
+For encrypted partitions, verify the [assigned disk](platforms/DRAGONFLYBSD.md#assigned-data-partition)
+and pass the matching file case first. The inventory also lists
+[inactive FUSE cases](platforms/DRAGONFLYBSD.md#inactive-cases-requiring-writable-fuse).
+
+Use `--suite bsd-directory-storage` for V02 on plain backing. Follow the
+[host tables](FILESYSTEMS.md) for the engines and filesystems. Check the
+payload, namespace and both accounts. Record optional features and release
+the vault and backing image.
+
 Use `--suite linux-btrfs` for the V01 and V04–V06 regular-file cases with LUKS2 and kernel-backed VeraCrypt. It also runs V01 with each backend on a suite-owned loop device, and V08 with LUKS2. The cases use Btrfs inside each container.
 V01 verifies the native source chain and the final payload. It tests access as an unrelated user and records the Btrfs feature observations.
 The VeraCrypt device case checks the loop backing before it sends the fixed quick-format reply. It verifies the same source, both header digests, and native mapper extent on each open. The result applies to the owned test loop.
@@ -233,7 +241,7 @@ The native mount table reports the backing block device. Bind both observations
 to the held mount ID and inode. Use the backing device in the filesystem source
 check and the volume device in the payload descriptor checks.
 
-Use `--suite linux-directory` for V02 on Btrfs, ext4, XFS, exFAT, NTFS, UFS1, UFS2, HAMMER2, OpenZFS, and APFS with CryFS, gocryptfs, and Cryptomator. The suite keeps the plain backing mounted during the three vault opens. It checks all file and namespace actions, caller access, and final resource release. The NTFS backing uses `mkntfs` and the same writable kernel driver requirement as the NTFS file cases. On the default Btrfs backing, the suite also checks V04–V06 refusals and reads the V09 format and key wrapping parameters for all three directory engines.
+Use `--suite linux-directory` for V02 with CryFS, gocryptfs and Cryptomator on [eligible Linux backings](platforms/LINUX.md). The suite keeps the plain backing mounted during the three vault opens. It checks all file and namespace actions, caller access, and final resource release. The NTFS backing uses `mkntfs` and the same writable kernel driver requirement as the NTFS file cases. On the default Btrfs backing, the suite also checks V04–V06 refusals and reads the V09 format and key wrapping parameters for all three directory engines.
 Use `--suite storage-options` for V08 on Linux or BSD. The installed CLI creates a default file container. On the closed file, request a mount with `--readonly`. On a separate empty directory, request directory creation with an inner filesystem option. Require the specified errors, zero credential prompts, unchanged files, and unchanged native storage.
 On BSD, this selection also runs V04 for each default directory route. Close the vault and try one wrong passphrase. Check that the CLI refuses the request, the original directory stays in place, and no mount or session remains. Open the vault with the correct passphrase and verify the original data.
 For BSD V05, keep the vault open. Request a second mount at a separate empty directory. Use the original source path first, then a symbolic link to the same source. Check that both requests fail and the original mount and files stay the same.
@@ -249,7 +257,19 @@ Use `--suite linux-veracrypt-metadata` to run twelve Linux V09 cases. The instal
 Use `--suite bsd-veracrypt-metadata` for six VeraCrypt V09 cases per host on FreeBSD, OpenBSD, or DragonFly BSD. The installed CLI creates and opens a vault for each combination of AES, Serpent, or Twofish and a passphrase or binary keyfile. FreeBSD and OpenBSD use UFS2. Their installed VeraCrypt helper reports the cipher, XTS key sizes, key derivation function, and format. DragonFly BSD uses HAMMER2. Provide the native `libgcrypt.so.20` for the DragonFly BSD test, which authenticates both headers and records the public format, cipher, key derivation, and payload extent. The suite verifies the original native device and filesystem. It closes the vault normally, checks that both header regions stayed the same, and releases the fixture.
 Use `--suite openbsd-softraid-metadata` for the CRYPTO and RAID1C V09 cases. The suite reads the native format, cipher, key sizes, and bcrypt profile from each private file. For RAID1C, it checks the descriptor and both native member identities. It opens the original FFSv2 volume through the installed CLI and checks the native vnodes and mount. After normal close, it checks that the recorded fields stayed the same and that the native resources are gone.
 Use `--suite linux-userspace-veracrypt` for the login-user VeraCrypt V01 lifecycle on Btrfs, ext4, XFS, exFAT, NTFS, and FAT32. Provide the host filesystem helper, FUSE, and the formatter for the inner filesystem. Each case verifies the original decrypted filesystem, the file and namespace actions, both account checks, and normal close. The selection also runs V04–V06 on Btrfs. It verifies refusal of a wrong passphrase, refusal of duplicate opens on the original path and a hard link, and refusal of a busy close. It verifies that the protected data remains intact and that the original vault can reopen and close normally.
-Use `--suite directory-metadata` for the gocryptfs and Cryptomator V09 cases on Linux, FreeBSD, DragonFly BSD, and macOS. It also runs CryFS V09 on all eleven hosts and PEFS V09 on FreeBSD. It creates a vault on the default native backing and reads the public format and key wrapping parameters. Cryptomator also checks the key file and signature encoding. On OpenBSD and DragonFly BSD, the test uses the native OpenSSL library verified during preflight and the disposable vault's passphrase to authenticate both CryFS configuration layers directly. It records the format, cipher, and block size, then verifies that the configuration hash stayed the same. On the other hosts, CryFS opens the original vault with the installed engine. NetBSD uses the normal PUFFS mount and makes no payload writes. Linux, FreeBSD, and macOS request a read-only mount. The Mac case uses local FSKit. The test checks the cipher and block size, waits for the engine to close, and verifies that the configuration bytes stayed the same. PEFS checks the cipher, declared password iteration count, and verifier file with each credential type. The report excludes key material. The suite verifies that no vault is open, then releases the backing.
+Use `--suite directory-metadata` for V09 with the [supported directory engines](ENCRYPTION.md).
+Create on the default backing and read the format and key wrapping parameters.
+Exclude key material from the report.
+
+- **Cryptomator** also checks the key file and signature encoding.
+- **CryFS** on OpenBSD uses native OpenSSL to authenticate both configuration
+  layers. NetBSD uses PUFFS without payload writes. Linux, FreeBSD and macOS
+  request read-only mounts, using local FSKit on macOS. Check the cipher,
+  block size and unchanged configuration after close.
+- **PEFS** checks the cipher, password iteration count and verifier file
+  for each credential type.
+
+Verify that no vault remains open before releasing the backing.
 
 Use `--suite macos-images` for the Apple disk image, native APFS, and VeraCrypt V09 cases. The Apple case reads the public AES-256 image header and checks the inner APFS volume through a normal open. The native APFS case verifies that the plain disk image contains a locked, encrypted APFS data volume. It records the native encryption and migration fields, then detaches the original test image. With macFUSE available, the VeraCrypt cases authenticate AES, Serpent, and Twofish images with passphrases and binary keyfiles. They read the native cipher, XTS key sizes, key derivation function, and format fields. They close each vault normally and verify that its two header regions stayed the same.
 Use `--suite macos-storage` for V01 file and virtual GPT cases and V02 plain backing images. See the [Mac file routes](platforms/MACOS.md#v01-file-storage-pilot), [partition prerequisites](platforms/MACOS.md#v01-virtual-gpt-partitions) and [directory cases](platforms/MACOS.md#v02-directory-storage-pilot).
@@ -515,13 +535,15 @@ Pass the full key with `--case`. The test creates a private VeraCrypt file, writ
 
 After an interruption, use `lurker-test collect` with the current site file and original round ID. Do not remove a fixture if ownership is uncertain.
 
-### FreeBSD and DragonFly directory vault reboot
+### FreeBSD directory vault reboot
 
-Set `allow_reboot = true` for the assigned FreeBSD or DragonFly BSD guest. Select each directory route by its full V10 key. On FreeBSD, use `--suite freebsd-reboot` and replace `ENGINE` in `freebsd/V10/ENGINE/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, `gocryptfs`, or `pefs`. On DragonFly BSD, use `--suite dragonfly-reboot` and replace `ENGINE` in `dragonflybsd/V10/ENGINE/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default` with `cryfs`, `cryptomator`, or `gocryptfs`.
-
-The test writes the payload to a directory vault on a plain filesystem image. After a normal reboot, the test verifies release of the old mounts and devices. It remounts the original image, checks the original UFS2 or HAMMER2 identity, opens the original vault, and compares the five hashes. The tests share one saved package installation. Use the current site file and original round ID to collect after an interruption.
-
-For the [DragonFly Y07 combined reboot](platforms/DRAGONFLYBSD.md#y07-combined-directory-reboot), select `--suite dragonfly-reboot --case Y07` with a saved candidate. This case requires reboot permission. Without an assignment, use a private GPT vnode disk. Reattach the same image and verify its original HAMMER2 partition after reboot. With an assignment, verify the original disposable partition before use. All three directory engines stay open through one reboot.
+Set `allow_reboot = true` on the assigned disposable FreeBSD guest.
+Use `--suite freebsd-reboot` with the full case key
+`freebsd/V10/ENGINE/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default`.
+Replace `ENGINE` with `cryfs`, `cryptomator`, `gocryptfs` or `pefs`.
+Keep the installed package and the original plain UFS2 image.
+After reboot, verify release of the previous mounts and devices, remount
+the original filesystem, reopen the vault and compare the five hashes.
 
 ### Standalone FreeBSD reboot
 
@@ -535,8 +557,8 @@ lurker-test freebsd-shutdown --resume OPERATION_ID
 
 Resume verifies the saved reboot request, guest, kernel, and host lock. It uses the original installed CLI digest and committed payload to finish the readback. It sends no second reboot request and creates no new vault. If readback already started and has no verified completion record, retain the original fixture and logs for reconciliation. If readback completed, resume can finish releasing the lock and return the saved result.
 
-If `allow_reboot` is false or absent, exclude V10, F06, N06 and Y07
-on that host. An assigned guest requires the native case for that platform.
+Without `allow_reboot = true`, exclude all reboot cases on that host.
+An assigned guest requires the applicable native case for its platform.
 
 Configure the guest to mount the work and results filesystems at their assigned paths before it accepts SSH after reboot. If a mount is missing, restore the original filesystem at its assigned path. Use `lurker-test collect` with the current site file and original round ID to continue from the saved checkpoint.
 
@@ -626,7 +648,7 @@ Use the same round ID to collect late evidence and publish a new snapshot.
 
 ## Execute the normal reboot cases
 
-Use the saved-package round procedures for [Linux vaults](ROUND.md#linux-vault-reboot-in-a-round), [NetBSD vaults](ROUND.md#netbsd-vault-reboot-in-a-round), [OpenBSD CRYPTO](ROUND.md#openbsd-crypto-reboot-in-a-round), [OpenBSD CryFS](ROUND.md#openbsd-cryfs-reboot-in-a-round), [DragonFly LUKS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round), [FreeBSD GELI](ROUND.md#freebsd-geli-reboot-in-a-round), and [FreeBSD and DragonFly directory vaults](ROUND.md#freebsd-and-dragonfly-directory-vault-reboot). Use the [standalone FreeBSD procedure](ROUND.md#standalone-freebsd-reboot) for separate native checks. The coordinator stays on the original machine while the assigned guest restarts. Share the host lock, native reboot request and new-boot checks through `common/`. Never invoke Setup.
+Use the saved-package round procedures for [Linux vaults](ROUND.md#linux-vault-reboot-in-a-round), [NetBSD vaults](ROUND.md#netbsd-vault-reboot-in-a-round), [OpenBSD CRYPTO](ROUND.md#openbsd-crypto-reboot-in-a-round), [OpenBSD CryFS](ROUND.md#openbsd-cryfs-reboot-in-a-round), [DragonFly LUKS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round), [FreeBSD GELI](ROUND.md#freebsd-geli-reboot-in-a-round), and [FreeBSD directory vaults](#freebsd-directory-vault-reboot). Use the [standalone FreeBSD procedure](ROUND.md#standalone-freebsd-reboot) for separate native checks. The coordinator stays on the original machine while the assigned guest restarts. Share the host lock, native reboot request and new-boot checks through `common/`. Never invoke Setup.
 
 1. Freeze the [host permissions](SCOPE.md#host-permissions) before dispatch. Exclude normal reboot cases unless the guest has `allow_reboot = true`. An assigned host requires an executable native case.
 2. On the old boot, verify the installed candidate, the shutdown configuration, and the assigned fixture. Write and append the fixed payload. Save the five expected hashes and the original mount and backing identities outside the vault.
@@ -656,7 +678,8 @@ For DragonFly LUKS1 on UFS1, load the stock device mapper on the confirmed new b
 
 For [BSD VeraCrypt file reboot cases](ROUND.md#bsd-veracrypt-file-reboot), keep the original image and empty mountpoint directory across the reboot. Compare the native mount, provider, and session observations with those from before vault creation. Use the confirmed new boot for the native mount observation. Reopen the same image and match its filesystem identity and original header digests. Use UFS2 on FreeBSD, FFSv2 on OpenBSD, and HAMMER2 on DragonFly BSD.
 
-For FreeBSD and DragonFly directory vaults, keep the original plain backing image across the reboot. Verify release of the old plaintext mount, session, and backing device. Mount the same image and check the filesystem and ciphertext directory identities before reopen. FreeBSD uses UFS2 and DragonFly uses HAMMER2. If the original session remains, save the failure and retain the fixture under the original lock.
+For [FreeBSD directory vaults](#freebsd-directory-vault-reboot), verify the
+ciphertext directory identity. If the original session remains, record
+the failure and retain the fixture under the original lock.
 
-Run each authorized reboot route once. Y07 uses a private virtual disk and
-requires reboot permission. It requires no separate disk assignment.
+Run each authorized reboot case once.

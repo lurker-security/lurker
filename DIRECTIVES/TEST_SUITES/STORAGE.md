@@ -46,6 +46,6 @@ Run V04 through V07 once per admitted backend on the default fixture, including 
 Run V08 on one default file fixture per host. Use a directory backend with an inner filesystem option for the invalid selection.
 Run V09 for each accepted cipher and credential class. Use separate cases for each combination.
 Use the fixed directory profiles from [folder encryption](../SPECS/CATALOGS/FOLDERS.md). Read existing metadata without changing ownership.
-Run V10 once per admitted backend on its default fixture for each guest. Use one checkpoint and one reboot per case. Verify release before reusing a device or mountpoint. DragonFly Y07 checks three vaults together on a separate assigned HAMMER2 disk.
+Run V10 once per admitted backend on its default fixture for each guest. Use one checkpoint and one reboot per case. Verify release before reusing a device or mountpoint.
 Exclude V10 when the guest lacks [reboot permission](SCOPE.md#host-permissions). macOS has a separate reopen test.
 Keep abrupt power loss, manual repair, force and recovery evidence separate from normal close and reboot.
