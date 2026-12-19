@@ -2,11 +2,9 @@
 
 ## Planning summary notation
 
-This notation belongs to the research tables. See the [README](../../README.md#filesystems-inside-encrypted-volumes)
-for its own legend. Use the [current driver policy](../../DIRECTIVES/SPECS/DEVELOPMENT.md#filesystem-sources)
-when choosing an implementation. Commercial and trial drivers are excluded.
-A free, established closed-source solution can qualify. An experimental
-filesystem needs a user-installable route on the stable target.
+These tags describe research candidates. See the [README legend](../../README.md#filesystems-inside-encrypted-volumes)
+for product support and the [driver policy](../../DIRECTIVES/SPECS/DEVELOPMENT.md#filesystem-sources)
+for eligible implementations.
 
 **Legend**
 

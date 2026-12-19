@@ -6,8 +6,8 @@
 - **macOS** · Apple silicon
 - **BSD** · FreeBSD, OpenBSD, NetBSD and DragonFly BSD on x86-64
 
-The six Linux distributions share a column. Check package availability
-on each [stable target](../DEVELOPMENT.md#release-targets) separately.
+The six [Linux targets](../DEVELOPMENT.md#release-targets) share a column.
+Package availability varies by distribution.
 
 - **Platform or upstream support** covers operations provided by the OS
   or upstream, even when Lurker bundles the engine.
@@ -70,19 +70,11 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 On NetBSD, CryFS requires [user mounts and access to `/dev/puffs`](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cryfs).
 It supports neither exFAT backing nor SQLite WAL.
 
-### Blocked by missing writable FUSE
-
-| Encryption method | DragonFly BSD |
-| --- | --- |
-| gocryptfs | Requires writable FUSE |
-| CryFS 1.x | Requires writable FUSE |
-| Cryptomator | Requires writable FUSE |
+DragonFly BSD directory engines require [writable FUSE](FOLDERS.md#experimental-dragonfly-bsd-paths).
 
 ## Single-file encryption
 
-The table covers [single-file methods](FILES.md). For new public-key
-encryption, check [post-quantum requirements and package availability](POST_QUANTUM.md)
-on each of the eleven platforms.
+[Single-file methods](FILES.md) · [Post-quantum support by platform](POST_QUANTUM.md)
 
 ### Platform or upstream support
 
@@ -130,15 +122,15 @@ See [NetBSD access limits](FILESYSTEMS.md#netbsd) and
 
 ### Experimental support
 
-Check [availability and write restrictions](FILESYSTEMS.md#experimental-paths) for each target.
+The table lists operations under evaluation. See [availability and write limits](FILESYSTEMS.md#experimental-paths).
 
 | Filesystem | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
 | --- | --- | --- | --- | --- | --- | --- |
-| ext4 | — | Writes | — | — | Writes | Writable FUSE |
+| ext4 | — | Writes | — | — | Writes | Needs writable FUSE |
 | XFS | — | — | — | RO | — | — |
-| APFS | Writes | — | RO | RO | — | — |
+| APFS | Writes disabled | — | RO | RO | — | — |
 | UFS1 / FFSv1 | Writes | — | — | — | — | — |
 | UFS2 / FFSv2 | Writes | Writes | — | — | — | — |
 | HAMMER2 | Writes | — | Writes | — | — | — |
-| NTFS | — | — | — | — | — | Writable FUSE |
-| exFAT | — | — | — | — | — | Writable FUSE |
+| NTFS | — | — | — | — | — | Needs writable FUSE |
+| exFAT | — | — | — | — | — | Needs writable FUSE |

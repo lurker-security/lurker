@@ -126,5 +126,5 @@ to extensions for these operations. Use disposable data for experiments.
   enforcement and unchanged media before offering either reader.
   https://raw.githubusercontent.com/libyal/libfsapfs/main/README
   https://raw.githubusercontent.com/libyal/libfsxfs/main/README
-- **DragonFly BSD ext4, NTFS and exFAT.** Writes require writable FUSE.
-  Revisit each driver when the stable kernel and userland support it.
+- **DragonFly BSD ext4, NTFS and exFAT.** Writes require writable FUSE
+  on the stable OS.
