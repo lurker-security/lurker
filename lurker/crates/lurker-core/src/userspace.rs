@@ -24,8 +24,15 @@ const READY_TIMEOUT: Duration = Duration::from_secs(45);
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Session {
     version: u32,
+    #[serde(default)]
+    provider: Provider,
+    #[serde(default)]
+    crypto_process: Option<ProcessIdentity>,
+    #[serde(default)]
+    owner_uid: Option<u32>,
     source: PathBuf,
     source_device: u64,
     source_inode: u64,
@@ -36,6 +43,43 @@ struct Session {
     filesystem: Option<String>,
     readonly: bool,
     process: Option<ProcessIdentity>,
+}
+
+/// The original schema had only one provider. Only legacy v1 records may
+/// omit the provider and owner. A new transport gets a distinct path and ABI.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Provider {
+    #[default]
+    Veracrypt4,
+    Luks1V1,
+    Luks2V1,
+}
+
+impl Provider {
+    fn for_method(kind: VolumeType) -> AppResult<Self> {
+        match kind {
+            VolumeType::Veracrypt => Ok(Self::Veracrypt4),
+            VolumeType::Luks1 => Ok(Self::Luks1V1),
+            VolumeType::Luks => Ok(Self::Luks2V1),
+            _ => Err(AppError::new("Choose a file vault provider.")),
+        }
+    }
+
+    fn method(self) -> VolumeType {
+        match self {
+            Self::Veracrypt4 => VolumeType::Veracrypt,
+            Self::Luks1V1 => VolumeType::Luks1,
+            Self::Luks2V1 => VolumeType::Luks,
+        }
+    }
+
+    fn raw(self, dir: &Path) -> PathBuf {
+        dir.join(match self {
+            Self::Veracrypt4 => "raw/.veracrypt_aux_mnt1/volume",
+            Self::Luks1V1 | Self::Luks2V1 => "raw/volume",
+        })
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -101,7 +145,7 @@ fn validate_command(command: &CommandAction) -> AppResult<()> {
             ))
         }
     };
-    if !matches!(kind, VolumeType::Veracrypt | VolumeType::Auto)
+    if !matches!(kind, VolumeType::Veracrypt | VolumeType::Auto) && !matches!(command, CommandAction::Unmount(c) if matches!(c.volume_type, VolumeType::Luks | VolumeType::Luks1))
         || matches!(command, CommandAction::Create(c) if c.volume_type == VolumeType::Auto)
     {
         return Err(AppError::new(
@@ -189,6 +233,7 @@ impl Runtime {
         mountpoint: &Path,
         readonly: bool,
         created_mountpoint: bool,
+        provider: Provider,
     ) -> AppResult<(PathBuf, Session)> {
         let nonce = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -205,7 +250,10 @@ impl Runtime {
         let metadata =
             fs::metadata(source).map_err(|e| AppError::io("Failed to inspect container", e))?;
         let session = Session {
-            version: 1,
+            version: 2,
+            provider,
+            crypto_process: None,
+            owner_uid: Some(crate::effective_uid()),
             source: source.into(),
             source_device: metadata.dev(),
             source_inode: metadata.ino(),
@@ -245,41 +293,57 @@ fn sessions_in(path: &Path) -> AppResult<Vec<(PathBuf, Session)>> {
         }
         let record = OpenOptions::new()
             .read(true)
-            .custom_flags(libc::O_NOFOLLOW)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
             .open(dir.join("session.json"));
         let record = match record {
             Ok(record) => record,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return Err(AppError::io("Failed to open userspace session", e)),
         };
-        let session: Session = serde_json::from_reader(record.take(65536)).map_err(|e| {
-            AppError::new(format!("Invalid userspace session {}: {e}", dir.display()))
-        })?;
-        if session.version != 1 {
-            return Err(AppError::new("Unsupported userspace session version."));
-        }
-        sessions.push((dir, session));
+        sessions.push((dir, read_session(record)?));
     }
     Ok(sessions)
+}
+
+fn read_session(record: File) -> AppResult<Session> {
+    const LIMIT: u64 = 65_536;
+    let invalid = || AppError::new("Invalid or unsupported login-user session record.");
+    let meta = record.metadata().map_err(|_| invalid())?;
+    if !meta.is_file() || meta.nlink() != 1 || meta.mode() & 0o077 != 0
+        || meta.uid() != crate::effective_uid() || meta.len() > LIMIT {
+        return Err(invalid());
+    }
+    let mut bytes = Vec::new();
+    record.take(LIMIT + 1).read_to_end(&mut bytes).map_err(|_| invalid())?;
+    if bytes.len() as u64 != meta.len() { return Err(invalid()); }
+    // Decode the typed record first so duplicate keys and unknown fields fail.
+    let s: Session = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
+    let encoded: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
+    match s.version {
+        1 if s.provider == Provider::Veracrypt4 && s.owner_uid.is_none()
+            && s.crypto_process.is_none() => {}
+        2 if encoded.get("provider").is_some() && s.owner_uid == Some(crate::effective_uid())
+            && (s.provider != Provider::Veracrypt4 || s.crypto_process.is_none())
+            && (s.provider == Provider::Veracrypt4 || s.raw_mount_id.is_none() || s.crypto_process.is_some()) => {}
+        _ => return Err(invalid()),
+    }
+    Ok(s)
 }
 
 fn save_session(dir: &Path, session: &Session) -> AppResult<()> {
     let bytes = serde_json::to_vec(session)
         .map_err(|e| AppError::new(format!("Failed to encode userspace session: {e}")))?;
-    let temporary = dir.join("session.tmp");
-    let mut file = OpenOptions::new()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW)
-        .open(&temporary)
-        .map_err(|e| AppError::io("Failed to write userspace session", e))?;
+    // Never truncate a pre-existing name (including a hard link). A durable
+    // rename requires syncing both the contents and the directory entry.
+    let mut file = tempfile::NamedTempFile::new_in(dir)
+        .map_err(|e| AppError::io("Reserve private session journal", e))?;
     file.write_all(&bytes)
-        .and_then(|_| file.sync_all())
+        .and_then(|_| file.as_file().sync_all())
         .map_err(|e| AppError::io("Failed to sync userspace session", e))?;
-    fs::rename(&temporary, dir.join("session.json"))
-        .map_err(|e| AppError::io("Failed to publish userspace session", e))
+    file.persist(dir.join("session.json"))
+        .map_err(|e| AppError::io("Failed to publish userspace session", e.error))?;
+    File::open(dir).and_then(|d| d.sync_all())
+        .map_err(|e| AppError::io("Failed to sync session directory", e))
 }
 
 fn executable(path: &Path) -> bool {
@@ -332,6 +396,53 @@ mod program_lookup_tests {
 #[cfg(test)]
 mod split_helper_tests {
     use super::*;
+
+    #[test]
+    fn legacy_transport_identity_is_separate_from_luks() {
+        let legacy: Session = serde_json::from_str(r#"{"version":1,"source":"source","source_device":1,"source_inode":2,"mountpoint":"mnt","created_mountpoint":false,"readonly":false}"#).unwrap();
+        assert_eq!(legacy.provider, Provider::Veracrypt4);
+        assert_eq!(legacy.provider.raw(Path::new("s")),Path::new("s/raw/.veracrypt_aux_mnt1/volume"));
+        for kind in [VolumeType::Luks,VolumeType::Luks1,VolumeType::Veracrypt] {
+            let p = Provider::for_method(kind).unwrap();
+            assert_eq!(p.method(),kind);
+            assert_eq!(p.raw(Path::new("s")) == Path::new("s/raw/volume"), kind != VolumeType::Veracrypt);
+        }
+        assert!(Provider::for_method(VolumeType::Auto).is_err());
+    }
+
+    #[test]
+    fn only_legacy_records_can_infer_a_provider_and_writes_never_follow_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("session.json");
+        let load = || read_session(File::open(&path).unwrap());
+        let mut value = serde_json::json!({"version":1,"source":"file","source_device":1,
+            "source_inode":2,"mountpoint":"mnt","created_mountpoint":false,"readonly":false});
+        fs::write(&path, value.to_string()).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        let mut session = load().unwrap();
+        assert_eq!(session.provider, Provider::Veracrypt4);
+        value["version"] = 2.into();
+        value["owner_uid"] = crate::effective_uid().into();
+        fs::write(&path, value.to_string()).unwrap();
+        assert!(load().is_err());
+        session.version = 2;
+        session.owner_uid = Some(crate::effective_uid());
+        session.provider = Provider::Luks2V1;
+        let other = dir.path().join("other");
+        fs::write(&other,b"untouched").unwrap();
+        fs::hard_link(&other, dir.path().join("session.tmp")).unwrap();
+        save_session(dir.path(), &session).unwrap();
+        assert_eq!(fs::read(&other).unwrap(), b"untouched");
+        assert_eq!(load().unwrap().provider, Provider::Luks2V1);
+        fs::hard_link(&path, dir.path().join("alias")).unwrap();
+        assert!(load().is_err());
+        save_session(dir.path(), &session).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(load().is_err());
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        fs::write(&path, vec![b' '; 65537]).unwrap();
+        assert!(load().is_err());
+    }
 
     #[test]
     fn root_is_rejected_before_helper_resolution() {
@@ -452,6 +563,9 @@ mod split_helper_tests {
         fs::write(&source, b"encrypted fixture bytes").unwrap();
         let session = Session {
             version: 1,
+            provider: Provider::Veracrypt4,
+            crypto_process: None,
+            owner_uid: None,
             source: source.clone(),
             source_device: 0,
             source_inode: 0,
@@ -736,10 +850,6 @@ fn mount_at(path: &Path) -> AppResult<Option<MountInfo>> {
         .find(|m| m.mount_point == path))
 }
 
-fn raw_path(dir: &Path) -> PathBuf {
-    dir.join("raw/.veracrypt_aux_mnt1/volume")
-}
-
 fn open_raw(
     tools: &Tools,
     dir: &Path,
@@ -777,10 +887,10 @@ fn open_raw(
         Some(&dir.join("raw")),
     );
     // Persist a partial attachment too, so failure recovery only closes our mount.
-    session.raw_mount_id = mount_at(raw_path(dir).parent().unwrap())?.map(|m| m.mount_id);
+    session.raw_mount_id = mount_at(session.provider.raw(dir).parent().unwrap())?.map(|m| m.mount_id);
     save_session(dir, session)?;
     result?;
-    if session.raw_mount_id.is_none() || !raw_path(dir).is_file() {
+    if session.raw_mount_id.is_none() || !session.provider.raw(dir).is_file() {
         return Err(AppError::new(
             "VeraCrypt did not expose the decrypted file image.",
         ));
@@ -825,7 +935,7 @@ fn start_filesystem(
     session: &mut Session,
     initialize_owner: bool,
 ) -> AppResult<Child> {
-    let filesystem = filesystem_type(&raw_path(dir))?;
+    let filesystem = filesystem_type(&session.provider.raw(dir))?;
     let ready = dir.join("ready");
     let log = OpenOptions::new()
         .create(true)
@@ -855,7 +965,7 @@ fn start_filesystem(
         command.args(["-o", "ro"]);
     }
     command
-        .arg(raw_path(dir))
+        .arg(session.provider.raw(dir))
         .arg(&session.mountpoint)
         .env("LURKER_READY_FILE", &ready)
         .env("LURKER_STOPPED_FILE", dir.join("stopped"))
@@ -1029,7 +1139,7 @@ fn close_session(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> 
     if needs_recovery(dir)? {
         return Err(AppError::new("The filesystem did not confirm a clean shutdown. Its encrypted image remains open for recovery; inspect the session filesystem.log before retrying."));
     }
-    let raw = raw_path(dir);
+    let raw = session.provider.raw(dir);
     if let Some(mount) = mount_at(raw.parent().unwrap())? {
         if session.raw_mount_id != Some(mount.mount_id) {
             return Err(AppError::new(
@@ -1141,12 +1251,12 @@ fn mount(runtime: &Runtime, tools: &Tools, c: MountCommand, output: Output) -> A
     assert_unused(runtime, &source)?;
     if c.open_only {
         // No filesystem worker or recovery journal is needed for a raw view.
-        let (dir, mut session) = runtime.reserve(&source, &runtime.path.join("unmounted"), c.readonly, false)?;
+        let (dir, mut session) = runtime.reserve(&source, &runtime.path.join("unmounted"), c.readonly, false, Provider::for_method(c.volume_type)?)?;
         if let Err(error) = open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref()) {
             close_session(tools, &dir, &session)?;
             return Err(error);
         }
-        output.success(&format!("Unlocked {} at {}", source.display(), raw_path(&dir).display()));
+        output.success(&format!("Unlocked {} at {}", source.display(), session.provider.raw(&dir).display()));
         return Ok(());
     }
     let mountpoint = absolute_path(&expand(&c.mountpoint)?)?;
@@ -1168,7 +1278,7 @@ fn mount(runtime: &Runtime, tools: &Tools, c: MountCommand, output: Output) -> A
     {
         return Err(AppError::new("Mountpoint must be an empty directory."));
     }
-    let (dir, mut session) = runtime.reserve(&source, &mountpoint, c.readonly, created)?;
+    let (dir, mut session) = runtime.reserve(&source, &mountpoint, c.readonly, created, Provider::for_method(c.volume_type)?)?;
     let result = (|| {
         open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
         start_filesystem(tools, &dir, &mut session, false)?;
@@ -1198,29 +1308,16 @@ fn unmount(
     output: Output,
     source_only: bool,
 ) -> AppResult<()> {
-    let expanded = expand(&c.target)?;
-    let target = absolute_path(&expanded).unwrap_or(expanded);
-    let identity = fs::metadata(&target).ok().map(|m| (m.dev(), m.ino()));
-    let matches: Vec<_> = runtime
-        .sessions()?
-        .into_iter()
-        .filter(|(dir, s)| {
-            s.source == target
-                || identity == Some((s.source_device, s.source_inode))
-                || (!source_only && (s.mountpoint == target || raw_path(dir) == target))
-        })
-        .collect();
-    if matches.len() != 1 {
-        return Err(AppError::new(
-            "Target must identify exactly one of your active unprivileged containers.",
-        ));
+    let (dir, session) = &matching_session(&runtime.path, &c.target, source_only)?
+        .ok_or_else(|| AppError::new("Target does not identify an active login-user vault."))?;
+    if c.volume_type != VolumeType::Auto && c.volume_type != session.provider.method() {
+        return Err(AppError::new("Method does not match the recorded login-user provider."));
     }
-    let (dir, session) = &matches[0];
     if let Err(error) = close_session(tools, dir, session) {
         // A dead driver cannot flush its lost buffers. Recover its on-disk
         // journal through a new normal-user driver, then require a clean close.
         // Keep both the raw mount and recovery marker on any failure.
-        let raw_mount = mount_at(raw_path(dir).parent().unwrap())?;
+        let raw_mount = mount_at(session.provider.raw(dir).parent().unwrap())?;
         if !needs_recovery(dir)?
             || mount_at(&session.mountpoint)?.is_some()
             || session.process.as_ref().is_some_and(process_alive)
@@ -1361,7 +1458,7 @@ fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) ->
         let init_mount = staging.join("filesystem");
         fs::create_dir(&init_mount)
             .map_err(|e| AppError::io("Failed to reserve initial filesystem mount", e))?;
-        let (dir, mut session) = runtime.reserve(&temporary, &init_mount, false, true)?;
+        let (dir, mut session) = runtime.reserve(&temporary, &init_mount, false, true, Provider::for_method(c.volume_type)?)?;
         live_session = Some((dir.clone(), session.clone()));
         let prepared = (|| {
             open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
@@ -1373,7 +1470,7 @@ fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) ->
             checked(
                 Command::new(&formatter)
                     .args(&args)
-                    .arg(raw_path(&dir))
+                    .arg(session.provider.raw(&dir))
                     .current_dir(&dir),
                 None,
                 None,
@@ -1430,6 +1527,42 @@ fn create(runtime: &Runtime, tools: &Tools, c: CreateCommand, output: Output) ->
     Ok(())
 }
 
+/// Only an exact source, its inode, or its actual mounted view can select a
+/// session. Recheck under the operation lock before acting on the result.
+fn matching_session(
+    runtime: &Path,
+    target: &Path,
+    source_only: bool,
+) -> AppResult<Option<(PathBuf, Session)>> {
+    let expanded = expand(target)?;
+    let target = absolute_path(&expanded).unwrap_or(expanded);
+    let identity = fs::metadata(&target).ok().map(|m| (m.dev(), m.ino()));
+    let mut selected = None;
+    for (dir, session) in sessions_in(runtime)? {
+        let original = (session.source_device, session.source_inode);
+        if session.source == target && identity.is_some_and(|id| id != original) {
+            return Err(AppError::new("Container was replaced. Refusing ambiguous close."));
+        }
+        let view = session.provider.raw(&dir) == target
+            || (session.filesystem_mount_id.is_some() && session.mountpoint == target);
+        if session.source == target || identity == Some(original) || (!source_only && view) {
+            if selected.replace((dir, session)).is_some() {
+                return Err(AppError::new("Target matches multiple login-user vaults."));
+            }
+        }
+    }
+    Ok(selected)
+}
+
+pub(crate) fn owner(target: &Path) -> AppResult<Option<VolumeType>> {
+    let path = runtime_path()?;
+    if !path.exists() {
+        return Ok(None);
+    }
+    secure_directory(&path)?;
+    Ok(matching_session(&path, target, false)?.map(|(_, s)| s.provider.method()))
+}
+
 pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     if crate::effective_uid() == 0 {
         return Ok(Vec::new());
@@ -1444,7 +1577,7 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     for (dir, session) in sessions_in(&path)? {
         let raw_open = mounts.iter().any(|m| {
             Some(m.mount_id) == session.raw_mount_id
-                && m.mount_point == raw_path(&dir).parent().unwrap()
+                && m.mount_point == session.provider.raw(&dir).parent().unwrap()
         });
         let mounted = mounts.iter().find(|m| {
             Some(m.mount_id) == session.filesystem_mount_id && m.mount_point == session.mountpoint
@@ -1460,7 +1593,7 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .into_owned(),
-            mapper_path: raw_path(&dir),
+            mapper_path: session.provider.raw(&dir),
             source_path: Some(session.source),
             readonly: session.readonly,
             mountpoint: mounted.map(|_| session.mountpoint),

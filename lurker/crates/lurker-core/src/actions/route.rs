@@ -73,10 +73,7 @@ fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Privilege
         ) && matches!(kind, VolumeType::Veracrypt | VolumeType::Auto)
             && effective_uid() != 0
         {
-            if crate::userspace::list_active_volumes()?
-                .iter()
-                .any(|v| matches_session(v, source))
-            {
+            if crate::userspace::owner(source)?.is_some() {
                 return Ok(PrivilegeMode::Unprivileged);
             }
         } else if kind == VolumeType::Veracrypt
