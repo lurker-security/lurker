@@ -8,6 +8,7 @@ import subprocess
 import sys
 import traceback
 
+from lurker_lab.common.dependencies import check_release
 from lurker_lab.common.layout import prepare_layout, tool_environment_paths
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.jobs import start_worker
@@ -19,7 +20,7 @@ from lurker_lab.common import linux_kernel
 from .packages import prepare_packages
 from .package_checkpoint import prepare as prepare_package_stage
 from .probes import capability, probe_capabilities, tool_environment
-from .profiles import check_setup_release, for_python, load_profile, select_tools
+from .profiles import for_python, load_profile, select_tools
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
 from lurker_lab.common.checks import age_probe, cms_probe, gnupg_probe
@@ -45,7 +46,7 @@ def execute(request, job):
     if identity.record() != request["identity"]:
         raise ValueError("native host identity changed after dispatch")
     profile = for_python(load_profile(host.id), sys.version_info)
-    check_setup_release(profile, identity)
+    check_release(profile, identity)
     if profile["sha256"] != request["profile_sha256"]:
         raise ValueError("setup profile differs from the frozen request")
     host = replace(host, tools=select_tools(profile, host.tools) |
@@ -176,7 +177,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         xvfb_changes, executable = openbsd.prepare_xvfb(identity, job, apply=apply, owner=lock_owner)
         changes.extend(xvfb_changes)
         capabilities.append(capability("desktop.openbsd-xvfb", True, executable, executable,
-                                       "Install Xvfb from the OpenBSD xserv set or run Apply on 8.0 amd64."))
+                                       "Install Xvfb from the OpenBSD xserv set or run Apply on the target."))
         x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=apply)
         changes.extend(x11_changes)
         capabilities.append(capability("setting.openbsd.x11-directory", x11_directory.EXPECTED, x11_settings,

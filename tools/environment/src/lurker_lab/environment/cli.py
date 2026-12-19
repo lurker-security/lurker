@@ -14,6 +14,7 @@ import tempfile
 import time
 import uuid
 
+from lurker_lab.common.dependencies import check_release
 from lurker_lab.common.layout import prepare_layout, setup_base, setup_directory
 from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.common.transport.jobs import remote_job
@@ -26,7 +27,7 @@ from . import homebrew_bootstrap, xcode_bootstrap
 from .bootstrap import bootstrap, external_paths, invalid_paths, missing_packages, prepare_root, resolve
 from .doctor import checklist, display
 from .inspection import packages as inspect_packages
-from .profiles import check_setup_release, for_python, load_profile
+from .profiles import for_python, load_profile
 
 
 def operation_id():
@@ -207,7 +208,7 @@ def run(args, site, selected, identities, errors):
             continue
         profiles[host.id] = load_profile(host.id)
         try:
-            check_setup_release(profiles[host.id], identities[host.id])
+            check_release(profiles[host.id], identities[host.id])
         except ValueError as error:
             errors[host.id] = str(error)
     if args.resume:

@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 import uuid
 
+from lurker_lab.common.dependencies import check_release
 from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, read_json
@@ -13,7 +14,7 @@ from lurker_lab.common.version import tools_identity
 from lurker_lab.common.transport.guest_reboot import (
     PREFLIGHT, REBOOT, capture, launch_locked_reboot, observe_new_boot, owner_record, same_machine, validate_target,
 )
-from .profiles import check_release, load_profile
+from .profiles import load_profile
 
 
 def run(site, host, identity, *, expected_release=None, resume=None, timeout=300):

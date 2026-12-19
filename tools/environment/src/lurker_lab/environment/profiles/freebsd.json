@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "freebsd",
-  "release_pattern": "15\\.1(?:-.*)?",
+  "release_pattern": "15\\.2-RELEASE(?:-p[0-9]+)?",
   "manager": "pkg",
   "candidate_format": "pkg",
   "rust": "rustup",

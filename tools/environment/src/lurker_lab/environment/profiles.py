@@ -62,18 +62,6 @@ def select_tools(profile, configured):
     return selected | configured
 
 
-def check_release(profile, identity):
-    release = identity.distribution_release if identity.system == "Linux" else identity.release
-    if not re.fullmatch(profile["release_pattern"], release):
-        raise ValueError(f"{identity.host_id}: release {release} has no qualified setup profile")
-
-
-def check_setup_release(profile, identity):
-    """The NetBSD FUSE recipe builds against the NetBSD 11 userland ABI."""
-    if profile["id"] == "netbsd" and identity.release.split(".")[0] != "11":
-        raise ValueError("The NetBSD FUSE prerequisite requires NetBSD 11.")
-
-
 def for_python(profile, version):
     """The FreeBSD and DragonFly SQLite binding must match the selected Python."""
     if profile["manager"] != "pkg" or not version:

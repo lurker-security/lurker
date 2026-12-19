@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 
+from lurker_lab.common.dependencies import check_release
 from lurker_lab.common.records import read_json, sha256_file
 from .packages import installed_versions, package_adapter, satisfies
 from .profiles import select_tools
@@ -27,7 +28,6 @@ def inventory(profile, sudo):
 def inspect_native(host, identity, profile, bootstrap, scratch):
     from .probes import capability, tool_environment
     from .resources import measure
-    from .profiles import check_setup_release
 
     os.environ.update(GOTOOLCHAIN="local", RUSTUP_AUTO_INSTALL="0", HOMEBREW_NO_AUTO_UPDATE="1",
                       GIT_OPTIONAL_LOCKS="0", PYTHONDONTWRITEBYTECODE="1", UV_OFFLINE="1")
@@ -64,7 +64,7 @@ def inspect_native(host, identity, profile, bootstrap, scratch):
     if profile["manager"] == "pacman":
         lock["cohort"] = {"accepted": cohort}
     try:
-        check_setup_release(profile, identity)
+        check_release(profile, identity)
         _, resources = measure(roots, identity.system, host.build_jobs, 2 * 1024**3)
         checks.extend(resources)
         if host.id == "gentoo":

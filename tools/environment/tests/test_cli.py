@@ -17,12 +17,15 @@ class CLITests(unittest.TestCase):
             self.assertEqual(main(["inspect"]), 64)
         load.assert_called_once_with(Path(__file__).resolve().parents[2] / "conf/site.toml")
 
-    def test_setup_limits_only_release_specific_recipes(self):
-        from lurker_lab.environment.profiles import check_setup_release, load_profile
-        for name, release in (("dragonflybsd", "6.4.2"), ("freebsd", "15.2-RELEASE"), ("netbsd", "11.2")):
-            check_setup_release(load_profile(name), SimpleNamespace(release=release))
-        with self.assertRaisesRegex(ValueError, "FUSE"):
-            check_setup_release(load_profile("netbsd"), SimpleNamespace(release="10.1"))
+    def test_release_selection_uses_the_profile_and_accepts_native_maintenance_updates(self):
+        from lurker_lab.common.dependencies import check_release
+        from lurker_lab.environment.profiles import load_profile
+
+        for name, release in (("dragonflybsd", "6.4-RELEASE"), ("freebsd", "15.2-RELEASE-p1"), ("netbsd", "11.1")):
+            check_release(load_profile(name), SimpleNamespace(system="BSD", host_id=name, release=release))
+        with self.assertRaisesRegex(ValueError, "target profile"):
+            check_release(load_profile("dragonflybsd"),
+                          SimpleNamespace(system="DragonFly", host_id="dragonflybsd", release="6.4-DEVELOPMENT"))
 
     def test_invalid_site_and_host_stop_before_ssh(self):
         example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
