@@ -1,9 +1,13 @@
-# Native macFUSE ext4 backing filesystem
+# Inactive macOS ext4 backing experiment
 
-The preferred ext4 container adapter uses FUSE-T FSKit. Its current transport
-cannot provide either hardlinks or exclusive rename for CryFS block publication.
-A separately installed macFUSE build of the same host driver provides an eligible
-alternative backing filesystem for directory vaults, without a network mount.
+**Research only.** The [filesystem catalog](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+excludes this writer from stable setup, packaging and tests. Do not run
+the retained procedure below.
+
+The FUSE-T FSKit transport lacks the hard links and exclusive rename
+used for CryFS block publication. The macFUSE variant explored a
+different transport. Changing transport leaves the upstream writer's
+data-loss warning in effect.
 
 Use fuse-ext2 revision `ae35afb9ab08d87c66c1e021df792b3a7c4308b0`:
 https://github.com/alperakcan/fuse-ext2

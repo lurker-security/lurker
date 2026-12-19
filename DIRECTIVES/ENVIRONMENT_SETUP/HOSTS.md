@@ -41,10 +41,12 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Setup installs `ntfs_3g` and `exfat-fuse` for writable NTFS and exFAT. These packages supply `mkntfs`, `ntfs-3g`, `mkexfatfs`, and `mount.exfat-fuse`.
   Check the build account's per-process data limit with `ulimit -Hd`. On OpenBSD 8.0 the default 1536 MiB limit can exhaust memory while compiling the desktop app. The stock `build` class provides 2560 MiB. For a dedicated build login using the default class, run `sudo /usr/sbin/usermod -L build "$(id -un)"` in that account. Reconnect over SSH and check `id -c` and `ulimit -Hd` (2621440 KiB) before Apply. Setup records both limits in bytes and leaves login classes under administrator control.
 - **DragonFly BSD.** Use the stable [reference system](../TEST_SUITES/SCOPE.md).
-  Install repository Rust, Python, cryptsetup, dmsetup and HAMMER2 tools.
-  Build the private tcplay wrapper. Keep normal kernel storage settings.
-  Stay on 6.4 with LUKS1 and VeraCrypt. The stable profile omits directory
-  engines, writable FUSE and the development kernel upgrade.
+  Install repository Rust and Python. Check the native cryptsetup,
+  dmsetup and HAMMER2 tools.
+  Use the stock device mapper for LUKS1 and private tcplay VeraCrypt.
+  Build supplies the wrapper. The stable profile omits writable FUSE and
+  directory engines. Revisit those capabilities through the
+  [filesystem catalog](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
   If pkg lacks age or direnv, Apply builds the pinned tools with native Go
   and its public checksum database in the login user's SDK cache.
   Supply SQLite for the selected Python. For example, Python 3.14 uses `py314-sqlite3`. Setup reuses a working binding. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
@@ -84,23 +86,6 @@ available `eopenssl40` or `eopenssl35` program. An explicit site path takes prio
 Record the selected program and matching libcrypto in the setup receipt.
 Test each optional tool's actual operation. A matching executable name or version string alone is insufficient.
 
-## DragonFly writable FUSE reference (inactive)
-
-Keep this configuration for research only. Do not build or use it for
-current releases. DragonFly 6.5-DEVELOPMENT revision `9f0e625c6f` includes
-`fuse.ko` and requires a matching GENERIC kernel and base system. The
-upgrade procedure at https://www.dragonflybsd.org/docs/handbook/Upgrading/
-uses `make build-all` and `make install-all` from `/usr/src` with a recovery
-copy and console access. The retained workflow covers patched gocryptfs/Go-FUSE,
-CryFS and the private Cryptomator runtime. Apply loads and persists the module
-and enables access to `/dev/fuse`.
-
-```text
-lurker-env reboot --host dragonflybsd --expected-release 6.5-DEVELOPMENT
-lurker-env apply --host dragonflybsd --repo . --commit HEAD
-lurker-env verify --host dragonflybsd
-```
-
 ## macOS tools and FUSE runtimes
 
 Use the native Apple silicon Homebrew installation at `/opt/homebrew`.
@@ -130,7 +115,9 @@ GNU make, pkg-config, Go, CMake, the JDK and Maven. Homebrew can install
 dependencies of the requested formulae.
 
 Install and approve native macFUSE for VeraCrypt and the local FUSE-T FSKit
-extension for directory engines. Enable File System Extensions in System
+extension for directory engines. The administrator handles any required
+Reduced Security setting in macOS Recovery. Lurker does not install these
+runtimes. Enable File System Extensions in System
 Settings. FSKit needs macOS 26 or later. The gocryptfs helper requires FUSE-T 1.2.9.
 
 ### Python tools for DMG builds
@@ -156,21 +143,20 @@ for the build commands.
 ## macOS filesystem prerequisites
 
 - [Tools for Apple encrypted images](native/macos/apple-filesystems.md)
-- [ext4 macFUSE backing driver](native/macos/fuse-ext2-macfuse.md)
 - [exFAT macFUSE backing driver](native/macos/exfat-macfuse.md)
-- [UFS2 formatter and driver](native/macos/fuse-ufs.md)
 - [Native guardian and XFS/Btrfs tools](native/macos/lkl-macfuse.md)
 
+The retained [ext4](native/macos/fuse-ext2-macfuse.md) and
+[UFS2](native/macos/fuse-ufs.md) writers are experimental. Leave them
+out of Setup, including for directory backings.
 
 For opt-in logout and shutdown integration see [managed close hooks](SHUTDOWN.md).
 
 ## DragonFly native Go component inputs
 
-For DragonFly Y03, put `go-inputs/` under the host's configured cache root.
-Supply the pinned gocryptfs source as `gocryptfs-pinned-source.tar` and the Go module cache under `go-native-cache/mod/`.
-If the system does not install `/usr/include/vfs/fuse/fuse_abi.h`, supply the pinned wire header under `base-source/sys/vfs/fuse/`.
-[Build validation](../BUILD_AND_PACKAGING/CHECKS.md#source-validation) runs the native freeze and build checks with the pinned Go toolchain.
-
-For the optional [CryFS blockstore check](../../tools/build/checks/test-dragonfly-cryfs-retained-fixes.py), set `LURKER_NATIVE_CACHE_DIR` to the native cache directory.
-Under `cryfs-inputs/` in that directory, supply the pinned upstream checkout in `source/`, the matching durability-patched source in `patched/` and its native static libraries in `patched-build/`.
-The check verifies the source and library digests before it compiles the blockstore fixture.
+The retained [Y03 adapter checks](../TEST_SUITES/platforms/DRAGONFLYBSD.md)
+and CryFS blockstore controls belong to the inactive
+[DragonFly directory work](../ROADMAP/DRAGONFLY_DIRECTORY_ENCRYPTION/README.md).
+Do not prepare those source caches, FUSE headers or tools for stable
+Setup or Build. The Go tools used by the age interoperability probe
+serve a separate purpose.

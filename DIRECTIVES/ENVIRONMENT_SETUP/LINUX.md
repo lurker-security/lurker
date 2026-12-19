@@ -22,16 +22,34 @@ upstream binary for the workspace. It preserves existing denials.
 
 ## Kernel and filesystem preparation
 
-Use the distribution kernel. Setup checks `dm_crypt`, `btrfs`, `ext4`,
-`xfs`, `exfat`, `fuse` and `ntfs3`. It does not replace drivers, install a
-new kernel or require matching headers for external module builds.
-Keep experimental filesystem recipes inactive under the
-[stable release policy](../SPECS/DEVELOPMENT.md#kernel-integration-boundary).
+Use the current stable distribution kernel. Install the platform's
+supported cryptsetup and prefer official filesystem packages. The
+[repository rules](../SPECS/DEVELOPMENT.md#filesystem-sources) include
+Debian `contrib` and Gentoo's stable source and binary packages. Do not
+enable testing keywords, the AUR or a Launchpad PPA to fill a gap.
+
+The [Setup worker](../../tools/environment/src/lurker_lab/environment/worker.py)
+checks `dm_crypt`, `btrfs`, `ext4`, `xfs`, `exfat`, `fuse` and `ntfs3`.
+It does not install a kernel, replace host drivers or require headers
+for external module builds. A supported distribution package may
+automatically build a matching module. Apply the [kernel policy](../SPECS/DEVELOPMENT.md#kernel-integration-boundary)
+to build hosts as well as user machines.
+
+**OpenZFS** is optional for Lurker. The Ubuntu development profile
+requests `zfsutils-linux` through APT. The standard Linux module check
+does not require ZFS. For a ZFS case, verify the package origins,
+running kernel, matching module and compatible native tools together.
+Keep the [optional installation checks](../PLAN/OPTIONAL_STORAGE.md#filesystem-support)
+separate from general readiness. A leftover module or a successful
+build of the retained `build-linux-zfs.py` recipe cannot establish
+support. Leave that recipe and the `linux_drivers.py` installer inactive.
+Do not switch kernels or install a newer upstream pin to pass a case.
 
 Check FUSE device access as the login user. Install the
 [external userspace filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md)
-where selected. Stage encryption engines privately. Supply native formatters
-and drivers on the host. See `tools/build/packaging/build-linux-package.py`
+where selected. Its embedded LKL build produces a userspace program
+and leaves the booted kernel and its modules intact. Stage encryption
+engines privately. Supply native formatters and drivers on the host. See `tools/build/packaging/build-linux-package.py`
 for runtime dependencies.
 
 ## Distribution packages and host tools

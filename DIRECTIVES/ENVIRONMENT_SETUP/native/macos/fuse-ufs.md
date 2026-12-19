@@ -1,4 +1,8 @@
-# Optional macOS UFS2 Create + Read/Write tools
+# Inactive macOS UFS2 experiment
+
+**Research only.** The [filesystem catalog](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+excludes this writer from stable setup, packaging and tests. Do not
+apply the patches or run the retained procedure below.
 
 This development adapter combines a free formatter and a free writable driver.
 UFS2Tool creates the filesystem; fuse-ufs mounts it. Both are BSD-2-Clause.

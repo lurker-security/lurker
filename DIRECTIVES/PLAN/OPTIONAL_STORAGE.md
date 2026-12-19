@@ -2,8 +2,9 @@
 
 Status — TODO
 
-Keep all five items optional for standard installs and builds. Use existing
-Setup recipes and read-only Doctor checks. Report a missing prerequisite
+Keep all five items optional for standard installs and builds. Use only
+[eligible dependencies](../SPECS/DEVELOPMENT.md#filesystem-sources)
+in Setup recipes and keep Doctor checks read-only. Report a missing prerequisite
 only against the operation that needs it. Work over SSH without KVM changes.
 
 ## Filesystem support
@@ -14,10 +15,14 @@ only against the operation that needs it. Work over SSH without KVM changes.
   formatter, mount tool and live module. Test a CGD/HAMMER2 file vault.
 - [ ] **Linux ZFS.** On Arch Linux, Debian, Fedora, openSUSE and Gentoo,
   check for stable OpenZFS tools and a matching packaged module on the stock
-  kernel. Allow Debian contrib and automatic package-managed module builds.
-  Add verified packages to the optional Setup recipes. Prove each route on
-  a clean installation with a LUKS2/ZFS file vault. A previously installed
-  custom module cannot establish this. Preserve working hosts and leave
+  kernel. Check official repository origin and the supported release channel
+  for both tools and module. Include Debian `contrib` and Gentoo's stable
+  source and binary repositories. Allow automatic package-managed module
+  builds. Keep the standalone pinned ZFS builder inactive. Check Ubuntu's
+  existing tools and module separately. Add verified packages to the
+  optional Setup recipes. Prove each route on a clean installation with
+  a LUKS2/ZFS file vault. A previously installed custom module cannot
+  establish this. Preserve working hosts and leave
   ZFS unavailable where a clean install fails.
 
 For both checks, create, open, write, close, reopen and compare the data.

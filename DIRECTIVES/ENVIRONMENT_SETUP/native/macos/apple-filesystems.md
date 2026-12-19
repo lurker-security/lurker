@@ -1,7 +1,10 @@
 # Host tools for Apple encrypted images
 
-- ext4 uses the host e2fsprogs formatter and fuse-ext2 with the local FUSE-T
-  FSKit transport. Its new filesystem root belongs to the invoking login user.
+Use the [stable driver policy](../../../SPECS/DEVELOPMENT.md#filesystem-sources)
+for each extension. Keep the [experimental ext4 writer](../../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+out of host preparation.
+
+- APFS, exFAT and FAT32 use system facilities.
 - NTFS uses the host mkntfs formatter and the permanently free TT NTFS Native
   FSKit driver. A writable request that first encounters Apple's read-only
   NTFS mount is closed normally and remounted through the identified native

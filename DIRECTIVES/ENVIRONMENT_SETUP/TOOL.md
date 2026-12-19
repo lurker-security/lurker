@@ -37,9 +37,20 @@ absolute path.
 
 Keep the four remote roots separate. Keep credentials and device assignments
 outside Git. Never assign a shared system disk as scratch storage.
+
+### Stable host prerequisites
+
+Use the [stable target policy](../SPECS/DEVELOPMENT.md) before dispatch.
+Supply an updated host and check which repositories supply its storage
+packages. A package manager can select a third-party candidate even when
+the package name also appears in an official repository. An explicit
+tool path, a successful probe or a package version lock alone cannot
+establish origin.
+
 The [profiles](../../tools/environment/src/lurker_lab/environment/profiles/)
-give the reference releases. Setup checks the actual prerequisites on the
-selected release. The NetBSD FUSE recipe requires NetBSD 11. On Linux, check the
+give reference releases. Setup checks prerequisites on the selected host.
+It does not generally enforce a release channel or audit every package's
+origin. The NetBSD FUSE recipe requires NetBSD 11. On Linux, check the
 [stable kernel capabilities](LINUX.md#kernel-and-filesystem-preparation)
 using the running distribution kernel.
 
@@ -85,6 +96,9 @@ gocryptfs needs Go 1.26 or later. Cryptomator needs a JDK 25 or later with
 `javac` and `jlink`. NetBSD builds need Bash 5 or later.
 
 Apply requests missing packages and packages below a specified minimum.
+It leaves routine system updates to the administrator. The dependency
+lock records the selected versions for this operation. Never use it to
+force an unsupported version for a wrapped tool or filesystem.
 The native manager can resolve dependencies. On Arch, setup uses the current
 catalog and stops if the plan would change installed packages. Update the
 host separately if necessary. After a transaction the worker checks the
@@ -151,11 +165,12 @@ missing tool and no live installer before it releases the lock.
 ## Start an assigned guest on its installed kernel
 
 Set `allow_reboot = true` only for a disposable guest in the private inventory.
-Supply the exact expected kernel release. The command requires a separate host
-selection and keeps the machine lock across the restart.
+Supply the exact installed stable kernel release as `EXPECTED_RELEASE`.
+The command checks the expected boot, keeps the machine lock across the
+restart and requires a separate host selection. It does not install a kernel.
 
 ```sh
-lurker-env reboot --host archlinux --expected-release 7.3.7-arch1-1
+lurker-env reboot --host archlinux --expected-release EXPECTED_RELEASE
 lurker-env reboot --host archlinux --resume OPERATION_ID
 ```
 
@@ -236,6 +251,10 @@ macOS product test results.
 - Run Doctor before Apply. Check that the host has no new checkout or setup
   state. Compare missing and incompatible packages with the native transaction.
   Check an alternate tool provider and a newer compatible package version.
+- Check a missing optional filesystem module and a package incompatible
+  with the installed kernel. Keep the host kernel, repository channels
+  and unrelated prerequisites intact. A matching module name alone gives
+  no evidence of package origin or usable write support.
 - With all vault prerequisites present, check that missing GnuPG
   post-quantum support or CMS ML-KEM leaves vault setup ready. Require
   the affected recipient checks to report the missing capability.

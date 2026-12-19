@@ -1,9 +1,17 @@
 # Single-file encryption toolchains
 
-The CLI embeds age. Install GnuPG and a compatible OpenSSL executable and libcrypto for the GnuPG and CMS cases. Select the tools under the same login environment as the installed CLI. Keep the user's own keys outside test fixtures.
+The CLI embeds the age library. Setup uses the separate `age` and
+`age-keygen` commands as independent references for its
+[interoperability probe](../../tools/common/src/lurker_lab/common/checks/age_probe.py).
+End users need neither command for Lurker's age operations.
+
+Use the latest supported stable GnuPG and OpenSSL packages for the target
+under the same login environment as the installed CLI. These tools are
+optional for users of other methods. Keep real keys outside test fixtures.
 
 Setup uses installed GnuPG and OpenSSL 3 or newer with matching libcrypto.
-Explicit site paths take precedence. Apply does not build private PQ providers.
+Explicit site paths take precedence. Select only [supported sources](../SPECS/DEVELOPMENT.md#encryption-sources).
+Apply does not build private PQ providers.
 It updates managed aliases that previously selected those providers.
 
 The probes check GnuPG passphrase and CMS shared credentials for readiness.
@@ -21,10 +29,13 @@ and OpenSSL CMS's ML-KEM operations. Missing PQ support blocks only the
 | FreeBSD | Install `gnupg` with pkg. Use a compatible native OpenSSL and matching library. |
 | NetBSD | Install pkgsrc `gnupg2`. Check `/usr/pkg/bin` and the native OpenSSL and library selection. |
 | OpenBSD | Use `gnupg` and the OpenSSL package. The 3.5 branch supports classical CMS recipients. The 4.0 port supplies `/usr/local/bin/eopenssl40` for the ML-KEM cases. |
-| DragonFly BSD | Keep the native GnuPG and OpenSSL packages. Select a separate CMS provider only for ML-KEM tests. |
+| DragonFly BSD | Keep the native GnuPG and OpenSSL packages. Use only a compatible platform-supported provider for ML-KEM tests. |
 | macOS | Use Homebrew GnuPG and OpenSSL. Select the executable in the installed openssl@3 or openssl@4 prefix and matching libcrypto. |
 
-On DragonFly BSD, inspect the final package plan after archive download and conflict checks. The `openssl41` 4.1.1 archive and the native `openssl` package both contain `/usr/local/bin/openssl`. If the package manager proposes removals, cancel the transaction. Keep the system installation and use a separate installation directory for the CMS provider.
+If an alternate provider would remove or replace a required system
+package, cancel the transaction. Use a supported parallel installation
+when available. Otherwise report the missing capability only for its
+dependent cases.
 
 Run `openssl info -modulesdir` with the selected executable. For a separate installation, check that the command reports its own module directory. Lurker uses the reported directory and the executable location to find libcrypto. Keep the executable and libcrypto in the same installation.
 
