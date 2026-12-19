@@ -53,7 +53,7 @@ def alternatives(profile, installed):
             continue
         if tool == "python":
             # These native settings helpers use a protected system interpreter.
-            if host.id in ("netbsd", "openbsd"):
+            if host.id in ("freebsd", "netbsd", "openbsd"):
                 continue
             version = re.match(r"Python 3[.](\d+)", observed["version"])
             if not version or int(version[1]) < 11:

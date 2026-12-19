@@ -11,12 +11,11 @@ from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json
 from .packages import command
-from .profiles import load_profile
+from .profiles import bsd_python
 from .protected_install import trusted_path
 
 
-# pkgsrc installs python3.X under the package name python3X.
-NATIVE_PYTHON = "/usr/pkg/bin/" + load_profile("netbsd")["bootstrap"][1].replace("python3", "python3.")
+NATIVE_PYTHON = bsd_python("netbsd")
 GROUP = "lurker-lab-fuse"
 MIN_SOCKBUF = 4194304
 EXPECTED = {"usermount": "1", "at_boot": "1", "device_group": GROUP, "device_mode": 0o660,

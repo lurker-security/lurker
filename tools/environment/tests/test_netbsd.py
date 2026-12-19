@@ -7,6 +7,7 @@ import unittest
 
 from lurker_lab.environment.netbsd import EXPECTED, MIN_SOCKBUF, prepare, snapshot
 from lurker_lab.environment import netbsd
+from lurker_lab.environment.profiles import load_profile
 
 
 class NetBSDSettingsTests(unittest.TestCase):
@@ -19,7 +20,7 @@ class NetBSDSettingsTests(unittest.TestCase):
             fetch.assert_not_called()
 
     def test_x11_sets_cover_the_selected_profile(self):
-        profile = netbsd.load_profile("netbsd")
+        profile = load_profile("netbsd")
         self.assertRegex(netbsd.RELEASE, "^" + profile["release_pattern"] + "$")
         self.assertEqual(set(netbsd.X11_SETS), set(netbsd.NETBSD["x11"]))
 

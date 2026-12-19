@@ -36,6 +36,16 @@ def select_tools(profile, configured):
     return selected
 
 
+def bsd_python(host_id):
+    """The native pkg and pkgsrc package python3X installs python3.X."""
+    prefix = {"freebsd": "/usr/local/bin", "netbsd": "/usr/pkg/bin"}[host_id]
+    package = load_profile(host_id)["bootstrap"][1]
+    match = re.fullmatch(r"python3([0-9]+)", package)
+    if not match:
+        raise ValueError(f"Invalid native Python package for {host_id}")
+    return f"{prefix}/python3.{match[1]}"
+
+
 def for_python(profile, version):
     """The FreeBSD and DragonFly SQLite binding must match the selected Python."""
     if profile["manager"] != "pkg" or not version:

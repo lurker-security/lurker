@@ -9,6 +9,7 @@ import subprocess
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from .native_processes import freebsd_executable_users, linux_executable_users
+from .profiles import bsd_python
 
 
 def replacement_required(role, before, digest, artifact):
@@ -236,7 +237,7 @@ def install(role, binary, output, lock, identity, journal, *, retained=False):
                        "gentoo-wtype": "Linux", "freebsd-guardian": "FreeBSD"}[role]
     if identity.system != expected_system:
         raise ValueError("host artifact role differs from the native operating system")
-    python = {"Linux": "/usr/bin/python3", "FreeBSD": "/usr/local/bin/python3.15"}[identity.system]
+    python = bsd_python("freebsd") if identity.system == "FreeBSD" else "/usr/bin/python3"
     trusted_path(python)
     if not os.access(python, os.X_OK):
         raise ValueError("administrator-controlled native Python is unavailable")
