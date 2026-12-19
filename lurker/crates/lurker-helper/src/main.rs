@@ -279,35 +279,17 @@ fn handle_payload(payload: &[u8], as_root: bool) -> OperationResponse {
 // authorization denial or a lost acknowledgement, can never justify replay.
 fn broker() -> &'static str {
     choose_broker(
-        cfg!(target_os = "linux"),
-        has_terminal_for_sudo(),
         |name| env::var_os(name).is_some_and(|value| !value.is_empty()),
         |name| lurker_core::trusted_system_executable(name).is_ok(),
     )
 }
 
-fn choose_broker(
-    linux: bool,
-    terminal: bool,
-    present: impl Fn(&str) -> bool,
-    trusted: impl Fn(&str) -> bool,
-) -> &'static str {
-    if !(present("DISPLAY") || present("WAYLAND_DISPLAY")) || !trusted("pkexec") {
-        return "sudo";
+fn choose_broker(present: impl Fn(&str) -> bool, trusted: impl Fn(&str) -> bool) -> &'static str {
+    if (present("DISPLAY") || present("WAYLAND_DISPLAY")) && trusted("pkexec") {
+        "pkexec"
+    } else {
+        "sudo"
     }
-    // An isolated X server provides a display without a login session.
-    // Environment markers express a UI preference only. The selected
-    // broker must independently authorize the exact installed helper.
-    if linux
-        && !terminal
-        && !["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "XDG_SESSION_ID", "SESSION_MANAGER"]
-            .iter()
-            .any(|name| present(name))
-        && trusted("sudo")
-    {
-        return "sudo";
-    }
-    "pkexec"
 }
 
 fn rerun_with_elevation(payload: &[u8]) -> OperationResponse {
@@ -545,28 +527,13 @@ mod tests {
     }
 
     #[test]
-    fn select_one_broker_before_dispatch_even_on_an_isolated_display() {
-        let select = |linux, tty, variables: &[&str], programs: &[&str]| {
-            choose_broker(
-                linux,
-                tty,
-                |name| variables.contains(&name),
-                |name| programs.contains(&name),
-            )
-        };
-        let both = &["pkexec", "sudo"];
-        let isolated = &["DISPLAY", "XAUTHORITY", "XDG_SESSION_TYPE"];
-        assert_eq!(select(true, false, isolated, both), "sudo");
-        assert_eq!(select(true, false, isolated, &["pkexec"]), "pkexec");
-        assert_eq!(select(true, true, isolated, both), "pkexec");
-        assert_eq!(select(false, false, isolated, both), "pkexec");
-        assert_eq!(select(true, false, &["XDG_RUNTIME_DIR"], both), "sudo");
+    fn graphical_authorization_needs_no_desktop_session_markers() {
         for display in ["DISPLAY", "WAYLAND_DISPLAY"] {
-            for marker in ["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "XDG_SESSION_ID", "SESSION_MANAGER"] {
-                assert_eq!(select(true, false, &[display, marker], both), "pkexec");
-                assert_eq!(select(true, false, &[display, marker], &["sudo"]), "sudo");
-            }
+            let present = |name: &str| name == display;
+            assert_eq!(choose_broker(present, |_| true), "pkexec");
+            assert_eq!(choose_broker(present, |name| name == "sudo"), "sudo");
         }
+        assert_eq!(choose_broker(|_| false, |_| true), "sudo");
     }
 
     #[test]
