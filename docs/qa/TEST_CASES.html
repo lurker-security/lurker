@@ -229,8 +229,9 @@ body:has(dialog[open]) { overflow:hidden; }
 </form>
 <details class="reference" id="guide">
 <summary>Scope and exceptions</summary>
-<p><strong>Core</strong> covers shared behavior across the eleven hosts. FreeBSD and OpenBSD support the V03 reader tests. V10, R04 and R05 exclude macOS. R08 applies to hosts with a supported binary keyfile route, which excludes NetBSD.</p>
-<p><strong>Platform family</strong> covers shared Linux checks. Arch Linux D01 and Ubuntu D03 share the writable UFS1 procedure. <strong>Platform specific</strong> covers individual distributions and operating systems.</p>
+<p>The inventory includes experimental cases. Check the <a href="../../DIRECTIVES/SPECS/CATALOGS/README.md">stable support catalog</a> before preparing a host. A selected case does not authorize a development kernel or an experimental driver.</p>
+<p><strong>Core</strong> covers shared behavior across the eleven hosts. The V03 inventory includes reader cases for FreeBSD and OpenBSD. V10, R04 and R05 exclude macOS. R08 applies to hosts with a supported binary keyfile route, which excludes NetBSD.</p>
+<p><strong>Platform family</strong> covers shared Linux checks. Arch Linux D01 and Ubuntu D03 share an experimental UFS1 write procedure. <strong>Platform specific</strong> covers individual distributions and operating systems.</p>
 <p><strong>Selected</strong> counts unique package QA variants for this configuration before host checks. <strong>Excluded</strong> shows available variants that require additional permission or an assigned disk. Neither count is a test result.</p>
 <p><strong>Build only</strong> lists source and package production checks. An <strong>alias</strong> shares a test with another case in the full run. Planned cases and optional USB entries have no executable qualification case.</p>
 <p>See the <a href="../../DIRECTIVES/TEST_SUITES/CASE_SELECTION.md">selection rules</a> and <a href="../../DIRECTIVES/TEST_SUITES/ACCEPTANCE.md">acceptance criteria</a>.</p>
