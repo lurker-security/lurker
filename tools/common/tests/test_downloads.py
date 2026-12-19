@@ -5,6 +5,7 @@ import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned, https_bytes, verify_sdk
 
@@ -27,6 +28,28 @@ class DownloadTests(unittest.TestCase):
             copied = root / "accepted/component/README.md"
             self.assertEqual(copied.read_bytes(), b"notice")
             self.assertFalse(copied.is_symlink())
+
+    def test_rate_limit_respects_retry_after_and_still_verifies_the_archive(self):
+        url = "https://example.invalid/sdk"
+        digest = hashlib.sha256(b"expected").hexdigest()
+        with tempfile.TemporaryDirectory() as directory, patch("urllib.request.build_opener") as network, \
+                patch("time.sleep") as sleep:
+            network.return_value.open.side_effect = [
+                HTTPError(url, 429, "slow down", {"Retry-After": "23"}, None), io.BytesIO(b"changed")]
+            with self.assertRaisesRegex(ValueError, "digest or size mismatch"):
+                fetch_pinned({"sha256": digest, "url": url}, directory)
+            sleep.assert_called_once_with(23)
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_download_retries_are_bounded_and_only_for_rate_limits(self):
+        url = "https://example.invalid/sdk"
+        for code, attempts in ((404, 1), (429, 4)):
+            with tempfile.TemporaryDirectory() as directory, patch("urllib.request.build_opener") as network, \
+                    patch("time.sleep"):
+                network.return_value.open.side_effect = HTTPError(url, code, "failed", {}, None)
+                with self.assertRaises(HTTPError):
+                    fetch_pinned({"sha256": "a" * 64, "url": url}, directory)
+                self.assertEqual(network.return_value.open.call_count, attempts)
 
     def test_cache_bytes_are_checked_before_reuse(self):
         with tempfile.TemporaryDirectory() as directory:

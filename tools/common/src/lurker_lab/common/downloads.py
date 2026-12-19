@@ -7,6 +7,8 @@ import re
 import shutil
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -32,6 +34,24 @@ def https_bytes(url, *, limit=16 * 1024**2, headers=None):
     return data
 
 
+def open_download(url):
+    """Allow simultaneous native builds to back off on an upstream rate limit."""
+    opener = urllib.request.build_opener(HTTPSOnly())
+    for delay in (10, 30, 90, None):
+        try:
+            return opener.open(url, timeout=60)
+        except urllib.error.HTTPError as error:
+            error.close()
+            if error.code != 429 or delay is None:
+                raise
+            retry = error.headers.get("Retry-After")
+            if retry is not None:
+                if not retry.isdecimal() or int(retry) > 120:
+                    raise
+                delay = max(delay, int(retry))
+            time.sleep(delay)
+
+
 def fetch_pinned(record, cache):
     digest = record["sha256"]
     if not re.fullmatch(r"[a-f0-9]{64}", digest):
@@ -52,7 +72,7 @@ def fetch_pinned(record, cache):
         temporary = Path(output.name)
         try:
             count, actual = 0, hashlib.sha256()
-            with urllib.request.build_opener(HTTPSOnly()).open(url, timeout=60) as response:
+            with open_download(url) as response:
                 while chunk := response.read(1024**2):
                     count += len(chunk)
                     if count > size:
