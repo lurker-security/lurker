@@ -1276,6 +1276,105 @@ fn linux_mount_driver(filesystem: CreateFilesystem) -> AppResult<&'static str> {
     }
 }
 
+// Inspect only the fixed admission fields in the primary superblock. The
+// native driver remains responsible for validation, including checksums.
+fn check_ext4_mount(sb: &[u8; 1024], readonly: bool) -> AppResult<()> {
+    // Linux ext4_super_block, all fields little-endian.
+    let word = |offset| u32::from_le_bytes(sb[offset..offset + 4].try_into().unwrap());
+    let incompat = word(0x60);
+    let has_journal = word(0x5c) & 0x4 != 0;
+    if sb[0x38..0x3a] != [0x53, 0xef] {
+        return Err(AppError::new(
+            "Ext4 superblock signature changed before mount.",
+        ));
+    }
+    // Reject external journal references, including a journal UUID with no
+    // device number. Never let an image supply mount options to the kernel.
+    if incompat & 0x8 != 0
+        || word(0xe4) != 0
+        || sb[0xd0..0xe0] != [0; 16]
+        || (has_journal && word(0xe0) == 0)
+        || sb[0x200] != 0
+    {
+        return Err(AppError::new(
+            "Ext4 external journals and stored mount options are unsupported.",
+        ));
+    }
+    // A reader must not present an inconsistent view by skipping required
+    // journal replay, legacy orphan cleanup or orphan-file recovery.
+    if readonly
+        && (incompat & 0x4 != 0
+            || word(0xe8) != 0
+            || word(0x64) & 0x10000 != 0
+            || sb[0x3a..0x3c] != [1, 0])
+    {
+        return Err(AppError::new(
+            "Ext4 requires recovery before it can be mounted read-only.",
+        ));
+    }
+    Ok(())
+}
+
+fn check_btrfs_mount(sb: &[u8; 1024], readonly: bool) -> AppResult<()> {
+    // Linux btrfs_super_block. Reject additional devices and seed filesystems
+    // before passing the mapper to the kernel.
+    let word = |offset| u64::from_le_bytes(sb[offset..offset + 8].try_into().unwrap());
+    if &sb[0x40..0x48] != b"_BHRfS_M" || word(0x88) != 1 || word(0x38) & (1 << 32) != 0 {
+        return Err(AppError::new(
+            "Btrfs requires one non-seed device in the vault.",
+        ));
+    }
+    if readonly && word(0x60) != 0 {
+        return Err(AppError::new(
+            "Btrfs requires log replay before it can be mounted read-only.",
+        ));
+    }
+    Ok(())
+}
+
+fn check_native_layout(
+    ctx: &mut AppContext,
+    mapper: &Path,
+    filesystem: CreateFilesystem,
+    readonly: bool,
+) -> AppResult<()> {
+    let offset_kib = match filesystem {
+        CreateFilesystem::Btrfs => 64,
+        CreateFilesystem::Ext4 => 1,
+        _ => return Ok(()),
+    };
+    // The ordinary CLI cannot read a root-owned mapper directly. Keep the
+    // authorized read restricted to one block at a fixed offset.
+    let dd = crate::trusted_system_executable("dd")?;
+    let probe = ctx.capture_command(
+        &dd,
+        &[
+            format!("if={}", mapper.display()).into(),
+            "bs=1024".into(),
+            format!("skip={offset_kib}").into(),
+            "count=1".into(),
+            "status=none".into(),
+        ],
+        true,
+        "Inspect native filesystem layout",
+    )?;
+    if !probe.status.success() {
+        return Err(AppError::new(
+            "Cannot inspect the decrypted filesystem layout.",
+        ));
+    }
+    let sb = probe
+        .stdout
+        .as_slice()
+        .try_into()
+        .map_err(|_| AppError::new("Incomplete decrypted filesystem superblock."))?;
+    match filesystem {
+        CreateFilesystem::Btrfs => check_btrfs_mount(sb, readonly),
+        CreateFilesystem::Ext4 => check_ext4_mount(sb, readonly),
+        _ => unreachable!(),
+    }
+}
+
 fn native_mount_args(
     driver: &str,
     source: &Path,
@@ -1292,6 +1391,9 @@ fn native_mount_args(
     let mut options = String::from("nosuid,nodev");
     if driver == "btrfs" {
         options.push_str(",compress=zstd");
+        if readonly {
+            options.push_str(",nologreplay");
+        }
     }
     if readonly && driver == "ext4" {
         // A read-only ext4 mount alone can still replay the journal.
@@ -1339,6 +1441,7 @@ fn mount_open_mapper(
     };
     filesystem.require_stable("linux")?;
     let driver = linux_mount_driver(filesystem)?;
+    check_native_layout(ctx, &mapper_path, filesystem, readonly)?;
     if let Some(kind) = &filesystem_type {
         ctx.output.msg2(&format!("Detected filesystem: {kind}"));
     }
@@ -2768,7 +2871,8 @@ mod tests {
                 assert_eq!(args[3], "-o");
                 let expected = match (driver, readonly) {
                     ("ext4", true) => "nosuid,nodev,noload",
-                    ("btrfs", _) => "nosuid,nodev,compress=zstd",
+                    ("btrfs", true) => "nosuid,nodev,compress=zstd,nologreplay",
+                    ("btrfs", false) => "nosuid,nodev,compress=zstd",
                     _ => "nosuid,nodev",
                 };
                 assert_eq!(args[4], expected);
@@ -2780,6 +2884,53 @@ mod tests {
         let owner = "uid=123,gid=456,umask=0077";
         let args = native_mount_args("vfat", source, target, false, Some(owner));
         assert_eq!(args[5], "nosuid,nodev,uid=123,gid=456,umask=0077");
+    }
+
+    #[test]
+    fn ext4_mount_refuses_external_journals_and_dirty_readers() {
+        let mut clean = [0; 1024];
+        clean[0x38..0x3c].copy_from_slice(&[0x53, 0xef, 1, 0]);
+        clean[0x5c] = 4;
+        clean[0xe0] = 8;
+        for readonly in [false, true] {
+            assert!(check_ext4_mount(&clean, readonly).is_ok());
+            for (offset, value) in [
+                (0x38, 0),
+                (0x60, 8),
+                (0xd8, 1),
+                (0xe0, 0),
+                (0xe4, 1),
+                (0x200, b'j'),
+            ] {
+                let mut hostile = clean;
+                hostile[offset] = value;
+                assert!(check_ext4_mount(&hostile, readonly).is_err());
+            }
+        }
+        for (offset, value) in [(0x3a, 0), (0x60, 4), (0x66, 1), (0xe8, 1)] {
+            let mut dirty = clean;
+            dirty[offset] = value;
+            assert!(check_ext4_mount(&dirty, true).is_err());
+            assert!(check_ext4_mount(&dirty, false).is_ok());
+        }
+    }
+
+    #[test]
+    fn btrfs_mount_refuses_seeds_extra_devices_and_pending_reader_log_replay() {
+        let mut clean = [0; 1024];
+        clean[0x40..0x48].copy_from_slice(b"_BHRfS_M");
+        clean[0x88] = 1;
+        for readonly in [false, true] {
+            assert!(check_btrfs_mount(&clean, readonly).is_ok());
+            for (offset, value) in [(0x40, 0), (0x88, 0), (0x88, 2), (0x8f, 1), (0x3c, 1)] {
+                let mut hostile = clean;
+                hostile[offset] = value;
+                assert!(check_btrfs_mount(&hostile, readonly).is_err());
+            }
+        }
+        clean[0x60] = 1;
+        assert!(check_btrfs_mount(&clean, true).is_err());
+        assert!(check_btrfs_mount(&clean, false).is_ok());
     }
 
     #[test]
