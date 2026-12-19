@@ -422,6 +422,7 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     Ok(volumes()?
         .into_iter()
         .map(|v| ActiveVolume {
+            backend: None,
             privilege_mode: crate::PrivilegeMode::Privileged,
             mapper_name: v
                 .source

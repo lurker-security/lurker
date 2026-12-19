@@ -253,6 +253,14 @@ fn validate_platform(command: &CommandAction) -> AppResult<()> {
             return Err(AppError::new("No qualified login-user file provider on this platform."));
         }
     }
+    if let CommandAction::Unmount(close) = command {
+        if close.assert_file_vault && ((close.volume_type != VolumeType::Auto
+            && !vault_modes::eligible(std::env::consts::OS, close.volume_type))
+            || folder::handles(command)?)
+        {
+            return Err(AppError::new("Mode assertion requires a regular-file vault session."));
+        }
+    }
     if command.privilege_mode() == PrivilegeMode::Unknown {
         return Err(AppError::new("Unknown session authority cannot authorize a command."));
     }
@@ -424,6 +432,7 @@ fn list_linux_volumes() -> AppResult<Vec<ActiveVolume>> {
         });
 
         volumes.push(ActiveVolume {
+            backend: Some("cryptsetup".into()),
             privilege_mode: crate::PrivilegeMode::Privileged,
             source_path: None,
             readonly: mount.is_some_and(|m| m.readonly),

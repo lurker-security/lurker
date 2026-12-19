@@ -1592,6 +1592,11 @@ fn unmount_matching(c: UnmountCommand, output: Output, source_only: bool) -> App
             "Ambiguous BSD session target; refusing cleanup.",
         ));
     }
+    if c.assert_file_vault && (session.physical.is_some()
+        || !crate::vault_modes::eligible(std::env::consts::OS, session.backend))
+    {
+        return Err(AppError::new("Mode assertion requires an owned regular-file vault."));
+    }
     if c.volume_type != VolumeType::Auto && c.volume_type != session.backend {
         return Err(AppError::new(
             "Requested backend differs from the recorded BSD session.",
@@ -1885,6 +1890,13 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
                 .as_ref()
                 .filter(|m| current.iter().any(|now| now == *m));
             Ok(ActiveVolume {
+                backend: Some(match (std::env::consts::OS, s.backend) {
+                    ("dragonfly", VolumeType::Veracrypt) => "lurker-tcplay",
+                    ("dragonfly", VolumeType::Luks1) => "cryptsetup",
+                    ("freebsd", VolumeType::Veracrypt) => "veracrypt-md",
+                    ("openbsd", VolumeType::Veracrypt) => "veracrypt-vnd",
+                    _ => crate::actions::method_name(s.backend),
+                }.into()),
                 privilege_mode: PrivilegeMode::Privileged,
                 source_path: Some(s.source),
                 readonly: s.readonly,
@@ -2553,6 +2565,7 @@ mod tests {
         let (output, messages) = Output::buffered();
         run(
             CommandAction::Unmount(UnmountCommand {
+                assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 target: requested,
@@ -2609,6 +2622,7 @@ mod tests {
         let close = || {
             unmount(
                 UnmountCommand {
+                    assert_file_vault: false,
                     force: false,
                     privilege_mode: PrivilegeMode::Privileged,
                     target: mountpoint.clone(),
@@ -2857,6 +2871,7 @@ mod tests {
             );
             unmount(
                 UnmountCommand {
+                    assert_file_vault: false,
                     force: false,
                     privilege_mode: PrivilegeMode::Privileged,
                     target: mountpoint.clone(),

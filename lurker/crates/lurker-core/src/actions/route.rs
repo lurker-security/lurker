@@ -326,6 +326,7 @@ impl Request {
             })
         } else if close {
             let close = UnmountCommand {
+                assert_file_vault: false,
                 target: source.clone(),
                 tag,
                 volume_type: kind,

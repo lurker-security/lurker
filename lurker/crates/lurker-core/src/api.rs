@@ -107,6 +107,7 @@ impl CommandAction {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CreateCommand {
     #[serde(default)]
     pub privilege_mode: PrivilegeMode,
@@ -273,6 +274,7 @@ impl CreateFilesystem {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MountCommand {
     #[serde(default)]
     pub open_only: bool,
@@ -306,7 +308,12 @@ fn legacy_readonly<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct UnmountCommand {
+    /// An explicit --mode can only assert an existing file vault's owner.
+    /// Carry that scope through authorization and recheck the actual session.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub assert_file_vault: bool,
     #[serde(default)]
     pub force: bool,
     #[serde(default)]
@@ -325,6 +332,7 @@ pub enum KeyslotOperation {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct KeyslotsCommand {
     #[serde(default)]
     pub privilege_mode: PrivilegeMode,
@@ -357,6 +365,9 @@ pub struct SystemProbe {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ActiveVolume {
+    /// Session inventory records are observations. Absence is never authority.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend: Option<String>,
     #[serde(default = "unknown_authority")]
     pub privilege_mode: PrivilegeMode,
     #[serde(default)]
