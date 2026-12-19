@@ -1,18 +1,18 @@
 # DragonFly BSD cases
 
-Use the installed package and stock device mapper. Record the kernel,
-private wrapper, engine and patch digests. Keep disk encryption, backing
-filesystem and plaintext mount identities separate.
+Use the installed package with the system `cryptsetup`, `tcplay` and device
+mapper. Keep disk encryption, backing filesystem and plaintext mount
+identities separate.
 
 ## Stable disk cases
 
 | Case | Coverage | Required result |
 | --- | --- | --- |
-| V01 | LUKS1 and private tcplay VeraCrypt on UFS1 and HAMMER2 files and assigned partitions | Verify the original mapping, filesystem identity, namespace changes, access from both accounts and five final hashes. |
+| V01 | LUKS1 and VeraCrypt on UFS1 and HAMMER2 files and assigned partitions | Verify the original mapping, filesystem identity, namespace changes, access from both accounts and five final hashes. |
 | V01 | VeraCrypt FAT32 file for exchange | Verify both header regions, volume serial, geometry and payload across reopen. |
 | Y01 | Inspect LUKS1 and VeraCrypt profiles after create. Open each by explicit type and by Auto. | LUKS1 uses PBKDF2/SHA-256. VeraCrypt uses the tcplay profile. Confirm the actual filesystem and five hashes after normal close. |
 | Y02 | Create a default VeraCrypt HAMMER2 file. Use ordinary sync, rename, reopen and append. Repeat on a data partition if the guest has an assignment. | Verify the DATA label, owner, private root and native HAMMER2 mount. Preserve normal clustering settings. |
-| Y08 | Create a FAT32 exchange file of at least 260 MiB. Reopen with the installed wrapper. | Verify the FAT capacity, cluster size of at least 4 KiB, aligned data region and caller ownership. |
+| Y08 | Create a FAT32 exchange file of at least 260 MiB. Reopen it through Lurker with native `tcplay`. | Verify the FAT capacity, cluster size of at least 4 KiB, aligned data region and caller ownership. |
 
 Use UFS1 for default LUKS1 fixtures and HAMMER2 for default VeraCrypt
 fixtures. Test AES, Serpent and Twofish with passwords and binary keyfiles.

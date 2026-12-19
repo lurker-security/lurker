@@ -6341,7 +6341,7 @@ body:has(dialog[open]) { overflow:hidden; }
 <small>Selected for package QA. Named suites · dragonfly-reboot</small></li>
 </ul></div></details>
 <details class="procedure" id="Y08"><summary><span class="id">Y08</span><span>FAT32 exchange file</span><span class="count">1</span></summary>
-<div class="body"><p class="action">Create a FAT32 exchange file of at least 260 MiB. Reopen with the installed wrapper.</p><p class="criterion"><strong>Expected</strong> Verify the FAT capacity, cluster size of at least 4 KiB, aligned data region and caller ownership.</p><ul class="variants">
+<div class="body"><p class="action">Create a FAT32 exchange file of at least 260 MiB. Reopen it through Lurker with native <code>tcplay</code>.</p><p class="criterion"><strong>Expected</strong> Verify the FAT capacity, cluster size of at least 4 KiB, aligned data region and caller ownership.</p><ul class="variants">
 <li class="variant" data-host="dragonflybsd" data-scope="selected" data-status="registered"><span class="state selected">Selected</span> <code class="key">dragonflybsd/Y08/veracrypt/fat32/inner/file/mixed/cli/passphrase/aes/exchange</code>
 <div class="meta">DragonFly BSD · dragonfly-fat32-exchange · private-files <button type="button" class="checks" data-list="178" aria-haspopup="dialog">21 checks</button></div>
 <small>Selected for package QA. Named suites · bsd-file-storage, dragonfly-platform</small></li>

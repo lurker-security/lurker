@@ -190,7 +190,7 @@ verification on the deployed system.
   validate release signatures, hashes and build provenance, inventory
   linked libraries, apply supported compiler hardening and test the shipped
   artifacts. Assign security update ownership for cryptsetup internals,
-  libgcrypt, VeraCrypt, tcplay, LKL and the FUSE runtimes. Track vendor
+  libgcrypt, VeraCrypt, LKL and the FUSE runtimes. Track vendor
   backports separately. Refresh and retest an affected pin promptly.
 - [ ] Keep policy and validation in safe Rust where practical. Minimize
   unsafe bindings and independently review privileged code, FFI lifetimes,

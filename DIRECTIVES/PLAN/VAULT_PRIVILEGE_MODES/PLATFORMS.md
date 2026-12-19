@@ -16,7 +16,7 @@ Availability of a user-facing selector and native qualification are separate.
 | macOS | VeraCrypt | — | Upstream login session |
 | FreeBSD | VeraCrypt | Private VeraCrypt and md | — |
 | OpenBSD | VeraCrypt | Private VeraCrypt and vnd | — |
-| DragonFly BSD | VeraCrypt | Private tcplay subset | — |
+| DragonFly BSD | VeraCrypt | System tcplay | — |
 | DragonFly BSD | LUKS1 | Native cryptsetup | — |
 
 Apply the [mode contract](README.md#acceptance-contract) and
@@ -205,9 +205,9 @@ broker can never supply missing user-level cryptography.
   privileged encrypted-file attachment and mapper dependency, even for
   raw open. Do not enable either based on FUSE presence, filesystem
   authorization or group membership.
-- [ ] Keep the native privileged `lurker-tcplay` subset. Check the pinned
-  source, wrapper, `SHA512-VC`, password/keyfile limits, native mapping
-  identity, full initialization and final ciphertext sync. Test interchange
+- [ ] Switch DragonFly VeraCrypt to the system `tcplay` and remove the
+  private build. Verify the [vault profile](../../SPECS/CATALOGS/VAULTS.md#dragonfly-veracrypt-file-containers),
+  mapping identity, full initialization and final sync. Test interchange
   with stock VeraCrypt using a common FAT32 fixture. Keep HAMMER2/UFS1
   native. Retain read-only mapping refusal where protection is ineffective.
 - [ ] Verify whether a maintained user-level provider can serve payload

@@ -237,11 +237,9 @@ node defaults to root/operator 0640. The two engines then diverge.
 - [LUKS1](../../lurker/crates/lurker-core/src/bsd/dragonfly/linear.rs)
   uses a protected metadata copy and a linear mapping, then native
   cryptsetup.
-- The [tcplay wrapper](../../lurker/native/dragonflybsd/tcplay/wrapper.c)
-  accepts a vnode device for file vaults, checks its VeraCrypt subset,
-  and supplies the volume key to a device-mapper `crypt` target. The
-  [pinned library](../../lurker/native/dragonflybsd/tcplay/sources.json)
-  handling headers in userspace does not remove that dependency.
+- For [VeraCrypt](../../DIRECTIVES/SPECS/CATALOGS/VAULTS.md#dragonfly-veracrypt-file-containers),
+  the system `tcplay` maps the vnode device through the privileged
+  device mapper. Its library accepts noninteractive requests.
 
 Neither path qualifies for the filesystem exception. Independently,
 `fuse_vop_write` returns `EOPNOTSUPP` unconditionally in the stable branch.
@@ -250,7 +248,7 @@ administrator approval. A future writable FUSE release alone would still
 leave both current crypto activation paths privileged.
 
 - https://www.dragonflybsd.org/download/
-- https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/ede102cd94449fe52fa9da25631d9f15af6d62ef/lib/libtcplay/tcplay.c
+- https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/v6.4.2/lib/libtcplay/tcplay.3
 - https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/DragonFly_RELEASE_6_4/sys/dev/disk/vn/vn.c
 - https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/DragonFly_RELEASE_6_4/sys/dev/disk/dm/device-mapper.c
 - https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/DragonFly_RELEASE_6_4/sys/vfs/fuse/fuse_vnops.c#L1294
