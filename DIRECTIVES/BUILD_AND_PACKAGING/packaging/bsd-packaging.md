@@ -63,22 +63,14 @@ python3 tools/build/backends/build-netbsd-hammer2.py --output-dir /path/to/packa
 
 ## Other BSD engines
 
-The BSD VeraCrypt build ships both the wxWidgets exception and its full
+FreeBSD and OpenBSD VeraCrypt builds ship the wxWidgets exception and full
 Library GPL text from the pinned wxWidgets archive. The backend manifest
 records both SHA-256 digests, and Unix staging requires both entries.
 
-The DragonFly BSD release includes LUKS1 and private tcplay VeraCrypt.
-For a VeraCrypt-only development package, pass `--select veracrypt` to
-`tools/build/packaging/build-unix.py`.
-The corresponding artifact kind is `veracrypt-dragonfly`. Use
-`tools/build/backends/build-dragonfly-tcplay.py --source-dir CACHE --output-dir OUTPUT` to
-build it separately. Add `--offline` after populating the source cache. When
-refreshing the DragonFly source pin, review `lurker/native/dragonflybsd/tcplay/lurker.patch`
-and verify every source hash in `lurker/native/dragonflybsd/tcplay/sources.json` before rerunning
-native qualification. The package includes the wrapper, provenance and notices.
-At runtime it uses DragonFly's base libraries, vnode and device-mapper facilities,
-`fstyp`, and the native HAMMER2 and FAT32 formatters. HAMMER2 mounts use the
-native system call in local mode. FAT32 mounts use `mount_msdos`.
+DragonFly BSD supplies `cryptsetup` for LUKS1 and `tcplay` for VeraCrypt.
+Skip private VeraCrypt builds and staging on this target. Use native vnodes,
+the device mapper, `fstyp` and the HAMMER2 and FAT32 formatters.
+Mount HAMMER2 in local mode and FAT32 with `mount_msdos`.
 
 Use `pkg add` and `pkg delete` on FreeBSD and DragonFly. Use `pkg_add` and
 `pkg_delete` on NetBSD and OpenBSD. OpenBSD's distribution policy requires a

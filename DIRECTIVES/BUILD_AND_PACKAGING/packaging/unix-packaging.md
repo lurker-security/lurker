@@ -16,8 +16,7 @@ The builder never installs prerequisites or runs storage tests. `--cli-only`
 explicitly requests a CLI-only development artifact. `--select BACKEND` limits a
 development build. Without an explicit selection the standalone builder
 uses the [stager's allowed set](../../../tools/build/packaging/stage-unix.py)
-for the target. On DragonFly BSD this includes LUKS1 and private tcplay
-VeraCrypt.
+for the target.
 
 Pass existing engine outputs with repeated `--backend KIND=DIRECTORY` to reuse
 verified native builds, for example `--backend veracrypt-userspace=/path/to/output`.
@@ -88,8 +87,7 @@ bin/lurker-helper
 bin/lurker-desktop                         # only with --desktop
 libexec/lurker/backends/lurker-veracrypt-create
 libexec/lurker/backends/lurker-veracrypt
-libexec/lurker/backends/lurker-veracrypt-bsd   # BSD console engine
-libexec/lurker/backends/lurker-tcplay           # DragonFly BSD
+libexec/lurker/backends/lurker-veracrypt-bsd   # FreeBSD and OpenBSD
 libexec/lurker/backends/gocryptfs
 libexec/lurker/backends/cryfs
 libexec/lurker/backends/cryptomator/        # launcher, private runtime, modules, sources/notices
@@ -98,7 +96,16 @@ share/lurker/provenance/
 share/lurker/manifest.json
 ```
 
-Only explicitly selected applicable backends ship. Selection does not claim runtime qualification. Native LUKS/GELI/CGD/softraid/PEFS facilities remain host dependencies; private third-party runtimes must be supplied for selected VeraCrypt, gocryptfs, CryFS and Cryptomator operations. Missing required tools, runtimes, notices, provenance or shared libraries block packaging. On Linux, CryFS 1.x needs FUSE 2 (`libfuse.so.2` plus `fusermount`); Cryptomator and the Linux VeraCrypt userspace stack need FUSE 3 / `fusermount3`. gocryptfs accepts either Linux mount helper and uses `mount_fusefs` on FreeBSD. These are recorded per backend, rather than treating the two FUSE ABIs as interchangeable.
+Ship the selected backends for the target. LUKS, GELI, CGD, softraid, PEFS
+and DragonFly BSD's `tcplay` are host dependencies. Supply private runtimes
+for the [bundled engines](../../SPECS/CATALOGS/PLATFORMS.md#request-routing).
+Missing required tools, runtimes, notices, provenance or shared libraries
+block packaging. Runtime qualification is separate.
+
+Record the FUSE requirements per backend. On Linux, CryFS 1.x needs FUSE 2
+(`libfuse.so.2` and `fusermount`). Cryptomator and unprivileged VeraCrypt
+need FUSE 3 and `fusermount3`. gocryptfs accepts either Linux mount helper
+and uses `mount_fusefs` on FreeBSD.
 
 The Linux desktop requires a working X11 or Wayland session and at least one
 readable font indexed by Fontconfig. The package embeds its UI fonts, and the
@@ -125,7 +132,6 @@ Backend build entry points (no installation):
 - Linux VeraCrypt uses `tools/build/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone.
 - gocryptfs and stable CryFS: `tools/build/backends/build-folder-backends.py`.
 - Cryptomator and reduced private JRE: `tools/build/backends/build-cryptomator.py`.
-- DragonFly VeraCrypt uses `tools/build/backends/build-dragonfly-tcplay.py` to supply `lurker-tcplay`.
 - FreeBSD and OpenBSD VeraCrypt: `tools/build/backends/build-bsd-backends.py` produces `lurker-veracrypt-bsd`, private `lib/`, notices and `bsd-veracrypt-source.json`.
 
 The Linux Cryptomator build uses `patch` and the JDK's `javac` and `jar` tools
@@ -135,7 +141,7 @@ JAR digests and runtime bridge check. Unix staging verifies the actual Maven
 modules against the dependency lock and binds the patch inputs and outputs to
 the verified Lurker source.
 
-Artifact arguments are repeated `--backend KIND=DIRECTORY`. Supported kinds are `veracrypt-create`, `veracrypt-userspace`, `veracrypt-bsd`, `veracrypt-dragonfly`, `gocryptfs`, `cryfs`, `cryptomator`. The userspace payload includes its creator; do not supply the creator twice. Folder builder aggregate directories are accepted: only the named executable, its manifest and its notices are copied. Full userspace/BSD VeraCrypt and Cryptomator preserve nested assets and internal relative symlinks.
+Artifact arguments are repeated `--backend KIND=DIRECTORY`. Supported kinds are `veracrypt-create`, `veracrypt-userspace`, `veracrypt-bsd`, `gocryptfs`, `cryfs`, `cryptomator`. The userspace payload includes its creator; do not supply the creator twice. Folder builder aggregate directories are accepted: only the named executable, its manifest and its notices are copied. Full userspace/BSD VeraCrypt and Cryptomator preserve nested assets and internal relative symlinks.
 
 The creator's `creator-source.json` binds its binary, pinned revision and current source patch. Folder builder `gocryptfs.json` / `cryfs.json` bind revision, platform and executable checksum. Required folder patches also bind to exact selected source bytes through the builder's `PATCHES` and `PLATFORM_PATCHES` inventories. FreeBSD CryFS now requires unmodified upstream source and an empty patch inventory; older patched artifacts are rejected against this policy. Other platforms retain their exact existing patch sets. Manifests for unpatched engines may omit an empty patch map. Cryptomator's `manifest.json` binds the complete runtime/module tree to its dependency lock. The stager also compares its packaged `Main.java`, module descriptor and Maven project against the exact selected Lurker commit; a new helper cannot silently reuse an older private image. README-only changes do not require rebuilding Java. Linux userspace crypto payloads additionally require a file envelope because the older `sources.json` lists source pins without output hashes:
 
@@ -145,7 +151,7 @@ python tools/build/packaging/stage-unix.py record --kind veracrypt-userspace \
   --output lurker/target/release/userspace/artifact-manifest.json
 ```
 
-BSD VeraCrypt uses its builder's `bsd-veracrypt-source.json`, which binds the pinned upstream archives, native platform, executable and private-library hashes. The stager preserves `lib/` beside `lurker-veracrypt-bsd`, copies notices/provenance, and leaves build logs and unrelated aggregate-directory executables out. Native helper protocol and actual operations need separate qualification.
+On FreeBSD and OpenBSD, VeraCrypt uses its builder's `bsd-veracrypt-source.json`, which binds the pinned upstream archives, native platform, executable and private-library hashes. The stager preserves `lib/` beside `lurker-veracrypt-bsd`, copies notices/provenance, and leaves build logs and unrelated aggregate-directory executables out. Native helper protocol and actual operations need separate qualification.
 
 A Linux example stages the privileged VeraCrypt route and native LUKS support:
 

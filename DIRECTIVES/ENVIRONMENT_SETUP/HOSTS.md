@@ -11,7 +11,7 @@
 | freebsd | pkg, then native package add | GEOM, GELI, PEFS, FUSE, marker5 guardian and correct 512-byte provider support |
 | netbsd | pkgin or pkg_add, then native package add | CGD, WAPBL, user mounts, puffs permissions and the NTFS socket limit |
 | openbsd | pkg_add | bioctl, vnconfig, two independent mirror members, native readers and trusted CryFS |
-| dragonflybsd | pkg, then native package add | Native cryptsetup, dmsetup, HAMMER2 and private tcplay. |
+| dragonflybsd | pkg, then native package add | Native cryptsetup, tcplay, dmsetup and HAMMER2. |
 | macos | Xcode command line tools and Homebrew, then app copy from DMG | Native arm64 tools, external macFUSE, FUSE-T FSKit, guardian and graphical login session |
 
 For a disposable VM that retains repeated native builds, use 80 GiB as an
@@ -46,10 +46,9 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Setup installs `ntfs_3g` and `exfat-fuse` for writable NTFS and exFAT. These packages supply `mkntfs`, `ntfs-3g`, `mkexfatfs`, and `mount.exfat-fuse`.
   Check the build account's per-process data limit with `ulimit -Hd`. On OpenBSD 8.0 the default 1536 MiB limit can exhaust memory while compiling the desktop app. The stock `build` class provides 2560 MiB. For a dedicated build login using the default class, run `sudo /usr/sbin/usermod -L build "$(id -un)"` in that account. Reconnect over SSH and check `id -c` and `ulimit -Hd` (2621440 KiB) before Apply. Setup records both limits in bytes and leaves login classes under administrator control.
 - **DragonFly BSD.** Use the stable [reference system](../TEST_SUITES/SCOPE.md).
-  Install repository Rust and Python. Check the native cryptsetup,
-  dmsetup and HAMMER2 tools.
-  Use the stock device mapper for LUKS1 and private tcplay VeraCrypt.
-  Build supplies the wrapper. The stable profile omits writable FUSE and
+  Install repository Rust and Python. LUKS1 and VeraCrypt use the stock
+  device mapper with native `cryptsetup` and `tcplay` respectively.
+  Check `dmsetup` and HAMMER2 tools. The stable profile omits writable FUSE and
   directory engines. Revisit those capabilities through the
   [filesystem catalog](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
   If pkg lacks age or direnv, Apply builds the pinned tools with native Go
