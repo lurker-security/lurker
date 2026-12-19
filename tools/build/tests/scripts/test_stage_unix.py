@@ -268,41 +268,53 @@ Version needs section '.gnu.version_r' contains 2 entries:
         with mock.patch.object(stager.platform, "system", return_value="DragonFly"), mock.patch.object(stager.platform, "machine", return_value="x86_64"):
             stager.verify_platform({"target": {"GOOS": "dragonfly", "GOARCH": "amd64"}})
 
+    @staticmethod
+    def verify_folder_patches(kind, manifest, source):
+        stager.folders.verify_patches(source.dependency("folders"), kind, stager.platform.system(), manifest, source.read)
+
+    def test_retained_cryfs_must_match_the_selected_source_tree_and_lock(self):
+        source = lambda path: (stager.ROOT / path).read_bytes()
+        data = json.loads(source(stager.DIRECTORY + "/folders.json"))
+        spec = data["cryfs"]
+        lock = hashlib.sha256(source("lurker/native/folder/cryfs/conan.lock")).hexdigest()
+        artifact = {"source": spec["url"], "revision": spec["revision"], "tree": spec["tree"],
+                    "patches": {p: data["patch_sha256"][p] for p in spec["patches"]["Linux"]},
+                    "conan": data["conan"], "dependencies": {"conan.lock": lock}, "license_files": {"conan.lock": lock}}
+        stager.folders.verify_source(data, "cryfs", "Linux", artifact, source)
+        for changed in ({"tree": "old"}, {"conan": "old"}, {"dependencies": {}}, {"license_files": {}}):
+            with self.assertRaises(ValueError):
+                stager.folders.verify_source(data, "cryfs", "Linux", artifact | changed, source)
+
     def test_folder_durability_patch_provenance_rejects_stale_or_missing_patch(self):
         import hashlib
         name = "native/folder/cryfs/fsyncdir.patch"
         source = mock.Mock()
-        source.constant.side_effect = lambda _, constant: {"cryfs": [name]} if constant == "PATCHES" else {}
         source.read.return_value = b"final durability patch"
         correct = {"patches": {name: hashlib.sha256(source.read.return_value).hexdigest()}}
-        stager.verify_folder_patches("cryfs", correct, source)
+        source.dependency.return_value = {"cryfs": {"patches": {stager.platform.system(): [name]}},
+                                          "gocryptfs": {"patches": {}}, "patch_sha256": correct["patches"]}
+        self.verify_folder_patches("cryfs", correct, source)
         for stale in ({}, {"patches": {}}, {"patches": {name: "old-patch-sha256"}}):
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", stale, source)
+                self.verify_folder_patches("cryfs", stale, source)
         with mock.patch.object(stager.platform, "system", return_value="Linux"):
-            stager.verify_folder_patches("gocryptfs", {}, source)
-            stager.verify_folder_patches("gocryptfs", {"patches": {}}, source)
+            self.verify_folder_patches("gocryptfs", {}, source)
+            self.verify_folder_patches("gocryptfs", {"patches": {}}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("gocryptfs", correct, source)
+                self.verify_folder_patches("gocryptfs", correct, source)
 
     def test_dragonfly_go_requires_both_reviewed_patches_and_its_native_tool(self):
-        import ast
-        def constant(name, variable):
-            for node in ast.parse((stager.ROOT / name).read_bytes()).body:
-                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == variable for t in node.targets):
-                    return ast.literal_eval(node.value)
-            raise AssertionError("Source constant missing")
         source = mock.Mock()
-        source.constant.side_effect = constant
+        source.dependency.return_value = json.loads((stager.ROOT / stager.DIRECTORY / "folders.json").read_bytes())
         source.read.side_effect = lambda name: (stager.ROOT / name).read_bytes()
         paths = ["native/folder/gocryptfs/dragonfly/gocryptfs.patch", "native/folder/gocryptfs/dragonfly/go-fuse.patch"]
         hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in paths}
         with mock.patch.object(stager.platform, "system", return_value="DragonFly"):
             self.assertEqual(stager.backend_entries("gocryptfs"), ["gocryptfs", "lurker-dragonfly-native"])
-            stager.verify_folder_patches("gocryptfs", {"patches": hashes}, source)
+            self.verify_folder_patches("gocryptfs", {"patches": hashes}, source)
             for missing in paths:
                 with self.assertRaisesRegex(ValueError, "patch provenance"):
-                    stager.verify_folder_patches("gocryptfs", {"patches": {n: h for n, h in hashes.items() if n != missing}}, source)
+                    self.verify_folder_patches("gocryptfs", {"patches": {n: h for n, h in hashes.items() if n != missing}}, source)
         for system in ["Linux", "FreeBSD"]:
             with mock.patch.object(stager.platform, "system", return_value=system):
                 self.assertEqual(stager.backend_entries("gocryptfs"), ["gocryptfs"])
@@ -311,7 +323,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         binding = "native/folder/gocryptfs/dragonfly/native.c"
         manifest = {"native_mount_adapter": {"name": binary.name, "source": binding,
                     "source_sha256": stager.digest(stager.ROOT / "lurker" / binding), "sha256": stager.digest(binary)},
-                    "go_fuse_module": {"path": "github.com/hanwen/go-fuse/v2", "version": constant("tools/build/backends/build-folder-backends.py", "DRAGONFLY_GO_FUSE_VERSION"), "sum": "h1:" + "a" * 43 + "="}}
+                    "go_fuse_module": {"path": "github.com/hanwen/go-fuse/v2", "version": source.dependency("folders")["go_fuse"]["version"], "sum": "h1:" + "a" * 43 + "="}}
         stager.verify_dragonfly_gocryptfs(self.root, manifest, source)
         for field in ["name", "source", "source_sha256", "sha256"]:
             changed = json.loads(json.dumps(manifest)); changed["native_mount_adapter"][field] = "stale"
@@ -347,64 +359,58 @@ Version needs section '.gnu.version_r' contains 2 entries:
             stager.verify_dragonfly_cryfs(self.root, manifest, source)
 
     def test_platform_publication_patches_do_not_change_freebsd_inputs(self):
-        import ast
-        def constant(name, variable):
-            for node in ast.parse((stager.ROOT / name).read_bytes()).body:
-                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == variable for t in node.targets):
-                    return ast.literal_eval(node.value)
-            raise AssertionError("Source constant missing")
         source = mock.Mock()
-        source.constant.side_effect = constant
+        source.dependency.return_value = json.loads((stager.ROOT / stager.DIRECTORY / "folders.json").read_bytes())
         source.read.side_effect = lambda name: (stager.ROOT / name).read_bytes()
         common = "native/folder/cryfs/fsyncdir.patch"
         local = "native/folder/cryfs/linux-localstate.patch"
         publication = "native/folder/cryfs/linux-exclusive-publication.patch"
         hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in (common, local, publication)}
         with mock.patch.object(stager.platform, "system", return_value="Linux"):
-            stager.verify_folder_patches("cryfs", {"patches": hashes}, source)
+            self.verify_folder_patches("cryfs", {"patches": hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": {name: hashes[name] for name in (common, local)}}, source)
+                self.verify_folder_patches("cryfs", {"patches": {name: hashes[name] for name in (common, local)}}, source)
         mac = [common, "native/macos/cryfs-fuse-t.patch", "native/folder/cryfs/macos-exclusive-publication.patch"]
         mac_hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in mac}
         with mock.patch.object(stager.platform, "system", return_value="Darwin"):
-            stager.verify_folder_patches("cryfs", {"patches": mac_hashes}, source)
+            self.verify_folder_patches("cryfs", {"patches": mac_hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": {name: mac_hashes[name] for name in mac[:-1]}}, source)
+                self.verify_folder_patches("cryfs", {"patches": {name: mac_hashes[name] for name in mac[:-1]}}, source)
         with mock.patch.object(stager.platform, "system", return_value="FreeBSD"):
-            stager.verify_folder_patches("cryfs", {"patches": {}}, source)
+            self.verify_folder_patches("cryfs", {"patches": {}}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
+                self.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": hashes}, source)
+                self.verify_folder_patches("cryfs", {"patches": hashes}, source)
         netbsd = [common, "native/folder/cryfs/netbsd-platform.patch"]
         netbsd_hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in netbsd}
         with mock.patch.object(stager.platform, "system", return_value="NetBSD"):
-            stager.verify_folder_patches("cryfs", {"patches": netbsd_hashes}, source)
+            self.verify_folder_patches("cryfs", {"patches": netbsd_hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
+                self.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
         openbsd = [common, "native/folder/cryfs/openbsd-platform.patch"]
         openbsd_hashes = {name: stager.digest(stager.ROOT / "lurker" / name) for name in openbsd}
         with mock.patch.object(stager.platform, "system", return_value="OpenBSD"):
-            stager.verify_folder_patches("cryfs", {"patches": openbsd_hashes}, source)
+            self.verify_folder_patches("cryfs", {"patches": openbsd_hashes}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
+                self.verify_folder_patches("cryfs", {"patches": {common: hashes[common]}}, source)
 
 
     def test_freebsd_gocryptfs_requires_its_platform_patch(self):
         name = "native/folder/gocryptfs/freebsd-futimes.patch"
         patch = stager.ROOT / "lurker" / name
         source = mock.Mock()
-        source.constant.side_effect = lambda _, key: {"FreeBSD": {"gocryptfs": [name]}} if key == "PLATFORM_PATCHES" else {}
+        source.dependency.return_value = json.loads((stager.ROOT / stager.DIRECTORY / "folders.json").read_bytes())
         source.read.return_value = patch.read_bytes()
         patched = {"patches": {name: stager.digest(patch)}}
         with mock.patch.object(stager.platform, "system", return_value="FreeBSD"):
-            stager.verify_folder_patches("gocryptfs", patched, source)
+            self.verify_folder_patches("gocryptfs", patched, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("gocryptfs", {}, source)
+                self.verify_folder_patches("gocryptfs", {}, source)
         with mock.patch.object(stager.platform, "system", return_value="Linux"):
-            stager.verify_folder_patches("gocryptfs", {}, source)
+            self.verify_folder_patches("gocryptfs", {}, source)
             with self.assertRaisesRegex(ValueError, "patch provenance"):
-                stager.verify_folder_patches("gocryptfs", patched, source)
+                self.verify_folder_patches("gocryptfs", patched, source)
 
     def test_bsd_patch_identity_binds_both_patches_to_exact_source_bytes(self):
         import hashlib

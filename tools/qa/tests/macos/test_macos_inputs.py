@@ -5,8 +5,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.dependencies import DIRECTORY, inputs
 from lurker_lab.common.formats.macos_app import tree_files
-from lurker_lab.common.recipes.macos_inputs import ASSETS, constant, snapshot_inputs, verify_veracrypt, verify_folder, verify_cryptomator
+from lurker_lab.common.recipes.veracrypt import macos_sources
+from lurker_lab.common.recipes.macos_inputs import ASSETS, snapshot_inputs, verify_veracrypt, verify_folder, verify_cryptomator
 from packages.test_mach_o import image
 
 
@@ -31,25 +33,22 @@ class MacBuildInputTests(unittest.TestCase):
         path.chmod(0o644)
         return path
 
-    def test_literal_reader_resolves_pins_without_executing_the_module(self):
-        marker = self.root / 'must-not-exist'
-        recipe = self.put(self.source, 'tools/build/recipe.py', (
-            "REVISION = 'fixed-revision'\nSOURCES = {'engine': (f'https://example.invalid/{REVISION}', 'digest')}\n"
-            "raise RuntimeError('candidate module must never be imported')\n").encode())
-        self.assertEqual(constant(recipe, 'SOURCES'), {'engine': ('https://example.invalid/fixed-revision', 'digest')})
-        self.assertFalse(marker.exists())
-        for text in ("X = __import__('os').getcwd()", "X = f'{__import__(\"os\").getcwd()}'", "X = {'a': 1, 'a': 2}", "X = Y\nY = X"):
-            recipe.write_text(text)
-            with self.assertRaises(ValueError):
-                constant(recipe, 'X')
+    def test_release_data_rejects_duplicate_keys(self):
+        self.put(self.source, DIRECTORY + '/folders.json', b'{"name": 1, "name": 2}')
+        with self.assertRaises(ValueError):
+            inputs('folders', self.source)
 
     def test_veracrypt_bytes_source_and_native_transport_are_bound(self):
-        self.put(self.source, 'tools/build/packaging/macos_backend.py', b"VC_REVISION = 'fixed'\nVERACRYPT_PATCHES = ('native.patch',)\nSOURCES = {'engine': (f'https://example.invalid/{VC_REVISION}', 'abc')}\n")
+        data = {'veracrypt': {'revision': 'fixed', 'repository': 'example/engine', 'sha256': 'abc'},
+                'wxwidgets': {'url': 'https://example.invalid/wx', 'sha256': 'def'},
+                'patch_series': {'Darwin': ['native.patch']},
+                'patches': {'native.patch': hashlib.sha256(b'fixed patch').hexdigest()}}
+        self.put(self.source, DIRECTORY + '/veracrypt.json', json.dumps(data).encode())
         self.put(self.source, 'lurker/native.patch', b'fixed patch')
         self.put(self.output, 'lurker-veracrypt', b'fixed native engine')
         for name in ('VeraCrypt-LICENSE.txt', 'wxWidgets-LICENSE.txt'):
             self.put(self.output, 'licenses/' + name, b'fixed notice')
-        manifest = {'veracrypt_revision': 'fixed', 'source_archives': {'engine': {'url': 'https://example.invalid/fixed', 'sha256': 'abc'}},
+        manifest = {'veracrypt_revision': 'fixed', 'source_archives': macos_sources(data),
                     'patches': {'native.patch': hashlib.sha256(b'fixed patch').hexdigest()}, 'architecture': 'arm64',
                     'fuse_runtime': {'implementation': 'macfuse', 'library': '/usr/local/lib/libfuse.2.dylib'},
                     'external_libraries': ['/usr/local/lib/libfuse.2.dylib'],
@@ -61,11 +60,15 @@ class MacBuildInputTests(unittest.TestCase):
             verify_veracrypt(self.source, self.output, 'arm64', tree_files(self.output))
 
     def test_folder_pin_patch_transport_and_license_inventory_are_bound(self):
-        self.put(self.source, 'tools/build/backends/build-folder-backends.py', b"PINS = {'gocryptfs': ('https://example.invalid/gocryptfs', 'fixed', 'v1')}\nPATCHES = {}\nPLATFORM_PATCHES = {'Darwin': {}}\nDARWIN_GO_FUSE_PATCH = 'native.patch'\nDARWIN_GO_FUSE = ('https://example.invalid/go-fuse', 'go-fixed')\n")
+        data = {'gocryptfs': {'url': 'https://example.invalid/gocryptfs', 'revision': 'fixed', 'tree': 'tree', 'patches': {}},
+                'go_fuse': {'revision': 'go-fixed', 'tree': 'go-tree', 'patches': {'Darwin': 'native.patch'}},
+                'patch_sha256': {'native.patch': hashlib.sha256(b'fixed patch').hexdigest()}}
+        self.put(self.source, DIRECTORY + '/folders.json', json.dumps(data).encode())
         self.put(self.source, 'lurker/native.patch', b'fixed patch')
         self.put(self.output, 'gocryptfs', b'engine')
         self.put(self.output, 'licenses/gocryptfs/LICENSE', b'notice')
         manifest = {'source': 'https://example.invalid/gocryptfs', 'revision': 'fixed', 'go_fuse_revision': 'go-fixed',
+                    'tree': 'tree', 'go_fuse_tree': 'go-tree',
                     'target': {'GOOS': 'darwin', 'GOARCH': 'arm64'}, 'patches': {'native.patch': hashlib.sha256(b'fixed patch').hexdigest()},
                     'external_libraries': [], 'mount': {'runtime': 'fuse-t', 'transport': 'fskit', 'minimum_os': '26.0'},
                     'sha256': hashlib.sha256(b'engine').hexdigest(), 'license_files': {'LICENSE': hashlib.sha256(b'notice').hexdigest()}}

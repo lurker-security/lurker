@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import DIRECTORY
+    from lurker_lab.common.recipes import folders
     from lurker_lab.common.recipes.veracrypt import bsd_sources
 finally:
     sys.path.pop(0)
@@ -336,17 +337,6 @@ def verify_bsd_host_fuse(root, manifest, binary_name="lurker-veracrypt-bsd"):
             "build_sha256": host["sha256"]}
 
 
-def verify_folder_patches(kind, manifest, source):
-    paths = source.constant("tools/build/backends/build-folder-backends.py", "PATCHES").get(kind, [])
-    platform_patches = source.constant("tools/build/backends/build-folder-backends.py", "PLATFORM_PATCHES")
-    paths = paths + platform_patches.get(platform.system(), {}).get(kind, [])
-    if platform.system() == "DragonFly" and kind == "gocryptfs":
-        paths = paths + [source.constant("tools/build/backends/build-folder-backends.py", "DRAGONFLY_GO_FUSE_PATCH")]
-    expected = {name: hashlib.sha256(source.read("lurker/" + name)).hexdigest() for name in paths}
-    if manifest.get("patches", {}) != expected:
-        fail("folder artifact patch provenance differs from exact source: " + kind)
-
-
 def verify_dragonfly_folder_tool(root, manifest, source):
     binding = "native/folder/gocryptfs/dragonfly/native.c"
     tool = manifest.get("native_mount_adapter", {})
@@ -366,7 +356,7 @@ def verify_dragonfly_gocryptfs(root, manifest, source):
     verify_dragonfly_folder_tool(root, manifest, source)
     module = manifest.get("go_fuse_module", {})
     if (module.get("path") != "github.com/hanwen/go-fuse/v2"
-            or module.get("version") != source.constant("tools/build/backends/build-folder-backends.py", "DRAGONFLY_GO_FUSE_VERSION")
+            or module.get("version") != source.dependency("folders")["go_fuse"]["version"]
             or not re.fullmatch(r"h1:[A-Za-z0-9+/]{43}=", module.get("sum", ""))):
         fail("DragonFly Go-FUSE module provenance is missing or stale")
 
@@ -828,10 +818,9 @@ def validate_backend(kind, directory, source):
     if kind in {"gocryptfs", "cryfs"}:
         manifest = json_file(root / (kind + ".json"))
         verify_platform(manifest)
-        pin = source.constant("tools/build/backends/build-folder-backends.py", "PINS")[kind]
-        if manifest.get("revision") != pin[1] or manifest.get("source") != pin[0] or digest(root / kind) != manifest.get("sha256"):
-            fail("folder artifact source/binary differs from its pinned build manifest")
-        verify_folder_patches(kind, manifest, source)
+        folders.verify_source(source.dependency("folders"), kind, platform.system(), manifest, source.read)
+        if digest(root / kind) != manifest.get("sha256"):
+            fail("folder artifact differs from its binary checksum")
         if kind == "gocryptfs" and platform.system() == "DragonFly":
             verify_dragonfly_gocryptfs(root, manifest, source)
         if kind == "cryfs" and platform.system() == "DragonFly":

@@ -372,10 +372,15 @@ def main():
             raise ValueError("package output must not exist")
         artifacts = supplied_artifacts(args.backend, selected, system, module)
         args.native_keys = {
-            "folders": native_key(source, system, ["tools/build/backends/build-folder-backends.py", "lurker/native/folder/cryfs"]),
             "cryptomator": native_key(source, system, ["tools/build/backends/build-cryptomator.py", "lurker/native/folder/cryptomator"]
                                      + (["tools/build/backends/build-freebsd-cryptomator.py"] if system == "FreeBSD" else []), args.java_home),
         }
+        if selected & {"gocryptfs", "cryfs"}:
+            args.native_keys["folders"] = native_key(source, system, [
+                "tools/build/backends/build-folder-backends.py", "tools/build/backends/linux_private_elf.py",
+                "tools/common/src/lurker_lab/common/dependencies/folders.json",
+                "tools/common/src/lurker_lab/common/dependencies/veracrypt.json",
+                "lurker/native/folder/cryfs", "lurker/native/folder/gocryptfs"])
         if "veracrypt" in selected and system in module.VERACRYPT_ARTIFACTS:
             args.native_keys["veracrypt"] = native_key(source, system, veracrypt_inputs(system))
         cache = args.cache_root.expanduser().absolute() / (system + "-" + platform.machine())
