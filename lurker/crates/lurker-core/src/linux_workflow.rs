@@ -3,13 +3,14 @@ use crate::api::{CommandAction, CreateCommand, CreateFilesystem, MountCommand, U
 use crate::error::{AppError, AppResult};
 use crate::linux::{
     absolute_path, is_block_device_target, mapper_device_path, mapper_name_for_source,
-    read_mountinfo, resolve_umount_target, size_gb_to_mib, source_kind_for_path,
+    read_mountinfo, resolve_umount_target, size_gb_to_mib, source_kind_for_path, MountInfo,
     ResolvedUmountTarget,
 };
 use crate::linux_source::{lock_file_source, publish_locked_container as publish_container};
 use crate::model::{CreateCipher, ResolvedTargetKind, SourceKind, VolumeType};
 use crate::output::Output;
 use crate::system::{trim_stdout, AppContext};
+use rustix::fs::StatVfsMountFlags;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, IsTerminal, Read, Write};
 use std::os::fd::AsRawFd;
@@ -1330,7 +1331,11 @@ fn mount_open_mapper(
         Some("vfat") => CreateFilesystem::Fat32,
         Some(kind) => CreateFilesystem::parse(kind)
             .ok_or_else(|| AppError::new("Unsupported Linux filesystem."))?,
-        None => return Err(AppError::new("Cannot identify the filesystem. Mount refused.")),
+        None => {
+            return Err(AppError::new(
+                "Cannot identify the filesystem. Mount refused.",
+            ))
+        }
     };
     filesystem.require_stable("linux")?;
     let driver = linux_mount_driver(filesystem)?;
@@ -1345,7 +1350,7 @@ fn mount_open_mapper(
         && !Path::new("/sys/module/hammer2").exists()
     {
         if let Ok(driver) = crate::trusted_system_executable("hammer2-fuse") {
-            return mount_fuse_filesystem(ctx, &driver, &mapper_path, mountpoint, true);
+            return mount_fuse_filesystem(ctx, &driver, &mapper_path, mountpoint, true).map(|_| ());
         }
     }
     if filesystem_type.as_deref() == Some("apfs")
@@ -1354,7 +1359,8 @@ fn mount_open_mapper(
     {
         for name in ["apfs-fuse", "fsapfsmount"] {
             if let Ok(driver) = crate::trusted_system_executable(name) {
-                return mount_fuse_filesystem(ctx, &driver, &mapper_path, mountpoint, true);
+                return mount_fuse_filesystem(ctx, &driver, &mapper_path, mountpoint, true)
+                    .map(|_| ());
             }
         }
     }
@@ -1394,7 +1400,8 @@ fn mount_open_mapper(
             "1" => options = Some("ufstype=44bsd".into()),
             "2" => {
                 if let Ok(driver) = crate::trusted_system_executable("fuse-ufs") {
-                    return mount_fuse_filesystem(ctx, &driver, &mapper_path, mountpoint, readonly);
+                    return mount_fuse_filesystem(ctx, &driver, &mapper_path, mountpoint, readonly)
+                        .map(|_| ());
                 }
                 if !readonly {
                     return Err(AppError::new("Writable Linux UFS2 imports require fuse-ufs; native UFS2 writes are not qualified."));
@@ -1408,33 +1415,16 @@ fn mount_open_mapper(
             }
         }
     }
-    let args = native_mount_args(driver, &mapper_path, mountpoint, readonly, options.as_deref());
+    let args = native_mount_args(
+        driver,
+        &mapper_path,
+        mountpoint,
+        readonly,
+        options.as_deref(),
+    );
     let mount = ctx.mount_path()?.to_path_buf();
     ctx.run_command(&mount, &args, true, false, "Failed to mount filesystem")?;
-    let mounted = wait_for_native_mount(&mapper_path, mountpoint, readonly)?;
-    // A UFS module compiled without writes can silently accept a writable
-    // request as a read-only mount. Do not report that request as successful.
-    if filesystem_type.as_deref() == Some("ufs") && !readonly && mounted.readonly {
-        let directory = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
-            .open(mountpoint)
-            .map_err(|e| AppError::io("Inspect read-only UFS mount", e))?;
-        if descriptor_mount_id(&directory)? != mounted.mount_id {
-            return Err(AppError::new("UFS mount identity changed; preserving it."));
-        }
-        drop(directory);
-        let umount = crate::trusted_system_executable("umount")?;
-        ctx.run_command(
-            &umount,
-            &[mountpoint.as_os_str().to_os_string()],
-            true,
-            false,
-            "Close read-only UFS mount",
-        )?;
-        return Err(AppError::new("Writable UFS1 requires CONFIG_UFS_FS_WRITE in the matching kernel module; the installed driver mounted read-only."));
-    }
-    Ok(())
+    wait_for_native_mount(ctx, &mapper_path, mountpoint, driver, readonly).map(|_| ())
 }
 
 fn block_device_type(ctx: &mut AppContext, device_path: &Path) -> AppResult<String> {
@@ -1987,7 +1977,7 @@ fn mount_fuse_filesystem(
     mapper: &Path,
     mountpoint: &Path,
     readonly: bool,
-) -> AppResult<()> {
+) -> AppResult<MountInfo> {
     let mut options = format!(
         "{},nosuid,nodev,allow_other,fsname={}",
         if readonly { "ro" } else { "rw" },
@@ -2046,28 +2036,155 @@ fn mount_fuse_filesystem(
         ctx.output
             .warn(String::from_utf8_lossy(&output.stderr).trim());
     }
-    wait_for_native_mount(mapper, mountpoint, readonly).map(|_| ())
+    let name = driver
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| AppError::new("Missing native filesystem driver name."))?;
+    wait_for_native_mount(ctx, mapper, mountpoint, name, readonly)
+}
+
+fn mount_at_target(mounts: &[MountInfo], target: &Path) -> AppResult<Option<MountInfo>> {
+    let mut matching = mounts.iter().filter(|m| m.mount_point == target);
+    let mount = matching.next();
+    if matching.next().is_some() {
+        return Err(AppError::new(
+            "Multiple mounts cover the target. Preserving them.",
+        ));
+    }
+    Ok(mount.cloned())
+}
+
+fn mount_driver_matches(driver: &str, actual: &str) -> bool {
+    match driver {
+        "ntfs-3g" => actual == "fuseblk",
+        "fuse-ufs" | "hammer2-fuse" | "apfs-fuse" | "fsapfsmount" => {
+            actual == "fuse" || actual.strip_prefix("fuse.") == Some(driver)
+        }
+        _ => driver == actual,
+    }
+}
+
+fn visible_mount(mount: &MountInfo) -> AppResult<File> {
+    use rustix::fs::{openat2, Mode, OFlags, ResolveFlags, CWD};
+    // O_PATH works even when the imported root is not readable by the
+    // caller. Do not resolve a replacement symlink in any component.
+    let directory = File::from(
+        openat2(
+            CWD,
+            &mount.mount_point,
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::NO_SYMLINKS,
+        )
+        .map_err(|e| AppError::io("Inspect mounted directory", e.into()))?,
+    );
+    if descriptor_mount_id(&directory)? != mount.mount_id {
+        return Err(AppError::new(
+            "The mount is covered or replaced. Preserving it.",
+        ));
+    }
+    Ok(directory)
+}
+
+fn check_mount_policy(
+    mount: &MountInfo,
+    flags: StatVfsMountFlags,
+    readonly: bool,
+) -> AppResult<()> {
+    if !flags.contains(StatVfsMountFlags::NOSUID | StatVfsMountFlags::NODEV) {
+        return Err(AppError::new(
+            "The filesystem mount did not enforce nosuid and nodev.",
+        ));
+    }
+    if mount.readonly != readonly || flags.contains(StatVfsMountFlags::RDONLY) != readonly {
+        if mount.fs_type == "ufs" && !readonly {
+            return Err(AppError::new("Writable UFS1 requires CONFIG_UFS_FS_WRITE in the matching kernel module. The installed driver mounted read-only."));
+        }
+        return Err(AppError::new(
+            "The filesystem mount has unexpected read/write access.",
+        ));
+    }
+    Ok(())
+}
+
+fn unmount_unchanged(ctx: &mut AppContext, mounted: &MountInfo) -> AppResult<()> {
+    let umount = crate::trusted_system_executable("umount")?;
+    if mount_at_target(&read_mountinfo()?, &mounted.mount_point)?.as_ref() != Some(mounted) {
+        return Err(AppError::new(
+            "Mount identity changed before cleanup. Preserving it.",
+        ));
+    }
+    // Holding a descriptor on the mount itself prevents ordinary unmount.
+    drop(visible_mount(mounted)?);
+    ctx.run_command(
+        &umount,
+        &[
+            "-i".into(),
+            "--".into(),
+            mounted.mount_point.clone().into_os_string(),
+        ],
+        true,
+        false,
+        "Close verified filesystem mount",
+    )?;
+    if read_mountinfo()?
+        .iter()
+        .any(|m| m.mount_id == mounted.mount_id)
+    {
+        return Err(AppError::new(
+            "The verified filesystem is still mounted after cleanup.",
+        ));
+    }
+    Ok(())
 }
 
 fn wait_for_native_mount(
-    mapper: &Path,
+    ctx: &mut AppContext,
+    source: &Path,
     mountpoint: &Path,
+    driver: &str,
     readonly: bool,
-) -> AppResult<crate::linux::MountInfo> {
+) -> AppResult<MountInfo> {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
-        if let Some(mount) = read_mountinfo()?
-            .into_iter()
-            .find(|m| m.mount_point == mountpoint)
-        {
-            if mount
-                .source
-                .as_deref()
-                .map(crate::linux::canonical_device_path)
-                != Some(crate::linux::canonical_device_path(mapper))
-                || (readonly && !mount.readonly)
-            {
-                return Err(AppError::new("Native filesystem driver published an unexpected mount identity; preserving it."));
+        if let Some(mount) = mount_at_target(&read_mountinfo()?, mountpoint)? {
+            // A FUSE fsname is caller-controlled. Never resolve an arbitrary
+            // path supplied by another mount or accept it by name alone.
+            let expected = mount.source.as_deref().is_some_and(|actual| {
+                actual == source
+                    || (driver != "zfs"
+                        && fs::canonicalize(source).is_ok_and(|device| device == actual))
+            });
+            if !expected || !mount_driver_matches(driver, &mount.fs_type) {
+                return Err(AppError::new(
+                    "Unexpected mount source or driver. Preserving it.",
+                ));
+            }
+            let directory = visible_mount(&mount)?;
+            // Btrfs subvolumes, ZFS datasets and userspace drivers can
+            // expose synthetic device numbers. For direct block mounts
+            // also bind the visible superblock to the opened mapper.
+            if matches!(driver, "ext4" | "xfs" | "vfat" | "exfat" | "ntfs3" | "ntfs") {
+                let mapped =
+                    fs::metadata(source).map_err(|e| AppError::io("Inspect mapper device", e))?;
+                let root = directory
+                    .metadata()
+                    .map_err(|e| AppError::io("Inspect mounted root", e))?;
+                if mapped.rdev() == 0 || mapped.rdev() != root.dev() {
+                    return Err(AppError::new(
+                        "Mounted filesystem is on an unexpected device. Preserving it.",
+                    ));
+                }
+            }
+            let policy = rustix::fs::fstatvfs(&directory)
+                .map_err(|e| AppError::io("Inspect mounted filesystem flags", e.into()))
+                .and_then(|stat| check_mount_policy(&mount, stat.f_flag, readonly));
+            drop(directory);
+            if let Err(error) = policy {
+                unmount_unchanged(ctx, &mount).map_err(|cleanup| {
+                    AppError::new(format!("{error} Cleanup failed. {cleanup}"))
+                })?;
+                return Err(error);
             }
             return Ok(mount);
         }
@@ -2249,13 +2366,17 @@ fn mount_zfs(ctx: &mut AppContext, pool: &str, mountpoint: &Path, readonly: bool
     verify_zfs_mapper(ctx, pool)?;
     let args = native_mount_args("zfs", Path::new(pool), mountpoint, readonly, None);
     let mount = crate::trusted_system_executable("mount")?;
-    let result = ctx.run_command(
-        &mount,
-        &args,
-        true,
-        false,
-        "Failed to mount inner ZFS filesystem",
-    );
+    let result = ctx
+        .run_command(
+            &mount,
+            &args,
+            true,
+            false,
+            "Failed to mount inner ZFS filesystem",
+        )
+        .and_then(|()| {
+            wait_for_native_mount(ctx, Path::new(pool), mountpoint, "zfs", readonly).map(|_| ())
+        });
     if result.is_err() {
         export_zfs(ctx, pool, None)?;
     }
@@ -2295,13 +2416,13 @@ fn create_zfs(
 
 fn descriptor_mount_id(file: &File) -> AppResult<u64> {
     let info = fs::read_to_string(format!("/proc/self/fdinfo/{}", file.as_raw_fd()))
-        .map_err(|e| AppError::io("Inspect initialization directory mount identity", e))?;
+        .map_err(|e| AppError::io("Inspect directory mount identity", e))?;
     info.lines()
         .find_map(|line| {
             line.strip_prefix("mnt_id:")
                 .and_then(|id| id.trim().parse().ok())
         })
-        .ok_or_else(|| AppError::new("Initialization directory has no verified mount identity."))
+        .ok_or_else(|| AppError::new("Directory has no verified mount identity."))
 }
 
 fn initialize_native_root(
@@ -2312,24 +2433,17 @@ fn initialize_native_root(
     owner: crate::new_filesystem::Owner,
 ) -> AppResult<()> {
     let seed = EmptyFilesystemRoot::new(owner)?;
-    if filesystem == "ufs2" {
+    let source = Path::new(source);
+    let mounted = if filesystem == "ufs2" {
         let driver = crate::trusted_system_executable("fuse-ufs")?;
-        mount_fuse_filesystem(ctx, &driver, Path::new(source), &seed.path, false)?;
+        mount_fuse_filesystem(ctx, &driver, source, &seed.path, false)?
     } else {
         let mount = crate::trusted_system_executable("mount")?;
-        let args = native_mount_args(filesystem, Path::new(source), &seed.path, false, options);
+        let args = native_mount_args(filesystem, source, &seed.path, false, options);
         ctx.run_command(&mount, &args, true, false, "Initialize new filesystem root")?;
-    }
-    let mounted = read_mountinfo()?
-        .into_iter()
-        .find(|m| m.mount_point == seed.path)
-        .ok_or_else(|| {
-            AppError::new("Initialization mount is missing; refusing ownership changes.")
-        })?;
+        wait_for_native_mount(ctx, source, &seed.path, filesystem, false)?
+    };
     let initialized = (|| {
-        if mounted.readonly {
-            return Err(AppError::new("New filesystem mounted read-only; a writable driver is required. Linux UFS1 requires CONFIG_UFS_FS_WRITE in the matching UFS module."));
-        }
         let directory = OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
@@ -2389,33 +2503,7 @@ fn initialize_native_root(
         }
         Ok(())
     })();
-    if !read_mountinfo()?
-        .iter()
-        .any(|m| m.mount_id == mounted.mount_id && m.mount_point == seed.path)
-    {
-        return Err(AppError::new(
-            "Initialization mount identity changed; preserving it.",
-        ));
-    }
-    let visible = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(&seed.path)
-        .map_err(|e| AppError::io("Recheck initialization mount", e))?;
-    if descriptor_mount_id(&visible)? != mounted.mount_id {
-        return Err(AppError::new(
-            "Initialization mount is covered or replaced; preserving it.",
-        ));
-    }
-    drop(visible);
-    let umount = crate::trusted_system_executable("umount")?;
-    ctx.run_command(
-        &umount,
-        &[seed.path.clone().into_os_string()],
-        true,
-        false,
-        "Close new filesystem initialization mount",
-    )?;
+    unmount_unchanged(ctx, &mounted)?;
     initialized
 }
 
@@ -2692,6 +2780,72 @@ mod tests {
         let owner = "uid=123,gid=456,umask=0077";
         let args = native_mount_args("vfat", source, target, false, Some(owner));
         assert_eq!(args[5], "nosuid,nodev,uid=123,gid=456,umask=0077");
+    }
+
+    #[test]
+    fn native_mount_requires_both_restrictions_and_matching_access() {
+        use StatVfsMountFlags as Flags;
+        let mut mount = MountInfo {
+            mount_id: 123,
+            readonly: false,
+            mount_point: "/private/vault".into(),
+            source: Some("/dev/mapper/lurker_test".into()),
+            fs_type: "ext4".into(),
+        };
+        for readonly in [false, true] {
+            mount.readonly = readonly;
+            let access = if readonly {
+                Flags::RDONLY
+            } else {
+                Flags::empty()
+            };
+            for flags in [Flags::empty(), Flags::NOSUID, Flags::NODEV] {
+                assert!(check_mount_policy(&mount, access | flags, readonly).is_err());
+            }
+            let flags = access | Flags::NODEV | Flags::NOSUID;
+            assert!(check_mount_policy(&mount, flags, readonly).is_ok());
+            assert!(check_mount_policy(&mount, flags, !readonly).is_err());
+            assert!(check_mount_policy(&mount, flags ^ Flags::RDONLY, readonly).is_err());
+            mount.readonly = !readonly;
+            assert!(check_mount_policy(&mount, flags, readonly).is_err());
+        }
+        let target = &mount.mount_point;
+        let stacked = [mount.clone(), mount.clone()];
+        assert!(mount_at_target(&stacked, target).is_err());
+        assert_eq!(
+            mount_at_target(&stacked[..1], target).unwrap().as_ref(),
+            Some(&mount)
+        );
+        assert!(mount_at_target(&[], target).unwrap().is_none());
+        assert!(!mount_driver_matches("btrfs", "fuse.btrfs"));
+        assert!(!mount_driver_matches("ntfs3", "fuseblk"));
+        assert!(mount_driver_matches("ntfs-3g", "fuseblk"));
+        assert!(mount_driver_matches("zfs", "zfs"));
+    }
+
+    #[test]
+    fn native_mount_descriptor_rejects_stale_ids_and_symlink_substitution() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = File::open(root.path()).unwrap();
+        let mut mount = MountInfo {
+            mount_id: descriptor_mount_id(&directory).unwrap(),
+            readonly: false,
+            mount_point: root.path().canonicalize().unwrap(),
+            source: None,
+            fs_type: "test".into(),
+        };
+        let pinned = visible_mount(&mount).unwrap();
+        assert_eq!(
+            rustix::fs::fstatvfs(&pinned).unwrap().f_flag,
+            rustix::fs::fstatvfs(&directory).unwrap().f_flag
+        );
+        mount.mount_id += 1;
+        assert!(visible_mount(&mount).is_err());
+        mount.mount_id -= 1;
+        let link = root.path().join("alias");
+        std::os::unix::fs::symlink(root.path(), &link).unwrap();
+        mount.mount_point = link;
+        assert!(visible_mount(&mount).is_err());
     }
 
     #[test]
