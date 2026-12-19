@@ -248,7 +248,13 @@ impl Runtime {
         destination: Option<(&Path, bool)>,
         readonly: bool,
         provider: Provider,
+        request: Option<&MountCommand>,
     ) -> AppResult<(PathBuf, Session)> {
+        let metadata =
+            fs::metadata(source).map_err(|e| AppError::io("Failed to inspect container", e))?;
+        if let Some(command) = request {
+            command.check_file_identity(&metadata)?;
+        }
         let nonce = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -274,8 +280,6 @@ impl Runtime {
                 (private, true)
             }
         };
-        let metadata =
-            fs::metadata(source).map_err(|e| AppError::io("Failed to inspect container", e))?;
         let session = Session {
             version: 2,
             provider,
@@ -411,7 +415,7 @@ mod program_lookup_tests {
         };
         secure_directory(&runtime.path).unwrap();
         for provider in [Provider::Veracrypt4, Provider::Luks1V1, Provider::Luks2V1] {
-            let (dir, session) = runtime.reserve(&source, None, false, provider).unwrap();
+            let (dir, session) = runtime.reserve(&source, None, false, provider, None).unwrap();
             assert_eq!(dir.parent(), Some(runtime.path.as_path()));
             assert_eq!(session.mountpoint, dir.join("filesystem"));
             assert!(session.created_mountpoint);
@@ -420,7 +424,7 @@ mod program_lookup_tests {
             assert!(dir.join("raw").is_dir());
         }
         let target = root.path().join("explicit");
-        let (_, session) = runtime.reserve(&source, Some((&target, false)), true, Provider::Luks1V1).unwrap();
+        let (_, session) = runtime.reserve(&source, Some((&target, false)), true, Provider::Luks1V1, None).unwrap();
         assert_eq!(session.mountpoint, target);
         assert!(!session.created_mountpoint && session.readonly && !target.exists());
     }
@@ -1442,7 +1446,7 @@ fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) 
     };
     if c.open_only {
         // No filesystem worker or recovery journal is needed for a raw view.
-        let (dir, mut session) = runtime.reserve(&source, Some((&runtime.path.join("unmounted"), false)), c.readonly, Provider::for_method(c.volume_type)?)?;
+        let (dir, mut session) = runtime.reserve(&source, Some((&runtime.path.join("unmounted"), false)), c.readonly, Provider::for_method(c.volume_type)?, Some(&c))?;
         if let Err(error) = open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref()) {
             close_session(tools, &dir, &session)?;
             return Err(error);
@@ -1469,7 +1473,7 @@ fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) 
     {
         return Err(AppError::new("Mountpoint must be an empty directory."));
     }
-    let (dir, mut session) = runtime.reserve(&source, Some((&mountpoint, created)), c.readonly, Provider::for_method(c.volume_type)?)?;
+    let (dir, mut session) = runtime.reserve(&source, Some((&mountpoint, created)), c.readonly, Provider::for_method(c.volume_type)?, Some(&c))?;
     let result = (|| {
         open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
         drop(secret);
@@ -1708,7 +1712,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
         };
         let pinned = staging::Staged::from_creator(&temporary, formatted, size)?;
         let (dir, mut session) = runtime.reserve(
-            &temporary, None, false, Provider::for_method(c.volume_type)?,
+            &temporary, None, false, Provider::for_method(c.volume_type)?, None,
         )?;
         let init_mount = session.mountpoint.clone();
         let identity = (session.source_device, session.source_inode);

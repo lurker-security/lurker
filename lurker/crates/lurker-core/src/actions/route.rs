@@ -332,7 +332,12 @@ impl Request {
                 VolumeType::Auto
             }
         });
-        if self.has("mode") && !close && !create && !source.is_file() {
+        let file_identity = if mount {
+            source.metadata().ok().filter(|m| m.is_file()).map(|m| (m.dev(), m.ino()))
+        } else {
+            None
+        };
+        if self.has("mode") && mount && file_identity.is_none() {
             return Err(AppError::new("--mode requires a regular file vault."));
         }
         if !create && !close && action != EnableEncryption {
@@ -485,6 +490,7 @@ impl Request {
                 return Err(AppError::new("Source does not exist."));
             }
             CommandAction::Mount(MountCommand {
+                file_identity: file_identity.filter(|_| vault_modes::eligible(std::env::consts::OS, kind)),
                 open_only: action == Open,
                 source: source.clone(),
                 mountpoint: self.paths.get(1).cloned().unwrap_or_default(),
@@ -590,6 +596,25 @@ mod tests {
             assert!(!use_user_vc(file, fs, root, || panic!("ineligible probe")));
         }
     }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn helper_rechecks_file_identity_across_aliases_before_unlock() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("vault");
+        let alias = dir.path().join("alias");
+        fs::write(&source, b"LUKS\xba\xbe\0\x02").unwrap();
+        std::os::unix::fs::symlink(&source, &alias).unwrap();
+        let Route::Storage(request) = route(&["open", alias.to_str().unwrap()]).unwrap() else {
+            panic!("Expected a vault");
+        };
+        let payload = serde_json::to_vec(&request).unwrap();
+        let received = serde_json::from_slice(&payload).unwrap();
+        crate::validate_platform(&received).unwrap();
+        fs::rename(&source, dir.path().join("original")).unwrap();
+        fs::write(&source, b"LUKS\xba\xbe\0\x02").unwrap();
+        assert!(crate::validate_platform(&received).is_err());
+    }
+
     #[test]
     #[cfg(target_os = "linux")]
     fn alias_and_unlock_routes_are_distinct() {

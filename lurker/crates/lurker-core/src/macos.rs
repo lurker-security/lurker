@@ -784,7 +784,9 @@ fn mount(mut c: MountCommand, output: Output) -> AppResult<()> {
     require_type(c.volume_type)?;
     require_no_tag(c.tag.as_deref())?;
     let source = existing(&c.source)?;
-    let device = if source.is_file() {
+    let metadata = source.metadata().map_err(|e| AppError::io("Inspect vault source", e))?;
+    c.check_file_identity(&metadata)?;
+    let device = if metadata.is_file() {
         if c.volume_type == VolumeType::Veracrypt {
             authority::require_login()?;
         }

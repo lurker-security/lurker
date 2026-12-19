@@ -1004,6 +1004,7 @@ fn create_common(runtime: &Runtime, c: CreateCommand, output: Output) -> AppResu
             mount_inner(
                 runtime,
                 MountCommand {
+                    file_identity: None,
                     open_only: false,
                     peer_sources: Vec::new(),
                     allow_degraded: false,
@@ -1197,6 +1198,7 @@ pub(crate) fn maintain(
             PrivilegeMode::Unprivileged
         };
         let command = MountCommand {
+            file_identity: None,
             open_only: false,
             peer_sources: vec![],
             allow_degraded: false,

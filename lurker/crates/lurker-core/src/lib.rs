@@ -267,6 +267,9 @@ fn validate_platform(command: &CommandAction) -> AppResult<()> {
         return Err(AppError::new("Unknown session authority cannot authorize a command."));
     }
     if let CommandAction::Mount(c) = command {
+        if c.file_identity.is_some() {
+            c.check_file_identity(&c.source.metadata().map_err(|e| AppError::io("Inspect selected vault", e))?)?;
+        }
         if c.open_only != c.mountpoint.as_os_str().is_empty() || (c.open_only && (c.volume_type.is_directory() || c.source.is_dir())) {
             return Err(AppError::new("Open requires a vault and no mountpoint. Mount requires a mountpoint."));
         }
@@ -513,6 +516,7 @@ mod openbsd_directory_policy_tests {
     fn automatic_directory_authorization_is_exclusive_to_actual_cryfs() {
         let root = tempfile::tempdir().unwrap();
         let command = CommandAction::Mount(MountCommand {
+            file_identity: None,
             open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: root.path().to_owned(), peer_sources: Vec::new(), allow_degraded: false,

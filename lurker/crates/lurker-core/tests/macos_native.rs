@@ -39,6 +39,7 @@ impl Fixture {
     }
     fn mount(&self, path: &Path, pass: &str, kind: VolumeType) -> CommandAction {
         CommandAction::Mount(MountCommand {
+            file_identity: None,
             open_only: false,
             peer_sources: Vec::new(),
             allow_degraded: false,

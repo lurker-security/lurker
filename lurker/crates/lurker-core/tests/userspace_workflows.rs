@@ -234,6 +234,7 @@ fn create(source: &Path, cipher: CreateCipher, force: bool) -> CommandAction {
 }
 fn mount(source: &Path, at: &Path) -> CommandAction {
     CommandAction::Mount(MountCommand {
+        file_identity: None,
         open_only: false,
         peer_sources: Vec::new(),
         allow_degraded: false,

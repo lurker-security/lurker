@@ -485,6 +485,7 @@ mod tests {
         })];
         for kind in [VolumeType::Gocryptfs, VolumeType::Auto] {
             commands.push(CommandAction::Mount(lurker_core::MountCommand {
+                file_identity: None,
                 open_only: false,
                 privilege_mode: PrivilegeMode::Privileged, source: directory.join("unresolved-vault"),
                 peer_sources: Vec::new(), allow_degraded: false, mountpoint: directory.join("mount"),
@@ -528,6 +529,7 @@ mod tests {
         let mut commands = Vec::new();
         for backend in [VolumeType::Geli, VolumeType::Veracrypt, VolumeType::Auto] {
             commands.push(CommandAction::Mount(lurker_core::MountCommand {
+                file_identity: None,
                 open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source: directory.join("encrypted.img"),
@@ -659,6 +661,7 @@ fi
                 keyfile: None,
             }),
             CommandAction::Mount(lurker_core::MountCommand {
+                file_identity: None,
                 open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source: vault.clone(),
@@ -717,6 +720,7 @@ fi
         fs::write(vault.join("vault.cryptomator"), b"fixture marker").unwrap();
         let helper = directory.join("helper");
         let command = CommandAction::Mount(lurker_core::MountCommand {
+            file_identity: None,
             open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: vault,
@@ -785,6 +789,7 @@ fi
                 passphrase: Some("synthetic test password".into()), keyfile: None,
             }),
             CommandAction::Mount(lurker_core::MountCommand {
+                file_identity: None,
                 open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source: directory.join("native.hc"), peer_sources: Vec::new(), allow_degraded: false,
@@ -854,6 +859,7 @@ fi
         // causes the ordinary folder capability checks to run.
         for source in [vault, directory.join("unresolved.dmg")] {
             let command = CommandAction::Mount(lurker_core::MountCommand {
+                file_identity: None,
                 open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source,
@@ -1091,6 +1097,7 @@ fi
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         let command = CommandAction::Mount(lurker_core::MountCommand {
+            file_identity: None,
             open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: directory.join("primary"),
@@ -1313,6 +1320,7 @@ fi
 "#).unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let mount = CommandAction::Mount(lurker_core::MountCommand {
+            file_identity: None,
             open_only: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             source: directory.join("vault"),
@@ -1360,6 +1368,7 @@ fi
 "#).unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o700)).unwrap();
         let mount = CommandAction::Mount(lurker_core::MountCommand {
+            file_identity: None,
             open_only: false, privilege_mode: PrivilegeMode::Unprivileged,
             source, peer_sources: vec![], allow_degraded: false, mountpoint: dir.path().join("mount"),
             tag: None, volume_type: VolumeType::Veracrypt, passphrase: Some("fixture password".into()),
@@ -1391,6 +1400,7 @@ fi
 "#).unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let mount = CommandAction::Mount(lurker_core::MountCommand {
+            file_identity: None,
             open_only: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             source: directory.join("vault"),
@@ -1471,6 +1481,7 @@ fi
         fs::write(&helper, "#!/bin/sh\nif [ \"$1\" = capabilities ]; then printf '%s\\n' '{\"protocol_version\":3,\"macos_native_guardian_protocol\":1,\"unprivileged_veracrypt\":true}'; else : > \"${0}.ran\"; fi\n").unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let keyfile = CommandAction::Mount(lurker_core::MountCommand {
+            file_identity: None,
             open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: "vault".into(),

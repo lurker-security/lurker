@@ -1096,6 +1096,7 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     }
     let source = fs::canonicalize(&c.source).map_err(|e| AppError::io("Resolve container", e))?;
     let metadata = fs::metadata(&source).map_err(|e| AppError::io("Inspect container", e))?;
+    c.check_file_identity(&metadata)?;
     let (identity, physical_backing) = if metadata.is_file() {
         (Identity::read(&source)?, None)
     } else {
@@ -2609,6 +2610,7 @@ mod tests {
             exec(tool, &[path.as_os_str().to_owned()], None).unwrap()
         }
         let mount_request = |source: &Path, password: &str| MountCommand {
+            file_identity: None,
             open_only: false,
             peer_sources: Vec::new(),
             allow_degraded: false,
@@ -2756,6 +2758,7 @@ mod tests {
         for kind in [VolumeType::Auto, VolumeType::Veracrypt] {
             let attempted = mount(
                 MountCommand {
+                    file_identity: None,
                     open_only: false,
                     peer_sources: Vec::new(),
                     allow_degraded: false,
@@ -2835,6 +2838,7 @@ mod tests {
             .unwrap();
             mount(
                 MountCommand {
+                    file_identity: None,
                     open_only: false,
                     peer_sources: Vec::new(),
                     allow_degraded: false,

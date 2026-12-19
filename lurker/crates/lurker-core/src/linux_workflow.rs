@@ -112,8 +112,9 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
     let mountpoint = (!command.open_only)
         .then(|| MountTarget::pin(&command.mountpoint))
         .transpose()?;
-    let source_guard = if command.source.is_file() {
+    let source_guard = if command.file_identity.is_some() || command.source.is_file() {
         let source = lock_file_source(&command.source)?;
+        command.check_file_identity(&source.metadata().map_err(|e| AppError::io("Inspect locked vault", e))?)?;
         assert_file_not_attached(ctx, &source)?;
         Some(source)
     } else {

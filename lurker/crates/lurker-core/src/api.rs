@@ -276,6 +276,10 @@ impl CreateFilesystem {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MountCommand {
+    /// The regular file selected before helper dispatch, independent of aliases.
+    /// Legacy commands and device requests omit this additional constraint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_identity: Option<(u64, u64)>,
     #[serde(default)]
     pub open_only: bool,
     #[serde(default)]
@@ -296,6 +300,16 @@ pub struct MountCommand {
     #[doc(hidden)]
     #[serde(default, skip_serializing, deserialize_with = "legacy_readonly")]
     pub readonly: bool,
+}
+
+impl MountCommand {
+    pub(crate) fn check_file_identity(&self, meta: &std::fs::Metadata) -> crate::AppResult<()> {
+        use std::os::unix::fs::MetadataExt;
+        if self.file_identity.is_some_and(|id| !meta.is_file() || id != (meta.dev(), meta.ino())) {
+            return Err(crate::AppError::new("The selected vault file changed before unlock."));
+        }
+        Ok(())
+    }
 }
 
 fn legacy_readonly<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {

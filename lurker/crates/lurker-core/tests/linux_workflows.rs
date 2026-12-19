@@ -129,6 +129,7 @@ fn create(target: &Path, kind: SourceKind, ty: VolumeType, cipher: CreateCipher)
 }
 fn mount(source: &Path, at: &Path, ty: VolumeType, tag: Option<&str>) -> CommandAction {
     CommandAction::Mount(MountCommand {
+        file_identity: None,
         open_only: false,
         peer_sources: Vec::new(),
         allow_degraded: false,
