@@ -29,8 +29,7 @@ from lurker_lab.common.recipes import cryptomator as jars
 MOUNT_PROFILES = {
     "Linux": {"provider": "org.cryptomator.frontend.fuse.mount.LinuxFuseMountProvider",
               "runtime": "libfuse3", "transport": "fuse3"},
-    "Darwin": {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider",
-               "runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"},
+    "Darwin": {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider"},
     "DragonFly": {"provider": "org.cryptomator.frontend.fuse.mount.DragonFlyFuseMountProvider",
                   "runtime": "libfuse2", "transport": "fuse2"},
 }
@@ -38,6 +37,14 @@ LINUX_PATCH_MODULES = {
     "org.cryptomator.cryptofs": "cryptofs",
     "org.cryptomator.frontend.fuse": "fuse-nio-adapter",
 }
+
+
+def mount_profile(system):
+    profile = MOUNT_PROFILES[system]
+    if system == "Darwin":
+        from lurker_lab.common.dependencies import inputs
+        return {**profile, **inputs("folders", ROOT)["macos_mount"]}
+    return profile
 
 
 def linux_patch_configuration(project: Path) -> list[dict]:
@@ -336,7 +343,7 @@ exec "$LURKER_CRYPTOMATOR_ROOT/runtime/bin/java" \\
         manifest = {
             "schema": 1, "backend": "cryptomator", "protocol": 1,
             "os": platform.system(), "architecture": platform.machine(), "java": java_version,
-            "mount": MOUNT_PROFILES[platform.system()],
+            "mount": mount_profile(platform.system()),
             "fenced_mountpoint_protocol": 1 if platform.system() == "Darwin" else 0,
             "cryptofs": jars.version(lock, "cryptofs"), "fuse_nio": jars.version(lock, "fuse-nio-adapter"),
             "helper_license": "AGPL-3.0-only", "sources": lock,

@@ -214,7 +214,7 @@ def main():
                 if options.prebuilt_dir is not None:
                     stage_executable(binaries / launcher.name, launcher)
                 else:
-                    run("xcrun", "clang", "-arch", architecture, "-mmacosx-version-min=12.0",
+                    run("xcrun", "clang", "-arch", architecture,
                         "-Os", "-Wall", "-Wextra", "-Werror",
                         ROOT / "lurker/native/macos/cryptomator-launcher.c", "-o", launcher)
                 native_targets.append(launcher)

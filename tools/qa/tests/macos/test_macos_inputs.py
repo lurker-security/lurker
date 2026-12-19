@@ -60,7 +60,8 @@ class MacBuildInputTests(unittest.TestCase):
             verify_veracrypt(self.source, self.output, 'arm64', tree_files(self.output))
 
     def test_folder_pin_patch_transport_and_license_inventory_are_bound(self):
-        data = {'gocryptfs': {'url': 'https://example.invalid/gocryptfs', 'revision': 'fixed', 'tree': 'tree', 'patches': {}},
+        data = {'macos_mount': inputs('folders')['macos_mount'],
+                'gocryptfs': {'url': 'https://example.invalid/gocryptfs', 'revision': 'fixed', 'tree': 'tree', 'patches': {}},
                 'go_fuse': {'revision': 'go-fixed', 'tree': 'go-tree', 'patches': {'Darwin': 'native.patch'}},
                 'patch_sha256': {'native.patch': hashlib.sha256(b'fixed patch').hexdigest()}}
         self.put(self.source, DIRECTORY + '/folders.json', json.dumps(data).encode())
@@ -70,7 +71,7 @@ class MacBuildInputTests(unittest.TestCase):
         manifest = {'source': 'https://example.invalid/gocryptfs', 'revision': 'fixed', 'go_fuse_revision': 'go-fixed',
                     'tree': 'tree', 'go_fuse_tree': 'go-tree',
                     'target': {'GOOS': 'darwin', 'GOARCH': 'arm64'}, 'patches': {'native.patch': hashlib.sha256(b'fixed patch').hexdigest()},
-                    'external_libraries': [], 'mount': {'runtime': 'fuse-t', 'transport': 'fskit', 'minimum_os': '26.0'},
+                    'external_libraries': [], 'mount': data['macos_mount'],
                     'sha256': hashlib.sha256(b'engine').hexdigest(), 'license_files': {'LICENSE': hashlib.sha256(b'notice').hexdigest()}}
         self.put(self.output, 'gocryptfs.json', json.dumps(manifest).encode())
         self.assertEqual(verify_folder(self.source, self.output, 'gocryptfs', 'arm64', tree_files(self.output)), manifest)
@@ -79,6 +80,7 @@ class MacBuildInputTests(unittest.TestCase):
             verify_folder(self.source, self.output, 'gocryptfs', 'arm64', tree_files(self.output))
 
     def test_cryptomator_requires_complete_runtime_and_original_source_bytes(self):
+        self.put(self.source, DIRECTORY + '/folders.json', json.dumps(inputs('folders')).encode())
         source = self.source / 'lurker/native/folder/cryptomator'
         lock = {'sha256': {'upstream.jar': 'fixed'}}
         self.put(source, 'dependencies.lock.json', json.dumps(lock).encode())
@@ -91,7 +93,7 @@ class MacBuildInputTests(unittest.TestCase):
         (self.output / 'runtime/empty-config').mkdir(mode=0o755)
         (self.output / 'licenses/NOTICE-alias').symlink_to('NOTICE')
         manifest = {'os': 'Darwin', 'architecture': 'arm64', 'sources': lock, 'fenced_mountpoint_protocol': 1,
-                    'mount': {'provider': 'org.cryptomator.frontend.fuse.mount.FuseTMountProvider', 'runtime': 'fuse-t', 'transport': 'fskit', 'minimum_os': '26.0'},
+                    'mount': {'provider': 'org.cryptomator.frontend.fuse.mount.FuseTMountProvider', **inputs('folders')['macos_mount']},
                     'files': {str(path.relative_to(self.output)): hashlib.sha256(path.read_bytes()).hexdigest()
                               for path in self.output.rglob('*') if path.is_file()}}
         self.put(self.output, 'manifest.json', json.dumps(manifest).encode())

@@ -26,7 +26,7 @@ VERACRYPT_PATCHES = RELEASE["patch_series"]["Darwin"]
 VERACRYPT_FUSE_T_MINIMUM = RELEASE["macos_fuse_t_minimum"]
 SOURCES = macos_sources(RELEASE)
 
-FOLDER_FUSE_MOUNT = {"runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
+FOLDER_FUSE_MOUNT = inputs("folders", PROJECT)["macos_mount"]
 # Explicit native transport for hosts with the separately approved kernel driver.
 MACFUSE_REFERENCE = {"package": "fuse", "library": "/usr/local/lib/libfuse.2.dylib",
                      "info": "/Library/Filesystems/macfuse.fs/Contents/Info.plist"}
@@ -272,8 +272,7 @@ def verify_gocryptfs_fuse_helper():
 
 def verify_cryptomator_manifest(root, manifest, project_root, architecture):
     source = Path(project_root) / "lurker/native/folder/cryptomator"
-    expected_mount = {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider",
-                      "runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
+    expected_mount = {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider", **FOLDER_FUSE_MOUNT}
     if manifest.get("mount") != expected_mount:
         raise RuntimeError("macOS Cryptomator requires the qualified FUSE-T FSKit profile")
     if (manifest.get("os") != "Darwin" or manifest.get("architecture") != architecture

@@ -72,7 +72,7 @@ def build_commands(request, references):
         ('filesystems', script('backends/build-macos-filesystems.py',
                                ['--output-dir', str(target / 'release/macos-filesystems'), '--jobs', jobs])),
         ('products', [tools['cargo'], 'build', '--manifest-path', 'lurker/Cargo.toml', '--release', '--locked', '--target', triple, '--jobs', jobs, '-p', 'lurker-desktop', '-p', 'lurker-helper', '-p', 'lurker-cli']),
-        ('launcher', ['/usr/bin/xcrun', 'clang', '-arch', architecture, '-mmacosx-version-min=12.0', '-Os', '-Wall', '-Wextra', '-Werror', str(source / 'lurker/native/macos/cryptomator-launcher.c'), '-o', str(Path(references) / 'lurker-cryptomator')]),
+        ('launcher', ['/usr/bin/xcrun', 'clang', '-arch', architecture, '-Os', '-Wall', '-Wextra', '-Werror', str(source / 'lurker/native/macos/cryptomator-launcher.c'), '-o', str(Path(references) / 'lurker-cryptomator')]),
         ('dmg', script('packaging/build-macos-dmg.py', ['--prebuilt-dir', str(references), '--folder-backends', 'gocryptfs', 'cryfs', 'cryptomator'])),
     ]
 

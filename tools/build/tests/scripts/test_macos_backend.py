@@ -122,8 +122,7 @@ class MacBackendTests(unittest.TestCase):
                 path = root / "source" / relative
                 path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes((source / relative).read_bytes())
                 files["source/" + relative] = backend.sha256(path)
-            mount = {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider",
-                     "runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
+            mount = {"provider": "org.cryptomator.frontend.fuse.mount.FuseTMountProvider", **backend.FOLDER_FUSE_MOUNT}
             manifest = {"os": "Darwin", "architecture": "arm64", "files": files, "mount": mount,
                         "sources": json.loads((source / "dependencies.lock.json").read_text())}
             backend.verify_cryptomator_manifest(root, manifest, project, "arm64")

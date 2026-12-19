@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "macos_mount": {"runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"},
   "gocryptfs": {
     "url": "https://github.com/rfjakob/gocryptfs.git",
     "version": "v2.7.0",

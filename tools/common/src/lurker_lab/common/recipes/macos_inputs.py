@@ -15,7 +15,6 @@ from lurker_lab.common.validation import digest, evidence_path
 
 ASSETS = ('LICENSE', MASTER, MANIFEST, *EXPORTS.values(),
           'assets/macos/dmg-background.tiff', 'lurker/native/macos/cryptomator-launcher.c')
-MOUNT = {'runtime': 'fuse-t', 'transport': 'fskit', 'minimum_os': '26.0'}
 
 
 def metadata(root, name):
@@ -61,12 +60,13 @@ def verify_veracrypt(source, root, architecture, inventory):
 
 def verify_folder(source, root, backend, architecture, inventory):
     manifest = metadata(root, backend + '.json')
-    folders.verify_source(inputs('folders', source), backend, 'Darwin', manifest, lambda name: (source / name).read_bytes())
+    release = inputs('folders', source)
+    folders.verify_source(release, backend, 'Darwin', manifest, lambda name: (source / name).read_bytes())
     if backend == 'gocryptfs' and manifest.get('external_libraries') != []:
         raise ValueError('gocryptfs lacks its native FSKit transport')
     target = manifest.get('target')
     targets = ({'GOOS': 'darwin', 'GOARCH': {'arm64': 'arm64', 'x86_64': 'amd64'}[architecture]}, {'os': 'Darwin', 'machine': architecture})
-    if target not in targets or manifest.get('mount') != MOUNT:
+    if target not in targets or manifest.get('mount') != release['macos_mount']:
         raise ValueError('folder backend differs from its frozen native source, target or transport')
     private = manifest.get('private_libraries', {})
     if any(not name.startswith(backend + '-libs/') or PurePosixPath(name).suffix != '.dylib' for name in private):
@@ -87,10 +87,11 @@ def verify_folder(source, root, backend, architecture, inventory):
 
 def verify_cryptomator(source, root, architecture, inventory):
     manifest = metadata(root, 'manifest.json')
+    mount = inputs('folders', source)['macos_mount']
     source = Path(source) / 'lurker/native/folder/cryptomator'
     if (manifest.get('os') != 'Darwin' or manifest.get('architecture') != architecture
             or manifest.get('sources') != metadata(source, 'dependencies.lock.json')
-            or manifest.get('mount') != {'provider': 'org.cryptomator.frontend.fuse.mount.FuseTMountProvider', **MOUNT}
+            or manifest.get('mount') != {'provider': 'org.cryptomator.frontend.fuse.mount.FuseTMountProvider', **mount}
             or manifest.get('fenced_mountpoint_protocol') != 1):
         raise ValueError('Cryptomator differs from its reviewed native sources or FSKit profile')
     verify_hashes(inventory, manifest.get('files'), resolve_links=True)
