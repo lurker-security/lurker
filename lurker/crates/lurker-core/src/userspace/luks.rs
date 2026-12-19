@@ -3,6 +3,34 @@
 use super::*;
 pub(super) use crate::credentials::luks_credential as credential;
 
+// Probe only the prerequisites used by the private worker. Actual
+// confinement and memory locking remain mandatory in the worker itself.
+pub(super) fn check_host() -> AppResult<()> {
+    const LANDLOCK_CREATE_RULESET_VERSION: libc::c_uint = 1;
+    let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    // SAFETY: the version query takes no ruleset or output buffer. The
+    // resource limit is written to a live local structure.
+    unsafe {
+        if !cfg!(target_arch = "x86_64")
+            || libc::sysconf(libc::_SC_PAGESIZE) != 4096
+            || libc::syscall(
+                libc::SYS_landlock_create_ruleset,
+                std::ptr::null::<libc::c_void>(),
+                0usize,
+                LANDLOCK_CREATE_RULESET_VERSION,
+            ) < 3
+            || libc::prctl(libc::PR_GET_SECCOMP, 0, 0, 0, 0) < 0
+        {
+            return Err(AppError::new("Login-user LUKS requires x86-64 Linux with 4 KiB pages, Landlock ABI 3 or newer and seccomp."));
+        }
+        // The secure pool and at least one page for credential input.
+        if libc::getrlimit(libc::RLIMIT_MEMLOCK, &mut limit) != 0 || limit.rlim_cur < 260 * 1024 {
+            return Err(AppError::new("Login-user LUKS requires at least 260 KiB of lockable memory."));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn format(file: &File, path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]) -> AppResult<u64> {
     require_login_user()?;
     let len = mib

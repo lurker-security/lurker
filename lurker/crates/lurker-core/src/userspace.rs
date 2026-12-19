@@ -828,6 +828,7 @@ impl Tools {
                     let helper = directories.iter().map(|p| p.join("lurker-luks"))
                         .find(|p| executable(p))
                         .ok_or_else(|| AppError::new("Missing private LUKS sector provider."))?;
+                    luks::check_host()?;
                     (helper, LUKS_HELPER_VERSION)
                 }
                 VolumeType::Veracrypt | VolumeType::Auto => (crypto_path(&directories)?, CRYPTO_HELPER_VERSION),
