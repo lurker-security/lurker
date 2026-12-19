@@ -11,6 +11,15 @@ from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256
 from .native_processes import freebsd_executable_users, linux_executable_users
 
 
+def replacement_required(role, before, digest, artifact):
+    if before is None or before["sha256"] != digest:
+        return True
+    if role == "linux-filesystem":
+        # Build finds the matching notices and source manifest beside this executable.
+        return before["link"] != str(artifact)
+    return role == "freebsd-guardian" and before["link"] is not None
+
+
 ROOT_INSTALL = r'''
 import hashlib,json,os,platform,shutil,stat,subprocess,sys,tempfile
 from pathlib import Path,PurePosixPath
@@ -104,7 +113,7 @@ if target.exists() or target.is_symlink():
  before={'sha256':digest(target),'mode':target.stat().st_mode&0o777,
          'link':os.readlink(target) if target.is_symlink() else None}
 regular_target=data['role']=='freebsd-guardian'
-changed=before is None or before['sha256']!=files[binary]['sha256'] or (regular_target and before['link'] is not None)
+changed=replacement_required(data['role'],before,files[binary]['sha256'],destination/binary)
 if changed and before and data['role']=='linux-ufs-formatter':
  raise ValueError('an administrator supplied a UFS formatter before publication')
 if changed and before and data['role']=='gentoo-wtype':
@@ -143,6 +152,7 @@ if changed:
   stage.rmdir()
 trusted(target)
 assert not regular_target or (target.is_file() and not target.is_symlink() and target.stat().st_mode&0o111)
+assert data['role']!='linux-filesystem' or target.readlink()==destination/binary
 assert digest(target)==files[binary]['sha256']
 receipt={'schema':1,'role':data['role'],'path':str(target),'artifact':key,'before':before,
          'sha256':files[binary]['sha256'],'changed':changed,'backup':str(backup) if backup else None,
@@ -154,7 +164,8 @@ with tempfile.NamedTemporaryFile(dir=receipt_path.parent,delete=False) as output
 temporary.chmod(0o644)
 os.replace(temporary,receipt_path)
 print(json.dumps(receipt,sort_keys=True))
-'''.replace("# NATIVE_PROCESS_HELPERS", inspect.getsource(freebsd_executable_users) + "\n" + inspect.getsource(linux_executable_users))
+'''.replace("# NATIVE_PROCESS_HELPERS", "\n".join(map(inspect.getsource, (
+    replacement_required, freebsd_executable_users, linux_executable_users))))
 
 
 def artifact_inventory(directory):
