@@ -90,7 +90,7 @@ class PackageTests(unittest.TestCase):
              patch("lurker_lab.environment.packages.apt_repository_state", return_value={}), \
              patch("lurker_lab.environment.packages.command") as run:
             lock, changes, missing = prepare_packages(profile, "/usr/bin/sudo", directory, apply=False)
-            self.assertEqual(lock["optional_packages"], {"zfsutils-linux": None})
+            self.assertEqual(lock["optional_packages"], {"zfsutils-linux": None, "zfs-dkms": None})
             self.assertEqual(changes, [])
             self.assertEqual(missing, ["one"])
             run.assert_not_called()

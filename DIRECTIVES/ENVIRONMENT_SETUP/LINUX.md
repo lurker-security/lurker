@@ -28,9 +28,11 @@ The [Setup worker](../../tools/environment/src/lurker_lab/environment/worker.py)
 checks `dm_crypt`, `btrfs`, `ext4`, `xfs`, `exfat`, `fuse` and `ntfs3`.
 Where the stable kernel lacks `ntfs3`, Setup accepts the distribution’s NTFS-3G.
 
-- **OpenZFS** is optional. Use the distribution's packages where available
-  (`zfsutils-linux` on Ubuntu). Upstream packages and package-managed
-  module builds can fill gaps on the stable kernel.
+- **OpenZFS** is optional. Setup records the native packages where
+  available. Use `zfsutils-linux` on Ubuntu, `zfsutils-linux` and
+  `zfs-dkms` from Debian `contrib`, or `sys-fs/zfs` and `sys-fs/zfs-kmod`
+  on Gentoo. Upstream packages and package-managed module builds can fill
+  gaps on the stable kernel.
 - **HAMMER2** needs a matching module and formatter for
   [experimental use](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
   Use a suitable package or prepare both for the Lurker release.
