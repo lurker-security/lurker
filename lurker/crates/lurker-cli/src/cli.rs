@@ -36,7 +36,7 @@ fn help(name: Option<&str>) -> AppResult<()> {
         for key in spec.options.split_whitespace() {
             let hint = match key {
                 _ if FLAGS.contains(&key) => String::new(),
-                "mode" if lurker_core::vault_modes::closing(spec.action) => " privileged|unprivileged (assert the owning mode)".into(),
+                "mode" if lurker_core::vault_modes::closing(spec.action) => " privileged|unprivileged (assert the owner where both modes exist)".into(),
                 "mode" => " privileged|unprivileged (LUKS or VeraCrypt file vault)".into(),
                 "cipher" => " aes|serpent|twofish".into(),
                 "recipient" => " RECIPIENT (repeatable)".into(),
@@ -49,6 +49,9 @@ fn help(name: Option<&str>) -> AppResult<()> {
             line!("  --{key}{hint}");
         }
         line!("  --color auto|always|never");
+        if spec.accepts("mode") {
+            line!("If the platform supports only one mode for this vault, either value uses it.");
+        }
         use Action::*;
         match spec.action {
             Create|Encrypt => line!("\nStorage   lurker {} --method METHOD [--size SIZE] SOURCE\nFiles require --size. Devices require --force. Directories take neither.",name),
@@ -78,7 +81,7 @@ fn help(name: Option<&str>) -> AppResult<()> {
         }
         line!("  {:<21} {}", spec.name, spec.purpose);
     }
-    line!("\nStorage   --method luks1|luks2|veracrypt|apple|apfs|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--mode privileged|unprivileged   LUKS and VeraCrypt file vaults only\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
+    line!("\nStorage   --method luks1|luks2|veracrypt|apple|apfs|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--mode privileged|unprivileged   LUKS and VeraCrypt file vaults only\nIf only one mode is supported, either value uses it.\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
     Ok(())
 }
 
@@ -122,6 +125,37 @@ fn elevate(args: &[OsString]) -> AppResult<()> {
     ))
 }
 
+fn explain_file_mode(req: &Request, kind: VolumeType) {
+    let os = std::env::consts::OS;
+    let Some(mode) = req.fixed_file_mode(os, kind) else {
+        return;
+    };
+    // The caller prints the notice before sudo/doas. Do not repeat it
+    // when the broker re-executes this command as root.
+    if req.action != Action::SessionClose
+        && effective_uid() == 0
+        && (std::env::var_os("SUDO_UID").is_some() || std::env::var_os("DOAS_USER").is_some())
+    {
+        return;
+    }
+    let platform = match os {
+        "macos" => "macOS",
+        "freebsd" => "FreeBSD",
+        "openbsd" => "OpenBSD",
+        "dragonfly" => "DragonFly BSD",
+        _ => os,
+    };
+    let method = match kind {
+        VolumeType::Luks1 => "LUKS1",
+        VolumeType::Auto if os == "dragonfly" => "LUKS1 and VeraCrypt",
+        _ => "VeraCrypt",
+    };
+    eprintln!(
+        "{platform} supports only {} mode for {method} file vaults.",
+        mode.as_str()
+    );
+}
+
 pub fn run(args: &[OsString]) -> AppResult<()> {
     let help_args = args
         .iter()
@@ -148,6 +182,7 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
     };
     let result = match req.route(&secrets)? {
         Route::Storage(cmd) => {
+            explain_file_mode(&req, cmd.volume_type());
             if !cfg!(any(target_os = "linux", target_os = "macos"))
                 && effective_uid() != 0
                 && !request_requires_user_session(&cmd)?
@@ -158,6 +193,10 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
         }
         Route::Sessions => req.sessions(list_active_volumes()?)?,
         Route::Shutdown(command) => {
+            // A timed hook delegates to the same command without --timeout.
+            if !req.has("timeout") {
+                explain_file_mode(&req, command.volume_type);
+            }
             #[cfg(not(target_os = "macos"))]
             return crate::session_close::close(
                 command,

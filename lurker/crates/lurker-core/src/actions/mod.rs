@@ -314,7 +314,12 @@ impl Request {
                     "--mode applies only to LUKS and VeraCrypt file vaults.",
                 ));
             }
-            if mode == crate::PrivilegeMode::Unprivileged && crate::effective_uid() == 0 {
+            // On privileged-only BSDs the elevated CLI parses the original
+            // arguments again. The file route resolves either spelling there.
+            if mode == crate::PrivilegeMode::Unprivileged
+                && cfg!(any(target_os = "linux", target_os = "macos"))
+                && crate::effective_uid() == 0
+            {
                 return Err(AppError::new(
                     "Unprivileged mode must run as your login user, without sudo.",
                 ));

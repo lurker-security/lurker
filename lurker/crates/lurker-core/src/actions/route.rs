@@ -183,6 +183,7 @@ fn close_access(req: &Request, kind: &mut VolumeType, source: &Path) -> AppResul
         }
     }
     if let Some(mode) = requested {
+        let mode = req.fixed_file_mode(std::env::consts::OS, *kind).unwrap_or(mode);
         if mode != owner {
             return Err(mismatch());
         }
@@ -227,6 +228,7 @@ fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Privilege
         if !file {
             return Err(AppError::new("--mode requires a regular file vault."));
         }
+        let mode = req.fixed_file_mode(std::env::consts::OS, kind).unwrap_or(mode);
         let cipher = create.then(|| req.text("cipher").and_then(CreateCipher::parse).unwrap_or_default());
         return vault_modes::choice_with_tag(req.action, kind, mode, fs, req.has("tag"))
             .for_profile(vault_modes::Credential::from_keyfile(req.has("key-file")), cipher)
@@ -241,6 +243,23 @@ fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Privilege
 }
 
 impl Request {
+    /// The CLI accepts either mode on a platform with a single file provider.
+    /// Keep the original option for scope checks and file-only close assertions.
+    pub fn fixed_file_mode(&self, os: &str, kind: VolumeType) -> Option<PrivilegeMode> {
+        self.requested_mode()?;
+        match vault_modes::file_modes(os, kind) {
+            [only] => Some(*only),
+            // Only the authorized BSD process can read the session registry.
+            // It checks that the target is an owned LUKS or VeraCrypt file.
+            [] if kind == VolumeType::Auto && vault_modes::closing(self.action)
+                && matches!(os, "freebsd" | "openbsd" | "dragonfly") =>
+            {
+                Some(PrivilegeMode::Privileged)
+            }
+            _ => None,
+        }
+    }
+
     pub fn sessions(&self, mut list: Vec<ActiveVolume>) -> AppResult<String> {
         if let Some(target) = self.paths.first() {
             list.retain(|v| matches_session(v, target));
@@ -579,6 +598,29 @@ mod tests {
         .is_err());
         assert!(route(&["close", "--mode", "unprivileged", path]).is_err());
         assert!(route(&["close", "--mode", "privileged", path]).is_err());
+    }
+    #[test]
+    fn both_mode_values_resolve_to_the_only_supported_file_mode() {
+        use PrivilegeMode::{Privileged, Unprivileged};
+        use VolumeType::{Auto, Luks, Luks1, Veracrypt};
+        for value in ["privileged", "unprivileged"] {
+            let mut req = Request::parse(&["open".into(), "vault".into()]).unwrap();
+            assert_eq!(req.fixed_file_mode("macos", Veracrypt), None);
+            // Simulate a parsed option independently of the test runner's uid.
+            req.options.insert("mode".into(), vec![value.into()]);
+            assert_eq!(req.fixed_file_mode("macos", Veracrypt), Some(Unprivileged));
+            assert_eq!(req.fixed_file_mode("dragonfly", Luks1), Some(Privileged));
+            for os in ["openbsd", "freebsd", "dragonfly"] {
+                assert_eq!(req.fixed_file_mode(os, Veracrypt), Some(Privileged));
+                assert_eq!(req.fixed_file_mode(os, Auto), None);
+            }
+            assert_eq!(req.fixed_file_mode("linux", Luks), None);
+            assert_eq!(req.fixed_file_mode("linux", Veracrypt), None);
+            assert_eq!(req.fixed_file_mode("macos", Luks1), None);
+            req.action = Action::Unmount;
+            assert_eq!(req.fixed_file_mode("openbsd", Auto), Some(Privileged));
+            assert_eq!(req.fixed_file_mode("linux", Auto), None);
+        }
     }
     #[test]
     fn authority_selection_is_lazy_and_least_privileged() {
