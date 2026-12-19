@@ -177,9 +177,8 @@ port must not receive an already-available readiness score such as 7–10/10.
 
 ## First proof and acceptance gates
 
-1. Pin a maintained released QEMU source and dependencies, record target build
-   options, and prove the local FUSE export exists. The moving upstream links
-   above are research references, not reproducible build pins.
+1. Use a maintained QEMU release for the experiment. Record its exact version,
+   dependencies and build options. Prove the local FUSE export exists.
 2. Use a disposable Linux-created standard AES-XTS LUKS1 file matching the
    approved LUKS1 profile. First prove byte-level reads/writes at the decrypted
    interface and correct payload bounds. Then use an inner filesystem supported

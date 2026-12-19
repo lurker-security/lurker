@@ -215,7 +215,7 @@ historical records, and later receipts supersede earlier attempts where noted.
 - [S11]: `open_image`, `format_ufs2`, `start_native_ntfs`, `replace_native_ntfs`,
   `start`, `mount_missing`, `close_session` in
   [macOS filesystem adapters](../../lurker/crates/lurker-core/src/macos/filesystems.rs).
-- [S12]: [macOS UFS2 patch recipe, pins and input restriction](../../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/fuse-ufs.md)
+- [S12]: [macOS UFS2 patch recipe and input restriction](../../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/fuse-ufs.md)
   and the patch files named there.
 - [S13]: [macOS filesystem VM integration](../../lurker/crates/lurker-core/src/macos/vm_filesystem.rs).
 - [S14]: `initialize_partition`, `add_volume`, `mount`, `unmount` in

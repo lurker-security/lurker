@@ -144,8 +144,8 @@ They cannot protect a vulnerable parser during mount.
 
 ## VeraCrypt across operating systems
 
-The Linux, macOS and FreeBSD/OpenBSD builders pin upstream `7afc449f2bc6`
-with different patches. Check each final binary independently. In upstream
+The Linux, macOS, FreeBSD and OpenBSD builds reviewed here used VeraCrypt
+`7afc449f2bc6` with different patches. Check each final binary independently. In upstream
 `MountVolumeRequest::RequiresElevation` the macOS branch exempts regular
 files. Elsewhere the caller normally needs admin authority. With userspace
 crypto, `MountAuxVolumeImage` can still attach a disk even when filesystem
@@ -160,7 +160,7 @@ deliver the Linux login-user path.
 **Linux.** The [private patch](../../lurker/native/linux/userspace/patches/veracrypt.patch)
 bypasses loop creation for the narrow file-only path, refuses root and
 blocks elevation. The [orchestrator](../../lurker/crates/lurker-core/src/userspace.rs)
-passes a decrypted FUSE pathname to the formatter and LKL. The pinned
+passes a decrypted FUSE pathname to the formatter and LKL. The reviewed
 FUSE service checks UID. It cannot distinguish the filesystem worker from
 other processes under that UID. A private path is useful against other users.
 

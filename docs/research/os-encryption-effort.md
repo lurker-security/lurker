@@ -102,7 +102,7 @@ Both can apply to the same pair.
 
 - **FreeBSD / CryFS**
   - Research: already implemented with recorded native lifecycle coverage.
-    The latest builder uses unmodified upstream 1.0.3. Earlier NTFS/exFAT
+    The assessed build used unmodified upstream 1.0.3. Earlier NTFS/exFAT
     publication failures came from the withdrawn Lurker durability patch.
   - Dev Effort: remaining work is testing/packaging-heavy, not a native port.
     Preserve the new vanilla build's provenance; old patched-package
@@ -146,10 +146,9 @@ Both can apply to the same pair.
   - Feasibility: **1/10** — the weakest current LUKS candidate, not a proof of impossibility.
 
 - **OpenBSD / gocryptfs**
-  - Research: the pinned gocryptfs 2.7 uses go-fuse v2. Newer go-fuse v3 has
-    an upstream OpenBSD adapter, and gocryptfs master now uses v3, providing
-    a better reuse candidate than starting a transport from zero. Its upstream
-    notes target OpenBSD 8.0 snapshots and document root-only testing, missing
+  - Research: the assessed gocryptfs 2.7 used go-fuse v2. The development
+    branch used go-fuse v3 with an OpenBSD adapter. Its upstream notes
+    targeted OpenBSD snapshots and documented root-only testing, missing
     operations and mmap limitations. This does not qualify the assessed host.
   - Dev Effort: high, code/adaptation-heavy dependency and release compatibility
     work, then testing-heavy create/rename/locking, owner access, privilege drop,
@@ -207,8 +206,8 @@ Both can apply to the same pair.
 
 - **NetBSD / VeraCrypt**
   - Research: reuse VeraCrypt's mature crypto/format engine and FreeBSD/OpenBSD
-    adapters. NetBSD is absent from the upstream supported-OS list; the pinned
-    build fails platform selection. PUFFS/librefuse and vnode disks provide
+    adapters. NetBSD is absent from the upstream supported-OS list. The assessed
+    build failed platform selection. PUFFS/librefuse and vnode disks provide
     ingredients, not an existing VeraCrypt port.
   - Dev Effort: high, real code-heavy OS/build adapter work for dependencies,
     discovery, FUSE and vnode attachment, plus testing-heavy partial startup,
@@ -220,7 +219,7 @@ Both can apply to the same pair.
     https://man.netbsd.org/refuse.3
 
 - **NetBSD / gocryptfs**
-  - Research: pinned native build evidence identifies missing go-fuse platform
+  - Research: the native build identified missing go-fuse platform
     support. Working CryFS over ReFUSE does not supply a Go FUSE transport;
     the newer OpenBSD adapter likewise does not establish NetBSD support.
   - Dev Effort: very high, code-heavy mounting/protocol, credential, errno,
@@ -242,7 +241,7 @@ Both can apply to the same pair.
 
 - **NetBSD / Cryptomator**
   - Research: reuse CryptoFS/cryptolib and the existing BSD provider patterns.
-    The pinned assessment found an unknown platform and missing native ABI
+    The assessment found an unknown platform and missing native ABI
     bindings. ReFUSE exists but does not make a compatible Java provider automatic.
   - Dev Effort: high, code-heavy FFM layouts/callbacks, API-version compatibility,
     errno and native provider/mount integration. Then testing-heavy JVM exit,
