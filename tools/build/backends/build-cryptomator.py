@@ -23,6 +23,9 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "lurker/native/folder/cryptomator"
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+from lurker_lab.common.recipes import cryptomator as jars
+
 MOUNT_PROFILES = {
     "Linux": {"provider": "org.cryptomator.frontend.fuse.mount.LinuxFuseMountProvider",
               "runtime": "libfuse3", "transport": "fuse3"},
@@ -32,10 +35,9 @@ MOUNT_PROFILES = {
                   "runtime": "libfuse2", "transport": "fuse2"},
 }
 LINUX_PATCH_MODULES = {
-    "org.cryptomator.cryptofs": ("org.cryptomator:cryptofs:2.8.0:jar:sources", "cryptofs-2.8.0.jar"),
-    "org.cryptomator.frontend.fuse": ("org.cryptomator:fuse-nio-adapter:5.1.0:jar:sources", "fuse-nio-adapter-5.1.0.jar"),
+    "org.cryptomator.cryptofs": "cryptofs",
+    "org.cryptomator.frontend.fuse": "fuse-nio-adapter",
 }
-PATCH_DATE = "2026-11-14T00:00:00Z"
 
 
 def linux_patch_configuration(project: Path) -> list[dict]:
@@ -43,6 +45,7 @@ def linux_patch_configuration(project: Path) -> list[dict]:
     value = json.loads(path.read_text())
     if value.get("schema") != 1 or not isinstance(value.get("modules"), list) or not value["modules"]:
         raise SystemExit("Invalid Linux Cryptomator patch configuration")
+    lock = json.loads((project / "dependencies.lock.json").read_text())
     seen = set()
     outputs = set()
     for entry in value["modules"]:
@@ -52,7 +55,9 @@ def linux_patch_configuration(project: Path) -> list[dict]:
         if not isinstance(module, str) or module in seen or module not in LINUX_PATCH_MODULES:
             raise SystemExit("Unreviewed or duplicate Linux Cryptomator patch module")
         seen.add(module)
-        if (entry.get("artifact"), entry.get("base_jar")) != LINUX_PATCH_MODULES[module]:
+        name = LINUX_PATCH_MODULES[module]
+        artifact = f"org.cryptomator:{name}:{jars.version(lock, name)}:jar:sources"
+        if (entry.get("artifact"), entry.get("base_jar")) != (artifact, jars.jar(lock, name)):
             raise SystemExit("Linux Cryptomator patch does not match its pinned module")
         if not isinstance(entry["source_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", entry["source_sha256"]):
             raise SystemExit("Linux Cryptomator source checksum is missing")
@@ -100,6 +105,7 @@ def patch_java_sources(archive: Path, patch: Path, destination: Path) -> list[st
 
 def build_linux_patches(project: Path, modules: Path, stage: Path, java_home: Path, maven: str, env: dict) -> list[dict]:
     records = []
+    release, date = jars.build_settings(project)
     patch_root = project / "target/linux-patches"
     patch_root.mkdir()
     (stage / "patches").mkdir()
@@ -109,7 +115,7 @@ def build_linux_patches(project: Path, modules: Path, stage: Path, java_home: Pa
         work.mkdir()
         subprocess.run([
             maven, "-B", "-q", "-f", str(project / "pom.xml"),
-            "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy",
+            "dependency:copy",
             "-Dartifact=" + entry["artifact"], "-DoutputDirectory=" + str(work),
         ], env=env, check=True)
         artifact = entry["artifact"].split(":")
@@ -130,12 +136,12 @@ def build_linux_patches(project: Path, modules: Path, stage: Path, java_home: Pa
         module = entry["module"]
         classpath = os.pathsep.join(str(path) for path in [*previous, *sorted(modules.glob("*.jar"))])
         subprocess.run([
-            str(java_home / "bin/javac"), "--release", "25", "-proc:none",
+            str(java_home / "bin/javac"), "--release", release, "-proc:none",
             "--class-path", classpath,
             "-d", str(classes), *[str(units / name) for name in changed],
         ], env=env, check=True)
         output = stage / "patches" / entry["jar"]
-        subprocess.run([str(java_home / "bin/jar"), "--create", "--date=" + PATCH_DATE,
+        subprocess.run([str(java_home / "bin/jar"), "--create", "--date=" + date,
                         "--file", str(output), "-C", str(classes), "."], env=env, check=True)
         previous.append(output)
         records.append({**entry, "base_sha256": digest(modules / entry["base_jar"]),
@@ -245,13 +251,14 @@ def main() -> None:
         stage = work / "image"
         stage.mkdir(mode=0o755)
         shutil.copytree(modules, stage / "mods")
-        shutil.copy2(project / "target/lurker-cryptomator-1.0.0.jar", stage / "mods")
+        lock = json.loads((project / "dependencies.lock.json").read_text())
+        shutil.copy2(project / "target" / jars.helper_jar(project), stage / "mods")
         linux_patches = build_linux_patches(project, modules, stage, java_home, maven, env) if platform.system() == "Linux" else []
         dragonfly = None
         native_mount_adapter = None
         if platform.system() == "DragonFly":
             dragonfly = runpy.run_path(str(project / "dragonfly/prepare.py"))["build"](
-                project, stage, java_home, maven, env, PATCH_DATE)
+                project, stage, java_home, maven, env, jars, lock)
             folder_builder = runpy.run_path(str(ROOT / "tools/build/backends/build-folder-backends.py"))
             with (work / "native-mount-tool.log").open("wb") as log:
                 native_mount_adapter = folder_builder["build_dragonfly_folder_tool"](stage, project, log, env)
@@ -304,7 +311,7 @@ exec "$LURKER_CRYPTOMATOR_ROOT/runtime/bin/java" \\
                 shutil.copy2(native_work / name, upstream / name)
             originals = stage / "source/base-jars"
             originals.mkdir()
-            for name in ("jfuse-api-0.7.3.jar", "fuse-nio-adapter-5.1.0.jar"):
+            for name in jars.bindings(lock):
                 shutil.copy2(modules / name, originals / name)
             shutil.copy2(ROOT / "lurker/native/folder/gocryptfs/dragonfly/native.c", stage / "source/lurker-dragonfly-native.c")
             shutil.copy2(project / "dragonfly/LGPL-3.0.txt", licenses / "JFUSE-LGPL-3.0.txt")
@@ -331,8 +338,8 @@ exec "$LURKER_CRYPTOMATOR_ROOT/runtime/bin/java" \\
             "os": platform.system(), "architecture": platform.machine(), "java": java_version,
             "mount": MOUNT_PROFILES[platform.system()],
             "fenced_mountpoint_protocol": 1 if platform.system() == "Darwin" else 0,
-            "cryptofs": "2.8.0", "fuse_nio": "5.1.0", "helper_license": "AGPL-3.0-only",
-            "sources": json.loads((SOURCE / "dependencies.lock.json").read_text()),
+            "cryptofs": jars.version(lock, "cryptofs"), "fuse_nio": jars.version(lock, "fuse-nio-adapter"),
+            "helper_license": "AGPL-3.0-only", "sources": lock,
             "tests": test_summary,
             "files": {str(path.relative_to(stage)): digest(path) for path in sorted(stage.rglob("*")) if path.is_file()},
         }

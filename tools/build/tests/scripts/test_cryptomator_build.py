@@ -68,9 +68,11 @@ class LinuxPatchTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         (self.root / "linux-patches").mkdir()
+        lock = {"sha256": {"cryptofs-9.jar": "b" * 64}}
+        (self.root / "dependencies.lock.json").write_text(json.dumps(lock))
         self.entry = {"module": "org.cryptomator.cryptofs",
-                      "artifact": "org.cryptomator:cryptofs:2.8.0:jar:sources",
-                      "base_jar": "cryptofs-2.8.0.jar", "source_sha256": "a" * 64,
+                      "artifact": "org.cryptomator:cryptofs:9:jar:sources",
+                      "base_jar": "cryptofs-9.jar", "source_sha256": "a" * 64,
                       "patch": "cryptofs-linux.patch", "jar": "cryptofs-linux.jar"}
 
     def save(self, modules):

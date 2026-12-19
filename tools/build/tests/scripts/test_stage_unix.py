@@ -916,7 +916,9 @@ Version needs section '.gnu.version_r' contains 2 entries:
         lock = {"sha256": {n: hashlib.sha256(b).hexdigest() for n, b in originals.items()}}
         for name, data in originals.items():
             (modules / name).write_bytes(data)
-        (modules / "lurker-cryptomator-1.0.0.jar").write_bytes(b"helper")
+        (self.root / "source").mkdir(exist_ok=True)
+        (self.root / "source/pom.xml").write_text("<project><version>9</version></project>")
+        (modules / "lurker-cryptomator-9.jar").write_bytes(b"helper")
         derived = {}
         for name in ("jfuse-api-0.7.3.jar", "fuse-nio-adapter-5.1.0.jar", "jfuse-dragonfly-0.7.3.jar"):
             (modules / name).write_bytes(("native " + name).encode())
@@ -1037,7 +1039,9 @@ Version needs section '.gnu.version_r' contains 2 entries:
     def test_cryptomator_module_path_matches_the_actual_locked_dependency_bytes(self):
         modules = self.root / "mods"
         modules.mkdir()
-        (modules / "lurker-cryptomator-1.0.0.jar").write_bytes(b"helper")
+        (self.root / "source").mkdir(exist_ok=True)
+        (self.root / "source/pom.xml").write_text("<project><version>9</version></project>")
+        (modules / "lurker-cryptomator-9.jar").write_bytes(b"helper")
         dependency = modules / "backend.jar"
         dependency.write_bytes(b"locked dependency")
         lock = {"sha256": {dependency.name: stager.digest(dependency)}}
@@ -1055,7 +1059,8 @@ Version needs section '.gnu.version_r' contains 2 entries:
         source_bytes = {prefix + "freebsd/sources.json": json.dumps({"archives": {}}).encode(),
                         prefix + "src/main/java/Main.java": b"native helper",
                         "tools/build/backends/build-freebsd-cryptomator.py": b"native builder",
-                        "tools/build/backends/build-cryptomator.py": b"shared builder"}
+                        "tools/build/backends/build-cryptomator.py": b"shared builder",
+                        "tools/common/src/lurker_lab/common/recipes/cryptomator.py": b"jar names"}
         source = mock.Mock()
         source.files.return_value = [name for name in source_bytes if name.startswith(prefix)]
         source.read.side_effect = source_bytes.__getitem__
@@ -1069,7 +1074,9 @@ Version needs section '.gnu.version_r' contains 2 entries:
             path.write_bytes(data)
         modules = self.root / "mods"
         modules.mkdir()
-        (modules / "lurker-cryptomator-1.0.0.jar").write_bytes(b"helper")
+        (self.root / "source").mkdir(exist_ok=True)
+        (self.root / "source/pom.xml").write_text("<project><version>9</version></project>")
+        (modules / "lurker-cryptomator-9.jar").write_bytes(b"helper")
         derivations = {}
         for name, data in originals.items():
             changed = name != "cryptofs.jar"

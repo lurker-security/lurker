@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import DIRECTORY
-    from lurker_lab.common.recipes import filesystem_delivery, folders
+    from lurker_lab.common.recipes import cryptomator, filesystem_delivery, folders
     from lurker_lab.common.recipes.veracrypt import bsd_sources
 finally:
     sys.path.pop(0)
@@ -412,7 +412,7 @@ def verify_cryptomator_sources(root, source):
 
 def verify_cryptomator_dependencies(root, lock, derived=None):
     modules = root / "mods"
-    helper = "lurker-cryptomator-1.0.0.jar"
+    helper = cryptomator.helper_jar(root / "source")
     if not (modules / helper).is_file():
         fail("Cryptomator helper JAR is missing")
     if any(path.is_symlink() or not path.is_file() or path.suffix != ".jar" for path in modules.iterdir()):
@@ -420,7 +420,7 @@ def verify_cryptomator_dependencies(root, lock, derived=None):
     dependencies = {path.name: digest(path) for path in modules.iterdir() if path.name != helper}
     expected = dict(lock["sha256"])
     if derived is not None:
-        for name in ("jfuse-api-0.7.3.jar", "fuse-nio-adapter-5.1.0.jar", "jfuse-dragonfly-0.7.3.jar"):
+        for name in (*cryptomator.bindings(lock), cryptomator.provider(lock, "dragonfly")):
             expected[name] = derived[name]
     if dependencies != expected:
         fail("Cryptomator runtime dependencies differ from source lock")
@@ -429,7 +429,7 @@ def verify_cryptomator_dependencies(root, lock, derived=None):
 def verify_dragonfly_cryptomator(root, manifest, source, lock):
     verify_dragonfly_folder_tool(root, manifest, source)
     proof = manifest.get("dragonfly")
-    jars = {"jfuse-api-0.7.3.jar", "jfuse-dragonfly-0.7.3.jar", "fuse-nio-adapter-5.1.0.jar", "lurker-cryptomator-1.0.0.jar"}
+    jars = {*cryptomator.bindings(lock), cryptomator.provider(lock, "dragonfly"), cryptomator.helper_jar(root / "source")}
     if not isinstance(proof, dict) or not isinstance(proof.get("jars"), dict) or set(proof["jars"]) != jars:
         fail("DragonFly Cryptomator derived module inventory differs")
     if manifest.get("mount") != source.constant("tools/build/backends/build-cryptomator.py", "MOUNT_PROFILES")["DragonFly"] or not proof.get("jextract"):
@@ -438,16 +438,17 @@ def verify_dragonfly_cryptomator(root, manifest, source, lock):
         if digest(root / "mods" / name) != expected:
             fail("DragonFly Cryptomator derived module differs: " + name)
     prefix = "lurker/native/folder/cryptomator/dragonfly/"
-    expected_inputs = source.constant(prefix + "prepare.py", "INPUTS")
-    if proof.get("sources") != {n: {"artifact": a, "sha256": h} for n, (a, h) in expected_inputs.items()}:
+    expected_inputs = json.loads(source.read(prefix + "sources.json"))
+    if proof.get("sources") != expected_inputs:
         fail("DragonFly Cryptomator upstream source pins differ")
-    for name, (_, expected) in expected_inputs.items():
-        if digest(root / "source/upstream" / name) != expected:
+    for name, entry in expected_inputs.items():
+        if digest(root / "source/upstream" / name) != entry["sha256"]:
             fail("DragonFly Cryptomator source archive differs: " + name)
-    for name in ("jfuse-api-0.7.3.jar", "fuse-nio-adapter-5.1.0.jar"):
+    for name in cryptomator.bindings(lock):
         if digest(root / "source/base-jars" / name) != lock["sha256"][name]:
             fail("DragonFly Cryptomator original dependency differs: " + name)
-    crypto = {name: lock["sha256"][name] for name in ("cryptofs-2.8.0.jar", "cryptolib-2.2.0.jar", "siv-mode-1.5.2.jar")}
+    libraries = [cryptomator.jar(lock, name) for name in ("cryptofs", "cryptolib", "siv-mode")]
+    crypto = {name: lock["sha256"][name] for name in libraries}
     if proof.get("crypto_unchanged") != crypto or any(digest(root / "mods" / n) != h for n, h in crypto.items()):
         fail("DragonFly Cryptomator changed a locked crypto library")
     names = {n.removeprefix(prefix) for n in source.files(prefix)}
@@ -486,7 +487,8 @@ def verify_freebsd_cryptomator(root, manifest, source, lock):
             or manifest.get("crypto_algorithms_changed") is not False):
         fail("FreeBSD Cryptomator requires the native managed-close contract")
     prefix = "lurker/native/folder/cryptomator/"
-    names = source.files(prefix) + ["tools/build/backends/build-freebsd-cryptomator.py", "tools/build/backends/build-cryptomator.py"]
+    names = source.files(prefix) + ["tools/build/backends/build-freebsd-cryptomator.py", "tools/build/backends/build-cryptomator.py",
+                                     "tools/common/src/lurker_lab/common/recipes/cryptomator.py"]
     inputs = {name: hashlib.sha256(source.read(name)).hexdigest() for name in names}
     if manifest.get("source_files") != inputs or manifest.get("complete_build_source_kit") != inputs:
         fail("FreeBSD Cryptomator build inputs differ from selected source")
@@ -498,7 +500,7 @@ def verify_freebsd_cryptomator(root, manifest, source, lock):
         name = record["url"].rsplit("/", 1)[-1]
         verify_files(root / "source/upstream", {name: record["sha256"]})
     originals = lock["sha256"]
-    replacements = {"jfuse-api-0.7.3.jar", "fuse-nio-adapter-5.1.0.jar"}
+    replacements = set(cryptomator.bindings(lock))
     derivations = manifest.get("derivations", {})
     if set(derivations) != replacements:
         fail("FreeBSD Cryptomator derived module inventory differs")
@@ -511,7 +513,7 @@ def verify_freebsd_cryptomator(root, manifest, source, lock):
     platform_hash = manifest.get("freebsd_platform_sha256", "")
     if not re.fullmatch(r"[0-9a-f]{64}", platform_hash):
         fail("FreeBSD Cryptomator native module identity is missing")
-    expected["jfuse-freebsd-amd64-0.7.3.jar"] = platform_hash
+    expected[cryptomator.provider(lock, "freebsd-amd64")] = platform_hash
     verify_cryptomator_dependencies(root, {"sha256": expected})
     return verify_freebsd_cryptomator_host_fuse()
 

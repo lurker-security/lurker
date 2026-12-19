@@ -380,7 +380,9 @@ def main():
             raise ValueError("package output must not exist")
         artifacts = supplied_artifacts(args.backend, selected, system, module)
         args.native_keys = {
-            "cryptomator": native_key(source, system, ["tools/build/backends/build-cryptomator.py", "lurker/native/folder/cryptomator"]
+            "cryptomator": native_key(source, system, ["tools/build/backends/build-cryptomator.py",
+                                     "tools/common/src/lurker_lab/common/recipes/cryptomator.py",
+                                     "lurker/native/folder/cryptomator"]
                                      + (["tools/build/backends/build-freebsd-cryptomator.py"] if system == "FreeBSD" else []), args.java_home),
         }
         if selected & {"gocryptfs", "cryfs"}:
