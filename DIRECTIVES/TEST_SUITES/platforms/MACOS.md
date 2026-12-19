@@ -4,7 +4,7 @@ Limit [experimental ext4 and UFS2 writes](../../SPECS/CATALOGS/FILESYSTEMS.md#ex
 to disposable images, including directory backings.
 
 Use the installed arm64 app, CLI and helper from the same DMG.
-Use macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. Verify the [gocryptfs helper version](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes) selected for this release.
+Use [macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes).
 Record the backing driver and the plaintext mount driver independently.
 
 Apply the [physical Mac safeguards](../SCOPE.md#protect-the-physical-mac) to all cases.

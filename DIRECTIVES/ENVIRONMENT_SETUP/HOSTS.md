@@ -8,7 +8,7 @@
 | fedora | DNF, then local RPM install | rpmbuild, native filesystem drivers and user FUSE |
 | opensuse | Zypper, then local RPM install | Leap package identity, rpmbuild and FUSE development libraries |
 | gentoo | Portage, then merge the local repository package | Verified distfile, package keywords, USE flags and running kernel configuration |
-| freebsd | pkg, then native package add | GEOM, GELI, PEFS module, FUSE, marker5 guardian and correct 512-byte provider support |
+| freebsd | pkg, then native package add | GEOM, GELI, PEFS, FUSE, marker5 guardian and correct 512-byte provider support |
 | netbsd | pkgin or pkg_add, then native package add | CGD, WAPBL, user mounts, puffs permissions and the NTFS socket limit |
 | openbsd | pkg_add | bioctl, vnconfig, two independent mirror members, native readers and trusted CryFS |
 | dragonflybsd | pkg, then native package add | Native cryptsetup, dmsetup, HAMMER2 and private tcplay. |
@@ -22,9 +22,6 @@ Use the [build allocation estimates](../BUILD_AND_PACKAGING/CHECKS.md#build-stag
 and [QA estimates](../TEST_SUITES/PACKAGE_INSTALLATION.md#test-stages-and-capacity) for the selected operation.
 
 ## Host customizations
-
-For extensions built during Setup, follow the [release delivery rule](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
-when packaging.
 
 Use the [six Linux distribution setup profiles](LINUX.md) for package names, kernel/module configuration and host driver installation.
 
@@ -127,9 +124,7 @@ Install the runtimes separately.
 - **VeraCrypt** uses native macFUSE. Approval may require Reduced Security
   in macOS Recovery.
 - **Directory engines** use local FUSE-T FSKit on macOS 26 or later.
-  Enable File System Extensions in System Settings. The gocryptfs build
-  checks the FUSE-T 1.2.9 helper. When upgrading, update its path in Setup,
-  packaging and native checks together and verify the local FSKit mount.
+  Enable File System Extensions in System Settings.
 
 ### Python tools for DMG builds
 

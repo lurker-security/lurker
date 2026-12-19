@@ -17,7 +17,7 @@ https://github.com/lurker-security/lurker/releases and keep your system up to da
 To mount an unlocked volume, you also need a driver for the filesystem
 inside it. You may need to enable user mounts, load a module, update
 `mkinitcpio` hooks or approve macFUSE with Reduced Security on macOS.
-Check the release notes for [experimental filesystem limits](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+See [experimental filesystem limits](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
 
 ### If a vault won't open
 
@@ -117,7 +117,7 @@ Omit the size, cipher and replacement options.
 
 | Platform | Directory requirements |
 | --- | --- |
-| macOS | Install FUSE-T and enable File System Extensions in System Settings. For gocryptfs use the [helper version for your release](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes). |
+| macOS | Install FUSE-T with FSKit support and enable File System Extensions in System Settings. |
 | FreeBSD | Run CryFS and Cryptomator as the login user. Cryptomator includes Java and needs native FUSE3 and `fusefs`. Keep the desktop and helper together. |
 | OpenBSD | Authorize CryFS through the CLI or desktop helper. Use base FUSE and private parent directories owned by your account for the vault and mountpoint. |
 

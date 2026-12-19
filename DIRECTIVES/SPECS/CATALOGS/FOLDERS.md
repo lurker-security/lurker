@@ -24,11 +24,9 @@ takes no size, alternate cipher or replacement flag.
 ## Platform differences
 
 - **Linux** uses local FUSE for the three portable engines.
-- **macOS** uses local FUSE-T FSKit for all three. Upstream gocryptfs
-  describes its macOS support as beta. Lurker supplies the specific local
-  integration with the [selected FUSE-T helper](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
-  and adapts CryFS to this transport.
-  Cryptomator uses its upstream FSKit provider.
+- **macOS** uses [local FUSE-T FSKit](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes).
+  Lurker adapts gocryptfs and CryFS to this transport. Cryptomator uses
+  its upstream provider. Upstream gocryptfs labels macOS support beta.
   https://raw.githubusercontent.com/rfjakob/gocryptfs/master/README.md
 - **FreeBSD** supports basic gocryptfs upstream. Lurker corrects timestamp
   changes to use the open file descriptor. CryFS uses unmodified upstream
