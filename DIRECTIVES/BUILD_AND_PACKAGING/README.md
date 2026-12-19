@@ -9,8 +9,9 @@ arrives. It does not install Lurker, start Setup or invoke QA.
 Use `lurker-build collect` to recover an interrupted transfer. After you
 correct a failure, [retry unfinished targets](BUILD.md#continue-an-incomplete-qualification).
 
-Test Suites select the published release by Build ID.
-See the [QA procedure](../TEST_SUITES/ROUND.md).
+[QA](../TEST_SUITES/ROUND.md) selects packages by Build ID. For users,
+attach the binaries to the GitHub release and list each target OS version
+and architecture in the release notes.
 
 | Target | Packaging |
 | --- | --- |

@@ -64,54 +64,25 @@ create or manage a VM, resize storage or change persistent host configuration.
 
 ## Select release inputs
 
-At each scheduled release, [review the targets and dependencies](../SPECS/DEVELOPMENT.md#release-updates).
-Record the selected stable OS, architecture and update level or rolling
-snapshot. Freeze the chosen sources in the build inputs for this release.
-Build reproduces the selection. It never searches for a newer release during
-compilation or changes the host to accommodate an engine.
+[Review versions](../SPECS/DEVELOPMENT.md#release-updates) before building.
+Build uses the selected sources and [target backends](../../tools/common/src/lurker_lab/common/recipes/release_profile.py).
+Report a missing required backend instead of silently dropping it.
 
-- **Wrapped encryption.** Use the target's supported stable tools and
-  libraries. Declare required native packages and document optional ones.
-  Keep kernel-coupled tools such as FreeBSD PEFS with their matching
-  platform module. Do not replace an unavailable system capability with
-  a private build of a newer tool.
-- **Bundled encryption.** Prefer the latest stable upstream source. Include
-  the exact source, patches and build instructions in the corresponding
-  source distribution. The checkout can use verified source archives or
-  locked dependencies. The [Rust dependency lock](../../lurker/Cargo.lock)
-  covers embedded age. Native builders supply the selected private engines,
-  including VeraCrypt. A user needs no separate installation of those
-  engines. Keep build compilers and test reference programs out of the
-  runtime requirements.
-- **Filesystem support.** Prefer the target's official stable packages.
-  For each exception, identify the missing operation, established upstream
-  solution, provenance and evidence of use on the stable target. Include
-  the source and patches for anything users cannot obtain through an
-  eligible package or OS mechanism. Build and distribute the working
-  component with Lurker. Verify helpers and companion packages against
-  the target ABI. Respect independent installation and approval
-  requirements for host extensions.
-
-Use the [release profile](../../tools/common/src/lurker_lab/common/recipes/release_profile.py)
-for the selected backends. If a required backend cannot be built, report
-the affected target. Never silently ship a reduced set. Missing optional
-host drivers limit their dependent operations. They do not justify
-changing the target kernel.
+- **Wrap** the target OS's stable encryption tools. Declare native dependencies
+  such as FreeBSD's [`pefs-kmod`](packaging/bsd-packaging.md).
+- **Bundle** the source and build of portable encryption engines. The
+  [Rust lockfile](../../lurker/Cargo.lock) selects embedded age. Native builders
+  supply private engines such as VeraCrypt.
+- **Filesystems** use [platform packages first](../SPECS/DEVELOPMENT.md#filesystem-sources).
+  Missing optional drivers affect only the operations that need them.
 
 ### Experimental filesystems and companion packages
 
-An [experimental filesystem](../SPECS/DEVELOPMENT.md#experimental-filesystem-support)
-can ship in the normal release. Record the supported operations, limitations
-and exact delivery route. Prefer existing packages. If Lurker supplies
-the extension, include it in the source distribution and release build.
-For a separate package, publish its matching binary, target, version,
-digest and installation instructions alongside the main package.
-Verify the same files in QA.
-
-The [current package interface](packaging/package-interface.md) exchanges
-one main package per host. A standalone builder or a cached Setup result
-does not publish a companion package. Account for any additional artifacts
-before claiming that route. Archived research samples remain outside Build.
+Apply the same [delivery rule](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
+to experimental filesystems. A helper built during Setup can ship in
+the application or alongside it as a matching package. The current
+[Build to QA interface](packaging/package-interface.md) carries one main
+package per host.
 
 ## Build procedure
 

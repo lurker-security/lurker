@@ -69,27 +69,10 @@ These checks run separately from B03 and installed package QA.
 | --- | --- | --- |
 | B04 | Build the full release with all applicable private backends. | Record the CLI, helper, desktop, private engines, native dependencies, notices and source digests. Match each file against the build manifest. |
 
-Review [release inputs](BUILD.md#select-release-inputs) against the
-target's current stable configuration. Distinguish each packaged component
-from a host prerequisite. Check the upstream release, source and patch
-digests, justification for any older pin, license and build options.
-For filesystem changes, verify the source of the implementation and the
-patches separately. A matching digest proves identity alone. It cannot
-establish that a patch is mainstream or a driver is suitable for writes.
-
-Check that the package supplies its selected engines without depending
-on separately installed copies. Verify the native dependencies of
-wrapped operations, including module compatibility where applicable.
-Exclude testing kernels, custom driver replacements and paid or trial
-drivers from the package and its documented prerequisites.
-
-For each [experimental or separately delivered component](BUILD.md#experimental-filesystems-and-companion-packages),
-identify the installable package or OS facility. Otherwise verify that
-the corresponding source includes all needed code and patches and the
-release contains the built component. Check the target ABI, artifacts,
-notices and installation instructions, including any separate module.
-A passing build that found an unpublished dependency in Setup's cache
-leaves the affected operation unqualified.
+Check the [selected versions, sources and patches](BUILD.md#select-release-inputs)
+against the target. Verify bundled engines, native dependencies and module
+compatibility. For an extension that users cannot obtain from the OS or
+upstream, check that the release includes its source, patches and binary.
 
 Verify both public programs, the helper, desktop integration, private engines,
 the private Java runtime where applicable, manifests, dependencies and permissions.

@@ -29,18 +29,16 @@ Stage with the backends for the target. A CLI-only stage produces a CLI-only
 package. Desktop packages need the native X11 libraries, xkbcommon and sudo.
 Use the distribution's X11 sets on NetBSD and OpenBSD. The package installs
 the private helper alongside the desktop binary. Administrators supply the
-sudo policy and any native FUSE device access. FreeBSD PEFS requires the
-`pefs-kmod` package matching the running kernel. The wrapper confirms that
-the installed PEFS utility and matching module come from that package
-and adds it as a dependency. Neither ships privately with Lurker.
+sudo policy and any native FUSE device access.
+
+On **FreeBSD**, Lurker wraps PEFS. Declare `pefs-kmod` as a native dependency.
+Check that it supplies both `pefs` and `pefs.ko` and matches the running kernel.
 
 FreeBSD Cryptomator packages declare the host FUSE3 library separately from the
 private Java runtime, including the library loaded dynamically through Java FFM.
 The package does not configure user mounts, load fusefs or grant device access.
-Also check package origins during host maintenance: this project's local
-`security/lurker` package differs from the repository's unrelated
-`mail/lurker` package. Do not let an ordinary upgrade replace the test candidate
-with that package; a scoped native package lock can protect the intended artifact.
+On FreeBSD, check the package origin when upgrading. Lurker uses
+`security/lurker`. The similarly named `mail/lurker` is unrelated.
 
 For FreeBSD CryFS packaging, provide the license directory for each native package that supplies a linked or staged library. Use `pkg which -q` on the library path to identify the full package name and version. Supply that package's license files in `/usr/local/share/licenses/PACKAGE-VERSION/` from the native package or its matching source. If the package build reports a missing license, check the installed revision and its license directory before you repeat the build.
 

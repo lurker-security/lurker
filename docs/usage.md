@@ -6,35 +6,20 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 
 ## Installation requirements
 
-Install the Lurker binary for your OS release and architecture. Keep
-that stable release up to date. On a rolling distribution, use current
-stable packages. The [support catalog](../DIRECTIVES/SPECS/CATALOGS/README.md)
-lists the methods and filesystems available on each target.
+Choose the binary for your OS release and architecture from
+https://github.com/lurker-security/lurker/releases and keep your system up to date.
 
 | What you want to use | What you need |
 | --- | --- |
-| age, VeraCrypt or a portable directory engine | Lurker includes age and the private engines selected for your platform. No separate age or VeraCrypt installation is required. |
-| LUKS, Apple disk images, APFS Encrypted or native BSD encryption | Use the stable tools supported by your OS. Linux needs cryptsetup. FreeBSD PEFS needs the utility and module from the same matching package. |
+| age, VeraCrypt or a portable directory engine | Lurker includes the engines [supported on your platform](../DIRECTIVES/SPECS/CATALOGS/README.md). |
+| LUKS, Apple disk images, APFS Encrypted or native BSD encryption | Use the OS tools. Linux needs `cryptsetup` for LUKS. FreeBSD needs `pefs-kmod` matching the running kernel for PEFS. |
 | GnuPG or OpenSSL CMS | Install the corresponding supported tool if it is missing. CMS needs OpenSSL 3 or newer and its matching libcrypto. |
 | An additional filesystem | Prefer your OS's official stable formatter and driver packages. Check the [filesystem requirements](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md) for any separate helper or extension. |
 
-The encryption engine unlocks a vault. Your system also needs a way to
-mount the filesystem inside it. For example, Linux OpenZFS needs tools
-and a module compatible with your distribution kernel. If that combination
-is unavailable, choose another supported filesystem for a new vault.
-Keep existing volumes intact.
-
-You may need to enable user mounts, load a packaged module or update
-`mkinitcpio` hooks. Approving macFUSE may require selecting Reduced
-Security in macOS Recovery. Keep the stable system kernel. Lurker
-excludes custom kernel patches and commercial or trial filesystem drivers.
-
-An [experimental filesystem](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
-can run on the same stable OS. Check your release for the supported
-operations, known limits and required packages. If the OS or upstream
-does not supply a needed extension, look for it in the Lurker release.
-A build recipe alone does not mean the feature is available. After a
-kernel update, check that any required module still matches before use.
+To mount an unlocked volume, you also need a driver for the filesystem
+inside it. You may need to enable user mounts, load a module, update
+`mkinitcpio` hooks or approve macFUSE with Reduced Security on macOS.
+Check the release notes for [experimental filesystem limits](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
 
 ## Repository layout
 

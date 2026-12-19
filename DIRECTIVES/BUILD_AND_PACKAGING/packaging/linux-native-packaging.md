@@ -39,8 +39,7 @@ module archives to build the private Java runtime.
 
 The RPM includes public CLI and desktop entries and the private helper under
 `/usr/lib/lurker`. Administrator authorization and FUSE device access follow
-the host policy. Sign release packages through the distribution's normal
-process before publishing them to a repository.
+the host policy. See [release signing](unix-packaging.md#release-maintenance-and-signatures).
 
 ## Arch Linux
 
