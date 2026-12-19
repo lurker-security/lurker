@@ -1008,8 +1008,8 @@ fn remove_initialization_directory(registry: &Registry, session: &mut Session) -
         if owner == 0 {
             return Err(AppError::new("Invalid initialization leaf owner."));
         }
-        let expected = Path::new(freebsd::guardian::INITIALIZATION_PARENT)
-            .join(format!("init-{}", session.id));
+        let expected =
+            freebsd::guardian::recorded_initialization_target(&session.id, &record.path)?;
         crate::trust::trusted_runtime_directory(expected.parent().unwrap())?;
         expected
     } else {
