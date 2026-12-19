@@ -176,7 +176,8 @@ impl AppContext {
         context: &str,
     ) -> AppResult<ProcessOutput> {
         let mut command = self.prepare_command(program, args, privileged, false)?;
-        command.stdin(Stdio::null());
+        // Structured cryptsetup and mount output is parsed using the C locale.
+        command.env("LC_ALL", "C").stdin(Stdio::null());
         let output = command.output().map_err(|err| AppError::io(context, err))?;
         Ok(output)
     }

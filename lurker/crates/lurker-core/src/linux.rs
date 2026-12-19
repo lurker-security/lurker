@@ -316,7 +316,11 @@ pub fn resolve_umount_target(
     if is_block_device_target(target) {
         let canonical_target = canonical_device_path(target);
         let mapper_name = if let Some(tag_override) = tag_override {
-            mapper_name_for_source(&canonical_target, Some(tag_override))?
+            let tagged = mapper_name_for_tag(tag_override)?;
+            if !active_lurker_mappers_for_block_device(&canonical_target)?.contains(&tagged) {
+                return Err(AppError::new("Tag does not belong to this device."));
+            }
+            tagged
         } else {
             let matching_mappers = active_lurker_mappers_for_block_device(&canonical_target)?;
             if matching_mappers.is_empty() {

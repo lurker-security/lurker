@@ -126,7 +126,7 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
     } else {
         command.source.clone()
     };
-    let detected_type = detect_source_volume_type(ctx, &crypto_source, command.volume_type)?;
+    let (detected_type, profile) = detect_source_volume_type(ctx, &crypto_source, command.volume_type)?;
     match detected_type {
         VolumeType::Veracrypt => {
             require_supported_veracrypt_tag(command.tag.as_deref())?;
@@ -147,6 +147,8 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
             &crypto_source,
             mountpoint.as_ref(),
             command.tag.as_deref(),
+            detected_type,
+            profile,
             command.passphrase.as_deref(),
             command.keyfile.as_deref(),
             command.readonly,
@@ -160,7 +162,6 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
 }
 
 fn unmount_device(ctx: &mut AppContext, command: UnmountCommand) -> AppResult<()> {
-    warn_ignored_umount_tag(ctx, &command.target, command.tag.as_deref());
     // Hold the same inode lock used by create and mount for source-addressed
     // closes, including the opt-in shutdown hook.
     let source_guard = if source_kind_for_path(&command.target) == Some(SourceKind::File) {
@@ -169,6 +170,11 @@ fn unmount_device(ctx: &mut AppContext, command: UnmountCommand) -> AppResult<()
         None
     };
     let resolved = resolve_umount_target(&command.target, command.tag.as_deref())?;
+    if let Some(tag) = &command.tag {
+        if crate::linux::mapper_name_for_tag(tag)? != resolved.mapper_name {
+            return Err(AppError::new("Tag does not match the active LUKS mapping."));
+        }
+    }
     if command.assert_file_vault {
         crate::linux::verify_file_vault_target(&resolved)?;
     }
@@ -189,7 +195,6 @@ fn unmount_device(ctx: &mut AppContext, command: UnmountCommand) -> AppResult<()
         actual_type,
         &command.target,
         "target",
-        false,
     )?;
     if detected_type == VolumeType::Veracrypt {
         require_supported_veracrypt_tag(command.tag.as_deref())?;
@@ -405,6 +410,7 @@ fn luks_create_device(
                 ctx,
                 &temp_path,
                 &mapper_name,
+                command.volume_type,
                 command.passphrase.as_deref(),
                 command.keyfile.as_deref(),
                 (command.volume_type != VolumeType::Luks1).then_some(profile),
@@ -462,6 +468,7 @@ fn luks_create_device(
                 ctx,
                 &command.target,
                 &mapper_name,
+                command.volume_type,
                 command.passphrase.as_deref(),
                 command.keyfile.as_deref(),
                 (command.volume_type != VolumeType::Luks1).then_some(profile),
@@ -652,6 +659,8 @@ fn luks_mount_device(
     crypto_source: &Path,
     mountpoint: Option<&MountTarget<'_>>,
     tag_override: Option<&str>,
+    version: VolumeType,
+    profile: Option<&CreateCipherProfile>,
     passphrase: Option<&str>,
     keyfile: Option<&Path>,
     readonly: bool,
@@ -659,7 +668,6 @@ fn luks_mount_device(
 ) -> AppResult<()> {
     require_passphrase(passphrase, keyfile)?;
     let mapper_name = mapper_name_for_source(source_path, tag_override)?;
-    let profile = detect_luks_cipher_profile(ctx, crypto_source)?;
 
     ctx.output
         .msg(&format!("Mounting source {}", source_path.display()));
@@ -676,6 +684,7 @@ fn luks_mount_device(
         ctx,
         crypto_source,
         &mapper_name,
+        version,
         passphrase,
         keyfile,
         profile,
@@ -990,37 +999,18 @@ fn require_supported_veracrypt_tag(tag: Option<&str>) -> AppResult<()> {
     }
 }
 
-fn warn_ignored_umount_tag(ctx: &AppContext, target: &Path, tag_override: Option<&str>) {
-    if tag_override.is_none() {
-        return;
-    }
-
-    if target.starts_with("/dev/mapper") {
-        ctx.output
-            .warn("Ignoring -t for /dev/mapper input; the explicit mapper path takes precedence.");
-    } else if target.is_dir() {
-        ctx.output.warn(
-            "Ignoring -t for mountpoint input; the active mapper is resolved from the mounted filesystem.",
-        );
-    }
-}
-
 fn resolve_volume_type(
     requested_type: VolumeType,
     actual_type: Option<VolumeType>,
     subject: &Path,
     subject_kind: &str,
-    allow_unknown_explicit: bool,
 ) -> AppResult<VolumeType> {
     if let Some(actual_type) = actual_type {
-        if requested_type != VolumeType::Auto
-            && requested_type != actual_type
-            && !(requested_type == VolumeType::Luks && actual_type == VolumeType::Luks1)
-        {
+        if requested_type != VolumeType::Auto && requested_type != actual_type {
             return Err(AppError::new(format!(
                 "Requested --method {} but detected {} container for {}: {}",
-                requested_type,
-                actual_type,
+                crate::actions::method_name(requested_type),
+                crate::actions::method_name(actual_type),
                 subject_kind,
                 subject.display()
             )));
@@ -1029,9 +1019,6 @@ fn resolve_volume_type(
     }
 
     if requested_type != VolumeType::Auto {
-        if allow_unknown_explicit {
-            return Ok(requested_type);
-        }
         return Err(AppError::new(format!(
             "Requested --method {} but could not verify that {} as a {} container: {}",
             requested_type,
@@ -1050,100 +1037,47 @@ fn resolve_volume_type(
 
 fn detect_source_volume_type(
     ctx: &mut AppContext,
-    source_path: &Path,
-    requested_type: VolumeType,
-) -> AppResult<VolumeType> {
-    // VeraCrypt headers are encrypted and cannot be identified without a password.
-    // A failed LUKS probe never identifies an encrypted format.
-    let source = absolute_path(source_path)?;
-    if is_luks_source(ctx, &source)? {
-        resolve_volume_type(
-            requested_type,
-            Some(if requested_type == VolumeType::Luks1 {
-                // Verify the on-disk version, rather than treating every LUKS header as LUKS1.
-                let cryptsetup = ctx.cryptsetup_path().to_path_buf();
-                let dump = ctx.capture_command(
-                    &cryptsetup,
-                    &["luksDump".into(), source.as_os_str().into()],
-                    true,
-                    "Failed to inspect LUKS version",
-                )?;
-                if !dump.status.success()
-                    || !String::from_utf8_lossy(&dump.stdout).lines().any(|line| {
-                        line.trim()
-                            .strip_prefix("Version:")
-                            .is_some_and(|v| v.trim() == "1")
-                    })
-                {
-                    return Err(AppError::new("Source is not a LUKS1 container."));
-                }
-                VolumeType::Luks1
-            } else {
-                VolumeType::Luks
-            }),
-            source_path,
-            "source",
-            false,
-        )
-    } else if matches!(requested_type, VolumeType::Luks | VolumeType::Luks1) {
-        Err(AppError::new("Source is not a LUKS container."))
-    } else if requested_type == VolumeType::Veracrypt {
-        Ok(VolumeType::Veracrypt)
-    } else {
-        Err(AppError::new("Unknown format. Select --method veracrypt for a VeraCrypt volume."))
-    }
-}
-
-fn is_luks_source(ctx: &mut AppContext, source: &Path) -> AppResult<bool> {
-    let cryptsetup = ctx.cryptsetup_path().to_path_buf();
-    command_success(
-        ctx,
-        &cryptsetup,
-        &[OsString::from("isLuks"), source.as_os_str().to_os_string()],
-        true,
-        "Failed to inspect source with cryptsetup isLuks",
-    )
-}
-
-fn detect_luks_cipher_profile(
-    ctx: &mut AppContext,
     source: &Path,
-) -> AppResult<Option<&'static CreateCipherProfile>> {
+    requested: VolumeType,
+) -> AppResult<(VolumeType, Option<&'static CreateCipherProfile>)> {
     let cryptsetup = ctx.cryptsetup_path().to_path_buf();
-    let output = ctx.capture_command(
+    // VeraCrypt has no identifying magic. Only an explicit request may use
+    // TCRYPT, and it must not override a recognized LUKS header.
+    if requested == VolumeType::Veracrypt {
+        if command_success(ctx, &cryptsetup, &["isLuks".into(), source.as_os_str().into()],
+            true, "Failed to inspect source with cryptsetup isLuks")?
+        {
+            return Err(AppError::new("Requested VeraCrypt but detected LUKS."));
+        }
+        return Ok((VolumeType::Veracrypt, None));
+    }
+    let dump = ctx.capture_command(
         &cryptsetup,
-        &[
-            OsString::from("luksDump"),
-            source.as_os_str().to_os_string(),
-        ],
+        &["luksDump".into(), source.as_os_str().into()],
         true,
         "Failed to inspect LUKS header",
     )?;
-    if !output.status.success() {
-        return Ok(None);
+    if !dump.status.success() {
+        return Err(AppError::new("Unrecognized LUKS header. Select --method veracrypt for a VeraCrypt vault."));
     }
-
-    let header = String::from_utf8_lossy(&output.stdout);
-    if header.lines().any(|line| {
-        line.trim()
-            .strip_prefix("Version:")
-            .is_some_and(|version| version.trim() == "1")
-    }) {
-        return Ok(None); // Kernel performance tuning is only qualified for the LUKS2 profiles.
-    }
-    for line in header.lines() {
-        let trimmed = line.trim();
-        if let Some(value) = trimmed
-            .strip_prefix("Cipher:")
-            .or_else(|| trimmed.strip_prefix("cipher:"))
-        {
-            if let Some(cipher) = parse_luks_cipher_name(value) {
-                return Ok(Some(cipher_profile(cipher)));
-            }
-        }
-    }
-
-    Ok(None)
+    let header = String::from_utf8_lossy(&dump.stdout);
+    let version = header.lines().find_map(|line| line.trim().strip_prefix("Version:"));
+    let actual = match version.map(str::trim) {
+        Some("1") => VolumeType::Luks1,
+        Some("2") => VolumeType::Luks,
+        _ => return Err(AppError::new("Cannot verify the LUKS version.")),
+    };
+    resolve_volume_type(requested, Some(actual), source, "source")?;
+    let profile = if actual == VolumeType::Luks {
+        header.lines().find_map(|line| {
+            let line = line.trim();
+            line.strip_prefix("Cipher:").or_else(|| line.strip_prefix("cipher:"))
+                .and_then(parse_luks_cipher_name).map(cipher_profile)
+        })
+    } else {
+        None
+    };
+    Ok((actual, profile))
 }
 
 fn parse_luks_cipher_name(value: &str) -> Option<CreateCipher> {
@@ -1174,7 +1108,7 @@ fn active_mapper_volume_type(
     for line in stdout.lines() {
         if let Some(value) = line.trim().strip_prefix("type:") {
             let value = value.trim().to_ascii_lowercase();
-            if value.starts_with("luks") {
+            if matches!(value.as_str(), "luks1" | "luks2") {
                 return Ok(Some(if value == "luks1" {
                     VolumeType::Luks1
                 } else {
@@ -1778,6 +1712,7 @@ fn luks_open(
     ctx: &mut AppContext,
     source: &Path,
     mapper_name: &str,
+    version: VolumeType,
     passphrase: Option<&str>,
     keyfile: Option<&Path>,
     profile: Option<&CreateCipherProfile>,
@@ -1786,7 +1721,8 @@ fn luks_open(
     let mut args = vec![
         OsString::from("open"),
         OsString::from("--type"),
-        OsString::from("luks"),
+        OsString::from(crate::actions::method_name(version)),
+        OsString::from("--disable-external-tokens"),
     ];
     if readonly {
         args.push(OsString::from("--readonly"));
@@ -3312,21 +3248,22 @@ mod tests {
     #[test]
     fn pinned_types_reject_mismatches_and_unknown_mappers() {
         let path = Path::new("vault");
-        for actual in [VolumeType::Luks, VolumeType::Veracrypt] {
+        assert!(resolve_volume_type(VolumeType::Luks, Some(VolumeType::Luks1), path, "source").is_err());
+        for actual in [VolumeType::Luks, VolumeType::Luks1, VolumeType::Veracrypt] {
             assert_eq!(
-                resolve_volume_type(VolumeType::Auto, Some(actual), path, "source", false).unwrap(),
+                resolve_volume_type(VolumeType::Auto, Some(actual), path, "source").unwrap(),
                 actual
             );
-            assert!(resolve_volume_type(actual, Some(actual), path, "source", false).is_ok());
+            assert!(resolve_volume_type(actual, Some(actual), path, "source").is_ok());
             let wrong = if actual == VolumeType::Luks {
                 VolumeType::Veracrypt
             } else {
                 VolumeType::Luks
             };
-            assert!(resolve_volume_type(wrong, Some(actual), path, "source", false).is_err());
-            assert!(resolve_volume_type(actual, None, path, "target", false).is_err());
+            assert!(resolve_volume_type(wrong, Some(actual), path, "source").is_err());
+            assert!(resolve_volume_type(actual, None, path, "target").is_err());
         }
-        assert!(resolve_volume_type(VolumeType::Auto, None, path, "target", false).is_err());
+        assert!(resolve_volume_type(VolumeType::Auto, None, path, "target").is_err());
     }
 
     #[test]
