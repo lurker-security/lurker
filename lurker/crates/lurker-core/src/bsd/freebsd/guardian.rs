@@ -1,4 +1,4 @@
-//! Persisted ownership of the external native FreeBSD guardian. Files discover
+//! Persisted ownership of the native FreeBSD guardian. Files discover
 //! a live service; only its authenticated RPC can authorize outer detach.
 use super::super::{args, exec, private_owned, sync_directory, Identity, Registry, Session};
 use crate::{AppError, AppResult};
@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-const COMPONENT: &str = "/usr/local/sbin/lklfuse-host-guardian";
 const MARKER: &str = "freebsd-lkl-guardian-5";
 const FRAME: usize = 512;
 pub(in crate::bsd) const INITIALIZATION_PARENT: &str = "/var/run/lurker-init";
@@ -303,9 +302,10 @@ impl Lease {
         // Native mapping and original file/GPT/serial identity must already
         // belong to this journal before the external driver can acquire it.
         super::super::verify_session(session)?;
-        let component = PathBuf::from(COMPONENT);
+        let program = crate::trust::freebsd_guardian()?;
+        let component = PathBuf::from(program);
         let component_sha256 = component_hash(&component)?;
-        if exec(COMPONENT, &args(&["--freebsd-guardian-version"]), None)?.trim() != MARKER {
+        if exec(program, &args(&["--freebsd-guardian-version"]), None)?.trim() != MARKER {
             return Err(retained());
         }
         let provider = Provider::capture(
@@ -363,7 +363,8 @@ impl Lease {
         private_owned(&self.directory, true)?;
         crate::trust::trusted_runtime_directory(&self.directory)?;
         if !self.directory_identity.matches(&self.directory)
-            || self.component != Path::new(COMPONENT)
+            || !crate::trust::FREEBSD_GUARDIANS
+                .contains(&self.component.to_str().ok_or_else(retained)?)
             || component_hash(&self.component)? != self.component_sha256
         {
             return Err(retained());
@@ -604,7 +605,7 @@ impl Lease {
         self.check()?;
         let directory = self.directory.to_str().ok_or_else(retained)?;
         let text = super::super::exec_in_locale(
-            COMPONENT,
+            self.component.to_str().ok_or_else(retained)?,
             &args(&["--rpc-root-bound-v2", directory, operation]),
             Some(context),
             "C",
@@ -814,7 +815,7 @@ mod tests {
         session.freebsd_guardian = Some(Lease {
             directory: work.path().join("guardian-private"),
             directory_identity: Identity { dev: 3, ino: 4 },
-            component: COMPONENT.into(),
+            component: crate::trust::FREEBSD_GUARDIANS[0].into(),
             component_sha256: "a".repeat(64),
             provider: Provider {
                 path: "/dev/md9999.eli".into(),
@@ -941,7 +942,7 @@ mod tests {
         let payload_script = &fixture_root.join("scripts/native-caller-payload.py");
         let payload_helper = payload_script.with_file_name("test-mounted-payload.py");
         let mut receipt = serde_json::json!({"scope": "native core new-format/owner/persistence/recovery control; installed product and device admission qualification are separate", "fixture": work,
-            "component_sha256": component_hash(Path::new(COMPONENT)).unwrap(),
+            "component_sha256": component_hash(Path::new(crate::trust::freebsd_guardian().unwrap())).unwrap(),
             "payload_script_sha256": crate::sha256::hex_digest(&crate::trust::trusted_runtime_file(payload_script, 1024 * 1024).unwrap()),
             "payload_helper_sha256": crate::sha256::hex_digest(&crate::trust::trusted_runtime_file(&payload_helper, 1024 * 1024).unwrap()),
             "backend": backend, "device_plan": device_plan, "rows": [], "status": "running"});

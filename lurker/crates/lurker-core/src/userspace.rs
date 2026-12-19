@@ -516,7 +516,7 @@ fn helper_paths(
         directory.join("lurker-fs")
     } else {
         host_candidates.iter().filter_map(|path| crate::trusted_privileged_executable(path).ok())
-            .next().ok_or_else(|| AppError::new("Host filesystem helper is missing. Ask your administrator to install the protocol-5 lurker-fs prerequisite separately from Lurker."))?
+            .next().ok_or_else(|| AppError::new("Filesystem helper is missing. Install the Lurker package with protocol-5 lurker-fs."))?
     };
     if !executable(&filesystem) {
         return Err(AppError::new(
@@ -607,6 +607,7 @@ impl Tools {
             paths
         };
         let host_candidates = [
+            "/usr/lib/lurker/libexec/lurker/filesystems/lurker-fs",
             "/usr/local/libexec/lurker-fs",
             "/usr/local/bin/lurker-fs",
             "/usr/libexec/lurker-fs",
