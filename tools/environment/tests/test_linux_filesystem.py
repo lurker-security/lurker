@@ -7,9 +7,10 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.dependencies import DIRECTORY
+from lurker_lab.common.recipes.linux_filesystem import RECIPE, share_lkl_archives
 from lurker_lab.common.source import private_directory
 from lurker_lab.environment.build_inputs import fingerprint
-from lurker_lab.environment.linux_filesystem import prepare, RECIPE, share_lkl_archives
+from lurker_lab.environment.linux_filesystem import prepare
 
 
 class LinuxFilesystemTests(unittest.TestCase):

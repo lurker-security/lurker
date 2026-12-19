@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-"""Build the standalone protocol-5 host filesystem prerequisite; never install it.
+"""Build or verify the protocol-5 Linux filesystem helper for packaging.
 
-This administrator-installed facility is NOT an application package artifact.
-Build as a normal user, then review/install its output as an administrator.
+Rebuild from a release source directory as a normal user with
+--offline --source-dir sources --output-dir output.
 """
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
 import platform
+import runpy
 import shutil
 import signal
-import time
-import tempfile
 import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[3] / 'lurker'
 
 
 def source_builder():
-    spec = importlib.util.spec_from_file_location('linux_sources', ROOT.parent / 'tools/common/scripts/linux_sources.py')
-    builder = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(builder)
-    return builder
+    script = ROOT.parent / 'tools/common/scripts/linux_sources.py'
+    return SimpleNamespace(**runpy.run_path(str(script)))
 
 
 def prepare_host_source(builder, cache, offline, kernel_provenance):
@@ -70,34 +70,78 @@ def prepare_host_source(builder, cache, offline, kernel_provenance):
         return source, proof
 
 
-def verify_output(output):
-    """Check retained output/input records without rebuilding or executing it."""
-    builder = source_builder()
-    manifest = json.loads((output / 'host-filesystem-source.json').read_text())
+def source_identity(builder):
     for name in builder.FILESYSTEM['patches']:
         builder.verify_patch(ROOT / name)
-    patch = builder.FILESYSTEM['patches']['native/linux/userspace/patches/lkl.patch']
-    if (manifest.get('schema') != 1 or manifest.get('role') != 'external-host-filesystem-prerequisite'
-            or manifest.get('protocol') != 5 or manifest.get('os') != platform.system()
-            or manifest.get('architecture') != platform.machine()
-            or manifest.get('source') != list(builder.SOURCES['lkl'])
-            or manifest.get('source_archive_sha256') != builder.SOURCE_ARCHIVE_SHA256['lkl']
-            or manifest.get('stable_patch') != builder.LKL_STABLE_PATCH
-            or manifest.get('integration_patch_sha256') != patch
-            or manifest.get('host_io_error_patch_sha256') != builder.FILESYSTEM['patches']['native/linux/userspace/patches/host-io-error.patch']
-            or manifest.get('sticky_io_errors') is not True):
+    patches = builder.FILESYSTEM['patches']
+    return {
+        'schema': 1, 'role': 'linux-filesystem', 'protocol': 5,
+        'os': platform.system(), 'architecture': platform.machine(),
+        'source': list(builder.SOURCES['lkl']), 'source_archive_sha256': builder.SOURCE_ARCHIVE_SHA256['lkl'],
+        'stable_patch': builder.LKL_STABLE_PATCH, 'sticky_io_errors': True,
+        'integration_patch_sha256': patches['native/linux/userspace/patches/lkl.patch'],
+        'host_io_error_patch_sha256': patches['native/linux/userspace/patches/host-io-error.patch'],
+        'builder_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        'source_helper_sha256': hashlib.sha256(Path(builder.__file__).read_bytes()).hexdigest(),
+    }
+
+
+def verify_output(output):
+    """Check retained output/input records without rebuilding or executing it."""
+    identity = source_identity(source_builder())
+    record_path = output / 'host-filesystem-source.json'
+    licenses = output / 'licenses'
+    if record_path.is_symlink() or licenses.is_symlink():
+        raise RuntimeError('Unsafe retained host filesystem inventory')
+    manifest = json.loads(record_path.read_text())
+    if any(manifest.get(key) != value for key, value in identity.items()):
         raise RuntimeError('Retained host filesystem source/protocol identity differs')
-    for name, record in manifest['files'].items():
-        relative = Path(name)
-        if relative.is_absolute() or '..' in relative.parts or (output / relative).is_symlink():
+    files = manifest['files']
+    required = {'lurker-fs', 'build-config', 'verified-source-inputs.json', 'licenses/Linux.txt'}
+    for path in licenses.rglob('*'):
+        if path.is_symlink():
             raise RuntimeError('Unsafe retained host filesystem inventory')
-        if hashlib.sha256((output / relative).read_bytes()).hexdigest() != record['sha256']:
+        if path.is_file():
+            required.add(str(path.relative_to(output)))
+    if set(files) != required or not any(name.startswith('licenses/Linux/') for name in files):
+        raise RuntimeError('Unsafe or incomplete retained host filesystem inventory')
+    for name, record in files.items():
+        path = output / name
+        if path.is_symlink():
+            raise RuntimeError('Unsafe retained host filesystem inventory')
+        if hashlib.sha256(path.read_bytes()).hexdigest() != record['sha256']:
             raise RuntimeError('Retained host filesystem checksum differs: ' + name)
-    if ('lurker-fs' not in manifest['files']
-            or hashlib.sha256((output / 'build-config').read_bytes()).hexdigest() != manifest['config_sha256']
-            or json.loads((output / 'verified-source-inputs.json').read_text()) != manifest['source_inputs']):
+    inputs = json.loads((output / 'verified-source-inputs.json').read_text())
+    if (files['build-config']['sha256'] != manifest['config_sha256'] or inputs != manifest['source_inputs']
+            or [inputs['repository'], inputs['revision']] != identity['source']
+            or inputs['archive_sha256'] != identity['source_archive_sha256']
+            or inputs['stable_patch'] != identity['stable_patch']
+            or inputs['patch_sha256'] != identity['host_io_error_patch_sha256']):
         raise RuntimeError('Retained host filesystem config/source verification differs')
     return manifest
+
+
+def release_sources(output, downloads, destination, offline):
+    """Export the compressed upstream inputs and a standalone offline build recipe."""
+    sys.path.insert(0, str(ROOT.parent / 'tools/common/src'))
+    try:
+        from lurker_lab.common.recipes.linux_filesystem import RECIPE, share_lkl_archives
+    finally:
+        sys.path.pop(0)
+    if destination.exists() or destination.is_symlink():
+        raise ValueError('Use a new Linux filesystem source release directory')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temporary:
+        stage = Path(temporary) / 'release'
+        sources = stage / 'sources'
+        sources.mkdir(parents=True)
+        share_lkl_archives(ROOT.parent, sources, downloads, offline=offline)
+        for relative in RECIPE:
+            target = stage / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT.parent / relative, target)
+        shutil.copyfile(output / 'build-config', stage / 'build-config')
+        stage.rename(destination)
 
 
 def main():
@@ -105,14 +149,20 @@ def main():
     parser.add_argument('--source-dir', type=Path)
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--verify-output', type=Path, help='Verify retained output/config/source records without rebuilding or executing')
+    parser.add_argument('--release-sources', type=Path, help='Export sources for the verified output using the --source-dir download cache')
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--offline', action='store_true')
     parser.add_argument('--kernel-provenance', type=Path, help='Optional qualified original kernel-object/config/source receipt for a host-only cache upgrade')
     args = parser.parse_args()
     if platform.system() != 'Linux' or os.geteuid() == 0 or args.jobs < 1:
         parser.error('Build on Linux as a normal user with positive --jobs')
+    if args.release_sources and (not args.verify_output or not args.source_dir):
+        parser.error('--release-sources requires --verify-output and --source-dir')
     if args.verify_output:
-        verify_output(args.verify_output.resolve())
+        output = args.verify_output.resolve()
+        verify_output(output)
+        if args.release_sources:
+            release_sources(output, args.source_dir, args.release_sources, args.offline)
         print(json.dumps({'status': 'verified-retained-output', 'rebuilt': False, 'executed': False}))
         return
     if args.source_dir is None or args.output_dir is None:
@@ -125,7 +175,7 @@ def main():
         parser.error('Keep at least 2 GiB free before preparing host sources')
     if output.exists():
         parser.error('Use a new output directory; existing prerequisites are never overwritten')
-    for tool in ('make', 'gcc', 'g++', 'flex', 'bison', 'bc', 'perl', 'pkg-config', 'strip', 'readelf'):
+    for tool in ('make', 'gcc', 'g++', 'patch', 'flex', 'bison', 'bc', 'perl', 'pkg-config', 'strip', 'readelf'):
         if not shutil.which(tool):
             parser.error('Required host build tool missing: ' + tool)
     subprocess.run(['pkg-config', '--exists', 'fuse3'], check=True)
@@ -181,19 +231,12 @@ def main():
     licenses.mkdir()
     shutil.copyfile(source / 'COPYING', licenses / 'Linux.txt')
     shutil.copytree(source / 'LICENSES', licenses / 'Linux')
-    patch = ROOT / 'native/linux/userspace/patches/lkl.patch'
-    manifest = {'schema': 1, 'role': 'external-host-filesystem-prerequisite',
-        'protocol': 5, 'os': platform.system(), 'architecture': platform.machine(),
-        'source': builder.SOURCES['lkl'], 'source_archive_sha256': builder.SOURCE_ARCHIVE_SHA256['lkl'],
-        'stable_patch': builder.LKL_STABLE_PATCH,
-        'integration_patch_sha256': hashlib.sha256(patch.read_bytes()).hexdigest(),
-        'host_io_error_patch_sha256': hashlib.sha256((ROOT / 'native/linux/userspace/patches/host-io-error.patch').read_bytes()).hexdigest(),
-        'sticky_io_errors': True,
+    manifest = source_identity(builder) | {
         'config_sha256': hashlib.sha256((source / '.config').read_bytes()).hexdigest(),
         'source_inputs': json.loads((source / '.lurker-source-inputs.json').read_text()),
         'host_fuse': subprocess.check_output(['pkg-config', '--modversion', 'fuse3'], text=True).strip(),
         'elf_dynamic': subprocess.check_output(['readelf', '-d', str(binary)], text=True),
-        'kernel_object_reuse': kernel_proof, 'build_command': command,
+        'kernel_object_reuse': kernel_proof, 'build_command': [arg.replace(str(source), '$LKL_SOURCE') for arg in command],
         'compiler': subprocess.check_output(['gcc', '--version'], text=True).splitlines()[0],
         'files': {str(path.relative_to(output)): {'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
                   for path in sorted(output.rglob('*')) if path.is_file()}}

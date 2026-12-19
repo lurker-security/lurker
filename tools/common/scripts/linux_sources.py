@@ -15,13 +15,16 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[3]
 DEPENDENCIES = ROOT / "tools/common/src/lurker_lab/common/dependencies"
 FILESYSTEM = json.loads((DEPENDENCIES / "linux-filesystem.json").read_bytes())
-VERACRYPT = json.loads((DEPENDENCIES / "veracrypt.json").read_bytes())
-ARCHIVES = {"lkl": FILESYSTEM["lkl"], "veracrypt": VERACRYPT["veracrypt"],
-            "veracrypt-create": VERACRYPT["veracrypt"]}
+ARCHIVES = {"lkl": FILESYSTEM["lkl"]}
+PATCHES = FILESYSTEM["patches"].copy()
+# The standalone LKL source release only needs its own manifest.
+if (DEPENDENCIES / "veracrypt.json").is_file():
+    veracrypt = json.loads((DEPENDENCIES / "veracrypt.json").read_bytes())
+    ARCHIVES["veracrypt"] = ARCHIVES["veracrypt-create"] = veracrypt["veracrypt"]
+    PATCHES.update(veracrypt["patches"])
 SOURCES = {name: (archive["repository"], archive["revision"]) for name, archive in ARCHIVES.items()}
 SOURCE_ARCHIVE_SHA256 = {name: archive["sha256"] for name, archive in ARCHIVES.items()}
 LKL_STABLE_PATCH = FILESYSTEM["stable_patch"]
-PATCHES = FILESYSTEM["patches"] | VERACRYPT["patches"]
 
 
 def verify_patch(path):

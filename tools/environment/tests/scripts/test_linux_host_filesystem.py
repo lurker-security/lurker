@@ -3,7 +3,9 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
-import platform
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -21,15 +23,17 @@ class RetainedHostDriver(unittest.TestCase):
         builder = host.source_builder()
         (self.output / 'lurker-fs').write_bytes(b'unchanged native filesystem helper')
         (self.output / 'build-config').write_bytes(b'CONFIG_BTRFS_FS=y\n')
-        inputs = {'source_archive_sha256': builder.SOURCE_ARCHIVE_SHA256['lkl']}
+        (self.output / 'licenses/Linux').mkdir(parents=True)
+        (self.output / 'licenses/Linux.txt').write_bytes(b'license')
+        (self.output / 'licenses/Linux/GPL').write_bytes(b'notice')
+        inputs = {'repository': builder.SOURCES['lkl'][0], 'revision': builder.SOURCES['lkl'][1],
+                  'archive_sha256': builder.SOURCE_ARCHIVE_SHA256['lkl'], 'stable_patch': builder.LKL_STABLE_PATCH,
+                  'patch_sha256': builder.FILESYSTEM['patches']['native/linux/userspace/patches/host-io-error.patch']}
         (self.output / 'verified-source-inputs.json').write_text(json.dumps(inputs))
-        self.manifest = {'schema': 1, 'role': 'external-host-filesystem-prerequisite', 'protocol': 5,
-            'os': platform.system(), 'architecture': platform.machine(), 'source': list(builder.SOURCES['lkl']),
-            'source_archive_sha256': builder.SOURCE_ARCHIVE_SHA256['lkl'], 'stable_patch': builder.LKL_STABLE_PATCH,
-            'integration_patch_sha256': hashlib.sha256((ROOT / 'lurker/native/linux/userspace/patches/lkl.patch').read_bytes()).hexdigest(),
-            'host_io_error_patch_sha256': hashlib.sha256((ROOT / 'lurker/native/linux/userspace/patches/host-io-error.patch').read_bytes()).hexdigest(), 'sticky_io_errors': True,
+        self.manifest = host.source_identity(builder) | {
             'config_sha256': hashlib.sha256((self.output / 'build-config').read_bytes()).hexdigest(),
-            'source_inputs': inputs, 'files': {'lurker-fs': {'sha256': hashlib.sha256((self.output / 'lurker-fs').read_bytes()).hexdigest()}}}
+            'source_inputs': inputs, 'files': {str(path.relative_to(self.output)): {'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+                                              for path in self.output.rglob('*') if path.is_file()}}
         self.write_manifest()
 
     def write_manifest(self):
@@ -47,12 +51,62 @@ class RetainedHostDriver(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'identity differs'):
             host.verify_output(self.output)
         self.manifest['protocol'] = 5; self.write_manifest()
-        (self.output / 'build-config').write_bytes(b'changed config')
+        self.manifest['config_sha256'] = 'f' * 64; self.write_manifest()
         with self.assertRaisesRegex(RuntimeError, 'config/source verification differs'):
             host.verify_output(self.output)
         self.manifest['files'] = {'../escape': {'sha256': '0' * 64}}; self.write_manifest()
         with self.assertRaisesRegex(RuntimeError, 'Unsafe'):
             host.verify_output(self.output)
+
+    def test_retained_output_requires_the_matching_recipe_and_notices(self):
+        self.manifest['builder_sha256'] = '0' * 64
+        self.write_manifest()
+        with self.assertRaisesRegex(RuntimeError, 'identity differs'):
+            host.verify_output(self.output)
+        self.manifest.update(host.source_identity(host.source_builder()))
+        del self.manifest['files']['licenses/Linux/GPL']
+        self.write_manifest()
+        with self.assertRaisesRegex(RuntimeError, 'incomplete'):
+            host.verify_output(self.output)
+
+    def test_export_reuses_compressed_downloads_and_loads_without_the_lab_or_veracrypt(self):
+        checkout = self.output / 'checkout'
+        builder = 'tools/environment/scripts/build-host-filesystem.py'
+        manifest = 'tools/common/src/lurker_lab/common/dependencies/linux-filesystem.json'
+        recipe = {builder, manifest, 'tools/common/scripts/linux_sources.py',
+                  'lurker/native/linux/userspace/patches/lkl.patch',
+                  'lurker/native/linux/userspace/patches/host-io-error.patch'}
+        for relative in recipe:
+            (checkout / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / relative, checkout / relative)
+        downloads = self.output / 'downloads'
+        downloads.mkdir(mode=0o700)
+        inputs = json.loads((checkout / manifest).read_bytes())
+        archive = "lkl-" + inputs['lkl']['revision'] + ".tar.gz"
+        patch = "patch-" + inputs['stable_patch']['version'] + ".xz"
+        for name in ('lkl', 'stable_patch'):
+            data = name.encode()
+            digest = hashlib.sha256(data).hexdigest()
+            inputs[name].update(sha256=digest, bytes=len(data))
+            (downloads / digest).write_bytes(data)
+        (checkout / manifest).write_text(json.dumps(inputs))
+        release = self.output / 'release'
+        with mock.patch.object(host, 'ROOT', checkout / 'lurker'), mock.patch('urllib.request.build_opener') as network:
+            host.release_sources(self.output, downloads, release, True)
+            self.assertTrue((release / 'sources' / archive).samefile(downloads / inputs['lkl']['sha256']))
+            self.assertTrue((release / 'sources' / patch).samefile(downloads / inputs['stable_patch']['sha256']))
+            (downloads / inputs['stable_patch']['sha256']).unlink()
+            with self.assertRaisesRegex(ValueError, 'offline cache'):
+                host.release_sources(self.output, downloads, self.output / 'missing', True)
+            self.assertFalse((self.output / 'missing').exists())
+            network.assert_not_called()
+        self.assertEqual({str(p.relative_to(release)) for p in release.rglob('*') if p.is_file()},
+                         recipe | {'build-config', f'sources/{archive}', f'sources/{patch}'})
+        subprocess.run([sys.executable, '-I', '-S', '-c',
+                        f"import runpy; b=runpy.run_path('{builder}')['source_builder'](); "
+                        f"b.verify_archive('lkl', b.Path('sources/{archive}')); "
+                        "[b.verify_patch(b.ROOT / 'lurker' / p) for p in b.FILESYSTEM['patches']]"],
+                       cwd=release, check=True)
 
     def test_kernel_cache_upgrade_rejects_unknown_object_before_patching(self):
         builder = host.source_builder()
@@ -61,7 +115,7 @@ class RetainedHostDriver(unittest.TestCase):
         (source / 'tools/lkl/lib/lkl.o').write_bytes(b'unqualified object')
         (source / '.config').write_bytes(b'CONFIG_BTRFS_FS=y\n')
         proof = self.output / 'proof.json'
-        proof.write_text(json.dumps({'schema': 1, 'architecture': platform.machine(),
+        proof.write_text(json.dumps({'schema': 1, 'architecture': host.platform.machine(),
             'kernel_object_sha256': '0' * 64, 'config_sha256': '0' * 64}))
         with mock.patch.object(builder, 'unpack_lkl_stable_patch'), mock.patch.object(host.subprocess, 'run', side_effect=AssertionError('must not patch')):
             with self.assertRaisesRegex(RuntimeError, 'kernel object/config provenance differs'):

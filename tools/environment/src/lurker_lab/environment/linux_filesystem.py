@@ -1,13 +1,11 @@
 """Build and install the approved external Linux protocol-5 filesystem helper."""
 
 from pathlib import Path
-import re
 import shutil
 
 from lurker_lab.common.checks.filesystem_probes import linux_marker as marker
-from lurker_lab.common.dependencies import DIRECTORY, inputs
-from lurker_lab.common.downloads import fetch_pinned
-from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.common.recipes.linux_filesystem import BUILDER, RECIPE, ROLE, share_lkl_archives
+from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import private_directory
 from .build_inputs import compatible_retained_inputs, fingerprint
 from .probes import capability
@@ -15,30 +13,7 @@ from .protected_install import install, observe_installation
 from .sdk_steps import command
 
 
-ROLE = "linux-filesystem"
 RESERVE = 10 * 1024**3
-BUILDER = "tools/environment/scripts/build-host-filesystem.py"
-RECIPE = (BUILDER, "tools/common/scripts/linux_sources.py", f"{DIRECTORY}/{ROLE}.json",
-          "lurker/native/linux/userspace/patches/lkl.patch", "lurker/native/linux/userspace/patches/host-io-error.patch")
-
-
-def share_lkl_archives(source, sources, downloads):
-    """Keep one verified archive and stable update for Setup and Build."""
-    release = inputs(ROLE, source)
-    lkl, stable = release["lkl"], release["stable_patch"]
-    repo, revision = lkl["repository"], lkl["revision"]
-    if (repo != "lkl/linux" or not re.fullmatch("[a-f0-9]{40}", revision)
-            or not re.fullmatch(r"[0-9]+(?:[.][0-9]+)+", stable["version"])):
-        raise ValueError("Invalid Linux filesystem source")
-    records = {f"lkl-{revision}.tar.gz": lkl | {"url": f"https://codeload.github.com/{repo}/tar.gz/{revision}"},
-               f"patch-{stable['version']}.xz": stable}
-    for name, record in records.items():
-        archive = fetch_pinned(record, downloads)
-        local = sources / name
-        if local.is_symlink() or (local.exists() and sha256_file(local) != record["sha256"]):
-            raise ValueError(f"Cached Linux filesystem input differs: {name}")
-        if not local.exists():
-            local.hardlink_to(archive)
 
 
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
