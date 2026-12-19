@@ -1,9 +1,5 @@
-import hashlib
 import importlib.util
-import json
-import os
 from pathlib import Path
-import sys
 import tarfile
 import tempfile
 import unittest
@@ -24,7 +20,7 @@ class LinuxWxTests(unittest.TestCase):
         self.archive = self.root / "source.tar.bz2"
         with tarfile.open(self.archive, "w:bz2") as stream: stream.add(self.source, arcname="wx-source")
         self.pin = mock.patch.object(wx, "SHA256", wx.digest(self.archive)); self.pin.start()
-        self.prefix = self.root / "install-minimal"; (self.prefix / "lib/wx/config").mkdir(parents=True)
+        self.prefix = self.root / "install"; (self.prefix / "lib/wx/config").mkdir(parents=True)
         (self.prefix / "lib/libexample.a").write_bytes(b"static archive bytes")
         (self.prefix / "header.h").write_text("#define BOUND 1\n")
         self.inputs = {"source": "immutable unit input", "compiler": "recorded compiler", "flags": ["minimal"]}
@@ -35,22 +31,7 @@ class LinuxWxTests(unittest.TestCase):
     def receipt(self):
         return {"schema": 1, "inputs": self.inputs, "files": wx.inventory(self.prefix)}
 
-    def legacy_evidence(self):
-        config = self.prefix / f"lib/wx/config/base-unicode-static-{wx.ABI}"; config.write_text("not executed")
-        (self.prefix / "bin").mkdir(); (self.prefix / "bin/wx-config").symlink_to(config)
-        directory = self.root / "minimal-build"; directory.mkdir()
-        executable = str(Path(sys.executable).resolve())
-        (directory / "Makefile").write_text("CC = " + executable + "\nCXX = " + executable + " -std=c++11\n")
-        self.inputs = {"source_dir": str(self.source), "flags": ["--prefix=" + str(self.prefix), "--minimal"],
-                       "environment": {name: "" for name in wx.ENV_FLAGS},
-                       "compilers": {name: {"path": executable, "version": "unit compiler"} for name in ("CC", "CXX")}}
-        old = {"source": [wx.URL, wx.SHA256], "source_dir": str(self.source), "flags": self.inputs["flags"], "compiler": "unit compiler"}
-        artifacts = {**old, "files": {name: item["sha256"] for name, item in wx.inventory(self.prefix).items() if "sha256" in item}}
-        (self.root / "minimal-build-spec.json").write_text(json.dumps(old))
-        (self.root / "minimal-artifacts.json").write_text(json.dumps(artifacts))
-        return old, artifacts
-
-    def test_archive_is_the_source_of_truth_even_without_legacy_stamp(self):
+    def test_archive_is_the_source_of_truth(self):
         before = wx.verify_source(self.archive, self.source)
         self.assertEqual(before, wx.verify_source(self.archive, self.source))
         (self.source / "code.cpp").write_text("int changed_source;\n")
@@ -107,38 +88,32 @@ class LinuxWxTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "escapes its prefix"):
             wx.inventory(self.prefix)
 
-    def test_legacy_experiment_adoption_requires_all_existing_evidence(self):
-        self.legacy_evidence()
-        proof = wx.adopt_experiment(self.root, self.inputs, self.prefix)
-        self.assertEqual(proof["method"], "verified-experiment-adoption")
-        self.assertFalse(proof["historical_compiler_binary_hash_recorded"])
-        (self.prefix / "header.h").write_text("tampered")
-        with self.assertRaisesRegex(RuntimeError, "artifacts differ from verified inventory"):
-            wx.adopt_experiment(self.root, self.inputs, self.prefix)
+    def test_release_and_compiler_updates_get_new_prefixes_without_reusing_incomplete_builds(self):
+        compiler = {"CC": {"path": "cc", "sha256": "first"}}
 
-    def test_legacy_config_or_compiler_is_not_blindly_relabelled(self):
-        old, _ = self.legacy_evidence(); old["compiler"] = "different compiler"
-        (self.root / "minimal-build-spec.json").write_text(json.dumps(old))
-        with self.assertRaisesRegex(RuntimeError, "compiler/flags cannot be verified"):
-            wx.adopt_experiment(self.root, self.inputs, self.prefix)
+        def configure():
+            with mock.patch.object(wx.subprocess, "run", side_effect=OSError("stop at configure")) as run:
+                with self.assertRaisesRegex(OSError, "stop at configure"):
+                    wx.build(self.root, offline=True)
+                return run.call_args.kwargs["cwd"]
 
-    def test_legacy_unrecorded_symlink_cannot_select_another_config(self):
-        self.legacy_evidence()
-        link = self.prefix / "bin/wx-config"; link.unlink(); link.symlink_to(self.prefix / "header.h")
-        with self.assertRaisesRegex(RuntimeError, "unexpected/unverified symlinks"):
-            wx.adopt_experiment(self.root, self.inputs, self.prefix)
+        with (mock.patch.object(wx.sys, "platform", "linux"),
+              mock.patch.object(wx, "compiler_info", return_value=compiler),
+              mock.patch.object(wx, "source_tree", return_value=(self.archive, self.source, "tree"))):
+            previous = configure()
+            with self.assertRaisesRegex(RuntimeError, "Incomplete wx build"):
+                wx.build(self.root, offline=True)
+            compiler["CC"]["sha256"] = "updated"
+            current = configure()
+            with mock.patch.object(wx, "SHA256", "new archive"):
+                upgraded = configure()
+        self.assertEqual(len({previous, current, upgraded}), 3)
 
     def test_linux_profile_refuses_other_platforms_before_building(self):
         with mock.patch.object(wx.sys, "platform", "darwin"):
             with self.assertRaisesRegex(RuntimeError, "Linux-only"):
                 wx.build(self.root / "must-not-exist")
         self.assertFalse((self.root / "must-not-exist").exists())
-
-    def test_partial_build_requires_a_fresh_cache_instead_of_new_receipt(self):
-        # An existing prefix without historical manifests cannot be stamped
-        # as if a verified successful build had just occurred.
-        with self.assertRaisesRegex(RuntimeError, "lacks verified build evidence"):
-            wx.adopt_experiment(self.root, self.inputs, self.prefix)
 
 
 if __name__ == "__main__":
