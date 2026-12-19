@@ -53,6 +53,35 @@ class LinuxFilesystemTests(unittest.TestCase):
         self.assertIn("tools/common/scripts/linux_sources.py", inputs["files"])
         self.assertIn("lurker/native/linux/userspace/patches/lkl.patch", inputs["files"])
 
+    def test_success_releases_only_the_new_source_and_object_tree(self):
+        for preexisting in (False, True):
+            with self.subTest(preexisting=preexisting), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                key = "b" * 64
+                work = root / "prerequisites/linux-filesystem" / key
+                sources = work / "sources"
+                if preexisting:
+                    private_directory(sources)
+
+                def command(step, argv, *args, **kwargs):
+                    if step == "build-linux-filesystem":
+                        self.assertIn("--offline", argv)
+                        (sources / "object").write_bytes(b"scratch")
+                        (work / "output").mkdir()
+
+                installed = {"path": "/usr/local/libexec/lurker-fs"}
+                with patch("lurker_lab.environment.linux_filesystem.fingerprint", return_value=(key, {})), \
+                     patch("lurker_lab.environment.linux_filesystem.observe_installation", side_effect=[None, installed]), \
+                     patch("shutil.disk_usage", return_value=SimpleNamespace(free=20 * 1024**3)), \
+                     patch("lurker_lab.environment.linux_filesystem.share_lkl_archives"), \
+                     patch("lurker_lab.environment.linux_filesystem.command", side_effect=command), \
+                     patch("lurker_lab.environment.linux_filesystem.marker", return_value={"exit": 0, "marker": "lurker-userspace-5"}), \
+                     patch("lurker_lab.environment.linux_filesystem.install", return_value={"observed": {"changed": True}}):
+                    prepare(SimpleNamespace(tools={"python": "/native/python"}, build_jobs=1), SimpleNamespace(system="Linux"),
+                            {"cache_root": str(root)}, root, {}, {}, {}, {"operation": "fixture"}, root, apply=True)
+                self.assertEqual(sources.exists(), preexisting)
+                self.assertTrue((work / "output/lab-inputs.json").is_file())
+
     def test_wrong_private_protocol_cannot_reach_administrator_installation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
