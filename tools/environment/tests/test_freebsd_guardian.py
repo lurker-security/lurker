@@ -119,15 +119,26 @@ class FreeBSDGuardianTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "lklfuse").write_bytes(b"native ELF fixture")
+            (root / "COPYING").write_bytes(b"license")
             recipe = script_input(CHECKOUT, BUILDER)
             release = release_inputs(CHECKOUT)
+            downloads = root / "downloads"
+            (downloads / "files").mkdir(parents=True)
+            (downloads / "linux.tar.gz").write_bytes(b"upstream source")
+            release["source_sha256"] = sha256_file(downloads / "linux.tar.gz")
+            for patch_input in release["port_patches"]:
+                path = downloads / patch_input[0]
+                path.write_text(path.name)
+                patch_input[1] = sha256_file(path)
             _, inputs = fingerprint(CHECKOUT, [recipe, *RECIPES], {ROLE: release})
             self.assertEqual(set(inputs["files"]), {recipe, *RECIPES})
             builder = runpy.run_path(str(CHECKOUT / recipe))
             source = builder["guardian_inputs"]()
-            manifest = builder["source_identity"](True) | {
-                "protocol": release["protocol"], "guardian_protocol": release["guardian_protocol"],
-                "binary_sha256": sha256_file(root / "lklfuse")}
+            manifest = builder["source_identity"](True) | release | {
+                "binary_sha256": sha256_file(root / "lklfuse"), "copying_sha256": sha256_file(root / "COPYING")}
+            manifest["sources"] = builder["stage_sources"](root, downloads, manifest)
+            bundled = runpy.run_path(str(root / "sources/build-freebsd-lkl.py"))
+            self.assertEqual(bundled["source_identity"](True), builder["source_identity"](True))
             atomic_json(root / "host-tool.json", manifest)
             with patch("lurker_lab.environment.freebsd_guardian.marker", return_value=True):
                 verify_output(root, {"inputs": inputs}, {})
@@ -147,6 +158,9 @@ class FreeBSDGuardianTests(unittest.TestCase):
                 atomic_json(root / "host-tool.json", manifest)
                 (root / "lklfuse").write_bytes(b"changed binary")
                 with self.assertRaisesRegex(ValueError, "administrator"):
+                    verify_output(root, {"inputs": inputs}, {})
+                (root / "sources/linux.tar.gz").write_bytes(b"other archive")
+                with self.assertRaisesRegex(ValueError, "release sources"):
                     verify_output(root, {"inputs": inputs}, {})
 
 

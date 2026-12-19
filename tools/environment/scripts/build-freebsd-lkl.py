@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Build an external FreeBSD filesystem prerequisite; never install or elevate.
+"""Build the FreeBSD LKL guardian and its release sources without elevation.
 
-This output is deliberately outside Lurker's private backend/package inventory.
 FUSE remains the administrator-installed native host library and kernel module.
 """
 import argparse
@@ -17,8 +16,12 @@ import sys
 import tarfile
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[3] / "lurker"
-RELEASE_FILE = ROOT.parent / "tools/common/src/lurker_lab/common/dependencies/freebsd-guardian.json"
+SCRIPT = Path(__file__).resolve()
+# The shipped sources can be rebuilt directly, without fetching the port again.
+BUNDLE = SCRIPT.parent if SCRIPT.parent.name == "sources" else None
+ROOT = BUNDLE or SCRIPT.parents[3] / "lurker"
+RELEASE_FILE = (BUNDLE / "freebsd-guardian.json" if BUNDLE else
+                ROOT.parent / "tools/common/src/lurker_lab/common/dependencies/freebsd-guardian.json")
 RELEASE = json.loads(RELEASE_FILE.read_bytes())
 HOST_PATCH = "native/freebsd/lkl/host-io.patch"
 GUARDIAN_PATCH = "native/freebsd/lkl/guardian-io.patch"
@@ -141,13 +144,15 @@ def source_identity(guardian):
 
 def prepare(work, guardian=False):
     identity = source_identity(guardian)
-    downloads = work / "downloads"
+    downloads = BUNDLE or work / "downloads"
     archive = fetch("https://codeload.github.com/lkl/linux/tar.gz/" + identity["source_revision"],
                     downloads / "linux.tar.gz", identity["source_sha256"])
     patches = []
     for name, expected in identity["port_patches"]:
+        if not re.fullmatch(r"files/patch-[A-Za-z0-9_.-]+", name):
+            raise RuntimeError("Invalid FreeBSD port patch name")
         url = f"https://raw.githubusercontent.com/freebsd/freebsd-ports/{identity['port_revision']}/filesystems/lkl/{name}"
-        patches.append(fetch(url, downloads / Path(name).name, expected))
+        patches.append(fetch(url, downloads / name, expected))
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     source = work / ("source-" + key[:20])
     receipt = source / ".host-tool-inputs.json"
@@ -187,6 +192,30 @@ def prepare(work, guardian=False):
     temporary.rmdir()
     receipt.write_text(json.dumps({"identity": identity, "source_files": source_inventory(source)}, indent=2) + "\n")
     return source, identity
+
+
+def stage_sources(output, downloads, identity):
+    """Keep the original archive, ordered port patches and local build inputs together."""
+    sources = {}
+
+    def stage(name, path, expected):
+        target = output / "sources" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+        if digest(target) != expected:
+            raise RuntimeError("FreeBSD guardian release source changed: " + name)
+        sources["sources/" + name] = expected
+
+    stage("linux.tar.gz", downloads / "linux.tar.gz", identity["source_sha256"])
+    for name, expected in identity["port_patches"]:
+        stage(name, downloads / name, expected)
+    stage(HOST_PATCH, ROOT / HOST_PATCH, identity["host_patch_sha256"])
+    stage(GUARDIAN_PATCH, ROOT / GUARDIAN_PATCH, identity["guardian_patch_sha256"])
+    for name, expected in identity["guardian_inputs"].items():
+        stage(name, ROOT / name, expected)
+    stage(RELEASE_FILE.name, RELEASE_FILE, digest(RELEASE_FILE))
+    stage(SCRIPT.name, SCRIPT, digest(SCRIPT))
+    return sources
 
 
 HOST_ONLY_INPUTS = {
@@ -332,6 +361,8 @@ def restage(output, previous, cc, guardian=False):
     for name in ["lklfuse", "COPYING"]:
         shutil.copyfile(previous / name, output / name)
         (output / name).chmod(0o755 if name == "lklfuse" else 0o644)
+    if guardian and stage_sources(output, previous / "sources", identity) != manifest["sources"]:
+        raise RuntimeError("Restaged guardian inputs differ from the original sources")
     (output / "host-tool.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (output / "host-tool.json").chmod(0o644)
     print(output)
@@ -347,10 +378,10 @@ def main():
     parser.add_argument("--kernel-cache", type=Path)
     parser.add_argument("--restage-from", type=Path)
     parser.add_argument("--guardian", action="store_true",
-                        help="Build native guardian prototypes; no core/product admission")
+                        help="Build the native guardian and include its release sources")
     args = parser.parse_args()
     if platform.system() != "FreeBSD" or platform.machine() not in ("amd64", "x86_64"):
-        parser.error("Build this external host tool natively on FreeBSD amd64")
+        parser.error("Build the guardian natively on FreeBSD amd64")
     if os.geteuid() == 0:
         parser.error("Build as a normal user; administrator installation is a separate explicit step")
     work = args.work_dir.resolve()
@@ -392,18 +423,19 @@ def main():
         guardian_version = subprocess.check_output([str(binary), "--freebsd-guardian-version"], text=True).strip()
         if guardian_version != "freebsd-lkl-guardian-5":
             raise RuntimeError("Built host tool lacks its native guardian protocol")
-        identity.update(guardian_protocol=guardian_version, common_guardian_version=2,
-                        guardian_scope="regular/GELI512 prototypes and root native mount bootstrap; saved binding RPC; product guards remain")
+        identity.update(guardian_protocol=guardian_version, common_guardian_version=2)
     identity["host_fuse"] = host_fuse_metadata(binary)
     output.mkdir(parents=True)
     shutil.copyfile(binary, output / "lklfuse")
     (output / "lklfuse").chmod(0o755)
     shutil.copyfile(source / "COPYING", output / "COPYING")
     (output / "COPYING").chmod(0o644)
-    identity.update({"binary_sha256": digest(binary), "build_command": command,
+    if args.guardian:
+        identity["sources"] = stage_sources(output, BUNDLE or work / "downloads", identity)
+    identity.update({"binary_sha256": digest(binary), "copying_sha256": digest(output / "COPYING"),
+                     "build_command": command,
                      "compiler": subprocess.check_output([str(cc), "--version"], text=True),
-                     "uname": list(platform.uname()), "protocol": version,
-                     "installation": "external administrator-installed host prerequisite; not a private Lurker backend"})
+                     "uname": list(platform.uname()), "protocol": version})
     (output / "host-tool.json").write_text(json.dumps(identity, indent=2) + "\n")
     (output / "host-tool.json").chmod(0o644)
     print(output)

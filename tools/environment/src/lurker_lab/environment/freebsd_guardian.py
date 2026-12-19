@@ -4,7 +4,6 @@ from pathlib import Path
 import os
 import re
 import shutil
-import subprocess
 from urllib.error import URLError
 
 from lurker_lab.common.dependencies import DIRECTORY, inputs as dependency_inputs
@@ -57,6 +56,15 @@ def verify_output(output, proof, environment):
     for name, digest in manifest["guardian_inputs"].items():
         if not digest or proof["inputs"]["files"].get("lurker/" + name) != digest:
             raise ValueError("FreeBSD guardian header input differs from the verified recipe")
+    sources = {"sources/linux.tar.gz": release["source_sha256"]}
+    sources.update(("sources/" + name, digest) for name, digest in release["port_patches"])
+    for path, digest in proof["inputs"]["files"].items():
+        name = path.removeprefix("lurker/") if path.startswith("lurker/") else Path(path).name
+        sources["sources/" + name] = digest
+    actual = {"sources/" + name: record["sha256"] for name, record in artifact_inventory(output / "sources").items()}
+    if (manifest.get("sources") != sources or actual != sources
+            or sha256_file(output / "COPYING") != manifest["copying_sha256"]):
+        raise ValueError("FreeBSD guardian release sources or license differ from the verified build")
     if sha256_file(output / "lklfuse") != manifest["binary_sha256"] or not marker(output / "lklfuse", environment):
         raise ValueError("FreeBSD guardian binary or protocol differs before administrator installation")
 
