@@ -194,7 +194,6 @@ product failure. Leave prerequisite installation to Setup or the administrator.
 
 ## Acceptance
 
-An independently prepared host with the required capabilities must be able
-to run the selected cases without a setup receipt. If one driver is missing,
-show the block for the dependent cases and collect the other results. Neither
-path may install prerequisites or ask an agent to intervene.
+Use the assigned hosts and check prerequisites directly. If a driver is
+missing, block its dependent cases and collect the other results. QA
+installs no prerequisites and needs no Setup receipt.

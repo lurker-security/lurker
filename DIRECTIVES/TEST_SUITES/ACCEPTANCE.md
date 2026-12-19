@@ -53,8 +53,8 @@ Keep run output outside Git.
    Check fault controls with Python optimization enabled. Replay an older
    snapshot unchanged.
 
-- Verify an independently prepared host without installer records. A missing
-  prerequisite must block only dependent work. Require zero automatic repairs.
+- Check prerequisites on the assigned host without relying on Setup records.
+  Block only dependent work and leave the host configuration unchanged.
 - Verify installed [frontend](FRONTENDS.md), [file](FILE_CRYPTO.md),
   [storage](STORAGE.md), [regression](REGRESSION.md) and
   [platform](README.md#native-profiles) assertions. Check both committed

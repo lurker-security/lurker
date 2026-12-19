@@ -16,7 +16,6 @@ Run the applicable profile independently on each named build host. The platform 
 | OpenBSD | [OpenBSD](platforms/OPENBSD.md) | Use V03 for compatible ext4. Test packaged XFS and APFS readers separately as experiments. |
 | DragonFly BSD | [DragonFly BSD](platforms/DRAGONFLYBSD.md) | Use native HAMMER2, UFS1 and the FAT32 exchange case. Keep writable FUSE cases inactive. |
 
-Apply [storage lifecycle assertions](STORAGE.md) with the [fixed fixtures](FIXTURES.md). Record boot and mount identity, caller access, hashes before and after close, append and reopen, and cleanup. Report disk support by OS, filesystem, backend and source. Record directory-engine restrictions separately. A missing prerequisite blocks only its dependent cases. A reader pass qualifies reading existing media. Grant writable support only for a successful native create, read/write, close and reopen on the installed artifact.
-
-
-Use the [qualification benchmark](SUPPORT.md) for availability labels and the [assessed capability table](CAPABILITIES.md) for the fixed scores.
+Use the [storage checks](STORAGE.md), [fixed fixtures](FIXTURES.md)
+and [filesystem benchmark](SUPPORT.md). Report the tested operation and
+its outcome separately from the catalog's support category.

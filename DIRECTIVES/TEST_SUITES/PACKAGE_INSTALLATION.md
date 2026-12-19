@@ -269,10 +269,8 @@ These development controls do not complete filesystem, device, desktop, recovery
 
 ## Proof for patched native components
 
-The same developer can prepare the host and run the suite. Check the files
-on the host directly. Do not require a separate installer record.
-Verify each deployed component against the [documented delivery route](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions).
-A developer's locally installed binary alone cannot qualify a release.
+Check the installed components against the [release requirements](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions).
+Use the files on the host directly. No separate installer record is required.
 
 For the Linux userspace filesystem helper, follow Lurker's installed search
 order. Look for `lurker-fs` in `/usr/local/libexec`, `/usr/local/bin`,

@@ -1,14 +1,11 @@
 # Freeze the expected cases
 
-Create the case plan before contacting the hosts. Use the suite revision for selection and expected values.
-Never derive an expectation from the candidate, a tool probe, a previous pass or a model response.
-
-Use the [support catalog](../SPECS/CATALOGS/README.md) and
-[filesystem limits](FILESYSTEMS.md) when planning a release. Keep
-refusal checks for disabled operations. The executable inventory still
-lists some [inactive cases](platforms/DRAGONFLYBSD.md#inactive-cases-requiring-writable-fuse).
-Preserve any reported blocks and failures. Never change expectations
-after dispatch.
+Plan each case from the [support catalog](../SPECS/CATALOGS/README.md),
+target and suite revision before contacting hosts. Apply the
+[experimental limits](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+and keep refusal checks for disabled operations. Exclude [inactive designs](platforms/DRAGONFLYBSD.md#inactive-cases-requiring-writable-fuse).
+A probe can block a case. It cannot change the expected result. Never
+derive expectations from a candidate, prior pass or model response.
 
 ## Selection rules
 
@@ -59,11 +56,11 @@ Reject duplicate keys, unknown IDs, cycles, an empty assertion list or a missing
 
 Verify the required qualification keys, variants, dependencies and observations before SSH. Reject conflicting definitions for the same key. Apply the [desktop window checks](DESKTOP_WINDOW.md) to S05.
 
-Publish a scope table for all ten benchmark filesystems on each of the eleven hosts.
-Mark every cell as writable, reader-only or outside the profile. Show the applicable backend and source details.
-List FAT32 exchange cases separately. Keep planned backends and known feature limits visible in the scope table.
-An absent driver for a selected tuple blocks that case. It cannot change the scope table.
-Use the [published capability scores](CAPABILITIES.md) when reporting capability separately from this round.
+Show [filesystem scope](../SPECS/CATALOGS/README.md#filesystems) by host,
+backend and source. Identify writable, reader-only and out-of-scope
+operations. Mark experiments and known limits. List FAT32 exchange cases
+separately. A missing driver blocks the affected case without changing
+the catalog.
 
 ## Execution order
 

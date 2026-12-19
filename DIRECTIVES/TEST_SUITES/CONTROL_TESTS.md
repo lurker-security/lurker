@@ -60,7 +60,7 @@ Apply these checks in addition to T01–T19. See [native acceptance for reuse](A
 | Run an ordinary vault case and an applicable fault and recovery case with one saved candidate. | Both cases use the original installation. Each verifies the committed data on its own fixture. Recovery or retirement applies to the affected fixture. There are no Lurker build commands. |
 | Provide enough space for the installation and fixtures but less than the release-build estimate. | The product cases can run. A shortage on a path actually used stops its dependent work and reports required and available bytes. |
 | Remove the saved package file, alter its bytes, change an installed helper, or select the wrong target. | Test each condition separately. The affected host reports the cause and starts no product case or fallback build. A valid second host can continue. A malformed manifest is invalid input before dispatch. |
-| Select a saved candidate on an independently prepared host. Repeat with an unrelated package change and with a missing driver. | Reuse the same package with zero builds. The unrelated change has no effect. The missing driver blocks only the cases that need it. |
+| Select a saved candidate without reading Setup records. Repeat with an unrelated package change and with a missing driver. | Reuse the same package with zero builds. The unrelated change has no effect. The missing driver blocks only the cases that need it. |
 | Interrupt collection after a product case finishes. Replay the closed report offline. | Collection recovers the original receipt. Offline replay identifies the candidate and reproduces the report bytes. The later report counts only its own planned cases. |
 
 ## Run the local controls
