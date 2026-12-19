@@ -1,4 +1,4 @@
-//! Login-user integration of the separately installed native guardian v2.
+//! Login-user integration of the native guardian v2.
 //! The native caller authenticates peers/nonces and proves terminal exit with
 //! kqueue. A saved frame supplies identity only, never storage-release authority.
 use super::*;
@@ -46,11 +46,27 @@ pub(super) fn available() -> AppResult<PathBuf> {
             "Native filesystem guardians must run as the login user.",
         ));
     }
-    let driver = crate::trust::trusted_privileged_executable(
-        &Path::new(PREFIX).join("lklfuse-macfuse"),
-    ).map_err(|error| AppError::new(format!(
-        "Install the administrator-controlled host-native guardian v2 prerequisite separately: {}", error.message
-    )))?;
+    // A user-writable app cannot supply the guardian. An administrator can
+    // install the same helpers under the protected system prefix instead.
+    let exe = std::env::current_exe().ok();
+    let bundled = exe
+        .as_deref()
+        .and_then(Path::parent)
+        .filter(|path| path.ends_with("Contents/MacOS"))
+        .and_then(Path::parent)
+        .map(|contents| contents.join("Helpers"));
+    let driver = bundled
+        .into_iter()
+        .chain([PathBuf::from(PREFIX)])
+        .find_map(|dir| {
+            crate::trust::trusted_privileged_executable(&dir.join("lklfuse-macfuse")).ok()
+        })
+        .ok_or_else(|| {
+            AppError::new(format!(
+                "Install the bundled filesystem helpers in an administrator-controlled app or {PREFIX}."
+            ))
+        })?;
+    let tools = driver.parent().ok_or_else(refused)?;
     let output = checked(&driver, &args(&["--lurker-capabilities"]), None)?;
     let caps: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|_| refused())?;
     if caps["macos_guardian_protocol"].as_u64() != Some(2)
@@ -67,8 +83,8 @@ pub(super) fn available() -> AppResult<PathBuf> {
         return Err(refused());
     }
     for name in ["mkfs.xfs", "mkntfs", "ntfs2btrfs"] {
-        let tool = crate::trust::trusted_privileged_executable(&Path::new(PREFIX).join(name))?;
-        if tool.parent() != driver.parent() {
+        let path = tools.join(name);
+        if crate::trust::trusted_privileged_executable(&path)? != path {
             return Err(refused());
         }
     }
