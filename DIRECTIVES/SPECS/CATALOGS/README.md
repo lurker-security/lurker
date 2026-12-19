@@ -44,7 +44,8 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 
 | Encryption method | Linux |
 | --- | --- |
-| VeraCrypt | Unprivileged files |
+| LUKS1 and LUKS2 | [Unprivileged files](VAULTS.md#linux-unprivileged-luks) with `lurker-luks` |
+| VeraCrypt | [Unprivileged files](VAULTS.md#linux-unprivileged-veracrypt) with `lurker-veracrypt` |
 
 ## Folder encryption
 

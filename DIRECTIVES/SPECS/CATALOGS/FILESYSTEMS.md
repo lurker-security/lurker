@@ -32,10 +32,15 @@ for both, including any required helpers.
 Use the distribution drivers and formatters for ext4, Btrfs, XFS, NTFS,
 exFAT and FAT32. ZFS requires the [OpenZFS module and tools](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation).
 
-[Unprivileged VeraCrypt](VAULTS.md#linux-unprivileged-veracrypt) adds
-regular-file access to ext4, Btrfs, XFS, NTFS, exFAT and FAT32 using
-`lurker-fs` and embedded LKL. Btrfs is the default. This path neither needs
-a custom host kernel nor covers LUKS, physical devices or ZFS.
+Login-user [LUKS](VAULTS.md#linux-unprivileged-luks) and
+[VeraCrypt](VAULTS.md#linux-unprivileged-veracrypt) file vaults use
+`lurker-fs` and embedded LKL for Btrfs (default), ext4, XFS, NTFS, exFAT
+and FAT32. Open-only requests need just the crypto transport.
+Physical devices and ZFS require the privileged route.
+
+The login-user formatter uses the LUKS sector size so the same filesystem
+can mount through dm-crypt. With 4096-byte sectors, ext4 uses 4096-byte
+blocks and FAT32 needs a vault of at least 280 MiB.
 
 ### macOS
 

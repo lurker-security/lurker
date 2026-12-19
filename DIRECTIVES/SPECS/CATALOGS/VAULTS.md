@@ -11,7 +11,8 @@ credential and format profiles.
 VeraCrypt provides upstream releases for Linux, macOS, FreeBSD and OpenBSD.
 https://veracrypt.io/en/Supported%20Operating%20Systems.html
 
-Linux uses authorized kernel mappings or [unprivileged regular files](#linux-unprivileged-veracrypt).
+Linux supports authorized kernel mappings and login-user file access for
+[LUKS](#linux-unprivileged-luks) and [VeraCrypt](#linux-unprivileged-veracrypt).
 On DragonFly BSD, Lurker wraps the system `tcplay` for VeraCrypt files
 and guarded GPT data partitions. Both use the native device mapper
 independently of writable FUSE.
@@ -90,6 +91,23 @@ The defaults below apply to stable creation.
 - AES, Serpent and Twofish use their respective `*-xts-plain64` modes with 512-bit keys, PBKDF2/SHA-512 and 512-byte sectors.
 - Iteration times remain 5000 ms (AES/Twofish) and 10000 ms (Serpent). No Argon2, memory/parallelism options or LUKS2-only format arguments.
 - DragonFly's native cryptsetup and kernel algorithms require independent qualification; its adapter must document any compatible fixed profile differences before advertising support.
+
+## Linux Unprivileged LUKS
+
+- The login user creates a private regular file, fills it with random data,
+  runs the system `cryptsetup luksFormat` and verifies the resulting profile.
+  The [private worker](../../../lurker/native/linux/luks/README.md) uses
+  cryptsetup's parser and userspace storage backend for every unlock.
+  It locks the original inode, loads a sealed snapshot of its encrypted
+  metadata and serves a private FUSE image without activating dm-crypt.
+- Both versions require AES, Serpent or Twofish in XTS/plain64 with a
+  512-bit key. LUKS1 uses PBKDF2/SHA-512, a 2 MiB payload offset and
+  512-byte sectors. LUKS2 requires one dynamic segment at 16 MiB, 512- or
+  4096-byte sectors and one to eight bound Argon2id slots.
+- The worker bounds key derivation costs and rejects unsupported layouts,
+  external tokens and kernel-only crypto. It never repairs the source.
+  Closing drains the filesystem, flushes the backing file and releases
+  the crypto worker. A busy mount or failed drain retains recovery state.
 
 ## Native BSD create profiles
 
@@ -174,7 +192,7 @@ The defaults below apply to stable creation.
 - Cipher, hash, PIM and KDF defaults remain as specified above.
 - Mount/open uses `cryptsetup open --type tcrypt --veracrypt`.
 - Supplied TCRYPT passphrases go directly through stdin with `--batch-mode`; do not use `--key-file -`, which mixes a TrueCrypt keyfile with the password.
-- Supplied passwords cannot be empty or contain NUL or line breaks, because TCRYPT password input is line based. Keyfile-only authentication passes the actual keyfile path with `--key-file` and an empty password as a newline on stdin.
+- Supplied passwords cannot be empty or contain NUL or line breaks, because TCRYPT password input is line based. Keyfile-only authentication passes a pinned regular file through a procfs descriptor path with `--key-file` and an empty password as a newline on stdin.
 - Mounting does not require the VeraCrypt binary. Creation still does.
 
 ## Opinionated Intent
@@ -191,7 +209,7 @@ The defaults below apply to stable creation.
 - Btrfs is mounted through the LKL filesystem helper with `compress=zstd`. New filesystem ownership belongs to the login user; existing container permissions are preserved.
 - The userspace helper reads passwords from stdin with a newline terminator, in a UTF-8 locale. Preserve spaces and reject embedded NUL/newlines.
 - Preserve internal write-protection and mount-state checks without exposing a selectable read-only mode. Ordinary mount chooses the eligible writable route, otherwise the available reader, without an additional warning, prompt or special notice.
-- No physical-device creation, LUKS, tags, custom PIM or hidden-volume controls are added by this mode.
+- This route excludes physical devices, tags, custom PIM and hidden-volume controls.
 
 ## Sync Rules
 
