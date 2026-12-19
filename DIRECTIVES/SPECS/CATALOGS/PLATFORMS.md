@@ -115,7 +115,7 @@ PIM 0 and either a password or a keyfile. Directory engines have their own
 credential and format rules. The packages for eligible targets supply
 gocryptfs, stable CryFS 1.x or a Cryptomator helper with CryptoFS and a
 private reduced Java runtime. On macOS, directory engines use local FUSE-T
-with FSKit. The gocryptfs helper requires FUSE-T 1.2.9. The user installs
+with FSKit. The gocryptfs build checks the versioned helper. The user installs
 the required [macOS FUSE runtime](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
 separately.
 

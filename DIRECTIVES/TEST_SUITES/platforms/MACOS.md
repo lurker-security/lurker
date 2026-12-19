@@ -6,7 +6,7 @@ Apply the [installation and test requirements](../FILESYSTEMS.md) and
 [operation limits](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
 
 Use the installed arm64 app, CLI and helper from the same DMG.
-Use macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. Verify the gocryptfs helper version 1.2.9.
+Use macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. Verify the [gocryptfs helper version](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes) selected for this release.
 Record the backing driver and the plaintext mount driver independently.
 
 Apply the [physical Mac safeguards](../SCOPE.md#protect-the-physical-mac) to all cases.

@@ -6,9 +6,9 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 
 ## Installation requirements
 
-Install the Lurker package for your platform. Use the latest stable OS
-with current updates, or the current stable packages on a rolling
-distribution. The [support catalog](../DIRECTIVES/SPECS/CATALOGS/README.md)
+Install the Lurker binary for your OS release and architecture. Keep
+that stable release up to date. On a rolling distribution, use current
+stable packages. The [support catalog](../DIRECTIVES/SPECS/CATALOGS/README.md)
 lists the methods and filesystems available on each target.
 
 | What you want to use | What you need |
@@ -28,6 +28,13 @@ You may need to enable user mounts, load a packaged module or update
 `mkinitcpio` hooks. Approving macFUSE may require selecting Reduced
 Security in macOS Recovery. Keep the stable system kernel. Lurker
 excludes custom kernel patches and commercial or trial filesystem drivers.
+
+An [experimental filesystem](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+can run on the same stable OS. Check your release for the supported
+operations, known limits and required packages. If the OS or upstream
+does not supply a needed extension, look for it in the Lurker release.
+A build recipe alone does not mean the feature is available. After a
+kernel update, check that any required module still matches before use.
 
 ## Repository layout
 
@@ -151,10 +158,11 @@ Directory create takes no size, `--cipher` or replacement flag. Select `cryfs`,
 `cryptomator` or FreeBSD `pefs` in the same form where the approved matrix allows
 it. Packaged gocryptfs, CryFS and Cryptomator on macOS require separately
 installed FUSE-T with its File System Extensions entry enabled in System
-Settings. Install FUSE-T 1.2.9 for the full bundle, which uses its versioned
-gocryptfs helper. [macOS requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
+Settings. For gocryptfs, install the versioned helper listed in the
+[macOS requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
+for your Lurker release.
 
-FreeBSD can use privately packaged stable CryFS 1.0.3 with the host's FUSE
+FreeBSD uses the bundled CryFS engine with the host's FUSE
 facilities. It runs as the login user.
 
 FreeBSD/amd64 Cryptomator uses a private Java runtime and the separately

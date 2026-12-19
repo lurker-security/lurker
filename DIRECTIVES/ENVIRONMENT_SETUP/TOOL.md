@@ -50,7 +50,10 @@ establish origin.
 The [profiles](../../tools/environment/src/lurker_lab/environment/profiles/)
 give reference releases. Setup checks prerequisites on the selected host.
 It does not generally enforce a release channel or audit every package's
-origin. The NetBSD FUSE recipe requires NetBSD 11. On Linux, check the
+origin. The NetBSD FUSE recipe requires NetBSD 11. The [guest reboot command](#start-an-assigned-guest-on-its-installed-kernel)
+also checks the release pattern in each profile. Refresh those patterns
+when changing targets. Keep the identity and reboot checks in place.
+On Linux, check the
 [stable kernel capabilities](LINUX.md#kernel-and-filesystem-preparation)
 using the running distribution kernel.
 

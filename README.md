@@ -259,7 +259,7 @@ OpenBSD and NetBSD exclude exFAT backing for CryFS. FreeBSD uses unmodified upst
 
 ## Dependencies
 
-Use the latest stable OS and updates, or current stable packages on a rolling distribution. Lurker includes the engines marked 🥑. You can use those methods without installing the corresponding applications. The host still supplies native storage tools, filesystem support and mount permissions. See [installation requirements](docs/usage.md#installation-requirements).
+Choose the binary for your stable OS release and architecture. Keep the system up to date, including on rolling distributions. Lurker includes the engines marked 🥑. You can use those methods without installing the corresponding applications. The host still supplies native storage tools, filesystem support and mount permissions. See [installation requirements](docs/usage.md#installation-requirements).
 
 <table width="100%">
   <thead>
@@ -279,7 +279,7 @@ Use the latest stable OS and updates, or current stable packages on a rolling di
     </tr>
     <tr>
       <td>MacOS</td>
-      <td><code>macFUSE</code> for VeraCrypt<br><code>FUSE-&#8288;T==1.2.9</code> for directory engines</td>
+      <td><code>macFUSE</code> for VeraCrypt<br><code>FUSE-&#8288;T</code> with the required FSKit helper for directory engines</td>
       <td><code>hdiutil</code>, <code>diskutil</code></td>
       <td>Java for Cryptomator</td>
     </tr>
@@ -359,6 +359,8 @@ See the [file encryption cases](DIRECTIVES/TEST_SUITES/FILE_CRYPTO.md) and [CLI 
 
 These are the [stable filesystem options](DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md) for VeraCrypt or native disk and container encryption. Availability depends on the encryption method, device type and installed drivers. [Directory backing limits](DIRECTIVES/SPECS/CATALOGS/FOLDERS.md#backing-filesystem-limits) apply separately.
 
+Check that any required helper or driver is available for your release before choosing a filesystem. [Experimental options](DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths) can use the same stable OS. The catalog also lists candidates that the current packages do not offer.
+
 | Filesystem | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD | Windows |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | ext4 | ✅ | — | ☑️ | ⚠️ R/O | — | — | ○ |
@@ -376,7 +378,7 @@ These are the [stable filesystem options](DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.
 - **✅** Creation and read/write access in the listed scope.
 - **☑️** Creation and read/write access with platform, feature or backend restrictions.
 - **⚠️ R/O** Automatic read-only access to compatible existing VeraCrypt files. Creation and writes are unavailable.
-- **○** Planned. **—** Unavailable in stable scope.
+- **○** Planned. **—** Outside the ordinary options listed here.
 - **¹** A separate native guardian is required. macOS supports VeraCrypt regular files only. FreeBSD supports GELI and private VeraCrypt files and guarded data partitions.
 - **²** NetBSD requires a [matching module package](DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-hammer2). See the DragonFly BSD reliability warning above.
 - **³** NetBSD NTFS uses fixed ownership and permissions. Named ACL changes are unavailable.

@@ -25,7 +25,8 @@ the on-disk format or create profile.
   alone adds no new method.
 - **macOS** uses local FUSE-T FSKit for all three. Upstream gocryptfs
   describes its macOS support as beta. Lurker supplies the specific local
-  integration with FUSE-T 1.2.9 and adapts CryFS to this transport.
+  integration with the [selected FUSE-T helper](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
+  and adapts CryFS to this transport.
   Cryptomator uses its upstream FSKit provider.
   https://raw.githubusercontent.com/rfjakob/gocryptfs/master/README.md
 - **FreeBSD** supports basic gocryptfs upstream. Lurker corrects timestamp
