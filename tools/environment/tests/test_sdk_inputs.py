@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.environment.sdk_inputs import go_input, java_input, uv_input, version
+from lurker_lab.environment.sdk_inputs import JDK_MINIMUM, go_input, java_input, uv_input, version
 
 
 class InputTests(unittest.TestCase):
@@ -36,15 +36,19 @@ class InputTests(unittest.TestCase):
                 uv_input(self.identity)
 
     def test_temurin_jdk_uses_the_exact_native_release_and_archive(self):
-        name = "OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
+        release = f"jdk-{JDK_MINIMUM}.0.5.1+2"
+        name = f"OpenJDK{JDK_MINIMUM}U-jdk_x64_linux_hotspot_{JDK_MINIMUM}.0.5.1_2.tar.gz"
+        base = f"https://github.com/adoptium/temurin{JDK_MINIMUM}-binaries/releases/download"
         package = {"name": name, "checksum": "a" * 64, "size": 10,
-                   "link": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/" + name}
-        asset = {"vendor": "eclipse", "release_name": "jdk-25.0.5.1+2", "binary": {
+                   "link": f"{base}/{release.replace('+', '%2B')}/{name}"}
+        asset = {"vendor": "eclipse", "release_name": release, "binary": {
             "architecture": "x64", "image_type": "jdk", "jvm_impl": "hotspot", "os": "linux", "package": package}}
         origin = {"sha256": "b" * 64}
-        with patch("lurker_lab.environment.sdk_inputs.metadata", return_value=(json.dumps([asset]).encode(), origin)):
-            self.assertEqual(java_input(self.identity), {"release": "jdk-25.0.5.1+2", "url": package["link"],
+        metadata = (json.dumps([asset]).encode(), origin)
+        with patch("lurker_lab.environment.sdk_inputs.metadata", return_value=metadata) as resolve:
+            self.assertEqual(java_input(self.identity), {"release": release, "url": package["link"],
                                                        "sha256": "a" * 64, "bytes": 10, "metadata": origin})
+        self.assertIn(f"/latest/{JDK_MINIMUM}/", resolve.call_args.args[0])
         package["link"] = package["link"].replace("github.com/", "example.invalid/")
         with patch("lurker_lab.environment.sdk_inputs.metadata", return_value=(json.dumps([asset]).encode(), origin)):
             with self.assertRaisesRegex(ValueError, "archive origin"):
