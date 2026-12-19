@@ -104,9 +104,6 @@ still offer quantum-resistant encryption with a strong random credential.
 <details>
 <summary>Package versions checked in December 2026</summary>
 
-These are the platform packages on the [build targets](PLATFORMS.md#stable-installation).
-Recheck capabilities after upgrades.
-
 - **GnuPG** · 2.4.7 on Debian, 2.4.9 on Arch, Ubuntu and Fedora, 2.5.5 on
   openSUSE, 2.5.22 on NetBSD and 2.5.24 on Gentoo, macOS, FreeBSD, OpenBSD and
   DragonFly BSD.

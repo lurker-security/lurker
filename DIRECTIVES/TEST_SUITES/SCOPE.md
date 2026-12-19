@@ -51,7 +51,6 @@ method, filesystem or OS to a later phase.
 ## Upstream test machines
 
 Build and QA use the same [stable targets](../SPECS/DEVELOPMENT.md#release-targets).
-Refresh these reference versions when the targets change.
 
 | Host ID | Upstream reference system | Architecture |
 | --- | --- | --- |

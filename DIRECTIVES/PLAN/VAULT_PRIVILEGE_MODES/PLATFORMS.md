@@ -121,23 +121,17 @@ provider or authority is missing if an experiment stops.
 
 ### Per-distribution qualification
 
-Use [Linux setup](../../ENVIRONMENT_SETUP/LINUX.md) and its native package
-tools. Check both mode choices for all three formats on **each** row.
-Test refusal for unavailable modes. Record installed versions,
-effective policy, architecture, booted kernel, cryptsetup backports, crypto
-library features and FUSE permissions. Never assume a family-wide pass.
+Test both modes for all three formats on each [Linux distribution](../../ENVIRONMENT_SETUP/LINUX.md).
+Check refusal for unavailable modes.
 
 | Host | Specific work beyond the common matrix |
 | --- | --- |
-| Arch Linux | Run the pacman artifact against current rolling libraries. Recheck updated SONAMEs, native cryptsetup and FUSE3 after upgrade. |
-| Debian | Check the installed DEB with split cryptsetup utilities/runtime libraries, vendor security backports, mount tools and user FUSE access. |
-| Ubuntu | Check the Ubuntu DEB independently. Exercise graphical and terminal sessions under the installed AppArmor policy and restricted user namespace settings. |
+| Arch Linux | Exercise the pacman package with current cryptsetup and FUSE3. |
+| Debian | Exercise the DEB with split cryptsetup tools and libraries and login-user FUSE. |
+| Ubuntu | Exercise graphical and terminal sessions under AppArmor and user namespace restrictions. |
 | Fedora | Test the RPM with SELinux enforcing where configured. Verify labels on installed helpers, runtime paths and mounts. Test crypto-policy denials without changing policy. |
-| openSUSE Leap | Verify the Leap RPM, actual LSM, mount-helper permissions, FUSE3 ABI and available formatters. Do not inherit Fedora results. |
-| Gentoo | Record Portage USE flags, keyword and library choices, enabled kernel ciphers, dm-crypt and FUSE. Test a minimal installation with one optional component absent. |
-
-Use vendor inventories and policy documentation as starting points. Runtime
-probes and installed tests decide availability.
+| openSUSE Leap | Exercise the Leap RPM under the installed security policy and mount-helper permissions. |
+| Gentoo | Check mode availability with the selected USE flags. A missing optional component disables only its mode. |
 
 - https://archlinux.org/packages/core/x86_64/cryptsetup/
 - https://packages.debian.org/trixie/cryptsetup-bin

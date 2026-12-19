@@ -12,11 +12,9 @@ native encryption and ships age and the selected portable engines.
 GnuPG and OpenSSL CMS use optional installed tools. The [routing table](#request-routing)
 shows which provider handles each operation.
 
-A bundled engine can still need a host formatter, a matching kernel module
-or a separately approved FUSE runtime. See [host prerequisites](../../ENVIRONMENT_SETUP/HOSTS.md)
-for packages and settings and the [support catalog](README.md#platforms)
-for available operations. Check [encryption](../../TEST_SUITES/ENCRYPTION.md)
-and [filesystem](../../TEST_SUITES/FILESYSTEMS.md) coverage separately.
+A bundled engine can still need a host formatter, kernel module or FUSE
+runtime. See [host prerequisites](../../ENVIRONMENT_SETUP/HOSTS.md) and
+the [support catalog](README.md#platforms).
 
 ## Planned integrations
 
@@ -76,10 +74,9 @@ The normal VeraCrypt volume profile uses AES, Serpent or Twofish, SHA-512,
 PIM 0 and either a password or a keyfile. Directory engines have their own
 credential and format rules. The packages for eligible targets supply
 gocryptfs, stable CryFS 1.x or a Cryptomator helper with CryptoFS and a
-private reduced Java runtime. On macOS, directory engines use local FUSE-T
-with FSKit. The gocryptfs build checks the versioned helper. The user installs
-the required [macOS FUSE runtime](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
-separately.
+private reduced Java runtime. On macOS, directory engines use
+[local FUSE-T FSKit](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes),
+installed separately.
 
 Creation needs writable storage. The single mount action selects a writable
 route when available. Otherwise it selects an eligible reader automatically,
