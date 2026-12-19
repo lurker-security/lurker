@@ -8,18 +8,32 @@ Applications use the mounted filesystem for the duration of the session.
 ## Stable installation
 
 The [support catalog](README.md#platforms) covers eleven build targets on
-six OS families. Use the latest stable release or the current stable
-packages of a rolling distribution. The [reference machines](../../TEST_SUITES/SCOPE.md#upstream-test-machines)
-record the systems used for testing. See [host prerequisites](../../ENVIRONMENT_SETUP/HOSTS.md)
+six OS families. Apply the [stable installation policy](../DEVELOPMENT.md#first-release-technique-boundary)
+to every target. The [reference machines](../../TEST_SUITES/SCOPE.md#upstream-test-machines)
+record test inputs. See [host prerequisites](../../ENVIRONMENT_SETUP/HOSTS.md)
 for package names and OS configuration.
 
-Classify the capability a user gains, including any change in privilege,
-source type or access mode.
+Choose [encryption sources](../DEVELOPMENT.md#encryption-sources) by who
+maintains and delivers each component.
+
+- Wrap system facilities such as Linux LUKS through cryptsetup, Apple
+  disk images and APFS Encrypted, and native BSD disk encryption.
+  FreeBSD PEFS stays with the platform because its utility and kernel
+  module must match. GnuPG and OpenSSL CMS use optional installed tools.
+- Embed age and ship the selected private VeraCrypt and portable directory
+  engines with Lurker. Linux can open VeraCrypt through cryptsetup while
+  creation uses the private engine. DragonFly BSD packages its own copy
+  of the tcplay wrapper and relies on the native device mapper.
+- Select [filesystem dependencies](../DEVELOPMENT.md#filesystem-sources)
+  independently. A bundled engine can still require a host formatter,
+  a matching module or a separately approved FUSE runtime.
+
+The catalog classifies what capability an integration adds, independently
+of who ships the binary. Consider privilege, source type and access mode.
 
 - **Platform or upstream support** includes OS facilities, platform
-  packages (including Debian `contrib`) and stable upstream releases users
-  can install directly. Shipping an upstream engine privately preserves
-  this classification.
+  packages and eligible stable upstream releases users can install directly.
+  Shipping an upstream engine privately preserves this classification.
 - **Lurker-provided support** requires an adapter, helper or patch that
   adds an operation on the stable OS. It can ship with Lurker or as
   a dependency. A pending entry stays unavailable until the dependency
@@ -29,11 +43,8 @@ source type or access mode.
   system libraries. Retain the work without building, installing,
   running, testing or shipping it in current workflows.
 
-OS-supported configuration is eligible. This includes enabling user
-mounts, approving macFUSE, selecting Reduced Security in macOS Recovery,
-loading a matching module and adding hooks or modules to `mkinitcpio`.
-The [kernel policy](../DEVELOPMENT.md#kernel-integration-boundary)
-also permits automatic package builds of matching modules.
+Follow the [kernel policy](../DEVELOPMENT.md#kernel-integration-boundary)
+for supported configuration, extensions and package-managed module builds.
 Use local FUSE, FSKit or embedded LKL. Keep guest VMs, microVMs, WSL
 and network transports such as loopback SMB, NFS and SSHFS out of the
 storage path.
@@ -185,8 +196,9 @@ a battery or holding the power button. Lurker assumes cleanup may never run.
   The [Linux userspace resolver](../../../lurker/crates/lurker-core/src/userspace.rs)
   also recognizes the legacy `userspace` directory. The Mac bundle uses
   `Contents/Helpers`, `Contents/Frameworks` and `Contents/Resources`.
-- Lurker may ship userspace filesystem helpers, formatters and drivers,
-  including patched LKL, privately or as package dependencies. Prefer system
+- Ship eligible userspace filesystem helpers, formatters and drivers
+  privately or as package dependencies. Apply the [source and patch rules](../DEVELOPMENT.md#filesystem-sources)
+  to LKL and private libraries as well. Prefer system
   FUSE libraries. A backend may include a private, patched userspace library
   when needed. Scope it to that backend and leave system libraries intact.
   Both layouts must meet the same ABI, access, shutdown and integrity checks.
@@ -198,7 +210,7 @@ a battery or holding the power button. Lurker assumes cleanup may never run.
 - [Packaging](../../BUILD_AND_PACKAGING/BUILD.md) requires verified source pins,
   archive and patch digests, target and build options, dependency inventory,
   ABI checks and licenses. Shared inputs apply where compatible. Target
-  patches require a documented reason. Build caches stay outside tracked
+  patches require a documented reason and origin. Build caches stay outside tracked
   source and stale inputs are invalid. Bundled dependencies require upstream
   security review and rebuilds when affected.
 - Distribution requires component notices and applicable corresponding
