@@ -1,11 +1,13 @@
-"""Build the existing reviewed Linux UFS2 prerequisite from its public pin."""
+"""Build the optional Linux UFS2 driver with the selected release patches."""
 
 from pathlib import Path
 import shutil
 import subprocess
 
-from lurker_lab.common.checks.filesystem_probes import UFS2_SOURCE as SOURCE, REVISION
+from lurker_lab.common.checks.filesystem_probes import UFS2_SOURCE as SOURCE
+from lurker_lab.common.dependencies import inputs as release_inputs
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned
+from lurker_lab.common.recipes.linux_experimental import source_record
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .build_inputs import compatible_retained_inputs, fingerprint
@@ -15,23 +17,35 @@ from .sdk_steps import command
 
 
 ROLE = "linux-ufs2"
-PATCHES = ["lurker/native/linux/ufs2/retained-prerequisites.patch", "lurker/native/linux/ufs2/fragment-boundary.patch"]
+PATCH_DIR = "lurker/native/linux/ufs2"
 RESERVE = 4 * 1024**3
 
 
-def build(host, roots, source, directory, proof, environment, journal, lock):
-    archive = fetch_pinned(SOURCE, Path(roots["cache_root"]) / "downloads")
+def checked_recipe(source):
+    recipe = release_inputs("linux-experimental", source)["fuse-ufs"]
+    for patch in recipe["patches"]:
+        name = patch["file"]
+        path = Path(source) / PATCH_DIR / name
+        if Path(name).name != name or path.is_symlink() or sha256_file(path) != patch["sha256"]:
+            raise ValueError(f"UFS2 patch checksum mismatch: {name}")
+    return recipe
+
+
+def build(host, roots, source, directory, proof, environment, journal, lock, recipe):
+    upstream = source_record(recipe["source"])
+    archive = fetch_pinned(upstream, Path(roots["cache_root"]) / "downloads")
     # A partial patch operation is never adopted. Each attempt has a new source tree.
     trees = private_directory(directory / "sources")
     tree = trees / lock["operation"]
-    extract_sdk(archive, tree, root="fuse-ufs-" + REVISION,
+    extract_sdk(archive, tree, root="fuse-ufs-" + upstream["version"],
                 source_links={"fuse-ufs/README.md": "../README.md", "rufs/README.md": "../README.md"})
     upstream_file = tree / "rufs/src/ufs/balloc.rs"
-    if sha256_file(upstream_file) != "917fc29e0abb2c761e90877978c06e65b1f6c46671bee13f95a4f3a084e89c53":
-        raise ValueError("pinned UFS2 correction precondition differs")
-    for index, name in enumerate(PATCHES, 1):
+    if sha256_file(upstream_file) != recipe["balloc_sha256"]:
+        raise ValueError("UFS2 correction precondition differs")
+    patch_dir = Path(source) / PATCH_DIR
+    for index, patch in enumerate(recipe["patches"], 1):
         command("patch-linux-ufs2-" + str(index), ["patch", "--batch", "--fuzz=0", "-d", str(tree),
-                "-p1", "-i", str(Path(source) / name)], environment, journal, source={"path": name, "sha256": sha256_file(Path(source) / name)})
+                "-p1", "-i", str(patch_dir / patch["file"])], environment, journal, source=patch)
     env = environment | {"CARGO_TARGET_DIR": str(directory / "target"), "CARGO_BUILD_JOBS": str(host.build_jobs)}
     cargo = host.tools["cargo"]
     common = ["--manifest-path", str(tree / "Cargo.toml"), "--locked"]
@@ -44,11 +58,12 @@ def build(host, roots, source, directory, proof, environment, journal, lock):
     output = private_directory(directory / "output")
     shutil.copyfile(directory / "target/release/fuse-ufs", output / "fuse-ufs")
     (output / "fuse-ufs").chmod(0o755)
-    shutil.copyfile(Path(source) / "lurker/native/linux/ufs2/LICENSE.fuse-ufs", output / "LICENSE.fuse-ufs")
+    shutil.copyfile(archive, output / "fuse-ufs.tar.gz")
+    shutil.copyfile(patch_dir / "LICENSE.fuse-ufs", output / "LICENSE.fuse-ufs")
     shutil.copyfile(tree / "Cargo.lock", output / "Cargo.lock")
-    for name in PATCHES:
-        shutil.copyfile(Path(source) / name, output / Path(name).name)
-    atomic_json(output / "lab-inputs.json", proof | {"upstream": SOURCE, "build": step,
+    for patch in recipe["patches"]:
+        shutil.copyfile(patch_dir / patch["file"], output / patch["file"])
+    atomic_json(output / "lab-inputs.json", proof | {"upstream": upstream, "build": step,
                                                     "binary_sha256": sha256_file(output / "fuse-ufs")})
     atomic_json(directory / "output-inventory.json", {"schema": 1, "fingerprint": proof["fingerprint"],
                                                      "files": artifact_inventory(output)})
@@ -67,8 +82,11 @@ def verify_output(output, key):
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
     if identity.system != "Linux":
         raise ValueError("the Linux UFS2 prerequisite requires a native Linux host")
-    key, inputs = fingerprint(source, ["lurker/native/linux/ufs2"], context | {"upstream": SOURCE}) if apply else (
-        (expected.get("fingerprint"), expected.get("inputs")) if expected else (None, None))
+    if apply:
+        recipe = checked_recipe(source)
+        key, inputs = fingerprint(source, [PATCH_DIR], context | {"fuse-ufs": recipe})
+    else:
+        key, inputs = (expected.get("fingerprint"), expected.get("inputs")) if expected else (None, None)
     installed = observe_installation(ROLE, "fuse-ufs")
     saved = read_json(Path(installed["manifest"]).parent / "lab-inputs.json") if installed else None
     accepted = bool(saved) and key is not None and (saved["fingerprint"] == key
@@ -92,7 +110,7 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         if output.exists():
             verify_output(output, key)
         else:
-            output = build(host, roots, source, directory, proof, environment, journal, lock)
+            output = build(host, roots, source, directory, proof, environment, journal, lock, recipe)
             verify_output(output, key)
         step = install(ROLE, "fuse-ufs", output, lock, identity, journal)
         if step["observed"]["changed"]:
@@ -106,4 +124,4 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         observed["help_exit"] = probe.returncode
         accepted = probe.returncode == 0
     return changes, capability("host.linux-ufs2", {"fingerprint": record["fingerprint"], "help_exit": 0}, observed, accepted,
-                               "Apply setup to build and install the pinned UFS2 driver with its reviewed corrections."), record
+                               "Provide the experimental fuse-ufs driver with the selected release patches."), record

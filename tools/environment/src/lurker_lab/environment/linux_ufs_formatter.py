@@ -9,21 +9,16 @@ import subprocess
 import tempfile
 
 from lurker_lab.common.checks.filesystem_probes import BINARY, find_formatter
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned
+from lurker_lab.common.recipes.linux_experimental import source_record
 from lurker_lab.common.records import atomic_json, sha256_file
 from .probes import capability
-from .protected_install import install, observe_installation, trusted_path
+from .protected_install import install, observe_installation
 from .sdk_steps import command
 
 
 ROLE = "linux-ufs-formatter"
-REVISION = "607449619ef5f85b6a2b282e16182e342fdebeaa"
-SOURCE = {
-    "url": "https://codeload.github.com/kusumi/makefs/tar.gz/" + REVISION,
-    "bytes": 685848,
-    "sha256": "4e043a71825599d678166412873e4f853d3ff5777b991a4a686db271dcb44cc1",
-    "version": REVISION,
-}
 BUILD_OPTIONS = ("USE_HAMMER2=0", "USE_EXFAT=0")
 FILE_BYTES = 64 * 1024**2
 FORMAT_MAGIC = {1: (8192, b"\x54\x19\x01\x00"), 2: (65536, b"\x19\x01\x54\x19")}
@@ -61,32 +56,34 @@ def probe_formatter(binary, environment, workspace):
     return {"path": str(binary), "sha256": before, "formats": ["ufs1", "ufs2"]}
 
 
-def build_formatter(host, roots, environment, journal):
-    archive = fetch_pinned(SOURCE, Path(roots["cache_root"]) / "downloads")
+def build_formatter(host, roots, environment, journal, *, source=None):
+    upstream = source_record(inputs("linux-experimental", source)["makefs"])
+    archive = fetch_pinned(upstream, Path(roots["cache_root"]) / "downloads")
     journal = Path(journal)
     tree = journal / "makefs-source"
-    extract_sdk(archive, tree, root="makefs-" + REVISION)
+    extract_sdk(archive, tree, root="makefs-" + upstream["version"])
     make = shutil.which("make", path=environment["PATH"])
     if make is None:
         raise ValueError("GNU make is unavailable for the UFS formatter build")
     step = command("build-linux-ufs-formatter",
                    [make, "-C", tree, "-j", str(host.build_jobs), *BUILD_OPTIONS],
-                   environment, journal, source=SOURCE)
+                   environment, journal, source=upstream)
     output = journal / "makefs-output"
     output.mkdir(mode=0o700)
     binary = output / BINARY
     shutil.copyfile(tree / "src/usr.sbin/makefs/makefs", binary)
     binary.chmod(0o755)
+    shutil.copyfile(archive, output / "makefs.tar.gz")
     shutil.copyfile(tree / "COPYRIGHT", output / "COPYRIGHT")
     observed = probe_formatter(binary, environment, journal)
     atomic_json(output / "lab-inputs.json", {
-        "schema": 1, "source": SOURCE, "build_options": list(BUILD_OPTIONS), "build": step,
+        "schema": 1, "source": upstream, "build_options": list(BUILD_OPTIONS), "build": step,
         "sha256": observed["sha256"],
     })
     return output
 
 
-def prepare_formatter(host, identity, roots, environment, lock, journal, *, apply):
+def prepare_formatter(host, identity, roots, environment, lock, journal, *, apply, source=None):
     if identity.system != "Linux":
         raise ValueError("the UFS formatter prerequisite requires Linux")
     changes = []
@@ -96,7 +93,7 @@ def prepare_formatter(host, identity, roots, environment, lock, journal, *, appl
         if binary is None:
             if not apply:
                 raise ValueError("makefs-freebsd is absent from the protected system paths")
-            output = build_formatter(host, roots, environment, journal)
+            output = build_formatter(host, roots, environment, journal, source=source)
             step = install(ROLE, BINARY, output, lock, identity, journal)
             if step["observed"]["changed"]:
                 changes.append(step)
@@ -116,4 +113,4 @@ def prepare_formatter(host, identity, roots, environment, lock, journal, *, appl
         observed = {"problem": str(error)}
         ready = False
     return changes, capability("host." + ROLE, expected, observed, ready,
-                               "Provide a protected makefs-freebsd with UFS1 and UFS2 support or run setup again.")
+                               "Provide a protected makefs-freebsd with UFS1 and UFS2 support.")

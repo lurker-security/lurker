@@ -32,5 +32,30 @@
         "sha256": "5cda1bf9678dc2ad9c99c77e243cc31d4941f1b873fc6b596b787fe176bfd08e"
       }
     }
+  },
+  "fuse-ufs": {
+    "source": {
+      "repository": "realchonk/fuse-ufs",
+      "revision": "ee5c4a447da98220a11edb69a225d51379afc4fb",
+      "bytes": 3237574,
+      "sha256": "b8b75a51a12f05090388f5aeff1f11b53f0482ab8299edfee7ccac40d4923243"
+    },
+    "balloc_sha256": "917fc29e0abb2c761e90877978c06e65b1f6c46671bee13f95a4f3a084e89c53",
+    "patches": [
+      {
+        "file": "retained-prerequisites.patch",
+        "sha256": "77aa05e6e9f1cec64eb9e7338fbc4c5969a74a0bf296fd2ace0267a97bd3b22b"
+      },
+      {
+        "file": "fragment-boundary.patch",
+        "sha256": "5692b2eb0e691e4615bb5ce8c091f163f525ad8369c744bf3aa01de803d5f887"
+      }
+    ]
+  },
+  "makefs": {
+    "repository": "kusumi/makefs",
+    "revision": "607449619ef5f85b6a2b282e16182e342fdebeaa",
+    "bytes": 685848,
+    "sha256": "4e043a71825599d678166412873e4f853d3ff5777b991a4a686db271dcb44cc1"
   }
 }
