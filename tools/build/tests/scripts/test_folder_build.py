@@ -429,15 +429,21 @@ class NetBSDNativeTests(unittest.TestCase):
             root = Path(directory)
             data = b"native dependency copyright and license\n"
             checksum = hashlib.sha256(data).hexdigest()
-            with patch.dict(BUILD.NETBSD_NOTICE_INPUTS, {"fixture": ("https://example.invalid/LICENSE", checksum)}), patch.object(BUILD.urllib.request, "urlopen", return_value=io.BytesIO(data)) as download:
-                result = BUILD.pinned_netbsd_notice("fixture", root / "cache", root / "notices/LICENSE")
-                self.assertEqual(data, (root / "notices/LICENSE").read_bytes())
+            spec = {"url": "https://example.invalid/v{version}/LICENSE", "sha256": checksum}
+            cache, target = root / "cache", root / "notices/LICENSE"
+            with (patch.dict(BUILD.INPUTS["notices"], {"fixture": spec}),
+                  patch.object(BUILD.urllib.request, "urlopen", side_effect=[io.BytesIO(data), io.BytesIO(data)]) as download):
+                result = BUILD.native_notice("fixture", "1.0", cache, target)
+                self.assertEqual(data, target.read_bytes())
                 self.assertEqual(checksum, result["sha256"])
-                BUILD.pinned_netbsd_notice("fixture", root / "cache", root / "notices/LICENSE")
+                BUILD.native_notice("fixture", "1.0", cache, target)
                 self.assertEqual(1, download.call_count)
-                (root / "cache" / (checksum + ".txt")).write_bytes(b"changed")
+                next(cache.iterdir()).write_bytes(b"changed")
                 with self.assertRaisesRegex(RuntimeError, "cache differs"):
-                    BUILD.pinned_netbsd_notice("fixture", root / "cache", root / "notices/LICENSE")
+                    BUILD.native_notice("fixture", "1.0", cache, target)
+                updated = BUILD.native_notice("fixture", "1.1", cache, target)
+                self.assertEqual(updated["source"], "https://example.invalid/v1.1/LICENSE")
+                self.assertEqual(2, download.call_count)
 
     def test_native_closure_notices_include_header_only_packages_without_bundling_refuse(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -457,11 +463,13 @@ class NetBSDNativeTests(unittest.TestCase):
                 owner = argv[2]
                 license_name = "mit" if owner.startswith(("spdlog-", "fmtlib-")) else "boost-license"
                 return f"Information for {owner}:\nLICENSE={license_name}\nPKGPATH=devel/fixture\n"
-            def notice(name, cache, destination):
+            def notice(name, version, cache, destination):
+                self.assertIn(name, BUILD.INPUTS["notices"])
+                self.assertNotIn("nb", version)
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 destination.write_text(name)
                 return {"source": "fixture", "sha256": "0" * 64, "notice": "LICENSE"}
-            with patch.object(BUILD, "capture", side_effect=capture), patch.object(BUILD, "pinned_netbsd_notice", side_effect=notice):
+            with patch.object(BUILD, "capture", side_effect=capture), patch.object(BUILD, "native_notice", side_effect=notice):
                 observed, packages = BUILD.netbsd_runtime_packages(binary, root, root / "notices", include)
                 self.assertEqual(linked, observed)
                 self.assertEqual(5, len(packages))
@@ -509,12 +517,13 @@ class OpenBSDNativeTests(unittest.TestCase):
                 if argv[1:3] == ["-q", "-E"]:return owners[argv[3]]
                 if argv[1] == "-E":return argv[2] + ": " + owners[argv[2]] + "\nPackage description\n"
                 return "Information for inst:" + argv[2] + "\n\nPacking-list:\n@name " + argv[2] + "\n@comment pkgpath=devel/fixture ftp=yes\n"
-            def notice(name, inputs, cache, destination):
-                self.assertIn(name, inputs)
+            def notice(name, version, cache, destination):
+                self.assertIn(name, BUILD.INPUTS["notices"])
+                self.assertNotIn("p", version)
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 destination.write_text(name)
                 return {"source": "fixture", "sha256": "0" * 64}
-            with patch.object(BUILD, "capture", side_effect=capture), patch.object(Path, "resolve", return_value=Path("/usr/lib/libfuse.so.4.0")), patch.object(BUILD, "sha256", return_value="a" * 64), patch.object(BUILD, "pinned_native_notice", side_effect=notice):
+            with patch.object(BUILD, "capture", side_effect=capture), patch.object(Path, "resolve", return_value=Path("/usr/lib/libfuse.so.4.0")), patch.object(BUILD, "sha256", return_value="a" * 64), patch.object(BUILD, "native_notice", side_effect=notice):
                 observed, packages, host = BUILD.openbsd_runtime_packages(root / "cryfs", root, root / "notices", include)
             self.assertEqual(linked, observed)
             self.assertEqual(4, len(packages))

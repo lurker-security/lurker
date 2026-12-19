@@ -28,22 +28,6 @@ DARWIN_GO_FUSE_PATCH = GO_FUSE["patches"]["Darwin"]
 DRAGONFLY_GO_FUSE_VERSION = GO_FUSE["version"]
 DRAGONFLY_GO_FUSE_PATCH = GO_FUSE["patches"]["DragonFly"]
 FREEBSD_LICENSE_ROOT = Path("/usr/local/share/licenses")
-NETBSD_NOTICE_INPUTS = {
-    "boost-license": ("https://raw.githubusercontent.com/NetBSD/pkgsrc/trunk/licenses/boost-license",
-                      "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"),
-    "spdlog-1.17.0": ("https://raw.githubusercontent.com/gabime/spdlog/v1.17.0/LICENSE",
-                      "d678c20826e1392578508e1c78649a1e3c31bda05ef4388d967dbd654461b140"),
-    "fmtlib-12.2.0": ("https://raw.githubusercontent.com/fmtlib/fmt/12.2.0/LICENSE",
-                      "a65fcc5a1095fc33cc37e4fff69366e49d7e92f613558a2b95ed1b70e33758b4"),
-}
-OPENBSD_NOTICE_INPUTS = {
-    "boost-license": ("https://raw.githubusercontent.com/boostorg/boost/boost-1.91.0/LICENSE_1_0.txt",
-                      "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"),
-    "spdlog-1.17.0": NETBSD_NOTICE_INPUTS["spdlog-1.17.0"],
-    "fmt-11.2.0": ("https://raw.githubusercontent.com/fmtlib/fmt/11.2.0/LICENSE",
-                   "07580f2a3b35709ce703d523f447b242f6dfec7582a8c0df102c7fa2849375f8"),
-}
-
 
 
 def selected_patches(name: str, system: str | None = None) -> list[str]:
@@ -521,10 +505,12 @@ def build_netbsd_cryfs(src: Path, jobs: int, log, env) -> tuple[Path, dict]:
     }}
 
 
-def pinned_native_notice(name: str, inputs: dict, cache: Path, destination: Path) -> dict:
-    url, expected = inputs[name]
+def native_notice(name: str, version: str, cache: Path, destination: Path) -> dict:
+    """Use the installed upstream version and verify the actual license text."""
+    spec = INPUTS["notices"][name]
+    url, expected = spec["url"].format(version=version), spec["sha256"]
     cache.mkdir(parents=True, exist_ok=True)
-    path = cache / (expected + ".txt")
+    path = cache / (hashlib.sha256(url.encode()).hexdigest() + ".txt")
     if not path.exists():
         with urllib.request.urlopen(url, timeout=60) as response:
             data = response.read(1024 * 1024 + 1)
@@ -536,10 +522,6 @@ def pinned_native_notice(name: str, inputs: dict, cache: Path, destination: Path
     destination.parent.mkdir(parents=True, exist_ok=True)
     copy_notice(path, destination)
     return {"source": url, "sha256": expected, "notice": str(destination.name)}
-
-
-def pinned_netbsd_notice(name: str, cache: Path, destination: Path) -> dict:
-    return pinned_native_notice(name, NETBSD_NOTICE_INPUTS, cache, destination)
 
 
 def build_openbsd_cryfs(src: Path, jobs: int, log, env) -> tuple[Path, dict]:
@@ -603,13 +585,12 @@ def openbsd_runtime_packages(binary: Path, src: Path, licenses: Path,
             family, _, version = owner.rpartition("-")
             if family in {"boost", "range-v3"}:
                 notice, license_name = "boost-license", "BSL-1.0"
+            elif family in {"fmt", "spdlog"}:
+                notice, license_name = family, "MIT"
             else:
-                notice = family + "-" + re.sub(r"(?:p[0-9]+)?(?:v[0-9]+)?$", "", version)
-                if notice not in OPENBSD_NOTICE_INPUTS:
-                    raise RuntimeError("Unreviewed OpenBSD native package license/version: " + owner)
-                license_name = "MIT"
-            copied = pinned_native_notice(notice, OPENBSD_NOTICE_INPUTS, src.parent / "native-notices",
-                                           licenses / owner / "LICENSE")
+                raise RuntimeError("Unreviewed OpenBSD native package license: " + owner)
+            upstream = re.sub(r"(?:p[0-9]+)?(?:v[0-9]+)?$", "", version)
+            copied = native_notice(notice, upstream, src.parent / "native-notices", licenses / owner / "LICENSE")
             origin = re.search(r"^@comment pkgpath=(\S+)", info, re.M)
             if not origin:
                 raise RuntimeError("OpenBSD native package origin is missing: " + owner)
@@ -647,11 +628,12 @@ def netbsd_runtime_packages(binary: Path, src: Path, licenses: Path, include=Pat
             license_name = metadata.get("LICENSE", "")
             if license_name == "boost-license" and family in {"boost-libs", "boost-headers", "range-v3"}:
                 notice = "boost-license"
+            elif license_name == "mit" and family in {"fmtlib", "spdlog"}:
+                notice = family
             else:
-                notice = family + "-" + re.sub(r"nb[0-9]+$", "", version)
-                if license_name != "mit" or notice not in NETBSD_NOTICE_INPUTS:
-                    raise RuntimeError("Unreviewed NetBSD native package license/version: " + owner)
-            copied = pinned_netbsd_notice(notice, src.parent / "native-notices", licenses / owner / "LICENSE")
+                raise RuntimeError("Unreviewed NetBSD native package license: " + owner)
+            upstream = re.sub(r"nb[0-9]+$", "", version)
+            copied = native_notice(notice, upstream, src.parent / "native-notices", licenses / owner / "LICENSE")
             packages[owner] = {"name": family, "version": version, "package": owner,
                                "origin": metadata.get("PKGPATH"), "license": license_name,
                                "upstream_notice": copied, "libraries": [], "headers": []}
