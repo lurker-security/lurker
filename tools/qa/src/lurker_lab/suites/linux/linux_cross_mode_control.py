@@ -97,7 +97,10 @@ class CrossMode:
         self.binary, self.sudo, self.losetup = binary, sudo, losetup
         self.directory, self.runtime = directory, runtime
         self.source, self.key = directory / "volume.hc", directory / "key.bin"
-        self.mounts = {mode: directory / mode for mode in ("privileged", "unprivileged")}
+        # Both contenders get a private mountpoint inside the admitted runtime.
+        # The encrypted file and credential remain on the assigned work volume.
+        self.mounts = {mode: runtime / mode for mode in ("privileged", "unprivileged")}
+        self.allocated = {}
         self.claim = None
         self.retained = False
         self.observations = {}
@@ -127,6 +130,7 @@ class CrossMode:
             stream.write(b'\0\n' + os.urandom(30))
         for mount in self.mounts.values():
             mount.mkdir(mode=0o700)
+            self.allocated[mount] = mount.lstat()
         result = self.run(self.command("create", "unprivileged", "--filesystem", "ext4", "--key-file",
                                        self.key, self.source, "--size=512MiB"))
         info = self.source.lstat() if result.returncode == 0 else None
@@ -231,9 +235,21 @@ class CrossMode:
         if self.retained:
             return False
         if self.claim is None:
-            return (not any(path.is_relative_to(self.runtime) or path.is_relative_to(self.directory) for path, _ in mounts())
-                    and not self.login_sessions() and not os.path.lexists(self.source))
-        return self.closed()
+            if (any(path.is_relative_to(self.runtime) or path.is_relative_to(self.directory) for path, _ in mounts())
+                    or self.login_sessions() or os.path.lexists(self.source)):
+                return False
+        elif not self.closed():
+            return False
+        for mount, original in self.allocated.items():
+            if not os.path.lexists(mount):
+                return False
+            info = mount.lstat()
+            if (not os.path.samestat(info, original) or info.st_mode != 0o40700
+                    or info.st_uid != os.getuid() or any(mount.iterdir())):
+                return False
+        for mount in self.allocated:
+            mount.rmdir()
+        return True
 
 
 def main():

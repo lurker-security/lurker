@@ -11,6 +11,7 @@ from lurker_lab.common.recipes.component_proof import trusted_path
 from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX, assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
+from .linux_login_mounts import LoginMounts
 from .linux_cross_mode_control import STEPS
 from .linux_cross_mode_lifecycle import exercise_lifecycle, lifecycle_recipes
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
@@ -64,8 +65,20 @@ def cross_mode(case, inputs, identity, state, archive=None, owner=None):
     payload = case.work / "payload"
     payload.mkdir(mode=0o700)
     result = {}
+    confined = identity.host_id == "ubuntu"
+    parent = Path("/run/user") / str(identity.uid)
+    if confined:
+        try:
+            LoginMounts.inspect(parent)
+        except (OSError, ValueError):
+            case.block("setup", {"capability": "private-login-runtime"})
+    login = None
     case.cleanup = "unknown"
     try:
+        if confined:
+            login = LoginMounts(parent, case)
+            login.initialize()
+            environment = environment | {"TMPDIR": str(login.tmp)}
         runner = files("lurker_lab.suites.linux").joinpath("linux_cross_mode_control.py").read_text(encoding="utf-8")
         argv = [sys.executable, "-I", "-S", "-B", "-c", runner, binary, identity.sudo, str(losetup), str(payload),
                 environment["TMPDIR"]]
@@ -85,6 +98,11 @@ def cross_mode(case, inputs, identity, state, archive=None, owner=None):
         case.check("installed-source-unchanged", match.get("bytes_match") is True and match.get("admin_owned") is True)
     finally:
         released = isinstance(result, dict) and result.get("cleanup_allowed") is True
+        if released and login is not None:
+            try:
+                login.release(payload / "volume.hc")
+            except (OSError, ValueError):
+                released = False
         cleanup = cleanup_private_trees(case) if released else {"clean": False, "problem": "cross-mode-resources-unverified"}
         case.add_evidence("cross-mode-cleanup", cleanup)
         case.cleanup = "clean" if cleanup["clean"] else "retained"

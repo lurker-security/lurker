@@ -417,6 +417,29 @@ class CrossModeTests(unittest.TestCase):
                 self.assertEqual([phase['mode'] for phase in entry['phases']],
                                  [entry['modes'][0], entry['modes'][-1], entry['modes'][0]])
 
+    def test_race_views_use_the_runtime_and_preserve_replaced_mountpoints(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch).resolve()
+            runtime = root / "runtime"
+            runtime.mkdir(mode=0o700)
+            case = CrossMode("/cli", "/sudo", "/losetup", root, runtime)
+            self.assertEqual(case.source.parent, root)
+            self.assertEqual(case.key.parent, root)
+            for path in case.mounts.values():
+                self.assertEqual(path.parent, runtime)
+                path.mkdir(mode=0o700)
+                case.allocated[path] = path.lstat()
+            path = case.mounts["unprivileged"]
+            original = runtime / "original"
+            path.rename(original)
+            path.mkdir(mode=0o700)
+            self.assertFalse(case.safe_fixture_cleanup())
+            self.assertTrue(path.is_dir())
+            path.rmdir()
+            original.rename(path)
+            self.assertTrue(case.safe_fixture_cleanup())
+            self.assertFalse(list(runtime.iterdir()))
+
     def test_native_command_timeout_retains_the_fixture(self):
         case = CrossMode("/usr/lib/lurker/bin/lurker", "/usr/bin/sudo", "/usr/bin/losetup",
                          Path("/private-test"), Path("/private-test/runtime"))
