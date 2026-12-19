@@ -1121,6 +1121,15 @@ Version needs section '.gnu.version_r' contains 2 entries:
         with mock.patch.object(stager.platform, "release", return_value="stable"):
             self.assertEqual(stager.release_target("FreeBSD"), {"os": "FreeBSD", "release": "stable"})
 
+    def test_package_release_uses_the_staged_architecture(self):
+        system, machine = stager.platform.system(), stager.platform.machine()
+        manifest = {"os": system, "architecture": machine, "target": stager.release_target(system)}
+        stager.verify_platform(manifest)
+        with self.assertRaisesRegex(ValueError, "OS/architecture"):
+            stager.verify_platform(manifest | {"architecture": "wrong"})
+        with self.assertRaisesRegex(ValueError, "staged operating system"):
+            stager.verify_platform(manifest | {"os": "other"})
+
     def _stage_fixture(self):
         binaries = self.root / "binaries"
         binaries.mkdir()

@@ -243,7 +243,11 @@ def verify_platform(manifest):
     if target is not None:
         if not isinstance(target, dict):
             fail("native artifact target metadata is invalid")
-        if "GOOS" in target:
+        if "release" in target:
+            system, machine = manifest.get("os"), manifest.get("architecture")
+            if target.get("os") != system or not target["release"]:
+                fail("native package target differs from the staged operating system")
+        elif "GOOS" in target:
             system = {"linux": "Linux", "freebsd": "FreeBSD", "dragonfly": "DragonFly", "darwin": "Darwin"}.get(target["GOOS"])
             machine = target.get("GOARCH")
         else:
