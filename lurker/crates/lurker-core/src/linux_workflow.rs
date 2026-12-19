@@ -369,6 +369,8 @@ fn create_file_vault(
     let vc = command.volume_type == VolumeType::Veracrypt;
     let pass = command.passphrase.as_deref();
     let key = command.keyfile.as_deref();
+    let secret = if vc { None } else { luks_input(pass, key)? };
+    let input = secret.as_deref().map(Vec::as_slice);
     let mut stage = TempFileGuard::new(&command.target, &mapper, ctx.output.clone())?;
     let path = &stage.path;
     ctx.output.msg(&format!("Creating {method} container at {}", command.target.display()));
@@ -379,7 +381,7 @@ fn create_file_vault(
     } else {
         let image = write_random_file(&ctx.output, path, size)?;
         let pinned = PathBuf::from(format!("/proc/{}/fd/{}", std::process::id(), image.as_raw_fd()));
-        luks_format(ctx, &pinned, pass, key, profile, command.volume_type == VolumeType::Luks1, command.filesystem)?;
+        luks_format(ctx, &pinned, input, profile, command.volume_type == VolumeType::Luks1, command.filesystem)?;
         Some(image)
     };
     // Apply the same descriptor lease as a normal mount. Never grant a
@@ -390,8 +392,9 @@ fn create_file_vault(
         tcrypt_open(ctx, &device, &mapper, pass, key, false)?;
     } else {
         let tuning = (command.volume_type == VolumeType::Luks).then_some(profile);
-        luks_open(ctx, &device, &mapper, command.volume_type, pass, key, tuning, false)?;
+        luks_open(ctx, &device, &mapper, command.volume_type, input, tuning, false)?;
     }
+    drop(secret);
     ctx.set_cleanup_mapper(mapper.clone());
     verify_mapper_source(ctx, &mapper, &image.file, path)?;
     ctx.release_cleanup_loop()?;
@@ -445,11 +448,12 @@ fn luks_create_device(
                 } else {
                     "Formatting LUKS2 header"
                 });
+            let secret = luks_input(command.passphrase.as_deref(), command.keyfile.as_deref())?;
+            let input = secret.as_deref().map(Vec::as_slice);
             luks_format(
                 ctx,
                 &command.target,
-                command.passphrase.as_deref(),
-                command.keyfile.as_deref(),
+                input,
                 profile,
                 command.volume_type == VolumeType::Luks1,
                 command.filesystem,
@@ -464,11 +468,11 @@ fn luks_create_device(
                 &command.target,
                 &mapper_name,
                 command.volume_type,
-                command.passphrase.as_deref(),
-                command.keyfile.as_deref(),
+                input,
                 (command.volume_type != VolumeType::Luks1).then_some(profile),
                 false,
             )?;
+            drop(secret);
 
             ctx.set_cleanup_mapper(mapper_name.clone());
             format_filesystem(
@@ -612,16 +616,17 @@ fn luks_mount_device(
         mapper_device_path(&mapper_name).display()
     ));
     assert_mapper_available(&mapper_name)?;
+    let secret = luks_input(passphrase, keyfile)?;
     luks_open(
         ctx,
         crypto_source,
         &mapper_name,
         version,
-        passphrase,
-        keyfile,
+        secret.as_deref().map(Vec::as_slice),
         profile,
         readonly,
     )?;
+    drop(secret);
     ctx.set_cleanup_mapper(mapper_name.clone());
     if let Some(source) = locked_source {
         verify_mapper_source(ctx, &mapper_name, source, source_path)?;
@@ -1581,11 +1586,22 @@ pub(super) fn luks_format_arguments(
     .collect()
 }
 
+// Keep interactive cryptsetup prompting when no secret was supplied.
+// Reuse one exact input for format and initial unlock, even if the
+// keyfile pathname changes while the container is being initialized.
+fn luks_input(
+    passphrase: Option<&str>,
+    keyfile: Option<&Path>,
+) -> AppResult<Option<zeroize::Zeroizing<Vec<u8>>>> {
+    (passphrase.is_some() || keyfile.is_some())
+        .then(|| crate::credentials::luks_credential(passphrase.unwrap_or_default(), keyfile))
+        .transpose()
+}
+
 fn luks_format(
     ctx: &mut AppContext,
     target: &Path,
-    passphrase: Option<&str>,
-    keyfile: Option<&Path>,
+    input: Option<&[u8]>,
     profile: &CreateCipherProfile,
     luks1: bool,
     filesystem: Option<CreateFilesystem>,
@@ -1594,32 +1610,21 @@ fn luks_format(
     let mut args = vec![OsString::from("-v")];
     args.extend(luks_format_arguments(profile, luks1, filesystem));
     let cryptsetup = ctx.cryptsetup_path().to_path_buf();
-    if let Some(keyfile) = keyfile {
+    if let Some(bytes) = input {
         args.extend([
-            OsString::from("--batch-mode"),
-            OsString::from("luksFormat"),
-            target.as_os_str().into(),
-            fs::canonicalize(keyfile)
-                .map_err(|e| AppError::io("Failed to resolve keyfile", e))?
-                .into_os_string(),
+            "--batch-mode".into(),
+            "--key-file".into(),
+            "-".into(),
+            "--keyfile-size".into(),
+            bytes.len().to_string().into(),
+            "luksFormat".into(),
+            target.as_os_str().to_os_string(),
         ]);
-        ctx.run_command(
-            &cryptsetup,
-            &args,
-            privileged,
-            false,
-            "Failed to format LUKS container",
-        )
-    } else if let Some(passphrase) = passphrase {
-        args.push(OsString::from("--batch-mode"));
-        args.push(OsString::from("luksFormat"));
-        args.push(target.as_os_str().to_os_string());
-        args.push(OsString::from("-"));
         ctx.run_command_with_input(
             &cryptsetup,
             &args,
             privileged,
-            passphrase.as_bytes(),
+            bytes,
             "Failed to format LUKS container",
         )
     } else {
@@ -1645,8 +1650,7 @@ fn luks_open(
     source: &Path,
     mapper_name: &str,
     version: VolumeType,
-    passphrase: Option<&str>,
-    keyfile: Option<&Path>,
+    input: Option<&[u8]>,
     profile: Option<&CreateCipherProfile>,
     readonly: bool,
 ) -> AppResult<()> {
@@ -1668,26 +1672,23 @@ fn luks_open(
             ));
         }
     }
-    if let Some(keyfile) = keyfile {
-        args.push("--key-file".into());
-        args.push(
-            fs::canonicalize(keyfile)
-                .map_err(|e| AppError::io("Failed to resolve keyfile", e))?
-                .into_os_string(),
-        );
-    } else if passphrase.is_some() {
-        args.push("--key-file".into());
-        args.push("-".into());
+    if let Some(bytes) = input {
+        args.extend([
+            "--key-file".into(),
+            "-".into(),
+            "--keyfile-size".into(),
+            bytes.len().to_string().into(),
+        ]);
     }
     args.push(source.as_os_str().to_os_string());
     args.push(OsString::from(mapper_name));
     let cryptsetup = ctx.cryptsetup_path().to_path_buf();
-    if let Some(passphrase) = passphrase {
+    if let Some(bytes) = input {
         ctx.run_command_with_input(
             &cryptsetup,
             &args,
             true,
-            passphrase.as_bytes(),
+            bytes,
             "Failed to open LUKS mapper",
         )
     } else {
