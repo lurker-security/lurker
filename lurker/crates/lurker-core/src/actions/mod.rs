@@ -13,7 +13,7 @@ mod luks;
 mod metadata;
 mod native;
 mod route;
-pub use route::{matches_session, Route};
+pub use route::{file_method_hint, matches_session, Route};
 pub(crate) mod common;
 pub use common::Secrets;
 mod catalog;
@@ -248,6 +248,9 @@ impl Request {
     pub fn text(&self, k: &str) -> Option<&str> {
         self.value(k).and_then(OsStr::to_str)
     }
+    pub fn requested_mode(&self) -> Option<crate::PrivilegeMode> {
+        self.text("mode").and_then(crate::PrivilegeMode::parse)
+    }
     pub fn method(&self) -> Option<&str> {
         self.text("method")
     }
@@ -297,6 +300,24 @@ impl Request {
         ] {
             if self.has(k) && self.text(k).is_none() {
                 return Err(invalid());
+            }
+        }
+        if self.has("mode") {
+            let mode = self
+                .requested_mode()
+                .ok_or_else(|| AppError::new("Choose --mode privileged or --mode unprivileged."))?;
+            if self
+                .method()
+                .is_some_and(|m| !matches!(m, "luks1" | "luks2" | "veracrypt"))
+            {
+                return Err(AppError::new(
+                    "--mode applies only to LUKS and VeraCrypt file vaults.",
+                ));
+            }
+            if mode == crate::PrivilegeMode::Unprivileged && crate::effective_uid() == 0 {
+                return Err(AppError::new(
+                    "Unprivileged mode must run as your login user, without sudo.",
+                ));
             }
         }
         if let Some(m) = self.method() {
@@ -416,6 +437,34 @@ mod tests {
             "convertEncryption",
         ] {
             assert!(Action::parse(old).is_none())
+        }
+    }
+    #[test]
+    fn mode_is_an_explicit_two_value_option() {
+        for args in [
+            "create --mode=privileged vault",
+            "mount --mode privileged input dir",
+            "unmount --mode=privileged dir",
+            "sessionClose --method luks2 --mode privileged /vault",
+        ] {
+            assert_eq!(
+                parse(args).unwrap().requested_mode(),
+                Some(crate::PrivilegeMode::Privileged)
+            );
+        }
+        assert_eq!(parse("open vault").unwrap().requested_mode(), None);
+        for args in [
+            "open --mode auto vault",
+            "open --mode unknown vault",
+            "open vault --mode",
+            "open --mode privileged --mode=privileged vault",
+            "open --unprivileged vault",
+            "encrypt --method age --mode privileged a b",
+            "mount --method cryfs --mode privileged a b",
+            "metadataDump --mode privileged vault",
+            "addKey --mode privileged vault",
+        ] {
+            assert!(parse(args).is_err(), "{args}");
         }
     }
     #[test]

@@ -217,6 +217,7 @@ fn tool(method: &str) -> &str {
         "age" => "embedded",
         "gnupg" => "gpg",
         "luks1" if cfg!(target_os = "dragonfly") => "cryptsetup",
+        "luks1" | "luks2" if cfg!(target_os = "linux") => "cryptsetup or lurker-luks",
         "luks1" | "luks2" => "cryptsetup",
         "veracrypt" if cfg!(target_os = "dragonfly") => "lurker-tcplay",
         "veracrypt" if cfg!(target_os = "linux") => "cryptsetup or Lurker userspace helpers",
@@ -254,10 +255,10 @@ pub fn availability(method: &str) -> Result<(), String> {
                 .map_err(|e| e.message)
         }
         #[cfg(target_os = "linux")]
-        "veracrypt" => {
+        "luks1" | "luks2" | "veracrypt" => {
             return crate::trusted_system_executable("cryptsetup")
                 .map(|_| ())
-                .or_else(|_| crate::unprivileged_veracrypt_readiness())
+                .or_else(|_| crate::userspace::readiness(super::volume_type(method).unwrap(), false))
                 .map_err(|e| e.message)
         }
         _ => (),
@@ -404,7 +405,18 @@ impl Request {
                     "luks1" | "luks2" | "pefs" | "geli" | "veracrypt" => "password or key file",
                     _ => "password",
                 };
-                json!({"method":method,"available":ready.is_ok(),"reason":ready.err(),"requires":tool(method),"credentials":credentials,"actions":actions})
+                let mut row = json!({"method":method,"available":ready.is_ok(),"reason":ready.err(),"requires":tool(method),"credentials":credentials,"actions":actions});
+                if self.has("json") {
+                    if let Some(kind) = super::volume_type(method).filter(|k| crate::vault_modes::eligible(std::env::consts::OS,*k)) {
+                        for spec in ACTIONS.iter().filter(|s| s.accepts("mode") && s.supports(method)) {
+                            for mode in [crate::PrivilegeMode::Privileged, crate::PrivilegeMode::Unprivileged] {
+                                let plan = crate::vault_modes::choice(spec.action,kind,mode,None);
+                                row["vault_modes"][spec.name][mode.as_str()] = json!(plan);
+                            }
+                        }
+                    }
+                }
+                row
             };
             rows.push(result);
         }

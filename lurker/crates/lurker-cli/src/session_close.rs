@@ -28,9 +28,9 @@ pub fn close(
     if unprivileged && !cfg!(target_os = "linux") {
         return Err(AppError::new("Unprivileged mode requires Linux."));
     }
-    if unprivileged && !login_directory && command.volume_type != VolumeType::Veracrypt {
+    if unprivileged && !login_directory && !matches!(command.volume_type, VolumeType::Veracrypt | VolumeType::Luks | VolumeType::Luks1) {
         return Err(AppError::new(
-            "Unprivileged session close requires VeraCrypt or a login-user directory backend.",
+            "Unprivileged session close requires a login-user vault or directory backend.",
         ));
     }
     let root = effective_uid() == 0;
@@ -80,6 +80,10 @@ pub fn close(
             "--method",
             lurker_core::actions::method_name(command.volume_type),
         ])
+        .args((command.assert_file_vault
+            || (lurker_core::vault_modes::eligible(std::env::consts::OS, command.volume_type)
+                && (unprivileged || command.target.is_file())))
+            .then(|| format!("--mode={}", command.privilege_mode.as_str())))
         .current_dir("/")
         .process_group(0)
         .stdin(Stdio::null())
