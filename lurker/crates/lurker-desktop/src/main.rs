@@ -3,6 +3,7 @@ mod devices;
 mod filesystems;
 mod helper;
 mod logic;
+mod modes;
 mod shredder;
 
 use helper::{resolve_helper_path, run_helper};
@@ -71,6 +72,43 @@ fn storage(cmd: CommandAction) -> AppResult<String> {
     let helper = resolve_helper_path().map_err(AppError::new)?;
     response(run_helper(&helper, cmd))
 }
+#[cfg(not(target_os = "macos"))]
+fn configured_close_allowed(cmd: &lurker_core::UnmountCommand, root: bool) -> AppResult<bool> {
+    use lurker_core::PrivilegeMode;
+    if cmd.force || cmd.privilege_mode == PrivilegeMode::Unknown {
+        return Ok(false);
+    }
+    let login = cmd.privilege_mode == PrivilegeMode::Unprivileged
+        || lurker_core::request_requires_user_session(&CommandAction::Unmount(cmd.clone()))?;
+    Ok(if login { !root } else { root })
+}
+
+// Never enter storage() here. It can ask the OS for authorization.
+#[cfg(not(target_os = "macos"))]
+fn configured_session_close(mut cmd: lurker_core::UnmountCommand) -> AppResult<String> {
+    let root = lurker_core::effective_uid() == 0;
+    if !configured_close_allowed(&cmd, root)? {
+        return Err(AppError::new(
+            "Session close requires existing authority. Use ordinary Close for interactive authorization.",
+        ));
+    }
+    if root {
+        cmd.target = lurker_core::trusted_privileged_storage_source(&cmd.target)?;
+    }
+    let metadata = std::fs::metadata(&cmd.target)
+        .map_err(|e| AppError::io("Inspect shutdown source", e))?;
+    let valid = if cmd.volume_type.is_directory() {
+        metadata.is_dir()
+    } else {
+        metadata.is_file()
+    };
+    if !valid {
+        return Err(AppError::new("Use the encrypted source file or directory."));
+    }
+    lurker_core::run_configured_close(cmd, lurker_core::Output::silent())?;
+    Ok("Closed the configured source.".to_owned())
+}
+
 fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
     let req = Request::parse(&args.iter().map(OsString::from).collect::<Vec<_>>())?;
     match req.route(&secrets)? {
@@ -94,29 +132,12 @@ fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
                 helper::list_desktop_volumes(helper.as_deref()).map_err(AppError::new)?;
             req.sessions(sessions)
         }
+        #[cfg(target_os = "macos")]
+        Route::Shutdown(_) => Err(AppError::new("sessionClose is available on Linux and BSD.")),
+        #[cfg(not(target_os = "macos"))]
         Route::Shutdown(cmd) => {
-            let metadata = std::fs::metadata(&cmd.target)
-                .map_err(|e| AppError::io("Inspect shutdown source", e))?;
-            if !(if cmd.volume_type.is_directory() {
-                metadata.is_dir()
-            } else {
-                metadata.is_file()
-            }) {
-                return Err(AppError::new("Use the encrypted source file or directory."));
-            }
             let timeout = req.text("timeout").and_then(|s| s.parse::<u64>().ok());
-            let close = move || {
-                #[cfg(not(target_os = "macos"))]
-                if cmd.privilege_mode == lurker_core::PrivilegeMode::Unprivileged
-                    || lurker_core::request_requires_user_session(&CommandAction::Unmount(
-                        cmd.clone(),
-                    ))?
-                {
-                    lurker_core::run_configured_close(cmd, lurker_core::Output::silent())?;
-                    return Ok("Closed the configured source.".to_owned());
-                }
-                storage(CommandAction::Unmount(cmd))
-            };
+            let close = move || configured_session_close(cmd);
             if let Some(seconds) = timeout {
                 let (tx, rx) = std::sync::mpsc::channel();
                 thread::spawn(move || {
@@ -142,12 +163,13 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
         return Ok(());
     }
     let fields = window.get_fields().iter().collect();
-    let (args, secrets) = logic::prepare(
+    let (mut args, secrets) = logic::prepare(
         &window.get_action(),
         &window.get_method(),
         fields,
         confirmed,
     )?;
+    modes::apply(window, &mut args)?;
     let req = Request::parse(&args.iter().map(OsString::from).collect::<Vec<_>>())
         .map_err(|e| e.message)?;
     if req.needs_confirmation() && !confirmed {
@@ -179,6 +201,7 @@ fn update(window: &MainWindow, index: usize, path: &str) {
     if let Some(mut field) = fields.row_data(index) {
         field.value = path.into();
         fields.set_row_data(index, field);
+        if index == 0 { modes::refresh(window); }
         if index == 0 && window.get_action() == "create" {
             filesystems::refresh(window, false);
         }
@@ -211,6 +234,10 @@ fn install_drop(window: &MainWindow) {
             return EventResult::Propagate;
         }
         match event {
+            WindowEvent::Focused(true) if !w.get_busy() => {
+                modes::refresh(&w);
+                if w.get_advanced() { filesystems::refresh(&w, true); }
+            }
             WindowEvent::HoveredFile(_) => w.set_dragging(true),
             WindowEvent::HoveredFileCancelled => w.set_dragging(false),
             WindowEvent::DroppedFile(path) => {
@@ -285,9 +312,16 @@ fn bind(window: &MainWindow) {
         slint::CloseRequestResponse::HideWindow
     });
     let w = window.as_weak();
+    window.on_choose_mode(move |mode| {
+        if let Some(w) = w.upgrade() {
+            modes::choose(&w, &mode);
+        }
+    });
+    let w = window.as_weak();
     window.on_destination_edited(move || {
         if let Some(w) = w.upgrade() {
             filesystems::refresh(&w, false);
+            modes::refresh(&w);
         }
     });
     let w = window.as_weak();
@@ -306,6 +340,7 @@ fn bind(window: &MainWindow) {
                     f.value = f.choices.row_data(0).unwrap_or_default();
                     fields.set_row_data(index, f);
                 }
+                modes::refresh(&w);
             }
         }
     });
@@ -440,6 +475,33 @@ mod tests {
             MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     }
 
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn configured_close_requires_matching_authority_and_never_forces() {
+        use lurker_core::{PrivilegeMode, UnmountCommand, VolumeType};
+        let mut cmd = UnmountCommand {
+            assert_file_vault: false,
+            force: false,
+            privilege_mode: PrivilegeMode::Privileged,
+            target: "/unopened-vault".into(),
+            tag: None,
+            volume_type: VolumeType::Luks1,
+        };
+        for root in [false, true] {
+            for (mode, allowed) in [
+                (PrivilegeMode::Privileged, root),
+                (PrivilegeMode::Unprivileged, !root),
+                (PrivilegeMode::Unknown, false),
+            ] {
+                cmd.privilege_mode = mode;
+                cmd.force = false;
+                assert_eq!(configured_close_allowed(&cmd, root).unwrap(), allowed);
+                cmd.force = true;
+                assert!(!configured_close_allowed(&cmd, root).unwrap());
+            }
+        }
+    }
+
     static TEST_LOCK: Mutex<()> = Mutex::new(());
 
     type TestEvent = Box<dyn FnOnce() + Send>;
@@ -542,6 +604,40 @@ mod tests {
             .dispatch_event(WindowEvent::PointerReleased { position, button });
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn unavailable_modes_cannot_be_activated_or_silently_replaced() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        w.invoke_choose_action("create".into());
+        w.invoke_choose_method("luks2".into());
+        // Deterministic pending and disabled states, without spawning a backend.
+        assert!(w.get_mode_visible());
+        assert!(w.get_mode_blocked());
+        w.set_user_reason("Unavailable".into());
+        w.set_admin_reason("".into());
+        render(&surface);
+        click(&w, 1130., 270.);
+        assert!(w.get_requested_mode().is_empty());
+        click(&w, 990., 270.);
+        assert_eq!(w.get_requested_mode(), "privileged");
+        let mut args = vec!["create".to_owned(), "--".to_owned()];
+        assert!(modes::apply(&w, &mut args).is_err());
+        w.set_mode_blocked(false);
+        modes::apply(&w, &mut args).unwrap();
+        assert_eq!(args[1], "--mode=privileged");
+        w.invoke_credential("Key file".into());
+        assert_eq!(w.get_requested_mode(), "privileged");
+        w.invoke_change_tab(2);
+        assert!(!w.get_mode_visible());
+        assert!(w.get_requested_mode().is_empty());
+        w.hide().unwrap();
+    }
+
     #[test]
     fn dropdown_clicks_apply_method_and_credential() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -564,9 +660,10 @@ mod tests {
             render(&surface);
             assert_eq!(w.get_method(), "veracrypt");
             assert_eq!(w.get_auth(), "Passphrase");
-            click(&w, 1060., 273.);
+            let offset = if w.get_mode_visible() { 110. } else { 0. };
+            click(&w, 1060., 273. + offset);
             render(&surface);
-            click(&w, 1060., 351.);
+            click(&w, 1060., 351. + offset);
             render(&surface);
             assert_eq!(w.get_auth(), "Key file");
             assert!(w.get_fields().iter().any(|f| f.key == "key-file"));
@@ -612,12 +709,12 @@ mod tests {
         fs.reasons = logic::strings(["", "", "", "Missing mkntfs", "", "", "Missing zpool"]);
         fields.set_row_data(index, fs);
         render(&surface);
-        click(&w, 815., 696.);
+        click(&w, 815., 806.);
         render(&surface);
-        click(&w, 815., 543.);
+        click(&w, 815., 653.);
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "Btrfs");
-        click(&w, 815., 466.);
+        click(&w, 815., 576.);
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "ext4");
         w.invoke_more();

@@ -175,7 +175,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (ChangeKey | MetadataBackup | MetadataRestore, 0) if os != "netbsd" => {
             "For VeraCrypt, run this action in a terminal to answer its native prompts."
         }
-        (SessionClose, _) => "Close the specified encrypted source using the shutdown workflow.",
+        (SessionClose, _) => "Close a session with existing permissions, without a password prompt.",
         (GeneratePassphrase, _) => {
             "Generate a random passphrase. Store it securely before closing the result."
         }
@@ -184,6 +184,9 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     window.set_heading(heading.into());
     window.set_group(spec.group.to_owned().into());
     window.set_description(description.into());
+    if choice.is_none() || window.get_action() != name {
+        window.set_requested_mode("".into());
+    }
     window.set_action(name.into());
     window.set_methods(strings(options));
     window.set_method(method.into());
@@ -209,10 +212,12 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         let old = window.get_fields();
         for field in fields
             .iter_mut()
-            .filter(|f| matches!(f.key.as_str(), "@source" | "@dest"))
+            .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "filesystem"))
         {
             if let Some(v) = old.iter().find(|f| f.key == field.key) {
-                field.value = v.value
+                if field.key != "filesystem" || field.choices.iter().any(|name| name == v.value) {
+                    field.value = v.value;
+                }
             }
         }
     }
@@ -233,7 +238,7 @@ pub fn set_auth(window: &MainWindow, auth: &str) {
     let mut refresh_filesystem = false;
     for field in fields
         .iter_mut()
-        .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "size" | "filesystem"))
+        .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "size" | "filesystem" | "cipher"))
     {
         if let Some(old) = window.get_fields().iter().find(|f| f.key == field.key) {
             if field.key == "filesystem" {
@@ -273,6 +278,7 @@ fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
     window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
     window.set_filesystem_device(false);
     window.set_fields(model(fields));
+    crate::modes::refresh(window);
 }
 fn field(key: &str, label: &str, kind: &str, hint: &str) -> Field {
     Field {
