@@ -275,9 +275,7 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
                 "This filesystem is unavailable for login-user LUKS vaults.",
             );
         }
-        // Btrfs and XFS on macOS use the current native guardian. Its
-        // runtime probe is independent of the retired VM and FUSE drivers.
-        if user && c.filesystem == Some(Fs::Zfs) {
+        if os == "linux" && user && c.filesystem == Some(Fs::Zfs) {
             return c.disabled(
                 Reason::Unqualified,
                 "No qualified filesystem-only ZFS authorization for this login-user vault.",
@@ -301,10 +299,17 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
             c.filesystem_authorization
                 .extend(["mount", "flush", "unmount"]);
         }
+    } else if os == "macos" && create && c.filesystem == Some(Fs::Zfs) {
+        c.reason_code = Reason::AuthorizationRequired;
+        c.reason = "Only ZFS filesystem operations may request administrator approval.".into();
+        c.filesystem_authorization.extend(["format", "mount", "unmount", "export"]);
     } else if mount {
         c.reason_code = Reason::PendingDetection;
-        c.reason =
-            "Filesystem detected after unlock. Only supported user mounts can proceed.".into();
+        c.reason = if os == "macos" {
+            "Filesystem detected after unlock. ZFS may request administrator approval.".into()
+        } else {
+            "Filesystem detected after unlock. Only supported user mounts can proceed.".into()
+        };
     }
     c
 }
@@ -531,7 +536,7 @@ mod tests {
                 linux,
                 &[Btrfs, Ext4, Xfs, Ntfs, Exfat, Fat32],
             ),
-            ("macos", Veracrypt, &[], &[Exfat, Apfs, Fat32, Ntfs, Btrfs, Xfs]),
+            ("macos", Veracrypt, &[], &[Exfat, Apfs, Fat32, Ntfs, Zfs, Btrfs, Xfs]),
             ("freebsd", Veracrypt, native, &[]),
             ("openbsd", Veracrypt, &[Ufs2, Ufs1, Ntfs, Exfat], &[]),
             ("dragonfly", Luks1, &[Ufs1, Hammer2], &[]),
@@ -572,6 +577,22 @@ mod tests {
             }
         }
         assert_eq!(checked, 2112);
+    }
+
+    #[test]
+    fn macos_zfs_authorization_is_separate_from_veracrypt() {
+        let plan = |action, fs| {
+            policy("macos", action, Kind::Veracrypt, Mode::Unprivileged, fs, false)
+        };
+        let create = plan(Action::Create, Some(Fs::Zfs));
+        assert!(create.available);
+        assert_eq!(create.backend, Some("veracrypt-macfuse"));
+        assert_eq!(create.mode, Mode::Unprivileged);
+        assert_eq!(create.reason_code, Reason::AuthorizationRequired);
+        assert_eq!(create.filesystem_authorization, ["format", "mount", "unmount", "export"]);
+        assert_eq!(plan(Action::Mount, None).reason_code, Reason::PendingDetection);
+        assert!(plan(Action::Open, None).filesystem_authorization.is_empty());
+        assert!(plan(Action::Create, Some(Fs::Exfat)).filesystem_authorization.is_empty());
     }
 
     #[test]

@@ -41,6 +41,11 @@ a custom host kernel nor covers LUKS, physical devices or ZFS.
 
 APFS, exFAT and FAT32 use system facilities. NTFS writes require the
 TT NTFS Native FSKit extension. OpenZFS uses its native driver and tools.
+For Apple images and VeraCrypt files, Lurker checks an unknown filesystem
+as the login user. Only native ZFS operations can request separate
+administrator approval for a ZFS vault. VeraCrypt runs as the login user.
+Without a terminal, sudo needs existing authorization or a system-configured
+askpass program.
 See [Apple image prerequisites](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 Encrypted APFS data volumes always use APFS.
 

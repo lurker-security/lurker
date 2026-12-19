@@ -71,20 +71,7 @@ fn validate_mount(target: &Path, expected: &Info, readonly: bool) -> AppResult<(
     Ok(())
 }
 
-pub(super) fn mount(image: &OpenImage, target: &Path, readonly: bool) -> AppResult<bool> {
-    validate_native_device(&image.path, &image.device)?;
-    let direct = info(&image.device)?;
-    let (selected, is_apfs) = if eligible(&direct, false)? {
-        (direct, false)
-    } else if let Some(volume) = apfs::veracrypt_volume(&image.device)? {
-        let volume = info(&volume)?;
-        if !eligible(&volume, true)? {
-            return Err(AppError::new("Unrecognized APFS volume."));
-        }
-        (volume, true)
-    } else {
-        return Ok(false);
-    };
+pub(super) fn prepare_target(target: &Path) -> AppResult<()> {
     if !target.exists() {
         fs::DirBuilder::new()
             .mode(0o700)
@@ -99,6 +86,24 @@ pub(super) fn mount(image: &OpenImage, target: &Path, readonly: bool) -> AppResu
             "Mount point must be an empty login-user directory.",
         ));
     }
+    Ok(())
+}
+
+pub(super) fn mount(image: &OpenImage, target: &Path, readonly: bool) -> AppResult<bool> {
+    validate_native_device(&image.path, &image.device)?;
+    let direct = info(&image.device)?;
+    let (selected, is_apfs) = if eligible(&direct, false)? {
+        (direct, false)
+    } else if let Some(volume) = apfs::veracrypt_volume(&image.device)? {
+        let volume = info(&volume)?;
+        if !eligible(&volume, true)? {
+            return Err(AppError::new("Unrecognized APFS volume."));
+        }
+        (volume, true)
+    } else {
+        return Ok(false);
+    };
+    prepare_target(target)?;
     let mut arguments = args(&["mount"]);
     if readonly {
         arguments.push("readOnly".into());

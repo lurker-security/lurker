@@ -1,6 +1,6 @@
 //! Optional filesystems over authenticated native Apple or VeraCrypt storage.
-//! New VeraCrypt file sessions use only login-user formatters and drivers.
-//! Native Apple ZFS and existing ZFS recovery use authorized native tools.
+//! VeraCrypt stays in the login session. Only native ZFS filesystem tools
+//! may request separate administrator authorization.
 use super::*;
 use crate::CreateFilesystem;
 use serde::{Deserialize, Serialize};
@@ -203,12 +203,6 @@ fn formatter(kind: Kind) -> AppResult<PathBuf> {
     })
 }
 
-fn veracrypt_zfs_unavailable() -> AppError {
-    AppError::new(
-        "macOS VeraCrypt ZFS requires separately authorized formatting, mount and export. A scoped authorization service is unavailable.",
-    )
-}
-
 pub(super) fn create_args(c: &CreateCommand, size: u64) -> AppResult<Option<Vec<OsString>>> {
     if let Some(formatter) = native_format::select(c.volume_type, c.filesystem) {
         formatter.program()?;
@@ -219,9 +213,6 @@ pub(super) fn create_args(c: &CreateCommand, size: u64) -> AppResult<Option<Vec<
     else {
         return Ok(None);
     };
-    if kind == Kind::Zfs && c.volume_type == VolumeType::Veracrypt {
-        return Err(veracrypt_zfs_unavailable());
-    }
     require_persistent_driver(kind)?;
     if c.volume_type == VolumeType::Apple {
         if !matches!(kind, Kind::Ext4 | Kind::Ntfs | Kind::Zfs) {
@@ -750,25 +741,7 @@ pub(super) fn mount_apple_missing(
                 "This foreign Apple filesystem has no qualified native device transport.",
             ))
         }
-        None => {
-            if Path::new("/usr/local/zfs/bin/zdb").exists() {
-                if let Some((device, pool)) = zfs::discover_device(&image.device, source)? {
-                    return start_native_zfs(
-                        &registry,
-                        source,
-                        mountpoint,
-                        &OpenImage {
-                            path: source.into(),
-                            device,
-                            apple: true,
-                        },
-                        readonly,
-                        pool,
-                    );
-                }
-            }
-            Ok(false)
-        }
+        None => try_mount_zfs(&registry, source, mountpoint, &image, readonly),
     })();
     if !matches!(result, Ok(true))
         && !registry
@@ -808,7 +781,8 @@ pub(super) fn format(
         return format_ufs2(source, pass, keyfile);
     }
     if kind == Kind::Zfs {
-        return Err(veracrypt_zfs_unavailable());
+        let image = open_image(source, pass, false, keyfile, false)?;
+        return format_zfs_image(source, image);
     }
     let opened = open_image(source, pass, false, keyfile, kind != Kind::Ntfs)?;
     let image = &opened.path;
@@ -1401,6 +1375,7 @@ fn format_zfs_image(source: &Path, image: OpenImage) -> AppResult<()> {
         image.apple,
     )?;
     // Recovery ownership is durable before zpool can change the authenticated device.
+    validate_image(&session)?;
     let (device, identity) = zfs::create(&image.device, &image.path)?;
     session.native_device = Some(device.clone());
     session.zfs_pool = Some(identity.clone());
@@ -1412,15 +1387,21 @@ fn format_zfs_image(source: &Path, image: OpenImage) -> AppResult<()> {
     fs::remove_dir(&target).map_err(|error| AppError::io("Remove ZFS initialization mount", error))
 }
 
-fn start_native_zfs(
+fn try_mount_zfs(
     registry: &Registry,
     source: &Path,
     mountpoint: &Path,
     image: &OpenImage,
     readonly: bool,
-    pool: zfs::PoolIdentity,
 ) -> AppResult<bool> {
-    validate_native_device(&image.path, &image.device)?;
+    if !Path::new("/usr/local/zfs/bin/zdb").exists() {
+        return Ok(false);
+    }
+    let Some((device, pool)) = zfs::discover_device(&image.device, &image.path)? else {
+        return Ok(false);
+    };
+    native_mount::prepare_target(mountpoint)?;
+    validate_native_device(&image.path, &device)?;
     let (path, mut session) = reserve_session(
         registry,
         source,
@@ -1428,12 +1409,13 @@ fn start_native_zfs(
         &image.path,
         Kind::Zfs,
         readonly,
-        Some(image.device.clone()),
+        Some(device.clone()),
         image.apple,
     )?;
     session.zfs_pool = Some(pool.clone());
     save(&path, &session)?;
-    let result = zfs::mount(&image.device, &pool, mountpoint, readonly);
+    validate_image(&session)?;
+    let result = zfs::mount(&device, &pool, mountpoint, readonly);
     remember_zfs_mount(&path, &mut session)?;
     result?;
     if session.mount_identity.is_none() || mount_is_readonly(mountpoint)? != readonly {
@@ -1892,12 +1874,7 @@ pub(super) fn mount_file(
             if native_mount::mount(&image, mountpoint, readonly)? {
                 return Ok(true);
             }
-            if Path::new("/usr/local/zfs/bin/zdb").exists()
-                && zfs::discover_device(&image.device, &image.path)?.is_some()
-            {
-                return Err(veracrypt_zfs_unavailable());
-            }
-            Ok(false)
+            try_mount_zfs(&registry, source, mountpoint, &image, readonly)
         } else {
             checked(
                 Path::new(HDIUTIL),
@@ -1985,17 +1962,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn veracrypt_zfs_format_is_refused_before_crypto_or_native_tools() {
-        let error = format(
-            Path::new("/missing"),
-            VolumeType::Veracrypt,
-            Some(CreateFilesystem::Zfs),
-            b"",
-            None,
-        )
-        .unwrap_err();
-        assert!(error.message.contains("scoped authorization"));
+    fn veracrypt_zfs_requires_a_regular_file_before_formatting() {
+        let fs = Some(CreateFilesystem::Zfs);
+        assert_eq!(requested(fs), Some(Kind::Zfs));
+        let directory = tempfile::tempdir().unwrap();
+        let error = format(directory.path(), VolumeType::Veracrypt, fs, b"", None).unwrap_err();
+        assert!(error.message.contains("regular file"));
     }
+
     #[test]
     fn apple_foreign_format_requires_one_owned_encrypted_virtual_disk() {
         let source = Path::new("/private/tmp/owned/encrypted.dmg");
