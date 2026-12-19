@@ -62,11 +62,42 @@ Keep the eleven-host inventory. Use the assigned physical Mac. Operate only
 inside the supplied SSH hosts. Never install prerequisites, repair a machine,
 create or manage a VM, resize storage or change persistent host configuration.
 
-Keep experimental sources and patches in the repository. Current builds,
-including local builds and source checks, must leave them inactive. Do not
-apply their patches, compile their code or include their artifacts in a
-package. There is no experimental release target. Patched userspace helpers
-that meet the [stable release policy](../SPECS/DEVELOPMENT.md) are eligible.
+## Select release inputs
+
+Apply the [stable dependency policy](../SPECS/DEVELOPMENT.md) when selecting
+or refreshing sources. Freeze that decision in the committed build inputs.
+Build reproduces the selection. It never searches for a newer release during
+compilation or changes the host to accommodate an engine.
+
+- **Wrapped encryption.** Use the target's supported stable tools and
+  libraries. Declare required native packages and document optional ones.
+  Keep kernel-coupled tools such as FreeBSD PEFS with their matching
+  platform module. Do not replace an unavailable system capability with
+  a private build of a newer tool.
+- **Bundled encryption.** Prefer the latest stable upstream source. Include
+  the exact source, patches and build instructions in the corresponding
+  source distribution. The checkout can use verified source archives or
+  locked dependencies. The [Rust dependency lock](../../lurker/Cargo.lock)
+  covers embedded age. Native builders supply the selected private engines,
+  including VeraCrypt. A user needs no separate installation of those
+  engines. Keep build compilers and test reference programs out of the
+  runtime requirements.
+- **Filesystem support.** Prefer the target's official stable packages.
+  For each exception, identify the missing operation, established upstream
+  solution, provenance and evidence of use on the stable target. Include
+  redistributable patches with the source. Verify the resulting helper or
+  separate module package against the target ABI. Respect independent
+  installation and approval requirements for host extensions.
+
+Use the [release profile](../../tools/common/src/lurker_lab/common/recipes/release_profile.py)
+for the selected backends. If a required backend cannot be built, report
+the affected target. Never silently ship a reduced set. Missing optional
+host drivers limit their dependent operations. They do not justify
+building a kernel or adding an experimental dependency.
+
+Keep experimental sources and patches inactive in local builds, source
+checks and release packages. Apply the same restrictions to cached inputs.
+There is no experimental release target.
 
 ## Build procedure
 
@@ -258,9 +289,9 @@ lurker-build validate --repo . --commit PRODUCT_COMMIT
 ```
 
 The command checks out the selected commit. It runs B01, B02 and B03 on
-all targets. It runs R05 on Linux and BSD. DragonFly 6.4 skips the development-only
-Y03 adapter checks. Use the [source check requirements](CHECKS.md#source-validation) for
-native tools and pinned inputs.
+all targets. It runs R05 on Linux and BSD. The stable DragonFly profile
+omits Y03. See the [source check requirements](CHECKS.md#source-validation)
+for native tools and pinned inputs.
 
 The command prints the paths to the JSON and HTML
 reports. Use `lurker-build collect --operation OPERATION_ID`

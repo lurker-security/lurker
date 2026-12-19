@@ -31,8 +31,8 @@ Use the distribution's X11 sets on NetBSD and OpenBSD. The package installs
 the private helper alongside the desktop binary. Administrators supply the
 sudo policy and any native FUSE device access. FreeBSD PEFS requires the
 `pefs-kmod` package matching the running kernel. The wrapper confirms that
-the staged PEFS utility and matching module come from that package and adds
-it as a dependency.
+the installed PEFS utility and matching module come from that package
+and adds it as a dependency. Neither ships privately with Lurker.
 
 FreeBSD Cryptomator packages declare the host FUSE3 library separately from the
 private Java runtime, including the library loaded dynamically through Java FFM.
@@ -42,7 +42,7 @@ Also check package origins during host maintenance: this project's local
 `mail/lurker` package. Do not let an ordinary upgrade replace the test candidate
 with that package; a scoped native package lock can protect the intended artifact.
 
-For FreeBSD and DragonFly BSD CryFS packaging, provide the license directory for each native package that supplies a linked or staged library. Use `pkg which -q` on the library path to identify the full package name and version. Supply that package's license files in `/usr/local/share/licenses/PACKAGE-VERSION/` from the native package or its matching source. If the package build reports a missing license, check the installed revision and its license directory before you repeat the build.
+For FreeBSD CryFS packaging, provide the license directory for each native package that supplies a linked or staged library. Use `pkg which -q` on the library path to identify the full package name and version. Supply that package's license files in `/usr/local/share/licenses/PACKAGE-VERSION/` from the native package or its matching source. If the package build reports a missing license, check the installed revision and its license directory before you repeat the build.
 
 ## NetBSD
 
@@ -55,11 +55,15 @@ its own socket pair and releases parent directories on close. Package
 dependencies include `fuse-exfat`, `fuse-ntfs-3g` and `ntfsprogs`.
 See [host settings](../../ENVIRONMENT_SETUP/native/netbsd/README.md).
 
-Build the optional HAMMER2 binary package as an ordinary user on NetBSD
-11.1 GENERIC amd64. The recipe checks the release source sets and
-upstream archive, then builds the module and tools in a temporary tree.
-Users install the resulting package and load its module. They need no
-kernel sources or compiler.
+The optional HAMMER2 builder is separate from the Lurker package.
+It checks the exact supported GENERIC kernel and architecture, verifies
+the NetBSD release source sets and upstream archive, then builds the
+module and tools as an ordinary user in a temporary tree. It builds no
+bootable kernel. Do not bypass the ABI check when the OS changes.
+Verify [driver eligibility](../../SPECS/DEVELOPMENT.md#filesystem-sources)
+and [clean installation](../../PLAN/OPTIONAL_STORAGE.md#filesystem-support)
+before claiming support. Users install the resulting package and load
+its matching module. They need no kernel sources or compiler.
 
 ```sh
 python3 tools/build/backends/build-netbsd-hammer2.py --output-dir /path/to/packages
@@ -71,8 +75,9 @@ The BSD VeraCrypt build ships both the wxWidgets exception and its full
 Library GPL text from the pinned wxWidgets archive. The backend manifest
 records both SHA-256 digests, and Unix staging requires both entries.
 
-DragonFly VeraCrypt candidate packages use `--select veracrypt` explicitly
-with `tools/build/packaging/build-unix.py`. Add `--select luks1` to include both native routes.
+The DragonFly BSD release includes LUKS1 and private tcplay VeraCrypt.
+For a VeraCrypt-only development package, pass `--select veracrypt` to
+`tools/build/packaging/build-unix.py`.
 The corresponding artifact kind is `veracrypt-dragonfly`. Use
 `tools/build/backends/build-dragonfly-tcplay.py --source-dir CACHE --output-dir OUTPUT` to
 build it separately. Add `--offline` after populating the source cache. When

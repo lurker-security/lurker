@@ -8,7 +8,8 @@ python tools/build/backends/build-cryptomator.py --java-home /path/to/jdk25 --ma
 ```
 
 On FreeBSD supply `--source-cache` with the verified native provider sources.
-DragonFly requires `jextract` on the build path and the native FUSE 2 provider.
+The [DragonFly provider](../../SPECS/CATALOGS/FOLDERS.md#experimental-dragonfly-bsd-paths)
+remains inactive. Its build dependencies are outside the stable profile.
 
 The result contains its own reduced Java runtime. Ship the entire `cryptomator`
 directory without rearranging `mods` or `runtime`; no installed Java or

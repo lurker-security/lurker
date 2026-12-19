@@ -21,6 +21,9 @@ See the [QA procedure](../TEST_SUITES/ROUND.md).
 See the [private Cryptomator runtime](packaging/cryptomator.md) and
 [FreeBSD and OpenBSD VeraCrypt builds](packaging/bsd-veracrypt.md) for backend requirements.
 
+Before changing a dependency, check [which components ship](BUILD.md#select-release-inputs)
+and [how to verify the package](CHECKS.md#release-and-package-creation).
+
 ## Local development builds
 
 Run these commands from the repository root on the target.

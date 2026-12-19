@@ -14,7 +14,10 @@ Cryptomator also need a native JDK 25+ and Maven when building that image;
 supplying an already verified image avoids those build prerequisites.
 The builder never installs prerequisites or runs storage tests. `--cli-only`
 explicitly requests a CLI-only development artifact. `--select BACKEND` limits a
-development build; without an explicit selection the standalone builder excludes VeraCrypt on DragonFly. The release profile selects it explicitly.
+development build. Without an explicit selection the standalone builder
+uses the [stager's allowed set](../../../tools/build/packaging/stage-unix.py)
+for the target. On DragonFly BSD this includes LUKS1 and private tcplay
+VeraCrypt.
 
 Pass existing engine outputs with repeated `--backend KIND=DIRECTORY` to reuse
 verified native builds, for example `--backend veracrypt-userspace=/path/to/output`.
@@ -65,6 +68,11 @@ the kernel's device support depend on the host. Installation neither grants
 passwordless elevation nor loads kernel modules.
 
 ## Filesystem components
+
+Follow the [filesystem source rules](../../SPECS/DEVELOPMENT.md#filesystem-sources)
+for every driver and patch. Building a Linux Kernel Library (LKL) helper
+creates a userspace executable. It neither supplies host kernel modules
+nor authorizes a private fork of a filesystem driver.
 
 Under the [packaging policy](../../SPECS/CATALOGS/PLATFORMS.md#integration-and-release-requirements),
 a package may supply `lurker-fs` and any required private userspace FUSE
@@ -189,12 +197,14 @@ before wrapping the staged archive.
 
 Use the installed package's `share/lurker/manifest.json` and neighboring
 license and provenance files to identify the shipped dependencies. The builder
-pins Linux VeraCrypt and LKL inputs in `tools/common/scripts/linux_sources.py`,
+pins Linux VeraCrypt inputs in `tools/common/scripts/linux_sources.py`,
 Linux wxWidgets in `tools/build/backends/linux_wx.py`, BSD inputs in
 `tools/build/backends/build-bsd-backends.py`, and gocryptfs and CryFS in
 `tools/build/backends/build-folder-backends.py`. The Cryptomator dependencies are in
 `lurker/native/folder/cryptomator/dependencies.lock.json`. Record the build JDK
 distribution and version as well as the private runtime manifest.
+The shared Linux source file also pins the separate LKL prerequisite.
+Its presence there does not put a filesystem driver in the crypto package.
 
 When an upstream release or advisory affects a shipped component, identify
 the affected builds from their installed manifests. Review the new source,

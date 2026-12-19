@@ -19,11 +19,9 @@ in the checkout. Verify that the deadline expires while the worker is still
 alive. Record the worker observation. The CLI reserves exit code 124 for
 an unfinished close.
 
-The stable DragonFly BSD profile excludes Y03 and the writable FUSE adapter.
-For historical reference, the nine native adapter controls live in
-`lurker/native/folder/gocryptfs/dragonfly/adapter_test.go`. Use the
-[pinned Go inputs](../ENVIRONMENT_SETUP/HOSTS.md#dragonfly-native-go-component-inputs)
-and [Y03 expectations](../TEST_SUITES/platforms/DRAGONFLYBSD.md).
+The stable DragonFly BSD profile excludes Y03 and the writable FUSE
+adapter. The [retained controls](../TEST_SUITES/platforms/DRAGONFLYBSD.md)
+and their dependencies are outside source validation.
 
 For B03, record each test affected by a `setUpClass` or `setUpModule` error or skip.
 Keep the setup identifier and reason with each affected test. Do not count an unstarted test as executed.
@@ -71,6 +69,20 @@ These checks run separately from B03 and installed package QA.
 | --- | --- | --- |
 | B04 | Build the full release with all applicable private backends. | Record the CLI, helper, desktop, private engines, native dependencies, notices and source digests. Match each file against the build manifest. |
 
+Review [release inputs](BUILD.md#select-release-inputs) against the
+target's current stable configuration. Distinguish each packaged component
+from a host prerequisite. Check the upstream release, source and patch
+digests, justification for any older pin, license and build options.
+For filesystem changes, verify the source of the implementation and the
+patches separately. A matching digest proves identity alone. It cannot
+establish that a patch is mainstream or a driver is suitable for writes.
+
+Check that the package supplies its selected engines without depending
+on separately installed copies. Verify the native dependencies of
+wrapped operations, including module compatibility where applicable.
+Exclude testing kernels, custom driver replacements and paid or trial
+drivers from the package and its documented prerequisites.
+
 Verify both public programs, the helper, desktop integration, private engines,
 the private Java runtime where applicable, manifests, dependencies and permissions.
 Record the signing status and signer identity on macOS.
@@ -97,7 +109,6 @@ These estimates control admission and do not establish measured peaks.
 | Checkout | Source 1 GiB; results 128 MiB. |
 | B01, B02, R05 | Cargo target up to 8 GiB total; Cargo downloads 1 GiB; other work 256 MiB; temporary files 64 MiB; results 64 MiB. |
 | B03 | Work 512 MiB; temporary files 256 MiB; results 128 MiB. |
-| Y03 | Work 1 GiB and temporary files 64 MiB. |
 | B04 | Cargo target up to 4 GiB total; Cargo downloads 1 GiB; native cache growth 6 GiB; other work 1 GiB; temporary files 1 GiB; results 512 MiB. |
 | B05 packaging | Work 2 GiB, temporary files 256 MiB and results 256 MiB. |
 
