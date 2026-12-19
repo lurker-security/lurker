@@ -563,7 +563,10 @@ fn trusted_backend_file(path: &Path, limit: u64) -> AppResult<Vec<u8>> {
     crate::trust::trusted_runtime_file(path, limit)
 }
 
-fn creator_library_inventory(manifest: &serde_json::Value) -> AppResult<Vec<(String, String)>> {
+fn creator_library_inventory(
+    manifest: &serde_json::Value,
+    creator_sha256: &str,
+) -> AppResult<Vec<(String, String)>> {
     let invalid = || {
         AppError::new(
             "Invalid private creator library manifest; reinstall the complete Lurker package.",
@@ -573,7 +576,18 @@ fn creator_library_inventory(manifest: &serde_json::Value) -> AppResult<Vec<(Str
         return Err(invalid());
     }
     let libraries = manifest["libraries"].as_array().ok_or_else(invalid)?;
-    if libraries.is_empty() || libraries.len() > 64 {
+    let files = manifest["files"].as_object().ok_or_else(invalid)?;
+    if libraries.len() > 64
+        || files.keys().filter(|p| p.starts_with("lib/")).count() != libraries.len()
+        || files
+            .keys()
+            .any(|p| !p.starts_with("lib/") && !p.starts_with("licenses/"))
+    {
+        return Err(invalid());
+    }
+    // The audited ELF closure can consist entirely of system libraries.
+    // In either case bind this inventory to the installed creator.
+    if manifest["helpers"]["lurker-veracrypt-create"]["sha256"].as_str() != Some(creator_sha256) {
         return Err(invalid());
     }
     let mut inventory = Vec::new();
@@ -622,7 +636,13 @@ fn validate_creator_libraries(program: &Path) -> AppResult<()> {
     let bytes = trusted_backend_file(&manifest, 1024 * 1024)?;
     let information: serde_json::Value = serde_json::from_slice(&bytes)
         .map_err(|err| AppError::new(format!("Invalid private creator library manifest: {err}")))?;
-    let inventory = creator_library_inventory(&information)?;
+    let creator = trusted_backend_file(program, 128 * 1024 * 1024)?;
+    let inventory = creator_library_inventory(&information, &crate::sha256::hex_digest(&creator))?;
+    // Packages need not include an empty directory. If present, inspect
+    // ownership and every entry below, even for an empty private set.
+    if inventory.is_empty() && !entry_exists(&directory)? {
+        return Ok(());
+    }
     let directory_metadata = fs::symlink_metadata(&directory)
         .map_err(|err| AppError::io("Cannot inspect private library directory", err))?;
     if !directory_metadata.is_dir()
@@ -1071,24 +1091,57 @@ mod tests {
     }
 
     #[test]
+    fn host_only_creator_requires_matching_helper_and_empty_private_set() {
+        let digest = crate::sha256::hex_digest(b"installed creator");
+        let valid = serde_json::json!({
+            "schema": 1,
+            "libraries": [],
+            "files": {"licenses/wxwidgets/provenance.json": {"sha256": "a".repeat(64)}},
+            "helpers": {"lurker-veracrypt-create": {"sha256": digest}}
+        });
+        let read = |manifest: &serde_json::Value| {
+            super::creator_library_inventory(manifest, &digest)
+        };
+        assert!(read(&valid).unwrap().is_empty());
+        let mut missing = valid.clone();
+        missing["libraries"] = serde_json::Value::Null;
+        assert!(read(&missing).is_err());
+        let mut missing = valid.clone();
+        missing["files"] = serde_json::Value::Null;
+        assert!(read(&missing).is_err());
+        let mut orphan = valid.clone();
+        orphan["files"]["lib/libextra.so"] = serde_json::json!({"sha256": digest});
+        assert!(read(&orphan).is_err());
+        let mut mismatch = valid;
+        mismatch["helpers"]["lurker-veracrypt-create"]["sha256"] = "b".repeat(64).into();
+        assert!(read(&mismatch).is_err());
+        mismatch["helpers"] = serde_json::Value::Null;
+        assert!(read(&mismatch).is_err());
+    }
+
+    #[test]
     fn creator_manifest_rejects_escaping_duplicate_or_unbound_library_paths() {
         let digest = "a".repeat(64);
-        let valid = serde_json::json!({"schema": 1, "libraries": [
+        let read = |manifest: &serde_json::Value| super::creator_library_inventory(manifest, &digest);
+        let valid = serde_json::json!({"schema": 1,
+            "helpers": {"lurker-veracrypt-create": {"sha256":digest}},
+            "libraries": [
             {"name":"libtest.so.1", "soname":"libtest.so.1", "sha256":digest}],
             "files":{"lib/libtest.so.1":{"sha256":digest}}});
-        assert_eq!(super::creator_library_inventory(&valid).unwrap().len(), 1);
+        assert_eq!(read(&valid).unwrap().len(), 1);
+        assert!(super::creator_library_inventory(&valid, &"b".repeat(64)).is_err());
         let mut traversal = valid.clone();
         traversal["libraries"][0]["name"] = "../outside.so".into();
-        assert!(super::creator_library_inventory(&traversal).is_err());
+        assert!(read(&traversal).is_err());
         let mut duplicate = valid.clone();
         duplicate["libraries"]
             .as_array_mut()
             .unwrap()
             .push(valid["libraries"][0].clone());
-        assert!(super::creator_library_inventory(&duplicate).is_err());
+        assert!(read(&duplicate).is_err());
         let mut unbound = valid;
         unbound["files"]["lib/libtest.so.1"]["sha256"] = "b".repeat(64).into();
-        assert!(super::creator_library_inventory(&unbound).is_err());
+        assert!(read(&unbound).is_err());
     }
 
     #[test]
