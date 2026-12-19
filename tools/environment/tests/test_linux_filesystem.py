@@ -1,13 +1,15 @@
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.dependencies import DIRECTORY
 from lurker_lab.common.source import private_directory
 from lurker_lab.environment.build_inputs import fingerprint
-from lurker_lab.environment.linux_filesystem import prepare, recipe_inputs, share_lkl_archive
+from lurker_lab.environment.linux_filesystem import prepare, RECIPE, share_lkl_archives
 
 
 class LinuxFilesystemTests(unittest.TestCase):
@@ -17,27 +19,36 @@ class LinuxFilesystemTests(unittest.TestCase):
         digest = hashlib.sha256(b"pinned").hexdigest()
         with tempfile.TemporaryDirectory() as directory, patch("urllib.request.build_opener") as network:
             root = Path(directory)
-            helper = root / "linux_sources.py"
-            helper.write_text(f'SOURCES = {{"lkl": ("lkl/linux", "{revision}")}}\n'
-                              f'SOURCE_ARCHIVE_SHA256 = {{"lkl": "{digest}"}}\n')
-            original, second, third = (private_directory(root / name / "sources") for name in ("one", "two", "three"))
-            (original / archive).write_bytes(b"pinned")
-            (original / "patched").mkdir()
-            share_lkl_archive(helper, second, root / "downloads")
-            self.assertTrue((second / archive).samefile(root / "downloads" / digest))
-            self.assertFalse((second / "patched").exists())
-            (root / "downloads" / digest).write_bytes(b"damaged")
+            manifest = root / DIRECTORY / "linux-filesystem.json"
+            manifest.parent.mkdir(parents=True)
+            patch_digest = hashlib.sha256(b"stable").hexdigest()
+            manifest.write_text(json.dumps({
+                "lkl": {"repository": "lkl/linux", "revision": revision, "sha256": digest},
+                "stable_patch": {"version": "1.0", "sha256": patch_digest},
+            }))
+            downloads = private_directory(root / "downloads")
+            (downloads / digest).write_bytes(b"pinned")
+            (downloads / patch_digest).write_bytes(b"stable")
+            for build in ("one", "two"):
+                directory = private_directory(root / build / "sources")
+                share_lkl_archives(root, directory, downloads)
+                self.assertTrue((directory / archive).samefile(downloads / digest))
+                self.assertTrue((directory / "patch-1.0.xz").samefile(downloads / patch_digest))
+                self.assertFalse((directory / "patched").exists())
+                (directory / "patched").mkdir()
+            (downloads / digest).write_bytes(b"damaged")
+            third = private_directory(root / "three" / "sources")
             with self.assertRaisesRegex(ValueError, "digest mismatch"):
-                share_lkl_archive(helper, third, root / "downloads")
+                share_lkl_archives(root, third, downloads)
             self.assertFalse((third / archive).exists())
             network.assert_not_called()
 
     def test_checkout_includes_the_driver_builder_and_source_helper_in_its_cache_key(self):
         source = Path(__file__).resolve().parents[3]
-        recipes = recipe_inputs(source)
-        self.assertEqual(recipes[0], "tools/environment/scripts/build-host-filesystem.py")
-        _, inputs = fingerprint(source, recipes, {})
-        self.assertIn(recipes[0], inputs["files"])
+        _, inputs = fingerprint(source, RECIPE, {})
+        self.assertIn("tools/environment/scripts/build-host-filesystem.py", inputs["files"])
+        self.assertIn(f"{DIRECTORY}/linux-filesystem.json", inputs["files"])
+        self.assertNotIn("lurker/native/linux/userspace/patches/veracrypt.patch", inputs["files"])
         self.assertIn("tools/common/scripts/linux_sources.py", inputs["files"])
         self.assertIn("lurker/native/linux/userspace/patches/lkl.patch", inputs["files"])
 

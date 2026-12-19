@@ -36,6 +36,8 @@ def prepare_host_source(builder, cache, offline, kernel_provenance):
                if line.startswith(('--- a/', '+++ b/'))}
     if not changed or not changed <= allowed:
         raise RuntimeError('Host safety patch changes kernel/configuration inputs')
+    builder.verify_patch(base_patch)
+    builder.verify_patch(safety_patch)
     with tempfile.TemporaryDirectory(prefix='lurker-host-stable-', dir=cache) as temporary:
         stable = builder.unpack_lkl_stable_patch(cache, offline, Path(temporary) / 'stable.patch')
         source = cache / ('lkl-' + builder.LKL_STABLE_PATCH['version'])
@@ -49,7 +51,9 @@ def prepare_host_source(builder, cache, offline, kernel_provenance):
             binding = source / '.lurker-source-inputs.json'
             old = json.loads(binding.read_text())
             if old.get('patch_sha256') == hashlib.sha256(base_patch.read_bytes()).hexdigest():
-                builder.verify_source_cache('lkl', source, cache / ('lkl-' + builder.SOURCES['lkl'][1] + '.tar.gz'), (stable, base_patch))
+                archive = cache / ('lkl-' + builder.SOURCES['lkl'][1] + '.tar.gz')
+                builder.verify_archive('lkl', archive)
+                builder.verify_source_cache('lkl', source, archive, (stable, base_patch))
                 if json.loads(binding.read_text()) != proof['base_source_inputs']:
                     raise RuntimeError('Qualified base source verification differs')
                 subprocess.run(['patch', '-p1', '--forward', '--force', '--batch', '--fuzz=0', '-i', str(safety_patch)], cwd=source, check=True)
@@ -59,7 +63,7 @@ def prepare_host_source(builder, cache, offline, kernel_provenance):
                 binding.rename(saved)
                 # Independently derive every new input from archive+all patches;
                 # never adopt the new stamp merely because patch returned zero.
-                builder.verify_source_cache('lkl', source, cache / ('lkl-' + builder.SOURCES['lkl'][1] + '.tar.gz'), (stable, base_patch, safety_patch))
+                builder.verify_source_cache('lkl', source, archive, (stable, base_patch, safety_patch))
                 stamp = hashlib.sha256((builder.LKL_STABLE_PATCH['sha256'] + ':' + hashlib.sha256(safety_patch.read_bytes()).hexdigest()).encode()).hexdigest()
                 (source / '.lurker-patch-sha256').write_text(stamp + '\n')
         source = builder.prepare_source('lkl', cache, offline, (stable, base_patch, safety_patch))
@@ -70,7 +74,9 @@ def verify_output(output):
     """Check retained output/input records without rebuilding or executing it."""
     builder = source_builder()
     manifest = json.loads((output / 'host-filesystem-source.json').read_text())
-    patch = hashlib.sha256((ROOT / 'native/linux/userspace/patches/lkl.patch').read_bytes()).hexdigest()
+    for name in builder.FILESYSTEM['patches']:
+        builder.verify_patch(ROOT / name)
+    patch = builder.FILESYSTEM['patches']['native/linux/userspace/patches/lkl.patch']
     if (manifest.get('schema') != 1 or manifest.get('role') != 'external-host-filesystem-prerequisite'
             or manifest.get('protocol') != 5 or manifest.get('os') != platform.system()
             or manifest.get('architecture') != platform.machine()
@@ -78,7 +84,7 @@ def verify_output(output):
             or manifest.get('source_archive_sha256') != builder.SOURCE_ARCHIVE_SHA256['lkl']
             or manifest.get('stable_patch') != builder.LKL_STABLE_PATCH
             or manifest.get('integration_patch_sha256') != patch
-            or manifest.get('host_io_error_patch_sha256') != hashlib.sha256((ROOT / 'native/linux/userspace/patches/host-io-error.patch').read_bytes()).hexdigest()
+            or manifest.get('host_io_error_patch_sha256') != builder.FILESYSTEM['patches']['native/linux/userspace/patches/host-io-error.patch']
             or manifest.get('sticky_io_errors') is not True):
         raise RuntimeError('Retained host filesystem source/protocol identity differs')
     for name, record in manifest['files'].items():

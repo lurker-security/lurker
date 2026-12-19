@@ -1,16 +1,15 @@
 """Build and install the approved external Linux protocol-5 filesystem helper."""
 
-import ast
 from pathlib import Path
 import re
 import shutil
-import subprocess
 
 from lurker_lab.common.checks.filesystem_probes import linux_marker as marker
+from lurker_lab.common.dependencies import DIRECTORY, inputs
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .build_inputs import compatible_retained_inputs, fingerprint, script_input
+from .build_inputs import compatible_retained_inputs, fingerprint
 from .probes import capability
 from .protected_install import install, observe_installation
 from .sdk_steps import command
@@ -18,49 +17,35 @@ from .sdk_steps import command
 
 ROLE = "linux-filesystem"
 RESERVE = 10 * 1024**3
+BUILDER = "tools/environment/scripts/build-host-filesystem.py"
+RECIPE = (BUILDER, "tools/common/scripts/linux_sources.py", f"{DIRECTORY}/{ROLE}.json",
+          "lurker/native/linux/userspace/patches/lkl.patch", "lurker/native/linux/userspace/patches/host-io-error.patch")
 
 
-def recipe_inputs(source):
-    builder = script_input(source, "prerequisites/build-host-filesystem.py")
-    if not (Path(source) / builder).exists():
-        builder = "lurker/native/linux/userspace/build-host-filesystem.py"
-    helper = "tools/common/scripts/linux_sources.py"
-    if not (Path(source) / helper).is_file():
-        helper = script_input(source, "backends/build-linux-userspace.py")
-    return [builder, helper, "lurker/native/linux/userspace"]
-
-
-def share_lkl_archive(helper, sources, downloads):
-    """Share the immutable tarball across builds, never a patched source tree."""
-    # Read the selected checkout's pins without importing product code into the worker.
-    pins = {node.targets[0].id: ast.literal_eval(node.value) for node in ast.parse(helper.read_bytes()).body
-            if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
-            and node.targets[0].id in {"SOURCES", "SOURCE_ARCHIVE_SHA256"}}
-    if len(pins) != 2:
-        return  # Older builders manage their own downloads.
-    repo, revision = pins["SOURCES"]["lkl"]
-    digest = pins["SOURCE_ARCHIVE_SHA256"]["lkl"]
-    if repo != "lkl/linux" or not re.fullmatch("[a-f0-9]{40}", revision) or not re.fullmatch("[a-f0-9]{64}", digest):
-        raise ValueError("Invalid Linux filesystem source pin")
-    name = f"lkl-{revision}.tar.gz"
-    shared = private_directory(downloads) / digest
-    if not shared.exists() and not shared.is_symlink():
-        for archive in sorted(sources.parents[1].glob("*/sources/" + name)):
-            if not archive.is_symlink() and archive.is_file() and sha256_file(archive) == digest:
-                shared.hardlink_to(archive)
-                break
-    archive = fetch_pinned({"url": f"https://codeload.github.com/{repo}/tar.gz/{revision}", "sha256": digest}, downloads)
-    local = sources / name
-    if not local.exists():
-        local.hardlink_to(archive)
+def share_lkl_archives(source, sources, downloads):
+    """Keep one verified archive and stable update for Setup and Build."""
+    release = inputs(ROLE, source)
+    lkl, stable = release["lkl"], release["stable_patch"]
+    repo, revision = lkl["repository"], lkl["revision"]
+    if (repo != "lkl/linux" or not re.fullmatch("[a-f0-9]{40}", revision)
+            or not re.fullmatch(r"[0-9]+(?:[.][0-9]+)+", stable["version"])):
+        raise ValueError("Invalid Linux filesystem source")
+    records = {f"lkl-{revision}.tar.gz": lkl | {"url": f"https://codeload.github.com/{repo}/tar.gz/{revision}"},
+               f"patch-{stable['version']}.xz": stable}
+    for name, record in records.items():
+        archive = fetch_pinned(record, downloads)
+        local = sources / name
+        if local.is_symlink() or (local.exists() and sha256_file(local) != record["sha256"]):
+            raise ValueError(f"Cached Linux filesystem input differs: {name}")
+        if not local.exists():
+            local.hardlink_to(archive)
 
 
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
     if identity.system != "Linux":
         raise ValueError("the Linux host filesystem recipe requires a native Linux host")
     if apply:
-        recipes = recipe_inputs(source)
-        key, inputs = fingerprint(source, recipes, context)
+        key, inputs = fingerprint(source, RECIPE, context)
     else:
         key = expected.get("fingerprint") if expected else None
         inputs = expected.get("inputs") if expected else None
@@ -89,7 +74,7 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         directory = private_directory(Path(roots["cache_root"]) / "prerequisites" / ROLE / key)
         cache = private_directory(directory / "sources")
         output = directory / "output"
-        builder = Path(source) / recipes[0]
+        builder = Path(source) / BUILDER
         python = host.tools["python"]
         proof = {"fingerprint": key, "inputs": inputs, "source": source_record, "operation": lock["operation"]}
         state = directory / "build.json"
@@ -98,8 +83,7 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         if not state.exists():
             atomic_json(state, proof | {"status": "started"})
         if not output.exists():
-            if recipes[1] == "tools/common/scripts/linux_sources.py":
-                share_lkl_archive(Path(source) / recipes[1], cache, Path(roots["cache_root"]) / "downloads")
+            share_lkl_archives(source, cache, Path(roots["cache_root"]) / "downloads")
             step = command("build-linux-filesystem", [python, str(builder), "--source-dir", str(cache),
                            "--output-dir", str(output), "--jobs", str(host.build_jobs)], environment, journal, source=proof)
             atomic_json(state, proof | {"status": "ready", "build": step})

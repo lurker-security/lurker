@@ -55,14 +55,14 @@ class RetainedHostDriver(unittest.TestCase):
             host.verify_output(self.output)
 
     def test_kernel_cache_upgrade_rejects_unknown_object_before_patching(self):
-        source = self.output / 'lkl-6.12.118'
+        builder = host.source_builder()
+        source = self.output / ('lkl-' + builder.LKL_STABLE_PATCH['version'])
         (source / 'tools/lkl/lib').mkdir(parents=True)
         (source / 'tools/lkl/lib/lkl.o').write_bytes(b'unqualified object')
         (source / '.config').write_bytes(b'CONFIG_BTRFS_FS=y\n')
         proof = self.output / 'proof.json'
         proof.write_text(json.dumps({'schema': 1, 'architecture': platform.machine(),
             'kernel_object_sha256': '0' * 64, 'config_sha256': '0' * 64}))
-        builder = host.source_builder()
         with mock.patch.object(builder, 'unpack_lkl_stable_patch'), mock.patch.object(host.subprocess, 'run', side_effect=AssertionError('must not patch')):
             with self.assertRaisesRegex(RuntimeError, 'kernel object/config provenance differs'):
                 host.prepare_host_source(builder, self.output, True, proof)
