@@ -7,7 +7,7 @@ import subprocess
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.common.transport.ssh import IDENTITY_PROBE, parse_identity
-from .netbsd_library_install import execute
+from .netbsd_library_rollback import execute
 
 
 def reconcile(root, request_sha256, token):
@@ -30,4 +30,4 @@ def reconcile(root, request_sha256, token):
              "boot": identity.boot, "uid": identity.uid, "host_id": identity.host_id}
     if step["request"]["lock"] != owner:
         raise ValueError("native library recovery lock differs from the original installation")
-    return execute(identity, owner, root, recover=True)["observed"]
+    return execute(identity, owner, root)["observed"]
