@@ -29,6 +29,23 @@ pub(crate) fn lock_file_source(path: &Path) -> AppResult<File> {
     Ok(source)
 }
 
+// Refuse header changes while a login-user worker holds the inode, or
+// while the native stack has a loop attachment. Release the probe lock
+// before cryptsetup takes its own metadata lock.
+pub(crate) fn require_detached_file(source: &Path) -> AppResult<()> {
+    let _file = lock_file_source(source)?;
+    let attachments = crate::actions::common::run_piped(
+        std::process::Command::new(crate::trusted_system_executable("losetup")?)
+            .arg("-j")
+            .arg(source),
+        &[],
+    )?;
+    if !attachments.is_empty() {
+        return Err(AppError::new("Close all attachments first."));
+    }
+    Ok(())
+}
+
 pub(crate) fn verify_path_identity(source: &File, path: &Path) -> AppResult<()> {
     let original = source
         .metadata()

@@ -32,6 +32,10 @@ fn backup_size(path: &Path) -> AppResult<u64> {
 impl Request {
     pub(super) fn veracrypt(&self, secrets: &Secrets) -> AppResult<String> {
         let source = self.paths[0].canonicalize().map_err(io_error)?;
+        #[cfg(target_os = "linux")]
+        if matches!(self.action, ChangeKey | MetadataRestore) && source.is_file() {
+            crate::linux_source::require_detached_file(&source)?;
+        }
         if self.action == Check {
             self.only("method backup key-file")?;
             let copy = Path::new(self.required("backup")?);

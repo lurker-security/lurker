@@ -185,6 +185,9 @@ pub(crate) fn run(ctx: &mut AppContext, c: KeyslotsCommand) -> AppResult<()> {
         ));
     }
     let source = absolute_path(&c.source)?;
+    if c.operation != KeyslotOperation::List && source.is_file() {
+        crate::linux_source::require_detached_file(&source)?;
+    }
     let layout = inspect(ctx, &source)?;
     if c.slot
         .is_some_and(|slot| slot >= if layout.version == 1 { 8 } else { 32 })

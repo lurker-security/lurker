@@ -97,16 +97,7 @@ fn backup(source: &Path, path: &Path) -> AppResult<()> {
 }
 fn closed(source: &Path) -> AppResult<()> {
     if source.is_file() {
-        let _file = crate::linux_source::lock_file_source(source)?;
-        let mounts = run_piped(
-            Command::new(trusted_system_executable("losetup")?)
-                .arg("-j")
-                .arg(source),
-            &[],
-        )?;
-        if !mounts.is_empty() {
-            return Err(AppError::new("Close all attachments first."));
-        }
+        crate::linux_source::require_detached_file(source)?;
     } else if !crate::linux::active_lurker_mappers_for_block_device(source)?.is_empty()
         || crate::linux::find_mountpoint_for_source(source)?.is_some()
     {
@@ -279,7 +270,7 @@ impl Request {
                 | EnableEncryption
                 | DisableEncryption
                 | ReplaceEncryption
-        ) {
+        ) || (self.action == ChangeKey && source.is_file()) {
             closed(&source)?;
         }
         match self.action {
