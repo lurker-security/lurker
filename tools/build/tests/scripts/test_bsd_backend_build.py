@@ -49,11 +49,21 @@ class SourceProvenance(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "SHA-256"):
             builder.prepare("example", self.cache, offline=True)
 
+    def test_new_revision_uses_a_separate_source_tree(self):
+        self.archive_file()
+        previous = builder.prepare("example", self.cache, offline=True)
+        self.pin["revision"] = "next"
+        self.archive = self.cache / "example-next.tar.gz"
+        self.archive_file(b"updated")
+        current = builder.prepare("example", self.cache, offline=True)
+        self.assertEqual((previous / "file.c").read_bytes(), b"source")
+        self.assertEqual((current / "file.c").read_bytes(), b"updated")
+
     def test_offline_missing_sources_and_unstamped_trees_fail(self):
         with self.assertRaisesRegex(RuntimeError, "Missing pinned archive"):
             builder.prepare("example", self.cache, offline=True)
         self.archive_file()
-        (self.cache / "example").mkdir()
+        (self.cache / "example-fixed").mkdir()
         with self.assertRaisesRegex(RuntimeError, "Unverified source cache"):
             builder.prepare("example", self.cache, offline=True)
 
@@ -177,6 +187,10 @@ class SourceProvenance(unittest.TestCase):
             source = builder.prepare("veracrypt", self.cache, offline=True)
             self.assertIn(b"Lurker Auxiliary Directory:", (source / builder.PATCH_TARGET).read_bytes())
             self.assertEqual(builder.prepare("veracrypt", self.cache, offline=True), source)
+            patch_name = builder.patch_inventory()[0]["path"]
+            with patch.dict(builder.RELEASE["patches"], {patch_name: "0" * 64}):
+                with self.assertRaisesRegex(RuntimeError, "patch failed SHA-256"):
+                    builder.prepare("veracrypt", self.cache, offline=True)
             service = (source / "src/Driver/Fuse/FuseService.cpp").read_bytes()
             self.assertIn(b"fi->fh = LurkerOpenBsdVolumeHandle;", service)
             self.assertEqual(service.count(b"!fuse_service_data_access (path, fi)"), 3)
