@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import platform
 import plistlib
 import re
 import shutil
@@ -324,7 +325,7 @@ def main():
                if "cryfs" in options.folder_backends else "")
             +
             "The CLI is Lurker.app/Contents/MacOS/lurker.\n\n"
-            + signature_note + f"Requires macOS {minimum} or later; architecture: {architecture}.\n",
+            + signature_note + f"Built on macOS {platform.mac_ver()[0]} for {architecture}. Requires macOS {minimum} or later.\n",
             encoding="utf-8",
         )
         writable_dmg = working / "layout.dmg"

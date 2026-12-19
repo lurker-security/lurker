@@ -1365,6 +1365,15 @@ def stage_freebsd_host_setup(prefix, source):
     (destination / "lurker_shutdown").write_bytes(source.read("lurker/native/freebsd/lurker_shutdown"))
 
 
+def release_target(system):
+    if system != "Linux":
+        return {"os": system, "release": platform.release()}
+    info = platform.freedesktop_os_release()
+    distro = info["ID"]
+    release = "rolling" if distro in {"arch", "gentoo"} else info["VERSION_ID"]
+    return {"os": system, "distribution": distro, "release": release}
+
+
 def stage(args):
     system = platform.system()
     if system not in SUPPORTED:
@@ -1540,6 +1549,7 @@ def stage(args):
                 host_libraries[kind] = verify_linux_host_libraries(artifacts[kind], kind,
                     json_file(artifacts[kind] / "private-libraries.json"), readelf)
         manifest = {"schema": 1, "source_commit": source.commit, "os": system, "architecture": platform.machine(),
+                    "target": release_target(system),
                     "selected_backends": sorted(selected), "bundled_artifacts": sorted(artifacts),
                     "host_tools": requirements, "native_dependencies": dependencies, "host_fuse": host_fuse,
                     "host_libraries": host_libraries,

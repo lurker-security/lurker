@@ -1105,6 +1105,15 @@ Version needs section '.gnu.version_r' contains 2 entries:
             with self.assertRaisesRegex(ValueError, "checksum differs"):
                 stager.verify_freebsd_cryptomator(self.root, manifest, source, lock)
 
+    def test_package_records_native_or_rolling_release(self):
+        for distro, version, release in (("debian", "stable", "stable"), ("arch", "", "rolling"),
+                                         ("gentoo", "snapshot", "rolling")):
+            with mock.patch.object(stager.platform, "freedesktop_os_release", return_value={"ID": distro, "VERSION_ID": version}):
+                self.assertEqual(stager.release_target("Linux"),
+                                 {"os": "Linux", "distribution": distro, "release": release})
+        with mock.patch.object(stager.platform, "release", return_value="stable"):
+            self.assertEqual(stager.release_target("FreeBSD"), {"os": "FreeBSD", "release": "stable"})
+
     def _stage_fixture(self):
         binaries = self.root / "binaries"
         binaries.mkdir()
