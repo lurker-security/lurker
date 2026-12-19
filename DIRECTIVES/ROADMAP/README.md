@@ -20,14 +20,16 @@ work in `DIRECTIVES/PLAN/` and document verified product behavior in
 
 ## Source and patch samples
 
-Follow the [first-release policy](../SPECS/DEVELOPMENT.md#first-release-technique-boundary).
+Follow the [release policy](../SPECS/DEVELOPMENT.md#release-targets).
 Use proven upstream and operating system capabilities and established
 integration practices. A successful local experiment alone cannot establish
 the security of a design.
 
 Store samples and their manifests by topic in [research](../../docs/research/).
 Link to them from the topic description.
-Keep experimental source and patches inactive as non-executable `.sample`
+Keep archived prototypes and patch samples inactive as non-executable `.sample`
 files. Do not import, compile, apply, install, enable, package or discover
 them in product, build or test workflows. Reuse requires an explicit user
-decision, separate review and qualification.
+decision, separate review and qualification. This restriction applies to
+archived samples. [Experimental filesystems](../SPECS/DEVELOPMENT.md#experimental-filesystem-support)
+can ship on the normal stable OS targets.

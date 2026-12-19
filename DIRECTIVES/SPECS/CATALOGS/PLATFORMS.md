@@ -8,7 +8,7 @@ Applications use the mounted filesystem for the duration of the session.
 ## Stable installation
 
 The [support catalog](README.md#platforms) covers eleven build targets on
-six OS families. Apply the [stable installation policy](../DEVELOPMENT.md#first-release-technique-boundary)
+six OS families. Apply the [stable installation policy](../DEVELOPMENT.md#release-targets)
 to every target. The [reference machines](../../TEST_SUITES/SCOPE.md#upstream-test-machines)
 record test inputs. See [host prerequisites](../../ENVIRONMENT_SETUP/HOSTS.md)
 for package names and OS configuration.
@@ -38,10 +38,11 @@ of who ships the binary. Consider privilege, source type and access mode.
   adds an operation on the stable OS. It can ship with Lurker or as
   a dependency. A pending entry stays unavailable until the dependency
   works through a normal install.
-- **Experimental support** includes development OS releases, unsafe
-  drivers and changes users would have to make to kernel sources or
-  system libraries. Retain the work without building, installing,
-  running, testing or shipping it in current workflows.
+- **Experimental support** describes the maturity of an operation on a
+  stable OS. It may ship and be tested through the same [installation
+  routes](../DEVELOPMENT.md#delivery-of-patches-and-extensions). A
+  development kernel or a test-host-only fix makes a path unavailable
+  even as an experiment for users.
 
 Follow the [kernel policy](../DEVELOPMENT.md#kernel-integration-boundary)
 for supported configuration, extensions and package-managed module builds.
@@ -49,7 +50,7 @@ Use local FUSE, FSKit or embedded LKL. Keep guest VMs, microVMs, WSL
 and network transports such as loopback SMB, NFS and SSHFS out of the
 storage path.
 
-The tables describe stable scope and retained experiments. Check the
+The tables distinguish normal support from experimental candidates. Check the
 [encryption cases](../../TEST_SUITES/ENCRYPTION.md) and
 [filesystem cases](../../TEST_SUITES/FILESYSTEMS.md) for the packaged
 workflows on each host. CLI results do not establish desktop coverage,
@@ -197,12 +198,13 @@ a battery or holding the power button. Lurker assumes cleanup may never run.
   also recognizes the legacy `userspace` directory. The Mac bundle uses
   `Contents/Helpers`, `Contents/Frameworks` and `Contents/Resources`.
 - Ship eligible userspace filesystem helpers, formatters and drivers
-  privately or as package dependencies. Apply the [source and patch rules](../DEVELOPMENT.md#filesystem-sources)
+  privately, as package dependencies or as matching release components. Apply the [source and patch rules](../DEVELOPMENT.md#filesystem-sources)
   to LKL and private libraries as well. Prefer system
   FUSE libraries. A backend may include a private, patched userspace library
   when needed. Scope it to that backend and leave system libraries intact.
   Both layouts must meet the same ABI, access, shutdown and integrity checks.
-  Kernel drivers, FUSE devices and privileged system mount tools stay on the host.
+  The host manages kernel modules, FUSE devices and privileged mount tools,
+  including modules delivered as Lurker companion packages.
 - Private tools use resolved paths and argument lists without shell evaluation.
   Development overrides apply only to unprivileged execution. Elevated code
   requires administrator-controlled executables, libraries and search paths.

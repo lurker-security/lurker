@@ -2,24 +2,20 @@
 
 Use the [environment setup](../ENVIRONMENT_SETUP/README.md), [build and packaging](../BUILD_AND_PACKAGING/README.md) and [test suite specifications](../TEST_SUITES/README.md). Edit on the coordinator, build on the target by default, and run tests on their native hosts. Commit coherent changes and identify the exact candidate used for qualification.
 
-## First-release technique boundary
+## Release targets
 
-Lurker makes established encryption tools easy to use. A supported feature
-must work on an ordinary installation of the [target platform](CATALOGS/README.md#platforms)
-with its documented prerequisites. Use the latest stable OS release with
-current stable updates, or the current stable package set on a rolling
-distribution. Apply the same rule to Setup, Build, native qualification
-and user instructions across all eleven targets.
+Lurker makes established encryption tools easy to use. For each of the
+[eleven targets](CATALOGS/README.md#platforms), select a specific stable
+OS release and architecture, normally the latest stable release with
+current updates. For rolling systems use the current stable repositories
+and record the package snapshot. Build the native binary for that target
+and test the same package users install.
 
-Evaluate the specific operation on each target. Record the actual OS,
-kernel, package origins and versions in the evidence. Recheck the affected
-operations when the platform changes. A release number in a test record
-or build recipe describes that input and does not decide future eligibility.
-
-Keep experimental work and its [research samples](../../docs/research/)
-and [roadmap references](../ROADMAP/README.md) for reference. Do not
-apply, build, install, run, test or ship it in current workflows. Keep its
-dependencies out of those workflows. There is no experimental release.
+A user starting with that OS must be able to reproduce the tested setup.
+Record the OS, kernel, package versions and origins, Lurker artifacts and
+required settings. Keep compilers, observers and test fixtures separate
+from runtime requirements. Recheck affected operations when the target
+changes. A version in a past report does not prescribe the next release.
 
 ## Encryption sources
 
@@ -50,22 +46,57 @@ for notices, security updates and requalification.
    Debian `contrib` and Gentoo's official source and binary repositories
    count. Ubuntu Launchpad PPAs, the Arch User Repository (AUR) and
    third-party overlays do not.
-2. If the platform lacks the required operation, look for an established
-   upstream or widely deployed solution that works on the same stable OS.
-   Use proven extensions, workarounds or patches. Include redistributable
-   source and required patches with Lurker's source, document their
-   origin, adoption and purpose, and package the result for the target. Keep
-   separately approved host extensions under administrator control.
-3. When no eligible implementation exists, leave that operation unavailable.
-   Preserve independent methods and separately qualified readers. An
-   experimental writer cannot qualify through a successful smoke test.
+2. When the platform lacks a needed operation, prefer an established
+   upstream or mainstream implementation, extension or patch. Check the
+   origin, maintenance, adoption and risks of that particular operation.
+   An upstream package can be appropriate even if the OS does not ship it.
+3. Apply the [delivery rule](#delivery-of-patches-and-extensions) to every
+   missing component. If there is no usable route, limit only the affected
+   operation. Keep independently working readers and other methods available.
 
-Use OS-provided drivers or free and open-source software. A third-party closed-source
-driver is eligible only as a permanently free, established upstream or
-mainstream solution for the intended use. Exclude commercial and trial
-drivers, including free evaluations. Check redistribution rights separately
-from permission to use the driver. These rules cover inner filesystems
-and directory backings.
+Use OS-provided drivers or free and open-source software. A free,
+established upstream or mainstream closed-source driver is also eligible.
+Exclude commercial, paid and trial drivers, including free evaluations.
+Check redistribution rights separately from permission to use the driver.
+These rules cover both inner filesystems and directory backings.
+
+## Delivery of patches and extensions
+
+Users can install a suitable package from the platform or upstream and
+enable it through normal OS facilities. Document the package, supported
+versions and steps. A package manager alone does not make a repository
+official. An administrator can install and approve a required extension
+separately, including macFUSE.
+
+For anything unavailable through those routes, **bundle it in both the
+Lurker source and the release build**. Include the source, patches,
+notices and build instructions, and deliver the working component in
+the product or a matching installable companion package with the release.
+A source URL, an unpublished build, a helper left on a test host or a
+patch users must apply themselves is insufficient. If distribution is
+impossible, leave the dependent operation unavailable.
+
+## Experimental filesystem support
+
+A stable OS can run an experimental filesystem. Reserve this work mainly
+for gaps in platform support. Prefer the ordinary Linux drivers for ext4,
+Btrfs, exFAT, NTFS and XFS. Test those normal paths. Avoid experimenting
+with replacements where they already work. A distinct requirement such
+as mounting a regular file without elevation can justify a helper.
+
+Linux HAMMER2 is a useful candidate. When no suitable package exists,
+Lurker can bundle the upstream implementation and necessary patches,
+build a matching module and tools, and deliver them for the target kernel.
+Test that installation on disposable media. A separate experimental OS
+or Lurker release is unnecessary.
+
+Identify the target, operation, delivery route and known limitations.
+Exercise the installed component on that stable OS. Report experimental
+results separately from normal support. Respect upstream restrictions,
+including read-only or disposable-data limits. Do not offer known
+corrupting operations for user data. A working reader may still be useful.
+Keep [archived prototypes](../../docs/research/) distinct from deliverable
+experimental features.
 
 ## Kernel integration boundary
 
@@ -75,17 +106,16 @@ load a matching module, or add a hook or module to `mkinitcpio` and
 regenerate the initramfs. A supported package can build its module
 automatically for the running kernel.
 
-Never require or provision a testing, development or custom kernel, a
-manually patched kernel or a hand-built replacement host module. Even a
-published kernel fix must reach the supported platform through its normal
-update or module mechanism. Do not change kernels or force a newer
-filesystem release to make an incompatible pair work.
+Do not build or require a testing, development or custom host kernel.
+Do not ask users to patch kernel sources or compile replacement drivers
+by hand. A matching upstream module supplied through the OS, upstream
+or a Lurker release package is fine. Check compatibility with the running
+kernel, including after updates. Do not switch kernels or force a newer
+filesystem version just to pass a test.
 
-Lurker owns adapters, configuration, authorization and lifecycle checks.
-Do not implement a Lurker kernel, filesystem driver or custom driver fix.
+Reuse existing drivers. Lurker supplies adapters, packaging, configuration,
+authorization and lifecycle checks. Integration patches can connect those
+components. Use upstream or mainstream fixes for kernel and filesystem
+behavior. Lurker does not invent its own kernel or filesystem driver.
 Embedded LKL runs inside a userspace helper and leaves the host kernel
-untouched. The same [filesystem source rules](#filesystem-sources) apply
-to the embedded drivers. Local build and integration code may connect
-existing interfaces and check I/O completion. Changes to kernel or driver
-semantics need established upstream or mainstream provenance even when
-they run in userspace.
+untouched. Apply the same source, delivery and integrity checks to it.

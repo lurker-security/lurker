@@ -4,7 +4,7 @@ Use the [three independent tools](../TEST_SUITES/SCOPE.md#independent-tools).
 All three must follow the [deterministic execution rules](COMMON.md#deterministic-execution).
 Each command must finish unattended and publish its own report without an LLM or agent.
 
-Start with a [current stable system](../SPECS/DEVELOPMENT.md#first-release-technique-boundary).
+Start with a [current stable system](../SPECS/DEVELOPMENT.md#release-targets).
 The administrator maintains the host release, kernel, package sources
 and updates. Setup prepares development and test prerequisites. Its
 package list includes compilers and reference tools that end users do

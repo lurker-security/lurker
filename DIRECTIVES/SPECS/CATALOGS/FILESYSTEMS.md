@@ -100,7 +100,9 @@ independently of writable FUSE.
 
 ## Experimental paths
 
-Keep the following paths inactive under the [development policy](../DEVELOPMENT.md#first-release-technique-boundary).
+Use the [experimental support policy](../DEVELOPMENT.md#experimental-filesystem-support).
+Check delivery, safety and test results for the specific operation. An
+experimental label alone neither authorizes writes nor rules out packaging.
 
 - **Linux APFS.** No creation or writes. The writer warns of corruption.
   Only a separately qualified read-only import could enter stable scope.

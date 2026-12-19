@@ -15,7 +15,7 @@ read/write, close it normally and reopen it with the data intact.
   restrictions do not lower a disk/container filesystem cell. Routine packages,
   drivers, configuration and matching kernel modules are prerequisites, not
   filesystem limitations by themselves.
-- Qualify the installed package on the [current stable target](../SPECS/DEVELOPMENT.md#first-release-technique-boundary).
+- Qualify the installed package on the [current stable target](../SPECS/DEVELOPMENT.md#release-targets).
   Record the actual kernel, tool and module versions, package origins and
   required OS settings. Check [driver eligibility](../SPECS/DEVELOPMENT.md#filesystem-sources)
   independently of whether the driver loads. Verify an upstream extension

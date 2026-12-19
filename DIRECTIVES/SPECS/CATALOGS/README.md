@@ -17,8 +17,10 @@ BitLocker, EFS and securefs.
   or a stable upstream release.
 - **Lurker-provided support** adds a capability through Lurker's own
   integration or eligible upstream patches. The same method can appear in both tables.
-- **Experimental support** stays out of stable builds. These entries describe
-  retained work, including drivers that require a development OS.
+- **Experimental support** covers less mature operations on stable systems.
+  [Delivery and testing](../DEVELOPMENT.md#experimental-filesystem-support)
+  determine what a release can offer. Entries awaiting a suitable package
+  or OS facility remain candidates.
 
 **✓** marks a method in scope. **RW** includes creation, reading and writing.
 **RO** covers existing volumes only. **—** means no entry in that category. Read each
@@ -72,7 +74,7 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 On NetBSD, CryFS requires [user mounts and access to `/dev/puffs`](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cryfs).
 It supports neither exFAT backing nor SQLite WAL.
 
-### Experimental support
+### Blocked by missing writable FUSE
 
 | Encryption method | DragonFly BSD |
 | --- | --- |
@@ -98,7 +100,8 @@ on each of the eleven platforms.
 
 [Drivers, access limits and combinations](FILESYSTEMS.md) cover the
 filesystem **inside** an encrypted volume. Experimental entries give the
-affected operation only.
+affected operation. Check the [individual limits](FILESYSTEMS.md#experimental-paths)
+before treating a candidate as available.
 
 ### Platform or upstream support
 
@@ -138,6 +141,10 @@ open for CryFS and for CGD with NTFS, exFAT and HAMMER2 on both file
 containers and GPT data partitions.
 
 ### Experimental support
+
+These are candidates and limits. The table alone does not indicate that a
+release contains a driver or that writes are safe. DragonFly BSD entries
+await writable FUSE on a supported system.
 
 | Filesystem | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
 | --- | --- | --- | --- | --- | --- | --- |

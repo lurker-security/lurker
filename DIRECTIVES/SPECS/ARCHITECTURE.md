@@ -42,6 +42,9 @@ Lurker wraps platform-managed encryption and builds portable engines from
 verified upstream sources. Users get embedded age and the selected private
 engines with the product. [Dependency selection](DEVELOPMENT.md#encryption-sources)
 applies separately to the encryption engine, filesystem and host kernel.
+Each release targets a [specific stable system](DEVELOPMENT.md#release-targets).
+[Experimental filesystem support](DEVELOPMENT.md#experimental-filesystem-support)
+can ship with that release if users can install the tested components.
 Elevated code must execute only administrator-controlled backend paths.
 Development overrides are unprivileged. macOS FUSE is installed separately.
 
