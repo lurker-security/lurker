@@ -177,6 +177,7 @@ impl Request {
             return Err(AppError::new("Select a storage source method."));
         }
         let old = Secrets {
+            new: None,
             current: if src.has("key-file") {
                 None
             } else {
@@ -184,7 +185,8 @@ impl Request {
             },
             ..Default::default()
         };
-        let new = Secrets {
+        let mut new = Secrets {
+            current: None,
             new: if dst.has("key-file") {
                 None
             } else {
@@ -198,7 +200,8 @@ impl Request {
             operation(&dst, &new, run)?;
             dst.options.retain(|k, _| k == "method" || k == "key-file");
             let unlock = Secrets {
-                current: new.new,
+                current: new.new.take(),
+                new: None,
                 ..Default::default()
             };
             mounted(&dst, &unlock, run, |to, _| copy_tree(from, to))
@@ -289,7 +292,7 @@ fn bench(method: &str, run: &mut Run) -> AppResult<Value> {
         .map_err(io_error)?;
     fs::write(&plain, &data).map_err(io_error)?;
     let secret = crate::generate_passphrase()?;
-    let secrets = Secrets {
+    let mut secrets = Secrets {
         new: Some(secret.clone()),
         current: Some(secret),
         ..Default::default()
@@ -329,7 +332,8 @@ fn bench(method: &str, run: &mut Run) -> AppResult<Value> {
         operation(
             &create,
             &Secrets {
-                new: secrets.new,
+                new: secrets.new.take(),
+                current: None,
                 ..Default::default()
             },
             run,
@@ -339,7 +343,8 @@ fn bench(method: &str, run: &mut Run) -> AppResult<Value> {
         mounted(
             &create,
             &Secrets {
-                current: secrets.current,
+                current: secrets.current.take(),
+                new: None,
                 ..Default::default()
             },
             run,

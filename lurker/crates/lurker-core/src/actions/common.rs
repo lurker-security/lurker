@@ -17,6 +17,14 @@ pub struct Secrets {
     pub confirmed: bool,
 }
 
+impl Drop for Secrets {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.current.zeroize();
+        self.new.zeroize();
+    }
+}
+
 impl Secrets {
     pub(crate) fn password(&self, new: bool) -> AppResult<String> {
         let entered = if new { &self.new } else { &self.current };

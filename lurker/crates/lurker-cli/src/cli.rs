@@ -140,7 +140,9 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
     let output = Output::new(req.color);
     let mut secrets = Secrets {
         interactive: true,
-        ..Default::default()
+        current: None,
+        new: None,
+        confirmed: false,
     };
     let result = match req.route(&secrets)? {
         Route::Storage(cmd) => {
