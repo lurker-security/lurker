@@ -36,7 +36,7 @@ Block B03 if this prerequisite is missing, unsafe, changed, or incomplete. Do no
 Keep unknown setup and teardown errors visible. Do not replace earlier test results with them.
 
 Run OpenBSD GNU-toolchain, memory, and timer checks on OpenBSD only.
-When the OpenBSD checkout contains the LKL source tests, use `openbsd_script_inputs.py` to prepare their input files in B03. Verify the pinned LKL archive, glibc ELF header, and GNU bc 1.08.2 source before use. Preserve the source archive's file times so that the GNU bc build can use its generated files. Build the calculator in the private case directory and record its digest. Give those three inputs to the Python source checks. If preparation fails, block B03 and continue independent cases.
+When the OpenBSD checkout contains the LKL source tests, use `openbsd_script_inputs.py` to prepare their input files in B03. Verify the LKL archive, glibc ELF header and GNU bc source against the selected dependency files. Preserve the source archive's file times so that the GNU bc build can use its generated files. Build the calculator in the private case directory and record its digest. Give those three inputs to the Python source checks. If preparation fails, block B03 and continue independent cases.
 Run retained FreeBSD Cryptomator ABI and source checks on FreeBSD only.
 Freeze their individual skip IDs for the other hosts. Give skipped checks no execution credit.
 Keep missing inputs and failed checks on their assigned host visible as failures or blocks.
@@ -158,7 +158,7 @@ Keep Cargo output and backend caches outside the detached product checkout.
 
 Record each native build command, child identity, exit status, and log digest.
 Before packaging, record the three Rust products and all selected private backends.
-Check source pins, patches, backend manifests, and license files without importing product build modules.
+Check backend manifests against the [release inputs](BUILD.md#select-release-inputs), including patches and license files. Read the data files directly without importing product build modules.
 Seal this input manifest before the DMG builder starts.
 
 Attach the candidate read-only at a private mount point.

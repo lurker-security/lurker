@@ -20,9 +20,10 @@ for the target.
 
 Pass existing engine outputs with repeated `--backend KIND=DIRECTORY` to reuse
 verified native builds, for example `--backend veracrypt-userspace=/path/to/output`.
-The stager still verifies their pins, patches, notices, file hashes and native
-dependencies. Cached engine recipes have separate input hashes; unrelated Rust
-changes reuse their native objects. Rust has its own reusable cache, or respects
+The stager verifies sources and patches against the [release inputs](../BUILD.md#select-release-inputs)
+and checks notices, file hashes and native dependencies. Each engine uses
+its own input hashes so unrelated Rust changes can reuse native objects.
+Rust has its own reusable cache, or respects
 an explicit `CARGO_TARGET_DIR`. A cache lock prevents overlapping orchestrator
 builds; reconcile a recorded owner before removing a stale lock.
 
@@ -102,7 +103,7 @@ for the [bundled engines](../../SPECS/CATALOGS/PLATFORMS.md#request-routing).
 Missing required tools, runtimes, notices, provenance or shared libraries
 block packaging. Runtime qualification is separate.
 
-Record the FUSE requirements per backend. On Linux, CryFS 1.x needs FUSE 2
+Record the FUSE requirements per backend. On Linux, CryFS needs FUSE 2
 (`libfuse.so.2` and `fusermount`). Cryptomator and unprivileged VeraCrypt
 need FUSE 3 and `fusermount3`. gocryptfs accepts either Linux mount helper
 and uses `mount_fusefs` on FreeBSD.
@@ -119,7 +120,7 @@ For FreeBSD mount authorization, FUSE and shutdown configuration see [host setup
 Build the Rust products in a clean checkout at one exact commit, then record their identities. Use the user's managed toolchains. `--source-commit` requires the full 40-character SHA. A deployed Git archive uses its verified `--source-manifest source-manifest.json` instead of Git metadata. Build outputs should be outside the immutable deployed source tree.
 
 ```bash
-cargo build --manifest-path lurker/Cargo.toml --release -p lurker-cli -p lurker-helper
+cargo build --manifest-path lurker/Cargo.toml --locked --release -p lurker-cli -p lurker-helper
 python tools/build/packaging/stage-unix.py record --kind binaries \
   --directory lurker/target/release --source-commit "$COMMIT" \
   --output lurker/target/rust-binaries.json
@@ -135,15 +136,25 @@ Backend build entry points (no installation):
 - FreeBSD and OpenBSD VeraCrypt: `tools/build/backends/build-bsd-backends.py` produces `lurker-veracrypt-bsd`, private `lib/`, notices and `bsd-veracrypt-source.json`.
 
 The Linux Cryptomator build uses `patch` and the JDK's `javac` and `jar` tools
-to compile the private CryptoFS and FUSE adapter patches from pinned Maven
-source archives. The component includes the patched sources and records their
+to compile the private CryptoFS and FUSE adapter patches from the Maven sources
+listed in the lockfile. The component includes the patched sources and records their
 JAR digests and runtime bridge check. Unix staging verifies the actual Maven
 modules against the dependency lock and binds the patch inputs and outputs to
 the verified Lurker source.
 
 Artifact arguments are repeated `--backend KIND=DIRECTORY`. Supported kinds are `veracrypt-create`, `veracrypt-userspace`, `veracrypt-bsd`, `gocryptfs`, `cryfs`, `cryptomator`. The userspace payload includes its creator; do not supply the creator twice. Folder builder aggregate directories are accepted: only the named executable, its manifest and its notices are copied. Full userspace/BSD VeraCrypt and Cryptomator preserve nested assets and internal relative symlinks.
 
-The creator's `creator-source.json` binds its binary, pinned revision and current source patch. Folder builder `gocryptfs.json` / `cryfs.json` bind revision, platform and executable checksum. Required folder patches also bind to exact selected source bytes through the builder's `PATCHES` and `PLATFORM_PATCHES` inventories. FreeBSD CryFS now requires unmodified upstream source and an empty patch inventory; older patched artifacts are rejected against this policy. Other platforms retain their exact existing patch sets. Manifests for unpatched engines may omit an empty patch map. Cryptomator's `manifest.json` binds the complete runtime/module tree to its dependency lock. The stager also compares its packaged `Main.java`, module descriptor and Maven project against the exact selected Lurker commit; a new helper cannot silently reuse an older private image. README-only changes do not require rebuilding Java. Linux userspace crypto payloads additionally require a file envelope because the older `sources.json` lists source pins without output hashes:
+The creator's `creator-source.json` records the binary, revision and patch.
+Check `gocryptfs.json` and `cryfs.json` against the selected revision, platform,
+executable checksum and target patches. FreeBSD CryFS uses unmodified
+upstream source. Unpatched engines may omit an empty patch map.
+
+Cryptomator's `manifest.json` ties its runtime and modules to the dependency
+lock. Compare the packaged `Main.java`, module descriptor and Maven project
+with the selected product commit. Rebuild the Java image when its inputs change.
+
+For Linux userspace VeraCrypt, record the output hashes separately from
+the sources in `sources.json`.
 
 ```bash
 python tools/build/packaging/stage-unix.py record --kind veracrypt-userspace \
@@ -151,7 +162,7 @@ python tools/build/packaging/stage-unix.py record --kind veracrypt-userspace \
   --output lurker/target/release/userspace/artifact-manifest.json
 ```
 
-On FreeBSD and OpenBSD, VeraCrypt uses its builder's `bsd-veracrypt-source.json`, which binds the pinned upstream archives, native platform, executable and private-library hashes. The stager preserves `lib/` beside `lurker-veracrypt-bsd`, copies notices/provenance, and leaves build logs and unrelated aggregate-directory executables out. Native helper protocol and actual operations need separate qualification.
+On FreeBSD and OpenBSD, VeraCrypt uses its builder's `bsd-veracrypt-source.json`, which binds the selected upstream archives, native platform, executable and private-library hashes. The stager preserves `lib/` beside `lurker-veracrypt-bsd`, copies notices/provenance, and leaves build logs and unrelated aggregate-directory executables out. Native helper protocol and actual operations need separate qualification.
 
 A Linux example stages the privileged VeraCrypt route and native LUKS support:
 
@@ -193,23 +204,14 @@ before wrapping the staged archive.
 
 ## Release maintenance and signatures
 
-Use the installed package's `share/lurker/manifest.json` and neighboring
-license and provenance files to identify the shipped dependencies. The builder
-pins Linux VeraCrypt inputs in `tools/common/scripts/linux_sources.py`,
-Linux wxWidgets in `tools/build/backends/linux_wx.py`, BSD inputs in
-`tools/build/backends/build-bsd-backends.py`, and gocryptfs and CryFS in
-`tools/build/backends/build-folder-backends.py`. The Cryptomator dependencies are in
-`lurker/native/folder/cryptomator/dependencies.lock.json`. Record the build JDK
-distribution and version as well as the private runtime manifest.
-The Linux source file also pins LKL for the separate filesystem helper.
+Identify shipped dependencies from `share/lurker/manifest.json` and the
+adjacent provenance and license files. Include the build JDK distribution
+and version in the private runtime manifest.
 
-When an upstream release or advisory affects a shipped component, identify
-the affected builds from their installed manifests. Review the new source,
-checksums, local patches, transitive dependencies and notices before updating
-the pins. Rebuild affected packages at one source commit and repeat their
-native lifecycle and relevant fault checks. Supply the corresponding source
-for the released binaries and dependencies, including Lurker's patches and
-build inputs and the source and notices required by each component's license.
+When updating a bundled component, review its dependencies, patches and
+notices. Update the [release inputs](../BUILD.md#select-release-inputs),
+rebuild affected packages and run the relevant lifecycle and fault checks.
+Supply corresponding source, patches, build inputs and required notices.
 
 After applying any package-manager or repository signatures, place the
 final native packages, portable archives and corresponding-source archives

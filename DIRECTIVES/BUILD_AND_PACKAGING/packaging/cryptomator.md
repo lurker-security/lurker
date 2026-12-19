@@ -21,9 +21,10 @@ macFUSE fallback. Install FUSE-T with FSKit support separately, open
 Settings > General > Login Items & Extensions > File System Extensions.
 Build separately on each target OS/architecture. The manifest binds the native
 provider, runtime, transport and minimum OS alongside the helper source hashes.
-`dependencies.lock.json` pins every shipped Maven runtime artifact by SHA-256.
-Changing dependencies requires reviewing and updating the lock; the builder
-rejects missing, added or modified jars. The builder records helper/runtime
-digests, toolchain and source references in `manifest.json`. Maven itself and
+[`dependencies.lock.json`](../../../lurker/native/folder/cryptomator/dependencies.lock.json)
+records each shipped Maven artifact and its SHA-256. Update the lock when
+dependencies change. The builder rejects missing, added or modified JARs.
+It records helper and runtime digests, toolchain and source references in
+`manifest.json`. Maven itself and
 the build JDK must be obtained and verified separately. Do not treat Maven's
 transport checksums or a successful build as a security audit.

@@ -64,9 +64,15 @@ create or manage a VM, resize storage or change persistent host configuration.
 
 ## Select release inputs
 
-For the [target](../SPECS/CATALOGS/README.md), declare native dependencies
-and build the [bundled engines](../SPECS/DEVELOPMENT.md#encryption-sources)
-from source. Embed age and stage private engines such as VeraCrypt.
+Use the [target profile](../ENVIRONMENT_SETUP/INVENTORY.md#setup-recipes)
+for native dependencies. Declare the runtime dependencies in the package.
+
+Read [bundled inputs](../SPECS/DEVELOPMENT.md#dependency-versions) from
+the shared source manifest at the selected product commit. Reuse existing
+lockfiles such as `lurker/Cargo.lock` and Cryptomator's `dependencies.lock.json`
+without duplicating their entries. Verify source and patch checksums before
+building or reusing cached components. Build bundled engines from source.
+Embed age and stage private engines where needed.
 
 Include the source, patches and binaries for [extensions Lurker supplies](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions),
 including experimental drivers and helpers built during Setup.
@@ -197,7 +203,7 @@ twice offline and compare the HTML bytes.
 ### Inputs and resource ownership
 
 - Resolve the source revision once. Freeze the commit, tree, bundle,
-  `lurker/Cargo.lock` digest, tool version, selected controls, packaging inputs and
+  source manifest and lockfile digests, tool version, controls, packaging inputs and
   target list. Permit a local commit. Exclude uncommitted edits. Reject
   invalid global input or a nonempty destination before dispatch. In
   `build/plan.py`, isolate missing platform assets to the targets that use
@@ -247,8 +253,8 @@ duration and log digest. Leave installation, B06 and product tests to QA.
 | Physical Mac | `macos_release.py`, `macos_pipeline.py`, `macos_dmg.py` | [Mac packaging](packaging/macos-backends.md) and [DMG audit](CHECKS.md#mac-release-controls). B04 already makes the DMG. Verify the detached private copy and signatures. Leave installation and product launch to QA. |
 
 Preserve the [private runtime requirements](packaging/cryptomator.md),
-applicable [BSD VeraCrypt rules](packaging/bsd-veracrypt.md), source pins,
-patches, license files and signing checks. Do not request signing credentials
+applicable [BSD VeraCrypt rules](packaging/bsd-veracrypt.md), license files
+and signing checks. Do not request signing credentials
 interactively. Record any missing required signing input.
 
 ## Run source checks separately
@@ -263,7 +269,7 @@ lurker-build validate --repo . --commit PRODUCT_COMMIT
 The command checks out the selected commit. It runs B01, B02 and B03 on
 all targets. It runs R05 on Linux and BSD. The stable DragonFly profile
 omits Y03. See the [source check requirements](CHECKS.md#source-validation)
-for native tools and pinned inputs.
+for native tools and source inputs.
 
 The command prints the paths to the JSON and HTML
 reports. Use `lurker-build collect --operation OPERATION_ID`

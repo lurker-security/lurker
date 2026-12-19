@@ -43,7 +43,7 @@ For FreeBSD CryFS packaging, provide the license directory for each native packa
 
 ## NetBSD
 
-`build-unix.py` runs the pinned NetBSD FUSE builder with `--private`.
+`build-unix.py` runs the NetBSD FUSE builder with `--private`.
 Manual staging takes the resulting directory via `--netbsd-fuse`.
 The pkgsrc package installs `libpuffs.so.2`, `librefuse.so.2`,
 `libperfuse.so.0` and `perfused` under `/usr/pkg/libexec/lurker/netbsd`.
@@ -64,7 +64,7 @@ python3 tools/build/backends/build-netbsd-hammer2.py --output-dir /path/to/packa
 ## Other BSD engines
 
 FreeBSD and OpenBSD VeraCrypt builds ship the wxWidgets exception and full
-Library GPL text from the pinned wxWidgets archive. The backend manifest
+Library GPL text from the selected wxWidgets archive. The backend manifest
 records both SHA-256 digests, and Unix staging requires both entries.
 
 DragonFly BSD supplies `cryptsetup` for LUKS1 and `tcplay` for VeraCrypt.

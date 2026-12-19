@@ -46,6 +46,6 @@ previews. Builds use the master and its checked-in exports in
 Run `python tools/build/packaging/desktop_icons.py --generate` from the
 repository root after changing the master. Commit the SVG, the eleven PNGs
 and their SHA-256 manifest together. Run the same command with `--check`
-to compare all rendered bytes. Both operations use rsvg-convert 2.63.5
-(the reference build uses Cairo 1.18.6). Run without arguments to verify
-the master, dimensions and hashes without installing a renderer.
+to compare all rendered bytes. Both operations use `rsvg-convert`.
+Run without arguments to verify the master, dimensions and hashes without
+installing a renderer.
