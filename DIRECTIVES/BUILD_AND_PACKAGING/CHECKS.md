@@ -69,10 +69,8 @@ These checks run separately from B03 and installed package QA.
 | --- | --- | --- |
 | B04 | Build the full release with all applicable private backends. | Record the CLI, helper, desktop, private engines, native dependencies, notices and source digests. Match each file against the build manifest. |
 
-Check the [selected versions, sources and patches](BUILD.md#select-release-inputs)
-against the target. Verify bundled engines and declared native dependencies.
-For extensions Lurker ships, check the source, patches and binary against
-that target.
+For [bundled extensions](BUILD.md#select-release-inputs), verify that
+the release includes the source, patches and target binaries.
 
 Verify both public programs, the helper, desktop integration, private engines,
 the private Java runtime where applicable, manifests, dependencies and permissions.

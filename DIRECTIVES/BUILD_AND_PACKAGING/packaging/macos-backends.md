@@ -10,7 +10,7 @@ Build VeraCrypt with `python tools/build/packaging/build-macos-backends.py --fus
 
 Include the [Btrfs and XFS guardian](../../ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md)
 and [patched exFAT driver for CryFS](../../ENVIRONMENT_SETUP/native/macos/exfat-macfuse.md)
-in the [release build](../BUILD.md#experimental-filesystems-and-companion-packages).
+in the [release build](../BUILD.md#select-release-inputs).
 Users install and approve macFUSE and FUSE-T separately as needed.
 
 Before signing, set the app directories to `0755` and the non-executable files to `0644`.

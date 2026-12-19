@@ -9,9 +9,8 @@ arrives. It does not install Lurker, start Setup or invoke QA.
 Use `lurker-build collect` to recover an interrupted transfer. After you
 correct a failure, [retry unfinished targets](BUILD.md#continue-an-incomplete-qualification).
 
-[QA](../TEST_SUITES/ROUND.md) selects packages by Build ID. For users,
-attach the binaries to the GitHub release and list each target OS version
-and architecture in the release notes.
+[QA](../TEST_SUITES/ROUND.md) selects packages by Build ID. Publish
+binaries by OS release and architecture on GitHub Releases.
 
 | Target | Packaging |
 | --- | --- |
@@ -21,9 +20,6 @@ and architecture in the release notes.
 
 See the [private Cryptomator runtime](packaging/cryptomator.md) and
 [FreeBSD and OpenBSD VeraCrypt builds](packaging/bsd-veracrypt.md) for backend requirements.
-
-Before changing a dependency, check [which components ship](BUILD.md#select-release-inputs)
-and [how to verify the package](CHECKS.md#release-and-package-creation).
 
 ## Local development builds
 

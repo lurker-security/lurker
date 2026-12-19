@@ -64,23 +64,12 @@ create or manage a VM, resize storage or change persistent host configuration.
 
 ## Select release inputs
 
-Select backends from the [support catalog](../SPECS/CATALOGS/README.md)
-and [review versions](../SPECS/DEVELOPMENT.md#release-updates) before building.
-Report any missing required backend.
+For the [target](../SPECS/CATALOGS/README.md), declare native dependencies
+and build the [bundled engines](../SPECS/DEVELOPMENT.md#encryption-sources)
+from source. Embed age and stage private engines such as VeraCrypt.
 
-- **Wrap** the target OS's stable encryption tools. Declare native dependencies
-  such as FreeBSD's [`pefs-kmod`](packaging/bsd-packaging.md).
-- **Bundle** the source and build of portable encryption engines. The
-  [Rust lockfile](../../lurker/Cargo.lock) selects embedded age. Native builders
-  supply private engines such as VeraCrypt.
-- **Filesystems** use [platform packages first](../SPECS/DEVELOPMENT.md#filesystem-sources).
-  Missing optional drivers affect only the operations that need them.
-
-### Experimental filesystems and companion packages
-
-Include the source and patches for any [extension Lurker supplies](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions).
-Build it for the target and deliver it in the main package or alongside
-it. This includes experimental support and helpers built during Setup.
+Include the source, patches and binaries for [extensions Lurker supplies](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions),
+including experimental drivers and helpers built during Setup.
 
 ## Build procedure
 

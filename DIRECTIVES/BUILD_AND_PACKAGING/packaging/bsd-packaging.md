@@ -36,8 +36,8 @@ On **FreeBSD**, Lurker wraps PEFS. Declare `pefs-kmod` as a native dependency.
 FreeBSD Cryptomator packages declare the host FUSE3 library separately from the
 private Java runtime, including the library loaded dynamically through Java FFM.
 The package does not configure user mounts, load fusefs or grant device access.
-On FreeBSD, check the package origin when upgrading. Lurker uses
-`security/lurker`. The similarly named `mail/lurker` is unrelated.
+The FreeBSD package origin is `security/lurker`. The `mail/lurker` package
+is unrelated.
 
 For FreeBSD CryFS packaging, provide the license directory for each native package that supplies a linked or staged library. Use `pkg which -q` on the library path to identify the full package name and version. Supply that package's license files in `/usr/local/share/licenses/PACKAGE-VERSION/` from the native package or its matching source. If the package build reports a missing license, check the installed revision and its license directory before you repeat the build.
 
@@ -52,17 +52,10 @@ its own socket pair and releases parent directories on close. Package
 dependencies include `fuse-exfat`, `fuse-ntfs-3g` and `ntfsprogs`.
 See [host settings](../../ENVIRONMENT_SETUP/native/netbsd/README.md).
 
-The optional HAMMER2 builder is separate from the Lurker package.
-It checks the exact supported GENERIC kernel and architecture, verifies
-the NetBSD release source sets and upstream archive, then builds the
-module and tools as an ordinary user in a temporary tree. It builds no
-bootable kernel. Do not bypass the ABI check when the OS changes.
-Check the module and tools with a [CGD vault](../../PLAN/OPTIONAL_STORAGE.md#filesystem-support).
-When Lurker supplies this module, include its
-sources and patches and [publish the matching package](../BUILD.md#experimental-filesystems-and-companion-packages)
-with the release. Users install that package and load its module. They
-need no kernel sources or compiler. Refresh the target and rebuild the
-package when the supported ABI changes.
+The optional HAMMER2 builder verifies the target GENERIC kernel ABI,
+architecture, NetBSD source sets and upstream archive. Build the module
+and tools as an ordinary user. Ship the [package and source](../BUILD.md#select-release-inputs)
+with the release.
 
 ```sh
 python3 tools/build/backends/build-netbsd-hammer2.py --output-dir /path/to/packages
