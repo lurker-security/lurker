@@ -277,6 +277,13 @@ def host_fuse_identity(binary, dependencies, target):
     return {"api": "fuse2", "library": soname[0], "path": str(entry), "sha256": digest(provider)}
 
 
+def iconv_package(library):
+    owner = subprocess.check_output(["pkg", "which", "-q", str(library)], text=True).strip()
+    if not re.fullmatch(r"libiconv-[^/\s]+", owner):
+        raise RuntimeError(f"Unexpected FreeBSD libiconv provider: {owner}")
+    return owner
+
+
 def stage(binary, output, source, wx, target, build_options, iconv_source=None):
     output.mkdir(parents=True, exist_ok=True)
     if (output / "lib").is_dir() and any(p.name.startswith("libfuse") for p in (output / "lib").iterdir()):
@@ -304,8 +311,10 @@ def stage(binary, output, source, wx, target, build_options, iconv_source=None):
         # A repeated stage already resolves ORIGIN to the previous private copy.
         # Refresh from the known installed build dependency rather than trusting
         # that prior generated artifact as its own provenance.
-        shutil.copy2((Path("/usr/local/lib") / library.name).resolve(), copied)
-        private.append({"name": copied.name, "sha256": digest(copied)})
+        provider = (Path("/usr/local/lib") / library.name).resolve(strict=True)
+        owner = iconv_package(provider)
+        shutil.copy2(provider, copied)
+        private.append({"name": copied.name, "sha256": digest(copied), "package": owner})
     if private:
         dynamic = subprocess.check_output(["readelf", "-d", str(temporary)], text=True)
         if "$ORIGIN/lib" not in dynamic:
@@ -326,14 +335,11 @@ def stage(binary, output, source, wx, target, build_options, iconv_source=None):
         shutil.copy2(wx / upstream, licenses / installed)
     if iconv_source is not None:
         shutil.copy2(iconv_source / "COPYING.LIB", licenses / "libiconv-LGPL-2.1.txt")
-    # Private copies of OS packages retain their upstream notices. Base system
-    # libraries are external; their installed OS license inventory remains host-owned.
-    for component in ["libiconv"]:
-        if any(p["name"].startswith("libiconv") for p in private):
-            candidates = list(Path("/usr/local/share/licenses").glob(component + "-*"))
-            if not candidates:
-                raise RuntimeError(f"Missing installed package notices for {component}")
-            shutil.copytree(candidates[0], licenses / component, dirs_exist_ok=True)
+    if private:
+        notices = Path("/usr/local/share/licenses") / private[0]["package"]
+        if not notices.is_dir():
+            raise RuntimeError(f"Missing installed package notices for {notices.name}")
+        shutil.copytree(notices, licenses / "libiconv", dirs_exist_ok=True)
     manifest = {
         "schema": 1, "backend": "veracrypt", "platform": target,
         "os_release": platform.release(), "architecture": platform.machine(),
@@ -352,10 +358,8 @@ def stage(binary, output, source, wx, target, build_options, iconv_source=None):
                licenses / "VeraCrypt.txt", *[licenses / name for name in WX_NOTICES.values()]]
     if iconv_source is not None:
         members.append(licenses / "libiconv-LGPL-2.1.txt")
-    for name in ("libiconv",):
-        owned = licenses / name
-        if owned.is_dir():
-            members.extend(p for p in owned.rglob("*") if p.is_file())
+    if private:
+        members.extend(p for p in (licenses / "libiconv").rglob("*") if p.is_file())
     manifest["files"] = {str(p.relative_to(output)): digest(p) for p in sorted(members)}
     (output / "bsd-veracrypt-source.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     return manifest

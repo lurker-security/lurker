@@ -130,6 +130,15 @@ class SourceProvenance(unittest.TestCase):
             builder.stage(Path("unused"), output, Path("unused"), Path("unused"), "FreeBSD", {})
         self.assertEqual(manifest.read_bytes(), b"preserved old provenance")
 
+    def test_private_iconv_notices_follow_the_installed_library_owner(self):
+        path = Path("/usr/local/lib/libiconv.so.2")
+        with patch.object(builder.subprocess, "check_output", return_value="libiconv-newer_1\n") as query:
+            self.assertEqual(builder.iconv_package(path), "libiconv-newer_1")
+            query.assert_called_once_with(["pkg", "which", "-q", str(path)], text=True)
+        with patch.object(builder.subprocess, "check_output", return_value="unrelated-1"):
+            with self.assertRaisesRegex(RuntimeError, "Unexpected FreeBSD libiconv provider"):
+                builder.iconv_package(path)
+
     def test_host_fuse_requires_the_linked_abi_and_a_host_provider(self):
         with patch.object(builder, "elf_tags", side_effect=[["libfuse.so.2"], ["libfuse.so.2"]]), \
              patch.object(builder.Path, "resolve", lambda p, **kw: p), \
