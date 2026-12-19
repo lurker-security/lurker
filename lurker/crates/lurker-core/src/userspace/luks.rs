@@ -1,63 +1,7 @@
 //! Login-user adapter for the private cryptsetup worker. Never activate a mapper.
 //! Only the foreground provider owns the volume key and the source lock.
 use super::*;
-const MAX_CREDENTIAL: usize = 8 * 1024 * 1024;
-
-pub(super) fn credential(password: &str, keyfile: Option<&Path>) -> AppResult<Zeroizing<Vec<u8>>> {
-    let Some(path) = keyfile else {
-        if password.is_empty() || password.len() > MAX_CREDENTIAL {
-            return Err(AppError::new("Invalid LUKS credential length."));
-        }
-        return Ok(Zeroizing::new(password.as_bytes().to_vec()));
-    };
-    use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
-    // O_PATH resolves an ordinary alias without opening a substituted device,
-    // pipe or socket for I/O. Reopen only the verified regular file.
-    let pin = File::from(
-        openat2(
-            CWD,
-            path,
-            OFlags::PATH | OFlags::CLOEXEC,
-            Mode::empty(),
-            ResolveFlags::NO_MAGICLINKS,
-        )
-        .map_err(|e| AppError::io("Pin LUKS credential", e.into()))?,
-    );
-    let meta = pin
-        .metadata()
-        .map_err(|e| AppError::io("Inspect LUKS credential", e))?;
-    if !password.is_empty() || !meta.is_file() || !(1..=MAX_CREDENTIAL as u64).contains(&meta.len())
-    {
-        return Err(AppError::new(
-            "Expected one nonempty LUKS keyfile of at most 8 MiB.",
-        ));
-    }
-    let mut file = File::open(format!("/proc/self/fd/{}", pin.as_raw_fd()))
-        .map_err(|e| AppError::io("Read pinned LUKS credential", e))?;
-    let unchanged = |current: &fs::Metadata| {
-        current.is_file()
-            && current.dev() == meta.dev()
-            && current.ino() == meta.ino()
-            && current.len() == meta.len()
-            && current.ctime() == meta.ctime()
-            && current.ctime_nsec() == meta.ctime_nsec()
-            && current.mtime() == meta.mtime()
-            && current.mtime_nsec() == meta.mtime_nsec()
-    };
-    if !file.metadata().as_ref().is_ok_and(unchanged) {
-        return Err(AppError::new("LUKS keyfile changed before reading."));
-    }
-    let mut bytes = Zeroizing::new(vec![0; meta.len() as usize]);
-    file.read_exact(&mut bytes)
-        .map_err(|e| AppError::io("Read binary LUKS credential", e))?;
-    if file.read(&mut [0]).ok() != Some(0)
-        || !file.metadata().as_ref().is_ok_and(unchanged)
-        || !fs::metadata(path).as_ref().is_ok_and(unchanged)
-    {
-        return Err(AppError::new("LUKS keyfile changed while reading."));
-    }
-    Ok(bytes)
-}
+pub(super) use crate::credentials::luks_credential as credential;
 
 pub(super) fn format(file: &File, path: &Path, mib: u64, create: &CreateCommand, bytes: &[u8]) -> AppResult<u64> {
     require_login_user()?;

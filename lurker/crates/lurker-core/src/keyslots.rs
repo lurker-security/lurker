@@ -2,8 +2,8 @@ use crate::linux::{absolute_path, is_block_device_target, source_kind_for_path};
 use crate::system::AppContext;
 use crate::{AppError, AppResult, CreateCipher, KeyslotOperation, KeyslotsCommand};
 use std::ffi::OsString;
-use std::fs::File;
-use std::io::{IsTerminal, Read};
+use std::io::IsTerminal;
+use zeroize::Zeroizing;
 use std::path::Path;
 
 pub(crate) struct Layout {
@@ -143,30 +143,21 @@ pub(crate) fn credential(
     keyfile: Option<&Path>,
     prompt: &str,
     confirm: bool,
-) -> AppResult<Vec<u8>> {
-    if let Some(path) = keyfile {
-        let mut bytes = Vec::new();
-        File::open(path)
-            .and_then(|file| file.take(8 * 1024 * 1024 + 1).read_to_end(&mut bytes))
-            .map_err(|e| AppError::io("Failed to read keyfile", e))?;
-        if bytes.is_empty() || bytes.len() > 8 * 1024 * 1024 {
-            return Err(AppError::new(
-                "LUKS keyfile must contain between 1 byte and 8 MiB.",
-            ));
-        }
-        return Ok(bytes);
+) -> AppResult<Zeroizing<Vec<u8>>> {
+    if keyfile.is_some() {
+        return crate::credentials::luks_credential(supplied.unwrap_or_default(), keyfile);
     }
     let value = match supplied {
-        Some(value) => value.to_owned(),
+        Some(value) => Zeroizing::new(value.to_owned()),
         None => {
             if !std::io::stdin().is_terminal() {
                 return Err(AppError::new("Password entry requires a terminal or the desktop app; alternatively select a keyfile."));
             }
-            let value = crate::credentials::prompt_passphrase(prompt)
-                .map_err(|e| AppError::io("Failed to read password", e))?;
+            let value = Zeroizing::new(crate::credentials::prompt_passphrase(prompt)
+                .map_err(|e| AppError::io("Failed to read password", e))?);
             if confirm {
-                let check = crate::credentials::prompt_passphrase("Confirm new password: ")
-                    .map_err(|e| AppError::io("Failed to confirm password", e))?;
+                let check = Zeroizing::new(crate::credentials::prompt_passphrase("Confirm new password: ")
+                    .map_err(|e| AppError::io("Failed to confirm password", e))?);
                 if value != check {
                     return Err(AppError::new("New password confirmation does not match."));
                 }
@@ -175,7 +166,7 @@ pub(crate) fn credential(
         }
     };
     crate::credentials::validate(Some(&value), None)?;
-    Ok(value.into_bytes())
+    crate::credentials::luks_credential(&value, None)
 }
 
 pub(crate) fn run(ctx: &mut AppContext, c: KeyslotsCommand) -> AppResult<()> {
@@ -276,7 +267,7 @@ pub(crate) fn run(ctx: &mut AppContext, c: KeyslotsCommand) -> AppResult<()> {
             // Compatible with cryptsetup versions predating --new-key-slot.
             args.extend(["--key-slot".into(), slot.to_string().into()]);
         }
-        input.extend_from_slice(&new);
+        input = zeroize::Zeroizing::new([input.as_slice(), new.as_slice()].concat());
     } else {
         // stdin implies batch mode in cryptsetup. Explicit verification keeps
         // removal authenticated and requires a credential for a surviving slot.

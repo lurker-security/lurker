@@ -50,13 +50,13 @@ fn report(source: &Path) -> AppResult<(Layout, Value)> {
     Ok((layout, info))
 }
 
-fn auth(req: &Request, secrets: &Secrets, new: bool) -> AppResult<Vec<u8>> {
+fn auth(req: &Request, secrets: &Secrets, new: bool) -> AppResult<zeroize::Zeroizing<Vec<u8>>> {
     let file = req.path(if new { "new-key-file" } else { "key-file" });
     if let Some(path) = file {
         credentials::validate(None, Some(path))?;
         return keyslots::credential(None, Some(path), "", false);
     }
-    Ok(secrets.password(new)?.into_bytes())
+    Ok(zeroize::Zeroizing::new(secrets.password(new)?.into_bytes()))
 }
 fn key(cmd: &mut Command, data: &[u8]) {
     cmd.args(["--key-file", "-", "--keyfile-size", &data.len().to_string()]);
@@ -164,7 +164,7 @@ impl Request {
                 &new.len().to_string(),
             ])
             .arg(source);
-        input.extend_from_slice(&new);
+        input = zeroize::Zeroizing::new([input.as_slice(), new.as_slice()].concat());
         run_piped(&mut cmd, &input)?;
         test(source, Some(next), &new, false).map_err(|e| {
             AppError::new(format!(
