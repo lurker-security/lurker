@@ -21,7 +21,7 @@ Use the verified worker interpreter (Python 3.11 or later). Check the native too
 
 | OS family | Host IDs | Required native observations |
 | --- | --- | --- |
-| Linux | archlinux, debian, ubuntu, fedora, opensuse, gentoo | Kernel boot ID, mountinfo, loop backing identity, mapper UUID, mount flags, kernel/module cohort and real payload UID |
+| Linux | archlinux, debian, ubuntu, fedora, opensuse, gentoo | Kernel boot ID, mountinfo, loop backing identity, mapper UUID, mount flags and real payload UID |
 | macOS | macos | Disk image attachment, diskutil plist, APFS volume and partition UUIDs, local FUSE driver, guardian completion and graphical session identity |
 | FreeBSD | freebsd | GEOM tree, md unit, GELI provider, native FSID, guardian release and partition geometry |
 | NetBSD | netbsd | vnd unit, CGD mapping, GPT wedge UUID, parameter sidecar, WAPBL, native mount and pool export |

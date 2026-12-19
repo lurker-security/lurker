@@ -162,7 +162,6 @@ The coordinator records `reboot_operation=OPERATION_ID`. It verifies the machine
 login account, new boot identity, and expected kernel before it releases the lock.
 Use the same inventory to resume observation. A saved claim prevents a second
 reboot request. An unexpected kernel or uncertain owner retains the lock.
-Run `apply` again after the verified reboot to record the new kernel cohort.
 The tool refuses a reboot on macOS.
 
 ## Host administration boundary

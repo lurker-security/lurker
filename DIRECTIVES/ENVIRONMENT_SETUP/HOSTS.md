@@ -71,11 +71,7 @@ The native package supplies its repository configuration.
 Setup then runs `pkgin -y update` before installing Git, Python, and the other initial tools.
 Setup installs the pkgsrc `patch` package and selects `/usr/pkg/bin/gpatch` as `patch` for build and source tests.
 Keep the native HTTPS and package verification policy. Preserve an unresolved bootstrap and its lock.
-If the NetBSD catalog offers multiple versions, use `pkgin -n -p install PACKAGE`
-to obtain the native selection without installation. Freeze that selected version.
-Do not substitute lexical version ordering for pkgin policy.
-Record the repository configuration and optional `preferred.conf` content and hashes.
-Read root-private configuration with native administrator tools. Keep its permissions.
+Use `pkgin -n -p install PACKAGE` to preview the native package selection.
 
 For Linux unprivileged VeraCrypt, prepare [the filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) for packaging.
 Install the native PC/SC development headers and `libpcsclite` pkg-config metadata for these builds.
