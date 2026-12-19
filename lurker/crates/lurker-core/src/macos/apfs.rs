@@ -56,6 +56,44 @@ fn containers() -> AppResult<Vec<Container>> {
 fn device(name: &str) -> PathBuf {
     PathBuf::from(format!("/dev/{name}"))
 }
+
+pub(super) fn veracrypt_volume(store: &Path) -> AppResult<Option<PathBuf>> {
+    select_inner_volume(&containers()?, store)
+}
+
+fn select_inner_volume(containers: &[Container], store: &Path) -> AppResult<Option<PathBuf>> {
+    let mut selected = None;
+    for container in containers {
+        if !container.stores.iter().any(|s| device(&s.device) == store) {
+            continue;
+        }
+        let invalid = || {
+            AppError::new("Expected one plain APFS volume on the decrypted VeraCrypt disk.")
+        };
+        if container.stores.len() != 1 || container.volumes.len() != 1 || selected.is_some() {
+            return Err(invalid());
+        }
+        let volume = &container.volumes[0];
+        if volume.encrypted
+            || volume.locked
+            || !volume.roles.is_empty()
+            || !whole_disk_slice(&volume.device, &container.reference)
+        {
+            return Err(invalid());
+        }
+        selected = Some(device(&volume.device));
+    }
+    Ok(selected)
+}
+
+fn whole_disk_slice(node: &str, parent: &str) -> bool {
+    let decimal = |s: &str| !s.is_empty() && s.bytes().all(|byte| byte.is_ascii_digit());
+    parent.strip_prefix("disk").is_some_and(decimal)
+        && node.strip_prefix(parent)
+            .and_then(|s| s.strip_prefix('s'))
+            .is_some_and(decimal)
+}
+
 fn image_owns(image: &Image, container: &Container) -> bool {
     container.stores.iter().any(|store| {
         image
@@ -461,6 +499,35 @@ pub(super) fn unmount(c: UnmountCommand, output: Output) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn veracrypt_inner_apfs_requires_one_plain_volume_on_one_verified_store() {
+        let mut containers = vec![Container {
+            reference: "disk43".into(),
+            stores: vec![Store { device: "disk42".into() }],
+            volumes: vec![ApfsVolume {
+                device: "disk43s1".into(),
+                uuid: "test".into(),
+                encrypted: false,
+                locked: false,
+                roles: vec![],
+            }],
+        }];
+        let store = Path::new("/dev/disk42");
+        assert_eq!(
+            select_inner_volume(&containers, store).unwrap().as_deref(),
+            Some(Path::new("/dev/disk43s1"))
+        );
+        assert_eq!(select_inner_volume(&containers, Path::new("/dev/disk4")).unwrap(), None);
+        containers[0].volumes[0].encrypted = true;
+        assert!(select_inner_volume(&containers, store).is_err());
+        containers[0].volumes[0].encrypted = false;
+        containers[0].volumes[0].device = "disk430s1".into();
+        assert!(select_inner_volume(&containers, store).is_err());
+        containers[0].volumes[0].device = "disk43s1".into();
+        containers[0].stores.push(Store { device: "disk55".into() });
+        assert!(select_inner_volume(&containers, store).is_err());
+    }
     #[test]
     fn auto_device_probe_requires_a_matching_encrypted_apfs_data_volume() {
         let mut containers = vec![Container {

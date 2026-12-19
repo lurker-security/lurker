@@ -40,7 +40,7 @@ impl Fs {
                     linux_missing(fs, user && fs != Fs::Zfs)
                 };
                 #[cfg(target_os = "macos")]
-                let reason = crate::macos::missing_prerequisite(fs);
+                let reason = crate::macos::missing_prerequisite(method, target, fs);
                 #[cfg(any(
                     target_os = "netbsd",
                     target_os = "freebsd",
