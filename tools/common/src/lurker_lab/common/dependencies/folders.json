@@ -69,7 +69,7 @@
     "native/folder/gocryptfs/dragonfly/gocryptfs.patch": "77bb0d2b22913e3adcd54d5f2d373964a540c488eacf704ffb77e2181dbed535",
     "native/folder/gocryptfs/freebsd-futimes.patch": "2af4172bbd5d123402c19b4e116b5754fb663b7ba95db381c4e269ddce299855",
     "native/macos/cryfs-fuse-t.patch": "37a0fe59a2e67c7132cd15eb518d033d7c05f43b218c2152dd09ec8fb0be9b67",
-    "native/macos/gocryptfs-fuse-t.patch": "ffd91b91d602240b3bd4f7576b8f64ca3814438bdcc92a58e9cbe6f8763b6b6d"
+    "native/macos/gocryptfs-fuse-t.patch": "05724fc4ca37338f7b5366f4ac28493681b78805be925d176f9bcb1863ef1fa2"
   },
   "conan": "2.32.0",
   "notices": {
