@@ -243,6 +243,8 @@ mod linux_backend;
 
 #[cfg(target_os = "linux")]
 pub use linux_backend::run;
+#[cfg(target_os = "linux")]
+pub(crate) use linux_backend::descriptor_mount_id;
 
 // Native APFS volume profiles are delegated to diskutil apfs with a Disk user password.
 // macOS uses VeraCrypt's native formatter instead of Linux's Btrfs step.

@@ -231,9 +231,8 @@ impl Runtime {
     fn reserve(
         &self,
         source: &Path,
-        mountpoint: &Path,
+        destination: Option<(&Path, bool)>,
         readonly: bool,
-        created_mountpoint: bool,
         provider: Provider,
     ) -> AppResult<(PathBuf, Session)> {
         let nonce = SystemTime::now()
@@ -248,6 +247,19 @@ impl Runtime {
             .create(&dir)
             .map_err(|e| AppError::io("Failed to reserve userspace session", e))?;
         secure_directory(&dir.join("raw"))?;
+        // FUSE may only be allowed in the login runtime. Keep the temporary
+        // initialization mount here too, separate from ciphertext staging.
+        let (mountpoint, created_mountpoint) = match destination {
+            Some((path, created)) => (path.to_owned(), created),
+            None => {
+                let private = dir.join("filesystem");
+                fs::DirBuilder::new()
+                    .mode(0o700)
+                    .create(&private)
+                    .map_err(|e| AppError::io("Failed to reserve initial filesystem mount", e))?;
+                (private, true)
+            }
+        };
         let metadata =
             fs::metadata(source).map_err(|e| AppError::io("Failed to inspect container", e))?;
         let session = Session {
@@ -258,7 +270,7 @@ impl Runtime {
             source: source.into(),
             source_device: metadata.dev(),
             source_inode: metadata.ino(),
-            mountpoint: mountpoint.into(),
+            mountpoint,
             created_mountpoint,
             raw_mount_id: None,
             filesystem_mount_id: None,
@@ -369,6 +381,30 @@ fn find_program_with_path(name: &str, path: Option<OsString>) -> AppResult<PathB
 #[cfg(test)]
 mod program_lookup_tests {
     use super::*;
+
+    #[test]
+    fn initialization_reserves_private_runtime_mounts_separate_from_ciphertext() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("staging");
+        let runtime = Runtime {
+            path: root.path().join("runtime"),
+            _lock: File::create(&source).unwrap(),
+        };
+        secure_directory(&runtime.path).unwrap();
+        for provider in [Provider::Veracrypt4, Provider::Luks1V1, Provider::Luks2V1] {
+            let (dir, session) = runtime.reserve(&source, None, false, provider).unwrap();
+            assert_eq!(dir.parent(), Some(runtime.path.as_path()));
+            assert_eq!(session.mountpoint, dir.join("filesystem"));
+            assert!(session.created_mountpoint);
+            assert_eq!(session.source, source);
+            assert_eq!(fs::symlink_metadata(&session.mountpoint).unwrap().mode(), 0o40700);
+            assert!(dir.join("raw").is_dir());
+        }
+        let target = root.path().join("explicit");
+        let (_, session) = runtime.reserve(&source, Some((&target, false)), true, Provider::Luks1V1).unwrap();
+        assert_eq!(session.mountpoint, target);
+        assert!(!session.created_mountpoint && session.readonly && !target.exists());
+    }
 
     #[test]
     fn system_tools_remain_available_without_a_login_path() {
@@ -1289,7 +1325,7 @@ fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) 
     };
     if c.open_only {
         // No filesystem worker or recovery journal is needed for a raw view.
-        let (dir, mut session) = runtime.reserve(&source, &runtime.path.join("unmounted"), c.readonly, false, Provider::for_method(c.volume_type)?)?;
+        let (dir, mut session) = runtime.reserve(&source, Some((&runtime.path.join("unmounted"), false)), c.readonly, Provider::for_method(c.volume_type)?)?;
         if let Err(error) = open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref()) {
             close_session(tools, &dir, &session)?;
             return Err(error);
@@ -1316,7 +1352,7 @@ fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) 
     {
         return Err(AppError::new("Mountpoint must be an empty directory."));
     }
-    let (dir, mut session) = runtime.reserve(&source, &mountpoint, c.readonly, created, Provider::for_method(c.volume_type)?)?;
+    let (dir, mut session) = runtime.reserve(&source, Some((&mountpoint, created)), c.readonly, Provider::for_method(c.volume_type)?)?;
     let result = (|| {
         open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
         drop(secret);
@@ -1414,6 +1450,57 @@ fn assert_create_target(target: &Path, force: bool) -> AppResult<()> {
     }
 }
 
+/// Operate on the verified mount throughout initialization. Never chmod the
+/// surrounding staging directory or an unrelated overmount. The filesystem
+/// driver sets ownership before it exposes the fresh root.
+fn protect_new_root(path: &Path, mount_id: Option<u64>) -> AppResult<()> {
+    let root = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(path)
+        .map_err(|e| AppError::io("Open new filesystem root", e))?;
+    let owner = crate::new_filesystem::invoking_owner()?;
+    let inspect = || {
+        if Some(crate::workflow::descriptor_mount_id(&root)?) != mount_id
+            || mount_at(path)?.map(|mount| mount.mount_id) != mount_id
+        {
+            return Err(AppError::new("New filesystem mount changed before publication."));
+        }
+        let meta = root.metadata()
+            .map_err(|e| AppError::io("Inspect new filesystem root", e))?;
+        if meta.uid() != owner.uid || meta.gid() != owner.gid {
+            return Err(AppError::new("New filesystem root has unexpected ownership."));
+        }
+        Ok(meta.mode() & 0o7777)
+    };
+    if inspect()? != 0o700 {
+        root.set_permissions(fs::Permissions::from_mode(0o700))
+            .map_err(|e| AppError::io("Failed to protect new filesystem root", e))?;
+    }
+    root.sync_all()
+        .map_err(|e| AppError::io("Failed to sync new filesystem root", e))?;
+    if inspect()? != 0o700 {
+        return Err(AppError::new("New filesystem root is not private."));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn new_root_refuses_to_chmod_unmounted_or_substituted_directories() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("root");
+    let alias = dir.path().join("alias");
+    fs::create_dir(&root).unwrap();
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
+    std::os::unix::fs::symlink(&root, &alias).unwrap();
+    let id = crate::workflow::descriptor_mount_id(&File::open(&root).unwrap()).unwrap();
+    assert!(protect_new_root(&root, None).is_err());
+    assert!(protect_new_root(&root, Some(id)).is_err());
+    assert!(protect_new_root(&alias, Some(id)).is_err());
+    assert_eq!(fs::metadata(&root).unwrap().mode() & 0o7777, 0o755);
+}
+
 fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output) -> AppResult<()> {
     let size = crate::size::size_gb_to_mib(
         c.size_gb
@@ -1494,10 +1581,10 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
         )?;
         fs::set_permissions(&temporary, fs::Permissions::from_mode(0o600))
             .map_err(|e| AppError::io("Failed to protect new container", e))?;
-        let init_mount = staging.join("filesystem");
-        fs::create_dir(&init_mount)
-            .map_err(|e| AppError::io("Failed to reserve initial filesystem mount", e))?;
-        let (dir, mut session) = runtime.reserve(&temporary, &init_mount, false, true, Provider::for_method(c.volume_type)?)?;
+        let (dir, mut session) = runtime.reserve(
+            &temporary, None, false, Provider::for_method(c.volume_type)?,
+        )?;
+        let init_mount = session.mountpoint.clone();
         let prepared = (|| {
             open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
             drop(secret);
@@ -1518,12 +1605,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             // Formatters commonly initialize the root as 0755. Protect only
             // this newly formatted root; reopening existing volumes preserves
             // their stored ownership and permissions.
-            fs::set_permissions(&init_mount, fs::Permissions::from_mode(0o700))
-                .map_err(|e| AppError::io("Failed to protect new filesystem root", e))?;
-            File::open(&init_mount)
-                .and_then(|root| root.sync_all())
-                .map_err(|e| AppError::io("Failed to sync new filesystem root", e))?;
-            Ok(())
+            protect_new_root(&init_mount, session.filesystem_mount_id)
         })();
         live_session = Some((dir.clone(), session.clone()));
         prepared?;
