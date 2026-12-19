@@ -17,7 +17,7 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
     let volume_type = match &command {
@@ -354,6 +354,66 @@ fn require_passphrase(passphrase: Option<&str>, keyfile: Option<&Path>) -> AppRe
     }
 }
 
+fn create_file_vault(
+    ctx: &mut AppContext,
+    command: &CreateCommand,
+    existing: Option<&File>,
+    owner: crate::new_filesystem::Owner,
+) -> AppResult<()> {
+    use crate::linux_source::staging::Staged;
+
+    let size = size_gb_to_mib(command.size_gb.as_deref().unwrap_or_default())?;
+    let mapper = mapper_name_for_source(&command.target, None)?;
+    let profile = cipher_profile(command.cipher);
+    let method = crate::actions::method_name(command.volume_type);
+    let vc = command.volume_type == VolumeType::Veracrypt;
+    let pass = command.passphrase.as_deref();
+    let key = command.keyfile.as_deref();
+    let mut stage = TempFileGuard::new(&command.target, &mapper, ctx.output.clone())?;
+    let path = &stage.path;
+    ctx.output.msg(&format!("Creating {method} container at {}", command.target.display()));
+    ctx.output.msg2(&format!("Target size: {size} MiB, cipher: {}", profile.label));
+    let formatted = if vc {
+        veracrypt_create(ctx, path, SourceKind::File, Some(size), profile, pass, key)?;
+        None
+    } else {
+        let image = write_random_file(&ctx.output, path, size)?;
+        let pinned = PathBuf::from(format!("/proc/{}/fd/{}", std::process::id(), image.as_raw_fd()));
+        luks_format(ctx, &pinned, pass, key, profile, command.volume_type == VolumeType::Luks1, command.filesystem)?;
+        Some(image)
+    };
+    // Apply the same descriptor lease as a normal mount. Never grant a
+    // privileged formatter a mapper inferred from a mutable staging path.
+    let image = Staged::from_creator(path, formatted, size)?;
+    let device = attach_locked_source(ctx, &image.file, path, false)?;
+    if vc {
+        tcrypt_open(ctx, &device, &mapper, pass, key, false)?;
+    } else {
+        let tuning = (command.volume_type == VolumeType::Luks).then_some(profile);
+        luks_open(ctx, &device, &mapper, command.volume_type, pass, key, tuning, false)?;
+    }
+    ctx.set_cleanup_mapper(mapper.clone());
+    verify_mapper_source(ctx, &mapper, &image.file, path)?;
+    ctx.release_cleanup_loop()?;
+    format_filesystem(ctx, &mapper_device_path(&mapper), command.filesystem, owner)?;
+    crypt_close(ctx, &mapper)?;
+    ctx.clear_cleanup_mapper();
+
+    image.verify(path, None)?;
+    if let Some(previous) = existing {
+        assert_file_not_attached(ctx, previous)?;
+    }
+    crate::new_filesystem::assign_file(&image.file, owner)?;
+    crate::linux_source::verify_path_identity(&image.file, path)?;
+    publish_container(path, &command.target, command.force, existing)?;
+    stage.persist();
+    File::open(stage.parent()).and_then(|p| p.sync_all())
+        .map_err(|e| AppError::io("Sync new vault directory", e))?;
+    ctx.output.success(&format!("Created {method}+{} volume on {}",
+        command.filesystem.unwrap_or(CreateFilesystem::Btrfs).as_str(), command.target.display()));
+    Ok(())
+}
+
 fn luks_create_device(
     ctx: &mut AppContext,
     command: &CreateCommand,
@@ -370,75 +430,7 @@ fn luks_create_device(
                 "Container creation requires a file or block device.",
             ))
         }
-        SourceKind::File => {
-            let size_gb = command.size_gb.as_deref().unwrap_or_default();
-            let size_mib = size_gb_to_mib(size_gb)?;
-            let temp_path = temp_container_path(&command.target)?;
-            let mut temp_guard =
-                TempFileGuard::new(temp_path.clone(), &mapper_name, ctx.output.clone());
-
-            ctx.output.msg(&format!(
-                "Creating LUKS container at {}",
-                command.target.display()
-            ));
-            ctx.output.msg2(&format!("LUKS profile: {}", profile.label));
-            ctx.output
-                .msg2(&format!("Target size: {} GB ({} MiB)", size_gb, size_mib));
-            let image = write_random_file(&ctx.output, &temp_path, size_mib)?;
-
-            ctx.output
-                .msg2(if command.volume_type == VolumeType::Luks1 {
-                    "Formatting LUKS1 header"
-                } else {
-                    "Formatting LUKS2 header"
-                });
-            let pinned_path = PathBuf::from(format!("/proc/{}/fd/{}", std::process::id(), image.as_raw_fd()));
-            luks_format(
-                ctx,
-                &pinned_path,
-                command.passphrase.as_deref(),
-                command.keyfile.as_deref(),
-                profile,
-                command.volume_type == VolumeType::Luks1,
-                command.filesystem,
-            )?;
-
-            ctx.output.msg2(&format!(
-                "Opening mapper {}",
-                mapper_device_path(&mapper_name).display()
-            ));
-            crate::linux_source::verify_path_identity(&image, &temp_path)?;
-            luks_open(
-                ctx,
-                &pinned_path,
-                &mapper_name,
-                command.volume_type,
-                command.passphrase.as_deref(),
-                command.keyfile.as_deref(),
-                (command.volume_type != VolumeType::Luks1).then_some(profile),
-                false,
-            )?;
-
-            ctx.set_cleanup_mapper(mapper_name.clone());
-            format_filesystem(
-                ctx,
-                &mapper_device_path(&mapper_name),
-                command.filesystem,
-                owner,
-            )?;
-
-            ctx.output.msg2(&format!(
-                "Closing mapper {}",
-                mapper_device_path(&mapper_name).display()
-            ));
-            crypt_close(ctx, &mapper_name)?;
-            ctx.clear_cleanup_mapper();
-
-            crate::linux_source::verify_path_identity(&image, &temp_path)?;
-            assign_new_image_owner(&temp_path, owner)?;
-            publish_container(&temp_path, &command.target, command.force, existing_source)?;
-            temp_guard.persist();
-        }
+        SourceKind::File => return create_file_vault(ctx, command, existing_source, owner),
         SourceKind::Block => {
             ctx.output.msg(&format!(
                 "Creating LUKS volume on block device {}",
@@ -524,70 +516,7 @@ fn veracrypt_create_device(
                 "Container creation requires a file or block device.",
             ))
         }
-        SourceKind::File => {
-            let size_gb = command.size_gb.as_deref().unwrap_or_default();
-            let size_mib = size_gb_to_mib(size_gb)?;
-            let temp_path = temp_container_path(&command.target)?;
-            let mut temp_guard =
-                TempFileGuard::new(temp_path.clone(), &mapper_name, ctx.output.clone());
-
-            ctx.output.msg(&format!(
-                "Creating VeraCrypt container at {}",
-                command.target.display()
-            ));
-            ctx.output
-                .msg2(&format!("VeraCrypt profile: {}", profile.label));
-            ctx.output
-                .msg2(&format!("Target size: {} GB ({} MiB)", size_gb, size_mib));
-            ctx.output.msg2(&format!(
-                "Creating VeraCrypt header (normal, {}, SHA-512, filesystem=none)",
-                profile.label
-            ));
-            veracrypt_create(
-                ctx,
-                &temp_path,
-                SourceKind::File,
-                Some(size_mib),
-                profile,
-                command.passphrase.as_deref(),
-                command.keyfile.as_deref(),
-            )?;
-            fs::set_permissions(&temp_path, fs::Permissions::from_mode(0o600)).map_err(|err| {
-                AppError::io(format!("Failed to secure {}", temp_path.display()), err)
-            })?;
-
-            ctx.output.msg2(&format!(
-                "Opening mapper {} with cryptsetup",
-                mapper_device_path(&mapper_name).display()
-            ));
-            tcrypt_open(
-                ctx,
-                &temp_path,
-                &mapper_name,
-                command.passphrase.as_deref(),
-                command.keyfile.as_deref(),
-                false,
-            )?;
-
-            ctx.set_cleanup_mapper(mapper_name.clone());
-            format_filesystem(
-                ctx,
-                &mapper_device_path(&mapper_name),
-                command.filesystem,
-                owner,
-            )?;
-
-            ctx.output.msg2(&format!(
-                "Closing mapper {}",
-                mapper_device_path(&mapper_name).display()
-            ));
-            crypt_close(ctx, &mapper_name)?;
-            ctx.clear_cleanup_mapper();
-
-            assign_new_image_owner(&temp_path, owner)?;
-            publish_container(&temp_path, &command.target, command.force, existing_source)?;
-            temp_guard.persist();
-        }
+        SourceKind::File => return create_file_vault(ctx, command, existing_source, owner),
         SourceKind::Block => {
             ctx.output.msg(&format!(
                 "Creating VeraCrypt volume on block device {}",
@@ -2614,28 +2543,6 @@ fn initialize_native_root(
     initialized
 }
 
-fn assign_new_image_owner(path: &Path, owner: crate::new_filesystem::Owner) -> AppResult<()> {
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
-        .open(path)
-        .map_err(|e| AppError::io("Open newly created container for ownership", e))?;
-    crate::linux_source::verify_path_identity(&file, path)?;
-    if file
-        .metadata()
-        .map_err(|e| AppError::io("Inspect new container", e))?
-        .nlink()
-        != 1
-    {
-        return Err(AppError::new(
-            "New container acquired an unexpected hard link before publication.",
-        ));
-    }
-    crate::new_filesystem::assign_file(&file, owner)?;
-    crate::linux_source::verify_path_identity(&file, path)
-}
-
 struct EmptyFilesystemRoot {
     parent: PathBuf,
     path: PathBuf,
@@ -2718,36 +2625,6 @@ fn command_success(
     Ok(status.success())
 }
 
-fn temp_container_path(target: &Path) -> AppResult<PathBuf> {
-    let parent = target
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let base = target
-        .file_name()
-        .map(|value| value.to_string_lossy().into_owned())
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| "volume".into());
-    let pid = std::process::id();
-    let epoch = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    for attempt in 0..1024u32 {
-        let candidate = parent.join(format!(
-            ".{}.lurker-tmp-{}-{}-{}",
-            base, pid, epoch, attempt
-        ));
-        if !candidate.exists() {
-            return Ok(candidate);
-        }
-    }
-    Err(AppError::new(format!(
-        "Failed to create a temporary path for {}",
-        target.display()
-    )))
-}
-
 pub(crate) fn write_random_file(output: &Output, path: &Path, size_mib: u64) -> AppResult<File> {
     let mut random = File::open("/dev/urandom")
         .map_err(|err| AppError::io("Failed to open /dev/urandom", err))?;
@@ -2812,13 +2689,23 @@ struct TempFileGuard {
 }
 
 impl TempFileGuard {
-    fn new(path: PathBuf, mapper_name: &str, output: Output) -> Self {
-        Self {
-            path,
+    fn new(target: &Path, mapper_name: &str, output: Output) -> AppResult<Self> {
+        let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let parent = fs::canonicalize(parent).map_err(|e| AppError::io("Resolve vault directory", e))?;
+        let directory = tempfile::Builder::new().prefix(".lurker-vault-")
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir_in(parent)
+            .map_err(|e| AppError::io("Create private staging directory", e))?;
+        Ok(Self {
+            path: directory.keep().join("container"),
             mapper_name: mapper_name.into(),
             output,
             persist: false,
-        }
+        })
+    }
+
+    fn parent(&self) -> &Path {
+        self.path.parent().unwrap().parent().unwrap()
     }
 
     fn persist(&mut self) {
@@ -2842,6 +2729,7 @@ impl Drop for TempFileGuard {
             }
             let _ = fs::remove_file(&self.path);
         }
+        let _ = fs::remove_dir(self.path.parent().unwrap());
     }
 }
 

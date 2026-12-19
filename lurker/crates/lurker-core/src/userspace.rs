@@ -1,7 +1,7 @@
 //! Linux file containers served by private crypto and separately installed host filesystem processes.
 //! No command in this module invokes sudo, pkexec, mount, loop, or device-mapper.
 mod luks;
-mod staging;
+use crate::linux_source::staging;
 use crate::credentials::prompt_passphrase;
 use crate::linux::{absolute_path, read_mountinfo, MountInfo};
 use crate::{

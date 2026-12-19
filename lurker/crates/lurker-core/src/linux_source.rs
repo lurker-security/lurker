@@ -1,3 +1,4 @@
+pub(crate) mod staging;
 use crate::{AppError, AppResult};
 use std::fs::{self, File, OpenOptions};
 use std::os::fd::AsRawFd;

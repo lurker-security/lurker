@@ -1,15 +1,17 @@
 //! Keep the creator's output pinned across filesystem initialization and
 //! acquire the writer lock again only after the crypto worker has released it.
 use super::*;
-use crate::linux_source::verify_path_identity;
+use std::os::unix::fs::PermissionsExt;
+use std::thread;
+use std::time::{Duration, Instant};
 
-pub(super) struct Staged {
-    file: File,
+pub(crate) struct Staged {
+    pub(crate) file: File,
     length: u64,
 }
 
 impl Staged {
-    pub(super) fn from_creator(path: &Path, file: Option<File>, mib: u64) -> AppResult<Self> {
+    pub(crate) fn from_creator(path: &Path, file: Option<File>, mib: u64) -> AppResult<Self> {
         use rustix::fs::{openat2, Mode, OFlags, ResolveFlags, CWD};
         let length = mib
             .checked_mul(1024 * 1024)
@@ -43,7 +45,7 @@ impl Staged {
         Ok(staged)
     }
 
-    pub(super) fn verify(&self, path: &Path, session_id: Option<(u64, u64)>) -> AppResult<()> {
+    pub(crate) fn verify(&self, path: &Path, session_id: Option<(u64, u64)>) -> AppResult<()> {
         verify_path_identity(&self.file, path)?;
         let m = self
             .file
@@ -59,7 +61,7 @@ impl Staged {
         Ok(())
     }
 
-    pub(super) fn prepare_publication(
+    pub(crate) fn prepare_publication(
         &self,
         path: &Path,
         session_id: (u64, u64),
@@ -91,6 +93,7 @@ impl Staged {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::DirBuilderExt;
 
     #[test]
     fn detached_crypto_worker_must_release_the_original_before_publication() {
