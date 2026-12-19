@@ -55,7 +55,7 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 | Encryption method | Linux | macOS | FreeBSD |
 | --- | --- | --- | --- |
 | gocryptfs | ✓ | — | ✓ |
-| CryFS 1.x | ✓ | ✓ | ✓ |
+| CryFS | ✓ | ✓ | ✓ |
 | Cryptomator | ✓ | ✓ | — |
 | PEFS | — | — | ✓ |
 
@@ -64,7 +64,7 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 | Encryption method | macOS | FreeBSD | OpenBSD | NetBSD |
 | --- | --- | --- | --- | --- |
 | gocryptfs | FUSE-T FSKit | Timestamp fix | — | — |
-| CryFS 1.x | FUSE-T FSKit | — | Native FUSE | Private ReFUSE and puffs |
+| CryFS | FUSE-T FSKit | — | Native FUSE | Private ReFUSE and puffs |
 | Cryptomator | — | FUSE3 | — | — |
 
 On NetBSD, CryFS requires [user mounts and access to `/dev/puffs`](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cryfs).

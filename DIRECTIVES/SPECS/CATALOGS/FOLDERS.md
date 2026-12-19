@@ -69,7 +69,7 @@ and [jFUSE port](../../ROADMAP/DRAGONFLY_JFUSE_PORT/README.md).
 
 ## Backing filesystem limits
 
-- **CryFS 1.x** requires a single writer. An interrupted write or a full
+- **CryFS** requires a single writer. An interrupted write or a full
   disk can corrupt the vault. Keep crash and space-exhaustion qualification
   separate from ordinary close and reopen.
   https://raw.githubusercontent.com/cryfs/cryfs/1.0.3/README.md

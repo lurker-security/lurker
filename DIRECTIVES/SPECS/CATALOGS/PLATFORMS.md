@@ -73,7 +73,7 @@ Use of dm-crypt inside LUKS does not expose plain dm-crypt to users.
 The normal VeraCrypt volume profile uses AES, Serpent or Twofish, SHA-512,
 PIM 0 and either a password or a keyfile. Directory engines have their own
 credential and format rules. The packages for eligible targets supply
-gocryptfs, stable CryFS 1.x or a Cryptomator helper with CryptoFS and a
+gocryptfs, stable CryFS or a Cryptomator helper with CryptoFS and a
 private reduced Java runtime. On macOS, directory engines use
 [local FUSE-T FSKit](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes),
 installed separately.
@@ -164,9 +164,9 @@ a battery or holding the power button. Lurker assumes cleanup may never run.
   Development overrides apply only to unprivileged execution. Elevated code
   requires administrator-controlled executables, libraries and search paths.
   Installation grants no blanket device access or passwordless sudo rule.
-- [Packaging](../../BUILD_AND_PACKAGING/BUILD.md) requires verified source pins,
-  archive and patch digests, target and build options, dependency inventory,
-  ABI checks and licenses. Shared inputs apply where compatible. Target
+- [Packaging](../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs) verifies
+  the selected sources and patches, target and build options, dependency
+  inventory, ABI and licenses. Shared inputs apply where compatible. Target
   patches require a documented reason and origin. Build caches stay outside tracked
   source and stale inputs are invalid. Bundled dependencies require upstream
   security review and rebuilds when affected.

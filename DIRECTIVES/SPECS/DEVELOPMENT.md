@@ -13,10 +13,20 @@ on the target by default. Commit coherent changes and identify the revision test
 Build and test the native package for each of the [eleven targets](CATALOGS/README.md#platforms)
 on the latest stable OS with updates, or current stable packages on rolling systems.
 
-## Release updates
+## Dependency versions
 
-Pins reproduce a build. Refresh bundled sources, hashes and patches as
-new stable versions become available.
+Setup, Build and QA use version-controlled dependency files. Keep dependency
+pins out of scripts, tests, `DIRECTIVES/` and `docs/`.
+
+- **OS-managed packages** — The [target profiles](../ENVIRONMENT_SETUP/INVENTORY.md#setup-recipes)
+  identify the supported OS release and packages. Let the native package
+  manager select stable updates. Set a minimum only when a feature needs it.
+- **Bundled components** — Select sources once per release. Record each
+  exact upstream version or revision, checksum and applicable patches in
+  the shared source manifest or an existing dependency lockfile. Refresh
+  these inputs for newer stable releases.
+
+## Release updates
 
 When upgrading a bundled encryption engine, open a vault or decrypt a
 file created by the previous release. Use the original credentials and
