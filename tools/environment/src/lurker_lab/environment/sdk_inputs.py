@@ -24,6 +24,10 @@ def version(value):
     return value
 
 
+def at_least(value, minimum):
+    return tuple(map(int, value.split("."))) >= tuple(map(int, minimum.split(".")))
+
+
 def uv_input(identity):
     raw, origin = metadata("https://pypi.org/pypi/uv/json")
     data = json.loads(raw)

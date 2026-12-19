@@ -4,12 +4,16 @@ import json
 from pathlib import Path
 import re
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .probes import capability, resolve_tool, tool_environment
-from .sdk_inputs import metadata, version
+from .sdk_inputs import at_least, metadata, version
 from .sdk_steps import observe
+
+
+DIRENV_MINIMUM = inputs("setup")["direnv"]["minimum"]
 
 
 def release_input():
@@ -30,9 +34,8 @@ def release_input():
 
 
 def supports_status(record):
-    # 2.33 introduced both status --json and explicit denials.
-    match = re.fullmatch(r"(\d+)\.(\d+)\.\d+", record.get("version", ""))
-    return record.get("exit") == 0 and bool(match) and (int(match[1]), int(match[2])) >= (2, 33)
+    match = re.fullmatch(r"\d+[.]\d+[.]\d+", record.get("version", ""))
+    return record.get("exit") == 0 and bool(match) and at_least(match[0], DIRENV_MINIMUM)
 
 
 def prepare(host, identity, profile, cache, journal, *, apply):
@@ -72,6 +75,6 @@ def prepare(host, identity, profile, cache, journal, *, apply):
         atomic_json(Path(journal) / "sdk-direnv.json", step)
         changes.append(step)
     ready = supports_status(actual)
-    record = capability("sdk.direnv", {"minimum_version": "2.33", "exit": 0}, actual, ready,
-                        "Select direnv 2.33 or later, or apply setup without an explicit override.")
+    record = capability("sdk.direnv", {"minimum_version": DIRENV_MINIMUM, "exit": 0}, actual, ready,
+                        f"Select direnv {DIRENV_MINIMUM} or later, or apply setup without an explicit override.")
     return ({"direnv": path} if ready else {}), changes, [record]
