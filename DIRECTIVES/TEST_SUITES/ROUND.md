@@ -11,6 +11,12 @@ Start with [prepared hosts](SCOPE.md). In this guide, `TEST_ROOT` means the test
 Replace `BUILD_ID` with the operation ID printed by Build.
 The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
 
+The suite lists below describe the executable inventory, which also
+contains [experimental cases](CASE_SELECTION.md). For stable work,
+follow the [filesystem](FILESYSTEMS.md) and [encryption](ENCRYPTION.md)
+exclusions throughout. Do not provision a driver or change the host
+kernel just because a named suite lists it.
+
 ## Package console
 
 Run from the repository root with all eleven assignments in `tools/conf/site.toml`. Select the
@@ -214,14 +220,14 @@ Use `--suite linux-ntfs` for L04, the V01 LUKS1, LUKS2, and kernel-backed VeraCr
 Provide `mkntfs` and a writable kernel `ntfs3` or `ntfs` driver. A host with only the NTFS-3G userspace driver reports a block for this procedure.
 Use `--suite linux-exfat` for the V01 LUKS1, LUKS2, and kernel-backed VeraCrypt file cases and the V02 directory cases on plain exFAT backing. For V01, the suite checks the original volume serial, mapper, private mount, file hashes, and release after close. Provide `mkfs.exfat` and the exFAT driver for the running kernel.
 
-Use `--suite linux-hammer2` for V01 on LUKS1, LUKS2, and kernel-backed VeraCrypt. Each backend uses a separate regular file and a disposable loop device. The same selection runs V02 for CryFS, gocryptfs, and Cryptomator on plain HAMMER2. Provide a writable HAMMER2 kernel driver and `newfs_hammer2` in the system tool path. The suite checks the volume checksum, UUID, original mount, payload, and release.
+**Inactive.** The `linux-hammer2` suite defines V01 on LUKS1, LUKS2, and kernel-backed VeraCrypt. Each backend uses a separate regular file and a disposable loop device. The same selection runs V02 for CryFS, gocryptfs, and Cryptomator on plain HAMMER2. It assumes a writable HAMMER2 kernel driver and `newfs_hammer2`. The suite checks the volume checksum, UUID, original mount, payload, and release.
 The Linux HAMMER2 driver can report an anonymous superblock device in the mount table and on the held descriptor. Match those two device numbers, the mount ID, and the inode.
 For V01, resolve the recorded mount source to the verified writable mapper. Verify the mapper's link to the original image and read its single-volume HAMMER2 header.
 For V02, match the recorded mount source to the verified whole loop device. Read the single-volume HAMMER2 header from the original backing image.
 
-Use `--suite linux-zfs` for V01 with LUKS1, LUKS2, or kernel-backed VeraCrypt on a regular file or a disposable loop device. Provide the native OpenZFS module and `zpool`, `zfs`, and `zdb` in the system tool path. The suite verifies one mounted root dataset, the pool and dataset GUIDs, the original block device, and the payload. V02 uses a separate plain file as the only device in its temporary pool. It verifies the pool before ordinary export and checks release before removal.
+Use `--suite linux-zfs` for V01 with LUKS1, LUKS2, or kernel-backed VeraCrypt on a regular file or a disposable loop device. Verify the [supported module and tools](../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation), including `zpool`, `zfs` and `zdb`. The suite verifies one mounted root dataset, the pool and dataset GUIDs, the original block device, and the payload. V02 uses a separate plain file as the only device in its temporary pool. It verifies the pool before ordinary export and checks release before removal.
 
-Use `--suite linux-apfs` for V01 on LUKS1, LUKS2, and kernel-backed VeraCrypt files and owned devices. This selection also runs V02 for the three directory engines on plain APFS. Provide an administrator-approved writable APFS module for the running kernel and `mkapfs`. The test verifies the container checksum, UUID, volume count, native mount, and reopened files.
+**Inactive.** The `linux-apfs` suite defines V01 on LUKS1, LUKS2, and kernel-backed VeraCrypt files and owned devices. This selection also runs V02 for the three directory engines on plain APFS. It assumes a writable APFS module and `mkapfs`. The test verifies the container checksum, UUID, volume count, native mount, and reopened files.
 For Linux APFS, the directory descriptor can report an anonymous volume device.
 The native mount table reports the backing block device. Bind both observations
 to the held mount ID and inode. Use the backing device in the filesystem source
@@ -262,21 +268,25 @@ The two header cases use a private regular file, confirm slot changes and refusa
 The two mounted cases use ext4 inside LUKS1 and LUKS2 files. Reopen the same payload with each key before removing the original key. Check that the removed key fails and the remaining key opens the original payload.
 Use `--suite linux-cross-mode` on a Linux host for the four smoke cases plus L02.
 L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads after a separate reopen in each mode, and requires one owner when both modes try to open the file together.
-Provide the installed VeraCrypt tools, `cryptsetup`, `losetup`, writable ext4 support, and the verified Linux filesystem helper.
+Use the packaged private VeraCrypt tools, `cryptsetup`, `losetup`, writable ext4 support, and the verified Linux filesystem helper.
 The running kernel must support FUSE and dm-crypt. The login user needs access to `/dev/fuse` and passwordless sudo for the native loop inspection and privileged mode.
 Use `--suite linux-force` on a Linux host for the four smoke cases plus the two L03 credential cases. The script creates and replaces a private closed LUKS2 file. It verifies that the old file bytes stay the same and that the new file enters the directory in one rename after the write. It opens the new vault, writes fixed data, and tries the force command while the vault is open. The command must refuse it and preserve the mounted data. The script closes and removes the test fixture.
-Use `--suite linux-ufs2-namespace` on a Linux host for the eight base cases, L05 with LUKS2 and the three directory engines, and V01 with LUKS1, LUKS2, and kernel-backed VeraCrypt on separate files and devices.
+
+**Inactive UFS2 cases.** The `linux-ufs2-namespace` suite includes the eight base cases, L05 with LUKS2 and the three directory engines, and V01 with LUKS1, LUKS2, and kernel-backed VeraCrypt on separate files and devices.
 For each directory case, format a private UFS2 image. Bind the native FUSE process and superblock to that image. Verify each namespace action and all five final digests. Close the vault and release the original UFS2 image and driver.
 The file cases use the installed CLI and the corrected UFS2 driver. They check namespace changes, five hashes after the last reopen, and driver exit after normal close. V01 also verifies access for the owner and an unrelated account and records the optional filesystem features.
-Each device case uses a loop with a separate 512 MiB backing file. Provide `makefs-freebsd`, dm-crypt, FUSE, and the verified, corrected UFS2 driver. The device cases check the original UFS2 filesystem, stop the driver with normal close, and release the loop. They give coverage for the owned block device path. For a physical sample, use its assigned physical device case.
+Each device case uses a loop with a separate 512 MiB backing file. The cases assume `makefs-freebsd`, dm-crypt, FUSE and the experimental UFS2 driver. The device cases check the original UFS2 filesystem, stop the driver with normal close, and release the loop. They give coverage for the owned block device path. For a physical sample, use its assigned physical device case.
+
 Use `--suite linux-tagged-mount` on a Linux host for the four smoke cases plus L06.
 L06 opens two disposable LUKS2 files with separate tags. It closes the selected file by source and tag, reads the control file through its original mount, then closes the control.
 Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4 support, and passwordless sudo for the login user.
 Use `--suite linux-wayland` for L07. The script starts a private Sway compositor with software rendering. It verifies a shared-memory buffer commit on the installed Lurker window. It sends one Tab press and release and verifies that the window receives both. It checks normal close on the same toplevel, application exit, and display release.
 Provide `sway`, `swaymsg`, and `wtype` on the selected Linux host.
-Use `--suite distribution` on one of the six Linux hosts for the four smoke cases plus its assigned filesystem case D01–D06.
+
+**Inactive UFS workloads.** The `distribution` suite includes four smoke cases and the host's assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
-On all six Linux hosts, this selection also runs V01 on LUKS1, LUKS2, and VeraCrypt with native UFS1. V02 uses plain UFS1 backing for gocryptfs, CryFS, and Cryptomator. The suite checks the loaded UFS module, both accounts, and optional filesystem features. Provide the UFS module for the running kernel and `makefs-freebsd`. When the verified build configuration disables UFS write support, the suite blocks the writable cases before they create a vault. The test records unknown build configuration separately and checks writable access on the owned fixture.
+On all six Linux hosts, this selection also runs V01 on LUKS1, LUKS2, and VeraCrypt with native UFS1. V02 uses plain UFS1 backing for gocryptfs, CryFS, and Cryptomator. The suite checks the loaded UFS module, both accounts, and optional filesystem features. The workload assumes a writable UFS module and `makefs-freebsd`. When the verified build configuration disables UFS write support, the suite blocks the writable cases before they create a vault. The test records unknown build configuration separately and checks writable access on the owned fixture.
+
 Use `--suite implemented` to combine the file, frontend, and storage cases with all five Linux L08 cases.
 The selection has 31 cases on each Linux host, 27 on NetBSD and 26 on each other target.
 Run each selected case once. Restore package changes after the final case.

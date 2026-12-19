@@ -12,6 +12,6 @@ Exercise one selected encryption method per fixture. For disk methods run V01, V
 | [FreeBSD](platforms/FREEBSD.md) | GELI, VeraCrypt | PEFS, gocryptfs, CryFS, Cryptomator |
 | [NetBSD](platforms/NETBSD.md) | CGD | CryFS |
 | [OpenBSD](platforms/OPENBSD.md) | softraid CRYPTO, two-member RAID1C, VeraCrypt | CryFS |
-| [DragonFly BSD](platforms/DRAGONFLYBSD.md) | LUKS1, VeraCrypt | gocryptfs, CryFS, Cryptomator |
+| [DragonFly BSD](platforms/DRAGONFLYBSD.md) | LUKS1, VeraCrypt | Inactive pending writable FUSE and packaged engines |
 
 Run the [individual file cases](FILE_CRYPTO.md) for age, GnuPG and OpenSSL CMS on all eleven hosts. Use a regular input file in the test workspace. Record missing external-tool capabilities against their dependent cases. Apply [frontend](FRONTENDS.md) and [recovery](REGRESSION.md) cases using their specified default method.

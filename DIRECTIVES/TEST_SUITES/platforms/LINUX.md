@@ -3,6 +3,13 @@
 Apply this profile independently to Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo.
 Use the installed distribution package. Use the actual login UID for payload I/O.
 
+Use the [stable distribution kernel](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation).
+Only qualify OpenZFS where a supported package installation provides
+compatible tools and a matching module. Keep the experimental APFS,
+UFS1, UFS2 and HAMMER2 writers below inactive, including backing
+filesystems, L05 and the UFS workloads in D01–D06. Preserve native
+package checks and L08 refusal tests.
+
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
 | V01 | Privileged LUKS2 (`luks`), LUKS1 and VeraCrypt. Test each file and each assigned device. | ext4, btrfs, xfs, apfs, ufs1, ufs2, hammer2, ntfs, exfat, zfs |
@@ -11,9 +18,8 @@ Use the installed distribution package. Use the actual login UID for payload I/O
 
 Use Btrfs for the default fixtures. Test each LUKS and VeraCrypt cipher with a password and a binary keyfile.
 Use a password and the fixed profile for each directory engine.
-Schedule different configured kernels as separate boot cohorts. Verify the running kernel and each module.
-Use UFS1 with write support and 512-byte device geometry. Use the corrected userspace driver for UFS2.
-Record HAMMER2 and OpenZFS module compatibility separately. A missing cohort blocks its rows.
+Record the running kernel and each module used by the selected cases.
+A missing module blocks dependent cases only.
 
 ## Linux regressions
 

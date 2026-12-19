@@ -1,5 +1,9 @@
 # NetBSD cases
 
+Keep ext4 writes, including directory backings, inactive.
+The procedures below include [experimental cases](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+for reference only.
+
 Use the native amd64 package. Test CGD with passwords and CryFS with its fixed password profile.
 Use FFSv2 for default fixtures. Record the puffs, ReFUSE and perfuse prerequisites and user-mount permissions.
 

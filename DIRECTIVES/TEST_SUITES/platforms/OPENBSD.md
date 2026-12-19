@@ -1,5 +1,9 @@
 # OpenBSD cases
 
+Keep XFS and APFS imports inactive.
+The procedures below include [experimental cases](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+for reference only.
+
 Use the native amd64 package. Test softraid CRYPTO, RAID1C, private VeraCrypt and confined CryFS.
 Use FFSv2 for default backing tests. Use passwords for CRYPTO, RAID1C and CryFS.
 Use passwords and binary keyfiles for the three VeraCrypt ciphers.

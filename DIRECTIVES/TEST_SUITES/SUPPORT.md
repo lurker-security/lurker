@@ -15,10 +15,16 @@ read/write, close it normally and reopen it with the data intact.
   restrictions do not lower a disk/container filesystem cell. Routine packages,
   drivers, configuration and matching kernel modules are prerequisites, not
   filesystem limitations by themselves.
-- Qualify the packaged workflow on a stable OS using its documented
-  prerequisites. Follow the [kernel integration policy](../SPECS/DEVELOPMENT.md#kernel-integration-boundary).
-  Report the packages and OS settings needed. A pass that depends on users
-  patching or rebuilding the host kernel cannot qualify stable support.
+- Qualify the installed package on the [current stable target](../SPECS/DEVELOPMENT.md#first-release-technique-boundary).
+  Record the actual kernel, tool and module versions, package origins and
+  required OS settings. Check [driver eligibility](../SPECS/DEVELOPMENT.md#filesystem-sources)
+  independently of whether the driver loads. Verify an upstream extension
+  or patch through its documented installation path on the stock system.
+  A working custom build left on a test machine gives no release credit.
+- Repeat affected checks when a platform update changes the available
+  operations or module compatibility. A test on one Linux distribution
+  cannot qualify the other five. Missing optional prerequisites block
+  only the cases that use them.
 - Exclude combinations with demonstrated corruption or data loss until a
   fix passes the affected checks. Keep the exclusion specific to the failing
   combination.

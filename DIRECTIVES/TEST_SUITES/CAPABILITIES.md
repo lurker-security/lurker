@@ -1,6 +1,9 @@
 # Native filesystem capability assessments
 
-These scores describe assessed capability. The current qualification cases and observed round verdict have separate meanings. See [filesystem cases](FILESYSTEMS.md).
+These scores include experimental configurations. They describe assessed
+capability independently of the current test verdict. Use the [support catalog](../SPECS/CATALOGS/README.md) for stable eligibility and the
+[filesystem cases](FILESYSTEMS.md) for test scope. Even a full score
+cannot justify changing the host kernel or installing an excluded driver.
 
 | Hosts | Filesystems | Capability |
 | --- | --- | --- |

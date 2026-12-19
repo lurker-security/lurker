@@ -1,10 +1,13 @@
 # DragonFly BSD cases
 
 Use the installed native package and normal kernel storage settings.
-On 6.4.2, leave cases requiring writable FUSE inactive, including directory
-vaults. Preserve the case definitions below. Do not upgrade the OS or count
-a result from a development kernel toward stable coverage. Assess each
-native disk workflow independently.
+The stable profile covers native LUKS1 and private tcplay VeraCrypt
+with UFS1 and HAMMER2, plus FAT32 for VeraCrypt file exchange.
+Keep all cases requiring writable FUSE inactive, including V02, Y03–Y07
+and the ext4, NTFS and exFAT writers below. Their descriptions preserve
+the test design. Reassess them only after the required operations are
+available on a [stable system](../../SPECS/DEVELOPMENT.md#kernel-integration-boundary)
+and the corresponding components are admitted for packaging.
 Record the native kernel, private wrapper, private engine and patch digests.
 Keep disk encryption, ciphertext backing and plaintext FUSE mount identities in separate fields.
 
@@ -116,6 +119,5 @@ Verify the private Java runtime and stock libfuse2 route for Cryptomator.
 Exclude full-storage workloads and kernel-panic reproduction.
 If ordinary I/O stalls, retain the fixture and report the interrupted phase.
 
-For a separate CryFS block publication check, prepare the [native inputs](../../ENVIRONMENT_SETUP/HOSTS.md#dragonfly-native-go-component-inputs).
-Set `LURKER_TEST_JOB_DIR` to a new private job directory with a unique name and `LURKER_TEST_SOURCE_COMMIT` to the checked-out commit.
-As the login user, run `python tools/build/checks/test-dragonfly-cryfs-retained-fixes.py` from the repository root.
+The [CryFS block publication check](../../ENVIRONMENT_SETUP/HOSTS.md#dragonfly-native-go-component-inputs)
+also remains inactive.

@@ -1,5 +1,9 @@
 # FreeBSD cases
 
+Keep HAMMER2 writes and APFS imports inactive.
+The procedures below include [experimental cases](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+for reference only.
+
 Use the native amd64 package and the matching kernel modules. Use UFS2 for default backing tests.
 Test installed GELI and PEFS system integrations. Test the private VeraCrypt, gocryptfs, CryFS and Cryptomator engines.
 

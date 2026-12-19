@@ -50,7 +50,8 @@ method, filesystem or OS to a later phase.
 
 ## Upstream test machines
 
-These are the upstream reference systems for this phase. The release numbers
+Use the [stable OS and package policy](../SPECS/DEVELOPMENT.md) for release
+qualification. These are reference systems for this phase. The release numbers
 describe the test environment. They do not set minimum or maximum versions.
 A test result applies only to the machine and release recorded for that run.
 
@@ -162,9 +163,10 @@ the affected work and retain the evidence.
 
 Keep the readiness check read-only. During case preparation or recovery after
 an authorized reboot, the worker may load an installed kernel module that
-the case needs. Use the native loader for the current boot. Do not require
-the operator to preload modules. Examples include HAMMER2 on FreeBSD,
-ZFS on NetBSD and the device mapper on DragonFly BSD.
+the case needs if it meets the [kernel policy](../SPECS/DEVELOPMENT.md#kernel-integration-boundary).
+Use the native loader for the current boot. Do not require the operator
+to preload modules. Examples include ZFS on NetBSD and the device mapper
+on DragonFly BSD.
 
 Never install, build, patch or replace a missing module in QA. Do not change
 boot files or other persistent system settings. If the required module is

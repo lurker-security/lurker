@@ -1,5 +1,9 @@
 # macOS cases
 
+Keep ext4 and UFS2 writes, including directory backings, inactive.
+The procedures below include [experimental cases](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
+for reference only.
+
 Use the installed arm64 app, CLI and helper from the same DMG.
 Use macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. Verify the gocryptfs helper version 1.2.9.
 Record the backing driver and the plaintext mount driver independently.

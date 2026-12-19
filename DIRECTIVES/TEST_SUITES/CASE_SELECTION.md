@@ -3,21 +3,27 @@
 Create the case plan before contacting the hosts. Use the suite revision for selection and expected values.
 Never derive an expectation from the candidate, a tool probe, a previous pass or a model response.
 
-The full qualification inventory includes pending filesystem and directory
-cases. Its DragonFly directory rows depend on writable FUSE. The stable 6.4
-package contains LUKS1 and VeraCrypt and supplies no directory engine.
-Keep those pending cases out of the stable smoke selection. The full matrix
-cannot establish support for an engine absent from the package.
+The full inventory includes pending and experimental cases. The
+[support catalog](../SPECS/CATALOGS/README.md) defines stable scope.
+Keep the case definitions for reference. Apply the selection rules below
+only to eligible operations for stable qualification. Keep refusal checks
+that exercise no experimental driver.
+
+The executable catalog still includes cases outside that scope. For
+example, DragonFly directory cases require writable FUSE and engines
+absent from the stable package. A scheduled case does not authorize
+provisioning those dependencies. Preserve any recorded blocks or failures.
+Never change an expected result after dispatch.
 
 ## Selection rules
 
 1. For full QA, include the B05 installation checks, B06 lifecycle, S01–S08 and E01–E11 for each applicable host. Apply the [ownership rules](PACKAGE_INSTALLATION.md#what-needs-a-build).
 2. Add V01 and V02 from every row in that host's storage table.
 3. Expand each listed backend, source kind and filesystem. Keep one case per resulting tuple.
-4. Add V03 only for the four reader tuples in the FreeBSD and OpenBSD profiles.
+4. Add V03 only for eligible readers in the FreeBSD and OpenBSD profiles.
 5. Add V04–V10 according to the selection in STORAGE.md. Omit V10 on macOS.
 6. Add R01–R04 and R06–R08 using the selection in REGRESSION.md. Omit R04 on macOS.
-7. Add the native platform cases. On Linux, add only the distribution row for that host. Reserve R05 for Build source validation. Keep DragonFly Y03 inactive on 6.4.
+7. Add the native platform cases. On Linux, add only the distribution row for that host. Reserve R05 for Build source validation. Keep DragonFly Y03 inactive in stable builds.
 8. Keep the optional Mac USB sample as a separate hardware extension.
    Show its assignment status. Defer execution of this extension and OCR
    during this [phase](SCOPE.md#execute-and-report).

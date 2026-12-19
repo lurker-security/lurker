@@ -278,7 +278,8 @@ order. Look for `lurker-fs` in `/usr/local/libexec`, `/usr/local/bin`,
 resolved path and SHA-256. If its protocol differs from `lurker-userspace-5`,
 block the dependent cases. Do not select a later copy to get a passing probe.
 
-For `linux-ufs2`, verify the patched driver at `/usr/local/bin/fuse-ufs`.
+The following `linux-ufs2` checks are [inactive](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
+They describe the retained driver at `/usr/local/bin/fuse-ufs`.
 Check root ownership of the protected files and match the executable SHA-256.
 Read the proof beside the resolved executable or in the component directory
 under `/usr/local/share/lurker-lab/`. A packaged directory can use its manifest

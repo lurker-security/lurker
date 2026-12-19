@@ -42,7 +42,10 @@ Use the [round procedure](ROUND.md) for dispatch and collection. A full QA
 pass requires verified results for all applicable cases and cleanup on eleven hosts.
 The two report views summarize the round and show individual assertions.
 
-Check the [QA catalog](CASE_SELECTION.md) before full dispatch.
+Check the [QA catalog](CASE_SELECTION.md) before full dispatch. The
+generated inventory includes retained experiments. A selected row does
+not establish [stable eligibility](../SPECS/DEVELOPMENT.md) or authorize
+installing experimental prerequisites.
 
 ## Coordinator specifications
 
@@ -93,7 +96,7 @@ Check the [QA catalog](CASE_SELECTION.md) before full dispatch.
 | [FreeBSD](platforms/FREEBSD.md) | 1 | F01–F06. GELI, PEFS, guardian close and vanilla CryFS. |
 | [NetBSD](platforms/NETBSD.md) | 1 | N01–N06. CGD parameters, FFS journaling, CryFS and graceful ZFS export. |
 | [OpenBSD](platforms/OPENBSD.md) | 1 | O01–O05. CRYPTO, two-member RAID1C, confined CryFS and automatic readers. |
-| [DragonFly BSD](platforms/DRAGONFLYBSD.md) | 1 | Y01–Y08. HAMMER2, private tcplay, patched gocryptfs and native directory supervision. |
+| [DragonFly BSD](platforms/DRAGONFLYBSD.md) | 1 | Y01, Y02 and Y08 cover native vaults. Y03–Y07 remain inactive. |
 
 ## Evidence and verification
 
