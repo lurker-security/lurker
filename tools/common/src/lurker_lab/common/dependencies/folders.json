@@ -15,6 +15,13 @@
       ]
     }
   },
+  "dragonfly_abi": {
+    "gocryptfs_archive_sha256": "6969e36aad99027ba87a1113eb9aff995af7457eb99b59f84ebd93ff42f84175",
+    "stock_wire_header_revision": "e17b9176356e3afb3427d71c21108a8a849cd4d5",
+    "stock_wire_header": "sys/vfs/fuse/fuse_abi.h",
+    "stock_wire_header_sha256": "0f74fd0c9e3b84c454029777b75cf7b5aac207bef5d10dff2a5af16043fb9936",
+    "go_fuse_module_sha256": "36c636fdcff1b570b10cfd68cdd02e32be67614688e0a9560508fc582c55c049"
+  },
   "cryfs": {
     "url": "https://github.com/cryfs/cryfs.git",
     "version": "1.0.3",

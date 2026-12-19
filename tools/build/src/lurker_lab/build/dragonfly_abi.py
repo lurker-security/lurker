@@ -1,4 +1,4 @@
-"""Run the pinned DragonFly Go component through an ordinary native case."""
+"""Run the selected DragonFly Go component through an ordinary native case."""
 
 from pathlib import Path
 import re
@@ -7,14 +7,14 @@ import shutil
 from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.dragonfly_recipe import ABI, GO_VERSION, dragonfly_abi_recipe
+from lurker_lab.common.dragonfly_recipe import ABI, FOLDERS, GO_MINIMUM, SOURCES, dragonfly_abi_recipe, native_go
 from .source_check import source_clean
 
 
-ENGINE_REVISION = '756cd453d7afe69fd2a00a7592fd2d9869a6f756'
-FUSE_REVISION = '2d50fff207d78c197869fa492eff3a79bc1d8408'
+ENGINE_REVISION = FOLDERS["gocryptfs"]["revision"]
+FUSE_REVISION = FOLDERS["go_fuse"]["revision"]
 ENGINE_ARCHIVE = 'gocryptfs-pinned-source.tar'
-MODULE_ARCHIVE = 'cache/download/github.com/hanwen/go-fuse/v2/@v/v2.12.1-0.20261018182834-2d50fff207d7.zip'
+MODULE_ARCHIVE = 'cache/download/github.com/hanwen/go-fuse/v2/@v/' + FOLDERS["go_fuse"]["version"] + '.zip'
 WIRE_HEADER = Path('/usr/include/vfs/fuse/fuse_abi.h')
 RUN_BUILD_COMPONENT = """\
 import os
@@ -34,10 +34,11 @@ def component_cache(case, cache_root):
     fallback = Path('base-source/sys/vfs/fuse/fuse_abi.h')
     header = WIRE_HEADER if WIRE_HEADER.is_file() else provided / fallback
     required = {
-        provided / ENGINE_ARCHIVE: '6969e36aad99027ba87a1113eb9aff995af7457eb99b59f84ebd93ff42f84175',
-        modules / MODULE_ARCHIVE: '36c636fdcff1b570b10cfd68cdd02e32be67614688e0a9560508fc582c55c049',
-        header: '0f74fd0c9e3b84c454029777b75cf7b5aac207bef5d10dff2a5af16043fb9936',
+        provided / ENGINE_ARCHIVE: SOURCES["gocryptfs_archive_sha256"],
+        modules / MODULE_ARCHIVE: SOURCES["go_fuse_module_sha256"],
     }
+    if header != WIRE_HEADER:
+        required[header] = SOURCES["stock_wire_header_sha256"]
     observations = {}
     for path, expected in required.items():
         try:
@@ -102,9 +103,9 @@ def run_dragonfly_abi(case, inputs, identity, roots):
     env = inputs.environment
     version = case.operation('native-go-version', [inputs.tools['go'], 'version'], inputs.source, env, timeout_seconds=30)
     running_version = Path(version['log']).read_text().strip() if version['exit'] == 0 else None
-    if not case.retained and running_version != GO_VERSION:
-        case.block('setup', {'capability': 'dragonfly-pinned-native-go', 'version': running_version, 'expected': GO_VERSION})
-    case.check('native-go-version', running_version, argv=version['argv'], exit_value=version['exit'],
+    if not case.retained and not native_go(running_version):
+        case.block('setup', {'capability': 'dragonfly-native-go', 'version': running_version, 'minimum': GO_MINIMUM})
+    case.check('native-go-version', native_go(running_version), argv=version['argv'], exit_value=version['exit'],
                duration_ms=version['duration_ms'], log=version['published_log'])
 
     component = checkout_scripts(inputs.source) / 'backends/dragonfly'
@@ -122,7 +123,7 @@ def run_dragonfly_abi(case, inputs, identity, roots):
                  inputs.source, env, collect=collect_freeze)
     case.check('freeze-valid', frozen.get('status') == 'frozen-native-ABI-passed-no-transport'
                and frozen.get('engine_pin') == ENGINE_REVISION and frozen.get('go_fuse_pin') == FUSE_REVISION
-               and frozen.get('go_version') == GO_VERSION and frozen.get('uid') == identity.uid)
+               and frozen.get('go_version') == running_version and frozen.get('uid') == identity.uid)
     abi = capture_record(case, 'native-wire-abi', manifests / 'native-abi.json')
     case.check('native-abi', {name: abi.get(name) for name in ABI})
     native = {}

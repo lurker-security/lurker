@@ -7,7 +7,11 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
+import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "common/src"))
+from lurker_lab.common.dragonfly_recipe import FOLDERS, GO_MINIMUM, go_tool, native_go
 
 
 NATIVE = Path(__file__).resolve().parents[4] / "lurker/native/folder/gocryptfs/dragonfly"
@@ -81,7 +85,7 @@ def main():
                         "GOPROXY": "off", "GOSUMDB": "off", "CGO_ENABLED": "0",
                         "GOMAXPROCS": "1", "GOCACHE": str(base / "go-native-cache/build"),
                         "GOMODCACHE": str(base / "go-native-cache/mod"), "TMPDIR": str(work)}
-    go = Path(shutil.which("go") or "/usr/local/go126/bin/go").resolve()
+    go = go_tool()
     gofmt = go.with_name("gofmt")
 
     def run(argv, cwd=work, timeout=300, expected=0):
@@ -99,8 +103,8 @@ def main():
     try:
         version = run([go, "version"])
         result["go_version"] = (work / version["log"]).read_text().strip()
-        if result["go_version"] != "go version go1.26.11 dragonfly/amd64":
-            raise RuntimeError("select the pinned native Go 1.26.11 toolchain")
+        if not native_go(result["go_version"]):
+            raise RuntimeError(f"Select native Go {GO_MINIMUM} or newer")
         run(["/sbin/sysctl", "-n", "kern.boottime"])
         result["boot"] = (work / result["commands"][-1]["log"]).read_text().strip()
         result["kernel_sha256"] = digest(Path("/boot/kernel/kernel"))
@@ -136,20 +140,20 @@ def main():
         (work / "engine.sum").write_bytes((work / "engine/go.sum").read_bytes())
         run([go, "build", "-p", "1", "-mod=readonly", "-modfile=" + str(mod),
              "-tags=without_openssl", "-trimpath",
-             "-ldflags=-X main.GitVersion=v2.7.0 -X main.BuildDate=2026-11-11",
+             "-ldflags=-X main.GitVersion=" + FOLDERS["gocryptfs"]["version"],
              "-o", work / "gocryptfs", "."], work / "engine", 600)
         result["binary_sha256"] = digest(work / "gocryptfs")
         run([work / "gocryptfs", "-version"])
         probe = NATIVE / "abi-probe.c"
-        recipe = json.loads(probe.with_name("recipe.json").read_text())
+        frozen = json.loads((original / "inputs.json").read_text())
         header = original / "headers/fuse_abi.h"
         include = work / "include"
         frozen_header = include / "vfs/fuse/fuse_abi.h"
         frozen_header.parent.mkdir(parents=True)
         shutil.copyfile(header, frozen_header)
         result["inputs"]["fuse_abi.h"] = digest(frozen_header)
-        if result["inputs"]["fuse_abi.h"] != recipe["stock_wire_header_sha256"]:
-            raise RuntimeError("frozen DragonFly wire header differs from the pinned input")
+        if result["inputs"]["fuse_abi.h"] != frozen["wire_header_sha256"]:
+            raise RuntimeError("DragonFly wire header changed after the native ABI probe")
         run(["cc", "-Wall", "-Wextra", "-Werror", "-I" + str(include),
              probe, "-o", work / "abi-probe"])
         run([work / "abi-probe"])

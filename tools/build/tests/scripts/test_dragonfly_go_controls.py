@@ -78,7 +78,14 @@ class DragonFlyGoControls(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "one observed root"):
                 controls.root_mount_evidence(rows, [root, root])
 
-    def test_wire_header_uses_installed_or_supplied_pinned_bytes(self):
+    def test_native_go_accepts_stable_updates_on_target(self):
+        version = controls.GO_MINIMUM
+        self.assertTrue(controls.native_go(f"go version go{version} dragonfly/amd64"))
+        self.assertTrue(controls.native_go(f"go version go{version}.1 dragonfly/amd64"))
+        self.assertFalse(controls.native_go(f"go version go{version}rc1 dragonfly/amd64"))
+        self.assertFalse(controls.native_go(f"go version go{version} linux/amd64"))
+
+    def test_wire_header_prefers_installed_and_verifies_fallback(self):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
             native = base / "include"
@@ -92,7 +99,10 @@ class DragonFlyGoControls(unittest.TestCase):
             installed.parent.mkdir(parents=True)
             installed.write_bytes(header)
             self.assertEqual(freeze.wire_header(base, pin, native), (installed, True))
-            installed.write_bytes(b"changed native ABI")
+            installed.write_bytes(b"updated native header")
+            self.assertEqual(freeze.wire_header(base, pin, native), (installed, True))
+            installed.unlink()
+            supplied.write_bytes(b"changed fallback archive")
             with self.assertRaisesRegex(RuntimeError, "differs from the pinned input"):
                 freeze.wire_header(base, pin, native)
 
