@@ -1,5 +1,6 @@
 //! Linux file containers served by private crypto and separately installed host filesystem processes.
 //! No command in this module invokes sudo, pkexec, mount, loop, or device-mapper.
+mod staging;
 use crate::credentials::prompt_passphrase;
 use crate::linux::{absolute_path, read_mountinfo, MountInfo};
 use crate::{
@@ -1568,7 +1569,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
         .create(&staging)
         .map_err(|e| AppError::io("Failed to stage new container", e))?;
     let temporary = staging.join("container.hc");
-    let mut live_session = None;
+    let mut clean = true;
     let result = (|| {
         output.msg2("Creating VeraCrypt container without elevation");
         let mut args =
@@ -1579,13 +1580,14 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             Some(&secret),
             Some(&staging),
         )?;
-        fs::set_permissions(&temporary, fs::Permissions::from_mode(0o600))
-            .map_err(|e| AppError::io("Failed to protect new container", e))?;
+        let pinned = staging::Staged::from_creator(&temporary, None, size)?;
         let (dir, mut session) = runtime.reserve(
             &temporary, None, false, Provider::for_method(c.volume_type)?,
         )?;
         let init_mount = session.mountpoint.clone();
+        let identity = (session.source_device, session.source_inode);
         let prepared = (|| {
+            pinned.verify(&temporary, Some(identity))?;
             open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
             drop(secret);
             // Keep the formatter's mount-table lookups inside our private session.
@@ -1607,34 +1609,38 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             // their stored ownership and permissions.
             protect_new_root(&init_mount, session.filesystem_mount_id)
         })();
-        live_session = Some((dir.clone(), session.clone()));
+        // A failed close is not permission to retry an uncertain teardown.
+        let closed = close_session(tools, &dir, &session);
+        if let Err(error) = &closed {
+            clean = false;
+            output.warn(&format!(
+                "Container staging retained for recovery at {}: {}",
+                staging.display(), error.message
+            ));
+        }
         prepared?;
-        close_session(tools, &dir, &session)?;
-        live_session = None;
+        closed?;
+        // The VeraCrypt worker may still hold the backing file after unmount.
+        if let Err(error) = pinned.prepare_publication(&temporary, identity, DRAIN_TIMEOUT) {
+            clean = false;
+            output.warn(&format!("Container staging retained for recovery at {}", staging.display()));
+            return Err(error);
+        }
+        // Both names can change during the wait. Hold the staged lock through
+        // these final checks, atomic publication and the parent directory sync.
         assert_unused(runtime, &target)?;
         assert_create_target(&target, c.force)?;
-        File::open(&temporary)
-            .and_then(|f| f.sync_all())
-            .map_err(|e| AppError::io("Failed to sync new container", e))?;
+        pinned.verify(&temporary, Some(identity))?;
         crate::linux_source::publish_locked_container(
             &temporary,
             &target,
             c.force,
             existing_source_guard.as_ref(),
         )?;
+        File::open(&parent).and_then(|d| d.sync_all())
+            .map_err(|e| AppError::io("Published container but could not confirm directory sync", e))?;
         Ok(())
     })();
-    let mut clean = true;
-    if let Some((dir, session)) = live_session {
-        if let Err(error) = close_session(tools, &dir, &session) {
-            clean = false;
-            output.warn(&format!(
-                "Container staging retained for recovery at {}: {}",
-                staging.display(),
-                error.message
-            ));
-        }
-    }
     if clean {
         let _ = fs::remove_dir_all(&staging);
     }
