@@ -22,6 +22,11 @@ spec.loader.exec_module(build)
 
 
 class SourceInputs(unittest.TestCase):
+    def test_selected_patch_and_helper_hashes_match_the_checkout(self):
+        native = ROOT / "lurker/native/openbsd/lkl"
+        for name, expected in (build.OPENBSD["patches"] | build.HELPER_SHA256).items():
+            self.assertEqual(build.digest(native / name), expected, name)
+
     def test_cached_archive_corruption_is_retained_and_refused(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "archive"
@@ -115,7 +120,7 @@ class NativeTools(unittest.TestCase):
             directory, arguments, identity = build.gnu_toolchain(Path(temp), bc)
             self.assertEqual(os.readlink(directory / "bc"), str(bc))
             self.assertEqual(identity["tool_sha256"]["bc"], build.digest(bc))
-            self.assertIn("1.08.2", identity["bc_version"])
+            self.assertIn(build.OPENBSD["bc"]["version"], identity["bc_version"])
             process = subprocess.run([str(bc), "-q"], input="2^64\n", capture_output=True,
                                      text=True, check=True, timeout=10)
             self.assertEqual(process.stdout.strip(), "18446744073709551616")
@@ -217,7 +222,7 @@ class AdapterInputs(unittest.TestCase):
             root = Path(temp)
             cached = Path(os.environ["LURKER_OPENBSD_LKL_ELF_HEADER"])
             self.assertEqual(build.digest(cached), build.ELF_HEADER_SHA256)
-            (root / "glibc-2.42-elf.h").write_bytes(cached.read_bytes())
+            (root / "glibc-elf.h").write_bytes(cached.read_bytes())
             overlay = build.native_overlay(root)
             source = root / "headers.c"
             source.write_text('#include <assert.h>\n#include <byteswap.h>\n#include <elf.h>\n'
