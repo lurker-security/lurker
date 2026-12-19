@@ -4,6 +4,10 @@ Research date: 2026-11-12. Platforms: Windows, macOS, Linux, FreeBSD, NetBSD, Dr
 
 This note records the existing survey of platform availability, integration interfaces, security and recovery limitations, maintenance, and licensing. Assessments describe research findings; product scope and implementation plans are maintained separately. Licensing eligibility does not override maintenance or platform-support qualifications.
 
+For a release, choose the [provider and version](../../DIRECTIVES/SPECS/DEVELOPMENT.md#encryption-sources)
+for each operation on the target stable OS. Review bundled sources and
+platform packages again at every [release update](../../DIRECTIVES/SPECS/DEVELOPMENT.md#release-updates).
+
 The [full OS/encryption effort assessment](os-encryption-effort.md) consolidates
 the original WIP/Planned pairs and current securefs plans, with numerical
 feasibility scores and separate code/testing burdens.

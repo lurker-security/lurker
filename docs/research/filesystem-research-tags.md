@@ -2,7 +2,11 @@
 
 ## Planning summary notation
 
-The README and planning summary use the following compact notation. The older detailed per-solution survey retains its independent format/mount tags below.
+This notation belongs to the research tables. See the [README](../../README.md#filesystems-inside-encrypted-volumes)
+for its own legend. Use the [current driver policy](../../DIRECTIVES/SPECS/DEVELOPMENT.md#filesystem-sources)
+when choosing an implementation. Commercial and trial drivers are excluded.
+A free, established closed-source solution can qualify. An experimental
+filesystem needs a user-installable route on the stable target.
 
 **Legend**
 
@@ -22,7 +26,7 @@ runtime qualification. See the [native qualification benchmark](../../DIRECTIVES
 Read-only access and missing creation are shortcomings against Create +
 Read/Write, not separate desired features. Windows entries were not reassessed.
 
-The current non-Windows summary requires host-local encryption transport and
+The non-Windows survey requires host-local encryption transport and
 filesystem access using free software, freeware or open source that can be built
 without purchasing a binary. VMs, guest operating systems and network
 filesystems (including NFS, SMB and SSHFS loopback) are excluded at every layer.
@@ -61,9 +65,9 @@ feature completeness. Assess each offering separately and preserve its sources.
 - Cover Linux, macOS, FreeBSD, OpenBSD, NetBSD, DragonFly BSD, and Windows.
 - Cover ext4, Btrfs, XFS, APFS, UFS1 / FFSv1, UFS2 / FFSv2, HAMMER2, NTFS,
   exFAT, and ZFS / OpenZFS.
-- Include solutions any individual can obtain through the OS, a public
-  open-source or freeware download, or a retail purchase. OEM-only products
-  and WSL are outside the scope.
+- The historical survey covered OS packages, public downloads and retail
+  products. Keep paid entries for comparison only. OEM-only products and
+  WSL were outside the study.
 - Count mount access when ordinary apps can open files directly through an OS
   mount point or drive letter and save changes when writes are supported.
   Built-in drivers and frameworks such as FUSE, FSKit, WinFsp, and Dokan

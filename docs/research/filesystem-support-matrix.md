@@ -1,5 +1,10 @@
 # OS / Filesystem Research
 
+This survey includes historical, commercial and experimental alternatives.
+Use the [filesystem catalog](../../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md)
+for current operations. Apply the [driver and delivery rules](../../DIRECTIVES/SPECS/DEVELOPMENT.md#filesystem-sources)
+before proposing an integration. Commercial and trial products are excluded.
+
 ## Planning summary
 
 This planning summary follows the stated use case: format a decrypted physical partition or file container, then reopen and mount it for normal application file access. The 2026-11-26 Linux, macOS and BSD reassessment combines achieved and achievable host-local support, using free software, freeware or open-source software that can be built without purchasing a binary. VMs, guest operating systems, NFS, SMB, SSHFS and other network filesystems are excluded at every layer, including encryption transport. Local kernel drivers, FSKit and FUSE count equally; LKL compiled into a native host process is not a guest VM. Prefer one adequate tool; combine a formatter and mount driver when needed to cover a material gap. A documented engineering path can establish achievable capability without being an implemented or tested Lurker route. Windows entries are retained from the earlier research and were not reassessed.
@@ -29,7 +34,7 @@ This planning summary follows the stated use case: format a decrypted physical p
 
 Maturity is independent of feature completeness. Linux HAMMER2 physical-device reliability remains unqualified by its scratch-image tests. macOS UFS2 uses an experimental writer; moving directories between parents is unsupported. Windows OpenZFS is largely implemented; its remaining stream-renaming limitation does not prevent the core workflows.
 
-The table is a technology survey. See the [native case catalog](../../DIRECTIVES/TEST_SUITES/FILESYSTEMS.md) for current Lurker qualification.
+The [native case catalog](../../DIRECTIVES/TEST_SUITES/FILESYSTEMS.md) lists test procedures. Neither a survey entry nor a listed test establishes release support.
 
 ## Detailed solution survey
 

@@ -34,6 +34,10 @@ lifecycle machinery as minimal or necessary.
 
 ## Product constraints and terminology
 
+These constraints describe the audited revision. Apply the current
+[delivery rules](../../DIRECTIVES/SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions)
+to every proposed helper or patch before relying on it in a release.
+
 - The goal is **Create + Read/Write**, with one mount action and one unmount
   action. Read-only access is a capability shortcoming, not a desired mode or
   an independent required test. Retaining detection of a write-capability loss

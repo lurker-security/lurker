@@ -1,5 +1,10 @@
 # Filesystem implementation assessment
 
+The historical comparison includes commercial and trial offerings. These
+are outside [Lurker's scope](../../DIRECTIVES/SPECS/DEVELOPMENT.md#filesystem-sources).
+Check the [current catalog](../../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md)
+for eligible implementations and experimental limits.
+
 Assessed 2026-11-24 against the benchmark in
 [the tag guide](filesystem-research-tags.md#implementation-completeness).
 Covers all 160 restored matrix offerings. Identical findings for the same

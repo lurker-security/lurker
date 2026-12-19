@@ -2,11 +2,10 @@
 
 Findings recorded on 2026-10-23 against the source revisions below. This document distinguishes stock VeraCrypt from Lurker’s two Linux routes. Functional verification and architectural security conclusions are recorded separately.
 
-The current product has one mount/unmount action and no user-selectable RO/RW
-mode. Historical read-only receipts below remain diagnostic evidence, not a
-separate qualification target. Writable creation and use remain the goal.
-
-The desktop header selects Privileged or Unprivileged. The CLI uses `--unprivileged`; missing JSON/CLI mode retains the original privileged behavior. The selector is hidden on macOS. Desktop still calls `lurker-helper`, never the CLI. An unprivileged request runs directly as the login user and cannot fall back to elevation.
+For current commands and privilege selection, see [Linux VeraCrypt access](../usage.md#linux-veracrypt-access).
+The options, source revisions and test receipts below describe the
+studied version. Embedded LKL runs in userspace. A separate build of
+the filesystem helper must still meet the [release delivery rules](../../DIRECTIVES/SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions).
 
 ## Stock VeraCrypt already supports FUSE
 
