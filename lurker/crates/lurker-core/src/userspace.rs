@@ -1670,17 +1670,10 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
     } else {
         passphrase(c.passphrase.take(), true)?
     };
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let staging = parent.join(format!(".volume.lurker-tmp-{}-{nonce}", std::process::id()));
-    fs::DirBuilder::new()
-        .mode(0o700)
-        .create(&staging)
-        .map_err(|e| AppError::io("Failed to stage new container", e))?;
+    let area = staging::Directory::new(&target)?;
+    let staging = &area.path;
     let veracrypt = c.volume_type == VolumeType::Veracrypt;
-    let temporary = staging.join(if veracrypt { "container.hc" } else { "container.luks" });
+    let temporary = staging.join("container");
     let mut clean = true;
     let result = (|| {
         let mut credential = None;
@@ -1692,16 +1685,16 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             let mut args = crate::workflow::userspace_veracrypt_create_args(
                 c.cipher, size, crate::credentials::veracrypt_keyfile_arg(vc_key.as_ref()),
             );
-            args.push(temporary.as_os_str().into());
+            args.push(area.creator_path().into_os_string());
             checked(
                 Command::new(&tools.crypto).args(&args),
                 Some(&secret),
-                Some(&staging),
+                Some(staging),
             )?;
             None
         } else {
             output.msg2("Initializing a private LUKS file without elevation");
-            let file = crate::workflow::write_random_file(&output, &temporary, size)?;
+            let file = crate::workflow::write_random_file(&output, &area.creator_path(), size)?;
             let bytes = luks::credential(&secret, c.keyfile.as_deref())?;
             sector_size = luks::format(&file, &temporary, size, &c, &bytes)?;
             if sector_size == 4096 && filesystem == crate::CreateFilesystem::Fat32 && size < 280 {
@@ -1768,18 +1761,10 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
         assert_unused(runtime, &target)?;
         assert_create_target(&target, c.force)?;
         pinned.verify(&temporary, Some(identity))?;
-        crate::linux_source::publish_locked_container(
-            &temporary,
-            &target,
-            c.force,
-            existing_source_guard.as_ref(),
-        )?;
-        File::open(&parent).and_then(|d| d.sync_all())
-            .map_err(|e| AppError::io("Published container but could not confirm directory sync", e))?;
-        Ok(())
+        area.publish(&pinned.file, &target, c.force, existing_source_guard.as_ref())
     })();
     if clean {
-        let _ = fs::remove_dir_all(&staging);
+        area.cleanup();
     }
     result?;
     output.msg2(&format!(

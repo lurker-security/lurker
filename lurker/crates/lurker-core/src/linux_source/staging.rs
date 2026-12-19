@@ -2,8 +2,117 @@
 //! acquire the writer lock again only after the crypto worker has released it.
 use super::*;
 use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
+
+// The destination parent may be writable by someone other than the creator.
+// Pin both directories. A renamed staging path must never redirect an external
+// creator, publication, or cleanup through a substituted directory.
+pub(crate) struct Directory {
+    parent: File,
+    private: File,
+    pub(crate) path: PathBuf,
+}
+
+fn descriptor(dir: &File) -> PathBuf {
+    PathBuf::from(format!(
+        "/proc/{}/fd/{}",
+        std::process::id(),
+        dir.as_raw_fd()
+    ))
+}
+
+fn same_directory(dir: &File, path: &Path) -> bool {
+    match (dir.metadata(), fs::symlink_metadata(path)) {
+        (Ok(a), Ok(b)) => b.is_dir() && (a.dev(), a.ino()) == (b.dev(), b.ino()),
+        _ => false,
+    }
+}
+
+impl Directory {
+    pub(crate) fn new(target: &Path) -> AppResult<Self> {
+        let root = target
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let root = root
+            .canonicalize()
+            .map_err(|e| AppError::io("Resolve vault directory", e))?;
+        let open = |path: &Path| {
+            OpenOptions::new()
+                .read(true)
+                .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+                .open(path)
+                .map_err(|e| AppError::io("Pin vault directory", e))
+        };
+        let parent = open(&root)?;
+        let temp = tempfile::Builder::new()
+            .prefix(".lurker-vault-")
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir_in(descriptor(&parent))
+            .map_err(|e| AppError::io("Create private staging directory", e))?
+            .keep();
+        let private = open(&temp)?;
+        let m = private
+            .metadata()
+            .map_err(|e| AppError::io("Inspect staging directory", e))?;
+        if m.uid() != crate::effective_uid() || m.mode() & 0o777 != 0o700 {
+            return Err(AppError::new("Staging directory is not private."));
+        }
+        let path = root.join(temp.file_name().unwrap());
+        Ok(Self {
+            parent,
+            private,
+            path,
+        })
+    }
+
+    pub(crate) fn creator_path(&self) -> PathBuf {
+        descriptor(&self.private).join("container")
+    }
+
+    pub(crate) fn publish(
+        &self,
+        image: &File,
+        target: &Path,
+        force: bool,
+        existing: Option<&File>,
+    ) -> AppResult<()> {
+        let name = target
+            .file_name()
+            .ok_or_else(|| AppError::new("Missing vault filename."))?;
+        let root = target
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let root = root
+            .canonicalize()
+            .map_err(|e| AppError::io("Verify vault directory", e))?;
+        if !same_directory(&self.parent, &root) || !same_directory(&self.private, &self.path) {
+            return Err(AppError::new("Vault directory changed before publication."));
+        }
+        let source = self.creator_path();
+        verify_path_identity(image, &source)?;
+        publish_locked_container(
+            &source,
+            &descriptor(&self.parent).join(name),
+            force,
+            existing,
+        )?;
+        self.parent
+            .sync_all()
+            .map_err(|e| AppError::io("Sync new vault directory", e))
+    }
+
+    pub(crate) fn cleanup(&self) {
+        let _ = rustix::fs::unlinkat(&self.private, "container", rustix::fs::AtFlags::empty());
+        let entry = descriptor(&self.parent).join(self.path.file_name().unwrap());
+        if same_directory(&self.private, &entry) {
+            let _ = fs::remove_dir(entry);
+        }
+    }
+}
 
 pub(crate) struct Staged {
     pub(crate) file: File,
@@ -96,6 +205,23 @@ mod tests {
     use std::os::unix::fs::DirBuilderExt;
 
     #[test]
+    fn a_substituted_staging_directory_cannot_redirect_cleanup_or_publication() {
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("vault");
+        let stage = Directory::new(&target).unwrap();
+        let file = File::create_new(stage.creator_path()).unwrap();
+        let moved = root.path().join("moved");
+        fs::rename(&stage.path, &moved).unwrap();
+        fs::create_dir(&stage.path).unwrap();
+        let other = stage.path.join("container");
+        fs::write(&other, "untouched").unwrap();
+        assert!(stage.publish(&file, &target, false, None).is_err());
+        stage.cleanup();
+        assert!(!target.exists() && !moved.join("container").exists());
+        assert_eq!(fs::read(other).unwrap(), b"untouched");
+    }
+
+    #[test]
     fn detached_crypto_worker_must_release_the_original_before_publication() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("container.hc");
@@ -134,20 +260,28 @@ mod tests {
         let id = (m.dev(), m.ino());
         let staged = Staged::from_creator(&path, Some(file), 1).unwrap();
         let worker = crate::linux_source::lock_file_source(&path).unwrap();
-        assert!(staged.prepare_publication(&path, id, Duration::ZERO).is_err());
+        assert!(staged
+            .prepare_publication(&path, id, Duration::ZERO)
+            .is_err());
         drop(worker);
         assert!(staged.verify(&path, Some((id.0, 0))).is_err());
         fs::hard_link(&path, &alias).unwrap();
-        assert!(staged.prepare_publication(&path, id, Duration::ZERO).is_err());
+        assert!(staged
+            .prepare_publication(&path, id, Duration::ZERO)
+            .is_err());
         fs::remove_file(&alias).unwrap();
-        staged.prepare_publication(&path, id, Duration::ZERO).unwrap();
+        staged
+            .prepare_publication(&path, id, Duration::ZERO)
+            .unwrap();
         assert!(crate::linux_source::lock_file_source(&path).is_err());
         fs::rename(&path, &alias).unwrap();
         std::os::unix::fs::symlink(&alias, &path).unwrap();
         assert!(Staged::from_creator(&path, None, 1).is_err());
         fs::remove_file(&path).unwrap();
         fs::write(&path, b"substitution").unwrap();
-        assert!(staged.prepare_publication(&path, id, Duration::ZERO).is_err());
+        assert!(staged
+            .prepare_publication(&path, id, Duration::ZERO)
+            .is_err());
         assert!(Staged::from_creator(&path, None, 1).is_err());
         assert!(Staged::from_creator(&alias, None, 1).is_ok());
         fs::remove_dir_all(&root).unwrap();

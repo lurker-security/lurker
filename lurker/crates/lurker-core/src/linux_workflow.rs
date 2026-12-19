@@ -7,7 +7,9 @@ use crate::linux::{
     read_mountinfo, resolve_umount_target, size_gb_to_mib, source_kind_for_path, MountInfo,
     ResolvedUmountTarget,
 };
-use crate::linux_source::{lock_file_source, publish_locked_container as publish_container};
+use crate::linux_source::{lock_file_source, staging};
+#[cfg(test)]
+use crate::linux_source::publish_locked_container as publish_container;
 use crate::model::{CreateCipher, ResolvedTargetKind, SourceKind, VolumeType};
 use crate::output::Output;
 use crate::system::{trim_stdout, AppContext};
@@ -15,7 +17,7 @@ use rustix::fs::StatVfsMountFlags;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, IsTerminal, Read, Write};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
@@ -374,15 +376,20 @@ fn create_file_vault(
     let vc_key = if vc { key.map(pin_keyfile).transpose()? } else { None };
     let secret = if vc { None } else { luks_input(pass, key)? };
     let input = secret.as_deref().map(Vec::as_slice);
-    let mut stage = TempFileGuard::new(&command.target, &mapper, ctx.output.clone())?;
-    let path = &stage.path;
+    let stage = TempFileGuard {
+        directory: staging::Directory::new(&command.target)?,
+        mapper_name: mapper.clone(),
+        output: ctx.output.clone(),
+    };
+    let creator = stage.directory.creator_path();
+    let path = &stage.directory.path.join("container");
     ctx.output.msg(&format!("Creating {method} container at {}", command.target.display()));
     ctx.output.msg2(&format!("Target size: {size} MiB, cipher: {}", profile.label));
     let formatted = if vc {
-        veracrypt_create(ctx, path, SourceKind::File, Some(size), profile, pass, vc_key.as_ref())?;
+        veracrypt_create(ctx, &creator, SourceKind::File, Some(size), profile, pass, vc_key.as_ref())?;
         None
     } else {
-        let image = write_random_file(&ctx.output, path, size)?;
+        let image = write_random_file(&ctx.output, &creator, size)?;
         let pinned = PathBuf::from(format!("/proc/{}/fd/{}", std::process::id(), image.as_raw_fd()));
         luks_format(ctx, &pinned, input, profile, command.volume_type == VolumeType::Luks1, command.filesystem)?;
         Some(image)
@@ -412,10 +419,7 @@ fn create_file_vault(
     }
     crate::new_filesystem::assign_file(&image.file, owner)?;
     crate::linux_source::verify_path_identity(&image.file, path)?;
-    publish_container(path, &command.target, command.force, existing)?;
-    stage.persist();
-    File::open(stage.parent()).and_then(|p| p.sync_all())
-        .map_err(|e| AppError::io("Sync new vault directory", e))?;
+    stage.directory.publish(&image.file, &command.target, command.force, existing)?;
     ctx.output.success(&format!("Created {method}+{} volume on {}",
         command.filesystem.unwrap_or(CreateFilesystem::Btrfs).as_str(), command.target.display()));
     Ok(())
@@ -2685,54 +2689,22 @@ pub(crate) fn write_random_file(output: &Output, path: &Path, size_mib: u64) -> 
 }
 
 struct TempFileGuard {
-    path: PathBuf,
+    directory: staging::Directory,
     mapper_name: String,
     output: Output,
-    persist: bool,
-}
-
-impl TempFileGuard {
-    fn new(target: &Path, mapper_name: &str, output: Output) -> AppResult<Self> {
-        let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-        let parent = fs::canonicalize(parent).map_err(|e| AppError::io("Resolve vault directory", e))?;
-        let directory = tempfile::Builder::new().prefix(".lurker-vault-")
-            .permissions(fs::Permissions::from_mode(0o700))
-            .tempdir_in(parent)
-            .map_err(|e| AppError::io("Create private staging directory", e))?;
-        Ok(Self {
-            path: directory.keep().join("container"),
-            mapper_name: mapper_name.into(),
-            output,
-            persist: false,
-        })
-    }
-
-    fn parent(&self) -> &Path {
-        self.path.parent().unwrap().parent().unwrap()
-    }
-
-    fn persist(&mut self) {
-        self.persist = true;
-    }
 }
 
 impl Drop for TempFileGuard {
     fn drop(&mut self) {
-        if !self.persist {
-            // A failed ordinary initialization unmount may leave its mapper
-            // active. Keep its backing inode recoverable instead of unlinking
-            // it before AppContext attempts its normal mapper cleanup.
-            if mapper_device_path(&self.mapper_name).exists() {
-                self.output.warn(&format!(
-                    "Staged container retained at {} while mapper {} remains open.",
-                    self.path.display(),
-                    self.mapper_name
-                ));
-                return;
-            }
-            let _ = fs::remove_file(&self.path);
+        if mapper_device_path(&self.mapper_name).exists() {
+            self.output.warn(&format!(
+                "Staged container retained in {} while mapper {} remains open.",
+                self.directory.path.display(),
+                self.mapper_name
+            ));
+            return;
         }
-        let _ = fs::remove_dir(self.path.parent().unwrap());
+        self.directory.cleanup();
     }
 }
 
