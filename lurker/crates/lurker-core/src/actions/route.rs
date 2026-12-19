@@ -131,10 +131,6 @@ fn automatic_selector_requires_an_identified_regular_file() {
     }
 }
 
-#[cfg(any(test, target_os = "linux"))]
-fn use_user_vc(file: bool, supported_fs: bool, root: bool, ready: impl FnOnce() -> bool) -> bool {
-    file && supported_fs && !root && ready()
-}
 fn close_access(req: &Request, kind: &mut VolumeType, source: &Path) -> AppResult<PrivilegeMode> {
     use PrivilegeMode::*;
     let requested = req.requested_mode();
@@ -226,20 +222,10 @@ fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Privilege
             .for_profile(vault_modes::Credential::from_keyfile(req.has("key-file")), cipher)
             .require();
     }
-    if kind == VolumeType::Veracrypt {
-        #[cfg(target_os = "macos")]
-        if file {
-            return Ok(Unprivileged);
-        }
-        #[cfg(target_os = "linux")]
-        if use_user_vc(
-            file,
-            fs != Some(CreateFilesystem::Zfs),
-            effective_uid() == 0,
-            || crate::userspace::readiness(kind, req.action != Action::Open).is_ok(),
-        ) {
-            return Ok(Unprivileged);
-        }
+    if file {
+        return Ok(vault_modes::preferred_file_mode(kind, || {
+            vault_modes::choice(req.action, kind, Unprivileged, fs).available
+        }));
     }
     Ok(Privileged)
 }
@@ -586,14 +572,14 @@ mod tests {
     }
     #[test]
     fn authority_selection_is_lazy_and_least_privileged() {
-        assert!(use_user_vc(true, true, false, || true));
-        assert!(!use_user_vc(true, true, false, || false));
-        for (file, fs, root) in [
-            (false, true, false),
-            (true, false, false),
-            (true, true, true),
-        ] {
-            assert!(!use_user_vc(file, fs, root, || panic!("ineligible probe")));
+        use vault_modes::preferred_file_mode;
+        for method in [VolumeType::Luks1, VolumeType::Luks, VolumeType::Apple] {
+            assert_eq!(preferred_file_mode(method, || panic!("ineligible probe")), PrivilegeMode::Privileged);
+        }
+        #[cfg(target_os = "linux")]
+        {
+            assert_eq!(preferred_file_mode(VolumeType::Veracrypt, || true), PrivilegeMode::Unprivileged);
+            assert_eq!(preferred_file_mode(VolumeType::Veracrypt, || false), PrivilegeMode::Privileged);
         }
     }
     #[test]

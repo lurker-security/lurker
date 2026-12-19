@@ -51,11 +51,11 @@ fn clear(w: &MainWindow) {
 
 fn display(w: &MainWindow, [admin, user]: [Choice; 2]) {
     let requested = Mode::parse(&w.get_requested_mode());
-    let prefer_user = cfg!(target_os = "macos")
-        || (cfg!(target_os = "linux")
-            && user.backend == Some("lurker-veracrypt")
-            && user.available);
-    let current = if requested.map_or(prefer_user, |m| m == Mode::Unprivileged) {
+    let selected = requested.unwrap_or_else(|| {
+        let kind = volume_type(user.method).expect("vault preview has a known method");
+        vault_modes::preferred_file_mode(kind, || user.available)
+    });
+    let current = if selected == Mode::Unprivileged {
         &user
     } else {
         &admin

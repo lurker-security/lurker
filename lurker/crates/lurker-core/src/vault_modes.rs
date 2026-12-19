@@ -113,6 +113,18 @@ pub fn eligible(os: &str, kind: Kind) -> bool {
     )
 }
 
+/// Only VeraCrypt has a login-user default. A missing prerequisite on
+/// macOS must leave that route disabled since it has no native alternative.
+pub fn preferred_file_mode(kind: Kind, login_ready: impl FnOnce() -> bool) -> Mode {
+    if kind == Kind::Veracrypt
+        && (cfg!(target_os = "macos") || (cfg!(target_os = "linux") && login_ready()))
+    {
+        Mode::Unprivileged
+    } else {
+        Mode::Privileged
+    }
+}
+
 pub fn closing(action: Action) -> bool {
     matches!(
         action,
