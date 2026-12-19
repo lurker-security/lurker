@@ -1,30 +1,23 @@
-# Research note: encryption methods by operating system
+# Encryption methods by operating system
 
-Research date: 2026-11-12. Platforms: Windows, macOS, Linux, FreeBSD, NetBSD, DragonFly BSD, and OpenBSD.
+This survey dated 2026-11-12 compares native facilities, third-party
+engines, formats, licensing and recovery limits, including options outside
+Lurker's scope. See the [support catalog](../../DIRECTIVES/SPECS/CATALOGS/README.md)
+for supported methods and [development policy](../../DIRECTIVES/SPECS/DEVELOPMENT.md#encryption-sources)
+for which engines Lurker wraps or bundles.
 
-This note records the existing survey of platform availability, integration interfaces, security and recovery limitations, maintenance, and licensing. Assessments describe research findings; product scope and implementation plans are maintained separately. Licensing eligibility does not override maintenance or platform-support qualifications.
-
-For a release, choose the [provider and version](../../DIRECTIVES/SPECS/DEVELOPMENT.md#encryption-sources)
-for each operation on the target stable OS. Review bundled sources and
-platform packages again at every [release update](../../DIRECTIVES/SPECS/DEVELOPMENT.md#release-updates).
-
-The [full OS/encryption effort assessment](os-encryption-effort.md) consolidates
-the original WIP/Planned pairs and current securefs plans, with numerical
-feasibility scores and separate code/testing burdens.
-
-The [2026-12-01 native LUKS assessment](native-luks-feasibility.md) records the
-LUKS1-first investigation order, QEMU's local userspace candidate, per-OS code
-and testing effort, and the unproven integration gates. It supplements this
-survey without claiming newly qualified native support.
-
-Native encryption management can use each OS's own format without requiring a shared format. The native integration paths are BitLocker on Windows, Apple encryption on macOS, LUKS2 on Linux, GELI on FreeBSD, CGD on NetBSD, dm-crypt/LUKS on DragonFly BSD, and softraid CRYPTO on OpenBSD. DragonFly's old bundled cryptsetup requires a separate security/version review before admission. File encryption, encrypted folders, and encrypted backups need different workflows from disk containers.
-
-This inventory covers major general-purpose data-at-rest methods, plus encrypted archives, backups, and specialized file formats relevant to disk, container, directory, and file protection. It does not count AES, ChaCha20, KDFs, transport encryption, password managers, or every commercial frontend as separate storage methods. Tomb, SiriKali, Plasma Vault, cryptmount, and systemd-homed manage other backends; they are not additional encryption formats. Age and rage implement one format, as do gocryptfs and cppcryptfs. Separate rows for LUKS1/LUKS2 and EncFS/CryFS generations capture materially different compatibility or maturity.
+The tables group implementations of the same format, such as age and rage.
+They distinguish generations with different compatibility or maturity, such
+as LUKS1 and LUKS2. See [porting estimates](os-encryption-effort.md) and
+[native LUKS feasibility](native-luks-feasibility.md).
 
 ## Platform qualifications and integration findings
 
 - **Apple:** FileVault protects startup volumes. Native APFS encryption and hdiutil disk-image encryption are distinct facilities; an encrypted disk image can contain an unencrypted APFS filesystem. [S04 S05 S06 S07]
-- **DragonFly:** native dm-crypt and documented LUKS1 support exist. Bundled cryptsetup identifies itself as 1.1.2; its patches, profiles and security maintenance need review. LUKS2 support is unverified. The checked GnuPG package also needs a supported replacement or verified backports. [S10 S11 S12 S44 S47 S94]
+- **DragonFly BSD** supplied cryptsetup 1.1.2 and native dm-crypt for LUKS1
+  in the [reviewed release](#dragonfly-luks1-release-provenance). The survey
+  did not verify LUKS2. The GnuPG package reviewed needed an update or
+  verified backports. [S10 S11 S12 S44 S47 S94]
 - **VeraCrypt:** the surveyed upstream OS list includes FreeBSD x86-64 14+ and OpenBSD x86-64 7.8+. NetBSD and DragonFly support remains unverified. Inner-filesystem support is independent of crypto-format support. [S13]
 - **Folders:** gocryptfs has a historical audit, macOS beta and FreeBSD basic support. CryFS stable 1.x has recovery limitations; the separate 2.0 alpha warns of data loss. PEFS requires a matching kernel/module; securefs has narrower independent assurance. EncFS legacy is unmaintained and its Rust rewrite remains beta. [S31 S34 S38 S39 S80 S82 S83 S108]
 - **Other files:** maintained package versions and authenticated CMS profiles need qualification. The researched OpenSSL backend is distinct from system LibreSSL. ZFS port presence alone does not establish encryption support. Historical audits do not certify all current code or platforms. [S25 S26 S49 S50]
@@ -222,7 +215,7 @@ The CLI/API entries below identify existing integration surfaces, not complete r
 | D03 | Encrypted APFS volumes. FileVault adds startup-volume credential, recovery and boot integration; it is not a separate container format. | diskutil APFS operations; fdesetup for supported FileVault status/management operations; native authorization/settings or MDM where required. | Disk modification requires appropriate authorization; FileVault users require secure tokens and on Apple silicon volume ownership. Boot encryption is not merely an attach/detach action. | Current Apple Platform Security and deployment documentation; production OS facility. | Primary macOS native-volume support. Keep FileVault boot management separate from removable/data-volume unlock; preserve recovery keys and account ownership. Do not mistake hardware-only encryption before FileVault enablement for equivalent user-password protection. |
 | D04 | Encrypted DMG, sparseimage or sparsebundle virtual disk; attachment exposes its internal filesystem. A sparsebundle is a directory of bands, not one file. | hdiutil create/attach/detach/info. | User-session image attachment is available; filesystem ownership and image operations still affect authorization. | Current Disk Utility image documentation. | Primary macOS container workflow. Disk-image encryption is distinct from native APFS encryption inside the image. Preserve the entire sparsebundle when using that representation. |
 | D05 | LUKS2 header/keyslots plus encrypted block payload on a partition or file-backed device; unlock creates a mapper, followed by a separate filesystem mount. | cryptsetup luksFormat/open/close/luksDump/luksAddKey/luksKillSlot; libcryptsetup. | Standard Linux mappings and mounts need root/capabilities or an authorized service. Header operations on accessible regular files need not require root. | Active cryptsetup releases; current kernel dm-crypt documentation; mature Linux deployment. | Primary Linux disk/container backend. Preserve header backups and surviving credentials. XTS alone provides confidentiality, not authenticated content; authenticated dm-crypt/integrity configurations are a separate qualified profile, not the default. |
-| D06 | LUKS1 header/keyslots plus encrypted block payload; mapper and filesystem mount are separate. | Linux cryptsetup; DragonFly bundled cryptsetup. | Privileged mapping/mounting; file containers additionally need a loop/vnode-backed device on the conventional route. | LUKS1 remains supported upstream. DragonFly documents native LUKS, but its source identifies the imported cryptsetup as 1.1.2; OS patches and security maintenance require review. | Open existing LUKS1 and consider it for DragonFly's native path only after version/security checks. Prefer LUKS2 for new Linux storage. DragonFly's bundled implementation is not evidence of LUKS2 or Argon2 support. |
+| D06 | LUKS1 header, keyslots and encrypted block payload | System cryptsetup on Linux and DragonFly BSD | Privileged mapping and mounting. File containers also use a loop or vnode device. | Check the OS vendor's patches and security updates. | DragonFly BSD uses LUKS1. Linux defaults to LUKS2 for new storage. |
 | D07 | Raw encrypted block payload without self-describing LUKS metadata; mapper then filesystem mount. | cryptsetup plain mapping / dmsetup; DragonFly compatible dm target. | Privileged; exact cipher, key, IV, offset and geometry parameters must be preserved externally. | Maintained kernel/device-mapper interfaces; documented on Linux and DragonFly. | Niche interoperability or explicitly managed ephemeral storage. Poor easy-use default: no header to remember the settings, and no general built-in password verification or keyslots. |
 | D08 | VeraCrypt container file or device; unlocked block image plus mounted filesystem. | VeraCrypt CLI; Linux cryptsetup TCRYPT/--veracrypt for opening supported volumes. | Windows normal-user file-container use after administrator driver installation. Stock Unix mapping/mounting commonly uses elevation; FUSE alone does not remove the filesystem-mount privilege requirement. | Current official OS list includes FreeBSD x86-64 14+ and OpenBSD x86-64 7.8+; established project with published security documentation. | Strong container option. Confirm actual inner-filesystem support per OS. No content authentication. A modified VeraCrypt/LKL userspace route is a separate implementation, not a stock VeraCrypt guarantee on every OS. |
 | D09 | GELI-encrypted GEOM provider with metadata; physical disk/partition or mdconfig-backed file. Exposes decrypted provider, then mounts UFS/ZFS/etc. | geli init/attach/detach/setkey/backup/restore; mdconfig for file-backed disks. | Root or a carefully scoped privileged helper for GEOM, vnode disk and mount operations. | Current FreeBSD GELI and mdconfig manuals; established native encryption supporting root partitions and metadata backup. | Primary FreeBSD disk/container candidate. AES-XTS is available; optional authentication is an additional profile. Preserve GELI metadata and all required passphrase/keyfile components; do not conflate GELI with ZFS dataset encryption. |
@@ -306,25 +299,11 @@ These rows preserve the broader survey without presenting legacy or experimental
 | H13 | VeraCrypt-format containers through a new independent implementation and app. | Desktop/mobile app and shared Rust core; full CLI/system-mount contract not established. | Native user application; exported filesystem-mount behavior needs independent validation. | First desktop release in August 2026; compatibility assertions are not equivalent to the maturity of VeraCrypt itself. | Watch. An alternative implementation of an existing format, not a new encryption method; do not assume app browsing is a general writable OS mount. |
 | H14 | No established deployable Btrfs-native directory-encryption backend in this survey. | None admitted. | Kernel and tool support would both be required. | Current kernel fscrypt supported-filesystem list excludes Btrfs; preliminary tools or patches are insufficient to establish a released backend. | Do not advertise as a feature. Btrfs on LUKS or a gocryptfs directory stored on Btrfs are supported compositions, not native Btrfs encryption. |
 
-## Native priorities for each OS
-
-These priorities summarize the survey by task and OS. Native options do not require an OS to read another OS's format.
-
-| OS | Disk or existing filesystem management | File containers | Folder protection | File encryption | Main integration constraint |
-| --- | --- | --- | --- | --- | --- |
-| Windows | BitLocker first; EFS as a distinct account-based feature | VeraCrypt; BitLocker on VHD/VHDX where edition and authorization permit | Cryptomator or gocryptfs through cppcryptfs; EFS on eligible NTFS systems | age; OpenPGP interoperability | Separate driver installation and administrative provisioning from routine user access; preserve BitLocker and EFS recovery material. |
-| macOS | APFS data volumes; FileVault status and authorized management | Native encrypted disk images first; VeraCrypt optional | Cryptomator; securefs optional; gocryptfs remains beta | age; OpenPGP interoperability | FileVault boot/ownership semantics, macOS authorization and filesystem-driver installation are separate concerns. |
-| Linux | LUKS2 first; OpenZFS for existing ZFS installations | LUKS2 or VeraCrypt; stock and modified userspace implementations have different privilege requirements | gocryptfs; fscrypt where supported; Cryptomator optional | age; OpenPGP interoperability | Do not silently elevate an explicitly unprivileged request; validate kernel, filesystem and backend versions. |
-| FreeBSD | GELI first; native OpenZFS dataset encryption | GELI on mdconfig-backed files; VeraCrypt on supported releases | ZFS datasets; PEFS or securefs optional; gocryptfs FreeBSD support is only basic | age; OpenPGP interoperability | GEOM/mdconfig privileges and OS-specific mount/state discovery; do not substitute Linux losetup or /proc assumptions. |
-| NetBSD | CGD first | CGD on vnd-backed files | CGD-backed filesystem mounted at the desired directory; no fscrypt equivalent admitted | age from pkgsrc; OpenPGP or scrypt | Protect external CGD parameter files; gate KDFs by release and use correct-key verification. |
-| DragonFly BSD | Native dm_target_crypt and bundled LUKS tooling, subject to security/version review | vnconfig-backed disk plus the supported LUKS mapping | Mount the encrypted native filesystem at the desired directory; no independent native folder backend admitted | age from DPorts; OpenPGP only with a supported build or verified backports | Validate bundled cryptsetup/header/cipher capabilities and package patch status. Identified scrypt/restic/Kopia ports are unmaintained; do not treat their directory entries as maintained support. |
-| OpenBSD | softraid CRYPTO or RAID1C first | softraid over vnd-backed disk; VeraCrypt on officially supported releases | Use a mounted encrypted filesystem; no fscrypt equivalent admitted | age; OpenPGP or scrypt | bioctl/disklabel privileges, exact device identities, passphrase transport and filesystem support; avoid legacy Blowfish vnd creation. |
-
 ## Integration without paid backend licences
 
-Native OS interfaces and separately installed open-source tools can provide a no-paid-backend integration path. This does not make every library directly link-compatible or grant unrestricted binary redistribution. Existing OS licences, eligible editions and hardware still apply; no enterprise licence is required merely because a feature has enterprise management options.
-
-The following fee assessments describe integration through the OS interface or installed backend. They do not establish the right to relicense, embed or bundle every dependency. The broader inventory retains paid products for comparison; they are excluded from this shortlist.
+These historical comparisons cover installed tools and native OS
+interfaces. Check redistribution rights separately before linking or
+bundling components. Lurker excludes paid and trial filesystem drivers.
 
 | Methods | Free integration status | Conditions and sources |
 | --- | --- | --- |
@@ -352,7 +331,7 @@ The following fee assessments describe integration through the OS interface or i
 
 ### Research shortlist by OS without paid backends
 
-This shortlist groups surveyed options by OS and task, retaining their maintenance, runtime and licensing qualifications.
+This survey includes alternatives outside the [product catalog](../../DIRECTIVES/SPECS/CATALOGS/README.md).
 
 | OS | Disk or container | Folder or filesystem | File or archive | Backup |
 | --- | --- | --- | --- | --- |
@@ -364,7 +343,8 @@ This shortlist groups surveyed options by OS and task, retaining their maintenan
 | DragonFly BSD | Native dm-crypt/LUKS1 and file containers, only after security/version review | rclone crypt through DPorts | age; OpenSSL CMS; 7-Zip, subject to package qualification | No maintained option admitted from the checked ports |
 | OpenBSD | softraid CRYPTO/RAID1C and file containers; VeraCrypt on supported releases | rclone crypt | age; GnuPG; OpenSSL CMS; scrypt; 7-Zip | restic; BorgBackup; Kopia |
 
-This filtered list preserves the earlier runtime qualifications: macOS gocryptfs remains beta, FreeBSD gocryptfs support is basic, and unmaintained DragonFly scrypt/restic/Kopia ports are excluded. SOPS, SQLCipher and git-crypt retain their separate specialized assessments; licensing was not independently audited for those integrations in this follow-up.
+The fee comparison excludes unmaintained ports. It does not assess
+licensing for SOPS, SQLCipher or git-crypt.
 
 ## Cross-platform integration considerations
 
@@ -394,7 +374,7 @@ URLs are primary references inspected during the survey. Current/default manual 
 | S08 | Linux kernel dm-crypt documentation | https://www.kernel.org/doc/html/latest/admin-guide/device-mapper/dm-crypt.html |
 | S09 | cryptsetup supported formats and current release | https://gitlab.com/cryptsetup/cryptsetup/-/blob/main/README.md |
 | S10 | DragonFly native disk-encryption features | https://www.dragonflybsd.org/features/ |
-| S11 | DragonFly bundled cryptsetup manual | https://man.dragonflybsd.org/?command=cryptsetup&section=8 |
+| S11 | DragonFly BSD base cryptsetup manual | https://man.dragonflybsd.org/?command=cryptsetup&section=8 |
 | S12 | DragonFly dm_target_crypt manual | https://man.dragonflybsd.org/?command=dm_target_crypt&section=4 |
 | S13 | VeraCrypt supported operating systems | https://veracrypt.io/en/Supported%20Operating%20Systems.html |
 | S14 | VeraCrypt privileges and driver installation | https://veracrypt.io/en/Using%20VeraCrypt%20Without%20Administrator%20Privileges.html |
