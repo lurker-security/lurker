@@ -249,9 +249,8 @@ impl Runtime {
     fn reserve(
         &self,
         source: &Path,
-        mountpoint: &Path,
+        destination: Option<(&Path, bool)>,
         readonly: bool,
-        created_mountpoint: bool,
         provider: Provider,
     ) -> AppResult<(PathBuf, Session)> {
         let nonce = SystemTime::now()
@@ -266,6 +265,19 @@ impl Runtime {
             .create(&dir)
             .map_err(|e| AppError::io("Failed to reserve userspace session", e))?;
         secure_directory(&dir.join("raw"))?;
+        // FUSE may only be allowed in the login runtime. Keep the temporary
+        // initialization mount here too, separate from ciphertext staging.
+        let (mountpoint, created_mountpoint) = match destination {
+            Some((path, created)) => (path.to_owned(), created),
+            None => {
+                let private = dir.join("filesystem");
+                fs::DirBuilder::new()
+                    .mode(0o700)
+                    .create(&private)
+                    .map_err(|e| AppError::io("Failed to reserve initial filesystem mount", e))?;
+                (private, true)
+            }
+        };
         let metadata =
             fs::metadata(source).map_err(|e| AppError::io("Failed to inspect container", e))?;
         let session = Session {
@@ -276,7 +288,7 @@ impl Runtime {
             source: source.into(),
             source_device: metadata.dev(),
             source_inode: metadata.ino(),
-            mountpoint: mountpoint.into(),
+            mountpoint,
             created_mountpoint,
             raw_mount_id: None,
             filesystem_mount_id: None,
@@ -387,6 +399,30 @@ fn find_program_with_path(name: &str, path: Option<OsString>) -> AppResult<PathB
 #[cfg(test)]
 mod program_lookup_tests {
     use super::*;
+
+    #[test]
+    fn initialization_reserves_private_runtime_mounts_separate_from_ciphertext() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("staging");
+        let runtime = Runtime {
+            path: root.path().join("runtime"),
+            _lock: File::create(&source).unwrap(),
+        };
+        secure_directory(&runtime.path).unwrap();
+        for provider in [Provider::Veracrypt4, Provider::Luks1V1, Provider::Luks2V1] {
+            let (dir, session) = runtime.reserve(&source, None, false, provider).unwrap();
+            assert_eq!(dir.parent(), Some(runtime.path.as_path()));
+            assert_eq!(session.mountpoint, dir.join("filesystem"));
+            assert!(session.created_mountpoint);
+            assert_eq!(session.source, source);
+            assert_eq!(fs::symlink_metadata(&session.mountpoint).unwrap().mode(), 0o40700);
+            assert!(dir.join("raw").is_dir());
+        }
+        let target = root.path().join("explicit");
+        let (_, session) = runtime.reserve(&source, Some((&target, false)), true, Provider::Luks1V1).unwrap();
+        assert_eq!(session.mountpoint, target);
+        assert!(!session.created_mountpoint && session.readonly && !target.exists());
+    }
 
     #[test]
     fn system_tools_remain_available_without_a_login_path() {
@@ -1376,7 +1412,7 @@ fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) 
     };
     if c.open_only {
         // No filesystem worker or recovery journal is needed for a raw view.
-        let (dir, mut session) = runtime.reserve(&source, &runtime.path.join("unmounted"), c.readonly, false, Provider::for_method(c.volume_type)?)?;
+        let (dir, mut session) = runtime.reserve(&source, Some((&runtime.path.join("unmounted"), false)), c.readonly, Provider::for_method(c.volume_type)?)?;
         if let Err(error) = open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref()) {
             close_session(tools, &dir, &session)?;
             return Err(error);
@@ -1403,7 +1439,7 @@ fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) 
     {
         return Err(AppError::new("Mountpoint must be an empty directory."));
     }
-    let (dir, mut session) = runtime.reserve(&source, &mountpoint, c.readonly, created, Provider::for_method(c.volume_type)?)?;
+    let (dir, mut session) = runtime.reserve(&source, Some((&mountpoint, created)), c.readonly, Provider::for_method(c.volume_type)?)?;
     let result = (|| {
         open_raw(tools, &dir, &mut session, &secret, c.keyfile.as_deref())?;
         drop(secret);
@@ -1611,10 +1647,10 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             Some(file)
         };
         let pinned = staging::Staged::from_creator(&temporary, formatted, size)?;
-        let init_mount = staging.join("filesystem");
-        fs::create_dir(&init_mount)
-            .map_err(|e| AppError::io("Failed to reserve initial filesystem mount", e))?;
-        let (dir, mut session) = runtime.reserve(&temporary, &init_mount, false, true, Provider::for_method(c.volume_type)?)?;
+        let (dir, mut session) = runtime.reserve(
+            &temporary, None, false, Provider::for_method(c.volume_type)?,
+        )?;
+        let init_mount = session.mountpoint.clone();
         let identity = (session.source_device, session.source_inode);
         let prepared = (|| {
             pinned.verify(&temporary, Some(identity))?;
