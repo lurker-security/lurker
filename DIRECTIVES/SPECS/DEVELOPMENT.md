@@ -18,9 +18,9 @@ on the latest stable OS with updates, or current stable packages on rolling syst
 Pins reproduce a build. Refresh bundled sources, hashes and patches as
 new stable versions become available.
 
-When changing how Lurker reads existing data, reopen a vault or decrypt a
-file from the previous release with the original credentials and metadata.
-Compare the recovered bytes with the original.
+When upgrading a bundled encryption engine, open a vault or decrypt a
+file created by the previous release. Use the original credentials and
+compare the recovered contents with the original.
 
 ## Encryption sources
 
