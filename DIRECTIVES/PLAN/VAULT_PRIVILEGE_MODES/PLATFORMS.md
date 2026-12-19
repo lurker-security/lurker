@@ -186,7 +186,7 @@ broker can never supply missing user-level cryptography.
 
 - [ ] Preserve privileged native FFS synchronous writes, vnd identity,
   authenticated auxiliary generation, shutdown ordering and import limits.
-- [ ] Grey out Unprivileged, including when a user can authorize filesystem
+- [ ] Hide the selector, including when a user can authorize filesystem
   work. Native FUSE mount and unmount require root. The current crypto
   engine also requires root. Never offer a fully user-run FUSE route.
 - [ ] Revisit only if a separate user-only VeraCrypt sector engine can
@@ -203,7 +203,7 @@ broker can never supply missing user-level cryptography.
 
 ### DragonFly BSD
 
-- [ ] Grey out Unprivileged for both LUKS1 and VeraCrypt. Report the
+- [ ] Hide the selector for both LUKS1 and VeraCrypt. Report the
   privileged encrypted-file attachment and mapper dependency, even for
   raw open. Do not enable either based on FUSE presence, filesystem
   authorization or group membership.

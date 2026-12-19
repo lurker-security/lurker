@@ -30,14 +30,13 @@ mount each answer a different question. None proves a writable lifecycle.
   Keep missing host support visible. Never infer a pass from a sibling row.
 - [ ] Generate mode cases only for [implemented vaults](PLATFORMS.md#current-implementations).
   Exercise VeraCrypt independently on macOS, FreeBSD, OpenBSD and
-  DragonFly BSD. Include DragonFly LUKS1. For each unavailable mode,
-  require refusal before secret input, authorization, file creation,
-  attachment or mutation. Verify that both clients agree.
-- [ ] On the assigned Apple silicon Mac, verify omitted mode and explicit
-  Unprivileged use the same VeraCrypt file workflow through close. Check
-  that discovery and the desktop keep Privileged unavailable. Reject the
-  explicit privileged request in both CLI and helper before any prompt
-  or state change, even with cached filesystem authorization.
+  DragonFly BSD. Include DragonFly LUKS1. For a single supported mode,
+  check that either CLI value announces and uses it. The desktop hides
+  the selector. A missing Linux dependency still disables only its mode.
+- [ ] On the assigned Apple silicon Mac, verify that omission and both
+  CLI values use login-user VeraCrypt through close. Verify the helper
+  still rejects direct requests for privileged file encryption, even
+  with cached filesystem authorization.
 
 ## 2. Prove who does the work
 

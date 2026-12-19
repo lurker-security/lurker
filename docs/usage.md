@@ -87,9 +87,15 @@ lurker unmount private
 - FreeBSD and OpenBSD support privileged VeraCrypt. DragonFly BSD supports
   privileged LUKS1 and VeraCrypt.
 
-An unavailable explicit choice stops the operation. Lurker never retries a
-failed unlock with more privilege. Omit `--mode` on `close`, `unmount` and
-`sessionClose` to use the session owner. A supplied mode must match.
+When the OS supports only one mode for a file vault, either `--mode` value
+uses that mode. The CLI tells you which one. For example, on OpenBSD,
+`--mode unprivileged` still uses privileged VeraCrypt and may require
+administrator approval.
+
+On Linux, a missing prerequisite stops an explicitly selected mode.
+Lurker never retries a failed unlock with more privilege. Omit `--mode`
+on `close`, `unmount` and `sessionClose` to use the session owner. Where
+both modes exist, a supplied mode must match the owner.
 Devices, directories, individual-file encryption and maintenance have
 their own authorization rules and reject `--mode`.
 
@@ -118,9 +124,9 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 
 Choose **Vault**, **Directory** or **File**, then an action and method. The sidebar follows the [CLI groups](actions.md). The File tab accepts one dropped regular file or a file picked in the form. Choose an output path and credential. Credentials are cleared after submission. Use the zoom controls for text sizing.
 
-For a supported file vault, choose **Privileged** or **Unprivileged** beside
-the method. Unavailable choices explain what is missing. The session list
-shows which mode owns each open vault.
+The **Privileged** and **Unprivileged** buttons appear beside the method
+only when the OS supports both modes for that file vault. A disabled
+choice explains what is missing. The session list shows the owning mode.
 
 In **Shredder**, drop or choose one regular file. **Scramble** overwrites its contents with random bytes and keeps the file. **Shred** also deletes it after verification, bypassing Trash. Once you click either action, **it starts automatically in 10 seconds**. Click the action in the dialog to start immediately, or cancel with **Cancel**, Escape or by closing the window. Earlier copies may survive on SSDs, in snapshots or in backups.
 

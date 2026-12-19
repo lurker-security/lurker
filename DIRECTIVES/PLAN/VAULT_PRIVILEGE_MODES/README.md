@@ -106,8 +106,10 @@ live session.
   privileged by default, the existing eligible VeraCrypt login-user preference
   on Linux, macOS native file routing and BSD native defaults. Resolve once
   before dispatch. Where no prior route exists use the qualified login-user
-  route first. An explicit unavailable selection is an error. An explicit
-  Unprivileged request from root must fail before any secret or backend probe.
+  route first. On single-mode platforms accept either CLI value and
+  announce the supported mode. Missing prerequisites on dual-mode platforms
+  must never change an explicit choice. Effective Unprivileged requests
+  from root must fail before any secret or backend probe.
   Preserve the existing automatic writer/reader rules within the selected
   route. Do not add an access-mode switch.
 
@@ -119,8 +121,8 @@ live session.
   VeraCrypt for unidentified Linux files. Reject a conflicting version and
   never reinterpret a damaged LUKS header as VeraCrypt automatically.
 - [ ] For `close`, `unmount` and supported `sessionClose`, omit the selector
-  in the UI and use the owner. Accept a supplied CLI mode only as a matching
-  assertion. Reject mismatches before touching storage. Validate `--tag`
+  in the UI and use the owner. Where both modes exist, require a supplied
+  CLI mode to match the owner before touching storage. Validate `--tag`
   only for compatible native LUKS mappings. Keep a wrong or ambiguous
   target from becoming a request to close an unrelated mapping.
 - [ ] Reject explicit mode for devices (including aliases), directories,
@@ -133,17 +135,15 @@ live session.
   authorization in human and JSON session results. Give CLI errors the
   same reasons as disabled controls. No secrets in discovery output.
 - [ ] For [macOS VeraCrypt file vaults](PLATFORMS.md#macos), keep
-  Unprivileged as the only mode. Omission and `--mode unprivileged`
-  use the same upstream login-session workflow. Grey out Privileged
-  and reject `--mode privileged` before requesting credentials. Explain
-  that macOS runs VeraCrypt file vaults as the login user. Any necessary
+  Unprivileged as the only mode. Omission and both CLI values use the
+  same upstream login-session workflow. Hide the selector. Any necessary
   filesystem authorization leaves the vault mode unchanged.
 - [ ] In `lurker-desktop/src/logic.rs`, `main.rs` and `ui/app-window.slint`
   add two adjacent native Slint choices next to the vault method. Show
-  them only for eligible file actions and a selected or identified LUKS or
-  VeraCrypt method. Keep an unavailable mode visible, grey and inaccessible
-  to activation, with an accessible reason. Hide the control on device
-  selection. Show the owning mode on active sessions.
+  them only for eligible file actions when the OS supports both modes
+  for the chosen method. If a prerequisite is missing, disable that choice
+  and explain why. Hide the control on device selection. Show the owning
+  mode on active sessions.
 - [ ] Keep filesystem and mode choices consistent in both directions.
   If a selection becomes unavailable, retain it disabled and block submit
   until corrected. Never silently replace an explicit selection or filesystem.
@@ -199,7 +199,7 @@ live session.
    compatibility with existing sessions before release.
 2. Qualify Linux login-user LUKS2 and LUKS1 separately. In parallel, audit
    actual authority on existing macOS and BSD paths. Gate each new adapter
-   independently. Keep unavailable modes disabled with a reason.
+   independently. Hide the selector on single-mode platforms.
 3. Require security checks and native evidence for every advertised tuple.
    Keep packages, migration notes, setup and test specifications consistent with the
    [vault profiles](../../SPECS/CATALOGS/VAULTS.md) and protocol versions.
