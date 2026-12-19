@@ -74,7 +74,16 @@ class LinuxKernelTests(unittest.TestCase):
             self.assertEqual(record["status"], "blocked")
             self.assertEqual(record["observed"]["vermagic"], "6.12.118-cloud SMP")
 
-    def test_builtin_identity_requires_the_selected_cohort_inventory(self):
+    def test_distribution_driver_needs_only_native_availability(self):
+        with patch("lurker_lab.common.linux_kernel.trusted_path"), \
+             patch("lurker_lab.common.linux_kernel.subprocess.run") as query:
+            query.return_value = subprocess.CompletedProcess([], 0, __file__, "")
+            row = module("ext4", "running", "/sbin/modinfo")
+            self.assertEqual(row["status"], "ready")
+            self.assertEqual(query.call_count, 1)
+            self.assertEqual(query.call_args.args[0], ["/sbin/modinfo", "-k", "running", "-F", "filename", "ext4"])
+
+    def test_builtin_inventory_is_checked_for_experimental_drivers(self):
         for name, entries, expected in (("fuse", "kernel/fs/fuse/fuse.ko\n", "ready"),
                                         ("dm_crypt", "kernel/drivers/md/dm-crypt.ko\n", "ready"),
                                         ("btrfs", "kernel/fs/btrfs/btrfs.ko\n", "ready"),
