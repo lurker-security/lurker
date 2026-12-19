@@ -76,7 +76,10 @@ fn storage_kind(path: &Path) -> AppResult<SourceKind> {
 
 pub(crate) fn luks_header(path: &Path) -> Option<VolumeType> {
     let m = path.metadata().ok()?;
-    if !m.is_file() && !m.file_type().is_block_device() {
+    if m.is_file() {
+        return file_method_hint(path);
+    }
+    if !m.file_type().is_block_device() {
         return None;
     }
     use std::os::unix::fs::OpenOptionsExt;
@@ -100,15 +103,24 @@ fn read_header(file: &mut File) -> Option<VolumeType> {
     }
 }
 
-/// For the automatic vault selector only. Never probe devices or wait on a FIFO.
-/// This hint cannot authorize an operation. Routing inspects the source again.
+/// Never probe devices or wait on a FIFO for automatic file selection.
+/// Dispatch rechecks the identity before authorizing an operation.
 pub fn file_method_hint(path: &Path) -> Option<VolumeType> {
-    use std::os::unix::fs::OpenOptionsExt;
     let before = path.metadata().ok()?;
-    if !before.is_file() { return None; }
-    let mut file = File::options().read(true)
-        .custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_NOFOLLOW)
-        .open(path).ok()?;
+    if !before.is_file() {
+        return None;
+    }
+    #[cfg(target_os = "linux")]
+    let mut file = crate::linux_source::open_regular(path).ok()?;
+    #[cfg(not(target_os = "linux"))]
+    let mut file = {
+        use std::os::unix::fs::OpenOptionsExt;
+        File::options()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_NOFOLLOW)
+            .open(path.canonicalize().ok()?)
+            .ok()?
+    };
     let actual = file.metadata().ok()?;
     if !actual.is_file() || (before.dev(), before.ino()) != (actual.dev(), actual.ino()) {
         return None;
@@ -121,6 +133,8 @@ fn automatic_selector_requires_an_identified_regular_file() {
     let dir = tempfile::tempdir().unwrap();
     assert_eq!(file_method_hint(dir.path()), None);
     let path = dir.path().join("vault");
+    let alias = dir.path().join("alias");
+    std::os::unix::fs::symlink(&path, &alias).unwrap();
     for (header, kind) in [
         (b"LUKS\xba\xbe\0\x01", Some(VolumeType::Luks1)),
         (b"LUKS\xba\xbe\0\x02", Some(VolumeType::Luks)),
@@ -128,6 +142,7 @@ fn automatic_selector_requires_an_identified_regular_file() {
     ] {
         fs::write(&path, header).unwrap();
         assert_eq!(file_method_hint(&path), kind);
+        assert_eq!(file_method_hint(&alias), kind);
     }
 }
 
@@ -325,7 +340,7 @@ impl Request {
             if kind == VolumeType::Auto && source.is_dir() {
                 kind = crate::folder::detect_type(source)?;
             } else if source.is_file() {
-                if let Some(actual) = luks_header(source) {
+                if let Some(actual) = file_method_hint(source) {
                     if kind != VolumeType::Auto
                         && kind != actual
                         && !matches!(action, MigrateEncryption | Convert)

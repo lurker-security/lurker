@@ -5,6 +5,26 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
+/// Resolve ordinary aliases without first opening a substituted device,
+/// pipe or socket for I/O. Read only the file pinned by O_PATH.
+pub(crate) fn open_regular(path: &Path) -> std::io::Result<File> {
+    use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
+    let pin = File::from(openat2(
+        CWD,
+        path,
+        OFlags::PATH | OFlags::CLOEXEC,
+        Mode::empty(),
+        ResolveFlags::NO_MAGICLINKS,
+    )?);
+    if !pin.metadata()?.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Expected a regular file.",
+        ));
+    }
+    File::open(format!("/proc/self/fd/{}", pin.as_raw_fd()))
+}
+
 // The inode lock serializes startup across aliases and with the private
 // userspace crypto driver, which retains the same lock through dismount.
 pub(crate) fn lock_file_source(path: &Path) -> AppResult<File> {

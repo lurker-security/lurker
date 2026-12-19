@@ -110,27 +110,12 @@ pub(crate) fn prompt_passphrase(prompt: &str) -> std::io::Result<String> {
 
 #[cfg(target_os = "linux")]
 pub(crate) fn pin_keyfile(path: &Path) -> AppResult<File> {
-    use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
-    // O_PATH resolves an ordinary alias without opening a substituted device,
-    // pipe or socket for I/O. Reopen only the verified regular file.
-    let pin = File::from(
-        openat2(
-            CWD,
-            path,
-            OFlags::PATH | OFlags::CLOEXEC,
-            Mode::empty(),
-            ResolveFlags::NO_MAGICLINKS,
-        )
-        .map_err(|e| AppError::io("Pin keyfile", e.into()))?,
-    );
-    let meta = pin
-        .metadata()
-        .map_err(|e| AppError::io("Inspect keyfile", e))?;
-    if !meta.is_file() || meta.len() == 0 {
+    let file = crate::linux_source::open_regular(path)
+        .map_err(|e| AppError::io("Pin keyfile", e))?;
+    if file.metadata().map_err(|e| AppError::io("Inspect keyfile", e))?.len() == 0 {
         return Err(AppError::new("Keyfile must be a non-empty regular file."));
     }
-    File::open(format!("/proc/self/fd/{}", pin.as_raw_fd()))
-        .map_err(|e| AppError::io("Read pinned keyfile", e))
+    Ok(file)
 }
 
 // VeraCrypt mixes a separate binary keyfile into the password. Keep the
