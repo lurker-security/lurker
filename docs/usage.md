@@ -4,6 +4,31 @@
 
 See the [product support tables](../README.md), [environment setup](../DIRECTIVES/ENVIRONMENT_SETUP/README.md), [build and packaging](../DIRECTIVES/BUILD_AND_PACKAGING/README.md), and [test suites](../DIRECTIVES/TEST_SUITES/README.md).
 
+## Installation requirements
+
+Install the Lurker package for your platform. Use the latest stable OS
+with current updates, or the current stable packages on a rolling
+distribution. The [support catalog](../DIRECTIVES/SPECS/CATALOGS/README.md)
+lists the methods and filesystems available on each target.
+
+| What you want to use | What you need |
+| --- | --- |
+| age, VeraCrypt or a portable directory engine | Lurker includes age and the private engines selected for your platform. No separate age or VeraCrypt installation is required. |
+| LUKS, Apple disk images, APFS Encrypted or native BSD encryption | Use the stable tools supported by your OS. Linux needs cryptsetup. FreeBSD PEFS needs the utility and module from the same matching package. |
+| GnuPG or OpenSSL CMS | Install the corresponding supported tool if it is missing. CMS needs OpenSSL 3 or newer and its matching libcrypto. |
+| An additional filesystem | Prefer your OS's official stable formatter and driver packages. Check the [filesystem requirements](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md) for any separate helper or extension. |
+
+The encryption engine unlocks a vault. Your system also needs a way to
+mount the filesystem inside it. For example, Linux OpenZFS needs tools
+and a module compatible with your distribution kernel. If that combination
+is unavailable, choose another supported filesystem for a new vault.
+Keep existing volumes intact.
+
+You may need to enable user mounts, load a packaged module or update
+`mkinitcpio` hooks. Approving macFUSE may require selecting Reduced
+Security in macOS Recovery. Keep the stable system kernel. Lurker
+excludes custom kernel patches and commercial or trial filesystem drivers.
+
 ## Repository layout
 
 | Directory | Contents |
@@ -17,7 +42,7 @@ See the [product support tables](../README.md), [environment setup](../DIRECTIVE
 | [tools/environment/](../tools/environment/) | Host preparation and prerequisite builders |
 | [tools/build/](../tools/build/) | Source checks, private backends and packaging |
 | [tools/qa/](../tools/qa/) | Package tests, [case descriptions](../tools/qa/cases/inventory.json), [fixtures](../tools/qa/fixtures/) and [templates](../tools/qa/templates/) |
-| [tools/standalone/dragonfly/](../tools/standalone/dragonfly/) | [DragonFly development pilots](../DIRECTIVES/TEST_SUITES/platforms/DRAGONFLYBSD.md) that combine staged components with mount checks |
+| [tools/standalone/dragonfly/](../tools/standalone/dragonfly/) | [Inactive DragonFly directory pilots](../DIRECTIVES/TEST_SUITES/platforms/DRAGONFLYBSD.md) that combine staged components with mount checks |
 | `DIRECTIVES/` | Markdown instructions, specifications, open plans and roadmap |
 | [docs/qa/](qa/) | Generated [test case inventory](qa/TEST_CASES.html) |
 | [docs/research/](research/) | Engineering studies and inactive source and patch samples |
@@ -110,9 +135,9 @@ lurker mount --method veracrypt vault.hc private
 lurker unmount private
 ```
 
-VeraCrypt has no public identifying header. Specify `--method veracrypt` for an unidentified volume. Lurker authenticates it locally. It accepts a password or one keyfile with the default PIM. Linux uses the login-user path for eligible regular files when the private crypto helper, filesystem helper and FUSE runtime are ready. Device operations and other kernel paths request authorization as needed. Failed authentication never triggers an elevated retry. Close uses the owning session.
+VeraCrypt has no public identifying header. Specify `--method veracrypt` for an unidentified volume. Lurker authenticates it locally. It accepts a password or one keyfile with the default PIM. Linux uses the login-user path for eligible regular files when the bundled crypto helper, [separately installed filesystem helper](../DIRECTIVES/ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md) and FUSE runtime are ready. Device operations and other kernel paths request authorization as needed. Failed authentication never triggers an elevated retry. Close uses the owning session.
 
-The native VeraCrypt console owns the entropy and confirmation prompts for `changeKey`, `metadataBackup` and `metadataRestore`. Run those actions in a terminal with `--method veracrypt` and follow the file prompt exactly. Linux `testKey` uses cryptsetup. The backup check authenticates a temporary header copy on Linux without proving a match to the original. Other platforms can check backup length only. Availability depends on the installed console or tcplay.
+The native VeraCrypt console owns the entropy and confirmation prompts for `changeKey`, `metadataBackup` and `metadataRestore`. Run those actions in a terminal with `--method veracrypt` and follow the file prompt exactly. Linux `testKey` uses cryptsetup. The backup check authenticates a temporary header copy on Linux without proving a match to the original. Other platforms can check backup length only. Availability depends on the console or tcplay backend included for your platform.
 
 ## Directory and native BSD CLI backends
 
@@ -185,7 +210,7 @@ session. Preserve the complete original container as usual.
 
 ### DragonFly BSD VeraCrypt file containers
 
-Packages built with the DragonFly VeraCrypt candidate include `lurker-tcplay`.
+The DragonFly BSD package includes `lurker-tcplay` for VeraCrypt.
 Use the native administrator authorization path for these operations.
 
 ```bash
@@ -207,10 +232,11 @@ choose **FAT32 for exchange** in the desktop create form. Use a normal file cont
 AES, Serpent, or Twofish, SHA-512, PIM 0, and FAT32 with clusters of at least
 4 KiB and a 4 KiB-aligned data region. The minimum create size is 260 MiB. Use either a password of up to 64 UTF-8 bytes or `--key-file FILE`.
 FAT32 allows files up to 4 GiB minus one byte. Its ownership and permissions
-come from each mount and apply to the invoking user. On DragonFly 6.4.2, use
-portable ASCII filenames. Native FAT32 rejects directory `fsync` and lacks the
-locking SQLite needs. On DragonFly 6.4.2, abrupt power loss can lose writes
-after `fsync` reports success on either filesystem. The DragonFly 6.4.2 native mapper cannot enforce a read-only mapping.
+come from each mount and apply to the invoking user. Use portable ASCII
+filenames. The tested DragonFly FAT32 driver rejects directory `fsync`
+and lacks the locking SQLite needs. On both FAT32 and HAMMER2, abrupt
+power loss can lose writes after `fsync` reports success. The tested
+native mapper cannot enforce a read-only mapping.
 
 When a sparse HAMMER2 container's backing UFS runs out of space, writes can
 still report success and close can stall. Free space on the filesystem that

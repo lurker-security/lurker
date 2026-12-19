@@ -37,7 +37,7 @@ Protect disks, containers, directories and individual files with the CLI or the 
       <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
       <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
       <td>○</td>
-      <td><img src="assets/readme/status/onion.png" width="24" align="absmiddle" alt="Wrapper"></td>
+      <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
       <td>○</td>
     </tr>
     <tr height="60">
@@ -146,7 +146,7 @@ Protect disks, containers, directories and individual files with the CLI or the 
       <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
       <td>○</td>
       <td>○</td>
-      <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
+      <td><sup>—</sup></td>
       <td>○</td>
     </tr>
     <tr height="60">
@@ -156,7 +156,7 @@ Protect disks, containers, directories and individual files with the CLI or the 
       <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
       <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
       <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
-      <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
+      <td><sup>—</sup></td>
       <td>○</td>
     </tr>
     <tr height="60">
@@ -166,7 +166,7 @@ Protect disks, containers, directories and individual files with the CLI or the 
       <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
       <td>○</td>
       <td>○</td>
-      <td><img src="assets/readme/status/avocado.png" width="24" align="absmiddle" alt="Included"></td>
+      <td><sup>—</sup></td>
       <td>○</td>
     </tr>
     <tr height="60">
@@ -251,13 +251,15 @@ Protect disks, containers, directories and individual files with the CLI or the 
   </tbody>
 </table>
 
-The included/wrapper icons identify the encryption integration with native lifecycle coverage, within the tested backend and source-kind scope. They do not qualify every filesystem, physical device, desktop flow or failure scenario. Windows, BitLocker, EFS and securefs remain planned within their approved scope.
+The icons show how each platform provides encryption. See the [support catalog](DIRECTIVES/SPECS/CATALOGS/README.md) for the available operations, devices and filesystems. Windows, BitLocker, EFS and securefs remain planned.
 
-CryFS is qualified on all six Unix OSes; OpenBSD and NetBSD exclude exFAT backing. FreeBSD uses unmodified upstream CryFS. FreeBSD PEFS still excludes NTFS/exFAT. NetBSD CryFS uses the packaged puffs and ReFUSE libraries and requires [user-mount permissions](DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md#cryfs). SQLite WAL remains unsupported.
+OpenBSD and NetBSD exclude exFAT backing for CryFS. FreeBSD uses unmodified upstream CryFS. FreeBSD PEFS excludes NTFS and exFAT. NetBSD CryFS uses the packaged puffs and ReFUSE libraries and requires [user-mount permissions](DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md#cryfs). SQLite WAL remains unsupported.
 
-🛈 DragonFly LUKS1 has limited sudden-power-loss resilience. HAMMER2 data-loss, full-storage stall and kernel-panic risks remain documented; ordinary lifecycle/reboot passes do not resolve them. Latest DragonFly directory-engine qualification covers the CLI/helper; GUI storage interaction was excluded.
+🛈 DragonFly BSD uses native LUKS1 and includes a private tcplay backend for VeraCrypt. Directory engines require writable FUSE and are absent from the stable package. LUKS1 has limited sudden-power-loss resilience. HAMMER2 has known risks of data loss, stalls on full storage and kernel panics.
 
 ## Dependencies
+
+Use the latest stable OS and updates, or current stable packages on a rolling distribution. Lurker includes the engines marked 🥑. You can use those methods without installing the corresponding applications. The host still supplies native storage tools, filesystem support and mount permissions. See [installation requirements](docs/usage.md#installation-requirements).
 
 <table width="100%">
   <thead>
@@ -295,20 +297,20 @@ CryFS is qualified on all six Unix OSes; OpenBSD and NetBSD exclude exFAT backin
     </tr>
     <tr>
       <td>NetBSD</td>
-      <td>—</td>
+      <td><code>fuse-exfat</code> for exFAT<br><code>fuse-ntfs-3g</code> and <code>ntfsprogs</code> for NTFS</td>
       <td><code>cgdconfig</code>, <code>vndconfig</code>, <code>newfs</code>, <code>mount</code>, <code>umount</code></td>
-      <td>—</td>
+      <td>Private puffs, ReFUSE and perfuse libraries</td>
     </tr>
     <tr>
       <td>DragonFly&nbsp;BSD</td>
-      <td><code>fusefs-libs</code></td>
+      <td>—</td>
       <td><code>cryptsetup</code>, <code>dmsetup</code>, <code>vnconfig</code>, <code>kldload</code>, <code>newfs</code>, <code>mount</code>, <code>umount</code></td>
-      <td>Private Java runtime for Cryptomator</td>
+      <td>—</td>
     </tr>
   </tbody>
 </table>
 
-On DragonFly BSD, directory mounting and closing require administrator authorization. CryFS also runs its engine as root with the upstream allocator. gocryptfs and Cryptomator run their engines as the login user; Cryptomator includes a private Java runtime.
+On Linux, login-user VeraCrypt also needs the [separate filesystem helper](DIRECTIVES/ENVIRONMENT_SETUP/native/linux-userspace/HOST_FILESYSTEM.md). macOS users install and approve the [FUSE runtimes](DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes) separately.
 
 For file encryption, age is included with Lurker. GnuPG requires an installed `gpg`. OpenSSL CMS requires OpenSSL 3 or newer and its matching `libcrypto`. macOS, OpenBSD and DragonFly BSD may require a separate OpenSSL package alongside system LibreSSL. These dependencies are needed only for their respective backends.
 
@@ -353,44 +355,36 @@ Each operation takes one file and produces one file. Archiving and compression a
 
 See the [file encryption cases](DIRECTIVES/TEST_SUITES/FILE_CRYPTO.md) and [CLI examples](docs/usage.md#encrypt-and-decrypt-individual-files).
 
-## Filesystem Tested
+## Filesystems inside encrypted volumes
 
-Linux, macOS and BSD cells benchmark the filesystem inside VeraCrypt or native OS disk/container encryption. Ticks describe tested Create + Read/Write workflows; reader-only access is marked separately. Directory-encryption backing limits are separate and do not lower these cells. Qualification applies to the recorded disk backend and source kind; it does not certify every combination, every filesystem feature or sudden-power-loss durability. Windows filesystem integration is planned; its cells do not claim current support.
+These are the [stable filesystem options](DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md) for VeraCrypt or native disk and container encryption. Availability depends on the encryption method, device type and installed drivers. [Directory backing limits](DIRECTIVES/SPECS/CATALOGS/FOLDERS.md#backing-filesystem-limits) apply separately.
 
 | Filesystem | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD | Windows |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ext4 | ✅ | ☑️ | ☑️ | ⚠️ R/O | ☑️ | ✅ | ○ |
+| ext4 | ✅ | — | ☑️ | ⚠️ R/O | — | — | ○ |
 | Btrfs | ✅ | ☑️¹ | ☑️¹ | — | — | — | ○ |
-| XFS | ✅ | ☑️¹ | ☑️¹ | ⚠️ R/O | — | — | ○ |
-| APFS | ☑️ | ✅ | ⚠️ R/O | ⚠️ R/O | — | — | ○ |
-| UFS1 / FFSv1 | ☑️ | — | ✅ | ✅ | ✅ | ✅ | ○ |
-| UFS2 / FFSv2 | ☑️² | ☑️² | ✅ | ✅ | ✅ | — | ○ |
-| HAMMER2 | ✅² | — | ☑️² | — | ☑️ | ✅² | ○ |
-| NTFS | ☑️ | ☑️ | ☑️ | ✅ | ☑️³ | ✅ | ○ |
-| exFAT | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ○ |
-| ZFS / OpenZFS | ✅ | ✅ | ✅ | — | ☑️⁴ | — | ○ |
+| XFS | ✅ | ☑️¹ | ☑️¹ | — | — | — | ○ |
+| APFS | — | ✅ | — | — | — | — | ○ |
+| UFS1 / FFSv1 | — | — | ✅ | ✅ | ✅ | ✅ | ○ |
+| UFS2 / FFSv2 | — | — | ✅ | ✅ | ✅ | — | ○ |
+| HAMMER2 | — | — | — | — | ☑️² | ✅² | ○ |
+| NTFS | ☑️ | ☑️ | ☑️ | ✅ | ☑️³ | — | ○ |
+| exFAT | ✅ | ✅ | ✅ | ✅ | ✅ | — | ○ |
+| FAT32 | ✅ | ✅ | — | — | ✅ | ☑️ | — |
+| ZFS / OpenZFS | ☑️⁴ | ✅ | ✅ | — | ☑️⁴ | — | ○ |
 
-**Legend**
+- **✅** Creation and read/write access in the listed scope.
+- **☑️** Creation and read/write access with platform, feature or backend restrictions.
+- **⚠️ R/O** Automatic read-only access to compatible existing VeraCrypt files. Creation and writes are unavailable.
+- **○** Planned. **—** Unavailable in stable scope.
+- **¹** A separate native guardian is required. macOS supports VeraCrypt regular files only. FreeBSD supports GELI and private VeraCrypt files and guarded data partitions.
+- **²** NetBSD requires a [matching module package](DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-hammer2). See the DragonFly BSD reliability warning above.
+- **³** NetBSD NTFS uses fixed ownership and permissions. Named ACL changes are unavailable.
+- **⁴** Linux OpenZFS requires compatible tools and a module for the stable distribution kernel. Availability varies by distribution. NetBSD reboot tests require graceful pool export.
 
-- **✅** Create + Read/Write qualified in the documented scope.
-- **☑️** Create + Read/Write qualified with filesystem-feature or disk-backend restrictions. Routine host prerequisites do not lower a cell.
-- **⚠️ R/O** Existing filesystem reading qualified; no creation or writes. Ordinary mount selects the available reader automatically, without an access-mode selector or additional notice.
-- **○** Planned; no qualified current Lurker implementation.
-- **—** No qualified current Lurker workflow. Diagnostic host readers do not establish product support.
-- **¹** Separately installed native guardian required. macOS supports VeraCrypt regular-file containers only; FreeBSD supports GELI and private VeraCrypt containers and guarded data partitions. See the [host setup guide](DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md).
-- **²** Experimental driver or unresolved reliability limits; successful ordinary workflows are not a reliability certification. macOS UFS2 also refuses directory moves between parents.
-- **³** NetBSD NTFS uses fixed caller UID/GID and modes; named ACL changes are unsupported.
-- **⁴** NetBSD encrypted ZFS reboot qualification requires configured graceful pool export; direct reboot, crash and stock recovery behavior are not covered.
+Linux login-user VeraCrypt supports regular files with Btrfs, ext4, XFS, NTFS, exFAT or FAT32. DragonFly BSD offers FAT32 for [VeraCrypt file exchange](docs/usage.md#dragonfly-bsd-veracrypt-file-containers). OpenBSD reads a [restricted ext4 profile](DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#openbsd).
 
-Linux coverage includes Arch, Debian, Ubuntu, Fedora, openSUSE and Gentoo on their qualified kernel/driver configurations. UFS1 needs a matching write-enabled module; UFS2 needs the corrected experimental userspace driver. HAMMER2 and OpenZFS require compatible kernel/module cohorts. Login-user VeraCrypt does not support APFS, UFS2, HAMMER2 or ZFS.
-
-macOS uses local macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. Btrfs/XFS do not use the historical VM/network transport and do not support Apple images or physical providers. macOS reboot and the deferred Linux/macOS interoperability work remain unqualified.
-
-FreeBSD APFS and OpenBSD compatible ext4/XFS/APFS use automatic read-only import on VeraCrypt files. See the [reader fixtures](DIRECTIVES/TEST_SUITES/FIXTURES.md).
-
-FreeBSD ordinary-reboot results require the opt-in shutdown service and a correctly sized watchdog; stock shutdown is not qualified. NetBSD CGD requires the recovery parameters. HAMMER2 needs the [matching module package](DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-hammer2). The CryFS/PEFS backing restrictions listed above describe directory encryption separately from this disk/container benchmark.
-
-Filesystem drivers and formatters are host prerequisites, separate from included encryption engines. See the [native filesystem cases](DIRECTIVES/TEST_SUITES/FILESYSTEMS.md).
+[Native qualification](DIRECTIVES/TEST_SUITES/SUPPORT.md) covers specific workflows and does not guarantee recovery after power loss. FreeBSD ordinary reboot tests require the opt-in shutdown service and a correctly sized watchdog. Keep NetBSD CGD recovery parameters with the vault. [Clean installation checks](DIRECTIVES/SPECS/CATALOGS/README.md#filesystems) remain open for some NetBSD combinations. macOS reboot and Linux/macOS interoperability remain unqualified.
 
 ## Get started
 
