@@ -90,8 +90,6 @@ def veracrypt_inputs(system):
         return ["tools/build/backends/build-linux-userspace.py", "tools/common/scripts/linux_sources.py",
                 "tools/build/backends/linux_wx.py",
                 "tools/build/backends/linux_private_elf.py", "lurker/native/linux/userspace", "lurker/native/shared/veracrypt"]
-    if system == "DragonFly":
-        return ["tools/build/backends/build-dragonfly-tcplay.py", "lurker/native/dragonflybsd/tcplay"]
     return ["tools/build/backends/build-bsd-backends.py", "lurker/native/shared/bsd-veracrypt", "lurker/native/shared/veracrypt"]
 
 
@@ -154,7 +152,7 @@ def recipe(args, system, selected, artifacts, cache, work, module):
         if not (directory / marker).is_file():
             stages.append(("build-" + kind, command))
 
-    if "veracrypt" in selected and not any(kind.startswith("veracrypt-") for kind in artifacts):
+    if "veracrypt" in selected and system in module.VERACRYPT_ARTIFACTS and not artifacts.keys() & module.VERACRYPT_ARTIFACTS[system]:
         directory = cache / ("veracrypt-" + args.native_keys["veracrypt"]) / "output"
         if system == "Linux":
             if (directory / "userspace-crypto-source.json").is_file():
@@ -169,10 +167,6 @@ def recipe(args, system, selected, artifacts, cache, work, module):
                            "--output", str(work / "userspace-artifact-manifest.json")]))
             stages.append(("userspace-envelope", [python, str(Path(__file__).resolve()), "--copy-envelope",
                            str(work / "userspace-artifact-manifest.json"), str(envelope)]))
-        elif system == "DragonFly":
-            native("veracrypt-dragonfly", directory, "dragonfly-tcplay-source.json",
-                   [python, str(scripts / "backends/build-dragonfly-tcplay.py"), "--source-dir", str(directory.parent / "src"),
-                    "--output-dir", str(directory)])
         else:
             native("veracrypt-bsd", directory, "bsd-veracrypt-source.json",
                    [python, str(scripts / "backends/build-bsd-backends.py"), "--source-dir", str(directory.parent / "src"),
@@ -300,7 +294,7 @@ def prerequisites(stages, args, system):
             tools.update(("gcc", "g++", "make", "pkg-config", "patch", "strip"))
         elif name == "build-veracrypt-bsd":
             tools.update(("gmake", "c++", "pkg-config", "patch"))
-        elif name in {"build-veracrypt-dragonfly", "netbsd-providers"}:
+        elif name == "netbsd-providers":
             tools.update(("cc", "patch"))
         elif name == "build-gocryptfs":
             tools.update(("git", "go"))
@@ -375,11 +369,12 @@ def main():
             raise ValueError("package output must not exist")
         artifacts = supplied_artifacts(args.backend, selected, system, module)
         args.native_keys = {
-            "veracrypt": native_key(source, system, veracrypt_inputs(system)),
             "folders": native_key(source, system, ["tools/build/backends/build-folder-backends.py", "lurker/native/folder/cryfs"]),
             "cryptomator": native_key(source, system, ["tools/build/backends/build-cryptomator.py", "lurker/native/folder/cryptomator"]
                                      + (["tools/build/backends/build-freebsd-cryptomator.py"] if system == "FreeBSD" else []), args.java_home),
         }
+        if "veracrypt" in selected and system in module.VERACRYPT_ARTIFACTS:
+            args.native_keys["veracrypt"] = native_key(source, system, veracrypt_inputs(system))
         cache = args.cache_root.expanduser().absolute() / (system + "-" + platform.machine())
         cache.mkdir(mode=0o700, parents=True, exist_ok=True)
         info = cache.lstat()

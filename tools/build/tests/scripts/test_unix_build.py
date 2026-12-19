@@ -64,6 +64,12 @@ class UnixBuild(unittest.TestCase):
         self.assertIn("build-cryptomator", stages)
         self.assertTrue(any(value.startswith("veracrypt-userspace=") for value in stages["package"]))
 
+    def test_dragonfly_veracrypt_uses_only_the_system_backend(self):
+        stages = dict(self.recipe("DragonFly", {"luks1", "veracrypt"}))
+        self.assertFalse(any(name.startswith("build-veracrypt") for name in stages))
+        self.assertFalse(any(value.startswith("veracrypt-") for value in stages["package"]))
+        self.assertIn("tcplay", self.module.TOOLS["DragonFly"]["veracrypt"])
+
     def test_bsd_uses_native_engine_without_linux_builds(self):
         stages = dict(self.recipe("FreeBSD", {"veracrypt", "gocryptfs", "geli", "pefs"}))
         self.assertIn("build-veracrypt-bsd", stages)

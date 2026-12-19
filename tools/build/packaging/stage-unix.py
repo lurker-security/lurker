@@ -28,16 +28,15 @@ ALLOW = {
     "cgd": {"NetBSD"}, "softraid": {"OpenBSD"}, "raid1c": {"OpenBSD"},
 }
 ARTIFACTS = {"veracrypt-create": "veracrypt", "veracrypt-userspace": "veracrypt",
-             "veracrypt-bsd": "veracrypt", "veracrypt-dragonfly": "veracrypt", "gocryptfs": "gocryptfs",
+             "veracrypt-bsd": "veracrypt", "gocryptfs": "gocryptfs",
              "cryfs": "cryfs", "cryptomator": "cryptomator"}
 ENTRY = {"veracrypt-create": ["lurker-veracrypt-create"],
          "veracrypt-userspace": ["lurker-veracrypt", "lurker-veracrypt-create"],
-         "veracrypt-bsd": ["lurker-veracrypt-bsd"], "veracrypt-dragonfly": ["lurker-tcplay"], "gocryptfs": ["gocryptfs"],
+         "veracrypt-bsd": ["lurker-veracrypt-bsd"], "gocryptfs": ["gocryptfs"],
          "cryfs": ["cryfs"], "cryptomator": ["lurker-cryptomator", "runtime/bin/java"]}
 VERACRYPT_ARTIFACTS = {
     "Linux": {"veracrypt-create", "veracrypt-userspace"},
     "FreeBSD": {"veracrypt-bsd"}, "OpenBSD": {"veracrypt-bsd"},
-    "DragonFly": {"veracrypt-dragonfly"},
 }
 TOOLS = {
     "Linux": {"luks": ["cryptsetup", "mkfs.btrfs", "mount", "umount", "lsblk", "losetup"],
@@ -54,7 +53,7 @@ TOOLS = {
                 "raid1c": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"],
                 "cryfs": ["umount"]},
     "DragonFly": {"luks1": ["cryptsetup", "vnconfig", "dmsetup", "kldload", "newfs", "mount", "umount"],
-                  "veracrypt": ["vnconfig", "dmsetup", "kldload", "fstyp", "newfs_hammer2",
+                  "veracrypt": ["tcplay", "vnconfig", "dmsetup", "kldload", "fstyp", "newfs_hammer2",
                                 "newfs_msdos", "mount_msdos", "umount"]},
 }
 
@@ -858,31 +857,6 @@ def validate_backend(kind, directory, source):
                 fail("Cryptomator contains patches for another platform")
         if not list((root / "mods").glob("*.jar")) or not (root / "runtime/lib").is_dir():
             fail("Cryptomator private Java runtime/modules are incomplete")
-    elif kind == "veracrypt-dragonfly":
-        manifest = json_file(root / "dragonfly-tcplay-source.json")
-        verify_platform(manifest)
-        upstream = "lurker/native/dragonflybsd/tcplay/"
-        pin = json.loads(source.read(upstream + "sources.json"))
-        inputs = {name: hashlib.sha256(source.read(upstream + name)).hexdigest()
-                  for name in ("sources.json", "lurker.patch", "wrapper.c")}
-        if (manifest.get("schema") != 1 or manifest.get("protocol") != "lurker-tcplay 2"
-                or manifest.get("revision") != pin["revision"] or manifest.get("inputs") != inputs):
-            fail("DragonFly tcplay provenance differs from the reviewed source inputs")
-        files = {"lurker-tcplay", "licenses/DragonFly-tcplay.txt"}
-        actual = {str(path.relative_to(root)) for path, _ in entries(root)}
-        if set(manifest.get("files", {})) != files or actual != files | {"dragonfly-tcplay-source.json"}:
-            fail("DragonFly tcplay runtime inventory differs")
-        verify_files(root, manifest["files"])
-        readelf = shutil.which("readelf") or shutil.which("llvm-readelf")
-        if not readelf:
-            fail("readelf/llvm-readelf is required to inspect the DragonFly wrapper")
-        runtime = elf_info(root / "lurker-tcplay", readelf)
-        # DragonFly's base compiler adds its own administrator-controlled
-        # GCC directory even when this executable needs only /lib providers.
-        if (any(not re.fullmatch(r"/usr/lib/gcc[0-9]+", path) for path in runtime["search"])
-                or any(not re.fullmatch(r"lib(?:private_crypto|dm|prop|util|c)\.so\.[0-9]+", name)
-                       or not (Path("/lib") / name).is_file() for name in runtime["needed"])):
-            fail("DragonFly tcplay must use only base libraries and the base compiler search path")
     elif kind in {"veracrypt-create", "veracrypt-userspace"}:
         manifest = json_file(root / "creator-source.json")
         pin = source.constant("tools/common/scripts/linux_sources.py", "SOURCES")
@@ -1423,7 +1397,7 @@ def stage(args):
     for name in selected & {"gocryptfs", "cryfs", "cryptomator"}:
         if name not in artifacts:
             fail("selected backend runtime missing: " + name)
-    if "veracrypt" in selected and not any(name.startswith("veracrypt-") for name in artifacts):
+    if "veracrypt" in selected and system in VERACRYPT_ARTIFACTS and not artifacts.keys() & VERACRYPT_ARTIFACTS[system]:
         fail("selected VeraCrypt private runtime missing")
     if "veracrypt-userspace" in artifacts and "veracrypt-create" in artifacts:
         fail("creator is already part of userspace payload")
@@ -1520,12 +1494,11 @@ def stage(args):
                 if platform.system() == "DragonFly":
                     copied_file("lurker-dragonfly-native", private / "lurker-dragonfly-native")
                     (private / "lurker-dragonfly-native").chmod(0o755)
-            elif kind in {"gocryptfs", "cryfs", "veracrypt-create", "veracrypt-dragonfly"}:
+            elif kind in {"gocryptfs", "cryfs", "veracrypt-create"}:
                 for name in backend_entries(kind):
                     copied_file(name, private / name)
                     (private / name).chmod(0o755)
-                metadata = {"veracrypt-create": "creator-source.json",
-                            "veracrypt-dragonfly": "dragonfly-tcplay-source.json"}.get(kind, kind + ".json")
+                metadata = "creator-source.json" if kind == "veracrypt-create" else kind + ".json"
                 copied_file(metadata, share / "provenance" / (kind + ".json"))
                 licenses = "licenses/" + kind if kind in {"gocryptfs", "cryfs"} else "licenses"
                 copied_tree(licenses, share / "licenses" / kind)
@@ -1598,7 +1571,6 @@ def stage(args):
                         + (["VeraCrypt's creator requires the declared native host FUSE userspace ABI; FUSE libraries remain external prerequisites"]
                            if any(host_libraries.values()) else [])
                         + (["VeraCrypt requires the declared native host FUSE2 userspace library and kernel interface"] if "veracrypt-bsd" in artifacts else [])
-                        + (["PEFS module must match the FreeBSD kernel"] if "pefs" in selected else [])
                         + (["LUKS1 requires the stock DragonFly dm_target_linear kernel module"] if system == "DragonFly" and "luks1" in selected else [])
                         + (["VeraCrypt requires the stock DragonFly dm_target_crypt kernel module"] if system == "DragonFly" and "veracrypt" in selected else []),
                     "self_contained": False, "native_operation_qualification": "not performed by staging",

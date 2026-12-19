@@ -199,7 +199,9 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
             metadata("libexec/lurker/backends/cryptomator/manifest.json")
         if "veracrypt" in selected:
             engines = {"Linux": ("lurker-veracrypt", "lurker-veracrypt-create"), "FreeBSD": ("lurker-veracrypt-bsd",),
-                       "OpenBSD": ("lurker-veracrypt-bsd",), "DragonFly": ("lurker-tcplay",)}
+                       "OpenBSD": ("lurker-veracrypt-bsd",), "DragonFly": ()}
+            if system == "DragonFly" and manifest["host_tools"].get("tcplay") != "/sbin/tcplay":
+                raise ValueError("DragonFly VeraCrypt requires system tcplay")
             required_private.extend("libexec/lurker/backends/" + name for name in engines[system])
         for name in required_private:
             if name not in members or not members[name].isfile() or inventory[name].get("executable") is not True:
