@@ -1,0 +1,18 @@
+{
+  "release": "11.1",
+  "architecture": "amd64",
+  "x11": {
+    "xcomp": {
+      "bytes": 6087384,
+      "sha256": "2e5b92b6c92ac1ba37cb4639f62ffa480f8b8dc39239655793e1101a25790b93"
+    },
+    "xetc": {
+      "bytes": 35492,
+      "sha256": "3a09e5e0cab465aa2dbb992f4f2defe609294f76ad3f58e2790daedf5aaf4021"
+    },
+    "xserver": {
+      "bytes": 28587780,
+      "sha256": "b00d3c910937e677598c7c1f53c13e21d69dcb5b00e7f6938e21ba497004fd4a"
+    }
+  }
+}

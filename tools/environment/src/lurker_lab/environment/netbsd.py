@@ -7,12 +7,15 @@ import subprocess
 import tempfile
 
 from lurker_lab.common.checks.probes import capability
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json
 from .packages import command
+from .profiles import load_profile
 
 
-NATIVE_PYTHON = "/usr/pkg/bin/python3.14"
+# pkgsrc installs python3.X under the package name python3X.
+NATIVE_PYTHON = "/usr/pkg/bin/" + load_profile("netbsd")["bootstrap"][1].replace("python3", "python3.")
 GROUP = "lurker-lab-fuse"
 MIN_SOCKBUF = 4194304
 EXPECTED = {"usermount": "1", "at_boot": "1", "device_group": GROUP, "device_mode": 0o660,
@@ -126,17 +129,13 @@ def snapshot(identity, action="inspect"):
 
 # The base X client set alone does not supply Xlib headers, Fontconfig
 # configuration or Xvfb. Select only the files needed on a headless builder.
-X11_URL = "https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.1/amd64/binary/sets/"
+NETBSD = inputs("netbsd")
+RELEASE, ARCH = NETBSD["release"], NETBSD["architecture"]
+X11_URL = f"https://cdn.netbsd.org/pub/NetBSD/NetBSD-{RELEASE}/{ARCH}/binary/sets/"
 X11_SETS = {
-    "xcomp": ("/usr/X11R7/include/X11/Xlib.h", 6087384,
-              "2e5b92b6c92ac1ba37cb4639f62ffa480f8b8dc39239655793e1101a25790b93",
-              ("./usr/X11R7/include", "./usr/X11R7/lib/pkgconfig")),
-    "xetc": ("/etc/fonts/fonts.conf", 35492,
-             "3a09e5e0cab465aa2dbb992f4f2defe609294f76ad3f58e2790daedf5aaf4021",
-             ("./etc/fonts",)),
-    "xserver": ("/usr/X11R7/bin/Xvfb", 28587780,
-                "b00d3c910937e677598c7c1f53c13e21d69dcb5b00e7f6938e21ba497004fd4a",
-                ("./usr/X11R7/bin/Xvfb",)),
+    "xcomp": ("/usr/X11R7/include/X11/Xlib.h", ("./usr/X11R7/include", "./usr/X11R7/lib/pkgconfig")),
+    "xetc": ("/etc/fonts/fonts.conf", ("./etc/fonts",)),
+    "xserver": ("/usr/X11R7/bin/Xvfb", ("./usr/X11R7/bin/Xvfb",)),
 }
 INSTALL_X11 = r'''
 set -eu
@@ -152,7 +151,7 @@ cd /
 
 
 def missing_x11():
-    return [name for name, (path, *_) in X11_SETS.items() if not Path(path).is_file()]
+    return [name for name, (path, _) in X11_SETS.items() if not Path(path).is_file()]
 
 
 def desktop_capability():
@@ -161,20 +160,20 @@ def desktop_capability():
         if name not in missing and not os.access("/usr/X11R7/bin/" + program, os.X_OK):
             missing.append(name)
     return capability("desktop.netbsd-x11", {"missing": []}, {"missing": missing}, not missing,
-                      "Install the matching NetBSD X11 sets or run Apply on 11.1 amd64 with xbase.")
+                      f"Install the matching NetBSD X11 sets or run Apply on {RELEASE} {ARCH} with xbase.")
 
 
 def install_x11(identity, journal):
     changes = []
-    if (identity.system, identity.release, identity.arch) != ("NetBSD", "11.1", "amd64"):
+    if (identity.system, identity.release, identity.arch) != ("NetBSD", RELEASE, ARCH):
         return changes
     for name in missing_x11():
-        path, size, digest, members = X11_SETS[name]
-        source = {"url": X11_URL + name + ".tar.xz", "bytes": size, "sha256": digest}
+        path, members = X11_SETS[name]
+        source = {"url": X11_URL + name + ".tar.xz", **NETBSD["x11"][name]}
         with tempfile.TemporaryDirectory(dir=journal) as scratch:
             with fetch_pinned(source, scratch).open("rb") as archive:
-                subprocess.run([identity.sudo, "-n", "/bin/sh", "-c", INSTALL_X11, "netbsd-x11", digest, *members],
-                               stdin=archive, capture_output=True, check=True, timeout=120)
+                subprocess.run([identity.sudo, "-n", "/bin/sh", "-c", INSTALL_X11, "netbsd-x11",
+                                source["sha256"], *members], stdin=archive, capture_output=True, check=True, timeout=120)
         if not Path(path).is_file():
             raise RuntimeError("NetBSD X11 installation did not supply " + path)
         changes.append({"id": "netbsd-" + name, "owner": "root", "source": source, "status": "ready"})
