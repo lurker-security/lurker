@@ -28,7 +28,7 @@ encrypted GPT data partition-/
 ```
 
 The guardian currently accepts a private regular-file decrypted provider.
-VeraCrypt's pinned source handles device-backed volumes and exposes their
+The reviewed VeraCrypt source handles device-backed volumes and exposes their
 contents through the same macOS FUSE image service. This makes reuse of that
 interface a credible first investigation. It does not establish that its access,
 geometry, synchronization and custody checks pass for a physical source.
@@ -151,7 +151,7 @@ limit separate rather than changing finalized support scores.
 
 ## Primary sources
 
-Pinned upstream volume opening and macOS auxiliary-image attachment:
+Reviewed upstream volume opening and macOS auxiliary-image attachment:
 
 https://raw.githubusercontent.com/veracrypt/VeraCrypt/7afc449f2bc69366e8b67b82ad66201325d318c3/src/Core/Unix/CoreUnix.cpp
 

@@ -17,7 +17,7 @@ file alone cannot establish the behavior of every lower layer.
 
 ## Source findings
 
-The reviewed encryption pin is VeraCrypt
+This investigation examined VeraCrypt revision
 `7afc449f2bc69366e8b67b82ad66201325d318c3`. In `FuseService.cpp`, both the
 `fuse_service_fsync` definition and its assignment to the FUSE operations table
 are guarded by `TC_LINUX`. The implementation calls the existing
@@ -30,10 +30,9 @@ image and conditionally invokes global `sync()`. Native unmount and macFUSE may
 perform additional synchronization. Their actual order, semantics and error
 reporting must be established rather than assumed in either direction.
 
-Lurker's current macOS source patch list is in `tools/build/packaging/macos_backend.py`.
-The recorded UTF-8 and FUSE-T loopback patches do not themselves establish a
-macFUSE backing-flush callback. Verify the actual staged source and build defines
-before attributing behavior to this pin.
+The reviewed UTF-8 and FUSE-T loopback patches do not establish a macFUSE
+backing-flush callback. Check the [release inputs](../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs),
+staged source and build defines before applying this finding to another build.
 
 ## Chain to verify
 
@@ -65,7 +64,7 @@ userspace request tracing are the starting point.
 
 ## Investigation
 
-1. Freeze the installed encryption engine, source pin, applied patches, build
+1. Freeze the installed encryption engine, source revision, applied patches, build
    defines, macFUSE version and host OS. Begin with a private disposable file
    container. Record any difference from the qualified package explicitly.
 2. Observe whether an explicit sync on `volume.dmg` reaches a FUSE handler and
@@ -119,13 +118,13 @@ Do not describe an unexecuted source concern as a confirmed runtime defect.
 
 ## Primary sources
 
-Pinned FUSE callbacks and backing flush method:
+Reviewed FUSE callbacks and backing flush method:
 
 https://raw.githubusercontent.com/veracrypt/VeraCrypt/7afc449f2bc69366e8b67b82ad66201325d318c3/src/Driver/Fuse/FuseService.cpp
 
 https://raw.githubusercontent.com/veracrypt/VeraCrypt/7afc449f2bc69366e8b67b82ad66201325d318c3/src/Platform/Unix/File.cpp
 
-Pinned macOS dismount ordering:
+Reviewed macOS dismount ordering:
 
 https://raw.githubusercontent.com/veracrypt/VeraCrypt/7afc449f2bc69366e8b67b82ad66201325d318c3/src/Core/Unix/MacOSX/CoreMacOSX.cpp
 

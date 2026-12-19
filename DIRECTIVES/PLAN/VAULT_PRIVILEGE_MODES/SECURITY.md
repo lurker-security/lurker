@@ -14,7 +14,7 @@ on an infected laptop present different risks.
 | Route | Main exposure | Mandatory work before enabling a new path |
 | --- | --- | --- |
 | Privileged LUKS1 and LUKS2 | Elevated metadata parsing, hostile kernel filesystem input, active mappings and kernel key lifetime | Keep the native driver and signed vendor updates. Verify version, leases, slot and segment policy, mount confinement, key cleanup and native interoperability. |
-| Unprivileged LUKS1 and LUKS2 | Private cryptsetup internals, long-lived process keys, metadata locking, raw sector access and write ordering | Pin upstream, disable implicit activation and token loading, isolate keys, prove geometry against dm-crypt and verify both directions under faults. Distinguish LUKS1 and LUKS2 admission. |
+| Unprivileged LUKS1 and LUKS2 | Private cryptsetup internals, long-lived process keys, metadata locking, raw sector access and write ordering | Disable implicit activation and token loading, isolate keys, prove geometry against dm-crypt and verify both directions under faults. Distinguish LUKS1 and LUKS2 admission. |
 | Privileged VeraCrypt | Broad upstream core authority, third-party code, separate crypto and filesystem teardown | Limit privileged entry points, authenticate the caller, verify the actual engine, match both header regions and prove all auxiliary resources belong to this session. |
 | Unprivileged VeraCrypt | Exposed decrypted image, userspace key lifetime, helpers and platform services capable of elevation | Enforce file-only operation at the engine, prohibit self-elevation, minimize clear-image exposure, isolate the filesystem worker and prove sync through to ciphertext. |
 
@@ -186,12 +186,13 @@ verification on the deployed system.
   busy resources and unknown ownership for retry. Keep a failed staged
   vault private and distinguish uncertain publication from ordinary failure.
   Sync new metadata and parent directory entries where supported.
-- [ ] Pin each private component, document the delta against upstream,
-  validate release signatures, hashes and build provenance, inventory
+- [ ] Use the [release inputs](../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs)
+  for private components. Document local changes to upstream code.
+  Validate release signatures, hashes and build provenance. Inventory
   linked libraries, apply supported compiler hardening and test the shipped
   artifacts. Assign security update ownership for cryptsetup internals,
   libgcrypt, VeraCrypt, LKL and the FUSE runtimes. Track vendor
-  backports separately. Refresh and retest an affected pin promptly.
+  backports separately. Update and retest affected components promptly.
 - [ ] Keep policy and validation in safe Rust where practical. Minimize
   unsafe bindings and independently review privileged code, FFI lifetimes,
   parser boundaries, input limits and authentication. Require an explicit

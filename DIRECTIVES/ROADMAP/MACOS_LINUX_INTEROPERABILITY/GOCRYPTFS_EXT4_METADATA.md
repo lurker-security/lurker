@@ -16,7 +16,7 @@ ext4 storage accessed through a macOS driver
 
 On ext4, an AppleDouble companion beside `gocryptfs.diriv` can cause
 `ENOTEMPTY` when removing an apparently empty plaintext directory.
-The pinned gocryptfs Rmdir code expects only the IV file. Its limited
+The reviewed gocryptfs Rmdir code expects only the IV file. Its limited
 `.DS_Store` handling does not repair AppleDouble entries.
 
 The [Mac backing fixture](../../../tools/qa/src/lurker_lab/suites/macos/macos_backing.py)
@@ -25,7 +25,7 @@ ciphertext or establish complete attribute preservation.
 
 ## Source findings and their limits
 
-The pinned fuse-ext2 source assigns `NULL` to its set, list and remove attribute
+The reviewed fuse-ext2 source assigns `NULL` to its set, list and remove attribute
 callbacks. Its get callback alone is not a complete attribute implementation.
 macFUSE documents an AppleDouble fallback when native attributes are unsupported.
 Together these facts support a driver/metadata explanation for the observed
@@ -94,8 +94,8 @@ Lurker-only encrypted attribute format to hide a mismatch.
    Confirm native storage rather than assuming that a successful set avoided
    sidecars. Record unsupported sizes without silently truncating values.
 3. Run the existing product namespace workload. Verify directory deletion on
-   its first ordinary attempt and absence after reopening. Compare direct
-   pinned upstream where a new external failure needs attribution.
+   its first ordinary attempt and absence after reopening. If a new failure needs attribution,
+   compare with the same upstream revision without local patches.
 4. Add a small representative plaintext metadata sample through gocryptfs.
    Inspect actual backing attributes and sidecars before and after close.
 5. Run the same encrypted vault through the two-OS procedure in
@@ -135,7 +135,7 @@ crypto settings merely to avoid the problematic IV companion.
 
 ## Primary sources
 
-Pinned fuse-ext2 callback table and get implementation:
+Reviewed fuse-ext2 callback table and get implementation:
 
 https://github.com/alperakcan/fuse-ext2/blob/ae35afb9ab08d87c66c1e021df792b3a7c4308b0/fuse-ext2/fuse-ext2.c
 
@@ -145,7 +145,7 @@ macFUSE mount options:
 
 https://github.com/macfuse/macfuse/wiki/Mount-Options
 
-Pinned gocryptfs directory and attribute behavior:
+Reviewed gocryptfs directory and attribute behavior:
 
 https://raw.githubusercontent.com/rfjakob/gocryptfs/756cd453d7afe69fd2a00a7592fd2d9869a6f756/internal/fusefrontend/node_dir_ops.go
 
@@ -163,5 +163,5 @@ https://raw.githubusercontent.com/tytso/e2fsprogs/master/misc/fuse2fs.c
 
 https://kernel.googlesource.com/pub/scm/fs/ext2/e2fsprogs.git/%2B/087388d17d09bfadd3daff3cea60d07000ef56b6
 
-The master URL is a discovery reference, not a frozen candidate pin. Record the
-actual revision and patch provenance before a future build.
+For a future build, record the exact revision and patches in the
+[release inputs](../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs).

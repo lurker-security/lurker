@@ -57,7 +57,7 @@ Unresolved release requirements include:
   prove a safe integration impossible, and supplies no lifecycle pass.
 - Actual Cryptomator provider integration, mounted directory fsync/error
   handling, privacy, payload persistence, installed runtime/notices and frontend
-  qualification. The product still pins jFUSE0.7.3, not this experiment's 0.8.0.
+  qualification. The product lockfile used jFUSE 0.7.3 at the time of the experiment.
 - The already-demonstrated kernel write-error/capacity defect. This experiment
   supplies no repair or evidence that a different encryption engine avoids it.
 
@@ -71,7 +71,7 @@ does not generate bitfield accessors. No workaround was invented for these.
 The [inactive samples](../../../docs/research/dragonfly-jfuse-port/) and [manifest](../../../docs/research/dragonfly-jfuse-port/snapshot.json) are in the research directory.
 
 - `platform-port.patch.sample`: exact non-generated source changes against the
-  release pin, including the new module. Generated layouts are deliberately
+  tested release, including the new module. Generated layouts are deliberately
   excluded from this readable sample and preserved in the private snapshot.
 - `NativeControl.java.sample`, `native-callback-probe.c.sample`: final native
   test sources. Reflection opens access only inside the isolated test; no
