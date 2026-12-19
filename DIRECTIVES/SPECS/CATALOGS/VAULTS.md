@@ -9,12 +9,12 @@ credential and format profiles.
 ## Vault support
 
 VeraCrypt provides upstream releases for Linux, macOS, FreeBSD and OpenBSD.
-The ordinary Linux path uses authorized kernel mappings. Lurker adds
-[unprivileged regular files](#linux-unprivileged-veracrypt) on Linux and
-a private `lurker-tcplay` adapter for files and guarded GPT data partitions
-on DragonFly BSD. The latter uses the native device mapper and works
-independently of writable FUSE.
 https://veracrypt.io/en/Supported%20Operating%20Systems.html
+
+Linux uses authorized kernel mappings or [unprivileged regular files](#linux-unprivileged-veracrypt).
+On DragonFly BSD, Lurker wraps the system `tcplay` for VeraCrypt files
+and guarded GPT data partitions. Both use the native device mapper
+independently of writable FUSE.
 
 Prefer LUKS2 for new Linux volumes. Keep LUKS1 for compatibility and
 DragonFly BSD. Qualify DragonFly cryptsetup versions, patches, profiles
@@ -24,7 +24,7 @@ does not establish security or recovery qualification.
 ## Physical-device setup scope
 
 - Support physical-device encryption setup where feasible on Linux, macOS, FreeBSD, DragonFly BSD, NetBSD and OpenBSD. Qualify each backend and device type on its native OS before advertising support.
-- Physical-device adapters cover Linux, FreeBSD GELI/VeraCrypt, NetBSD CGD, OpenBSD CRYPTO/RAID1C/VeraCrypt and DragonFly LUKS1/VeraCrypt. FreeBSD checks the complete GEOM topology, partition identity and disk serial before destructive operations; system disks, mounted or consumed providers, and whole disks carrying partitions are refused. NetBSD stores mandatory recovery parameters persistently by checked GPT partition UUID under `/var/db/lurker-cgd/`; wedge numbers are not stable identifiers. OpenBSD mirrored recovery descriptors remain under `/var/db/lurker-raid1c/`. DragonFly binds GPT storage UUID, offset/size and native device identity, checks whole-disk consumers, and requires a physical-capable private wrapper before VeraCrypt initialization. macOS APFS and VeraCrypt accept guarded external data partitions. Implemented adapters do not establish completed package or full filesystem-matrix qualification.
+- Physical-device adapters cover Linux, FreeBSD GELI/VeraCrypt, NetBSD CGD, OpenBSD CRYPTO/RAID1C/VeraCrypt and DragonFly LUKS1/VeraCrypt. FreeBSD checks the complete GEOM topology, partition identity and disk serial before destructive operations; system disks, mounted or consumed providers, and whole disks carrying partitions are refused. NetBSD stores mandatory recovery parameters persistently by checked GPT partition UUID under `/var/db/lurker-cgd/`; wedge numbers are not stable identifiers. OpenBSD mirrored recovery descriptors remain under `/var/db/lurker-raid1c/`. DragonFly verifies the GPT storage UUID, offset, size, native device identity and whole-disk consumers before initialization. macOS APFS and VeraCrypt accept guarded external data partitions. Implemented adapters do not establish completed package or full filesystem-matrix qualification.
 - The APFS Encrypted scope covers native data-volume setup and unlocking, mounting, and locking existing encrypted APFS volumes via `diskutil`. Apple Encrypted Disk Image uses the existing `hdiutil` backend. The earlier FileVault name referred to this APFS data-volume integration; startup-volume FileVault management is outside the planned scope.
 
 ## Create Profile Scope
@@ -120,7 +120,7 @@ The defaults below apply to stable creation.
   - `serpent` -> `Serpent`
   - `twofish` -> `Twofish`
 - Hash is fixed: `SHA-512`
-- Common create args:
+- Create arguments for the VeraCrypt console (DragonFly BSD uses [tcplay](#dragonfly-veracrypt-file-containers))
   - `-t`
   - `--create`
   - `--force`
@@ -155,11 +155,11 @@ The defaults below apply to stable creation.
 
 ### DragonFly VeraCrypt file containers
 
-- Select `veracrypt` explicitly for create. LUKS1 remains the native default. Auto open keeps a recognized LUKS signature on the LUKS path and authenticates other regular files through the private wrapper.
-- Create normal, fully initialized volumes with AES, Serpent, or Twofish in XTS mode. The wrapper uses `SHA512-VC` (PBKDF2-HMAC-SHA-512, 500,000 iterations, PIM 0) and 512-byte sectors. Candidate creation defaults to native HAMMER2 with the `DATA` label. UFS1 is also available. Select FAT32 for exchange. Keep [ext4, NTFS and exFAT](FILESYSTEMS.md#experimental-paths) inactive on stable DragonFly BSD. The HAMMER2 and FAT32 profiles require at least 260 MiB. FAT32 uses clusters of at least 4 KiB and a 4 KiB-aligned data region. Imports must match the header profile and a recognized filesystem profile.
+- Select `veracrypt` explicitly for create. LUKS1 remains the native default. Auto open routes recognized LUKS signatures to cryptsetup and authenticates other regular files with the system `tcplay`.
+- Create normal, fully initialized volumes with AES, Serpent, or Twofish in XTS mode, `SHA512-VC` (PBKDF2-HMAC-SHA-512, 500,000 iterations, PIM 0) and 512-byte sectors. The default is HAMMER2 with the `DATA` label. UFS1 is also available. Select FAT32 for exchange. Keep [ext4, NTFS and exFAT](FILESYSTEMS.md#experimental-paths) inactive on stable DragonFly BSD. The HAMMER2 and FAT32 profiles require at least 260 MiB. FAT32 uses clusters of at least 4 KiB and a 4 KiB-aligned data region. Imports must match the header profile and a recognized filesystem profile.
 - Creation sizes each FAT explicitly to cover the data clusters and the two reserved entries. Imports must also have enough FAT entries for their declared data region.
-- The core writes and syncs random data through the private staging file descriptor before vnode attachment. The private wrapper creates the VeraCrypt header on the attached, fully initialized file.
-- Accept a nonempty password of up to 64 UTF-8 bytes or one nonempty binary keyfile. VeraCrypt uses up to the first 1 MiB of keyfile contents. Both credentials enter the wrapper through its inherited input pipe.
+- The core writes and syncs random data through the private staging file descriptor before vnode attachment. Native `tcplay` creates the VeraCrypt header on the attached device.
+- Accept a nonempty password of up to 64 UTF-8 bytes or one nonempty binary keyfile. VeraCrypt uses up to the first 1 MiB of keyfile contents. Lurker handles prompts and uses the system `libtcplay` API for noninteractive operations.
 - FAT32 assigns private, per-mount ownership to the authorized invoking user. New HAMMER2 filesystems store that user's ownership and mode `0700`. Close syncs the verified ciphertext file after filesystem and mapper teardown and before vnode detach. Refuse read-only VeraCrypt requests before vnode attachment when the native mapper cannot enforce write protection.
 
 ## VeraCrypt Authentication Decision

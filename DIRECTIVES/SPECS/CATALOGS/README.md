@@ -30,7 +30,7 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 
 | Encryption method | Linux | macOS | FreeBSD | OpenBSD | NetBSD | DragonFly BSD |
 | --- | --- | --- | --- | --- | --- | --- |
-| VeraCrypt | Privileged | ✓ | ✓ | ✓ | — | — |
+| VeraCrypt | Privileged | ✓ | ✓ | ✓ | — | `tcplay` |
 | LUKS2 | ✓ | — | — | — | — | — |
 | LUKS1 | ✓ | — | — | — | — | ✓ |
 | Apple Encrypted Disk Image | — | ✓ | — | — | — | — |
@@ -42,9 +42,9 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 
 ### Lurker-provided support
 
-| Encryption method | Linux | DragonFly BSD |
-| --- | --- | --- |
-| VeraCrypt | Unprivileged files | Private tcplay |
+| Encryption method | Linux |
+| --- | --- |
+| VeraCrypt | Unprivileged files |
 
 ## Folder encryption
 

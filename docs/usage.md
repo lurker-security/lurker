@@ -9,7 +9,8 @@ https://github.com/lurker-security/lurker/releases and keep your system up to da
 
 | What you want to use | What you need |
 | --- | --- |
-| age, VeraCrypt or a portable directory engine | Lurker includes the engines [supported on your platform](../DIRECTIVES/SPECS/CATALOGS/README.md). |
+| age or a portable directory engine | Lurker includes the engines [supported on your platform](../DIRECTIVES/SPECS/CATALOGS/README.md). |
+| VeraCrypt | DragonFly BSD supplies `tcplay`. Lurker includes VeraCrypt on Linux, macOS, FreeBSD and OpenBSD. |
 | LUKS, Apple disk images, APFS Encrypted or native BSD encryption | Use the OS tools. Linux needs `cryptsetup` for LUKS. FreeBSD uses `pefs-kmod` for PEFS. |
 | GnuPG or OpenSSL CMS | Install the corresponding supported tool if it is missing. CMS needs OpenSSL 3 or newer and its matching libcrypto. |
 | An additional filesystem | Prefer your OS's official stable formatter and driver packages. Check the [filesystem requirements](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md) for any separate helper or extension. |
@@ -101,7 +102,7 @@ release. Enable FUSE for your login account.
 Device operations request authorization as needed. A wrong password
 never triggers an elevated retry.
 
-The native VeraCrypt console owns the entropy and confirmation prompts for `changeKey`, `metadataBackup` and `metadataRestore`. Run those actions in a terminal with `--method veracrypt` and follow the file prompt exactly. Linux `testKey` uses cryptsetup. The backup check authenticates a temporary header copy on Linux without proving a match to the original. Other platforms can check backup length only. Availability depends on the console or tcplay backend included for your platform.
+The native VeraCrypt console owns the entropy and confirmation prompts for `changeKey`, `metadataBackup` and `metadataRestore`. Run those actions in a terminal with `--method veracrypt` and follow the file prompt exactly. Linux `testKey` uses cryptsetup. The backup check authenticates a temporary header copy on Linux without proving a match to the original. Other platforms can check backup length only. Available actions depend on the VeraCrypt console or DragonFly BSD's native `tcplay`.
 
 ## Directory and native BSD CLI backends
 
@@ -160,8 +161,9 @@ Keep the entire original container. Each session uses a private metadata copy.
 
 ### DragonFly BSD VeraCrypt file containers
 
-The DragonFly BSD package includes `lurker-tcplay` for VeraCrypt.
-Use the native administrator authorization path for these operations.
+Lurker uses DragonFly BSD's built-in `tcplay` with administrator authorization.
+On systems where `tcplay` uses `/dev/crypto`, it can enable software
+cryptography system-wide for that device (`kern.cryptodevallowsoft=1`).
 
 ```bash
 lurker create --method veracrypt --cipher aes ./vault.hc --size 1GiB

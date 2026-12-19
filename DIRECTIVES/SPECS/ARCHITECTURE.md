@@ -66,7 +66,7 @@ check out or rebuild Lurker.
   - `src/file_crypto/`: login-user single-file age, GnuPG, and OpenSSL CMS workflows with private output staging
   - `src/shredder.rs`: [single-file overwrite and deletion](CATALOGS/FILES.md#shredder) as the current user
   - `src/folder.rs`: shared gocryptfs/CryFS/Cryptomator lifecycle, fixed profiles, private backend discovery and identity-checked sessions. Directory engines normally run as the login user. `folder/openbsd.rs` supplies OpenBSD's native CryFS confinement. Its authorized route uses `folder/publication.rs` for caller-owned publication from private initialization. The [DragonFly directory adapters](CATALOGS/FOLDERS.md#experimental-dragonfly-bsd-paths) remain inactive.
-  - `src/bsd.rs`, `src/bsd/`: shared BSD file-container lifecycle with FreeBSD GELI and PEFS, NetBSD CGD, OpenBSD CRYPTO and RAID1C, and DragonFly LUKS1. FreeBSD and OpenBSD use the private VeraCrypt engine. DragonFly VeraCrypt uses the private `tcplay` wrapper and native device mapper.
+  - `src/bsd.rs`, `src/bsd/`: shared BSD file-container lifecycle with FreeBSD GELI and PEFS, NetBSD CGD, OpenBSD CRYPTO and RAID1C, and DragonFly LUKS1. FreeBSD and OpenBSD use the private VeraCrypt engine. On DragonFly BSD, Lurker wraps the system `tcplay` and uses the native device mapper.
   - `src/bsd/physical.rs`, `src/bsd/physical/`: physical-device identity and lifecycle using the same native session journal. FreeBSD GELI/VeraCrypt validate GEOM topology, GPT identity and disk serial; NetBSD CGD validates GPT wedge geometry/UUID and keeps mandatory recovery parameters under `/var/db/lurker-cgd/`. OpenBSD CRYPTO/RAID1C use checked whole disks, while VeraCrypt uses checked data partitions. DragonFly LUKS1/VeraCrypt use native GPT partition geometry and storage UUIDs. Physical providers are never treated as owned vnode leases. Final native package/matrix qualification remains separate from adapter implementation.
   - `src/bsd/freebsd/guardian.rs`: independently journaled external native LKL guardian ownership and saved-context RPC. Close/recovery first verifies the exact original source, private lease, live peer and owned mount; live released-clean proof precedes crypto/file-provider detach and terminal retirement follows it. Writable GELI and private VeraCrypt XFS/Btrfs file containers and inspected data partitions use this persisted route, retaining source/provider/physical-proof and live-completion checks. Status discovery alone never authorizes detach.
   - `src/api.rs`: shared serde command/response types
@@ -98,7 +98,6 @@ check out or rebuild Lurker.
 
 ### Development tools
 
-- `tools/build/backends/build-dragonfly-tcplay.py`: verifies and builds the pinned DragonFly userspace `tcplay` sources, then stages the private wrapper and notices for `tools/build/packaging/stage-unix.py`.
 - `tools/build/packaging/build-macos-backends.py`: pinned native VeraCrypt/wx build and audited private dependency staging; compatible FUSE remains external
 - `tools/build/backends/build-folder-backends.py`, `tools/build/backends/build-cryptomator.py`: pinned private directory engines and a private Cryptomator Java runtime
 - `tools/qa/cases/test-backends.py`: CLI conformance using private `/tmp` fixtures, PTY passwords and retained JSON evidence

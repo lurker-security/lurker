@@ -51,7 +51,7 @@ implementation compiled for the target.
 | FreeBSD | GELI uses native device tools. Lurker calls `pefs` from the native `pefs-kmod` package. VeraCrypt uses a private build. |
 | NetBSD | CGD uses native device tools. |
 | OpenBSD | The softraid CRYPTO and RAID1C workflows use `bioctl`. VeraCrypt uses a private build. |
-| DragonFly BSD | LUKS1 uses native cryptsetup. VeraCrypt uses the private `lurker-tcplay` implementation. |
+| DragonFly BSD | Lurker wraps the system `cryptsetup` for LUKS1 and `tcplay` for VeraCrypt. |
 
 Arch Linux, Debian, Fedora, Gentoo, openSUSE and Ubuntu share one Linux
 implementation. Dependency names, packaging and installed capabilities can
