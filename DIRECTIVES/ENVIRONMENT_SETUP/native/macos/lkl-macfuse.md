@@ -2,8 +2,9 @@
 
 Build the arm64 [VeraCrypt Btrfs and XFS guardian](../../../BUILD_AND_PACKAGING/packaging/macos-backends.md)
 for regular files with `tools/environment/scripts/build-macos-lkl-filesystem-driver.py`.
-Supply the pinned LKL source, matching archive, verified SHA-256 and include
-directory. Use the builder's host FLUSH and symbol checks. Build the native
+Supply the LKL source, matching archive, SHA-256 and include directory
+from the [release inputs](../../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs).
+Use the builder's host FLUSH and symbol checks. Build the native
 formatter dependencies with `tools/environment/scripts/build-macos-ntfs2btrfs.py`
 and `tools/environment/scripts/build-macos-xfsprogs.py`.
 

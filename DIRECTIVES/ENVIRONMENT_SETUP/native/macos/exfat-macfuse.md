@@ -4,10 +4,10 @@ CryFS needs exclusive file publication, which Apple's exFAT driver lacks.
 This patch applies to folder backing. Disk images use the system driver.
 Include this driver in the [macOS release](../../../BUILD_AND_PACKAGING/packaging/macos-backends.md).
 
-This recipe uses Free exFAT v1.4.0 (GPL-2.0-or-later), revision
-`0372fdeab2b878736fa20c9c510a0766a7996cdc`.
+Start in the verified Free exFAT source tree (GPL-2.0-or-later) from the
+[release inputs](../../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs).
+
 https://github.com/relan/exfat
-https://github.com/relan/exfat/releases/tag/v1.4.0
 
 Apply `exfat-macfuse-exclusive.patch`. It implements the macFUSE 2 `renamex`
 callback for ordinary rename and Darwin `RENAME_EXCL`. The upstream driver
@@ -22,9 +22,6 @@ FUSE 3 is also installed, use a private pkg-config directory containing only
 macFUSE's `fuse.pc`; do not accidentally select FUSE-T or FUSE 3:
 
 ```sh
-git clone --branch v1.4.0 https://github.com/relan/exfat.git
-cd exfat
-git rev-parse HEAD
 patch -p1 < /absolute/path/to/exfat-macfuse-exclusive.patch
 autoreconf --install
 mkdir /absolute/private/macfuse2-pc

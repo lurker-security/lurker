@@ -5,18 +5,16 @@ separately from the encryption engines. It runs Linux Kernel Library
 filesystem code in a native FreeBSD process. The host supplies FUSE 2
 and the `fusefs` module.
 
-The source is the official `filesystems/lkl` port's Linux revision
-`86dd3afb590eccc1903611bdaa8bac87757eb80d`, with all seven port patches pinned
-at FreeBSD ports revision `46cf3d9696491c61d91ecd22db11c7f7c1e62c24`.
-`host-io.patch` applies after those patches. The full source is GPLv2; the
-builder retains `COPYING` and exact source, patch, compiler and binary
-identities in its output.
+Use the official FreeBSD `filesystems/lkl` port's source and patches
+selected in the [release inputs](../../../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs).
+Apply `host-io.patch` after the port patches. Retain GPLv2 `COPYING`
+and the exact source, patch, compiler and binary identities.
 
-https://github.com/lkl/linux/tree/86dd3afb590eccc1903611bdaa8bac87757eb80d
+https://github.com/lkl/linux
 
-https://github.com/freebsd/freebsd-ports/tree/46cf3d9696491c61d91ecd22db11c7f7c1e62c24/filesystems/lkl
+https://github.com/freebsd/freebsd-ports/tree/main/filesystems/lkl
 
-Build as an ordinary user on FreeBSD amd64, with the port's native GCC 14,
+Build as an ordinary user on FreeBSD amd64 with the port's native GCC,
 binutils, GNU make, GNU bc, GNU stat, GNU sed, Bison, Python and FUSE 2 headers:
 
 ```sh
@@ -25,7 +23,7 @@ python3 tools/environment/scripts/build-freebsd-lkl.py --guardian \
   --output /absolute/user-owned/output/lkl
 ```
 
-Inspect its `host-tool.json`, source/patch/kernel pins and
+Inspect its `host-tool.json`, source and patch identities and
 native FUSE dependency before installing. The administrator installs only the
 finished ELF into protected ancestry, then verifies the installed copy against
 the manifest's `binary_sha256` and checks its marker:

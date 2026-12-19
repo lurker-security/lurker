@@ -6,16 +6,13 @@ Before packaging, check patch origins and preserve the BSD notice in
 
 Upstream: https://github.com/realchonk/fuse-ufs
 
-This recipe reproduces the Ubuntu build. `retained-prerequisites.patch`
-recreates revision `51f0f3cc5c1c68b2b1e93d23cfdd6e0d720c841f` from the
-public commit below. It covers NOREPLACE, file and directory barriers and
-readdir continuation. Both revisions have the same `rufs/src/ufs/balloc.rs`
-(SHA256 `917fc29e0abb2c761e90877978c06e65b1f6c46671bee13f95a4f3a084e89c53`).
-
-Reproducible source build, using existing Rust and FUSE3 development prerequisites:
+Use the verified fuse-ufs checkout from the
+[release inputs](../../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs).
+`retained-prerequisites.patch` supplies NOREPLACE, file and directory
+barriers and readdir continuation. Apply it before the fragment fix.
+Build with Rust and FUSE3 development files.
 
 ```sh
-git checkout ee5c4a447da98220a11edb69a225d51379afc4fb
 patch --batch --fuzz=0 -p1 < /path/to/checkout/lurker/native/linux/ufs2/retained-prerequisites.patch
 patch --batch --fuzz=0 -p1 < /path/to/checkout/lurker/native/linux/ufs2/fragment-boundary.patch
 cargo check -p rufs -p fuse-ufs --no-default-features -F Linux --locked --offline

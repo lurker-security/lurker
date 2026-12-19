@@ -18,10 +18,11 @@ python tools/environment/scripts/build-host-filesystem.py \
   --output-dir /path/to/new-host-filesystem-output --jobs 2
 ```
 
-The recipe verifies the pinned source archive, stable patch and integration
-patch through the shared source verifier, regenerates the reviewed configuration,
-and emits the binary, notices and `host-filesystem-source.json`. It does not
-install anything. The recipe keeps a 2 GiB free-space floor, stops its own
+The recipe verifies the archive, stable update and integration patches
+against the [release inputs](../../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs),
+regenerates the reviewed configuration and emits the binary, notices and
+`host-filesystem-source.json`. It installs nothing. The recipe keeps a
+2 GiB free-space floor, stops its own
 build process group if the floor is crossed, and preserves the source checkpoint.
 
 A retained output can be verified without executing or rebuilding it:
@@ -32,23 +33,22 @@ python tools/environment/scripts/build-host-filesystem.py --verify-output /path/
 
 This checks the recorded executable, configuration and source-input identities;
 it does not relabel an earlier build as an execution of a newer recipe. Keep the
-original executed recipe/log and any later verifier revision separately. The profile retains the existing filesystem selections; it
-does not enable a new UFS1 driver. The LKL source and stable patch pins are in
-`tools/common/scripts/linux_sources.py`. Upstream source:
+original build log and any later verifier revision separately.
+
 https://github.com/lkl/linux
 
 The integration's kernel configuration changes select existing upstream
 `CONFIG_FILE_LOCKING`, `CONFIG_EXFAT_FS`, `CONFIG_NTFS3_FS`,
 `CONFIG_NTFS3_LZX_XPRESS` and `CONFIG_NTFS3_FS_POSIX_ACL` options. Its
 `generic-y += ring_buffer.h` line uses the documented Kbuild mechanism to
-select the unmodified generic header supplied by the pinned stable patch.
+select the unmodified generic header supplied by the stable patch.
 These exact configuration/build changes are in `patches/lkl.patch`; no new
 kernel shutdown hook or syscall implementation is introduced.
 
 https://docs.kernel.org/6.12/kbuild/makefiles.html#generic-y
 
 The host-only `host-io-error.patch` is applied after the unchanged integration
-patch and pinned stable update. It latches failed requests per disk, checks the
+patch and stable update. It latches failed requests per disk, checks the
 latch after kernel halt and before host disk cleanup, and reports known failures
 through `LURKER_STOPPED_FILE`: `io-error\n` for I/O failure or `failed\n` for
 other checked drain/halt failure. Success remains `stopped\n`. A killed/crashed
@@ -60,7 +60,7 @@ An explicit `--kernel-provenance /path/to/receipt.json` can upgrade a separately
 restored, qualified protocol-4 source/object cache. It verifies the original
 kernel object, configuration and complete base source inputs before applying the
 strictly host-only patch, derives and verifies every new source input from the
-pinned archive and all ordered patches, and checks that the kernel object and
+verified archive and all ordered patches, and checks that the kernel object and
 configuration bytes remain unchanged after rebuilding host objects. This option
 does not adopt arbitrary old objects or relabel an earlier build. Without a
 qualified cache receipt, build from fresh sources. No UFS1 configuration is added.

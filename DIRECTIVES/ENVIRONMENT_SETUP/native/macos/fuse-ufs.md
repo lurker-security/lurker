@@ -9,22 +9,16 @@ leaves `..` and link counts stale. Same-parent renames and regular file
 moves work. Extended attributes, ACLs, crash recovery and full metadata
 preservation remain unverified.
 
-## Pinned sources
+## Sources
 
-| Component | Revision | Source archive SHA-256 |
-|---|---|---|
-| fuse-ufs / rufs 0.6.0 | `ee5c4a447da98220a11edb69a225d51379afc4fb` | `b8b75a51a12f05090388f5aeff1f11b53f0482ab8299edfee7ccac40d4923243` |
-| fuser 0.16.0 | crates.io archive | `0bb29a3ae32279fe3e79a958fe01899f5fb23eadccee919cf88e145b54ed9367` |
-| UFS2Tool 4.1 | `00317e32bbe7aa359fe7fbc03de6a5bec4a75274` | `a1dd6b277d27a28484ce84a5a252ef472e1b779c18eb4059c9f9548921301b5e` |
+Verify the archives against the [release inputs](../../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs).
+Extract them into private directories. Leave the shared Cargo registry unchanged.
 
-Download and verify these archives before extracting into private directories:
+- https://github.com/realchonk/fuse-ufs
+- https://crates.io/crates/fuser
+- https://github.com/SvenGDK/UFS2Tool
 
-- https://codeload.github.com/realchonk/fuse-ufs/tar.gz/ee5c4a447da98220a11edb69a225d51379afc4fb
-- https://static.crates.io/crates/fuser/fuser-0.16.0.crate
-- https://codeload.github.com/SvenGDK/UFS2Tool/tar.gz/00317e32bbe7aa359fe7fbc03de6a5bec4a75274
-
-Do not modify the shared Cargo registry. Install free build prerequisites using
-Homebrew (`pkgconf`, `dotnet@8`) and the existing user-managed Rust toolchain.
+Use the target's `pkgconf`, .NET SDK and user-managed Rust toolchain.
 The native macFUSE SDK must provide `/usr/local/lib/pkgconfig` and
 `/usr/local/lib/libfuse3.4.dylib`. No private tool is run as root.
 
@@ -57,12 +51,13 @@ extended rename capability; the old layout consumed eight filename bytes.
 RENAME2 remains 16 bytes. Protocol reference:
 https://github.com/macfuse/library/blob/85f89460c4962ae94a84e25037326b22efb7f0e0/include/fuse_kernel.h#L838-L846
 
-From the patched fuse-ufs source, with the actual private fuser path:
+Set `FUSER_SOURCE` to the absolute path of the patched private fuser tree.
+Run from the patched fuse-ufs source.
 
 ```sh
 PKG_CONFIG_PATH=/usr/local/lib/pkgconfig \
 PKG_CONFIG_LIBDIR=/usr/local/lib/pkgconfig \
-cargo --config 'patch.crates-io.fuser.path="/absolute/private/fuser-0.16.0"' \
+cargo --config "patch.crates-io.fuser.path=\"$FUSER_SOURCE\"" \
   build --offline --release -p fuse-ufs
 otool -L target/release/fuse-ufs
 target/release/fuse-ufs --lurker-capabilities
@@ -75,13 +70,12 @@ identity should change. Add `--locked` for subsequent builds. Verify linkage to
 
 ## Formatter build and staging
 
-Apply `ufs2tool-cg0-backup.patch` to the pinned UFS2Tool source. It writes the
+Apply `ufs2tool-cg0-backup.patch` to the verified UFS2Tool source. It writes the
 otherwise omitted cylinder-group-zero backup superblock. From that source:
 
 ```sh
-export DOTNET_ROOT=/opt/homebrew/opt/dotnet@8/libexec
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
-/opt/homebrew/opt/dotnet@8/bin/dotnet build UFS2Tool.csproj \
+dotnet build UFS2Tool.csproj \
   -c Release -o /absolute/private/ufs2tool-runtime
 ```
 
@@ -99,5 +93,5 @@ Build the tools as the login user. Administrator authorization is needed only
 to install the reviewed files and keep the host directory administrator-owned;
 never execute a user-writable private driver or formatter with sudo.
 
-The development launcher uses the separately installed Homebrew .NET 8 runtime;
-this stage is not a relocatable or offline-qualified release package.
+The development launcher uses a separately installed .NET runtime. This
+staging directory alone does not provide a relocatable, offline package.

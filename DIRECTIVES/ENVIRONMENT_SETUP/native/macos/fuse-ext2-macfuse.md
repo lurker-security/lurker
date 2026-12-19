@@ -4,7 +4,9 @@
 applies to both transports. This experiment uses macFUSE because FUSE-T
 FSKit lacks the hard links and exclusive rename that CryFS needs.
 
-This recipe uses fuse-ext2 revision `ae35afb9ab08d87c66c1e021df792b3a7c4308b0`.
+Use the verified fuse-ext2 source from the
+[release inputs](../../../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs).
+
 https://github.com/alperakcan/fuse-ext2
 
 Apply `fuse-ext2-macfuse-xattr.patch` only to the macFUSE variant. Its SDK uses a
