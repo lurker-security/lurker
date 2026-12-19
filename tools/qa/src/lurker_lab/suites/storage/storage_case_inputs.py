@@ -56,6 +56,19 @@ def bounded_storage_input(root,name,limit):
     finally:os.close(parent)
 
 
+def macos_input_directory(case, archive):
+    # The configured site prefix may be an alias. Bind only its round
+    # directory to the already admitted physical case path. Leave every
+    # component below it to the descriptor-based no-follow checks.
+    path = Path(archive)
+    job = case.work.parent.parent
+    if (case.work.parent.name != 'cases' or not path.is_absolute() or '..' in path.parts
+            or path.parts[-2:] != (job.name, 'inputs')
+            or not os.path.samestat(path.parent.lstat(), job.lstat())):
+        raise ValueError('Mac storage inputs differ from the admitted round directory')
+    return job / 'inputs'
+
+
 def prepare_storage_case_inputs(case,archive):
     case.guard();pins=storage_sources()
     operation = case.recipe.get('operation')
@@ -100,6 +113,8 @@ def prepare_storage_case_inputs(case,archive):
         raise ValueError('storage inputs require the original installed case and its next frozen assertion')
     stage='fixture-lock';content={};lock=None
     try:
+        if host == 'macos':
+            archive = macos_input_directory(case, archive)
         packet=bounded_storage_input(archive,'fixtures.json',32768)
         if hashlib.sha256(packet).hexdigest()!=case.plan['fixtures_sha256']:
             raise ValueError('storage fixture lock changed after plan freezing')

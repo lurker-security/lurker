@@ -51,7 +51,7 @@ class Case:
             raise ValueError("case already has a terminal receipt; no replacement is permitted")
         self.prefix = hashlib.sha256(planned["key"].encode()).hexdigest()
         directory = private_directory(work_root)
-        if planned["host"] == "macos" and recipe.get("artifact_kind") == "installed":
+        if recipe.get("host") == "macos" and recipe.get("artifact_kind") == "installed":
             # diskutil and Lurker report canonical image and mount paths. Keep
             # one spelling from allocation through cleanup, even if the site
             # root has an alias. Never resolve a fixture or an observed path.
