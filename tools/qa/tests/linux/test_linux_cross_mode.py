@@ -258,6 +258,26 @@ class CrossModeTests(unittest.TestCase):
                 self.assertFalse(terminal_diagnostics(b'prefix lurker: New container is still in use.', diagnostics)
                                  ['publication-busy'])
 
+    def test_login_luks_failure_flags_require_exact_public_lines_on_the_selected_route(self):
+        from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics
+        from lurker_lab.suites.interfaces.terminal_worker import output_options
+        message = b'lurker: LUKS worker failed to bind its private mount.'
+        for method in ('luks1', 'luks2'):
+            with patch.dict(USER_LUKS_HOSTS, {method: frozenset({'ubuntu'})}):
+                for modes, phases in [((USER,), {'create', 'write', 'append', 'verify'}),
+                                      ((PRIVILEGED, USER), {'append'}), ((USER, PRIVILEGED), {'create', 'write', 'verify'}),
+                                      ((PRIVILEGED,), set())]:
+                    params = lifecycle_recipe('ubuntu', method, modes, 'aes', 'keyfile')['parameters']
+                    flags = params.get('private_diagnostics', {})
+                    self.assertEqual(set(flags), phases)
+                    for phase, diagnostics in flags.items():
+                        output_options(True, diagnostics)
+                        facts = terminal_diagnostics(b'private\n' + message + b'\r\n', diagnostics)
+                        self.assertEqual([name for name, value in facts.items() if value], ['mount-bind'])
+                        self.assertEqual('format-failed' in facts, phase == 'create')
+                        self.assertFalse(any(terminal_diagnostics(b'prefix ' + message, diagnostics).values()))
+                        self.assertTrue(all(type(fact) is bool for fact in facts.values()))
+
     def test_new_user_mount_rejects_provider_substitution_elevated_workers_and_pid_reuse(self):
         owner = {'version': 2, 'provider': 'luks1_v1', 'owner_uid': 1200, 'filesystem_mount_id': 5,
                  'raw_mount_id': 4, 'process': {'pid': 50, 'start_time': 789},

@@ -108,6 +108,31 @@ def lifecycle_recipe(host, method, modes, cipher, credential, *, refusal=False):
                 'key-bits': 'MK bits:',
             },
         }
+    elif USER in modes:
+        # Retain booleans for fixed public errors only. Neither the native
+        # transcript nor the length of a diagnostic identifies a failed step.
+        failures = {
+            'worker-identity': 'Cannot identify the LUKS worker.',
+            'mount-bind': 'LUKS worker failed to bind its private mount.',
+            'worker-refused': 'LUKS provider refused the source, protection policy or credential.',
+            'mount-changed': 'LUKS raw mount changed during unlock.',
+            'view-unavailable': 'LUKS view unavailable.',
+            'startup-timeout': 'LUKS startup timed out.',
+            'unverified-mount': 'Unidentified mount after failed LUKS startup. Session retained.',
+        }
+        params['private_diagnostics'] = {}
+        for phase, mode in zip(('create', *PHASES), (modes[0], modes[0], modes[-1], modes[0]), strict=True):
+            if mode == USER:
+                messages = failures.copy()
+                if phase == 'create':
+                    messages.update({
+                        'format-failed': 'Login-user LUKS formatting failed.',
+                        'profile-mismatch': 'The recorded LUKS profile differs from the requested costs or geometry.',
+                        'publication-busy': 'New container is still in use.',
+                    })
+                params['private_diagnostics'][phase] = {
+                    key: {'line': 'lurker: ' + message} for key, message in messages.items()
+                }
     checks.append(assertion('native-inventory-readable'))
     if refusal:
         checks.append(assertion('refuse-create'))
