@@ -15,15 +15,15 @@ class WorkspaceControls(unittest.TestCase):
         from types import SimpleNamespace
         from lurker_lab.build.workspace import observe
 
-        for target, system, path in (("dragonflybsd", "DragonFly", "/usr/local/go127/bin"),
-                                     ("freebsd", "FreeBSD", "/usr/local/go127/bin"),
-                                     ("archlinux", "Linux", "/usr/lib/jvm/java-25-openjdk/bin"),
-                                     ("gentoo", "Linux", "/opt/openjdk-bin-25/bin")):
+        for target, system in (("dragonflybsd", "DragonFly"), ("freebsd", "FreeBSD"),
+                               ("archlinux", "Linux"), ("gentoo", "Linux")):
+            path = "/native/" + target + "/bin"
             with self.subTest(target=target), tempfile.TemporaryDirectory() as directory, \
                  patch("lurker_lab.build.workspace.check", return_value=[]):
                 host = SimpleNamespace(id=target, tools={})
                 identity = SimpleNamespace(system=system, home=directory)
-                _, env, _ = observe(Path(directory), host, identity, {"cache_root": directory}, "/bin/python", directory, {})
+                _, env, _ = observe(Path(directory), host, identity, {"cache_root": directory}, "/bin/python", directory, {},
+                                    profile={"tool_search": [path], "minimums": {}})
                 self.assertIn(path, env["PATH"].split(":"))
 
     def test_capacity_groups_all_release_consumers_and_reports_shortage(self):

@@ -4,6 +4,7 @@ from pathlib import Path
 import secrets
 import time
 
+from lurker_lab.common.dependencies import check_release
 from lurker_lab.common.layout import build_directory
 from lurker_lab.common.retention import attempt as try_cleanup, discard_scratch
 from lurker_lab.common.commands import utc_now, utc_text
@@ -34,7 +35,14 @@ print(shutil.disk_usage(path).free)
 
 def request_for(plan, name, identity, work, python, token):
     request = {key: plan[key] for key in ("schema", "operation", "product", "lockfile_sha256",
-                                          "assets", "version", "deadline", "controls")}
+                                          "assets", "dependencies", "version", "deadline", "controls")}
+    if name not in plan["targets"]:
+        raise BuildStopped("BLOCKED", f"No target profile for {name} at the selected revision")
+    request["target"] = plan["targets"][name]
+    try:
+        check_release(request["target"], identity)
+    except ValueError as error:
+        raise BuildStopped("BLOCKED", str(error)) from error
     tools = plan["tools"]
     return dict(request, token=token, host=plan["hosts"][name], identity=identity.record(), python=python,
                 tools_path=str(work / (tools["sha256"] + ".zip")), tools_sha256=tools["sha256"],

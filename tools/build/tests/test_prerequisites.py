@@ -19,6 +19,7 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         self.root = Path(location.name)
         self.env = {"PATH": "", "HOME": str(self.root)}
         self.tools = {}
+        self.minimums = {"bash": "5", "go": "1.26", "java": 25}
         for target in HOST_IDS:
             for name in sorted(prerequisites.required_tools(target) - self.tools.keys()):
                 self.install(name, 'echo "tool 1"')
@@ -38,7 +39,7 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         system = {"freebsd": "FreeBSD", "dragonflybsd": "DragonFly", "netbsd": "NetBSD",
                   "openbsd": "OpenBSD", "macos": "Darwin"}.get(target, "Linux")
         rows = prerequisites.check(SimpleNamespace(id=target), SimpleNamespace(system=system),
-                                   self.tools, self.env)
+                                   self.tools, self.env, minimums=self.minimums)
         indexed = {row["id"]: row for row in rows}
         self.assertEqual(len(rows), len(indexed))
         for row in rows:
@@ -79,7 +80,7 @@ class ReleasePrerequisitesTests(unittest.TestCase):
 
         def mac_lookup(name, *, path):
             if name == "clang":
-                self.assertLess(path.split(":").index("/opt/homebrew/opt/llvm@19/bin"), path.split(":").index("/usr/bin"))
+                self.assertLess(path.split(":").index("/native/llvm/bin"), path.split(":").index("/usr/bin"))
                 return self.tools["clang"]
             if name == "cargo":
                 self.assertIn("/opt/homebrew/opt/rustup/bin", path.split(":"))
@@ -87,8 +88,9 @@ class ReleasePrerequisitesTests(unittest.TestCase):
             return lookup(name, path=path)
 
         with patch.object(shutil, "which", mac_lookup):
+            profile = {"minimums": self.minimums, "tool_search": ["/native/llvm/bin", "/opt/homebrew/opt/rustup/bin"]}
             tools, env, _ = workspace.observe(self.root, host, SimpleNamespace(system="Darwin", home=self.root),
-                                              {"cache_root": self.root}, sys.executable, self.root, {})
+                                              {"cache_root": self.root}, sys.executable, self.root, {}, profile=profile)
         for tool in ("cargo", "rustc", "clang"):
             self.assertTrue(Path(shutil.which(tool, path=env["PATH"])).samefile(tools[tool]))
         self.assertEqual(tools["rustc"], str(compiler))
@@ -104,7 +106,8 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         Path(host.tools.pop("readelf")).rename(llvm)
         with patch.object(shutil, "which", side_effect=lambda name, path: str(llvm) if name == "llvm-readelf" else None):
             tools, env, _ = workspace.observe(self.root, host, SimpleNamespace(system="OpenBSD", home=self.root),
-                                              {"cache_root": self.root}, sys.executable, self.root, {})
+                                              {"cache_root": self.root}, sys.executable, self.root, {},
+                                              profile={"minimums": self.minimums})
         self.assertEqual(tools["readelf"], str(llvm))
         self.assertTrue(llvm.samefile(shutil.which("readelf", path=env["PATH"])))
 
@@ -149,7 +152,7 @@ class ReleasePrerequisitesTests(unittest.TestCase):
             rows = self.observe(host)
             self.assertEqual(rows["bsd-build-libraries"]["observed"]["exit"], 0)
             self.assertEqual(rows["bsd-build-libraries"]["status"], "ready")
-            rows = prerequisites.check(host, SimpleNamespace(system=host), self.tools, self.env, source=True)
+            rows = prerequisites.check(host, SimpleNamespace(system=host), self.tools, self.env, minimums={}, source=True)
             self.assertNotIn("bsd-build-libraries", {r["id"] for r in rows})
         self.assertNotIn("bsd-build-libraries", self.observe("debian"))
 

@@ -34,11 +34,19 @@ class BuildPlanTests(unittest.TestCase):
                 path = repo / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"committed")
+            data = repo / "tools/common/src/lurker_lab/common/dependencies"
+            data.mkdir(parents=True)
+            (data / "folders.json").write_text('{"gocryptfs":{"go_minimum":"1.29"}}')
+            (data / "setup.json").write_text('{"jdk":{"minimum":28}}')
+            profiles = repo / "tools/environment/src/lurker_lab/environment/profiles"
+            profiles.mkdir(parents=True)
+            (profiles / "debian.json").write_text('{"id":"debian","release_pattern":"stable"}')
             (repo / "lurker/Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
             subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
             subprocess.run(["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@invalid",
                             "commit", "-qm", "local only"], check=True)
             (repo / "lurker/Cargo.lock").write_text("dirty")
+            (data / "folders.json").write_text("dirty")
             config = root / "site.toml"
             example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
             worker_root = root / "native"
@@ -63,6 +71,8 @@ class BuildPlanTests(unittest.TestCase):
             for record, limit in ((plan, timedelta(minutes=45)), (source, timedelta(hours=4))):
                 elapsed = datetime.fromisoformat(record["deadline"]) - datetime.fromisoformat(record["created"])
                 self.assertEqual(elapsed, limit)
+            self.assertEqual(plan["targets"]["debian"]["minimums"], {"go": "1.29", "java": 28})
+            self.assertEqual(len(plan["dependencies"]), 3)
             self.assertEqual(plan["lockfile_sha256"], hashlib.sha256(b"committed").hexdigest())
             self.assertEqual(set(plan["assets"]), (set(ASSETS) | set(MAC_ASSETS)) - {missing})
             self.assertEqual(plan["version"], "1.2.3")

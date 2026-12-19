@@ -18,7 +18,7 @@ class DispatchTests(unittest.TestCase):
                                  "/home/user", "machine", "boot", "/usr/bin/sudo")
         self.plan = dict(schema=1, operation="build-example", hosts={"debian": asdict(self.host)},
                          tools=dict(sha256="tools", commit="abc", bytes=2), product=dict(sha256="bundle", bytes=3),
-                         version="1.2.3", lockfile_sha256="abc", deadline="2099-01-01T00:00:00Z", controls=[], assets={})
+                         version="1.2.3", dependencies={}, targets={"debian": {"id": "debian", "release_pattern": "12"}}, lockfile_sha256="abc", deadline="2099-01-01T00:00:00Z", controls=[], assets={})
         self.result = dict(status="FAIL", operation="build-example", host="debian", lock_retained=False)
         self.terminal = dict(status="terminal", result=self.result)
         self.enterContext(patch.object(dispatch, "identify", return_value=self.identity))
@@ -38,6 +38,13 @@ class DispatchTests(unittest.TestCase):
 
     def invoke(self):
         return dispatch.dispatch(self.root, self.plan, self.host, self.identity)
+
+    def test_mismatched_stable_target_blocks_before_machine_lock(self):
+        self.plan["targets"]["debian"]["release_pattern"] = "other"
+        result = self.invoke()
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("target profile", result["problem"])
+        self.lock.acquire.assert_not_called()
 
     def test_ssh_upload_uses_only_remaining_seconds(self):
         ssh = SSH(self.host)

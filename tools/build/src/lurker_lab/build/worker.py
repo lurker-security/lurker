@@ -33,7 +33,7 @@ from .workspace import check_space, checkout, observe
 
 def validate(request, job, local):
     fields(request, "schema operation host identity token python product bundle tools_path tools_sha256 "
-                    "tools_commit lockfile_sha256 assets version deadline controls")
+                    "tools_commit lockfile_sha256 assets dependencies target version deadline controls")
     if (type(request["schema"]) is not int or request["schema"] != 1 or request["controls"] not in ([], list(CONTROLS))
             or not re.fullmatch(r"build-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}", request["operation"])
             or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", request["version"])
@@ -107,7 +107,8 @@ def execute(request, job):
             if missing:
                 raise BuildStopped("BLOCKED", "Missing packaging inputs " + ", ".join(missing))
         selected, env, runtimes = observe(job, host, identity, roots, request["python"], temporary["path"], report,
-                                         source=source, deadline=None if source else request["deadline"])
+                                         profile=request["target"], source=source,
+                                         deadline=None if source else request["deadline"])
         space = partial(check_space, job, roots, temporary["path"], env, report=report)
         space("checkout")
         inputs = checkout(job, request, roots, selected, env)

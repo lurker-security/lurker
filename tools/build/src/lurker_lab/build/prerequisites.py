@@ -46,7 +46,8 @@ def required_tools(target):
         elif target == "openbsd":
             names.add("uv")
     elif target == "macos":
-        names.update({"uv", "clang", "xcrun", "otool", "lipo", "install_name_tool", "codesign", "diskutil", "iconutil"})
+        names.update({"uv", "clang", "xcrun", "otool", "lipo", "install_name_tool", "codesign", "diskutil", "iconutil",
+                      "ninja", "autoreconf", "clang-scan-deps", "gpg", "gpgv"})
     else:
         names.update({"gcc", "g++", "strip", "uv"})
         if target == "archlinux":
@@ -105,7 +106,7 @@ def _probe(path, args, environment, deadline=None):
         return {"argv": argv, "error": str(error)}
 
 
-def _tool(name, path, environment, deadline):
+def _tool(name, path, environment, deadline, minimums):
     observed = {"command": name, "path": str(path) if path else None}
     if not path or not Path(path).is_absolute() or not Path(path).is_file() or not os.access(path, os.X_OK):
         return observed | {"error": "missing or non-executable"}, False
@@ -119,16 +120,15 @@ def _tool(name, path, environment, deadline):
     if observed.get("exit") != 0:
         return observed, False
     version = observed["version"]
-    if name == "go":
-        match = re.search(r"\bgo(\d+)\.(\d+)\b", version)
-        return observed | {"minimum": "1.26"}, bool(match and (int(match[1]), int(match[2])) >= (1, 26))
-    if name == "bash":
-        match = re.match(r"(\d+)\.", version)
-        return observed | {"minimum": "5"}, bool(match and int(match[1]) >= 5)
+    if name in ("go", "bash"):
+        minimum = str(minimums[name])
+        match = re.search(r"\bgo(\d+\.\d+(?:\.\d+)?)\b" if name == "go" else r"^(\d+(?:\.\d+)+)", version)
+        return observed | {"minimum": minimum}, bool(match and tuple(map(int, match[1].split("."))) >= tuple(map(int, minimum.split("."))))
     if name in {"java", "javac", "jlink"}:
         match = re.search(r'(?m)^(?:(?:openjdk|java) version "|javac )?(\d+)\b', version)
-        if not match or int(match[1]) < 25:
-            return observed | {"minimum": "25"}, False
+        observed["minimum"] = str(minimums["java"])
+        if not match or int(match[1]) < int(minimums["java"]):
+            return observed, False
         if name == "java":
             settings = _probe(path, ["-XshowSettings:properties", "-version"], environment, deadline)
             home = re.search(r"(?m)^\s*java\.home\s*=\s*(.+)$", settings.get("version", ""))
@@ -144,7 +144,7 @@ def _tool(name, path, environment, deadline):
     return observed, True
 
 
-def check(host, identity, tools, environment, *, source=False, deadline=None):
+def check(host, identity, tools, environment, *, minimums, source=False, deadline=None):
     """Return ordered observations for the release worker, without provisioning the host."""
     target = host if isinstance(host, str) else host.id
     env = environment | {"LC_ALL": "C", "GOTOOLCHAIN": "local", "RUSTUP_AUTO_INSTALL": "0",
@@ -156,7 +156,7 @@ def check(host, identity, tools, environment, *, source=False, deadline=None):
         names = {"python", "git", "rustc", "cargo", "cc", "make"}
     for name in sorted(names):
         path = _resolve(name, tools, env)
-        observed, ready = _tool(name, path, env, deadline)
+        observed, ready = _tool(name, path, env, deadline, minimums)
         if ready and name == "java":
             env["JAVA_HOME"] = observed["java_home"]
         if ready and name == "pkg-config":
