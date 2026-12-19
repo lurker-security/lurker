@@ -90,24 +90,20 @@ def execute(request, job):
     details = evaluate(host, identity, profile, request, job, lockfile, previous, changes, capabilities,
                        lock=lock, lock_owner=lock_owner)
     if request["action"] == "verify":
-        matching = previous is not None and previous["identity"] == identity.record() and previous["profile_sha256"] == profile["sha256"]
+        stable = ("host_id", "system", "arch", "machine", "uid", "home")
+        matching = (previous is not None and previous["profile_sha256"] == profile["sha256"]
+                    and all(previous["identity"][key] == request["identity"][key] for key in stable))
         capabilities.append(capability("receipt.identity", {"matching": True}, {"matching": matching}, matching,
                                        "Apply setup for the current host identity and profile."))
         if matching:
-            expected = previous["dependency_lock"]["packages"]
-            observed = lockfile.get("observed_before", lockfile["packages"])
-            capabilities.append(capability("packages.lock", expected, observed, expected == observed,
-                                           "Reconcile changed native packages and apply setup again."))
-            if lockfile.get("manager") == "pacman":
-                expected_cohort = previous["dependency_lock"].get("cohort", {}).get("accepted")
-                observed_cohort = lockfile["cohort"]["accepted"]
-                capabilities.append(capability("packages.native-cohort", expected_cohort, observed_cohort,
-                                               expected_cohort is not None and expected_cohort == observed_cohort,
-                                               "Apply setup to accept the current complete native Arch package cohort."))
-            expected_tools = previous.get("toolchains")
-            capabilities.append(capability("toolchains.lock", expected_tools, details["toolchains"],
-                                           expected_tools == details["toolchains"],
-                                           "Reconcile changed user SDKs and apply setup again."))
+            prior = previous.get("dependency_lock", {})
+            for name, before, after in (
+                ("package_changes", prior.get("cohort", {}).get("accepted", prior.get("packages", {})),
+                 lockfile.get("cohort", {}).get("accepted", lockfile["packages"])),
+                ("toolchain_changes", previous.get("toolchains", {}), details["toolchains"]),
+            ):
+                details[name] = {key: {"before": before.get(key), "after": after.get(key)}
+                                 for key in sorted(before.keys() | after.keys()) if before.get(key) != after.get(key)}
     blocked = [record["id"] for record in capabilities if record["status"] == "blocked"]
     receipt = receipt_identity | {
         "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
@@ -228,15 +224,13 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             exported[name] = os.environ[name]
     exported.update(tool_environment_paths(roots))
     reporting, report_changes, report_capability = report_runtime.prepare(
-        host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
-        packages_sha256=report_runtime.package_fingerprint(lockfile))
+        host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply")
     changes.extend(report_changes)
     capabilities.append(report_capability)
     prerequisites = {"report-runtime": reporting}
     if identity.system == "Darwin":
         packaging, packaging_changes, packaging_capability = report_runtime.prepare(
-            host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
-            packages_sha256=report_runtime.package_fingerprint(lockfile), kind="macos-dmg")
+            host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply", kind="macos-dmg")
         prerequisites["macos-dmg-runtime"] = packaging
         changes.extend(packaging_changes)
         capabilities.append(packaging_capability)

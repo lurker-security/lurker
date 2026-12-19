@@ -26,7 +26,7 @@ class WorkerTests(unittest.TestCase):
                    "bootstrap_changes": [], "python": "/usr/bin/python3", "git": "/usr/bin/git"}
         return host, identity, request
 
-    def test_arch_verify_detects_a_changed_transitive_package_with_unchanged_managed_versions(self):
+    def test_verify_reports_compatible_updates_across_boots(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             host, identity, request = self.inputs(root, "archlinux")
@@ -35,9 +35,9 @@ class WorkerTests(unittest.TestCase):
             atomic_json(root / "dependency-lock.json", current)
             Path(host.roots["result_root"]).mkdir(mode=0o700)
             atomic_json(Path(host.roots["result_root"]) / "latest-setup.json", {
-                "identity": identity.record(), "profile_sha256": request["profile_sha256"],
+                "identity": replace(identity, boot="prior").record(), "profile_sha256": request["profile_sha256"],
                 "dependency_lock": {"packages": {"bash": "1"}, "cohort": {"accepted": before}},
-                "toolchains": {}, "capabilities": []})
+                "toolchains": {"go": "old"}, "capabilities": []})
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.worker.HostLock"), \
                  patch("lurker_lab.environment.worker.sdks.prepare", return_value=(host, [], [], {})), \
@@ -50,9 +50,11 @@ class WorkerTests(unittest.TestCase):
                  patch("lurker_lab.environment.worker.probe_capabilities", return_value=[]):
                 result = execute(request, root)
             records = {item["id"]: item for item in result["receipt"]["capabilities"]}
-            self.assertEqual(records["packages.lock"]["status"], "ready")
-            self.assertEqual(records["packages.native-cohort"]["status"], "blocked")
-            self.assertEqual(records["packages.native-cohort"]["observed"], after)
+            self.assertEqual(records["receipt.identity"]["status"], "ready")
+            self.assertNotIn("packages.native-cohort", records)
+            self.assertNotIn("toolchains.lock", records)
+            self.assertEqual(result["receipt"]["package_changes"], {"transitive": {"before": "1", "after": "2"}})
+            self.assertEqual(result["receipt"]["toolchain_changes"], {"go": {"before": "old", "after": None}})
 
     def test_small_scratch_blocks_before_package_changes(self):
         with tempfile.TemporaryDirectory() as directory:

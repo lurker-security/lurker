@@ -19,6 +19,7 @@ class BuildInputTests(unittest.TestCase):
         original = {"files": {"builder": "a" * 64}, "context": {"platform": {"system": "Linux", "arch": "x86_64"},
                                                                  "packages": {"gcc": "14", "age": "1.2"}}}
         requested = {"files": dict(original["files"]), "context": dict(original["context"], packages={"gcc": "14", "age": "1.4"})}
+        requested["context"]["native_cohort"] = {"unrelated": "2"}
         self.assertTrue(compatible_retained_inputs(original, requested))
         requested["context"]["upstream"] = {"sha256": "f" * 64}
         self.assertFalse(compatible_retained_inputs(original, requested))
