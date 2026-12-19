@@ -47,6 +47,16 @@ def jdk_tool(name, host, environment):
     return None
 
 
+def ntfs_fallback(kernel):
+    for directory in ("/usr/bin", "/usr/sbin", "/bin", "/sbin"):
+        path = Path(directory) / "ntfs-3g"
+        if path.is_file() and os.access(path, os.X_OK):
+            trusted_path(path)
+            return capability("filesystem.ntfs", {"writable_driver": True},
+                              {"path": str(path), "ntfs3": kernel["observed"]}, True)
+    return kernel
+
+
 def probe_capabilities(host, identity, profile, alias_directory=None):
     environment = tool_environment(host, profile, alias_directory)
     definitions = {

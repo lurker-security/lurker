@@ -19,7 +19,7 @@ from lurker_lab.common.transport.ssh import IDENTITY_PROBE, parse_identity
 from lurker_lab.common import linux_kernel
 from .packages import prepare_packages
 from .package_checkpoint import prepare as prepare_package_stage
-from .probes import capability, probe_capabilities, tool_environment
+from .probes import capability, probe_capabilities, tool_environment, ntfs_fallback
 from .profiles import for_python, load_profile, select_tools
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
@@ -269,7 +269,10 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         # on demand. No host kernel build, patched drivers or UFS formatter.
         required = {"kernel.module." + name for name in
                     ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "fuse", "ntfs3")}
-        capabilities.extend(linux_kernel.probe(identity, job, required=required))
+        for row in linux_kernel.probe(identity, job, required=required):
+            if row["id"] == "kernel.module.ntfs3" and row["status"] != "ready":
+                row = ntfs_fallback(row)
+            capabilities.append(row)
     if host.id == "gentoo":
         from . import gentoo_wtype
         native_changes, wtype = gentoo_wtype.prepare(
