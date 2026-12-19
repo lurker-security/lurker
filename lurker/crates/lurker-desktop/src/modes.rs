@@ -24,6 +24,7 @@ fn preview(
     fs: Option<Fs>,
     credential: vault_modes::Credential,
     cipher: Option<CreateCipher>,
+    tagged: bool,
 ) -> Option<[Choice; 2]> {
     if !source.as_os_str().is_empty() && source.metadata().is_ok_and(|m| !m.is_file()) {
         return None;
@@ -34,8 +35,10 @@ fn preview(
         volume_type(method)?
     };
     vault_modes::eligible(std::env::consts::OS, kind).then(|| {
-        [Mode::Privileged, Mode::Unprivileged]
-            .map(|m| vault_modes::choice(action, kind, m, fs).for_profile(credential, cipher))
+        [Mode::Privileged, Mode::Unprivileged].map(|m| {
+            vault_modes::choice_with_tag(action, kind, m, fs, tagged)
+                .for_profile(credential, cipher)
+        })
     })
 }
 
@@ -110,6 +113,7 @@ pub fn refresh(w: &MainWindow) {
         return clear(w);
     }
     let fs = Fs::parse(&field("filesystem").to_ascii_lowercase());
+    let tagged = !field("tag").is_empty();
     let credential = vault_modes::Credential::from_keyfile(w.get_auth() == "Key file");
     let cipher = matches!(action, Action::Create | Action::Encrypt)
         .then(|| CreateCipher::parse(&field("cipher").to_ascii_lowercase()).unwrap_or_default());
@@ -127,7 +131,15 @@ pub fn refresh(w: &MainWindow) {
             return;
         }
         std::thread::spawn(move || {
-            let choices = preview(action, &method, Path::new(&source), fs, credential, cipher);
+            let choices = preview(
+                action,
+                &method,
+                Path::new(&source),
+                fs,
+                credential,
+                cipher,
+                tagged,
+            );
             let _ = weak.upgrade_in_event_loop(move |w| {
                 if revision != w.get_mode_revision() {
                     return;
@@ -172,6 +184,24 @@ pub fn apply(w: &MainWindow, args: &mut Vec<String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn tagged_vault_disables_login_mode_before_probing_the_worker() {
+        let [_, user] = preview(
+            Action::Open,
+            "luks2",
+            Path::new(""),
+            None,
+            vault_modes::Credential::from_keyfile(false),
+            None,
+            true,
+        )
+        .unwrap();
+        assert!(!user.available);
+        if lurker_core::effective_uid() != 0 {
+            assert!(user.reason.contains("--tag"));
+        }
+    }
     #[test]
     fn vault_scope_excludes_device_and_maintenance() {
         assert!(scope(0, Action::Create, Path::new("new-file")));

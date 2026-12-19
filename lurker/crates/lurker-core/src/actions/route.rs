@@ -212,13 +212,8 @@ fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Privilege
         if !file {
             return Err(AppError::new("--mode requires a regular file vault."));
         }
-        if req.has("tag")
-            && (mode != Privileged || !matches!(kind, VolumeType::Luks | VolumeType::Luks1))
-        {
-            return Err(AppError::new("--tag requires a native Linux LUKS mapping."));
-        }
         let cipher = create.then(|| req.text("cipher").and_then(CreateCipher::parse).unwrap_or_default());
-        return vault_modes::choice(req.action, kind, mode, fs)
+        return vault_modes::choice_with_tag(req.action, kind, mode, fs, req.has("tag"))
             .for_profile(vault_modes::Credential::from_keyfile(req.has("key-file")), cipher)
             .require();
     }

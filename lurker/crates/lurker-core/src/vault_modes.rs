@@ -310,6 +310,16 @@ pub(crate) fn admit(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> A
 
 /// Only probe the selected path. Never prompt, create state or enumerate devices.
 pub fn choice(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice {
+    choice_with_tag(action, kind, mode, fs, false)
+}
+
+pub fn choice_with_tag(
+    action: Action,
+    kind: Kind,
+    mode: Mode,
+    fs: Option<Fs>,
+    tagged: bool,
+) -> Choice {
     let c = policy(
         std::env::consts::OS,
         action,
@@ -320,6 +330,16 @@ pub fn choice(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice 
     );
     if !c.available || closing(action) {
         return c;
+    }
+    if tagged
+        && !(cfg!(target_os = "linux")
+            && mode == Mode::Privileged
+            && matches!(kind, Kind::Luks | Kind::Luks1))
+    {
+        return c.disabled(
+            Reason::Unsupported,
+            "--tag requires a native Linux LUKS mapping.",
+        );
     }
     #[cfg(target_os = "linux")]
     {
