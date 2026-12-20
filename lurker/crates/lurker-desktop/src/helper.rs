@@ -56,7 +56,7 @@ fn list_native_from_helper(helper_path: &Path) -> Result<Vec<ActiveVolume>, Stri
         return Err("Installed lurker-helper does not support authorized native volume listing. Update it together with the desktop app.".into());
     }
     let output = Command::new(helper_path)
-        .arg("list-native")
+        .args(["list-native", "--tracked"])
         .stdin(Stdio::null())
         .output()
         .map_err(|error| format!("Failed to list native volumes through lurker-helper: {error}"))?;

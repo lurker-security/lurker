@@ -146,7 +146,7 @@ fn native_sessions() -> AppResult<Vec<ActiveVolume>> {
         let app = std::env::current_exe().map_err(|e| AppError::io("Resolve CLI", e))?;
         let helper = app.with_file_name("lurker-helper");
         let result = Command::new(trusted_privileged_executable(&helper)?)
-            .arg("list-native")
+            .args(["list-native", "--tracked"])
             .output()
             .map_err(|e| AppError::io("Read native volumes", e))?;
         let reply: NativeVolumeListResponse = serde_json::from_slice(&result.stdout)

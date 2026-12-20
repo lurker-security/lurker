@@ -89,8 +89,13 @@ fn run() -> i32 {
                 }
             }
         }
-        Some("list-native") if args.next().is_none() => {
-            let response = handle_native_list(as_root);
+        Some("list-native") => {
+            let tracked = match args.next().as_deref() {
+                None => false,
+                Some("--tracked") if !as_root && args.next().is_none() => true,
+                _ => return 64,
+            };
+            let response = handle_native_list(as_root, tracked);
             let mut stdout = std::io::stdout().lock();
             let _ = serde_json::to_writer(&mut stdout, &response);
             let _ = stdout.write_all(b"\n");
@@ -106,7 +111,7 @@ fn run() -> i32 {
             0
         }
         _ => {
-            eprintln!("usage: lurker-helper [--as-root] run | list-native | capabilities | vault-plan JSON");
+            eprintln!("usage: lurker-helper [--as-root] run | list-native [--tracked] | capabilities | vault-plan JSON");
             64
         }
     }
@@ -160,18 +165,25 @@ fn native_list_error(message: impl Into<String>) -> NativeVolumeListResponse {
     }
 }
 
-fn handle_native_list(as_root: bool) -> NativeVolumeListResponse {
+fn handle_native_list(as_root: bool, tracked: bool) -> NativeVolumeListResponse {
     if !native_listing_supported() {
         return native_list_error("Authorized native listing is supported on BSD only.");
     }
+    let selected = if tracked {
+        let paths = lurker_core::native_sources();
+        if paths.is_empty() {
+            return NativeVolumeListResponse { ok: true, volumes: vec![], error: None };
+        }
+        paths
+    } else if as_root && is_root() {
+        match read_stdin().and_then(|body| serde_json::from_slice(&body).map_err(|e| e.to_string())) {
+            Ok(paths) => paths,
+            Err(error) => return native_list_error(error),
+        }
+    } else {
+        Vec::new()
+    };
     if is_root() {
-        let selected = if as_root {
-            match read_stdin().and_then(|body| serde_json::from_slice::<Vec<std::path::PathBuf>>(&body)
-                .map_err(|e| e.to_string())) {
-                Ok(paths) if !paths.is_empty() => paths,
-                _ => return native_list_error("Missing native session selection."),
-            }
-        } else { Vec::new() };
         return match lurker_core::list_native_active_volumes(&selected) {
             Ok(volumes) => NativeVolumeListResponse {
                 ok: true,
@@ -189,19 +201,15 @@ fn handle_native_list(as_root: bool) -> NativeVolumeListResponse {
     if as_root {
         return native_list_error("Authorized native listing requires an effective root identity.");
     }
-    rerun_native_list(broker()).unwrap_or_else(native_list_error)
+    rerun_native_list(broker(), &selected).unwrap_or_else(native_list_error)
 }
 
-fn rerun_native_list(program: &str) -> Result<NativeVolumeListResponse, String> {
+fn rerun_native_list(program: &str, selected: &[std::path::PathBuf]) -> Result<NativeVolumeListResponse, String> {
     let current_exe = env::current_exe()
         .map_err(|error| format!("Failed to locate helper executable: {error}"))?;
     let current_exe =
         lurker_core::trusted_privileged_executable(&current_exe).map_err(|error| error.message)?;
-    let selected = lurker_core::native_sources();
-    if selected.is_empty() {
-        return Ok(NativeVolumeListResponse { ok: true, volumes: vec![], error: None });
-    }
-    let payload = serde_json::to_vec(&selected).map_err(|e| e.to_string())?;
+    let payload = serde_json::to_vec(selected).map_err(|e| e.to_string())?;
     let output = spawn_reexec_action(program, &current_exe, &payload, "list-native")?;
     decode_native_list_output(program, output)
 }
@@ -627,7 +635,7 @@ mod tests {
         target_os = "openbsd"
     )))]
     fn native_listing_is_unavailable_without_attempting_authorization_on_other_platforms() {
-        let response = handle_native_list(false);
+        let response = handle_native_list(false, false);
         assert!(!response.ok && response.volumes.is_empty());
         assert!(response.error.unwrap().contains("BSD only"));
     }
