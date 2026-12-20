@@ -21,12 +21,12 @@ def native_session_listing(output):
         raise ValueError('Expected the full session list')
     entries = []
     for row in rows:
-        if not isinstance(row, dict) or row.get('state') not in ('Mounted', 'Unlocked'):
+        if not isinstance(row, dict) or row.get('state') not in ('Mounted', 'Opened', 'Mounted (Suspended)', 'Opened (Suspended)'):
             raise ValueError('Unknown native session state')
         source, target = row.get('source_path'), row.get('mountpoint')
         if (not isinstance(source, str) or not source.startswith('/') or
                 (target is not None and (not isinstance(target, str) or not target.startswith('/'))) or
-                (row['state'] == 'Mounted') != (target is not None)):
+                row['state'].startswith('Mounted') != (target is not None)):
             raise ValueError('Invalid native session paths')
         entries.append((source, target or ''))
     if len(entries) != len(set(entries)):

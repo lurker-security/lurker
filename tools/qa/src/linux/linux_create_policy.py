@@ -18,18 +18,22 @@ from lurker_lab.suites.storage.storage_inventory import capture_storage
 SENTINEL = b"Preserve this unrelated policy-test file.\n"
 
 
+def userspace_directory(temporary):
+    from pathlib import Path
+    base = Path("/run/lurker-run")
+    if base.exists():
+        return base / str(os.getuid()) / "userspace"
+    return Path(temporary) / "lurker-run/userspace"
+
+
 def no_private_sessions(temporary):
     """Permit only the ordinary empty operation lock, never a session or socket."""
-    descriptor = runtime = None
+    runtime = None
     try:
-        descriptor = os.open(temporary, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        names = os.listdir(descriptor)
-        if not names:
+        path = userspace_directory(temporary)
+        if not os.path.lexists(path):
             return True
-        name = "lurker-userspace-" + str(os.getuid())
-        if names != [name]:
-            return False
-        runtime = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
+        runtime = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         info = os.fstat(runtime)
         if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
             return False
@@ -46,8 +50,6 @@ def no_private_sessions(temporary):
     finally:
         if runtime is not None:
             os.close(runtime)
-        if descriptor is not None:
-            os.close(descriptor)
 
 
 def linux_create_policy(case, inputs, identity, state):

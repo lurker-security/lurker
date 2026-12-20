@@ -11,6 +11,9 @@ def root_path(value, directory=False, single=False):
         raise ValueError('administrator BSD path is not canonical')
     for entry in (path, *path.parents):
         info = entry.lstat()
+        if (entry == Path('/var/run/lurker-run') and path.is_relative_to(entry / '0')
+                and info.st_uid == 0 and info.st_mode == stat.S_IFDIR | 0o1777):
+            continue
         if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
             raise ValueError('administrator BSD path has an unsafe owner, mode or link')
     info = path.stat()

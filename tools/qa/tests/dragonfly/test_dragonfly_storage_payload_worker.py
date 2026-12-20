@@ -81,7 +81,7 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
         transaction = 'e' * 32
         request = {'schema': 1, 'lock': {'uid': 1300}, 'transaction': transaction,
                    'path': f'{dragonfly_mount.DRAGONFLY_FIXTURE_BASE}/{transaction}/mnt'}
-        mount = {'root': {'uid': 1300}, 'source': '/var/run/lurker-bsd/fuse-lurker_luks1_80_111_1',
+        mount = {'root': {'uid': 1300}, 'source': '/var/run/lurker-run/0/bsd/fuse-lurker_luks1_80_111_1',
                  'filesystem': 'fuse', 'readonly': False}
         with (patch.object(dragonfly_mount, 'guard_owner', return_value=request['lock']),
               patch.object(dragonfly_mount, 'read_dragonfly_mount', return_value=mount) as native):

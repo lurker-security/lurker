@@ -44,8 +44,9 @@ printf '%s\n' "$device" | grep -Eq '^/dev/cgd(0|[1-9][0-9]{0,4})a$'
 [ "$(/sbin/sysctl -n kern.boottime)" = "$boot" ]
 
 [ "$(/sbin/zpool list -H -p -o guid,health "$pool")" = "$(printf '%s\tONLINE' "$guid")" ]
-link=/var/run/lurker-bsd/zfs-$pool/device
-for path in /var/run /var/run/lurker-bsd "${link%/*}"; do
+link=/var/run/lurker-run/0/bsd/zfs-$pool/device
+[ "$(/usr/bin/find /var/run/lurker-run -prune -type d -user root -perm 1777 -print)" = /var/run/lurker-run ]
+for path in /var/run /var/run/lurker-run/0 /var/run/lurker-run/0/bsd "${link%/*}"; do
     trusted "$path" d
 done
 [ -L "$link" ] && [ "$(readlink "$link")" = "$device" ]

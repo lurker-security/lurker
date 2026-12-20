@@ -176,7 +176,7 @@ class BSDKeyfileSuite(KEYFILES.KeyfileSuite):
         return result.stdout.decode("utf-8", "strict")
 
     def records(self):
-        directory = Path("/var/run/lurker-bsd")
+        directory = Path("/var/run/lurker-run/0/bsd")
         if not directory.exists():
             return {}
         records = {}

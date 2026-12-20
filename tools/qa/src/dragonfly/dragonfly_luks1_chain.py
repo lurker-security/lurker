@@ -19,7 +19,7 @@ from lurker_lab.suites.packages.pkg_guard import root_path
 
 
 def dragonfly_owned_sessions(claim):
-    directory = Path('/var/run/lurker-bsd')
+    directory = Path('/var/run/lurker-run/0/bsd')
     if not os.path.lexists(directory):
         return []
     registry = root_path(directory, True)
@@ -138,7 +138,7 @@ def observe_dragonfly_luks1(claim, mount, query, *, boot=None):
     crypt, linear = dragonfly_luks1_session(claim, mount, name, session)
     live = dragonfly_live_mount(claim, mount, query)
     layer = session['dragonfly_layer']
-    metadata = str(root_path('/var/run/lurker-bsd/' + name + '.luks1-metadata', single=True))
+    metadata = str(root_path('/var/run/lurker-run/0/bsd/' + name + '.luks1-metadata', single=True))
     original_vnode = dragonfly_vnode_identity(session['backing'], claim['image'], allow_retired_duplicate=True)
     metadata_vnode = dragonfly_vnode_identity(layer['backing'], metadata)
     for observed, identity in ((original_vnode, session['identity']), (metadata_vnode, layer['identity'])):

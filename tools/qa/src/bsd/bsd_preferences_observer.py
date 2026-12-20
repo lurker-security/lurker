@@ -16,7 +16,7 @@ def bsd_preferences_paths(base, transaction):
 
 
 def bsd_preferences_sessions(vault, mountpoint, owner, protected_path, *, extra_fields=()):
-    runtime = Path(f'/var/run/lurker-folders-{owner["uid"]}')
+    runtime = Path(f'/var/run/lurker-run/0/folders-{owner["uid"]}')
     sessions = []
     if runtime.exists() or runtime.is_symlink():
         protected_path(runtime, True)

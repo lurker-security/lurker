@@ -89,7 +89,7 @@ def dragonfly_luks1_partition_mount(partition, target, owner, metadata, filesyst
     live = dragonfly_live_mount(claim, expected, query)
     profile = metadata['profile']
     layer = session['dragonfly_layer']
-    path = str(root_path('/var/run/lurker-bsd/' + name + '.luks1-metadata', single=True))
+    path = str(root_path('/var/run/lurker-run/0/bsd/' + name + '.luks1-metadata', single=True))
     header = dragonfly_vnode_identity(layer['backing'], path)
     if ((header['device'], header['inode']) != (layer['identity']['dev'], layer['identity']['ino'])
             or layer['metadata_sectors'] * 512 != profile['payload_offset']

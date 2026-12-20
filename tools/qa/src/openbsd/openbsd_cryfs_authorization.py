@@ -90,7 +90,7 @@ def confined_engine(output, pid, uid):
 
 def engine_observation(row, source, mountpoint, uid):
     registry = Path(row["mapper_path"])
-    if (registry.parent != Path(f"/var/run/lurker-folders-{uid}")
+    if (registry.parent != Path(f"/var/run/lurker-run/0/folders-{uid}")
             or not re.fullmatch(r"session-[0-9]+-[0-9]+", registry.name)):
         raise ValueError("Helper listing does not identify the caller's private native session")
     argv = [SUDO, "-n", "/bin/cat", registry / "session.json"]

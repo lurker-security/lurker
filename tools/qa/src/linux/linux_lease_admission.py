@@ -58,7 +58,7 @@ def linux_helper_lease_role(pid,uid):
             or fields[1]!=b'loop-lease'):return None
     try:endpoint=fields[2].decode('ascii','strict')
     except UnicodeError:return None
-    if re.fullmatch('/tmp/lurker-loop-'+str(uid)+r'-[a-f0-9]{32}/control\.sock',endpoint) is None:return None
+    if re.fullmatch('/run/lurker-run/'+str(uid)+r'/loop-[a-f0-9]{32}/control\.sock',endpoint) is None:return None
     parent=open_mount_directory(str(Path(endpoint).parent))
     try:
         info=os.fstat(parent);node=os.stat('control.sock',dir_fd=parent,follow_symlinks=False)

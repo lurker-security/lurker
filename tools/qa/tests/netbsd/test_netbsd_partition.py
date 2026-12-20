@@ -295,7 +295,7 @@ class NetBsdPartitionControls(unittest.TestCase):
         baseline = self.native['/sbin/mount',]
         self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: dk2 aes-xts \n'
         self.native['/sbin/mount',] = baseline + row
-        link = Path('/var/run/lurker-bsd/zfs-' + pool) / 'device'
+        link = Path('/var/run/lurker-run/0/bsd/zfs-' + pool) / 'device'
         with patch('lurker_lab.suites.netbsd.netbsd_cgd_chain.netbsd_cgd_zfs_device',
                    return_value=(Path('/dev/cgd0a'), link)) as device:
             mapping = assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem='zfs')['mapping']

@@ -155,7 +155,7 @@ class MirrorSuite(BASE.Suite):
         return result.stdout.decode("utf-8", "replace")
 
     def records(self):
-        directory = Path("/var/run/lurker-bsd")
+        directory = Path("/var/run/lurker-run/0/bsd")
         if not directory.exists():
             return {}
         result = {}

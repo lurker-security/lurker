@@ -282,7 +282,7 @@ def main():
                     "Closing with an unflushed directory while full must not report success")
             require("backend close failed" in result["full_close_diagnostic"], "Close failure must be explicit")
             archives = []
-            registry = Path(f"/tmp/lurker-folders-{os.geteuid()}")
+            registry = Path(f"/run/lurker-run/{os.geteuid()}/folders")
             for directory in registry.glob("failed-session-*"):
                 record = directory / "session.json"
                 if record.is_file() and json.loads(record.read_text())["source"] == str(vault):

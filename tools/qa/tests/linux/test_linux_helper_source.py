@@ -21,7 +21,7 @@ class HelperSourceDiscoveryControls(unittest.TestCase):
         self.helper=self.client|{'pid':100003,'ppid':100002,'start_ticks':702}
         self.processes={item['pid']:item for item in (self.launcher,self.client,self.helper)}
         self.source={'device':2049,'inode':73,'mode':0o100600,'uid':1000,'gid':1000,'links':1,'bytes':536870912}
-        self.endpoint={'path':'/tmp/lurker-loop-0-'+'a'*32+'/control.sock','uid':0}
+        self.endpoint={'path':'/run/lurker-run/0/loop-'+'a'*32+'/control.sock','uid':0}
         self.executable={'path':'/usr/lib/lurker/bin/lurker-helper','sha256':'b'*64,'inode':17}
         self.request={'schema':1,'lock':self.owner,'image':'/owned/image','expected_image':self.source,
                       'launcher':self.launcher,'client':None,'helper_sha256':'b'*64,'watcher':None}

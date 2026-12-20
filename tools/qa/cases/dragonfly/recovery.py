@@ -78,7 +78,7 @@ def main():
         check(action + (' accepted' if ok else ' refused'), response['ok'] == ok)
         return response
 
-    registry = Path('/var/run/lurker-folders-' + str(os.getuid()))
+    registry = Path('/var/run/lurker-run/0/folders-' + str(os.getuid()))
 
     def active():
         return registry_entries(run, registry)

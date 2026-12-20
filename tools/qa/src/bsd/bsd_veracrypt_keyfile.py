@@ -85,7 +85,7 @@ class BSDVeraCryptKeyfile:
         return data
 
     def sessions(self, label, *, cleanup=False):
-        return native_session_listing(self.native(label, [*self.sudo, self.binary, 'session', '--json', '--color=never'], cleanup=cleanup))
+        return native_session_listing(self.native(label, [self.binary, 'session', '--json', '--color=never'], cleanup=cleanup))
 
     def inventory(self, label, *, cleanup=False):
         _, value = capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)

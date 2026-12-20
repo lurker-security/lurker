@@ -38,7 +38,7 @@ def process_observation(pid):
 
 
 def managed_session(source, mountpoint):
-    runtime = Path("/tmp") / f"lurker-folders-{os.geteuid()}"
+    runtime = Path(f"/var/run/lurker-run/{os.geteuid()}/folders")
     info = runtime.lstat()
     if (
         not stat.S_ISDIR(info.st_mode)

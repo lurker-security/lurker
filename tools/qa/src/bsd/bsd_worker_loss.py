@@ -82,7 +82,7 @@ class BSDWorkerLoss:
     fault_close_attempted = False
 
     def session_root(self):
-        return Path('/tmp') / f'lurker-folders-{self.identity.uid}'
+        return Path(f'/var/run/lurker-run/{self.identity.uid}/folders')
 
     def session_binding(self, *, archived=None):
         return bound_worker_session(self.session_root(), self.identity.uid, self.vault, self.point,

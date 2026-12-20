@@ -47,7 +47,7 @@ def proc_identity(pid):
 
 
 def owned_session(vault, mountpoint):
-    directory = Path(f"/tmp/lurker-folders-{os.geteuid()}")
+    directory = Path(f"/run/lurker-run/{os.geteuid()}/folders")
     state = directory.stat()
     require(state.st_uid == os.geteuid() and not state.st_mode & 0o077, "Session directory is not private")
     matches = []

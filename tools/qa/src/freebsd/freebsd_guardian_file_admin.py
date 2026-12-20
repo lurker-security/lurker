@@ -119,7 +119,7 @@ def guardian_refs_absent(directory, target, source, partition=None):
             return False
     if target.is_symlink() or os.path.ismount(target):
         return False
-    registry = Path("/var/run/lurker-bsd")
+    registry = Path("/var/run/lurker-run/0/bsd")
     if registry.exists():
         for path in root_path(registry, directory=True).glob("*.json"):
             record = load_json(bounded_regular_file(root_path(path, single=True), 1024**2))

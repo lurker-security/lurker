@@ -29,7 +29,9 @@ def mount_record(table, mountpoint):
 
 
 def registry_path():
-    return Path('/private/tmp') / ('lurker-macos-filesystems-' + str(os.getuid()))
+    import subprocess
+    cache = subprocess.check_output(['/usr/bin/getconf', 'DARWIN_USER_CACHE_DIR'], text=True).strip()
+    return Path(cache) / 'lurker-run/filesystems'
 
 
 def session_path(source_identity):

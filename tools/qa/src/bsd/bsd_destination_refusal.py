@@ -66,7 +66,7 @@ def bsd_destination_refusal(case, inputs, identity, state):
         if inventory.get('valid') is not True or case.retained:
             raise ValueError('BSD native storage inventory is unavailable')
         operation = case.cleanup_operation if cleanup else case.operation
-        argv = [sudo, '-n', '--', binary, 'session', '--json', '--color=never']
+        argv = [binary, 'session', '--json', '--color=never']
         result = operation(label + '-sessions', argv, case.work, environment, timeout_seconds=60)
         if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
             raise ValueError('BSD native session inventory is unavailable')

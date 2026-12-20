@@ -10,7 +10,7 @@ from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, conf
 
 DRAGONFLY_FIXTURE_BASE = '/var/db/lurker/lab/dfly-storage'
 DRAGONFLY_ENCRYPTED_FUSE = ('ext4', 'exfat', 'ntfs')
-DRAGONFLY_FUSE_LABEL_PREFIX = '/var/run/lurker-bsd/fuse-'
+DRAGONFLY_FUSE_LABEL_PREFIX = '/var/run/lurker-run/0/bsd/fuse-'
 DRAGONFLY_LUKS1_MOUNTS = {'ufs1': ('ufs', ''), 'hammer2': ('hammer2', '@DATA'),
                         **{filesystem: ('fuse', '') for filesystem in DRAGONFLY_ENCRYPTED_FUSE}}
 DRAGONFLY_VERACRYPT_MOUNTS = {None: 'hammer2', 'ufs1': 'ufs', 'fat32': 'msdos',

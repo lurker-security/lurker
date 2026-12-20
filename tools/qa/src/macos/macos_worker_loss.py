@@ -12,7 +12,7 @@ from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import bounded_regular_file
 from lurker_lab.suites.bsd.bsd_worker_loss import bound_worker_session, private_session_record
 from lurker_lab.suites.planning.catalog import assertion
-from lurker_lab.suites.directories.directory_preferences import case_sessions
+from lurker_lab.suites.directories.directory_preferences import case_sessions, directory_runtime
 from lurker_lab.suites.packages.installed import installed_under_lock
 from .macos_directory_storage import MacDirectoryStorage, OPERATION
 from .macos_guardian_evidence import mount_record
@@ -74,7 +74,7 @@ class MacWorkerLoss(MacDirectoryStorage):
             self.case.block('setup', {'capability': 'owned-' + self.backend + '-child', 'problem': str(error)})
 
     def prepare_image_prerequisites(self):
-        self.root = Path('/tmp') / f'lurker-folders-{self.identity.uid}'
+        self.root = directory_runtime()
         self.lock = HostLock(LocalTransport(), self.identity, self.owner['token'], self.owner['operation'])
         try:
             self.processes = DarwinProcesses(self.identity.uid)

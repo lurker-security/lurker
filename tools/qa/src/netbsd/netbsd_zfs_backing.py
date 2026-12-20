@@ -46,7 +46,7 @@ def validate_netbsd_cgd_pool_name(pool):
 
 def netbsd_cgd_zfs_device(pool):
     validate_netbsd_cgd_pool_name(pool)
-    directory = root_path('/var/run/lurker-bsd/zfs-' + pool, True)
+    directory = root_path('/var/run/lurker-run/0/bsd/zfs-' + pool, True)
     link = directory / 'device'
     before = link.lstat()
     candidate = os.readlink(link)
@@ -60,7 +60,7 @@ def netbsd_cgd_zfs_device(pool):
 
 def require_netbsd_zfs_export(pool, output):
     validate_netbsd_cgd_pool_name(pool)
-    if pool in netbsd_zfs_pool_names(output) or os.path.lexists('/var/run/lurker-bsd/zfs-' + pool):
+    if pool in netbsd_zfs_pool_names(output) or os.path.lexists('/var/run/lurker-run/0/bsd/zfs-' + pool):
         raise ValueError('NetBSD CGD ZFS pool or its scoped import directory is still active')
 
 
@@ -68,7 +68,7 @@ def normal_reboot_import(history, pool):
     validate_netbsd_cgd_pool_name(pool)
     arguments = [line.split()[1:] for line in history.splitlines()
                  if re.match(r'^\d{4}-\d{2}-\d{2}\.\d{2}:\d{2}:\d{2} zpool (?:import|export) ', line)]
-    directory = '/var/run/lurker-bsd/zfs-' + pool
+    directory = '/var/run/lurker-run/0/bsd/zfs-' + pool
     opening = ['zpool', 'import', '-d', directory, '-N', '-o', 'cachefile=none', '-o', 'readonly=off', pool]
     # N06 creates a fresh pool. A later normal reopen cannot excuse an earlier forced import.
     return (arguments[-2:] == [['zpool', 'export', pool], opening]

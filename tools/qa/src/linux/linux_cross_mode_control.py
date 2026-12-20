@@ -129,7 +129,9 @@ class CrossMode:
         return json.loads(result.stdout)["loopdevices"]
 
     def login_sessions(self):
-        return list((self.runtime / ("lurker-userspace-" + str(os.getuid()))).glob("volume-*/session.json"))
+        base = Path("/run/lurker-run")
+        root = base / str(os.getuid()) if base.exists() else self.runtime / "lurker-run"
+        return list(root.glob("userspace/volume-*/session.json"))
 
     def identify(self, mode):
         mount = self.mounts[mode]

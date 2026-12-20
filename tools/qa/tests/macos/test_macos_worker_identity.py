@@ -12,7 +12,7 @@ from lurker_lab.suites.macos import macos_worker_identity as identity
 
 class MacWorkerIdentityTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path('/tmp/lurker-folders-501')
+        self.root = Path('/private/var/folders/test/C/lurker-run/folders')
         self.binary = '/Applications/Lurker.app/Contents/MacOS/lurker'
         self.binding = {'name': 'session-45-89', 'worker': {'pid': 101, 'birth': '20:10'},
                         'monitor': {'pid': 99, 'birth': '19:5'}, 'source': '/private/case/vault',

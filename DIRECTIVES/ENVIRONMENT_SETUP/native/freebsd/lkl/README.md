@@ -49,7 +49,7 @@ ancestors must permit the login account to traverse them. A direct `/tmp` leaf
 or a target inside a user-writable home directory fails the privileged native
 pathname checks. Do not change an existing filesystem root to satisfy this
 precondition. `/var/run` targets must be reprovisioned after reboot. Lurker's
-new-format initialization uses its own journaled `/var/run/lurker-init` parent;
+new-format initialization uses its own journaled `/var/run/lurker/init` parent;
 ordinary open uses the requested preprovisioned target and preserves filesystem
 metadata. The helper advertises `freebsd_native_guardian_protocol=1`; desktop
 checks it before sending native/Auto requests or credentials.

@@ -42,7 +42,7 @@ def openbsd_worker_loss_binding(request):
             or ready['directory']['path'] != str(vault.parent) or ready['payload']['path'] != str(point.parent)):
         raise ValueError('OpenBSD R03 requires its original backing and payload directories')
 
-    runtime = Path(f'/var/run/lurker-folders-{owner["uid"]}')
+    runtime = Path(f'/var/run/lurker-run/0/folders-{owner["uid"]}')
     info = vault.lstat()
     if (vault.is_symlink() or not vault.is_dir() or vault.resolve(strict=True) != vault
             or info.st_dev != ready['directory']['device']

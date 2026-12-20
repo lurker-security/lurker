@@ -65,8 +65,8 @@ class LinuxCreatePolicyControls(unittest.TestCase):
         self.assertEqual(argv[-1], "--size=512MiB")
         key = Path(argv[9])
         self.assertEqual((key.stat().st_mode & 0o777, key.stat().st_size), (0o600, 32))
-        runtime = Path(environment["TMPDIR"]) / ("lurker-userspace-" + str(os.getuid()))
-        runtime.mkdir(mode=0o700)
+        runtime = Path(environment["TMPDIR"]) / "lurker-run/userspace"
+        runtime.mkdir(mode=0o700, parents=True)
         lock = runtime / "operation.lock"
         lock.touch(mode=0o600)
         if self.mutation == "target":
@@ -131,8 +131,8 @@ class LinuxCreatePolicyControls(unittest.TestCase):
                 linux_create_policy_recipe(host, filesystem)
 
     def test_session_probe_rejects_a_socket_or_symlink_instead_of_an_empty_operation_lock(self):
-        runtime = self.root / ("lurker-userspace-" + str(os.getuid()))
-        runtime.mkdir(mode=0o700)
+        runtime = self.root / "lurker-run/userspace"
+        runtime.mkdir(mode=0o700, parents=True)
         lock = runtime / "operation.lock"
         lock.symlink_to(self.root / "unrelated")
         self.assertFalse(no_private_sessions(self.root))

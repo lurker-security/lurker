@@ -228,7 +228,7 @@ class FreeBSDVaultStorage:
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
 
     def sessions(self, label, *, cleanup=False):
-        return native_session_listing(self.operation(label, [*self.sudo, CLI, 'session', '--json', '--color=never'], cleanup=cleanup))
+        return native_session_listing(self.operation(label, [CLI, 'session', '--json', '--color=never'], cleanup=cleanup))
 
     def released(self, label, *, cleanup=False):
         current = self.inventory(label + '-inventory', cleanup=cleanup)

@@ -28,7 +28,7 @@ def event_log(*events):
 
 class DragonFlyGoControls(unittest.TestCase):
     def test_registry_counts_sessions_separately_from_its_verified_operation_lock(self):
-        registry = Path('/var/run/lurker-folders-1401')
+        registry = Path('/var/run/lurker-run/0/folders-1401')
         before = recovery.registry_entries(Mock(return_value=b'failed-session-old\n'), registry)
         native = Mock(side_effect=[b'failed-session-old\nlock\n', b'Regular File 0 600 1\n'])
         self.assertEqual(recovery.registry_entries(native, registry), before)

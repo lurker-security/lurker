@@ -14,6 +14,9 @@ def root_path(value, directory=False, single=False, *, file_gid=0):
         raise ValueError('administrator NetBSD path has an invalid expected file group')
     for entry in (path, *path.parents):
         info = entry.lstat()
+        if (entry == Path('/var/run/lurker-run') and path.is_relative_to(entry / '0')
+                and info.st_uid == 0 and info.st_mode == stat.S_IFDIR | 0o1777):
+            continue
         expected_gid = file_gid if entry == path else 0
         if info.st_uid != 0 or info.st_gid != expected_gid or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
             raise ValueError('administrator NetBSD path has an unsafe owner, group, mode or link')

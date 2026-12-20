@@ -10,7 +10,7 @@ import shutil
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from .linux_create_policy import no_private_sessions
+from .linux_create_policy import no_private_sessions, userspace_directory
 from .linux_cross_mode_control import mount_at, prove_login_backing
 from .linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
@@ -71,7 +71,7 @@ class UserspaceVeraCrypt:
         self.binary = installed_candidate(case, state)
         self.environment = private_environment(case, inputs)
         self.temporary = Path(self.environment['TMPDIR'])
-        self.runtime = self.temporary / f'lurker-userspace-{identity.uid}'
+        self.runtime = userspace_directory(self.temporary)
         self.source = case.work / 'payload/image'
         self.target = self.source.with_name('mount')
         self.source.parent.mkdir(mode=0o700)

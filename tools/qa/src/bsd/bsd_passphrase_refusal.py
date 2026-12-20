@@ -43,7 +43,7 @@ def observe_bsd_passphrase_refusal(case, frontend, fixture, secret):
         raise ValueError('Wrong BSD passphrase requires its original closed installed vault')
 
     def sessions(label):
-        argv = [identity.sudo, '-n', '--', frontend.binary, 'session', '--json', '--color=never']
+        argv = [frontend.binary, 'session', '--json', '--color=never']
         result = case.operation(label, argv, case.work, fixture.environment, timeout_seconds=60)
         if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
             raise ValueError('BSD passphrase refusal requires its native session inventory')

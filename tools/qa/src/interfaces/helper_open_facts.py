@@ -85,7 +85,7 @@ def helper_open_lease_valid(value,context,opening,launcher):
             or control['helper_fd'] in lease['source_fds']+lease['loop_fds']
             or set(lease['source_fds'])&set(lease['loop_fds'])
             or not isinstance(endpoint,dict) or set(endpoint)!={'path','parent_device','parent_inode','socket_device','socket_inode','uid'}
-            or not isinstance(endpoint['path'],str) or re.fullmatch(r'/tmp/lurker-loop-0-[a-f0-9]{32}/control\.sock',endpoint['path']) is None
+            or not isinstance(endpoint['path'],str) or re.fullmatch(r'/run/lurker-run/0/loop-[a-f0-9]{32}/control\.sock',endpoint['path']) is None
             or any(type(endpoint[name]) is not int or endpoint[name]<=0 for name in ('parent_device','parent_inode','socket_device','socket_inode'))
             or type(endpoint['uid']) is not int or endpoint['uid']!=0):return False
     return True

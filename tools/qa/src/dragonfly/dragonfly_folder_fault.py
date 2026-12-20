@@ -58,7 +58,7 @@ def native_folder_fault(request):
     vault, point = bsd_preferences_paths(DRAGONFLY_PLAIN_HAMMER2_BASE, request['transaction'])
     mount = request['mount']
     alias = Path(mount['source'])
-    runtime = Path(f'/var/run/lurker-folders-{owner["uid"]}')
+    runtime = Path(f'/var/run/lurker-run/0/folders-{owner["uid"]}')
     name = alias.parent.name
     if (mount != {'fsid': mount['fsid'], 'source': str(alias), 'target': str(point), 'filesystem': 'fuse', 'readonly': False}
             or not isinstance(mount['fsid'], str) or re.fullmatch('[0-9a-f]{16}', mount['fsid']) is None

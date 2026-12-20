@@ -22,7 +22,7 @@ def open_observer_facts(context=None,guardian=None,launcher=None,phase=0):
         'client':candidate['workflow'],'helper':candidate['crypto'],'launcher':launcher,'executable':candidate['helper_executable'],
         'ancestry':candidate['ancestry'][1:],'source_fds':[3],'loop_fds':[4],
         'control':{'client_fd':5,'helper_fd':6,'client':client_peer,'helper':helper_peer},
-        'endpoint':{'path':'/tmp/lurker-loop-0-'+('b'*32)+'/control.sock','parent_device':2049,'parent_inode':123,
+        'endpoint':{'path':'/run/lurker-run/0/loop-'+('b'*32)+'/control.sock','parent_device':2049,'parent_inode':123,
             'socket_device':2049,'socket_inode':124,'uid':0},'watcher':None}
     proof={'schema':1,'system':'Linux','scope':'helper-open-original-roles-retired','boot':context['lock']['boot'],
         'observer':ready['observer'],'caller':original['caller'],
@@ -89,7 +89,7 @@ class HelperOpenFactControls(unittest.TestCase):
         for location,key,change in ((('control','client'),'peer_inode',999),(('control','helper'),'uid',1000),
                 (('control','client'),'cookie',[0,0]),(('control',),'helper_fd',3),
                 ((),'source_fds',[]),((),'source_fds',[True]),((),'loop_fds',[3]),
-                (('endpoint',),'path','/tmp/lurker-loop-1000-'+('b'*32)+'/control.sock'),(('endpoint',),'uid',True)):
+                (('endpoint',),'path','/run/lurker-run/1000/loop-'+('b'*32)+'/control.sock'),(('endpoint',),'uid',True)):
             value=deepcopy(self.completed);target=value['observation']['proof']['lease']
             for name in location:target=target[name]
             target[key]=change

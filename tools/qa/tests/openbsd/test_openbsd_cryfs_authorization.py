@@ -49,14 +49,14 @@ class OpenBSDCryFSAuthorization(unittest.TestCase):
                 AUTH.confined_engine(row, 53, 1000)
 
     def test_rejects_foreign_registry_before_the_elevated_read(self):
-        row = {"mapper_path": "/var/run/lurker-folders-1001/session-5-6"}
+        row = {"mapper_path": "/var/run/lurker-run/0/folders-1001/session-5-6"}
         with mock.patch.object(AUTH, "run") as run:
             with self.assertRaisesRegex(ValueError, "caller's private native session"):
                 AUTH.engine_observation(row, Path("/tmp/source"), Path("/tmp/mount"), 1000)
             run.assert_not_called()
 
     def test_rechecks_the_original_session_after_observing_confinement(self):
-        row = {"mapper_path": "/var/run/lurker-folders-1000/session-5-6"}
+        row = {"mapper_path": "/var/run/lurker-run/0/folders-1000/session-5-6"}
         source, mount = Path("/tmp/source"), Path("/tmp/mount")
         session = {"source": str(source), "mountpoint": str(mount), "backend": "cryfs",
                    "mount_identity": "openbsd-test-fsid", "process": {"pid": 53}}

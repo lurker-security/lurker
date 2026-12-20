@@ -63,7 +63,7 @@ class LinuxDevicePolicyControls(unittest.TestCase):
                                    '--cipher','aes','--key-file'])
         self.assertEqual(argv[10:],['/dev/loop73']);key=Path(argv[9])
         self.assertEqual((key.stat().st_mode&0o777,key.stat().st_size),(0o600,32))
-        runtime=Path(environment['TMPDIR'])/('lurker-userspace-'+str(os.getuid()));runtime.mkdir(mode=0o700)
+        runtime=Path(environment['TMPDIR'])/'lurker-run/userspace';runtime.mkdir(mode=0o700, parents=True)
         (runtime/'operation.lock').touch(mode=0o600)
         if self.mutation=='session':(runtime/'unexpected-session').mkdir(mode=0o700)
         if self.mutation=='key':key.write_bytes(b'changed')

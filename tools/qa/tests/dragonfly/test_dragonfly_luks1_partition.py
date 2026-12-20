@@ -57,7 +57,7 @@ class DragonFlyLuks1PartitionControls(unittest.TestCase):
         target = '/tmp/lurker-v01-abcdefgh/mnt'
         crypt = '/dev/mapper/lurker_luks1_123_456_0'
         linear = '/dev/mapper/lurker_linear_123_456_0'
-        label = '/var/run/lurker-bsd/fuse-lurker_luks1_123_456_0'
+        label = '/var/run/lurker-run/0/bsd/fuse-lurker_luks1_123_456_0'
         partition_uuid = UUID('12345678-1234-4321-9876-012345678901')
         partition = self.partition | {'partition_uuid': str(partition_uuid), 'offset_bytes': 1048576}
         source = partition['source']
@@ -97,7 +97,7 @@ class DragonFlyLuks1PartitionControls(unittest.TestCase):
 
     def test_fuse_partition_is_not_released_while_its_mount_label_exists(self):
         crypt = '/dev/mapper/lurker_luks1_123_456_0'
-        label = '/var/run/lurker-bsd/fuse-lurker_luks1_123_456_0'
+        label = '/var/run/lurker-run/0/bsd/fuse-lurker_luks1_123_456_0'
         request = {'schema': 1, 'lock': {}, 'action': 'idle', 'target': None, 'assignment': {},
                    'partition': self.partition, 'closed_crypt': crypt}
         with (patch.object(observer, 'guard_owner', return_value={'host_id': 'dragonflybsd'}),

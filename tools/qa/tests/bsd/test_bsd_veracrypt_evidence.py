@@ -189,7 +189,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
     def test_dragonfly_fuse_volume_requires_the_pinned_label_and_extent(self):
         target = '/tmp/lurker-v01-12345678/mnt'
         mapper = '/dev/mapper/lurker_vc_12_3_4'
-        source = '/var/run/lurker-bsd/fuse-lurker_vc_12_3_4'
+        source = '/var/run/lurker-run/0/bsd/fuse-lurker_vc_12_3_4'
         request = {'schema': 1, 'lock': {}, 'path': target, 'source': source, 'action': 'mounted',
                    'source_bytes': 512 * 1024**2}
         before = {'valid': True, 'mounts': []}
@@ -221,7 +221,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
             self.assertIn(b'requires the original mount and source extent', result.stdout)
 
     def test_dragonfly_fuse_release_requires_both_mapper_and_label_absent(self):
-        source = '/var/run/lurker-bsd/fuse-lurker_vc_12_3_4'
+        source = '/var/run/lurker-run/0/bsd/fuse-lurker_vc_12_3_4'
         request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker-v01-12345678/mnt', 'source': source,
                    'action': 'released', 'source_bytes': 512 * 1024**2}
         with (patch.object(filesystem, 'guard_owner', return_value={'host_id': 'dragonflybsd'}),

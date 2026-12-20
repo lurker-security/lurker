@@ -140,7 +140,7 @@ def owned_dragonfly_veracrypt_mapper(source, target, filesystem):
     if platform.system() != "DragonFly" or os.geteuid() != 0 or not os.path.ismount(target):
         raise AssertionError("VeraCrypt observation requires the live native test mount")
     native_type, label = {"fat32": ("msdos", ""), "hammer2": ("hammer2", "@DATA")}[filesystem]
-    registry = Path("/var/run/lurker-bsd")
+    registry = Path("/var/run/lurker-run/0/bsd")
     folder = registry.lstat()
     if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != 0 or stat.S_IMODE(folder.st_mode) != 0o700:
         raise AssertionError("Native BSD session directory is not administrator-owned")

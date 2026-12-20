@@ -15,7 +15,7 @@ def require_released_native_sessions(*targets):
     import os
     from pathlib import Path
     import stat
-    registry = Path('/var/run/lurker-bsd')
+    registry = Path('/var/run/lurker-run/0/bsd')
     if not os.path.lexists(registry):
         return
     directory = root_path(registry, directory=True)

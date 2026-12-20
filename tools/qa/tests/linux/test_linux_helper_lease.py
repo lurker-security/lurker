@@ -48,7 +48,7 @@ class PrivateHelperLeaseControls(unittest.TestCase):
         self.helper=self.client|{'pid':100003,'ppid':100002,'start_ticks':702}
         self.processes={item['pid']:item for item in (self.launcher,self.client,self.helper)}
         self.loop={'loop':'/dev/loop7','source':{'inode':73}}
-        self.endpoint={'path':'/tmp/lurker-loop-0-'+'0'*32+'/control.sock','uid':0}
+        self.endpoint={'path':'/run/lurker-run/0/loop-'+'0'*32+'/control.sock','uid':0}
         self.executable={'path':'/usr/lib/lurker/bin/lurker-helper','sha256':'a'*64,'inode':17}
         self.request={'schema':1,'lock':self.owner,'image':'/owned/image','expected_image':{'inode':73},
                       'loop':'/dev/loop7','launcher':self.launcher,'client':None,'helper_sha256':'a'*64,'watcher':None}

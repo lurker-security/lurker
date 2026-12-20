@@ -175,8 +175,17 @@ def main():
     return 0
 
 
+def directory_runtime():
+    if platform.system() == 'Darwin':
+        import subprocess
+        cache = subprocess.check_output(['/usr/bin/getconf', 'DARWIN_USER_CACHE_DIR'], text=True).strip()
+        return Path(cache) / 'lurker-run/folders'
+    parent = '/run' if platform.system() == 'Linux' else '/var/run'
+    return Path(parent) / 'lurker-run' / str(os.getuid()) / 'folders'
+
+
 def case_sessions(vault, point):
-    root = Path('/tmp') / f'lurker-folders-{os.getuid()}'
+    root = directory_runtime()
     if not os.path.lexists(root):
         return []
     info = root.lstat()
