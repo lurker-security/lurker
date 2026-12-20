@@ -48,7 +48,6 @@ os_packages:
     - fontconfig-devel
     - fuse-devel
     - fuse3-devel
-    - gcc13
     - java-25-openjdk-jmods
     - libblkid-devel
     - libboost_filesystem-devel
