@@ -50,8 +50,7 @@ def recovery_matches(report, backend, uid, release, commit, cli_sha256):
                 and worker["signal"] == "SIGKILL" and worker["pidfd"] is True
                 and type(report["normal_close_exit"]) is int and report["normal_close_exit"] > 0
                 and report["unclean_close_reported"] is True and exited and "retained" not in report
-                and re.fullmatch(rf"/tmp/lurker-folders-{uid}/failed-session-[a-zA-Z0-9_-]+",
-                                 report["backend_exit_evidence"]) is not None)
+                and report["runtime_removed"] is True)
     except (KeyError, TypeError, ValueError):
         return False
 

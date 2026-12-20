@@ -29,7 +29,7 @@ def openbsd_worker_loss_binding(request):
 
     if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action', 'binding'}
             or type(request['schema']) is not int or request['schema'] != 1
-            or request['action'] not in ('bind', 'interrupt', 'archive')):
+            or request['action'] not in ('bind', 'interrupt', 'released')):
         raise ValueError('OpenBSD R03 requires a fixed fault request')
     owner = guard_owner(request['lock'])
     transaction = hashlib.sha256((owner['token'] + R03_KEY).encode()).hexdigest()[:32]
@@ -50,26 +50,24 @@ def openbsd_worker_loss_binding(request):
         raise ValueError('OpenBSD R03 requires the original private ciphertext directory')
     cipher = {'device': info.st_dev, 'inode': info.st_ino}
     original = request['binding']
-    archived = None
-    if request['action'] == 'archive':
+    if request['action'] == 'released':
         if (not isinstance(original, dict) or not isinstance(original.get('name'), str)
-                or re.fullmatch(r'session-[1-9][0-9]{0,9}-[0-9]{1,39}', original['name']) is None):
-            raise ValueError('OpenBSD R03 requires the original session name for archive verification')
-        archived = original['name']
-        if os.path.lexists(runtime / archived):
-            raise ValueError('OpenBSD R03 original live session remains')
-    binding = bound_worker_session(runtime, 0, vault, point, 'cryfs', cipher, archived=archived)
+                or re.fullmatch(r'session-[1-9][0-9]{0,9}-[0-9]{1,39}', original['name']) is None
+                or os.path.lexists(runtime / original['name'])
+                or os.path.lexists(runtime / ('failed-' + original['name']))):
+            raise ValueError('OpenBSD R03 could not confirm runtime removal')
+        return original, runtime, fixture / 'journal'
+    binding = bound_worker_session(runtime, 0, vault, point, 'cryfs', cipher)
     if request['action'] != 'bind' and original != binding:
         raise ValueError('OpenBSD R03 session or process identity changed')
-    if archived is None:
-        record = private_session_record(runtime / binding['name'] / 'session.json', 0)
-        mount = observe_openbsd_mount({'schema': 1, 'lock': owner, 'path': str(point)})
-        mount_id = dict(mount, mount_id='fsid:' + mount['fsid'])
-        root = mount['root']
-        if (mount['filesystem'] != 'fuse' or mount['readonly'] or root['uid'] != owner['uid']
-                or record.get('mounted_directory') != {key: root[key] for key in ('device', 'inode')}
-                or not registered_native_mount_matches(record['mount_identity'], mount_id, 'openbsd')):
-            raise ValueError('OpenBSD R03 requires the original live CryFS mount')
+    record = private_session_record(runtime / binding['name'] / 'session.json', 0)
+    mount = observe_openbsd_mount({'schema': 1, 'lock': owner, 'path': str(point)})
+    mount_id = dict(mount, mount_id='fsid:' + mount['fsid'])
+    root = mount['root']
+    if (mount['filesystem'] != 'fuse' or mount['readonly'] or root['uid'] != owner['uid']
+            or record.get('mounted_directory') != {key: root[key] for key in ('device', 'inode')}
+            or not registered_native_mount_matches(record['mount_identity'], mount_id, 'openbsd')):
+        raise ValueError('OpenBSD R03 requires the original live CryFS mount')
     guard_owner(owner)
     return binding, runtime, fixture / 'journal'
 
@@ -124,15 +122,8 @@ def openbsd_worker_loss_action(request, probe_source):
 
             return {'schema': 1, 'signal': observe_bsd_sigkill(worker['pid'], still_owned)}
 
-        if any(process(binding[role]['pid']) != {'absent': True} for role in ('worker', 'monitor')):
-            raise ValueError('OpenBSD R03 archived session still has its worker or monitor')
-        path = runtime / ('failed-' + binding['name']) / 'backend-result.json'
-        try:
-            record = private_session_record(path, 0)
-        except FileNotFoundError:
-            record = None
-        terminal = None if record is None else {name: record[name] for name in ('code', 'signal', 'closed_ack')}
-        return {'schema': 1, 'terminal': terminal}
+        return {'schema': 1, 'released': all(process(binding[role]['pid']) == {'absent': True}
+                                              for role in ('worker', 'monitor'))}
 
 
 def administrator_worker_loss_source():
@@ -174,5 +165,5 @@ class OpenBSDWorkerLoss(BSDWorkerLoss):
             raise ValueError('OpenBSD R03 mount changed before the native fault')
         return self.native_fault('interrupt', binding)['signal']
 
-    def archive_terminal_result(self, binding):
-        return self.native_fault('archive', binding)['terminal']
+    def runtime_released(self, binding):
+        return self.native_fault('released', binding)['released']

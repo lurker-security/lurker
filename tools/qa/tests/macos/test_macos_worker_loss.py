@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import shutil
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -101,14 +102,13 @@ class MacWorkerFixture(unittest.TestCase):
         self.assertEqual(argv, [self.life.binary, 'unmount', '--method', self.life.backend, str(self.life.source)])
         self.events.append((label, None))
         self.active = False
-        if self.result is not None:
-            self.record('backend-result.json', self.result)
         if self.changed_archive:
-            self.record('backend-process.json', {'pid': 998, 'birth': '11:12'})
-        archive = self.directory.with_name('failed-' + self.directory.name)
-        self.directory.rename(archive)
+            self.directory.rename(self.directory.with_name('failed-' + self.directory.name))
+        else:
+            shutil.rmtree(self.directory)
         path = self.case.work / 'fault.log'
-        path.write_text(f'Evidence retained at {archive}. {self.diagnostic}')
+        status = f" signal Some({self.result['signal']})" if self.result else ""
+        path.write_text(self.diagnostic + status)
         return {'status': 'completed', 'exit': 1, 'log': path, 'published_log': 'logs/fault.txt'}
 
     def cleanup_operation(self, label, *args, **kwargs):
@@ -135,7 +135,7 @@ class MacWorkerLossControls(MacWorkerFixture):
                     ('interrupt', b'child'), ('fault-close-cli', None), ('append', 'auto'), ('payload', 'append'),
                     ('verify', 'auto'), ('payload', 'verify')])
                 self.assertEqual(self.tokens.call_count, 2)
-                self.assertTrue((self.life.root / 'failed-session-13-24/backend-result.json').is_file())
+                self.assertFalse((self.life.root / 'failed-session-13-24').exists())
 
     def test_replaced_task_or_kernel_refusal_blocks_before_recovery(self):
         for refusal in ('changed', 'denied'):
@@ -160,7 +160,7 @@ class MacWorkerLossControls(MacWorkerFixture):
                 self.diagnostic = 'unrelated refusal'
             result = self.exercise()
             self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
-            self.assertEqual(result['steps'][-1]['id'], 'fault-session-archived')
+            self.assertEqual(result['steps'][-1]['id'], 'fault-session-removed')
             self.assertNotIn(('append', 'auto'), self.events)
             self.life.image.retire.assert_not_called()
 
@@ -234,9 +234,6 @@ class FenceCampaignControls(MacWorkerFixture):
             path.write_bytes(self.refusal)
             return {'status': 'completed', 'exit': 1, 'log': path, 'published_log': 'logs/replacement.txt'}
         self.assertEqual(self.point.lstat().st_ino, self.life.underlay['inode'])
-        nonce = '211' if self.damage == 'reused' else '212'
-        self.record('fence-restore-request.json', {'nonce': nonce})
-        self.record('fence-restore-result.json', {'nonce': '210' if self.damage == 'mismatch' else nonce, 'restored': True})
         self.point.chmod(0o750 if self.damage != 'restored' else 0o700)
         return super().operation(label, argv, *args, **kwargs)
 
@@ -282,7 +279,7 @@ class FenceCampaignControls(MacWorkerFixture):
 
     def test_unexpected_fault_or_changed_fence_never_authorizes_reopen(self):
         for damage in ('plaintext', 'replacement', 'original', 'restored', 'guardian', 'signal', 'diagnostic',
-                       'refusal-ack', 'reused', 'mismatch'):
+                       'refusal-ack'):
             with self.subTest(damage=damage):
                 self.prepare_campaign()
                 self.damage = damage

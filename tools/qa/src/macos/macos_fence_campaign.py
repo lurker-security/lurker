@@ -23,7 +23,7 @@ def fence_recipe():
              'plain-apfs-image-admitted', 'create-terminal-protocol', 'create-exit', 'ciphertext-directory-owned',
              'write-terminal-protocol', 'write-exit', 'write-mount-identified', 'file-and-wal-committed',
              'fault-target-exited', 'crash-detached', 'plaintext-denied', 'replacement-refused',
-             'both-directories-unchanged', 'fault-close-reported', 'fault-session-archived',
+             'both-directories-unchanged', 'fault-close-reported', 'fault-session-removed',
              'reopen-terminal-protocol', 'reopen-exit', 'reopen-mount-identified', 'committed-records-intact',
              'reopen-volume-before-close', 'reopen-close-exit', 'normal-close-restored',
              'apfs-backing-retired', 'installed-source-unchanged', 'cleanup-complete')
@@ -106,10 +106,6 @@ class MacFenceCampaign(MacWorkerLoss):
                                {'nonce': nonce, 'restored': restored})
         return nonce
 
-    def archived(self, binding, output):
-        directory = self.root / ('failed-' + binding['name'])
-        return super().archived(binding, output) and self.response(directory, True) != self.refused_nonce
-
     def replacement(self, binding, point):
         case = self.case
         moved = point.with_name('original-underlay')
@@ -133,7 +129,7 @@ class MacFenceCampaign(MacWorkerLoss):
         case.check('replacement-refused', refused, argv=argv, exit_value=result['exit'], log=result['published_log'],
                    failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
         self.detached_guardian(binding, 'after-replacement')
-        self.refused_nonce = self.response(directory, False)
+        self.response(directory, False)
         original = mount_root_metadata(moved.lstat())
         current = mount_root_metadata(point.lstat())
         case.add_evidence('fence-inodes', {'before': self.underlay, 'protected': original,

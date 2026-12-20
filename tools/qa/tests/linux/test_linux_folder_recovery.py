@@ -20,12 +20,12 @@ class LinuxFolderRecoveryTests(unittest.TestCase):
                   'fsync_complete': True, 'wal': 'FULL/uncheckpointed-before-kill', 'repair': False,
                   'killed': {'pid': 900, 'uid': 1001, 'birth': '105', 'signal': 'SIGKILL', 'pidfd': True},
                   'normal_close_exit': 1, 'unclean_close_reported': True, 'backend_terminal_result': 'signaled',
-                  'backend_exit_evidence': '/tmp/lurker-folders-1001/failed-session-abc',
+                  'runtime_removed': True,
                   'backend_exit_signal': signal.SIGKILL}
         inputs = ('cryfs', 1001, '6.12', product, cli)
         self.assertTrue(recovery_matches(report, *inputs))
         for change in ({'normal_close_exit': 0}, {'committed_sha256': '0' * 64}, {'backend_exit_signal': 0},
-                       {'backend_exit_evidence': '/tmp/lurker-folders-500/failed-session-abc'},
+                       {'runtime_removed': False},
                        {'killed': report['killed'] | {'birth': '0'}}):
             with self.subTest(change=change):
                 self.assertFalse(recovery_matches(report | change, *inputs))

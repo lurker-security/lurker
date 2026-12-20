@@ -21,7 +21,7 @@ For R02, use the UTF-8 bytes `first` and `second` without line endings. Preserve
 For R02 and R03, follow the [directory profiles](ENCRYPTION.md). DragonFly BSD
 [directory cases](platforms/DRAGONFLYBSD.md#inactive-cases-requiring-writable-fuse) remain inactive.
 R03 covers gocryptfs, CryFS and Cryptomator.
-Record the PID, birth identity, expected exit, actual exit and archived result.
+Record the PID, birth identity, expected exit, actual exit and close diagnostic.
 Do not treat a missing mount row as proof of a successful backend exit.
 For R07, cancel during a fresh create prompt. Test invalid unlock against an existing closed fixture.
 For R08, include zero and newline bytes in the keyfile. Use a private file with restrictive permissions.
@@ -74,11 +74,11 @@ On NetBSD and OpenBSD, select `--suite regression`. Run CryFS on a private plain
 
 Select `--suite regression` on an assigned Linux test host. The suite runs one installed case for each of gocryptfs, CryFS, and Cryptomator. Use native FUSE, Python with SQLite, and Linux PID file descriptor support.
 
-The script commits fixed file and database data in a new vault. It identifies the original worker and sends SIGKILL through its PID file descriptor. It uses ordinary CLI close with the original ciphertext path. Require a failed close, an archived record for the original session, and evidence of the worker signal or of the missing exit result. Reopen the original vault. Verify the file bytes and the database before normal close.
+The script commits fixed file and database data in a new vault. It identifies the original worker and sends SIGKILL through its PID file descriptor. It uses ordinary CLI close with the original ciphertext path. Require a failed close, removal of the original runtime files, and evidence of the worker signal or of the missing exit result. Reopen the original vault. Verify the file bytes and the database before normal close.
 
-On FreeBSD, select `--suite regression` for gocryptfs, CryFS, and Cryptomator. On NetBSD, select it for CryFS. Use a separate plain UFS2 image for each case. Match the original mounted session to the worker and monitor. Verify the exit signal before the ordinary CLI close. Check the failed session archive and the cached mount table before access to the mountpoint. After a confirmed release, reopen the vault, verify and append the fixed bytes, and verify all five final hashes after another reopen. If the product retains an active session, keep the fixture and report the failure. These four cases still need native installed results.
+On FreeBSD, select `--suite regression` for gocryptfs, CryFS, and Cryptomator. On NetBSD, select it for CryFS. Use a separate plain UFS2 image for each case. Match the original mounted session to the worker and monitor. Verify the exit signal before the ordinary CLI close. Check runtime removal and the cached mount table before access to the mountpoint. After a confirmed release, reopen the vault, verify and append the fixed bytes, and verify all five final hashes after another reopen. If the product retains an active session, keep the fixture and report the failure. These four cases still need native installed results.
 
-On OpenBSD, select `--suite regression`. The case opens installed CryFS on a private FFSv2 image and writes the fixed files as the login user. The administrator observer uses the original fixture transaction, mounted filesystem and root-owned CryFS journal to identify the worker and its monitor. It checks their native start times, root credentials and parent relationship before the fault. It runs the same cached-mount and failed-session checks as the other BSD cases. Reopen the original vault, append the fixed data and verify all five final hashes. The case requires an installed native package.
+On OpenBSD, select `--suite regression`. The case opens installed CryFS on a private FFSv2 image and writes the fixed files as the login user. The administrator observer uses the original fixture transaction, mounted filesystem and root-owned CryFS journal to identify the worker and its monitor. It checks their native start times, root credentials and parent relationship before the fault. It runs the same cached-mount and runtime removal checks as the other BSD cases. Reopen the original vault, append the fixed data and verify all five final hashes. The case requires an installed native package.
 
 On the physical Mac, select `--suite macos-preferences --case R03`.
 Use a separate plain APFS image for gocryptfs, CryFS and Cryptomator.
@@ -90,7 +90,7 @@ Block the case if the host cannot prove ownership or send the signal.
 Never use a PID as the signal target.
 
 Use the installed CLI to close the original ciphertext path. Require exit 1,
-the failed session archive and a matching signal or missing result diagnostic.
+runtime removal and a matching signal or missing result diagnostic.
 Check the original mount directory and release of both processes before
 reopen. Use Auto to verify and append the fixed bytes. Reopen again and
 compare all five hashes. Close normally and release the backing image.

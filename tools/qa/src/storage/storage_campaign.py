@@ -62,7 +62,7 @@ def verify_fault(report, parameters, commit, cli_sha):
         if fault == "append":
             preserved = (preserved and report.get("append_prefix_after_reopen", {}).get("matches") is True
                          and (report.get("full_close_exit") == 0 or
-                              (report.get("full_close_exit") and report.get("failure_evidence")
+                              (report.get("full_close_exit") and report.get("runtime_removed") is True
                                and "backend close failed" in report.get("full_close_diagnostic", ""))))
     return observed, bool(preserved and report.get("status") == "passed"
                           and recovery.get("committed_sha256") == hashlib.sha256(before).hexdigest()

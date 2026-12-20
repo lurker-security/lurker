@@ -186,7 +186,7 @@ def main():
         check('prepare refusal starts no backend or native mount', set(files) == {'session.json', 'backend-result.json'}
               and native_mounts() == before_refusal)
         response = helper('unmount', ok=False, target=str(target))
-        check('failed startup is archived without claiming clean close', 'Failed unmounted startup retained' in json.dumps(response)
+        check('failed startup is cleaned up without claiming clean close', 'Directory startup failed before mounting' in json.dumps(response)
               and negative.name not in active())
         check('listing remains usable after prepare refusal', listing()['ok'])
         source.rmdir()

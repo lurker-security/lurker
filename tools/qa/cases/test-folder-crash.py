@@ -93,20 +93,14 @@ def verify_failed_close(outcome, session_path, record, mounts):
     if record["mount_identity"] in mounts:
         raise ValueError("The original mount remains after the failed close")
     archive = session_path.parent.with_name("failed-" + session_path.parent.name)
-    saved = json.loads((archive / "session.json").read_text())
-    identity = ("backend", "source", "source_identity", "mountpoint", "process")
-    if any(saved[name] != record[name] for name in identity):
-        raise ValueError("The failed close archive does not identify the original session")
-    receipt = {"unclean_close_reported": True, "backend_exit_evidence": str(archive)}
-    try:
-        terminal = json.loads((archive / "backend-result.json").read_text())
-    except FileNotFoundError:
-        if "Backend exit result is unavailable" not in outcome.stderr:
-            raise ValueError("Normal close did not explain the missing backend exit result") from None
+    if os.path.lexists(session_path.parent) or os.path.lexists(archive):
+        raise ValueError("The original session or its diagnostics remain after close")
+    receipt = {"unclean_close_reported": True, "runtime_removed": True}
+    if "Backend exit result is unavailable" in outcome.stderr:
         return receipt | {"backend_terminal_result": "unavailable"}
-    if type(terminal.get("signal")) is not int or terminal["signal"] != signal.SIGKILL or terminal["code"] is not None:
-        raise ValueError("The archived backend result does not show the assigned SIGKILL")
-    return receipt | {"backend_terminal_result": "signaled", "backend_exit_signal": terminal["signal"]}
+    if f"signal Some({int(signal.SIGKILL)})" not in outcome.stderr:
+        raise ValueError("Close did not explain the missing result or report the assigned SIGKILL")
+    return receipt | {"backend_terminal_result": "signaled", "backend_exit_signal": signal.SIGKILL}
 
 
 def fsync_path(path):

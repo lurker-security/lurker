@@ -209,7 +209,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertLess(checks.index('write-native-roles-match'), checks.index('write-close-helper-ok'))
             else:
                 self.assertLess(checks.index('write-payload-phase-complete'), checks.index('fault-target-exited'))
-                self.assertLess(checks.index('fault-session-archived'), checks.index('append-helper-ok'))
+                self.assertLess(checks.index('fault-session-removed'), checks.index('append-helper-ok'))
             self.assertLess(checks.index('verify-payload-verify-second-txt'), checks.index('verify-close-helper-ok'))
         missing = next(row['key'] for row in y06 if '/cryfs/' in row['key'] and row['key'].endswith('/monitor-loss'))
         without_monitor = [row for row in rows if row['key'] != missing]
@@ -231,8 +231,8 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertIn('create-terminal-protocol', checks)
             self.assertNotIn('installed-helper-admitted', checks)
             self.assertLess(checks.index('write-payload-sync-mount-root'), checks.index('fault-target-exited'))
-            self.assertLess(checks.index('fault-close-reported'), checks.index('fault-session-archived'))
-            self.assertLess(checks.index('fault-session-archived'), checks.index('append-terminal-protocol'))
+            self.assertLess(checks.index('fault-close-reported'), checks.index('fault-session-removed'))
+            self.assertLess(checks.index('fault-session-removed'), checks.index('append-terminal-protocol'))
             self.assertLess(checks.index('verify-payload-verify-second-txt'), checks.index('verify-close-exit'))
             self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
 
@@ -248,7 +248,7 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
             checks = row['assertions']
             self.assertLess(checks.index('write-payload-sync-mount-root'), checks.index('fault-target-exited'))
-            self.assertLess(checks.index('fault-session-archived'), checks.index('append-terminal-protocol'))
+            self.assertLess(checks.index('fault-session-removed'), checks.index('append-terminal-protocol'))
             self.assertLess(checks.index('verify-payload-verify-second-txt'), checks.index('verify-close-exit'))
             self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
 
@@ -727,7 +727,7 @@ class QualificationCandidateTests(unittest.TestCase):
             checks = row['assertions']
             self.assertLess(checks.index('plain-apfs-image-admitted'), checks.index('create-exit'))
             self.assertLess(checks.index('fault-target-exited'), checks.index('fault-close-reported'))
-            self.assertLess(checks.index('fault-session-archived'), checks.index('append-exit'))
+            self.assertLess(checks.index('fault-session-removed'), checks.index('append-exit'))
             self.assertEqual(checks[-3:], ['apfs-backing-retired', 'installed-source-unchanged', 'cleanup-complete'])
 
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):

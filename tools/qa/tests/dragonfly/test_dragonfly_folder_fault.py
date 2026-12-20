@@ -4,7 +4,7 @@ import signal
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.dragonfly.dragonfly_folder_fault import administrator_fault_source, archived_folder_fault_matches
+from lurker_lab.suites.dragonfly.dragonfly_folder_fault import administrator_fault_source, released_folder_fault_matches
 
 
 class DragonFlyFolderFaultTests(unittest.TestCase):
@@ -12,26 +12,23 @@ class DragonFlyFolderFaultTests(unittest.TestCase):
         self.session = {'schema': 1, 'role': 'worker', 'name': 'session-100-1234',
                         'mount': {'fsid': '0123456789ab0123'}, 'worker': {'pid': 109, 'birth': '1796986000:21'},
                         'monitor': {'pid': 108, 'birth': '1796986000:20'}, 'journal': {'device': 3, 'inode': 128}}
-        self.result = {'code': None, 'signal': signal.SIGKILL, 'closed_ack': False}
 
-    def test_keeps_worker_signal_and_missing_monitor_result_distinct(self):
+    def test_checks_the_interrupted_role_after_release(self):
         sent = self.session | {'signal': signal.SIGKILL, 'exited': True}
-        archived = self.session | {'released': True, 'terminal': self.result}
-        self.assertTrue(archived_folder_fault_matches(sent, archived))
-        self.assertFalse(archived_folder_fault_matches(sent, archived | {'terminal': None}))
+        released = self.session | {'released': True}
+        self.assertTrue(released_folder_fault_matches(sent, released))
         monitor_lost = sent | {'role': 'monitor'}
-        monitor_archive = archived | {'role': 'monitor', 'terminal': None}
-        self.assertTrue(archived_folder_fault_matches(monitor_lost, monitor_archive))
-        self.assertFalse(archived_folder_fault_matches(monitor_lost, monitor_archive | {'terminal': self.result}))
+        self.assertFalse(released_folder_fault_matches(monitor_lost, released))
+        self.assertTrue(released_folder_fault_matches(monitor_lost, released | {'role': 'monitor'}))
 
-    def test_requires_the_same_archive_directory_and_both_process_births(self):
+    def test_requires_the_same_runtime_directory_and_both_process_births(self):
         sent = self.session | {'signal': signal.SIGKILL, 'exited': True}
-        archive = self.session | {'released': True, 'terminal': self.result}
+        released = self.session | {'released': True}
         for changed in ({'released': False}, {'journal': {'device': 3, 'inode': 129}},
                         {'worker': {'pid': 109, 'birth': '1796986000:22'}},
                         {'monitor': {'pid': 108, 'birth': '1796986000:23'}}):
             with self.subTest(changed=changed):
-                self.assertFalse(archived_folder_fault_matches(sent, archive | changed))
+                self.assertFalse(released_folder_fault_matches(sent, released | changed))
 
     def test_rejects_requests_for_a_process_outside_the_fixed_fixture(self):
         invalid = {'schema': 1, 'action': 'interrupt', 'role': 'worker', 'lock': {}, 'backend': 'cryfs',

@@ -49,9 +49,11 @@ def native_folder_fault(request):
     import stat
 
     required = {'schema', 'action', 'lock', 'transaction', 'backend', 'role', 'mount', 'native_sha256'}
+    if request.get('action') == 'released':
+        required.add('original')
     if (platform.system() != 'DragonFly' or not isinstance(request, dict) or set(request) != required
             or type(request['schema']) is not int or request['schema'] != 1
-            or request['action'] not in {'interrupt', 'archived'} or request['role'] not in {'worker', 'monitor'}
+            or request['action'] not in {'interrupt', 'released'} or request['role'] not in {'worker', 'monitor'}
             or request['backend'] not in {'gocryptfs', 'cryfs', 'cryptomator'}):
         raise ValueError('DragonFly fault requires a fixed folder role and action')
     owner = guard_owner(request['lock'])
@@ -66,15 +68,28 @@ def native_folder_fault(request):
             or re.fullmatch(r'session-[1-9][0-9]{0,9}-[0-9]{1,39}', name) is None):
         raise ValueError('DragonFly fault requires the exact session mount source')
     runtime = root_path(runtime, True)
-    archived = request['action'] == 'archived'
-    directory = root_path(runtime / ('failed-' + name if archived else name), True)
-    directory_identity = directory.stat()
-    if runtime.stat().st_mode & 0o077 or directory_identity.st_mode & 0o077:
-        raise ValueError('DragonFly folder transaction is no longer private')
     tool = root_path(NATIVE_PROGRAM, single=True)
     with tool.open('rb') as stream:
         if hashlib.file_digest(stream, 'sha256').hexdigest() != request['native_sha256']:
             raise ValueError('DragonFly native observer differs from the installed package')
+    def target_rows():
+        return [row for row in native_folder_query(tool, 'mounts')
+                if row['target'] == str(point) or row['source'] == str(alias) or row['fsid'] == mount['fsid']]
+
+    if request['action'] == 'released':
+        original = request['original']
+        if original['name'] != name or original['mount'] != mount or original['role'] != request['role']:
+            raise ValueError('DragonFly fault identity changed')
+        released = (not target_rows() and not os.path.lexists(runtime / name)
+                    and not os.path.lexists(runtime / ('failed-' + name))
+                    and all(native_folder_ended(tool, original[role]) for role in ('worker', 'monitor')))
+        guard_owner(owner)
+        return original | {'released': released}
+
+    directory = root_path(runtime / name, True)
+    directory_identity = directory.stat()
+    if runtime.stat().st_mode & 0o077 or directory_identity.st_mode & 0o077:
+        raise ValueError('DragonFly folder transaction is no longer private')
     session = private_folder_record(directory, 'session.json')
     worker, monitor = session['process'], session['supervisor']
     source_info = vault.lstat()
@@ -87,23 +102,9 @@ def native_folder_fault(request):
             or private_folder_record(directory, 'native-attach-result.json') != {'code': 0, 'mounted': mount}):
         raise ValueError('DragonFly fault cannot bind the original vault, mount and processes')
 
-    def target_rows():
-        return [row for row in native_folder_query(tool, 'mounts')
-                if row['target'] == str(point) or row['source'] == str(alias) or row['fsid'] == mount['fsid']]
-
     evidence = {'schema': 1, 'role': request['role'], 'name': name, 'mount': mount,
                 'worker': worker, 'monitor': monitor,
                 'journal': {'device': directory_identity.st_dev, 'inode': directory_identity.st_ino}}
-    if archived:
-        result = private_folder_record(directory, 'backend-result.json', optional=True)
-        terminal = None if result is None else {key: result[key] for key in ('code', 'signal', 'closed_ack')}
-        close = private_folder_record(directory, 'native-close-result.json')
-        released = (close == {'fsid': mount['fsid'], 'source': str(alias), 'target': str(point), 'success': True}
-                    and not target_rows() and not (runtime / name).exists()
-                    and native_folder_ended(tool, worker) and native_folder_ended(tool, monitor))
-        guard_owner(owner)
-        return evidence | {'released': released, 'terminal': terminal}
-
     if (session['mount_identity'] != mount['fsid'] or target_rows() != [mount]
             or private_folder_record(directory, 'backend-result.json', optional=True) is not None):
         raise ValueError('DragonFly fault requires the original active mount and live result writer')
@@ -156,6 +157,8 @@ def observe_folder_fault(lifecycle, label, action, role, mount, *, cleanup=False
               'target': mount['mountpoint'], 'filesystem': mount['filesystem'], 'readonly': mount['readonly']}
     request = {'schema': 1, 'action': action, 'lock': lifecycle.owner, 'transaction': lifecycle.transaction,
                'backend': lifecycle.backend, 'role': role, 'mount': native, 'native_sha256': lifecycle.native_sha256}
+    if action == 'released':
+        request['original'] = lifecycle.interrupted
     argv = [lifecycle.sudo, '-n', '--', lifecycle.admin, '-I', '-S', '-B', '-c', administrator_fault_source()]
     operation = case.cleanup_operation if cleanup else case.operation
     result = operation(label, argv, case.work, lifecycle.environment, timeout_seconds=45, control_input=json_bytes(request))
@@ -166,14 +169,9 @@ def observe_folder_fault(lifecycle, label, action, role, mount, *, cleanup=False
     return observed
 
 
-def archived_folder_fault_matches(interrupted, recovered):
+def released_folder_fault_matches(interrupted, recovered):
     import signal
     fields = ('schema', 'role', 'name', 'mount', 'worker', 'monitor', 'journal')
-    terminal = recovered.get('terminal')
-    if interrupted.get('role') == 'worker':
-        expected = {'code': None, 'signal': int(signal.SIGKILL), 'closed_ack': False}
-    else:
-        expected = None
     return (interrupted.get('exited') is True and interrupted.get('signal') == signal.SIGKILL
             and all(name in interrupted and interrupted[name] == recovered.get(name) for name in fields)
-            and recovered.get('released') is True and terminal == expected)
+            and recovered.get('released') is True)

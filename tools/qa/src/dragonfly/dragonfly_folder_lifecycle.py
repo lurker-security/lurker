@@ -12,7 +12,7 @@ from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.directories.directory_lifecycle import PHASES
 from lurker_lab.suites.directories.directory_payload import directory_payload_actions
 from lurker_lab.suites.directories.directory_payload_case import execute_directory_payload
-from .dragonfly_folder_fault import archived_folder_fault_matches, observe_folder_fault
+from .dragonfly_folder_fault import released_folder_fault_matches, observe_folder_fault
 from .dragonfly_folder_roles import NATIVE_PROGRAM, observe_dragonfly_folder_roles
 from .dragonfly_preferences import DragonFlyPreferences, dragonfly_preferences_recipe
 from lurker_lab.common.mount_paths import mount_root_metadata
@@ -63,7 +63,7 @@ def dragonfly_folder_recipe(backend, variant, *, helper):
         checks.extend(assertion(phase + '-payload-' + action) for action in directory_payload_actions(phase))
         checks.append(assertion(phase + '-volume-before-close'))
         if phase == 'write' and role:
-            checks.extend(assertion(name) for name in ('fault-target-exited', 'fault-close-reported', 'fault-session-archived'))
+            checks.extend(assertion(name) for name in ('fault-target-exited', 'fault-close-reported', 'fault-session-removed'))
         else:
             checks.append(assertion(phase + '-close-helper-ok') if helper else assertion(phase + '-close-exit', 0))
             checks.append(assertion(phase + '-detached'))
@@ -170,6 +170,7 @@ class DragonFlyFolderLifecycle(DragonFlyPreferences):
         except (OSError, ValueError, KeyError, TypeError) as error:
             case.add_evidence('fault-interrupt-error', {'problem': str(error)})
             interrupted = {}
+        self.interrupted = interrupted
         case.check('fault-target-exited', interrupted.get('exited') is True)
         self.fault_close_attempted = True
         if self.uses_helper:
@@ -184,15 +185,15 @@ class DragonFlyFolderLifecycle(DragonFlyPreferences):
             case.check('fault-close-reported', reported, exit_value=result['exit'], log=result['published_log'],
                        failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
         try:
-            archived = observe_folder_fault(self, 'fault-archive', 'archived', self.fault_role, mount)
+            released = observe_folder_fault(self, 'fault-release', 'released', self.fault_role, mount)
         except (OSError, ValueError, KeyError, TypeError) as error:
-            case.add_evidence('fault-archive-error', {'problem': str(error)})
-            archived = {}
-        case.check('fault-session-archived', archived_folder_fault_matches(interrupted, archived))
+            case.add_evidence('fault-release-error', {'problem': str(error)})
+            released = {}
+        case.check('fault-session-removed', released_folder_fault_matches(interrupted, released))
         self.fault_mount = None
 
     def cleanup(self, before):
-        # Query the cached mount state through the original archive before any
+        # Query the cached mount state against the original mount before any
         # descriptor access. A dead FUSE worker can leave the old path blocked.
         if self.fault_mount is not None:
             if self.case.retained:
@@ -207,9 +208,9 @@ class DragonFlyFolderLifecycle(DragonFlyPreferences):
                         accepted = True
                     if not self.case.retained and accepted and result['status'] == 'completed' and result['exit'] == 0:
                         return super().cleanup(before)
-                archived = observe_folder_fault(self, 'cleanup-fault-archive', 'archived',
+                released = observe_folder_fault(self, 'cleanup-fault-release', 'released',
                                                 self.fault_role, self.fault_mount, cleanup=True)
-                if archived.get('released') is not True:
+                if released.get('released') is not True:
                     return False, False
             except (OSError, ValueError, KeyError, TypeError) as error:
                 self.case.add_evidence('fault-cleanup-error', {'problem': str(error)})

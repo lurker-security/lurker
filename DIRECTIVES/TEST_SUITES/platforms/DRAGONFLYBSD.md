@@ -87,13 +87,13 @@ start time, all three user IDs and normal release through the authorized CLI.
 For Y06, use a fresh plain HAMMER2 image per engine and fault. Match the
 worker and monitor identities and check the CryFS allocator provenance.
 Sync files before stopping only the identified process. Verify its exit,
-failed close, successful unmount and session archive. Worker loss records
+failed close, successful unmount and runtime removal. Worker loss records
 SIGKILL. Monitor loss records an unavailable worker result. Verify committed
 bytes and all five hashes after append and reopen.
 
 R02 records the HAMMER2 DATA identity before the three login-user
 preferences phases. R03 checks worker loss, CLI exit 1, the SIGKILL
-diagnostic and the archived session. Auto reopen and append must preserve
+diagnostic and runtime removal. Auto reopen and append must preserve
 all five hashes.
 
 ### Private virtual disk

@@ -29,16 +29,17 @@ class BSDWorkerLossTests(unittest.TestCase):
             path.chmod(0o600)
         return directory
 
-    def binding(self, archived=None):
+    def binding(self):
         return bound_worker_session(self.runtime, os.getuid(), self.vault, self.target, 'cryfs',
-                                    self.record['source_identity'], archived=archived)
+                                    self.record['source_identity'])
 
-    def test_recovers_the_same_directory_identity_after_the_product_archives_it(self):
+    def test_ignores_removed_runtime(self):
         original = self.session('session-108-123', self.record)
         before = self.binding()
         self.assertEqual(before['worker'], self.record['process'])
         original.rename(original.with_name('failed-' + original.name))
-        self.assertEqual(self.binding(archived=original.name), before)
+        with self.assertRaisesRegex(ValueError, 'one original session'):
+            self.binding()
 
     def test_rejects_a_shared_target_with_a_different_ciphertext_directory(self):
         self.session('session-108-123', self.record | {'source': str(self.runtime / 'foreign')})

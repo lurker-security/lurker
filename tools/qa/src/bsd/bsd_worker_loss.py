@@ -27,7 +27,7 @@ def bsd_worker_loss_recipe(preferences):
         checks.extend(assertion(phase + '-payload-' + action) for action in directory_payload_actions(phase))
         checks.append(assertion(phase + '-volume-before-close'))
         if phase == 'write':
-            checks.extend(assertion(name) for name in ('fault-target-exited', 'fault-close-reported', 'fault-session-archived'))
+            checks.extend(assertion(name) for name in ('fault-target-exited', 'fault-close-reported', 'fault-session-removed'))
         else:
             checks.extend((assertion(phase + '-close-exit', 0), assertion(phase + '-detached')))
     checks.extend(assertion(name) for name in (f'plain-{filesystem}-retired', 'native-inventory-restored', 'cleanup-complete'))
@@ -49,12 +49,12 @@ def private_session_record(path, uid):
     return load_json(bounded_regular_file(path, 65536))
 
 
-def bound_worker_session(root, uid, vault, point, backend, cipher, *, archived=None):
+def bound_worker_session(root, uid, vault, point, backend, cipher):
     private_session_directory(root, uid)
-    directories = (root / ('failed-' + archived),) if archived else sorted(root.glob('session-*'))
+    directories = sorted(root.glob('session-*'))
     matches = []
     for directory in directories:
-        name = directory.name.removeprefix('failed-') if archived else directory.name
+        name = directory.name
         if re.fullmatch(r'session-[1-9][0-9]{0,9}-[0-9]{1,39}', name) is None:
             continue
         journal = private_session_directory(directory, uid)
@@ -84,9 +84,9 @@ class BSDWorkerLoss:
     def session_root(self):
         return Path(f'/var/run/lurker-run/{self.identity.uid}/folders')
 
-    def session_binding(self, *, archived=None):
+    def session_binding(self):
         return bound_worker_session(self.session_root(), self.identity.uid, self.vault, self.point,
-                                    self.backend, self.cipher, archived=archived)
+                                    self.backend, self.cipher)
 
     def bound_close(self, *, cleanup=False):
         command = self.case.cleanup_operation if cleanup else self.case.operation
@@ -128,20 +128,12 @@ class BSDWorkerLoss:
 
         return observe_bsd_sigkill(worker['pid'], still_owned)
 
-    def archive_terminal_result(self, binding):
+    def runtime_released(self, binding):
         root = self.session_root()
-        original = root / binding['name']
-        if os.path.lexists(original) or self.session_binding(archived=binding['name']) != binding:
-            raise ValueError('BSD failed session is not the original archived directory')
-        for role in ('worker', 'monitor'):
-            if self.probe.process(binding[role]['pid']) != {'absent': True}:
-                raise ValueError(f'BSD failed session still has its {role}')
-        path = root / ('failed-' + binding['name']) / 'backend-result.json'
-        try:
-            record = private_session_record(path, self.identity.uid)
-        except FileNotFoundError:
-            return None
-        return {name: record[name] for name in ('code', 'signal', 'closed_ack')}
+        return (not os.path.lexists(root / binding['name'])
+                and not os.path.lexists(root / ('failed-' + binding['name']))
+                and all(self.probe.process(binding[role]['pid']) == {'absent': True}
+                        for role in ('worker', 'monitor')))
 
     def exercise_worker_loss(self, mount):
         case = self.case
@@ -161,18 +153,15 @@ class BSDWorkerLoss:
                    failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
         try:
             output = bounded_regular_file(result['log'], 65536)
-            terminal = self.archive_terminal_result(binding)
-            released = not self.probe.mount_present(str(self.point)) and not self.session_remains()
-            case.add_evidence('fault-archive', {'session': binding, 'terminal': terminal, 'released': released})
-            if terminal is None:
-                confirmed = b'Backend exit result is unavailable' in output
-            else:
-                confirmed = (terminal == {'code': None, 'signal': signal.SIGKILL, 'closed_ack': False}
-                             and b'Backend did not confirm a clean close' in output)
+            released = (self.runtime_released(binding) and not self.probe.mount_present(str(self.point))
+                        and not self.session_remains())
+            confirmed = (b'Backend exit result is unavailable' in output
+                         or b'Backend did not confirm a clean close' in output
+                         and f'signal Some({int(signal.SIGKILL)})'.encode() in output)
         except (OSError, ValueError, KeyError, TypeError) as error:
-            case.add_evidence('fault-archive-error', {'problem': str(error)})
+            case.add_evidence('fault-release-error', {'problem': str(error)})
             confirmed, released = False, False
-        case.check('fault-session-archived', confirmed and released)
+        case.check('fault-session-removed', confirmed and released)
         self.interrupted_mount = None
 
     def cleanup(self, before):

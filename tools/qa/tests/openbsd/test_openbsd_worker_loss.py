@@ -16,7 +16,7 @@ class OpenBSDWorkerLossProgramTests(unittest.TestCase):
     def test_recipe_and_generated_program(self):
         recipe = openbsd_worker_loss_recipe()
         self.assertEqual(recipe['key'], worker.R03_KEY)
-        self.assertTrue({'fault-target-exited', 'fault-close-reported', 'fault-session-archived',
+        self.assertTrue({'fault-target-exited', 'fault-close-reported', 'fault-session-removed',
                          'verify-payload-verify-second-txt', 'cleanup-complete'}
                         <= {item['id'] for item in recipe['assertions']})
         compile(worker.administrator_worker_loss_source(), '<OpenBSD R03 administrator>', 'exec')

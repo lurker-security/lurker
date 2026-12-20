@@ -41,17 +41,10 @@ with patch('os.pidfd_open', create=True, side_effect=RuntimeError('PID was admit
         base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.session = base / "session-case" / "session.json"
         self.archive = base / "failed-session-case"
-        self.archive.mkdir()
         self.record = {"backend": "cryfs", "source": str(base / "encrypted vault"),
                        "source_identity": {"device": 2, "inode": 55}, "mount_identity": "kernel mount row",
                        "mountpoint": str(base / "mounted vault"), "process": {"pid": 25000, "birth": "13"}}
-        self.save_session(self.record | {"mount_identity": None})
-        self.terminal = self.archive / "backend-result.json"
-        self.terminal.write_text(json.dumps({"code": None, "signal": signal.SIGKILL}))
-        self.failure = subprocess.CompletedProcess([], 1, "", "Filesystem detached, but backend close failed.")
-
-    def save_session(self, record):
-        (self.archive / "session.json").write_text(json.dumps(record))
+        self.failure = subprocess.CompletedProcess([], 1, "", "Directory backend close failed. signal Some(9)")
 
     def test_requires_an_explicit_close_error_and_the_original_detached_mount(self):
         for outcome in (subprocess.CompletedProcess([], 0, "", ""),
@@ -61,19 +54,19 @@ with patch('os.pidfd_open', create=True, side_effect=RuntimeError('PID was admit
         with self.assertRaisesRegex(ValueError, "original mount remains"):
             CRASH.verify_failed_close(self.failure, self.session, self.record, [self.record["mount_identity"]])
 
-    def test_checks_the_original_process_and_its_archived_signal(self):
+    def test_checks_the_reported_signal_and_runtime_removal(self):
         receipt = CRASH.verify_failed_close(self.failure, self.session, self.record, [])
         self.assertEqual(receipt["backend_exit_signal"], signal.SIGKILL)
         self.assertEqual(receipt["backend_terminal_result"], "signaled")
-        self.terminal.write_text(json.dumps({"code": 0, "signal": None}))
+        self.failure.stderr = "Directory backend close failed. signal None"
         with self.assertRaisesRegex(ValueError, "assigned SIGKILL"):
             CRASH.verify_failed_close(self.failure, self.session, self.record, [])
-        self.save_session(self.record | {"process": {"pid": 25000, "birth": "14"}})
+        self.archive.mkdir()
         with self.assertRaisesRegex(ValueError, "original session"):
             CRASH.verify_failed_close(self.failure, self.session, self.record, [])
 
     def test_reports_a_missing_result_only_when_the_close_explains_it(self):
-        self.terminal.unlink()
+        self.failure.stderr = "Directory backend close failed."
         with self.assertRaisesRegex(ValueError, "explain the missing"):
             CRASH.verify_failed_close(self.failure, self.session, self.record, [])
         self.failure.stderr += " Backend exit result is unavailable."

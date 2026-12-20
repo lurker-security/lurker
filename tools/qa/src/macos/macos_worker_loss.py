@@ -35,7 +35,7 @@ def macos_worker_loss_recipe(backend):
         checks.extend(assertion(phase + '-payload-' + action) for action in payload_actions(phase))
         checks.append(assertion(phase + '-volume-before-close'))
         if phase == 'write':
-            checks.extend(assertion(name) for name in ('fault-target-exited', 'fault-close-reported', 'fault-session-archived'))
+            checks.extend(assertion(name) for name in ('fault-target-exited', 'fault-close-reported', 'fault-session-removed'))
         else:
             checks.extend((assertion(phase + '-close-exit', 0), assertion(phase + '-detached')))
     checks.extend(assertion(name) for name in ('apfs-backing-retired', 'installed-source-unchanged', 'cleanup-complete'))
@@ -89,13 +89,13 @@ class MacWorkerLoss(MacDirectoryStorage):
                 or not installed_under_lock(self.package, self.owner)):
             raise ValueError('Mac worker loss requires the original active package and machine lock')
 
-    def session(self, *, archived=None):
+    def session(self):
         cipher = mount_root_metadata(self.source.lstat())
         if ((cipher['device'], cipher['inode']) != self.source_identity or cipher['uid'] != self.identity.uid
                 or cipher['mode'] != 0o40700):
             raise ValueError('the private ciphertext directory changed')
         return bound_worker_session(self.root, self.identity.uid, self.source, self.mountpoint,
-                                    self.backend, cipher, archived=archived)
+                                    self.backend, cipher)
 
     def live_worker(self, label):
         self.check_owner()
@@ -138,25 +138,15 @@ class MacWorkerLoss(MacDirectoryStorage):
         self.case.check('fault-target-exited', wait_until(lambda: self.processes.info(binding['worker']['pid']) is None))
         return binding
 
-    def archived(self, binding, output):
+    def runtime_released(self, binding, output):
         name = binding['name']
-        folder = self.root / ('failed-' + name)
-        if (os.path.lexists(self.root / name) or self.session(archived=name) != binding
-                or os.fsencode(folder) not in output or case_sessions(self.source, self.mountpoint)
+        if (os.path.lexists(self.root / name) or os.path.lexists(self.root / ('failed-' + name))
+                or case_sessions(self.source, self.mountpoint)
                 or any(self.processes.info(binding[role]['pid']) is not None for role in ('worker', 'monitor'))):
             return False
-        try:
-            result = private_session_record(folder / 'backend-result.json', self.identity.uid)
-        except FileNotFoundError:
-            result = None
-        if result is None:
-            verified = not self.require_signal and b'Backend exit result is unavailable' in output
-        else:
-            result = {name: result[name] for name in ('code', 'signal', 'closed_ack')}
-            verified = (result == {'code': None, 'signal': signal.SIGKILL, 'closed_ack': False}
-                        and b'Backend did not confirm a clean close' in output)
-        self.case.add_evidence('fault-archive', {'path': str(folder), 'session': binding, 'terminal': result})
-        return verified
+        return (not self.require_signal and b'Backend exit result is unavailable' in output
+                or b'Backend did not confirm a clean close' in output
+                and f'signal Some({int(signal.SIGKILL)})'.encode() in output)
 
     def close_fault(self, binding):
         self.check_owner()
@@ -175,7 +165,7 @@ class MacWorkerLoss(MacDirectoryStorage):
         output = bounded_regular_file(result['log'], 65536)
         released = (not self.probe.mount_present(self.mountpoint) and self.plaintext_closed('fault-closed')
                     and mount_root_metadata(Path(self.mountpoint).lstat()) == self.underlay)
-        self.case.check('fault-session-archived', released and self.archived(binding, output))
+        self.case.check('fault-session-removed', released and self.runtime_released(binding, output))
         self.interrupted = False
 
     def retire(self, label, *, cleanup=False):
