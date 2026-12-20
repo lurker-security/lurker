@@ -14,6 +14,10 @@ def helper_response_facts(stdout, stderr, credentials=()):
     if any(secret in stdout or secret in stderr for secret in credentials):facts['credential_exposed']=True
     try:value=load_json(stdout)
     except (ValueError,UnicodeError,RecursionError):return facts
+    if isinstance(value, dict) and 'session_update' in value:
+        update = value.pop('session_update')
+        if not isinstance(update, dict) or set(update) not in ({'Opened'}, {'Closed'}):
+            return facts
     if (not isinstance(value,dict) or set(value)!={'ok','logs','error'} or type(value['ok']) is not bool
             or not isinstance(value['logs'],list) or len(value['logs'])>4096
             or (value['error'] is not None and not isinstance(value['error'],str))):

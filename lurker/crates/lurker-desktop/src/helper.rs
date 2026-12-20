@@ -356,7 +356,7 @@ pub fn change_session(command: &lurker_core::SessionCommand) -> Result<Operation
     let probe = probe_output(Command::new(&helper).arg("capabilities"), PROBE_TIMEOUT)?;
     let caps: serde_json::Value = serde_json::from_slice(&probe.stdout).unwrap_or_default();
     if !probe.status.success() || caps["protocol_version"] != 3 || caps["session_protocol"] != 1
-        || caps["trusted_privileged_tools"] != true {
+        || (command.requires_authorization() && caps["trusted_privileged_tools"] != true) {
         return Err("Update lurker-helper to manage sessions.".into());
     }
     submit(&helper, encode_request(command)?)
