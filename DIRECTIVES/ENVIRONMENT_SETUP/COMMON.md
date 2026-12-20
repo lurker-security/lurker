@@ -45,6 +45,7 @@ VM configuration and storage capacity to the administrator.
 | Use | What the administrator must provide |
 | --- | --- |
 | Install the selected command | Provide Unix and Python 3.11 or later. Use uv to install the verified `lurker-lab` wheel and its [dependencies](../../tools/pyproject.toml). See the [installation procedure](TOOL.md#prepare-the-coordinator). |
+| Install or upgrade host packages | Provide `ansible-playbook` and the `community.general` collection. [Configure Ansible](../../tools/ansible/README.md) for standalone use or `lurker-env apply`. |
 | Send a source revision | Supply Git and the selected local commit for Setup operations that provide a clone and for Build. The [approved QA interface](../TEST_SUITES/SCOPE.md#independent-tools) requires no product repository or Git. |
 | Connect to the targets | Install the OpenSSH client. Provide a network route, SSH alias, verified server key, and credentials for each of the eleven hosts. Login must work without a prompt. Each remote login must be a non-root account with passwordless sudo to root. |
 | Keep test times correct | Synchronize the clocks of the coordinator and targets. Before a new test run takes the host lock, it checks the target clock over SSH. If the difference is more than 60 seconds, correct the clocks and run the command again. |

@@ -1,8 +1,13 @@
 # Host inventory and setup
 
-Git ignores the private `tools/conf/site.toml` file.
-The SSH alias selects the account, port, and host key from the operator's SSH configuration.
-The host ID selects the test cases. An alias can change without a change to the host ID.
+Keep operator settings in [tools/conf/](../../tools/conf/). Copy the tracked
+[site](../../tools/conf/site.toml.example), [inventory](../../tools/conf/inventory.example.yml)
+and [Ansible configuration](../../tools/conf/ansible.cfg.example) examples to
+`site.toml`, `inventory.yml` and `ansible.cfg`. Git ignores these copies and
+private keys in `keys/`.
+
+Each Ansible platform group matches one site host ID. Use the same machine and
+login in both files. The SSH alias can change without changing the host ID.
 
 ## Site file
 
@@ -17,10 +22,10 @@ hosts to `/srv/build/lurker`. Each machine owns its local directory. The
 mother collects verified packages, reports and evidence over SSH.
 Keep the root outside the product checkout. The coordinator login must
 be able to create or use its own private directory (mode `0700`).
-On each build host, `lurker-env apply` uses noninteractive sudo to create
-the configured directory and missing parents before installing prerequisites.
+On each build host, Apply passes the output root to Ansible. The playbook
+uses noninteractive sudo to create the directory and missing parents.
 It follows symbolic links in parent directories. The final directory must be
-a real directory separate from the login home. Apply sets its owner and mode
+a real directory separate from the login home. Ansible sets its owner and mode
 `0700` without checking or changing the group. It refuses to take over another
 user's directory or a nonempty root-owned directory. On a host with a read-only system volume,
 set `output_root` to a writable location.
@@ -45,9 +50,9 @@ The coordinator uses `environment/`, `build/`, `packages/` and `test/`. It can a
 | `build_root` | `build/build-…/` | Build plan, source bundle, tools, worker files, staging, checks, logs and report. |
 | `package_root` | `packages/build-…/` | Finished installers under the host IDs and a manifest. Each worker publishes its own package. The mother collects the verified set. QA reads both in place. |
 | `test_root` | `test/` | `rounds/`, `pilots/`, `campaigns/`, and the mother's `full-report/`. Each run keeps its frozen inputs and evidence. |
-| `cache_root` | `cache/` | Downloads, private SDKs and Cargo, Go, uv and XDG caches. |
+| `cache_root` | `cache/` | Downloads, DMG libraries and Cargo, Go, uv and XDG caches. |
 | `fixture_cache` | `fixtures/` | Verified reusable test inputs. |
-| `work_root` | `work/` | Transfers, bootstrap jobs and staging for collection. |
+| `work_root` | `work/` | Transfers and staging for collection. |
 | `result_root` | `results/` | Worker setup receipts, host facts and test bundles for collection. |
 | `temp_root` | `tmp/` | Short private scratch directories. Uncertain cleanup retains the original evidence. |
 | `source_root` | `source/` | Build hosts only. The mother reads the existing repository supplied with `--repo`. |
@@ -154,25 +159,12 @@ Verify the native machine identity after login. Two aliases for one machine inva
 
 ## Setup recipes
 
-Each [target profile](../../tools/environment/src/profiles/)
-selects the stable OS release or rolling distribution, architecture, packages
-and tool paths. Include compilers, SDKs, packaging tools, test dependencies,
-FUSE, formatters, display tools, drivers and their capability checks.
-Use native comparisons for package minimums. Take direct download sources
-and checksums from the [dependency manifest](../SPECS/DEVELOPMENT.md#dependency-versions).
-Record the Setup revision, profile digest and resolved installation inputs.
+Each [platform YAML file](../../tools/conf/group_vars/) lists the packages for
+that host by installer. `argo` lists packages also supplied by Argo and
+`additional` lists the rest. The [playbook](../../tools/ansible/README.md)
+uses both lists. Optional ZFS packages require `-e with_optional=true`.
 
-1. Start with SSH, a POSIX shell, the native package manager, and passwordless sudo.
-2. Test the SSH connection in batch mode with host key verification.
-3. Verify that the remote login UID is nonzero.
-4. Verify that `sudo -n id -u` returns zero.
-5. Acquire the host lock before setup changes.
-6. Install missing bootstrap tools with fixed package-manager arguments.
-7. Resolve each configured tool path before a search of the profile's default paths.
-8. Use the login account's uv and rustup toolchains where supported. Follow the BSD package exceptions.
-9. Install missing dependencies from the selected profile. Verify their versions and capabilities.
-10. Record each change and its owner. Repeat setup to verify that it makes no further changes.
-
-Keep build tools in the login account. Use verified administrator-owned programs for elevated operations.
-A missing dependency, unapproved Mac extension or pending Mac reboot blocks only the affected capabilities.
-Report the failed probe. Continue independent cases.
+[Target profiles](../../tools/environment/src/profiles/) specify OS releases,
+minimum versions and tool paths. Doctor and the Setup worker use the same native
+package lists as Ansible. Check installed versions and probe capabilities as
+the account that uses them. Explicit tool paths take precedence.
