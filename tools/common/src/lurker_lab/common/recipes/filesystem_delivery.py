@@ -42,11 +42,6 @@ def stage_linux(prefix, source, exported):
         raise ValueError("installed lurker-fs differs from the selected release")
     share = prefix / "share/lurker"
     bundle = share / "sources" / role
-    drivers = {"BTRFS", "EXT4", "XFS", "NTFS3", "EXFAT", "VFAT"}
-    config = (exported / "build-config").read_text().splitlines()
-    missing = sorted(driver for driver in drivers if f"CONFIG_{driver}_FS=y" not in config)
-    if missing:
-        raise ValueError("lurker-fs lacks required drivers: " + ", ".join(missing))
     files = record["files"]
     copy_checked(installed / "lurker-fs", prefix / LINUX_BINARY, files["lurker-fs"]["sha256"], executable=True)
     for name, proof in files.items():

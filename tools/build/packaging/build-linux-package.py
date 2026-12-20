@@ -17,9 +17,7 @@ from desktop_icons import install_unix, unix_paths
 from unix_package import STAGE, unpack_archive
 
 PRIVATE = Path("usr/lib/lurker")
-REQUIRED_BACKENDS = {
-    "luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator",
-}
+REQUIRED_BACKENDS = set(STAGE.BACKENDS["linux"])
 REQUIRED_ARTIFACTS = {"gocryptfs", "cryfs", "cryptomator", "luks-userspace", "veracrypt-userspace"}
 PRODUCTS = ("lurker", "lurker-desktop", "lurker-helper")
 RPM_DISTROS = {"fedora", "opensuse-leap"}

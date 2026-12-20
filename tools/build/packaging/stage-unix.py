@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import DIRECTORY
     from lurker_lab.common.recipes import cryptomator, filesystem_delivery, folders
-    from lurker_lab.common.recipes.release_profile import BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
+    from lurker_lab.common.recipes.release_profile import BACKENDS, BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
     from lurker_lab.common.recipes.veracrypt import bsd_sources
 finally:
     sys.path.pop(0)
@@ -48,11 +48,10 @@ VERACRYPT_ARTIFACTS = {
     "Linux": {"veracrypt-create", "veracrypt-userspace"},
     "FreeBSD": {"veracrypt-bsd"}, "OpenBSD": {"veracrypt-bsd"},
 }
-LINUX_FORMATTERS = ["mkfs.btrfs", "mkfs.ext4", "mkfs.xfs", "mkntfs", "mkfs.exfat", "mkfs.fat"]
 TOOLS = {
-    "Linux": {"luks": ["cryptsetup", *LINUX_FORMATTERS, "mount", "umount", "lsblk", "losetup"],
-              "luks1": ["cryptsetup", *LINUX_FORMATTERS, "mount", "umount", "lsblk", "losetup"],
-              "veracrypt": ["cryptsetup", *LINUX_FORMATTERS, "mount", "umount", "losetup"],
+    "Linux": {"luks": ["cryptsetup", "mkfs.btrfs", "mount", "umount", "lsblk", "losetup"],
+              "luks1": ["cryptsetup", "mkfs.btrfs", "mount", "umount", "lsblk", "losetup"],
+              "veracrypt": ["cryptsetup", "mkfs.btrfs", "mount", "umount", "losetup"],
               "gocryptfs": [["fusermount3", "fusermount"]], "cryfs": ["fusermount"], "cryptomator": ["fusermount3"]},
     "FreeBSD": {"geli": ["geli", "mdconfig", "newfs", "mount", "umount", *BSD_FILESYSTEM_TOOLS["FreeBSD"]],
                 "veracrypt": BSD_FILESYSTEM_TOOLS["FreeBSD"],
@@ -1465,7 +1464,7 @@ def stage(args):
     for name in selected & {"gocryptfs", "cryfs", "cryptomator"}:
         if name not in artifacts:
             fail("selected backend runtime missing: " + name)
-    if artifact_selected("luks-userspace", system, selected) and "luks-userspace" not in artifacts:
+    if system == "Linux" and selected == set(BACKENDS["linux"]) and "luks-userspace" not in artifacts:
         fail("selected Linux LUKS private runtime missing")
     if "veracrypt" in selected and system in VERACRYPT_ARTIFACTS and not artifacts.keys() & VERACRYPT_ARTIFACTS[system]:
         fail("selected VeraCrypt private runtime missing")

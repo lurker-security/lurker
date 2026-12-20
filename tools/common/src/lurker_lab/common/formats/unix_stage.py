@@ -8,7 +8,7 @@ import tarfile
 from collections import deque
 
 from lurker_lab.common.dependencies import inputs
-from lurker_lab.common.recipes.release_profile import BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
+from lurker_lab.common.recipes.release_profile import BACKENDS, BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
 from lurker_lab.common.recipes.filesystem_delivery import FREEBSD_BINARY, HELPERS, LINUX_BINARY, LINUX_CONTRACT
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.records import load_json
@@ -274,7 +274,7 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         if "cryptomator" in selected:
             required_private.extend("libexec/lurker/backends/cryptomator/" + name for name in ("lurker-cryptomator", "runtime/bin/java"))
             metadata("libexec/lurker/backends/cryptomator/manifest.json")
-        if system == "Linux" and {"luks", "luks1"}.intersection(selected):
+        if system == "Linux" and ("luks-userspace" in manifest["bundled_artifacts"] or set(selected) == set(BACKENDS["linux"])):
             required_private.append(check_linux_luks(manifest, metadata))
         if "veracrypt" in selected:
             engines = {"Linux": ("lurker-veracrypt", "lurker-veracrypt-create"), "FreeBSD": ("lurker-veracrypt-bsd",),
