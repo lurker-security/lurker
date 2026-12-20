@@ -9,21 +9,10 @@ use std::{
 };
 
 fn preference_path() -> Option<PathBuf> {
-    let home = || {
-        env::var_os("HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-    };
-    let directory = if cfg!(target_os = "macos") {
-        home()?.join("Library/Application Support/Lurker")
-    } else {
-        env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| home().map(|p| p.join(".config")))?
-            .join("lurker")
-    };
-    Some(directory.join("appearance"))
+    env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .map(|home| home.join(".config/lurker/appearance"))
 }
 
 fn load(path: &Path) -> io::Result<Appearance> {
