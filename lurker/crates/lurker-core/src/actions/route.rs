@@ -19,8 +19,7 @@ pub enum Route {
     Generate,
     File(FileBackend),
     Shredder,
-    Methods,
-    Migrate,
+    Benchmark,
     Native(VolumeType),
 }
 
@@ -264,34 +263,26 @@ impl Request {
     }
 
     pub fn sessions(&self, mut list: Vec<ActiveVolume>) -> AppResult<String> {
-        if let Some(target) = self.paths.first() {
-            list.retain(|v| matches_session(v, target));
-            if list.len() != 1 {
-                return Err(AppError::new(
-                    "Target must identify exactly one active session.",
-                ));
-            }
+        let single = self.paths.len() == 2;
+        if single {
+            list.retain(|row|matches_session(row, &self.paths[1]));
+            if list.is_empty() { return Err(AppError::new("Target is untracked.")); }
+            if list.len() != 1 { return Err(AppError::new("Ambiguous session target.")); }
         }
-        let state = |v: &ActiveVolume| {
-            if v.mountpoint.is_some() {
-                "Mounted"
-            } else {
-                "Unlocked"
-            }
-        };
         if self.has("json") {
             let mut rows = vec![];
             for v in list {
                 let mut row = serde_json::to_value(&v)
                     .map_err(|_| AppError::new("Session path cannot be expressed in JSON."))?;
-                row["state"] = state(&v).into();
+                row["state"] = v.state().into();
+                row["kind"] = v.category().into();
                 row["effective_mode"] = v.privilege_mode.as_str().into();
                 let (backend, authority) = session_details(&v);
                 row["backend"] = backend.into();
                 row["filesystem_authority"] = authority.into();
                 rows.push(row);
             }
-            return Ok(if self.action == Action::SessionStatus {
+            return Ok(if single {
                 rows.remove(0).to_string()
             } else {
                 serde_json::Value::Array(rows).to_string()
@@ -300,32 +291,30 @@ impl Request {
         if list.is_empty() {
             return Ok("No active sessions.".into());
         }
-        Ok(list
-            .iter()
-            .map(|v| {
-                format!(
-                    "{}\t{}\t{}\t{}\t{}\t{}",
-                    state(v),
-                    v.privilege_mode.as_str(),
-                    session_details(v).0,
-                    session_details(v).1,
-                    v.source_path.as_deref().unwrap_or(&v.mapper_path).display(),
-                    v.mountpoint.as_deref().unwrap_or(&v.mapper_path).display()
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n"))
+        let mut table = String::from("STATE               KIND       METHOD       SOURCE  MOUNTPOINT");
+        for v in list {
+            let (backend, authority) = session_details(&v);
+            table.push_str(&format!(
+                "\n{:<19} {:<10} {:<12} {}  {}",
+                v.state(), v.category(), v.method, v.source().display(),
+                v.mountpoint.as_deref().unwrap_or(Path::new("—")).display()
+            ));
+            if single {
+                table.push_str(&format!("\nMapping  {}\nFilesystem  {}\nBackend  {backend}\nMode  {}\nFilesystem authority  {}",
+                    v.mapper_path.display(), v.filesystem_type.as_deref().unwrap_or("—"), v.privilege_mode.as_str(), authority));
+            }
+        }
+        Ok(table)
     }
 
     pub fn route(&self, secrets: &Secrets) -> AppResult<Route> {
         use Action::*;
         let action = self.action;
         match action {
-            SessionList | SessionStatus => return Ok(Route::Sessions),
+            Session => return Ok(Route::Sessions),
             Scramble | Shred => return Ok(Route::Shredder),
             GeneratePassphrase | GenerateKeyFile => return Ok(Route::Generate),
-            MethodList | MethodBenchmark => return Ok(Route::Methods),
-            MigrateEncryption => return Ok(Route::Migrate),
+            Benchmark => return Ok(Route::Benchmark),
             _ => (),
         }
         if let Some(backend) = self.method().and_then(FileBackend::parse) {
@@ -337,7 +326,7 @@ impl Request {
             .ok_or_else(|| AppError::new("Supply a source or choose a file method."))?;
         let create = matches!(action, Create | Encrypt);
         let mount = matches!(action, Mount | Decrypt | Open);
-        let close = matches!(action, Unmount | Close | SessionClose);
+        let close = matches!(action, Unmount | Close);
         if action == Encrypt && self.paths.len() == 2 {
             return Err(AppError::new(
                 "File encryption requires --method age, gnupg or openssl.",
@@ -358,22 +347,27 @@ impl Request {
         if self.has("mode") && mount && file_identity.is_none() {
             return Err(AppError::new("--mode requires a regular file vault."));
         }
-        if !create && !close && action != EnableEncryption {
+        let open_vault = if action == Mount && !source.is_dir() {
+            crate::tracking::source_row(source)
+        } else { None };
+        if kind == VolumeType::Auto {
+            if let Some(row) = &open_vault {
+                kind = volume_type(&row.method).unwrap_or(kind);
+            }
+        }
+        if !create && !close {
             if kind == VolumeType::Auto && source.is_dir() {
                 kind = crate::folder::detect_type(source)?;
             } else if source.is_file() {
                 if let Some(actual) = file_method_hint(source) {
                     if kind != VolumeType::Auto
                         && kind != actual
-                        && !matches!(action, MigrateEncryption | Convert)
                     {
                         return Err(AppError::new(
                             "Requested method conflicts with the LUKS header.",
                         ));
                     }
-                    if !matches!(action, MigrateEncryption | Convert) {
-                        kind = actual
-                    }
+                    kind = actual;
                 } else if kind == VolumeType::Auto
                     && matches!(action, Decrypt | MetadataDump | Check)
                 {
@@ -419,10 +413,9 @@ impl Request {
                 "Use close with the vault source or unmount with a mountpoint.",
             ));
         }
-        if action == SessionClose && cfg!(target_os = "macos") {
-            return Err(AppError::new("sessionClose is available on Linux and BSD."));
-        }
-        let privilege_mode = if close && (kind == VolumeType::Auto
+        let privilege_mode = if let Some(row) = open_vault.filter(|_|self.requested_mode().is_none()) {
+            row.privilege_mode
+        } else if close && (kind == VolumeType::Auto
             || vault_modes::eligible(std::env::consts::OS, kind)
             || self.requested_mode().is_some())
         {
@@ -530,7 +523,7 @@ impl Request {
                 privilege_mode,
                 force,
             };
-            if action == SessionClose {
+            if self.has("timeout") {
                 return Ok(Route::Shutdown(close));
             }
             CommandAction::Unmount(close)

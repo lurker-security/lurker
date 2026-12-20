@@ -114,7 +114,7 @@ fn help_and_usage_have_the_same_contract() {
             rows += count;
         }
     }
-    assert_eq!(rows, 62);
+    assert_eq!(rows, 46);
 }
 #[test]
 fn reject_retired_names() {
@@ -125,6 +125,17 @@ fn reject_retired_names() {
         "add-key",
         "remove-key",
         "session-close",
+        "resize",
+        "convert",
+        "enableEncryption",
+        "disableEncryption",
+        "replaceEncryption",
+        "migrateEncryption",
+        "methodList",
+        "methodBenchmark",
+        "sessionList",
+        "sessionStatus",
+        "sessionClose",
         "list",
         "reencrypt",
         "protectKey",
@@ -156,4 +167,30 @@ fn shredder_requires_a_single_file_and_terminal_confirmation() {
         }
         assert_eq!(std::fs::read(&path).unwrap(), b"unchanged");
     }
+}
+
+#[test]
+fn retired_actions_leave_the_source_untouched() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    std::fs::write(&source, b"untouched").unwrap();
+    let path = source.to_str().unwrap();
+    for action in [
+        "enableEncryption",
+        "disableEncryption",
+        "replaceEncryption",
+        "migrateEncryption",
+        "resize",
+        "convert",
+    ] {
+        assert!(!cli(&[action, path]).status.success());
+    }
+    for method in ["age", "gnupg", "openssl"] {
+        assert!(
+            !cli(&["changeKey", "--method", method, "--private-key", path])
+                .status
+                .success()
+        );
+    }
+    assert_eq!(std::fs::read(&source).unwrap(), b"untouched");
 }

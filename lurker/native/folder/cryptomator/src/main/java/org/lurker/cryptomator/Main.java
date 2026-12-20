@@ -51,8 +51,8 @@ public final class Main {
                 System.out.println("{\"protocol\":1,\"init\":true,\"mount\":true,\"readonly\":true,\"password_stdin\":true,\"fenced_mountpoint_protocol\":" + fence + ",\"managed_close_protocol\":" + managed + "}");
                 return;
             }
-            if (args.length == 2 && (args[0].equals("changeKey") || args[0].equals("upgrade"))) {
-                maintain(Path.of(args[1]), args[0].equals("upgrade"));
+            if (args.length == 2 && args[0].equals("changeKey")) {
+                changeKey(Path.of(args[1]));
                 return;
             }
             if (args.length < 2 || (!args[0].equals("init") && !args[0].equals("mount"))) {
@@ -138,7 +138,7 @@ public final class Main {
         }
     }
 
-    private static void maintain(Path vault, boolean upgrade) throws Exception {
+    private static void changeKey(Path vault) throws Exception {
         var key = vault.resolve("masterkey.cryptomator");
         var config = vault.resolve("vault.cryptomator");
         if (!Files.isRegularFile(key, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(config)) {
@@ -146,22 +146,6 @@ public final class Main {
         }
         char[] old = readPassword();
         try {
-            if (upgrade) {
-                var migrators = org.cryptomator.cryptofs.migration.Migrators.get();
-                String configName = config.getFileName().toString();
-                String keyName = key.getFileName().toString();
-                if (!migrators.needsMigration(vault, configName, keyName)) {
-                    System.out.println("Vault format is current.");
-                    return;
-                }
-                migrators.migrate(vault, configName, keyName, CharBuffer.wrap(old), (state, progress) -> {},
-                        org.cryptomator.cryptofs.migration.api.MigrationContinuationListener.CANCEL_ALWAYS);
-                if (migrators.needsMigration(vault, configName, keyName)) {
-                    throw new IOException("Further migration required");
-                }
-                System.out.println("Vault format upgraded.");
-                return;
-            }
             char[] next = readPassword();
             try {
                 var access = new MasterkeyFileAccess(PEPPER, new SecureRandom());

@@ -159,16 +159,6 @@ impl Request {
                 cmd.arg("resume");
                 input = credential(&mut cmd, current, secrets)?;
             }
-            Resize => {
-                let bytes = self
-                    .text("old-size")
-                    .and_then(|n| n.parse::<u64>().ok())
-                    .filter(|&n| n > 0 && n % 512 == 0)
-                    .ok_or_else(|| {
-                        AppError::new("Pass --old-size in bytes, aligned to a sector.")
-                    })?;
-                cmd.args(["resize", "-s"]).arg(bytes.to_string());
-            }
             TestKey => {
                 verify(
                     provider,

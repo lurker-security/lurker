@@ -1002,7 +1002,6 @@ fn create_common(runtime: &Runtime, c: CreateCommand, output: Output) -> AppResu
                 },
                 Output::silent(),
                 true,
-                false,
             )?;
             unmount(
                 runtime,
@@ -1137,7 +1136,7 @@ fn sync_tree(path: &Path) -> AppResult<()> {
 }
 
 fn mount(runtime: &Runtime, c: MountCommand, output: Output) -> AppResult<()> {
-    mount_inner(runtime, c, output, false, false)
+    mount_inner(runtime, c, output, false)
 }
 
 pub(crate) fn maintain(
@@ -1159,61 +1158,8 @@ pub(crate) fn maintain(
     {
         return Err(AppError::new("Close this directory first."));
     }
-    let legacy = req.action == Convert
-        && kind == VolumeType::Cryptomator
-        && !source.join("vault.cryptomator").exists()
-        && source.join("masterkey.cryptomator").is_file();
-    if !legacy && detect_type(&source)? != kind {
+    if detect_type(&source)? != kind {
         return Err(AppError::new("Directory method mismatch."));
-    }
-    if req.action == Convert && !req.has("upgrade") {
-        return Err(AppError::new("Directory conversion requires --upgrade."));
-    }
-    if kind == VolumeType::Cryfs && req.action == Convert {
-        req.only("method upgrade")?;
-        let mp = runtime
-            .path
-            .join(format!("upgrade-{}-{}", std::process::id(), nonce()));
-        secure_dir(&mp)?;
-        let privilege_mode = if cfg!(target_os = "openbsd") {
-            PrivilegeMode::Privileged
-        } else {
-            PrivilegeMode::Unprivileged
-        };
-        let command = MountCommand {
-            file_identity: None,
-            open_only: false,
-            peer_sources: vec![],
-            allow_degraded: false,
-            privilege_mode,
-            source,
-            mountpoint: mp.clone(),
-            tag: None,
-            volume_type: kind,
-            passphrase: Some(secrets.password(false)?),
-            keyfile: None,
-            readonly: false,
-        };
-        #[cfg(target_os = "openbsd")]
-        openbsd::validate_command(&CommandAction::Mount(command.clone()))?;
-        mount_inner(&runtime, command, Output::silent(), false, true)?;
-        unmount(
-            &runtime,
-            UnmountCommand {
-                assert_file_vault: false,
-                force: false,
-                privilege_mode,
-                target: mp.clone(),
-                tag: None,
-                volume_type: kind,
-            },
-            Output::silent(),
-            false,
-        )?;
-        if mp.exists() {
-            fs::remove_dir(mp).map_err(io_error)?;
-        }
-        return Ok("CryFS upgrade completed and the temporary view closed.".into());
     }
     let mut cmd = backend_command(kind, &find_program(kind)?);
     let mut input = String::new();
@@ -1266,10 +1212,6 @@ pub(crate) fn maintain(
             req.only("method")?;
             cmd.arg("changeKey");
         }
-        (VolumeType::Cryptomator, Convert) => {
-            req.only("method upgrade")?;
-            cmd.arg("upgrade");
-        }
         _ => return Err(AppError::new("Unsupported directory action.")),
     }
     if input.is_empty() {
@@ -1280,10 +1222,7 @@ pub(crate) fn maintain(
         input.push_str(&secrets.password(true)?);
         input.push('\n');
     }
-    let result = run_piped(cmd.arg(source), input.as_bytes())?;
-    if kind == VolumeType::Cryptomator && req.action == Convert {
-        return Ok(String::from_utf8_lossy(&result).trim().to_string());
-    }
+    run_piped(cmd.arg(source), input.as_bytes())?;
     Ok(if req.action == Check {
         "Directory integrity check passed."
     } else {
@@ -1297,7 +1236,6 @@ fn mount_inner(
     mut c: MountCommand,
     output: Output,
     initializing: bool,
-    upgrade: bool,
 ) -> AppResult<()> {
     if c.volume_type == VolumeType::Auto {
         c.volume_type = detect_type(&c.source)?;
@@ -1446,7 +1384,7 @@ fn mount_inner(
     #[cfg(target_os = "dragonfly")]
     dragonfly::configure_supervisor(&mut command, &executable)?;
     command.arg("--lurker-folder-supervisor").arg(&dir).arg(&executable)
-        .arg(if initializing { "init" } else if upgrade { "upgrade" } else { "mount" })
+        .arg(if initializing { "init" } else { "mount" })
         .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
     let fence_descriptor = held_fence.as_ref().map(|(_, file)| file.as_raw_fd());
     if let Some(fd) = fence_descriptor { command.arg(fd.to_string()); }

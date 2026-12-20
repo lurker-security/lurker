@@ -129,7 +129,7 @@ class LinuxBusyControls(unittest.TestCase):
         self.frontend.binary = binary
         self.frontend.identity = self.fixture.identity = SimpleNamespace(host_id=host, system=system, sudo=sudo)
         self.frontend.command_argv.side_effect = lambda *args: CliStorageFrontend.command_argv(self.frontend, *args)
-        expected = [sudo, '-n', '--', self.frontend.binary, 'sessionClose', '--method', 'luks2' if backend == 'luks' else backend,
+        expected = [sudo, '-n', '--', self.frontend.binary, 'close', '--timeout', '30', '--method', 'luks2' if backend == 'luks' else backend,
                     '--', self.fixture.claim['image']]
         self.case.private_operation.return_value = self.terminal | {'argv': expected}
         module = 'lurker_lab.suites.storage.storage_cli_frontend.'

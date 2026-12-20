@@ -2,7 +2,7 @@
 
 ## Product Model
 
-Lurker protects vaults, directories and individual files. The CLI and desktop share the [39 actions](../../docs/actions.md), routing, credential rules and storage workflows.
+Lurker protects vaults, directories and individual files. The CLI and desktop share the [30 actions](../../docs/actions.md), routing, credential rules and storage workflows.
 
 - `lurker`: CLI for terminal/scripting use
 - `lurker-desktop`: Slint desktop app with Vault, Directory, File and Shredder tabs
@@ -72,7 +72,7 @@ check out or rebuild Lurker.
   - `src/api.rs`: shared serde command/response types
   - `src/model.rs`: enums such as `VolumeType`, `CreateCipher`, `SourceKind`
   - `src/credentials.rs`: password/keyfile exclusivity and keyfile validation
-  - `src/actions/` holds the shared catalog, parser, routing, maintenance and migration logic
+  - `src/actions/` holds the shared catalog, parser, routing, maintenance and benchmark logic
   - `src/keyslots.rs`: Linux LUKS keyslot inspection, addition and authenticated removal
   - `src/workflow.rs`: source of truth for hardcoded crypto profiles and Linux workflow dispatch
   - `src/macos.rs`: hdiutil/VeraCrypt file-container workflows and native volume discovery
@@ -156,7 +156,23 @@ check out or rebuild Lurker.
 
 - Both frontends parse `Request`, supply credentials separately and dispatch the resulting `Route`. File operations run as the current user. Storage operations retain typed `CommandAction` validation.
 - Desktop authorization uses the private helper. The helper reparses maintenance requests, checks absolute paths and restricts execution to actions that require authorization. The unlock protocol distinguishes open-only requests from mount and explicit forced close from normal teardown.
-- Active volume listing comes from `lurker_core::list_active_volumes()`, which scans `/dev/mapper/lurker_*` and correlates mountinfo on Linux, merged with private directory sessions. BSD native volumes come from their identity-checked registry and native mount tables. The ordinary-user desktop obtains those private native records through authorized `lurker-helper list-native`, separately from its own folder sessions; root's unrelated folder registry is excluded. On macOS it reads hdiutil plists and VeraCrypt verbose listings, showing the user's attached encrypted disk images and VeraCrypt volumes
+- Backend discovery for direct operations comes from `lurker_core::list_active_volumes()`, which scans `/dev/mapper/lurker_*` and correlates mountinfo on Linux, merged with private directory sessions. BSD native volumes come from their identity-checked registry and native mount tables. The ordinary-user desktop obtains those private native records through authorized `lurker-helper list-native`, separately from its own folder sessions; root's unrelated folder registry is excluded. On macOS it reads hdiutil plists and VeraCrypt verbose listings, showing the user's attached encrypted disk images and VeraCrypt volumes
+
+### Sessions
+
+The CLI and desktop share `lurker_core::sessions`. Only the invoking user's
+`lurker-session/` records select rows. Each named directory identifies an open
+vault or mounted directory. Listing reconciles those identities with live
+mount, mapping, owner and suspension state. Creation and file encryption
+leave no record. Deleting a record forgets the entry until close and reopen.
+Backend operations and filesystem remounts remain independent of tracking.
+
+Backend journals and worker files live in `lurker-run/`. Linux uses
+`/run/{lurker-run,lurker-session}/UID/` and the BSDs use `/var/run/` with the
+same layout. Portable launches use the private runtime directory or
+`/tmp/lurker/UID/`. macOS uses the Darwin user cache for runtime and the
+Darwin user temporary directory for tracking. Privileged backend state
+belongs to root. User records are best effort and never grant authority.
 
 ## What Lives Where
 
@@ -172,7 +188,7 @@ check out or rebuild Lurker.
 - Derive tab actions, order and grouping from the shared catalog. Expose only the methods appropriate for the selected tab and host. File drop accepts one regular file. Clear submitted secrets and never pass them as command arguments.
 - Hide hardcoded expert defaults instead of exposing more knobs.
 - Derive create choices from the core's implemented capabilities and use the native OS default. Directory targets hide size and generic cipher fields; fixed native profiles hide alternate ciphers. Show keyfiles and physical-device creation only where the backend supports them.
-- Vault creation and migration list stable writable filesystems for the destination method and target type. Show the native default first. Check installed prerequisites off the UI thread without elevation or device enumeration. Keep unavailable choices disabled with a reason. Never substitute another filesystem for a missing default.
+- Vault creation lists stable writable filesystems for the destination method and target type. Show the native default first. Check installed prerequisites off the UI thread without elevation or device enumeration. Keep unavailable choices disabled with a reason. Never substitute another filesystem for a missing default.
 - Show the selector only when the OS supports both modes for the selected LUKS or VeraCrypt file action. The form offers both compatible modes regardless of process privileges. It explains incompatible options and preserves explicit choices. The backend checks the caller and required tools on submission. Use the session owner for close. Other methods, devices and maintenance have no mode selector.
 - The sidebar stays charcoal in both themes. The appearance button toggles Light and Dark. Its menu also offers System, which follows desktop changes. Dark is the default and fallback. Save only the explicit appearance choice in `$HOME/.config/lurker/appearance` and preserve the current form when switching themes.
 - Keep the custom Slint controls unless you re-verify text zoom behavior.
@@ -205,5 +221,5 @@ See the [workspace and native verification specs](../TEST_SUITES/README.md).
 - The desktop still invokes lurker-helper, never the CLI; macOS helper requests run in the login user session without Linux escalation.
 - Reject LUKS on macOS and Apple images on Linux with platform-specific errors. The macOS create routes accept files, directories, native APFS external partitions and qualified VeraCrypt external GPT data partitions. Physical VeraCrypt requires an administrator-controlled private engine before its native authorization service can run; bind native/GPT/hardware identities and refuse internal/system/whole/mounted/reserved targets. Its initial physical inner filesystem is exFAT; file-only foreign-filesystem adapters remain separate. See `lurker/native/macos/veracrypt-partitions.md`. Native APFS data-volume setup uses `/usr/sbin/diskutil`. Separate startup-volume FileVault management is not planned.
 - Mac create stages in a private same-directory folder, publishes atomically, and refuses to overwrite attached images. Apple NTFS/ZFS creation wraps an identified zero-only native virtual disk using the fixed `workflow.rs` AES-256 profile, then formats the authenticated device. Filesystem sessions journal Apple-versus-VeraCrypt crypto ownership and image/device/mount identities before writable operations. Close the filesystem or export its recorded sole-vdev ZFS pool before normal hdiutil detach. See the [Apple filesystem prerequisites](../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
-- macOS active volume listing includes attached encrypted images belonging to the current user and VeraCrypt volumes, including those mounted outside Lurker. Unmount is always scoped to one identified encrypted container.
+- macOS backend discovery includes attached encrypted images belonging to the current user and VeraCrypt volumes, including those mounted outside Lurker. Unmount is always scoped to one identified encrypted container.
 - See the [macOS native checks](../TEST_SUITES/WORKSPACE.md) for disposable container verification.

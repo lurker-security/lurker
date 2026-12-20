@@ -142,7 +142,7 @@ pub fn preferred_file_mode(kind: Kind, login_ready: impl FnOnce() -> bool) -> Mo
 pub fn closing(action: Action) -> bool {
     matches!(
         action,
-        Action::Close | Action::Unmount | Action::SessionClose
+        Action::Close | Action::Unmount
     )
 }
 
@@ -186,10 +186,9 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> C
     if !eligible(os, kind)
         || !matches!(
             action,
-            Open | Create | Mount | Encrypt | Decrypt | Close | Unmount | SessionClose
+            Open | Create | Mount | Encrypt | Decrypt | Close | Unmount
         )
         || mode == Unknown
-        || (os == "macos" && action == SessionClose)
     {
         return c.disabled(
             Reason::Unsupported,
@@ -565,7 +564,6 @@ mod tests {
         assert!(!vc(Action::Open).dependencies.contains(&"lurker-fs"));
         assert!(vc(Action::Mount).dependencies.contains(&"lurker-fs"));
         assert!(vc(Action::Close).dependencies.is_empty());
-        assert!(!vc(Action::Resize).available);
         assert_eq!(vc(Action::Mount).reason_code, Reason::PendingDetection);
         assert!(
             !policy(

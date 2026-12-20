@@ -92,7 +92,7 @@ class CliStorageFrontend:
             sudo = root_path(sudo_path)
             if not os.access(sudo, os.X_OK):
                 raise ValueError('Configured close requires an executable administrator sudo')
-            return [str(sudo), '-n', '--', self.binary, 'sessionClose', *method_options(backend), '--', image]
+            return [str(sudo), '-n', '--', self.binary, 'close', '--timeout', '30', *method_options(backend), '--', image]
         if self.identity.system in {'FreeBSD', 'DragonFly'}:
             assigned = {'FreeBSD': 'freebsd', 'DragonFly': 'dragonflybsd'}[self.identity.system]
             if self.identity.host_id != assigned or self.identity.sudo != '/usr/local/bin/sudo':

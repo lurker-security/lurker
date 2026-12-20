@@ -1,6 +1,6 @@
 //! LUKS maintenance uses only cryptsetup verbs and independently checks the
 //! selected header, active mapper and slot before a mutation.
-use super::{common::*, method_name, route::luks_header, size_gib, Action::*, Request, Secrets};
+use super::{common::*, method_name, route::luks_header, Action::*, Request, Secrets};
 use crate::{
     keyslots::{self, Layout},
     *,
@@ -224,33 +224,13 @@ impl Request {
                 key(&mut cmd, &input);
                 run_piped(cmd.arg(name), &input)?;
             }
-            Resize => {
-                let size = self
-                    .text("size")
-                    .ok_or_else(|| AppError::new("LUKS resize requires --size."))?;
-                let sectors = crate::size::size_gb_to_mib(&size_gib(size)?)? * 2048;
-                let current = field("size:")
-                    .and_then(|v| v.split_whitespace().next()?.parse::<u64>().ok())
-                    .ok_or_else(|| AppError::new("Cannot determine mapping size."))?;
-                if current >= sectors {
-                    return Err(AppError::new("Resize only grows mappings."));
-                }
-                run_piped(
-                    tool("resize")?
-                        .arg(name)
-                        .arg("--size")
-                        .arg(sectors.to_string()),
-                    &[],
-                )?;
-                return Ok(format!("Mapping grew from {current} to {sectors} sectors. Backing storage and filesystem unchanged."));
-            }
             _ => unreachable!(),
         }
         Ok(format!("{} complete for {name}.", self.action.spec().name))
     }
 
     pub(super) fn luks(&self, kind: VolumeType, secrets: &Secrets) -> AppResult<String> {
-        if matches!(self.action, Suspend | Resume | Resize) {
+        if matches!(self.action, Suspend | Resume) {
             return self.mapping(secrets);
         }
         let source = self.paths[0].canonicalize().map_err(io_error)?;
@@ -258,19 +238,12 @@ impl Request {
             return Err(AppError::new("Select a file or device."));
         }
         let actual = luks_header(&source);
-        let header = self.path("header");
-        if self.action != Convert && kind != VolumeType::Auto && actual.is_some_and(|a| a != kind) {
+        if kind != VolumeType::Auto && actual.is_some_and(|a| a != kind) {
             return Err(AppError::new("Conflicting encryption method."));
         }
-        if matches!(
-            self.action,
-            MetadataRestore
-                | MetadataRepair
-                | Convert
-                | EnableEncryption
-                | DisableEncryption
-                | ReplaceEncryption
-        ) || (self.action == ChangeKey && source.is_file()) {
+        if matches!(self.action, MetadataRestore | MetadataRepair)
+            || (self.action == ChangeKey && source.is_file())
+        {
             closed(&source)?;
         }
         match self.action {
@@ -377,60 +350,6 @@ impl Request {
                     "Repair completed. Original leading 32 MiB saved at {}.",
                     output.display()
                 ));
-            }
-            Convert => {
-                self.only("method")?;
-                let dest = self
-                    .text("method")
-                    .ok_or_else(|| AppError::new("Choose --method luks1 or luks2."))?;
-                if actual.is_none() || actual == Some(kind) {
-                    return Err(AppError::new("Select a different LUKS version."));
-                }
-                let copy = sibling(&source, ".before-convert");
-                backup(&source, &copy)?;
-                run_piped(
-                    tool("convert")?
-                        .args(["--batch-mode", "--type", dest])
-                        .arg(&source),
-                    &[],
-                )?;
-                return Ok(format!(
-                    "Converted to {dest}. Header saved at {}.",
-                    copy.display()
-                ));
-            }
-            EnableEncryption | DisableEncryption | ReplaceEncryption => {
-                let mut cmd = tool("reencrypt")?;
-                if self.action == EnableEncryption {
-                    if actual.is_some() || self.has("reduce-device-size") == header.is_some() {
-                        return Err(AppError::new("Choose a new --header or specify verified unused tail space with --reduce-device-size."));
-                    }
-                    cmd.args(["--encrypt", "--type", "luks2"]);
-                    if let Some(v) = self.text("reduce-device-size") {
-                        let mib = crate::size::size_gb_to_mib(&size_gib(v)?)?;
-                        cmd.args(["--reduce-device-size", &format!("{mib}M")]);
-                    }
-                } else if self.action == DisableEncryption {
-                    self.required("header")?;
-                    cmd.arg("--decrypt");
-                } else if let Some(cipher) = self.text("cipher") {
-                    cmd.arg("--cipher").arg(format!("{cipher}-xts-plain64"));
-                }
-                if let Some(h) = header {
-                    let used = h.symlink_metadata().is_ok();
-                    if used
-                        && (self.action == EnableEncryption
-                            || actual.is_some()
-                            || !h.is_file()
-                            || luks_header(h) != Some(kind))
-                    {
-                        return Err(AppError::new("Unsafe detached header selection."));
-                    }
-                    cmd.arg("--header").arg(h);
-                }
-                let pass = secrets.password(self.action == EnableEncryption)?;
-                key(&mut cmd, pass.as_bytes());
-                run_piped(cmd.arg("--batch-mode").arg(&source), pass.as_bytes())?;
             }
             _ => return Err(AppError::new("Unsupported LUKS maintenance action.")),
         }

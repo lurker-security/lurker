@@ -26,21 +26,31 @@ fn help(name: Option<&str>) -> AppResult<()> {
             .ok_or_else(|| AppError::new("Unknown action. Run lurker help."))?
             .spec();
         if matches!(spec.action, Action::Scramble | Action::Shred) {
-            line!("lurker {} FILE\n{}\n{}\nType the action name at a terminal to confirm.", spec.name, spec.purpose, shredder::WARNING);
+            line!(
+                "lurker {} FILE\n{}\n{}\nType the action name at a terminal to confirm.",
+                spec.name,
+                spec.purpose,
+                shredder::WARNING
+            );
             return Ok(());
         }
         line!(
             "lurker {} [OPTIONS] {}\n{}\n\nMethods\n  {}\n\nOptions",
-            spec.name, spec.operands, spec.purpose, spec.methods
+            spec.name,
+            spec.operands,
+            spec.purpose,
+            spec.methods
         );
         for key in spec.options.split_whitespace() {
             let hint = match key {
                 _ if FLAGS.contains(&key) => String::new(),
-                "mode" if lurker_core::vault_modes::closing(spec.action) => " privileged|unprivileged (assert the owner where both modes exist)".into(),
+                "mode" if lurker_core::vault_modes::closing(spec.action) => {
+                    " privileged|unprivileged (assert the owner where both modes exist)".into()
+                }
                 "mode" => " privileged|unprivileged (LUKS or VeraCrypt file vault)".into(),
                 "cipher" => " aes|serpent|twofish".into(),
                 "recipient" => " RECIPIENT (repeatable)".into(),
-                "size" | "reduce-device-size" => " SIZE (512MiB, 4GiB)".into(),
+                "size" => " SIZE (512MiB, 4GiB)".into(),
                 "key-slot" | "new-key-slot" => " N".into(),
                 "timeout" => " SECONDS".into(),
                 "member" => " PATH".into(),
@@ -55,13 +65,11 @@ fn help(name: Option<&str>) -> AppResult<()> {
         use Action::*;
         match spec.action {
             Create|Encrypt => line!("\nStorage   lurker {} --method METHOD [--size SIZE] SOURCE\nFiles require --size. Devices require --force. Directories take neither.",name),
+            Session => line!("\nlurker session [list] [--json]\nlurker session status TARGET [--json]\nSelect a tracked source, mapping or mountpoint."),
             Open => line!("\nOpen leaves the vault unlocked without mounting a filesystem."),
             Close => line!("\nUnmount before locking. Busy volumes stay open unless native --force succeeds."),
             Mount|Decrypt => line!("\nStorage   lurker {} [--method METHOD] SOURCE MOUNTPOINT\nChoose --method veracrypt for an unidentified VeraCrypt volume.",name),
-            ChangeKey => line!("\nLUKS requires --key-slot. File keys use --private-key and a new --output, except for GnuPG keyring entries."),
-            EnableEncryption => line!("\nLUKS2 requires a new --header or verified unused space at the end of the device with --reduce-device-size."),
-            DisableEncryption => line!("\nFor LUKS2 supply --header. Keep the exported header separate from the payload."),
-            MigrateEncryption => line!("\nUse --method for the new destination and --source-method for an unidentified source. Copies regular files and directories. Original remains intact."),
+            ChangeKey => line!("\nLUKS requires --key-slot."),
             GenerateKeyPair => line!("\nUse --output for age or OpenSSL, --user-id for GnuPG."),
             RecipientSet => line!("\nSpecify the old decryption credential and new recipients. --add requires a public-key-only GnuPG message."),
             SignatureVerify => line!("\nSupply the expected full fingerprint or a signer certificate with --ca-file ROOTS."),
@@ -125,6 +133,32 @@ fn elevate(args: &[OsString]) -> AppResult<()> {
     ))
 }
 
+fn native_sessions() -> AppResult<Vec<ActiveVolume>> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        Ok(Vec::new())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let app = std::env::current_exe().map_err(|e| AppError::io("Resolve CLI", e))?;
+        let helper = app.with_file_name("lurker-helper");
+        let result = Command::new(trusted_privileged_executable(&helper)?)
+            .arg("list-native")
+            .output()
+            .map_err(|e| AppError::io("Read native volumes", e))?;
+        let reply: NativeVolumeListResponse = serde_json::from_slice(&result.stdout)
+            .map_err(|_| AppError::new("Invalid native volume list."))?;
+        if !result.status.success() || !reply.ok {
+            return Err(AppError::new(
+                reply
+                    .error
+                    .unwrap_or_else(|| "Cannot list native volumes.".into()),
+            ));
+        }
+        Ok(reply.volumes)
+    }
+}
+
 fn explain_file_mode(req: &Request, kind: VolumeType) {
     let os = std::env::consts::OS;
     let Some(mode) = req.fixed_file_mode(os, kind) else {
@@ -132,8 +166,7 @@ fn explain_file_mode(req: &Request, kind: VolumeType) {
     };
     // The caller prints the notice before sudo/doas. Do not repeat it
     // when the broker re-executes this command as root.
-    if req.action != Action::SessionClose
-        && effective_uid() == 0
+    if effective_uid() == 0
         && (std::env::var_os("SUDO_UID").is_some() || std::env::var_os("DOAS_USER").is_some())
     {
         return;
@@ -174,6 +207,12 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
     }
     let req = Request::parse(args)?;
     let output = Output::new(req.color);
+    #[cfg(not(target_os = "macos"))]
+    if let Some(seconds) = req.text("timeout") {
+        if std::env::var_os("LURKER_CLOSE_WORKER").is_none() {
+            return crate::session_close::timed(args, seconds.parse().unwrap(), &output);
+        }
+    }
     let mut secrets = Secrets {
         interactive: true,
         current: None,
@@ -189,26 +228,22 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
             {
                 return elevate(args);
             }
-            return lurker_core::run(cmd, output);
-        }
-        Route::Sessions => req.sessions(list_active_volumes()?)?,
-        Route::Shutdown(command) => {
-            // A timed hook delegates to the same command without --timeout.
-            if !req.has("timeout") {
-                explain_file_mode(&req, command.volume_type);
+            if let Some(update) = run_observed(cmd, output)? {
+                #[cfg(not(target_os = "macos"))]
+                update.finish_cli();
+                #[cfg(target_os = "macos")]
+                update.apply();
             }
+            return Ok(());
+        }
+        Route::Sessions => req.sessions(sessions(native_sessions)?)?,
+        Route::Shutdown(command) => {
             #[cfg(not(target_os = "macos"))]
-            return crate::session_close::close(
-                command,
-                req.text("timeout")
-                    .and_then(|v| v.parse().ok())
-                    .map(std::time::Duration::from_secs),
-                &output,
-            );
+            return crate::session_close::close(command, &output);
             #[cfg(target_os = "macos")]
             {
                 let _ = command;
-                return Err(AppError::new("sessionClose requires Linux or BSD."));
+                return Err(AppError::new("Timed close requires Linux or BSD."));
             }
         }
         Route::File(backend) => req.run_file(backend, &secrets)?,
@@ -219,8 +254,7 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
             target.execute(req.action)?
         }
         Route::Generate => req.generate()?,
-        Route::Methods => req.methods(|cmd| lurker_core::run(cmd, Output::silent()))?,
-        Route::Migrate => req.migrate(&secrets, |cmd| lurker_core::run(cmd, output.clone()))?,
+        Route::Benchmark => req.benchmark(|cmd| run_observed(cmd, Output::silent()).map(|_| ()))?,
         Route::Native(kind) => {
             if effective_uid() != 0 && req.native_authorization(kind) {
                 return elevate(args);

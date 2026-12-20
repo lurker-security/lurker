@@ -14,12 +14,11 @@ from lurker_lab.suites.schema import case_key, digest, fields, sequence, slug
 DIMENSIONS = ("backend", "filesystem", "role", "source", "privilege", "frontend", "credential", "cipher", "variant")
 PILOT_IDS = ("B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01")
 CLI_ACTIONS = (
-    "create open close mount unmount encrypt decrypt suspend resume resize convert "
-    "enableEncryption disableEncryption replaceEncryption migrateEncryption "
-    "sessionList sessionStatus sessionClose addKey removeKey changeKey testKey "
+    "create open close mount unmount encrypt decrypt suspend resume "
+    "session addKey removeKey changeKey testKey "
     "generatePassphrase generateKeyFile generateKeyPair metadataDump metadataBackup "
     "metadataRestore metadataRepair recipientList recipientExport recipientSet "
-    "signatureCreate signatureVerify methodList methodBenchmark check scramble shred"
+    "signatureCreate signatureVerify benchmark check scramble shred"
 ).split()
 BITCOIN = {"name": "bitcoin.pdf", "url": "https://bitcoin.org/bitcoin.pdf", "bytes": 184292,
            "sha256": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553"}

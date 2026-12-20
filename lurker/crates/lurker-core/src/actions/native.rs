@@ -5,17 +5,7 @@ impl Request {
     pub fn needs_confirmation(&self) -> bool {
         matches!(
             self.action,
-            MetadataRestore
-                | MetadataRepair
-                | Convert
-                | EnableEncryption
-                | DisableEncryption
-                | ReplaceEncryption
-                | Suspend
-                | Resize
-                | RemoveKey
-                | Scramble
-                | Shred
+            MetadataRestore | MetadataRepair | Suspend | RemoveKey | Scramble | Shred
         ) || self.has("force")
     }
     pub fn native_authorization(&self, kind: VolumeType) -> bool {
@@ -27,15 +17,8 @@ impl Request {
         }
         match kind {
             VolumeType::Luks | VolumeType::Luks1 | VolumeType::Auto => {
-                matches!(
-                    self.action,
-                    Suspend
-                        | Resume
-                        | Resize
-                        | EnableEncryption
-                        | DisableEncryption
-                        | ReplaceEncryption
-                ) || self.paths.first().is_some_and(|p| !p.is_file())
+                matches!(self.action, Suspend | Resume)
+                    || self.paths.first().is_some_and(|p| !p.is_file())
             }
             VolumeType::Veracrypt => {
                 self.paths.first().is_some_and(|p| !p.is_file())
@@ -43,7 +26,6 @@ impl Request {
                     && cfg!(target_os = "linux")
             }
             VolumeType::Pefs | VolumeType::Geli | VolumeType::Softraid | VolumeType::Raid1c => true,
-            VolumeType::Cryfs => cfg!(target_os = "openbsd") && self.action == Convert,
             VolumeType::Cgd => {
                 matches!(self.action, ChangeKey | MetadataRestore)
                     || self.paths.first().is_some_and(|p| !p.is_file())
@@ -59,17 +41,12 @@ impl Request {
             return Err(AppError::new("Confirm the target and operation first."));
         }
         if kind == VolumeType::Auto {
-            kind = if self.has("format") {
-                VolumeType::Apple
-            } else if cfg!(target_os = "linux") && matches!(self.action, Suspend | Resume | Resize)
-            {
+            kind = if cfg!(target_os = "linux") && matches!(self.action, Suspend | Resume) {
                 VolumeType::Auto
-            } else if cfg!(target_os = "linux") && !self.has("header") && self.action != Convert {
+            } else if cfg!(target_os = "linux") {
                 super::route::luks_header(&self.paths[0]).ok_or_else(|| {
                     AppError::new("Unidentified source. Choose the encryption method explicitly.")
                 })?
-            } else if cfg!(target_os = "linux") && self.has("header") {
-                VolumeType::Luks
             } else {
                 VolumeType::default_create()
             };

@@ -611,7 +611,7 @@ class Suite:
 
     def native_inventory(self):
         commands = [["/sbin/mount", "-p"], ["/usr/sbin/vnconfig", "-l"],
-                    ["/sbin/dmsetup", "ls"], [self.options.binary, "--color=never", "sessionList"]]
+                    ["/sbin/dmsetup", "ls"], [self.options.binary, "--color=never", "session"]]
         return [sorted(subprocess.run(command, check=True, capture_output=True, text=True,
                                       timeout=self.options.timeout).stdout.splitlines())
                 for command in commands]
@@ -644,11 +644,11 @@ class Suite:
 
     def close_args(self):
         if getattr(self.options, "session_close", False):
-            return self.args("sessionClose", self.source)
+            return self.args("close", "--timeout", "30", self.source)
         return self.args("unmount", self.mountpoint)
 
     def reject_mountpoint_as_source(self):
-        outcome = self.cli(self.args("sessionClose", self.mountpoint), expected=False)
+        outcome = self.cli(self.args("close", "--timeout", "30", self.mountpoint), expected=False)
         assert outcome["exit_code"] != 124, "Mountpoint rejection did not complete"
         assert os.path.ismount(self.mountpoint), "Hook detached a vault addressed by mountpoint"
         self.verify()
@@ -1012,7 +1012,7 @@ class Suite:
             hammer2 = self.result["os"] == "DragonFly" and self.options.backend == "veracrypt" and not fat32
             dismount = getattr(self.options, "native_dismount", False)
             baseline = self.native_inventory() if dismount else None
-            self.result["close_command"] = "sessionClose" if hook else "unmount"
+            self.result["close_command"] = "close" if hook else "unmount"
             for name, function in [("create", self.create), ("no-overwrite", self.no_overwrite),
                                    ("unlock", self.mount)]:
                 self.case(name, function)

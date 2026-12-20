@@ -32,7 +32,6 @@ pub const FLAGS: &[&str] = &[
     "force",
     "json",
     "add",
-    "upgrade",
     "upgrade-kdf",
 ];
 
@@ -124,16 +123,9 @@ impl Maintenance {
         if let Route::Native(kind) = req.route(&self.secrets)? {
             if req.native_authorization(kind)
                 && req.paths.iter().all(|p| p.is_absolute())
-                && [
-                    "key-file",
-                    "new-key-file",
-                    "header",
-                    "input",
-                    "output",
-                    "backup",
-                ]
-                .iter()
-                .all(|k| req.path(k).is_none_or(Path::is_absolute))
+                && ["key-file", "new-key-file", "input", "output", "backup"]
+                    .iter()
+                    .all(|k| req.path(k).is_none_or(Path::is_absolute))
             {
                 return Ok((req, kind));
             }
@@ -285,18 +277,14 @@ impl Request {
         }
         for k in [
             "method",
-            "source-method",
             "cipher",
             "filesystem",
             "size",
             "tag",
-            "format",
             "user-id",
             "key-slot",
             "new-key-slot",
             "timeout",
-            "old-size",
-            "reduce-device-size",
         ] {
             if self.has(k) && self.text(k).is_none() {
                 return Err(invalid());
@@ -358,8 +346,7 @@ impl Request {
             return Err(AppError::new("--tag requires Linux LUKS."));
         }
         match self.action {
-            EnableEncryption | MigrateEncryption | SessionClose | GenerateKeyPair
-            | RecipientList | RecipientExport | RecipientSet | SignatureCreate
+            GenerateKeyPair | RecipientList | RecipientExport | RecipientSet | SignatureCreate
             | SignatureVerify => {
                 self.required("method")?;
             }
@@ -372,11 +359,9 @@ impl Request {
             MetadataRestore => {
                 self.required("input")?;
             }
-            ChangeKey if n == 0 && !self.has("private-key") => return Err(invalid()),
             Check if n == 0 && !self.has("recipient") && !self.has("private-key") => {
                 return Err(invalid())
             }
-            Resize if self.has("old-size") == self.has("size") => return Err(invalid()),
             _ => (),
         }
         if self.has("add") && self.method() != Some("gnupg") {
@@ -385,13 +370,26 @@ impl Request {
         if self.has("passphrase-file") && self.method().is_some_and(|m| m != "gnupg") {
             return Err(AppError::new("--passphrase-file is GnuPG-only."));
         }
-        if self.action == SessionClose
-            && (!self.paths[0].is_absolute()
-                || self
-                    .text("timeout")
-                    .is_some_and(|s| !matches!(s.parse::<u64>(), Ok(1..=86400))))
-        {
-            return Err(invalid());
+        if self.action == Session {
+            match self.paths.as_slice() {
+                [] => (),
+                [v] if v == Path::new("list") => (),
+                [v, _] if v == Path::new("status") => (),
+                _ => return Err(invalid()),
+            }
+        }
+        if self.has("timeout") {
+            self.only("method mode timeout")?;
+            self.required("method")?;
+            if cfg!(target_os = "macos")
+                || !self.paths[0].is_absolute()
+                || !matches!(
+                    self.text("timeout").and_then(|s| s.parse::<u64>().ok()),
+                    Some(1..)
+                )
+            {
+                return Err(invalid());
+            }
         }
         Ok(())
     }
@@ -405,7 +403,7 @@ mod tests {
     }
     #[test]
     fn exact_vocabulary() {
-        assert_eq!(ACTIONS.len(), 39);
+        assert_eq!(ACTIONS.len(), 30);
         for s in ACTIONS {
             assert_eq!(Action::parse(s.name), Some(s.action));
             assert_eq!(s.action.spec().name, s.name);
@@ -439,7 +437,7 @@ mod tests {
             "create --mode=privileged vault",
             "mount --mode privileged input dir",
             "unmount --mode=privileged dir",
-            "sessionClose --method luks2 --mode privileged /vault",
+            "close --method luks2 --mode privileged /vault",
         ] {
             assert_eq!(
                 parse(args).unwrap().requested_mode(),
@@ -475,13 +473,45 @@ mod tests {
             "removeKey vault",
             "methodList --json=1",
             "recipientSet --method age --add a b",
-            "sessionClose --method luks2 relative",
+            "session shutdown --method luks2 relative",
             "create --force --force dest",
             "mount --tag x --method veracrypt f d",
         ] {
             assert!(parse(args).is_err(), "{args}")
         }
     }
+    #[test]
+    fn session_operands_and_options_are_scoped_to_one_operation() {
+        for args in [
+            "session",
+            "session list --json",
+            "session status --json /vault",
+        ] {
+            assert!(parse(args).is_ok(), "{args}");
+        }
+        for args in [
+            "sessionList",
+            "sessionClose /vault",
+            "sessionStatus /view",
+            "session list /vault",
+            "session status",
+            "session mount /vault",
+            "session unmount",
+            "session mount /vault /view",
+            "session unmount /view",
+            "session close /vault",
+            "session close --json /vault",
+            "session close --timeout 5 /vault",
+            "session close",
+            "session shutdown /vault",
+            "session shutdown --method age /vault",
+            "session shutdown --method luks2 --timeout 0 /vault",
+            "session unknown",
+        ] {
+            assert!(parse(args).is_err(), "{args}");
+        }
+    }
+
     #[test]
     fn sizes() {
         for (v, n) in [

@@ -180,7 +180,7 @@ impl Request {
                     return Ok("File authenticated.".into());
                 }
             }
-            ChangeKey | RecipientExport | GenerateKeyPair => {
+            RecipientExport | GenerateKeyPair => {
                 return manage_key(self, backend, secrets)
             }
             SignatureCreate | SignatureVerify => return signature(self, backend, secrets),
@@ -328,14 +328,6 @@ fn manage_key(req: &Request, backend: FileBackend, secrets: &Secrets) -> AppResu
                     .arg(req.required("user-id")?)
                     .args(["default", "default", "never"]);
             }
-            ChangeKey => {
-                req.only("method private-key")?;
-                if !req.paths.is_empty() {
-                    return Err(err("Use --private-key FPR."));
-                }
-                cmd.arg("--change-passphrase")
-                    .arg(fingerprint(req.required("private-key")?)?);
-            }
             _ => {
                 req.only("method output")?;
                 let fpr = req
@@ -380,14 +372,6 @@ fn manage_key(req: &Request, backend: FileBackend, secrets: &Secrets) -> AppResu
         (RecipientExport, Age) => file
             .write_all(&age_identity(private()?, secrets)?.1)
             .map_err(io_error)?,
-        (ChangeKey, Age) => {
-            let data = age_identity(private()?, secrets)?.0;
-            let mut enc = age::Encryptor::with_user_passphrase(secrets.password(true)?.into())
-                .wrap_output(&mut file)
-                .map_err(io_error)?;
-            enc.write_all(&data).map_err(io_error)?;
-            enc.finish().map_err(io_error)?;
-        }
         (_, OpenSsl) => {
             let mut cmd = cms::command()?;
             let stdin = match req.action {
@@ -403,21 +387,6 @@ fn manage_key(req: &Request, backend: FileBackend, secrets: &Secrets) -> AppResu
                         "stdin",
                     ]);
                     format!("{}\n", secrets.password(true)?)
-                }
-                ChangeKey => {
-                    let input = regular(private()?)?;
-                    cmd.args(["pkey", "-in"]).arg(&input).args([
-                        "-aes-256-cbc",
-                        "-passin",
-                        "stdin",
-                        "-passout",
-                        "stdin",
-                    ]);
-                    format!(
-                        "{}\n{}\n",
-                        openssl_password(&input, secrets)?,
-                        secrets.password(true)?
-                    )
                 }
                 _ => {
                     cmd.args(["x509", "-in"])

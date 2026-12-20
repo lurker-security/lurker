@@ -1,10 +1,10 @@
-use super::{common::io_error, on_platform, Action::*, Request, Route, Secrets, ACTIONS};
+use super::{common::io_error, on_platform, Action::*, Request, Route, Secrets};
 use crate::{file_crypto::FileBackend, AppError, AppResult, CommandAction, VolumeType};
 use serde_json::{json, Value};
 use std::{
     fs::{self, File},
     io::{Read, Write},
-    os::unix::fs::{MetadataExt, OpenOptionsExt},
+    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     time::Instant,
 };
@@ -61,7 +61,7 @@ fn read_file(path: &Path) -> AppResult<File> {
         .open(path)
         .map_err(io_error)?;
     if !f.metadata().map_err(io_error)?.is_file() {
-        return Err(AppError::new("Only regular files can be migrated."));
+        return Err(AppError::new("Expected a regular benchmark file."));
     }
     Ok(f)
 }
@@ -81,137 +81,6 @@ fn verify(a: &Path, b: &Path) -> AppResult<()> {
         }
     }
 }
-fn copy_tree(source: &Path, dest: &Path) -> AppResult<u64> {
-    let mut files = 0;
-    let dev = fs::metadata(source).map_err(io_error)?.dev();
-    for entry in fs::read_dir(source).map_err(io_error)? {
-        let entry = entry.map_err(io_error)?;
-        let src = entry.path();
-        let dst = dest.join(entry.file_name());
-        let meta = src.symlink_metadata().map_err(io_error)?;
-        if meta.dev() != dev || (!meta.is_file() && !meta.is_dir()) {
-            return Err(AppError::new(format!(
-                "Migration stopped at a nested mount, link or special file: {}",
-                src.display()
-            )));
-        }
-        if meta.is_dir() {
-            if dst.file_name() == Some("lost+found".as_ref())
-                && dst.is_dir()
-                && fs::read_dir(&src).map_err(io_error)?.next().is_none()
-            {
-                continue;
-            }
-            fs::create_dir(&dst).map_err(io_error)?;
-            files += copy_tree(&src, &dst)?;
-        } else {
-            let mut file = File::options()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&dst)
-                .map_err(io_error)?;
-            std::io::copy(&mut read_file(&src)?, &mut file).map_err(io_error)?;
-            file.sync_all().map_err(io_error)?;
-            drop(file);
-            verify(&src, &dst)?;
-            files += 1;
-        }
-    }
-    Ok(files)
-}
-
-impl Request {
-    fn storage_part(&self, source: bool) -> Self {
-        let mut part = self.clone();
-        part.action = if source { Mount } else { Create };
-        part.paths = vec![self.paths[usize::from(!source)].clone()];
-        part.options.clear();
-        for (name, key) in if source {
-            [("method", "source-method"), ("key-file", "key-file")]
-        } else {
-            [("method", "method"), ("key-file", "new-key-file")]
-        } {
-            if let Some(value) = self.value(key) {
-                part.options.insert(name.into(), vec![value.to_owned()]);
-            }
-        }
-        if !source {
-            for key in ["size", "cipher", "filesystem"] {
-                if let Some(value) = self.value(key) {
-                    part.options.insert(key.into(), vec![value.to_owned()]);
-                }
-            }
-        }
-        part
-    }
-    pub fn migrate(
-        &self,
-        secrets: &Secrets,
-        mut run: impl FnMut(CommandAction) -> AppResult<()>,
-    ) -> AppResult<String> {
-        if self.action != MigrateEncryption {
-            return Err(AppError::new("Expected migrateEncryption."));
-        }
-        let src = self.storage_part(true);
-        let mut dst = self.storage_part(false);
-        let dest = &dst.paths[0];
-        let source = src.paths[0].canonicalize().map_err(io_error)?;
-        if dest.symlink_metadata().is_ok()
-            || std::path::absolute(dest)
-                .map_err(io_error)?
-                .parent()
-                .ok_or_else(|| AppError::new("Invalid destination."))?
-                .canonicalize()
-                .map_err(io_error)?
-                .starts_with(&source)
-        {
-            return Err(AppError::new(
-                "Select a new destination outside the source.",
-            ));
-        }
-        if src
-            .method()
-            .is_some_and(|m| super::volume_type(m).is_none())
-        {
-            return Err(AppError::new("Select a storage source method."));
-        }
-        let old = Secrets {
-            new: None,
-            current: if src.has("key-file") {
-                None
-            } else {
-                Some(secrets.password(false)?)
-            },
-            ..Default::default()
-        };
-        let mut new = Secrets {
-            current: None,
-            new: if dst.has("key-file") {
-                None
-            } else {
-                Some(secrets.password(true)?)
-            },
-            ..Default::default()
-        };
-        // Validate creation before acquiring the first view.
-        dst.route(&new)?;
-        let count = mounted(&src, &old, &mut run, |from, run| {
-            operation(&dst, &new, run)?;
-            dst.options.retain(|k, _| k == "method" || k == "key-file");
-            let unlock = Secrets {
-                current: new.new.take(),
-                new: None,
-                ..Default::default()
-            };
-            mounted(&dst, &unlock, run, |to, _| copy_tree(from, to))
-        })?;
-        Ok(format!(
-            "Verified {count} files and closed both views. Original retained."
-        ))
-    }
-}
-
 fn tool(method: &str) -> &str {
     match method {
         "age" => "embedded",
@@ -262,7 +131,9 @@ pub fn availability(method: &str) -> Result<(), String> {
         "luks1" | "luks2" | "veracrypt" => {
             return crate::trusted_system_executable("cryptsetup")
                 .map(|_| ())
-                .or_else(|_| crate::userspace::readiness(super::volume_type(method).unwrap(), false))
+                .or_else(|_| {
+                    crate::userspace::readiness(super::volume_type(method).unwrap(), false)
+                })
                 .map_err(|e| e.message)
         }
         _ => (),
@@ -372,102 +243,38 @@ fn bench(method: &str, run: &mut Run) -> AppResult<Value> {
     )
 }
 impl Request {
-    pub fn methods(
+    pub fn benchmark(
         &self,
         mut run: impl FnMut(CommandAction) -> AppResult<()>,
     ) -> AppResult<String> {
         let mut rows = Vec::new();
-        for method in MethodList
+        for method in Benchmark
             .spec()
             .methods
             .split_whitespace()
             .filter(|m| self.method().is_none_or(|chosen| chosen == *m))
         {
             let ready = availability(method);
-            let result = if self.action == MethodBenchmark {
-                if self.method().is_none() && ready.is_err() {
-                    continue;
-                }
-                let result = ready
-                    .map_err(AppError::new)
-                    .and_then(|_| bench(method, &mut run));
-                match result {
-                    Ok(data) => data,
-                    Err(e) if self.method().is_some() => return Err(e),
-                    Err(e) => json!({"method":method,"error":e.message}),
-                }
-            } else {
-                let actions = ACTIONS
-                    .iter()
-                    .filter(|spec| spec.supports(method))
-                    .map(|spec| spec.name)
-                    .collect::<Vec<_>>();
-                let credentials = match method {
-                    "age" => "passphrase, identity or hybrid recipient",
-                    "gnupg" => "passphrase, passphrase file or keyring",
-                    "openssl" => "password, key file or X.509",
-                    "luks1" | "luks2" | "pefs" | "geli" | "veracrypt" => "password or key file",
-                    _ => "password",
-                };
-                let mut row = json!({"method":method,"available":ready.is_ok(),"reason":ready.err(),"requires":tool(method),"credentials":credentials,"actions":actions});
-                if self.has("json") {
-                    if let Some(kind) = super::volume_type(method).filter(|k| crate::vault_modes::eligible(std::env::consts::OS,*k)) {
-                        for spec in ACTIONS.iter().filter(|s| s.accepts("mode") && s.supports(method)) {
-                            for mode in [crate::PrivilegeMode::Privileged, crate::PrivilegeMode::Unprivileged] {
-                                let plan = crate::vault_modes::choice(spec.action,kind,mode,None);
-                                row["vault_modes"][spec.name][mode.as_str()] = json!(plan);
-                            }
-                        }
-                    }
-                }
-                row
-            };
-            rows.push(result);
+            if self.method().is_none() && ready.is_err() {
+                continue;
+            }
+            let result = ready
+                .map_err(AppError::new)
+                .and_then(|_| bench(method, &mut run));
+            rows.push(match result {
+                Ok(data) => data,
+                Err(e) if self.method().is_some() => return Err(e),
+                Err(e) => json!({"method":method,"error":e.message}),
+            });
         }
         if self.has("json") {
             Ok(Value::Array(rows).to_string())
         } else {
             Ok(rows
                 .iter()
-                .map(|v| {
-                    if self.action == MethodList {
-                        format!(
-                            "{:<14} {}  {}\n  {}",
-                            v["method"].as_str().unwrap_or_default(),
-                            v["reason"].as_str().unwrap_or("available"),
-                            v["credentials"].as_str().unwrap_or_default(),
-                            v["actions"]
-                                .as_array()
-                                .unwrap()
-                                .iter()
-                                .filter_map(|a| a.as_str())
-                                .collect::<Vec<_>>()
-                                .join(" ")
-                        )
-                    } else {
-                        v.to_string()
-                    }
-                })
+                .map(Value::to_string)
                 .collect::<Vec<_>>()
                 .join("\n"))
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn copy_verifies_bytes_and_refuses_symlinks() {
-        let a = tempfile::tempdir().unwrap();
-        let b = tempfile::tempdir().unwrap();
-        fs::create_dir(a.path().join("nested")).unwrap();
-        fs::write(a.path().join("nested/data"), b"verified").unwrap();
-        assert_eq!(copy_tree(a.path(), b.path()).unwrap(), 1);
-        fs::write(b.path().join("nested/data"), b"altered").unwrap();
-        assert!(verify(&a.path().join("nested/data"), &b.path().join("nested/data")).is_err());
-        let c = tempfile::tempdir().unwrap();
-        std::os::unix::fs::symlink(a.path(), c.path().join("link")).unwrap();
-        assert!(copy_tree(c.path(), b.path()).is_err());
     }
 }

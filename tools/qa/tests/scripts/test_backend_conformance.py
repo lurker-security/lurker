@@ -95,17 +95,17 @@ class HarnessTests(unittest.TestCase):
                 suite = harness.Suite(self.options("--native-folder-authorization"))
             self.assertEqual(trusted.call_args_list, [mock.call(self.binary), mock.call("/usr/local/bin/sudo")])
         self.assertEqual(suite.args("create")[0], str(self.binary))
-        for action in ["mount", "unmount", "sessionClose"]:
+        for action in ["mount", "unmount", "close"]:
             self.assertEqual(suite.args(action)[:4], ["/usr/local/bin/sudo", "-n", "--", str(self.binary)])
         with mock.patch.object(harness.platform, "system", return_value="DragonFly"), \
              mock.patch.object(harness, "administrator_executable", side_effect=lambda p: Path(p)), \
              mock.patch.object(harness.shutil, "which", return_value="/usr/local/bin/sudo"):
             cryfs = harness.Suite(self.options("--backend", "cryfs", "--native-folder-authorization"))
             cryptomator = harness.Suite(self.options("--backend", "cryptomator", "--native-folder-authorization"))
-        for action in ["create", "mount", "unmount", "sessionClose"]:
+        for action in ["create", "mount", "unmount", "close"]:
             self.assertEqual(cryfs.args(action)[:4], ["/usr/local/bin/sudo", "-n", "--", str(self.binary)])
         self.assertEqual(cryptomator.args("create")[0], str(self.binary))
-        for action in ["mount", "unmount", "sessionClose"]:
+        for action in ["mount", "unmount", "close"]:
             self.assertEqual(cryptomator.args(action)[:4], ["/usr/local/bin/sudo", "-n", "--", str(self.binary)])
         with self.assertRaisesRegex(ValueError, "administrator-owned"):
             harness.administrator_executable(self.binary)

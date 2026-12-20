@@ -37,34 +37,10 @@ pub fn resolve_helper_path() -> Result<PathBuf, String> {
 /// BSD native sessions remain in a private root registry and are listed only
 /// through the same authorization boundary as native mount/unmount operations.
 pub fn list_desktop_volumes(helper_path: Option<&Path>) -> Result<Vec<ActiveVolume>, String> {
-    let local = lurker_core::list_active_volumes().map_err(|error| error.message)?;
-    if matches!(
-        std::env::consts::OS,
-        "freebsd" | "dragonfly" | "netbsd" | "openbsd"
-    ) {
-        let helper_path = helper_path.ok_or("Native volume listing requires lurker-helper.")?;
-        let native = list_native_from_helper(helper_path)?;
-        Ok(merge_native_and_user_volumes(local, native))
-    } else {
-        Ok(local)
-    }
-}
-
-fn merge_native_and_user_volumes(
-    local: Vec<ActiveVolume>,
-    native: Vec<ActiveVolume>,
-) -> Vec<ActiveVolume> {
-    // The administrator-authorized native namespace is global, as in the CLI.
-    // Folder records always come from the desktop's own login-user session.
-    local
-        .into_iter()
-        .filter(|volume| volume.privilege_mode == PrivilegeMode::Unprivileged)
-        .chain(
-            native
-                .into_iter()
-                .filter(|volume| volume.privilege_mode == PrivilegeMode::Privileged),
-        )
-        .collect()
+    lurker_core::sessions(|| {
+        let helper = helper_path.ok_or_else(|| lurker_core::AppError::new("Native listing requires lurker-helper."))?;
+        list_native_from_helper(helper).map_err(lurker_core::AppError::new)
+    }).map_err(|error| error.message)
 }
 
 fn list_native_from_helper(helper_path: &Path) -> Result<Vec<ActiveVolume>, String> {
@@ -925,42 +901,6 @@ fi
 "#).unwrap();
         assert!(list_native_from_helper(&helper).unwrap().is_empty());
         fs::remove_dir_all(directory).unwrap();
-    }
-
-    #[test]
-    fn native_list_merge_uses_only_callers_folders_and_authorized_native_rows() {
-        let _guard = HELPER_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        fn row(name: &str, mode: PrivilegeMode) -> ActiveVolume {
-            ActiveVolume {
-                method: String::new(), suspended: false,
-                backend: None,
-                privilege_mode: mode,
-                source_path: Some(format!("/tmp/{name}").into()),
-                readonly: false,
-                mapper_name: name.into(),
-                mapper_path: format!("/tmp/{name}-device").into(),
-                mountpoint: Some(format!("/tmp/{name}-mount").into()),
-                filesystem_type: None,
-            }
-        }
-        let local = vec![
-            row("my-folder", PrivilegeMode::Unprivileged),
-            row("duplicate-native", PrivilegeMode::Privileged),
-        ];
-        let native = vec![
-            row("authorized-native", PrivilegeMode::Privileged),
-            row("root-folder-excluded", PrivilegeMode::Unprivileged),
-        ];
-        let merged = merge_native_and_user_volumes(local, native);
-        assert_eq!(
-            merged
-                .iter()
-                .map(|volume| volume.mapper_name.as_str())
-                .collect::<Vec<_>>(),
-            vec!["my-folder", "authorized-native"]
-        );
     }
 
     #[test]

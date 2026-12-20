@@ -73,7 +73,7 @@ class StorageCliFrontendControls(unittest.TestCase):
                     command = CliStorageFrontend.command_argv(frontend, 'close-write', '/owned/image', '/owned/mount')
         resolve.assert_called_once_with(strict=True)
         check.assert_called_once_with(resolved)
-        self.assertEqual(command, [str(resolved), '-n', '--', frontend.binary, 'sessionClose',
+        self.assertEqual(command, [str(resolved), '-n', '--', frontend.binary, 'close', '--timeout', '30',
                                    '--method', 'luks2', '--', '/owned/image'])
 
     def test_sqlite_uses_the_same_real_cli_protocol_and_helper_recipe_is_refused(self):

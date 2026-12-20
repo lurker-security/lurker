@@ -102,7 +102,7 @@ component Selector inherits Rectangle {
     }
     touch := TouchArea { enabled: root.items.length > 0; mouse-cursor: self.enabled ? pointer : default; clicked => { menu.show(); } }
     menu := PopupWindow {
-        y: root.filesystem ? -self.height - 2px : root.height + 2px; width: root.width; height: min(7, root.items.length) * 38px * Style.z + 2px;
+        y: root.filesystem ? -self.height - 2px : root.height + 2px; width: root.reasons.length > 0 && !root.filesystem ? 400px * Style.z : root.width; height: min(7, root.items.length) * 38px * Style.z + 2px;
         close-policy: close-on-click-outside;
         Rectangle { background: Style.popover; border-color: Style.edge; border-width: 1px; border-radius: 8px * Style.z; drop-shadow-blur: 12px; drop-shadow-color: Style.popover-shadow; }
         ScrollView {
@@ -118,7 +118,7 @@ component Selector inherits Rectangle {
                     HorizontalLayout {
                         padding-left: 14px * Style.z; padding-right: 16px * Style.z; spacing: 12px * Style.z;
                         Text { text: item; color: row.available ? Style.ink : Style.muted-option; font-size: 15px * Style.z; vertical-alignment: center; }
-                        if root.filesystem: Text {
+                        if root.filesystem || row.reason != "": Text {
                             text: row.reason != "" ? row.reason : i == 0 ? "Default" : "";
                             color: row.available ? Style.secondary : Style.muted-option;
                             horizontal-stretch: 1; horizontal-alignment: right; vertical-alignment: center;
@@ -220,6 +220,7 @@ export component MainWindow inherits Window {
     in-out property <string> group;
     in-out property <string> method;
     in-out property <[string]> methods;
+    in-out property <[string]> method-reasons;
     in-out property <[Field]> fields;
     in-out property <bool> busy;
     in-out property <bool> dragging;
@@ -381,7 +382,7 @@ export component MainWindow inherits Window {
                         HorizontalLayout { height: 57px * Style.z;
                             Text { text: "Method"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                             Rectangle { horizontal-stretch: 1; }
-                            Selector { width: 241px * Style.z; y: 10px * Style.z; items: root.methods; value: root.method; choose(v) => { root.choose-method(v); } }
+                            Selector { width: 241px * Style.z; y: 10px * Style.z; items: root.methods; reasons: root.method-reasons; value: root.method; choose(v) => { root.choose-method(v); } }
                         }
                         if root.mode-visible: Rule { background: Style.divider; }
                         if root.mode-visible: HorizontalLayout {

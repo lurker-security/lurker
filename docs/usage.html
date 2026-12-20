@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>39 public actions.</strong> Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
+<p><strong>30 public actions.</strong> Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
 <p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -125,18 +125,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>decrypt</code></th><td><a href="#vault-mount" aria-label="decrypt · vault alias for mount">→ mount</a></td><td><a href="#directory-mount" aria-label="decrypt · directory alias for mount">→ mount</a></td><td><a href="#file-decrypt" aria-label="decrypt · file">✓</a></td><td>Critical</td><td>Mount encrypted storage or decrypt a file</td></tr>
 <tr><th scope="row"><code>suspend</code></th><td><a href="#vault-suspend" aria-label="suspend · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Block I/O and evict keys</td></tr>
 <tr><th scope="row"><code>resume</code></th><td><a href="#vault-resume" aria-label="resume · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Reauthenticate and resume I/O</td></tr>
-<tr><th scope="row"><code>resize</code></th><td><a href="#vault-resize" aria-label="resize · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Change storage capacity</td></tr>
-<tr><th scope="row"><code>convert</code></th><td><a href="#vault-convert" aria-label="convert · vault">✓</a></td><td><a href="#directory-convert" aria-label="convert · directory">✓</a></td><td>—</td><td>Medium</td><td>Change storage format or version</td></tr>
-<tr><th scope="row"><code>enableEncryption</code></th><td><a href="#vault-enableEncryption" aria-label="enableEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Encrypt existing storage in place</td></tr>
-<tr><th scope="row"><code>disableEncryption</code></th><td><a href="#vault-disableEncryption" aria-label="disableEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Remove encryption from existing storage</td></tr>
-<tr><th scope="row"><code>replaceEncryption</code></th><td><a href="#vault-replaceEncryption" aria-label="replaceEncryption · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Rotate the LUKS volume key in place</td></tr>
-<tr><th scope="row"><code>migrateEncryption</code></th><td><a href="#vault-migrateEncryption" aria-label="migrateEncryption · vault">✓</a></td><td><a href="#directory-migrateEncryption" aria-label="migrateEncryption · directory">✓</a></td><td>—</td><td>High</td><td>Migrate between encryption methods</td></tr>
-<tr><th scope="row"><code>sessionList</code></th><td><a href="#vault-sessionList" aria-label="sessionList · vault">✓</a></td><td><a href="#directory-sessionList" aria-label="sessionList · directory">✓</a></td><td>—</td><td>High</td><td>List active sessions</td></tr>
-<tr><th scope="row"><code>sessionStatus</code></th><td><a href="#vault-sessionStatus" aria-label="sessionStatus · vault">✓</a></td><td><a href="#directory-sessionStatus" aria-label="sessionStatus · directory">✓</a></td><td>—</td><td>High</td><td>Show one session</td></tr>
-<tr><th scope="row"><code>sessionClose</code></th><td><a href="#vault-sessionClose" aria-label="sessionClose · vault">✓</a></td><td><a href="#directory-sessionClose" aria-label="sessionClose · directory">✓</a></td><td>—</td><td>High</td><td>Close a session at shutdown</td></tr>
+<tr><th scope="row"><code>session</code></th><td><a href="#vault-session" aria-label="session · vault">✓</a></td><td><a href="#directory-session" aria-label="session · directory">✓</a></td><td>—</td><td>High</td><td>List or inspect tracked sessions</td></tr>
 <tr><th scope="row"><code>addKey</code></th><td><a href="#vault-addKey" aria-label="addKey · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Enroll a new credential</td></tr>
 <tr><th scope="row"><code>removeKey</code></th><td><a href="#vault-removeKey" aria-label="removeKey · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Remove a slot, preserving access</td></tr>
-<tr><th scope="row"><code>changeKey</code></th><td><a href="#vault-changeKey" aria-label="changeKey · vault">✓</a></td><td><a href="#directory-changeKey" aria-label="changeKey · directory">✓</a></td><td><a href="#file-changeKey" aria-label="changeKey · file">✓</a></td><td>High</td><td>Replace or upgrade a credential</td></tr>
+<tr><th scope="row"><code>changeKey</code></th><td><a href="#vault-changeKey" aria-label="changeKey · vault">✓</a></td><td><a href="#directory-changeKey" aria-label="changeKey · directory">✓</a></td><td>—</td><td>High</td><td>Replace or upgrade a credential</td></tr>
 <tr><th scope="row"><code>testKey</code></th><td><a href="#vault-testKey" aria-label="testKey · vault">✓</a></td><td><a href="#directory-testKey" aria-label="testKey · directory">✓</a></td><td>—</td><td>High</td><td>Authenticate without opening a session</td></tr>
 <tr><th scope="row"><code>generatePassphrase</code></th><td><a href="#vault-generatePassphrase" aria-label="generatePassphrase · vault">✓</a></td><td><a href="#directory-generatePassphrase" aria-label="generatePassphrase · directory">✓</a></td><td><a href="#file-generatePassphrase" aria-label="generatePassphrase · file">✓</a></td><td>Medium</td><td>Generate a random password</td></tr>
 <tr><th scope="row"><code>generateKeyFile</code></th><td><a href="#vault-generateKeyFile" aria-label="generateKeyFile · vault">✓</a></td><td><a href="#directory-generateKeyFile" aria-label="generateKeyFile · directory">✓</a></td><td><a href="#file-generateKeyFile" aria-label="generateKeyFile · file">✓</a></td><td>High</td><td>Write 32 random bytes to a new file</td></tr>
@@ -150,19 +142,17 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>recipientSet</code></th><td>—</td><td>—</td><td><a href="#file-recipientSet" aria-label="recipientSet · file">✓</a></td><td>High</td><td>Replace recipients or add a GnuPG recipient</td></tr>
 <tr><th scope="row"><code>signatureCreate</code></th><td>—</td><td>—</td><td><a href="#file-signatureCreate" aria-label="signatureCreate · file">✓</a></td><td>High</td><td>Create a detached signature</td></tr>
 <tr><th scope="row"><code>signatureVerify</code></th><td>—</td><td>—</td><td><a href="#file-signatureVerify" aria-label="signatureVerify · file">✓</a></td><td>High</td><td>Verify the expected signer</td></tr>
-<tr><th scope="row"><code>methodList</code></th><td><a href="#vault-methodList" aria-label="methodList · vault">✓</a></td><td><a href="#directory-methodList" aria-label="methodList · directory">✓</a></td><td><a href="#file-methodList" aria-label="methodList · file">✓</a></td><td>High</td><td>Show methods and capabilities</td></tr>
-<tr><th scope="row"><code>methodBenchmark</code></th><td><a href="#vault-methodBenchmark" aria-label="methodBenchmark · vault">✓</a></td><td><a href="#directory-methodBenchmark" aria-label="methodBenchmark · directory">✓</a></td><td><a href="#file-methodBenchmark" aria-label="methodBenchmark · file">✓</a></td><td>High</td><td>Compare encryption performance</td></tr>
+<tr><th scope="row"><code>benchmark</code></th><td><a href="#vault-benchmark" aria-label="benchmark · vault">✓</a></td><td><a href="#directory-benchmark" aria-label="benchmark · directory">✓</a></td><td><a href="#file-benchmark" aria-label="benchmark · file">✓</a></td><td>High</td><td>Compare encryption performance</td></tr>
 <tr><th scope="row"><code>check</code></th><td><a href="#vault-check" aria-label="check · vault">✓</a></td><td><a href="#directory-check" aria-label="check · directory">✓</a></td><td><a href="#file-check" aria-label="check · file">✓</a></td><td>High</td><td>Validate integrity, backups or keys</td></tr>
 <tr><th scope="row"><code>scramble</code></th><td>—</td><td>—</td><td>✓</td><td>High</td><td>Overwrite a file with random bytes and keep its original length</td></tr>
 <tr><th scope="row"><code>shred</code></th><td>—</td><td>—</td><td>✓</td><td>High</td><td>Overwrite a file, verify it and delete it</td></tr>
 </tbody>
 </table></div>
 <ul>
-<li>For vaults and directories, <code>encrypt</code> runs <code>create</code> with the same options and overwrite rules. It initializes empty storage. Use <code>enableEncryption</code> to encrypt existing data in place on LUKS2 or APFS.</li>
+<li>For vaults and directories, <code>encrypt</code> runs <code>create</code> with the same options and overwrite rules. It initializes empty storage. Mount both locations, copy the files and verify them before deleting originals.</li>
 <li>For vaults and directories, <code>decrypt</code> runs <code>mount</code> with <code>SOURCE MOUNTPOINT</code>. The source stays encrypted. Use <code>unmount</code> to end access. To unlock a vault without mounting, use <code>open</code>.</li>
 <li>For individual files, <code>encrypt</code> and <code>decrypt</code> take <code>INPUT OUTPUT</code> and write a separate file. If <code>decrypt</code> cannot distinguish a file from a vault or directory, specify <code>--method</code>.</li>
 <li><code>lurker scramble FILE</code> and <code>lurker shred FILE</code> require typing the action name at a terminal. Both overwrite one regular file without an encryption method. Earlier copies may survive on SSDs, in snapshots or in backups.</li>
-<li><a href="#vault-convert"><code>convert</code></a> changes a compatible LUKS header in place or writes a new Apple disk image. Use <a href="#directory-convert"><code>convert DIRECTORY --upgrade</code></a> to upgrade a closed CryFS or Cryptomator directory.</li>
 <li><code>close</code> refuses busy storage by default. <code>--force</code> requests a native forced close where supported. Unsaved writes can be lost.</li>
 <li>Save a binary copy of the original header before running <code>metadataRepair</code>. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use <code>metadataRestore</code> to restore a known-good backup.</li>
 <li><code>generateKeyFile</code> and <code>generatePassphrase</code> need no method. <code>generateKeyPair</code> requires <code>--method age|gnupg|openssl</code>. CMS recipients also need a matching X.509 certificate.</li>
@@ -184,18 +174,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>decrypt</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>suspend</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>resume</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>resize</code></th><td>LUKS, DMG, GELI</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>convert</code></th><td>LUKS, DMG</td><td>CryFS, Cryptomator³</td><td>—</td></tr>
-<tr><th scope="row"><code>enableEncryption</code></th><td>LUKS2, APFS</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>disableEncryption</code></th><td>LUKS2, APFS</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>replaceEncryption</code></th><td>LUKS</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>migrateEncryption</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>sessionList</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>sessionStatus</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>sessionClose</code></th><td>LUKS, VC, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>session</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>addKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>removeKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>changeKey</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, Cryptomator³</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>changeKey</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, Cryptomator³</td><td>—</td></tr>
 <tr><th scope="row"><code>testKey</code></th><td>LUKS, VC (Linux or tcplay), APFS, GELI</td><td>PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>generatePassphrase</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>generateKeyFile</code></th><td>LUKS, VC, GELI</td><td>PEFS</td><td>CMS</td></tr>
@@ -209,18 +191,15 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>recipientSet</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>signatureCreate</code></th><td>—</td><td>—</td><td>GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>signatureVerify</code></th><td>—</td><td>—</td><td>GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>methodList</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>methodBenchmark</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>benchmark</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>check</code></th><td>LUKS, VC, DMG, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 </tbody>
 </table></div>
 <p>¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.</p>
-<p><a href="#vault-enableEncryption"><code>enableEncryption</code></a> and <a href="#vault-disableEncryption"><code>disableEncryption</code></a> change existing storage in place. LUKS2 uses <code>cryptsetup reencrypt --encrypt</code> or <code>--decrypt</code>. APFS uses <code>diskutil apfs encryptVolume</code> or <code>decryptVolume</code>. <a href="#vault-replaceEncryption"><code>replaceEncryption</code></a> uses <code>cryptsetup reencrypt</code> to rotate the volume key on LUKS1 or LUKS2. <code>migrateEncryption</code> copies data to a new <a href="#vault-migrateEncryption">vault</a> or <a href="#directory-migrateEncryption">directory</a> using the selected encryption method, verifies the copy and leaves the source intact.</p>
-<p><a href="#file-changeKey"><code>changeKey --private-key</code></a> sets or changes the passphrase protecting a private key. For age and OpenSSL, use <code>--output</code> to write a new protected file. GnuPG updates the keyring entry selected by fingerprint.</p>
 <p><a href="#file-recipientSet"><code>recipientSet</code></a> writes a new copy for the specified recipients with a fresh content key. For a GnuPG message with only public-key recipients, <code>recipientSet --add</code> keeps the existing recipients, content key and encrypted payload. Earlier copies remain readable with their original credentials.</p>
-<p><code>check</code> covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. <code>sessionClose</code> targets Linux and BSD. <code>methodBenchmark</code> measures Lurker workflows across methods.</p>
+<p><code>check</code> covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. <code>benchmark</code> measures Lurker workflows across methods.</p>
 <h3 id="3-removed-actions">3. Removed actions</h3>
-<h4 id="consolidated-into-other-actions-8">Consolidated into other actions (8)</h4>
+<h4 id="consolidated-into-other-actions-6">Consolidated into other actions (6)</h4>
 <div class="table-wrap retired" role="region" aria-label="Consolidated actions" tabindex="0">
 <table>
 <thead>
@@ -228,8 +207,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </thead>
 <tbody>
 <tr><th scope="row"><code>addRecipient</code></th><td>GnuPG</td><td><code>recipientSet --add</code></td></tr>
-<tr><th scope="row"><code>protectKey</code></th><td>age, GnuPG, CMS</td><td><code>changeKey --private-key</code></td></tr>
-<tr><th scope="row"><code>upgrade</code></th><td>CryFS, Cryptomator³</td><td><code>convert DIRECTORY --upgrade</code></td></tr>
 <tr><th scope="row"><code>upgradeKey</code></th><td>LUKS2</td><td><code>changeKey --upgrade-kdf</code></td></tr>
 <tr><th scope="row"><code>resetPassword</code></th><td>gocryptfs, Cryptomator³</td><td><code>changeKey --recovery-key</code></td></tr>
 <tr><th scope="row"><code>checkBackup</code></th><td>Methods supporting <code>metadataBackup</code></td><td><code>check --backup</code></td></tr>
@@ -258,7 +235,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <div class="controls"><label for="filter">Find an action, method or option</label><input id="filter" type="search" placeholder="e.g. metadataDump, pefs testKey, --recipient" autocomplete="off"><span id="filter-status" role="status" aria-live="polite"></span></div>
 <div class="legend"><span><strong>[ ]</strong> Optional argument</span><span><strong>1. 2.</strong> Run in order, continuing only on success</span><span><strong>Lurker</strong> Managed by Lurker</span><span><strong>—</strong> Action does not apply</span></div>
 <section id="disk">
-<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="29">29 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
+<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="20">20 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
 <p class="section-note">Use <code>open</code> for an unlocked device or <code>mount</code> for a plaintext filesystem. Both <code>unmount</code> and <code>close</code> return a mounted vault to Closed.</p>
 <details>
 <summary>Command placeholders, encryption methods and shared options</summary>
@@ -412,109 +389,12 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
-<tr id="vault-resize">
-<th scope="row"><code>resize</code><small>Capacity</small></th>
+<tr id="vault-session">
+<th scope="row"><code>session</code><small>Active vaults</small></th>
 <td class="syntax">
-<code>lurker resize TARGET --size SIZE</code>
-<code>lurker resize SOURCE --old-size BYTES</code>
-<p>Grow an eligible mapping or image. For GELI, specify the previous provider size in bytes after backing storage grows. Report the backing, mapping and filesystem sizes separately.</p>
-</td>
-<td class="method"><code>cryptsetup resize NAME --size SECTORS</code><small>Grow the backing device first. Only the active mapping changes. Specify 512-byte sectors.</small></td>
-<td class="method"><code>cryptsetup resize NAME --size SECTORS</code><small>Grow the backing device first. Only the active mapping changes. Specify 512-byte sectors.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>hdiutil resize -size SIZE IMAGE</code><small>Detach first. Check image and filesystem limits.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>geli resize -s OLD_BYTES PROVIDER</code><small>Use the previous byte count after backing growth if metadata still needs relocation. Grow the filesystem separately.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="vault-convert">
-<th scope="row"><code>convert</code><small>Storage format</small></th>
-<td class="syntax">
-<code>lurker convert SOURCE --method luks1|luks2</code>
-<code>lurker convert SOURCE --format FORMAT --output OUTPUT</code>
-<p>Convert a compatible closed LUKS header in place after backup. For Apple images, write a separate encrypted image in the destination format.</p>
-</td>
-<td class="method"><code>cryptsetup convert --type luks2 DEV</code><small>Back up the header and close the mapping first.</small></td>
-<td class="method"><code>cryptsetup convert --type luks1 DEV</code><small>Close first. Requires a backed-up header with compatible keyslots and features.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>hdiutil convert IMAGE -format FORMAT -encryption AES-256 -o OUTPUT</code><small>Use a supported destination format and a new output path.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="vault-enableEncryption">
-<th scope="row"><code>enableEncryption</code><small>Permanent change</small></th>
-<td class="syntax">
-<code>lurker enableEncryption --method luks2|apfs SOURCE</code>
-<p>Encrypt existing storage in place. Confirm the target, keep a verified data backup and check space for encryption metadata. If you use a detached LUKS2 header, keep it for future access.</p>
-</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><strong>Attached header</strong><code>cryptsetup reencrypt --encrypt --type luks2 --reduce-device-size 32m DEV</code><small>Use this example only if the last 32 MiB of the device are unused. Free space inside a filesystem does not guarantee this.</small><strong>Detached header</strong><code>cryptsetup reencrypt --encrypt --type luks2 --header HEADER DEV</code><small>Choose a new file on separate storage. Keep it to unlock the device.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>diskutil apfs encryptVolume VOLUME -user disk</code><small>Use the disk user or replace <code>disk</code> with an existing crypto user UUID. Enter the passphrase at the prompt. Check progress with <code>diskutil apfs list</code>.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="vault-disableEncryption">
-<th scope="row"><code>disableEncryption</code><small>Permanent change</small></th>
-<td class="syntax">
-<code>lurker disableEncryption [--method luks2|apfs] SOURCE</code>
-<p>Permanently remove protection from existing storage after confirmation. Keep a verified backup. For temporary plaintext access, use <code>open</code> or <code>mount</code>.</p>
-</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>cryptsetup reencrypt --decrypt --header HEADER DEV</code><small>For an attached header, supply a new export path outside the device. For a detached header, supply its existing path.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>diskutil apfs decryptVolume VOLUME -user disk</code><small>Unlock first, then authenticate again with the disk user or an existing crypto user UUID. Check <code>diskutil apfs list</code> until decryption completes.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="vault-replaceEncryption">
-<th scope="row"><code>replaceEncryption</code><small>Volume key</small></th>
-<td class="syntax">
-<code>lurker replaceEncryption SOURCE [--cipher CIPHER]</code>
-<p>Rewrite the LUKS volume in place with a new volume key. Use <code>--cipher</code> to change the cipher at the same time. Verify a full backup before starting. Keep power and storage available until completion.</p>
-</td>
-<td class="method"><code>cryptsetup reencrypt DEV</code><small>Use the offline LUKS1 workflow and retain the working files until completion.</small></td>
-<td class="method"><code>cryptsetup reencrypt DEV</code><small>Rotate the volume key. Preserve access to every required keyslot credential.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="vault-migrateEncryption">
-<th scope="row"><code>migrateEncryption</code><small>New destination</small></th>
-<td class="syntax">
-<code>lurker migrateEncryption --method METHOD SOURCE DESTINATION</code>
-<p>Choose the destination method. Copy the plaintext tree into fresh encrypted storage, verify the copy and close temporary sessions. Keep the source intact. Supply creation options such as <code>--size SIZE</code> for a new file vault.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-</tr>
-<tr id="vault-sessionList">
-<th scope="row"><code>sessionList</code><small>Active vaults</small></th>
-<td class="syntax">
-<code>lurker sessionList [--json]</code>
-<p>List Unlocked, Mounted and suspended vaults with their sources, decrypted paths and any mountpoints.</p>
+<code>lurker session [list] [--json]</code>
+<code>lurker session status TARGET [--json]</code>
+<p>List tracked Opened and Mounted vaults, including suspension state, with their sources, decrypted paths and any mountpoints.</p>
 </td>
 <td class="method"><ol><li><code>dmsetup ls <span>--target</span> crypt</code></li><li><code>cryptsetup status NAME</code></li><li><code>findmnt <span>--source</span> /dev/mapper/NAME</code></li></ol><small>Check each mapping and use the LUKS1 entries. An unmounted mapping has no mountpoint.</small></td>
 <td class="method"><ol><li><code>dmsetup ls <span>--target</span> crypt</code></li><li><code>cryptsetup status NAME</code></li><li><code>findmnt <span>--source</span> /dev/mapper/NAME</code></li></ol><small>Check each mapping and use the LUKS2 entries. An unmounted mapping has no mountpoint.</small></td>
@@ -525,38 +405,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cgdconfig -lv</code></td>
 <td class="method"><code>bioctl softraid0</code><small>Select CRYPTO volumes.</small></td>
 <td class="method"><code>bioctl softraid0</code><small>Select RAID1C mirrors.</small></td>
-</tr>
-<tr id="vault-sessionStatus">
-<th scope="row"><code>sessionStatus</code><small>One active vault</small></th>
-<td class="syntax">
-<code>lurker sessionStatus TARGET [--json]</code>
-<p>Show one session’s state, source, decrypted path and mountpoint if mounted.</p>
-</td>
-<td class="method"><ol><li><code>cryptsetup status NAME</code></li><li><code>findmnt <span>--source</span> /dev/mapper/NAME</code></li></ol><small>An unlocked but unmounted mapping has no findmnt match.</small></td>
-<td class="method"><ol><li><code>cryptsetup status NAME</code></li><li><code>findmnt <span>--source</span> /dev/mapper/NAME</code></li></ol><small>An unlocked but unmounted mapping has no findmnt match.</small></td>
-<td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t <span>--list</span> VOLUME <span>--verbose</span></code><strong>DragonFly tcplay</strong><code>tcplay <span>--info-mapped</span> NAME</code></td>
-<td class="method"><code>diskutil info DEVICE</code></td>
-<td class="method"><code>diskutil info VOLUME</code></td>
-<td class="method"><code>geli status NAME.eli</code></td>
-<td class="method"><code>cgdconfig -lv CGD</code></td>
-<td class="method"><code>bioctl -v DISK</code></td>
-<td class="method"><code>bioctl -v DISK</code></td>
-</tr>
-<tr id="vault-sessionClose">
-<th scope="row"><code>sessionClose</code><small>Linux or BSD</small></th>
-<td class="syntax">
-<code>lurker sessionClose <span>--method METHOD</span> <span>[--timeout SECONDS]</span> ABSOLUTE_SOURCE</code>
-<p>Close a specific vault at shutdown using its absolute source path. The timeout bounds the shutdown operation to 1–300 seconds.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
 </tr>
 <tr id="vault-addKey">
 <th scope="row"><code>addKey</code><small>LUKS or GELI</small></th>
@@ -722,26 +570,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
-<tr id="vault-methodList">
-<th scope="row"><code>methodList</code><small>Host capabilities</small></th>
+<tr id="vault-benchmark">
+<th scope="row"><code>benchmark</code><small>Performance</small></th>
 <td class="syntax">
-<code>lurker methodList [--method METHOD] [--json]</code>
-<p>Show available methods, actions, credentials and host requirements. Report why an unavailable operation is disabled.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-</tr>
-<tr id="vault-methodBenchmark">
-<th scope="row"><code>methodBenchmark</code><small>Performance</small></th>
-<td class="syntax">
-<code>lurker methodBenchmark [--method METHOD] [--json]</code>
+<code>lurker benchmark [--method METHOD] [--json]</code>
 <p>Time equivalent operations on disposable test data. Report the host, method, workload, elapsed time and throughput. Native cipher timings measure only part of the operation.</p>
 </td>
 <td class="method"><code>cryptsetup benchmark</code><small>Cipher and derivation tests only. Lurker also times the full workflow.</small></td>
@@ -773,7 +605,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </tr>
 </tbody></table></div></section>
 <section id="directory">
-<div class="section-heading"><h2>Directory encryption</h2><span class="count" data-total="18">18 actions · 4 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
+<div class="section-heading"><h2>Directory encryption</h2><span class="count" data-total="13">13 actions · 4 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
 <p class="section-note">A directory goes from Closed to Mounted and back. <code>mount</code> exposes the files at a mountpoint and <code>unmount</code> closes the session. There is no decrypted block device to manage with <code>open</code> or <code>close</code>.</p>
 <details>
 <summary>Directory paths, format detection and credentials</summary>
@@ -829,60 +661,17 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>Ctrl+C</code><small>In the terminal running unlock, request shutdown. Confirm the mount disappeared before treating it as closed.</small></td>
 <td class="method"><code>pefs unmount MOUNTPOINT</code><small>Keep keys loaded until normal unmount succeeds.</small></td>
 </tr>
-<tr id="directory-convert">
-<th scope="row"><code>convert</code><small>Directory format</small></th>
+<tr id="directory-session">
+<th scope="row"><code>session</code><small>Active sessions</small></th>
 <td class="syntax">
-<code>lurker convert DIRECTORY --upgrade</code>
-<p>Report the source and destination format versions and client compatibility. Require confirmation and a verified backup before upgrading a closed directory.</p>
-</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><ol><li><code>cryfs --allow-filesystem-upgrade DIRECTORY TEMP</code></li><li><code>cryfs-unmount TEMP</code></li></ol><small>Use an existing CryFS directory and an empty private mountpoint.</small></td>
-<td class="method"><strong>Lurker</strong><small>Use the Cryptomator library’s migration path for the detected format version.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="directory-migrateEncryption">
-<th scope="row"><code>migrateEncryption</code><small>New destination</small></th>
-<td class="syntax">
-<code>lurker migrateEncryption --method METHOD SOURCE DESTINATION</code>
-<p>Choose the destination method. Copy the plaintext tree into fresh encrypted storage, verify the copy and close temporary sessions. Keep the source intact. Supply creation options such as <code>--size SIZE</code> for a new file vault.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-</tr>
-<tr id="directory-sessionList">
-<th scope="row"><code>sessionList</code><small>Active sessions</small></th>
-<td class="syntax">
-<code>lurker sessionList [--json]</code>
-<p>Include mounted directories in the same inventory as active disk vaults. Report the method, encrypted directory, state and mountpoint for each session.</p>
+<code>lurker session [list] [--json]</code>
+<code>lurker session status TARGET [--json]</code>
+<p>Include tracked mounted directories in the same inventory as active disk vaults. Report the method, encrypted directory, state and mountpoint for each session.</p>
 </td>
 <td class="method"><code>findmnt <span>-rn</span> -t fuse.gocryptfs -o SOURCE,TARGET</code><small>Linux mounts advertising the gocryptfs subtype.</small></td>
 <td class="method"><code>findmnt <span>-rn</span> -o SOURCE,TARGET,FSTYPE</code><small>Match CryFS entries by their mount source or FUSE subtype.</small></td>
 <td class="method"><code>findmnt <span>-rn</span> -o SOURCE,TARGET,FSTYPE</code><small>Match the local provider’s mount names. The CLI’s list-mounters command lists providers only.</small></td>
 <td class="method"><code>pefs mount</code><small>Lists PEFS mounts, including mounts without loaded keys.</small></td>
-</tr>
-<tr id="directory-sessionStatus">
-<th scope="row"><code>sessionStatus</code><small>One active session</small></th>
-<td class="syntax">
-<code>lurker sessionStatus TARGET [--json]</code>
-<p>Show the method, source and mountpoint of one active directory. Check the live mount against its session record. Refuse an ambiguous target.</p>
-</td>
-<td class="method"><code>findmnt <span>--mountpoint MOUNTPOINT</span> -o SOURCE,TARGET,FSTYPE</code></td>
-<td class="method"><code>findmnt <span>--mountpoint MOUNTPOINT</span> -o SOURCE,TARGET,FSTYPE</code></td>
-<td class="method"><code>findmnt <span>--mountpoint MOUNTPOINT</span> -o SOURCE,TARGET,FSTYPE</code><small>Check the exact mountpoint of the running unlock process.</small></td>
-<td class="method"><ol><li><code>pefs mount</code></li><li><code>pefs showkeys MOUNTPOINT</code></li></ol><small>Match the mountpoint and check the loaded key fingerprints.</small></td>
-</tr>
-<tr id="directory-sessionClose">
-<th scope="row"><code>sessionClose</code><small>Linux or BSD</small></th>
-<td class="syntax">
-<code>lurker sessionClose <span>--method METHOD</span> <span>[--timeout SECONDS]</span> ABSOLUTE_SOURCE</code>
-<p>At shutdown, close only the managed session matching the method and absolute encrypted directory path. Allow 1–300 seconds for normal cleanup. Report a timeout if the session remains active.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
 </tr>
 <tr id="directory-changeKey">
 <th scope="row"><code>changeKey</code><small>Closed directory</small></th>
@@ -961,21 +750,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong><small>Restore <code>vault.cryptomator</code> and <code>masterkey.cryptomator</code> together.</small></td>
 <td class="method"><strong>Lurker</strong><small>Restore the <code>.pefs.conf</code> symlink and <code>.pefs.db</code> together.</small></td>
 </tr>
-<tr id="directory-methodList">
-<th scope="row"><code>methodList</code><small>Host capabilities</small></th>
+<tr id="directory-benchmark">
+<th scope="row"><code>benchmark</code><small>Performance</small></th>
 <td class="syntax">
-<code>lurker methodList [--method METHOD] [--json]</code>
-<p>Show available methods, actions, credentials and host requirements. Report why an unavailable operation is disabled.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-</tr>
-<tr id="directory-methodBenchmark">
-<th scope="row"><code>methodBenchmark</code><small>Performance</small></th>
-<td class="syntax">
-<code>lurker methodBenchmark [--method METHOD] [--json]</code>
+<code>lurker benchmark [--method METHOD] [--json]</code>
 <p>Time equivalent operations on disposable test data. Report the host, method, workload, elapsed time and throughput. Native cipher timings measure only part of the operation.</p>
 </td>
 <td class="method"><code>gocryptfs -speed</code><small>Cipher speed only. Lurker also times the full workflow.</small></td>
@@ -997,7 +775,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </tr>
 </tbody></table></div></section>
 <section id="file">
-<div class="section-heading"><h2>File encryption</h2><span class="count" data-total="15">15 actions · 3 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
+<div class="section-heading"><h2>File encryption</h2><span class="count" data-total="13">13 actions · 3 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
 <p class="section-note">File actions finish without a mount or a session. Choose <code>encrypt</code> or <code>decrypt</code> for confidentiality. Use <code>signatureCreate</code> and <code>signatureVerify</code> for a separate signature that identifies a signer.</p>
 <details>
 <summary>File paths, recipients and output safety</summary>
@@ -1043,18 +821,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Identity</strong><code>age -d -i IDENTITY -o OUTPUT INPUT</code><strong>Shared passphrase</strong><code>age -d -o OUTPUT INPUT</code><small>age detects passphrase mode and prompts. It also recognizes armored input.</small></td>
 <td class="method"><strong>Keyring or interactive prompt</strong><code>gpg <span>--decrypt</span> <span>--output OUTPUT</span> INPUT</code><strong>Shared passphrase file</strong><code>gpg <span>--batch</span> <span>--pinentry-mode loopback</span> <span>--passphrase-fd 0</span> <span>--decrypt</span> <span>--output OUTPUT</span> INPUT &lt; FILE</code></td>
 <td class="method"><strong>Private key</strong><code>openssl cms <span>-decrypt</span> <span>-binary</span> <span>-inform DER</span> <span>-in INPUT</span> <span>-inkey PRIVATE</span> <span>[-recip CERT]</span> <span>-out OUTPUT</span></code><small>Match the certificate to the private key. For a password or AES key recipient, use the corresponding private input through libcrypto.</small></td>
-</tr>
-<tr id="file-changeKey">
-<th scope="row"><code>changeKey</code><small>Private key protection</small></th>
-<td class="syntax">
-<code>lurker changeKey --method age --private-key IDENTITY --output OUTPUT</code>
-<code>lurker changeKey --method gnupg --private-key FPR</code>
-<code>lurker changeKey --method openssl --private-key PRIVATE --output OUTPUT</code>
-<p>Set or change a private key’s passphrase without changing its public identity. Write a separate protected file for age or OpenSSL. GnuPG updates the selected keyring entry.</p>
-</td>
-<td class="method"><code>age -p -o OUTPUT IDENTITY</code><small>Wrap a plaintext identity. For an already protected input, unlock it privately before wrapping it again.</small></td>
-<td class="method"><code>gpg --change-passphrase FPR</code></td>
-<td class="method"><code>openssl pkey -in PRIVATE -aes-256-cbc -out OUTPUT</code><small>Choose a new protected output file.</small></td>
 </tr>
 <tr id="file-generatePassphrase">
 <th scope="row"><code>generatePassphrase</code><small>Text secret</small></th>
@@ -1154,20 +920,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>gpg <span>--assert-signer FPR</span> <span>--verify</span> SIGNATURE INPUT</code><small>Requires --assert-signer support. GnuPG takes the signature first.</small></td>
 <td class="method"><code>openssl cms <span>-verify</span> <span>-binary</span> <span>-verify_retcode</span> <span>-inform DER</span> <span>-in SIGNATURE</span> <span>-content INPUT</span> <span>-nointern</span> <span>-certfile CERT</span> <span>-CAfile ROOTS</span> <span>-no-CApath</span> <span>-no-CAstore</span> <span>-out /dev/null</span></code><small>Supply only the expected signer in CERT. The native tool discards the verified content here.</small></td>
 </tr>
-<tr id="file-methodList">
-<th scope="row"><code>methodList</code><small>Host capabilities</small></th>
+<tr id="file-benchmark">
+<th scope="row"><code>benchmark</code><small>Performance</small></th>
 <td class="syntax">
-<code>lurker methodList [--method METHOD] [--json]</code>
-<p>Show available methods, actions, credentials and host requirements. Report why an unavailable operation is disabled.</p>
-</td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-</tr>
-<tr id="file-methodBenchmark">
-<th scope="row"><code>methodBenchmark</code><small>Performance</small></th>
-<td class="syntax">
-<code>lurker methodBenchmark [--method METHOD] [--json]</code>
+<code>lurker benchmark [--method METHOD] [--json]</code>
 <p>Time equivalent operations on disposable test data. Report the host, method, workload, elapsed time and throughput. Native cipher timings measure only part of the operation.</p>
 </td>
 <td class="method"><strong>Lurker</strong></td>

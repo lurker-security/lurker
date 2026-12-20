@@ -90,7 +90,7 @@ class OpenBSDRaid1c:
         return bounded_regular_file(result['log'], 1024**2)
 
     def sessions(self, label, *, cleanup=False):
-        return native_session_listing(self.native(label, [*self.sudo, self.binary, 'sessionList', '--json', '--color=never'], cleanup=cleanup))
+        return native_session_listing(self.native(label, [*self.sudo, self.binary, 'session', '--json', '--color=never'], cleanup=cleanup))
 
     def released(self, label, *, cleanup=False):
         _, inventory = capture_storage(self.case, self.inputs, self.identity, self.environment, label + '-inventory',

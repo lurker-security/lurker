@@ -85,7 +85,7 @@ pub(crate) fn geli_maintenance(
         native::physical_device(&path)?;
         if matches!(
             req.action,
-            AddKey | RemoveKey | ChangeKey | Resize | MetadataRestore
+            AddKey | RemoveKey | ChangeKey | MetadataRestore
         ) {
             native::ensure_physical_idle(&path)?;
         }

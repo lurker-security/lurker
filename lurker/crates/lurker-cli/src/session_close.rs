@@ -15,11 +15,7 @@ fn authorized_native_directory(kind: VolumeType, os: &str) -> bool {
     os == "openbsd" && kind == VolumeType::Cryfs
 }
 
-pub fn close(
-    mut command: UnmountCommand,
-    timeout: Option<Duration>,
-    output: &Output,
-) -> AppResult<()> {
+pub fn close(mut command: UnmountCommand, output: &Output) -> AppResult<()> {
     let native_directory = authorized_native_directory(command.volume_type, std::env::consts::OS);
     let login_directory = command.volume_type.is_directory()
         && command.volume_type != VolumeType::Pefs
@@ -28,7 +24,13 @@ pub fn close(
     if unprivileged && !cfg!(target_os = "linux") {
         return Err(AppError::new("Unprivileged mode requires Linux."));
     }
-    if unprivileged && !login_directory && !matches!(command.volume_type, VolumeType::Veracrypt | VolumeType::Luks | VolumeType::Luks1) {
+    if unprivileged
+        && !login_directory
+        && !matches!(
+            command.volume_type,
+            VolumeType::Veracrypt | VolumeType::Luks | VolumeType::Luks1
+        )
+    {
         return Err(AppError::new(
             "Unprivileged session close requires a login-user vault or directory backend.",
         ));
@@ -42,24 +44,46 @@ pub fn close(
         }));
     }
 
-    let Some(timeout) = timeout else {
-        if root && !native_directory {
-            command.target = trusted_privileged_storage_source(&command.target)?;
-        }
-        let metadata = fs::metadata(&command.target)
-            .map_err(|error| AppError::io("Inspect the configured vault source", error))?;
-        let is_source = if command.volume_type.is_directory() {
-            metadata.is_dir()
-        } else {
-            metadata.is_file()
-        };
-        if !is_source {
-            return Err(AppError::new(
-                "Configure the encrypted directory or container file as the vault source.",
-            ));
-        }
-        return run_configured_close(command, output.clone());
+    if root && !native_directory {
+        command.target = trusted_privileged_storage_source(&command.target)?;
+    }
+    let metadata = fs::metadata(&command.target)
+        .map_err(|error| AppError::io("Inspect the configured vault source", error))?;
+    let is_source = if command.volume_type.is_directory() {
+        metadata.is_dir()
+    } else {
+        metadata.is_file()
     };
+    if !is_source {
+        return Err(AppError::new(
+            "Configure the encrypted directory or container file as the vault source.",
+        ));
+    }
+    run_configured_close(command, output.clone())
+}
+
+pub fn timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()> {
+    let mut timeout = Duration::from_secs(seconds.min(119));
+    if let Some(value) = std::env::var_os("LURKER_SHUTDOWN_DEADLINE") {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default();
+        let remaining = value
+            .to_str()
+            .and_then(|s| s.parse::<u64>().ok())
+            .map(Duration::from_secs)
+            .unwrap_or_default()
+            .saturating_sub(now);
+        timeout = timeout.min(remaining);
+    }
+    if timeout.is_zero() {
+        return Err(AppError {
+            message: "No shutdown time remains for close.".into(),
+            exit_code: 124,
+        });
+    }
+    let deadline = Instant::now() + timeout;
+    let root = effective_uid() == 0;
     let executable = std::env::current_exe()
         .map_err(|error| AppError::io("Find the installed Lurker CLI", error))?;
     let executable = if root {
@@ -74,16 +98,8 @@ pub fn close(
         tempfile::tempfile().map_err(|error| AppError::io("Open session-close log", error))?;
     let mut process = Command::new(executable);
     process
-        .args([
-            "sessionClose",
-            "--color=never",
-            "--method",
-            lurker_core::actions::method_name(command.volume_type),
-        ])
-        .args((command.assert_file_vault
-            || (lurker_core::vault_modes::eligible(std::env::consts::OS, command.volume_type)
-                && (unprivileged || command.target.is_file())))
-            .then(|| format!("--mode={}", command.privilege_mode.as_str())))
+        .args(args)
+        .env("LURKER_CLOSE_WORKER", "1")
         .current_dir("/")
         .process_group(0)
         .stdin(Stdio::null())
@@ -96,12 +112,13 @@ pub fn close(
                 .map_err(|error| AppError::io("Open close stderr", error))?,
         );
     let mut child = process
-        .arg("--")
-        .arg(command.target)
         .spawn()
         .map_err(|error| AppError::io("Start normal vault close", error))?;
-    let status = wait_for_close(&mut child, timeout)
-        .map_err(|error| AppError::io("Observe vault close", error))?;
+    let status = wait_for_close(
+        &mut child,
+        deadline.saturating_duration_since(Instant::now()),
+    )
+    .map_err(|error| AppError::io("Observe vault close", error))?;
     replay_log(&log, status.is_some_and(|status| status.success()), output);
     match status {
         Some(status) if status.success() => Ok(()),

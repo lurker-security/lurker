@@ -4,7 +4,7 @@ use lurker_core::actions::{
     Action::{self, *},
     Request, Secrets, Spec, ACTIONS,
 };
-use slint::{Image, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
@@ -41,20 +41,19 @@ fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
                     | Mount
                     | Close
                     | Unmount
-                    | SessionList
-                    | SessionStatus
-                    | SessionClose
+                    | Session
                     | GenerateKeyFile
                     | GeneratePassphrase
-                    | MethodList
-                    | MethodBenchmark
-                    | MigrateEncryption
+                    | Benchmark
             ),
             _ => true,
         })
         .collect::<Vec<_>>();
     let preferred = lurker_core::VolumeType::default_create_for(os);
-    if let Some(i) = result.iter().position(|m| volume_type(m) == Some(preferred)) {
+    if let Some(i) = result
+        .iter()
+        .position(|m| volume_type(m) == Some(preferred))
+    {
         result.swap(0, i)
     }
     result
@@ -66,13 +65,14 @@ pub fn actions(tab: i32, os: &str) -> Vec<&'static Spec> {
             if tab == shredder::TAB {
                 return matches!(s.action, Scramble | Shred);
             }
-            !(tab != 2 && matches!(s.action, Encrypt | Decrypt)
-                || os == "macos" && s.action == SessionClose
-                || methods(s, tab, os).is_empty())
+            !(tab != 2 && matches!(s.action, Encrypt | Decrypt) || methods(s, tab, os).is_empty())
         })
         .collect()
 }
 fn title(a: Action) -> String {
+    if a == Session {
+        return "Sessions".into();
+    }
     let mut label = String::new();
     for (i, c) in a.spec().name.chars().enumerate() {
         if i == 0 {
@@ -99,13 +99,13 @@ fn icon(a: Action) -> Image {
         Open | Decrypt => svg!("lock-open"),
         Close | Encrypt => svg!("lock"),
         Mount => svg!("drive"),
-        Unmount | RemoveKey | SessionClose => svg!("eject"),
-        SessionList | MethodList => svg!("terminal"),
-        SessionStatus | MetadataDump => svg!("info"),
-        MetadataRestore | Resume | ChangeKey | ReplaceEncryption => svg!("refresh"),
+        Unmount | RemoveKey => svg!("eject"),
+        Session => svg!("terminal"),
+        MetadataDump => svg!("info"),
+        MetadataRestore | Resume | ChangeKey => svg!("refresh"),
         Check | SignatureVerify | TestKey => svg!("check"),
         GeneratePassphrase | GenerateKeyFile | GenerateKeyPair => svg!("dice"),
-        EnableEncryption | DisableEncryption | MigrateEncryption | SignatureCreate => {
+        SignatureCreate => {
             svg!("shield")
         }
         MetadataBackup | RecipientExport => svg!("copy"),
@@ -149,11 +149,11 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     let tab = window.get_tab();
     let os = std::env::consts::OS;
     let mut options = methods(spec, tab, os);
-    if !spec.accepts("method") {
+    if action == Session || !spec.accepts("method") {
         options.clear()
     } else if matches!(
         action,
-        Open | Mount | Close | Unmount | MetadataDump | Decrypt | SessionStatus | Check
+        Open | Mount | Close | Unmount | MetadataDump | Decrypt | Check
     ) && tab != 2
     {
         options.insert(0, "Automatic")
@@ -175,7 +175,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (ChangeKey | MetadataBackup | MetadataRestore, 0) if os != "netbsd" => {
             "For VeraCrypt, run this action in a terminal to answer its native prompts."
         }
-        (SessionClose, _) => "Close a session with existing permissions, without a password prompt.",
+        (Session, _) => "View open vaults and mounted directories.",
         (GeneratePassphrase, _) => {
             "Generate a random passphrase. Store it securely before closing the result."
         }
@@ -188,6 +188,24 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         window.set_requested_mode("".into());
     }
     window.set_action(name.into());
+    if choice.is_none() { window.set_method_reasons(Default::default()); }
+    if !options.is_empty() && choice.is_none() {
+        let methods = options.clone();
+        let action = name.to_owned();
+        let weak = window.as_weak();
+        std::thread::spawn(move || {
+            let reasons: Vec<_> = methods.iter().map(|method| {
+                if *method == "Automatic" { String::new() } else {
+                    lurker_core::actions::availability(method).err().unwrap_or_default()
+                }
+            }).collect();
+            let _ = weak.upgrade_in_event_loop(move |w| {
+                if w.get_tab() == tab && w.get_action() == action {
+                    w.set_method_reasons(strings(reasons.iter().map(String::as_str)));
+                }
+            });
+        });
+    }
     window.set_methods(strings(options));
     window.set_method(method.into());
     let mut fields = form(action, tab, method);
@@ -222,10 +240,11 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         }
     }
     window.set_can_drop(
-        tab == shredder::TAB || tab == 2
-            && fields
-                .iter()
-                .any(|f| f.key == "@source" && f.kind == "file"),
+        tab == shredder::TAB
+            || tab == 2
+                && fields
+                    .iter()
+                    .any(|f| f.key == "@source" && f.kind == "file"),
     );
     window.set_device_picker(os == "linux" && tab == 0 && matches!(action, Create | Mount | Open));
     apply_fields(window, fields, auth);
@@ -236,10 +255,12 @@ pub fn set_auth(window: &MainWindow, auth: &str) {
     let mut fields = form(a, window.get_tab(), &window.get_method());
     let was_advanced = window.get_advanced();
     let mut refresh_filesystem = false;
-    for field in fields
-        .iter_mut()
-        .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "size" | "filesystem" | "cipher"))
-    {
+    for field in fields.iter_mut().filter(|f| {
+        matches!(
+            f.key.as_str(),
+            "@source" | "@dest" | "size" | "filesystem" | "cipher"
+        )
+    }) {
         if let Some(old) = window.get_fields().iter().find(|f| f.key == field.key) {
             if field.key == "filesystem" {
                 refresh_filesystem = old.reasons.row_count() > 0;
@@ -297,7 +318,7 @@ fn select_field(key: &str, label: &str, options: &[&str]) -> Field {
     }
 }
 fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
-    if tab == shredder::TAB {
+    if tab == shredder::TAB || a == Session {
         return Vec::new();
     }
     let file = tab == 2;
@@ -308,16 +329,14 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     let mut fields = vec![];
     let mut add =
         |key: &str, label: &str, kind: &str, hint: &str| fields.push(field(key, label, kind, hint));
-    if a.spec().max > 0 && !(file && (a == ChangeKey || a == RecipientExport && !gpg)) {
+    if a.spec().max > 0 && !(file && (a == RecipientExport && !gpg)) {
         let (label, kind, hint) = match a {
             GenerateKeyFile => ("Key file", "save", "New path for 32 random bytes"),
             RecipientExport => ("Fingerprint", "text", "Full OpenPGP fingerprint"),
             Create if directory => ("Directory", "save", "New or empty encrypted directory"),
             Create => ("Destination", "save", "New container path or device"),
             Check if file => ("Input file", "file", "Leave blank to check a key"),
-            Unmount | SessionStatus | Suspend | Resume | Resize => {
-                ("Target", "text", "Source, mapping or mountpoint")
-            }
+            Unmount | Suspend | Resume => ("Target", "text", "Source, mapping or mountpoint"),
             _ if file => ("Input file", "file", "Choose a regular file"),
             _ if directory => ("Directory", "folder", "Encrypted directory path"),
             _ => ("Source", "file", "Container path or device"),
@@ -341,15 +360,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             _ => add("@dest", "Destination", "save", "Path for the new output"),
         }
     }
-    if a == MigrateEncryption {
-        add(
-            "source-method",
-            "Source method",
-            "text",
-            "Optional for identified storage",
-        )
-    }
-    if matches!(a, Create | MigrateEncryption) && !directory {
+    if matches!(a, Create) && !directory {
         add("size", "Size", "text", "e.g. 4GiB or 512MiB for a file")
     }
     if m == "raid1c" && a.spec().accepts("member") {
@@ -357,33 +368,6 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     }
     if m == "raid1c" && a.spec().accepts("degraded") {
         add("degraded", "Recovery", "flag", "Allow a degraded mirror")
-    }
-    if a == Resize {
-        if m == "geli" {
-            add("old-size", "Previous size", "text", "Bytes")
-        } else {
-            add("size", "New size", "text", "e.g. 8GiB")
-        }
-    }
-    if a == Convert && directory {
-        add("upgrade", "Upgrade", "flag", "Upgrade the directory format")
-    }
-    if a == Convert && m == "apple" {
-        add("format", "Image format", "text", "UDRW or UDZO")
-    }
-    if a == SessionClose {
-        add("timeout", "Timeout", "text", "Optional limit in seconds")
-    }
-    if a == EnableEncryption && luks {
-        add(
-            "reduce-device-size",
-            "Unused tail",
-            "text",
-            "Verified unused space, e.g. 32MiB",
-        )
-    }
-    if a.spec().accepts("header") && luks {
-        add("header", "Detached header", "file", "External header path")
     }
     if a.spec().accepts("tag")
         && tab == 0
@@ -428,7 +412,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             add("ca-file", "Trust roots", "file", "Trusted CA certificates")
         }
         if a.spec().accepts("private-key")
-            && (!gpg || matches!(a, Check | ChangeKey))
+            && (!gpg || matches!(a, Check))
             && !(cms && a == RecipientExport)
         {
             add(
@@ -485,10 +469,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
         }
     }
     if a == MetadataBackup
-        || (a == Convert && m == "apple")
-        || (file
-            && a.spec().accepts("output")
-            && !(gpg && matches!(a, ChangeKey | GenerateKeyPair)))
+        || (file && a.spec().accepts("output") && !(gpg && matches!(a, GenerateKeyPair)))
     {
         add("output", "Output", "save", "New output path")
     }
@@ -519,56 +500,37 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             "Upgrade the current slot without replacing its key",
         )
     }
-    if !directory
-        && matches!(a, Create | MigrateEncryption | ReplaceEncryption)
-        && (luks || m == "veracrypt")
-    {
+    if !directory && matches!(a, Create) && (luks || m == "veracrypt") {
         fields.push(select_field(
             "cipher",
             "Cipher",
-            if a == ReplaceEncryption {
-                &["Default", "aes", "serpent", "twofish"]
-            } else {
-                &["aes", "serpent", "twofish"]
-            },
+            &["aes", "serpent", "twofish"],
         ))
     }
-    if tab == 0 && matches!(a, Create | MigrateEncryption) {
+    if tab == 0 && matches!(a, Create) {
         fields.extend(crate::filesystems::initial(m));
     }
-    let current = if (directory
-        && (a == Convert || (a == Check && matches!(m, "Automatic" | "gocryptfs"))))
+    let current = if (directory && (a == Check && matches!(m, "Automatic" | "gocryptfs")))
         || (a == Check && m == "veracrypt")
-        || (m == "apple" && matches!(a, Resize | Check | MetadataDump))
+        || (m == "apple" && matches!(a, Check | MetadataDump))
     {
         true
     } else if file {
         matches!(
             a,
-            Decrypt | RecipientSet | Check | ChangeKey | RecipientExport | SignatureCreate
-        ) && !(gpg && matches!(a, ChangeKey | RecipientExport | SignatureCreate))
+            Decrypt | RecipientSet | Check | RecipientExport | SignatureCreate
+        ) && !(gpg && matches!(a, RecipientExport | SignatureCreate))
             && !(cms && a == RecipientExport)
     } else {
         matches!(
             a,
-            Open | Mount
-                | Resume
-                | AddKey
-                | RemoveKey
-                | ChangeKey
-                | TestKey
-                | MigrateEncryption
-                | DisableEncryption
-                | ReplaceEncryption
+            Open | Mount | Resume | AddKey | RemoveKey | ChangeKey | TestKey
         )
     };
     let new = if file {
-        a == Encrypt || (a == ChangeKey && !gpg) || (a == GenerateKeyPair && cms)
+        a == Encrypt || (a == GenerateKeyPair && cms)
     } else {
-        matches!(
-            a,
-            Create | ChangeKey | AddKey | EnableEncryption | MigrateEncryption
-        )
+        matches!(a, Create | ChangeKey | AddKey)
     };
     if current {
         fields.push(field(
@@ -594,10 +556,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     }
     if a.spec().accepts("key-file")
         && (a != Check || file || m == "veracrypt")
-        && (cms
-            || luks
-            || matches!(m, "veracrypt" | "Automatic" | "pefs" | "geli")
-            || a == MigrateEncryption)
+        && (cms || luks || matches!(m, "veracrypt" | "Automatic" | "pefs" | "geli"))
     {
         fields.push(field(
             "key-file",
@@ -739,7 +698,7 @@ mod tests {
     #[test]
     fn vault_filesystem_choices_preserve_defaults_and_reject_unavailable_formats() {
         let method = lurker_core::actions::method_name(lurker_core::VolumeType::default_create());
-        for action in [Create, MigrateEncryption] {
+        for action in [Create] {
             let mut fields = form(action, 0, method);
             let i = fields.iter().position(|f| f.key == "filesystem").unwrap();
             assert_eq!(fields[i].kind, "select");
@@ -770,8 +729,8 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn filesystem_choice_reaches_create_and_migration_arguments() {
-        for (action, name) in [(Create, "create"), (MigrateEncryption, "migrateEncryption")] {
+    fn filesystem_choice_reaches_create_arguments() {
+        for (action, name) in [(Create, "create")] {
             let mut fields = form(action, 0, "luks2");
             for f in &mut fields {
                 f.value = match f.key.as_str() {
@@ -800,8 +759,6 @@ mod tests {
     fn native_fields_follow_the_selected_action_and_backend() {
         let has = |a, tab, m, key: &str| form(a, tab, m).iter().any(|f| f.key == key);
         assert!(!has(ChangeKey, 0, "luks2", "output"));
-        assert!(!has(Convert, 1, "cryfs", "output"));
-        assert!(has(Convert, 0, "apple", "output"));
         assert!(!has(Check, 0, "apple", "backup"));
         assert!(has(Check, 0, "veracrypt", "$current"));
         assert!(!methods(MetadataRestore.spec(), 0, "linux").contains(&"veracrypt"));

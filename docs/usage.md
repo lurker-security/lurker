@@ -23,7 +23,7 @@ See [experimental filesystem limits](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md
 
 ### If a vault won't open
 
-Check `reason` and `requires` in `lurker methodList --json`. Never use
+Check the reported missing dependencies. Never use
 `create` to reopen existing data. Restore missing metadata from the
 original backup. PEFS needs `.pefs.conf` and `.pefs.db` together.
 NetBSD CGD needs the original `.cgdparams`.
@@ -32,31 +32,42 @@ NetBSD CGD needs the original `.cgdparams`.
 
 ### CLI
 
-Use `lurker help` for the ten groups and `lurker ACTION --help` for the syntax of one action. `lurker methodList --json` reports dependencies on the current host. A listed method may require additional tools, filesystem support or authorization for a specific task.
+Use `lurker help` for supported actions and methods and `lurker ACTION --help` for the syntax of one action. Commands report missing dependencies when invoked. A listed method may require additional tools, filesystem support or authorization for a specific task.
 
 ```sh
 lurker create vault.img --size 4GiB
 mkdir vault
 lurker mount vault.img vault
-lurker sessionStatus vault
+lurker session status vault
 lurker unmount vault
 lurker open vault.img
-lurker sessionList
+lurker session
 lurker close vault.img
 ```
 
 | Action | Initial state | Result |
 | --- | --- | --- |
-| `open` | Closed | Unlocked without a filesystem mount |
-| `close` | Unlocked or mounted | Unmount if necessary, then lock |
-| `mount` | Closed | Mounted |
+| `open` | Closed | Opened without a filesystem mount |
+| `close` | Opened or mounted | Unmount if necessary, then lock |
+| `mount` | Closed or opened | Mounted |
 | `unmount` | Mounted | Unmounted and locked |
 
-Close refuses busy storage by default. `close --force` requests a forced close on supported backends and can lose unsaved writes. Use `sessionClose --method METHOD ABSOLUTE_SOURCE` for shutdown hooks on Linux and BSD with the existing authority of the session owner.
+Close refuses busy storage by default. `close --force` requests a forced close on supported backends and can lose unsaved writes. See [noninteractive shutdown](../DIRECTIVES/ENVIRONMENT_SETUP/SHUTDOWN.md) for timed close.
+
+Use `lurker session [list] [--json]` or `lurker session status TARGET [--json]`.
+Select one source, mapping or mountpoint. Desktop Sessions shows the same
+tracked vaults and directories. Use OS `mount` and `umount` for filesystem-only
+changes where supported. A suspended LUKS or GELI vault keeps its Opened or
+Mounted state with a Suspended indicator.
+
+Deleting a named entry under `lurker-session/` forgets it. Deleting that
+directory forgets all entries. Direct storage operations still work, and
+remounting an open vault leaves it forgotten until close and reopen.
+Keep `lurker-run/` intact while storage is active.
 
 Choose `--method` to select a format. Files require a binary size such as `512MiB`. Device creation uses the entire selected device or partition, requires `--force` and destroys existing data. Directory creation takes no size. Use `--cipher aes|serpent|twofish` for LUKS or VeraCrypt and `--filesystem NAME` on platforms that offer a choice. Mount access follows the filesystem and driver. Choose an empty mountpoint.
 
-For vaults and directories `encrypt` initializes storage and `decrypt` mounts it. Neither operation converts existing plaintext files in place. To migrate data, use `migrateEncryption SOURCE DESTINATION --method METHOD` with a fresh destination. The copy handles regular files and directories and verifies their contents. It refuses symlinks and special files.
+For vaults and directories `encrypt` initializes storage and `decrypt` mounts it. Neither operation converts existing plaintext files in place. To move data between methods, mount both locations, copy the files and verify the copy before deleting any originals.
 
 ### LUKS and VeraCrypt file modes
 
@@ -72,7 +83,7 @@ mount it through the native kernel driver.
 lurker create --method luks2 --mode unprivileged --size 1GiB vault.luks
 mkdir private
 lurker mount --mode=privileged vault.luks private
-lurker sessionStatus private
+lurker session status private
 lurker unmount private
 ```
 
@@ -94,13 +105,12 @@ administrator approval.
 
 On Linux, a missing prerequisite stops an explicitly selected mode.
 Lurker never retries a failed unlock with more privilege. Omit `--mode`
-on `close`, `unmount` and `sessionClose` to use the session owner. Where
+on `close` and `unmount` to use the session owner. Where
 both modes exist, a supplied mode must match the owner.
 Devices, directories, individual-file encryption and maintenance have
 their own authorization rules and reject `--mode`.
 
-Use `lurker methodList --json` to see availability and reasons under
-`vault_modes` for each action. Session JSON reports `effective_mode`,
+Session JSON reports `effective_mode`,
 `backend` and `filesystem_authority`.
 
 ### Encrypt and decrypt individual files
@@ -220,7 +230,7 @@ cryptography system-wide for that device (`kern.cryptodevallowsoft=1`).
 lurker create --method veracrypt --cipher aes ./vault.hc --size 1GiB
 mkdir ./vault-mount
 lurker mount --method veracrypt ./vault.hc ./vault-mount
-lurker sessionList
+lurker session
 lurker unmount ./vault-mount
 ```
 
@@ -276,8 +286,7 @@ CLI at `/Applications/Lurker.app/Contents/MacOS/lurker`.
 The same app works with either FUSE provider or both. Apple disk images
 and APFS use built-in tools. Install macFUSE for VeraCrypt and enable its
 kernel extension. For gocryptfs, CryFS and Cryptomator mounts, install
-FUSE-T and enable its FSKit extension on macOS 26 or later. Run
-`lurker methodList` to check for missing prerequisites.
+FUSE-T and enable its FSKit extension on macOS 26 or later. The desktop shows missing prerequisites.
 
 ## macOS Containers
 
@@ -300,7 +309,7 @@ For Apple disk images, use a new file of at least 32 MiB and an empty
 mountpoint. Enter the passphrase at the prompt. Spaces are preserved.
 NUL and newline characters are rejected.
 
-The Vault tab supports Apple images, APFS and VeraCrypt. The session list includes the current user's encrypted Apple disk images and VeraCrypt volumes, including containers mounted outside Lurker. Unmount accepts the container file, mountpoint, or its virtual device and detaches that one container. Tags remain Linux LUKS-only.
+The Vault tab supports Apple images, APFS and VeraCrypt. Sessions shows only tracked entries.
 
 For exchange with Linux, use VeraCrypt with exFAT. Opening Btrfs or XFS
 on macOS requires the [guardian](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#macos)
@@ -350,7 +359,7 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 
 ## CLI action reference
 
-**39 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
+**30 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Removed actions](#3-removed-actions)
 
@@ -369,18 +378,10 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 | `decrypt` | → mount | → mount | ✓ | Critical | Mount encrypted storage or decrypt a file |
 | `suspend` | ✓ | — | — | Medium | Block I/O and evict keys |
 | `resume` | ✓ | — | — | Medium | Reauthenticate and resume I/O |
-| `resize` | ✓ | — | — | High | Change storage capacity |
-| `convert` | ✓ | ✓ | — | Medium | Change storage format or version |
-| `enableEncryption` | ✓ | — | — | High | Encrypt existing storage in place |
-| `disableEncryption` | ✓ | — | — | High | Remove encryption from existing storage |
-| `replaceEncryption` | ✓ | — | — | High | Rotate the LUKS volume key in place |
-| `migrateEncryption` | ✓ | ✓ | — | High | Migrate between encryption methods |
-| `sessionList` | ✓ | ✓ | — | High | List active sessions |
-| `sessionStatus` | ✓ | ✓ | — | High | Show one session |
-| `sessionClose` | ✓ | ✓ | — | High | Close a session at shutdown |
+| `session` | ✓ | ✓ | — | High | List or inspect tracked sessions |
 | `addKey` | ✓ | — | — | High | Enroll a new credential |
 | `removeKey` | ✓ | — | — | High | Remove a slot, preserving access |
-| `changeKey` | ✓ | ✓ | ✓ | High | Replace or upgrade a credential |
+| `changeKey` | ✓ | ✓ | — | High | Replace or upgrade a credential |
 | `testKey` | ✓ | ✓ | — | High | Authenticate without opening a session |
 | `generatePassphrase` | ✓ | ✓ | ✓ | Medium | Generate a random password |
 | `generateKeyFile` | ✓ | ✓ | ✓ | High | Write 32 random bytes to a new file |
@@ -394,18 +395,16 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 | `recipientSet` | — | — | ✓ | High | Replace recipients or add a GnuPG recipient |
 | `signatureCreate` | — | — | ✓ | High | Create a detached signature |
 | `signatureVerify` | — | — | ✓ | High | Verify the expected signer |
-| `methodList` | ✓ | ✓ | ✓ | High | Show methods and capabilities |
-| `methodBenchmark` | ✓ | ✓ | ✓ | High | Compare encryption performance |
+| `benchmark` | ✓ | ✓ | ✓ | High | Compare encryption performance |
 | `check` | ✓ | ✓ | ✓ | High | Validate integrity, backups or keys |
 | `scramble` | — | — | ✓ | High | Overwrite a file with random bytes and keep its original length |
 | `shred` | — | — | ✓ | High | Overwrite a file, verify it and delete it |
 
 - `lurker scramble FILE` and `lurker shred FILE` require typing the action name at a terminal. Both overwrite one regular file without an encryption method. Earlier copies may survive on SSDs, in snapshots or in backups.
 
-- For vaults and directories, `encrypt` runs `create` with the same options and overwrite rules. It initializes empty storage. Use `enableEncryption` to encrypt existing data in place on LUKS2 or APFS.
+- For vaults and directories, `encrypt` runs `create` with the same options and overwrite rules. It initializes empty storage.
 - For vaults and directories, `decrypt` runs `mount` with `SOURCE MOUNTPOINT`. The source stays encrypted. Use `unmount` to end access. To unlock a vault without mounting, use `open`.
 - For individual files, `encrypt` and `decrypt` take `INPUT OUTPUT` and write a separate file. If `decrypt` cannot distinguish a file from a vault or directory, specify `--method`.
-- [`convert`](usage.html#vault-convert) changes a compatible LUKS header in place or writes a new Apple disk image. Use [`convert DIRECTORY --upgrade`](usage.html#directory-convert) to upgrade a closed CryFS or Cryptomator directory.
 - `close` refuses busy storage by default. `--force` requests a native forced close where supported. Unsaved writes can be lost.
 - Save a binary copy of the original header before running `metadataRepair`. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use `metadataRestore` to restore a known-good backup.
 - `generateKeyFile` and `generatePassphrase` need no method. `generateKeyPair` requires `--method age|gnupg|openssl`. CMS recipients also need a matching X.509 certificate.
@@ -425,18 +424,10 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `decrypt` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `suspend` | LUKS, GELI | — | — |
 | `resume` | LUKS, GELI | — | — |
-| `resize` | LUKS, DMG, GELI | — | — |
-| `convert` | LUKS, DMG | CryFS, Cryptomator³ | — |
-| `enableEncryption` | LUKS2, APFS | — | — |
-| `disableEncryption` | LUKS2, APFS | — | — |
-| `replaceEncryption` | LUKS | — | — |
-| `migrateEncryption` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `sessionList` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `sessionStatus` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `sessionClose` | LUKS, VC, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `session` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `addKey` | LUKS, GELI | — | — |
 | `removeKey` | LUKS, GELI | — | — |
-| `changeKey` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator³ | age, GnuPG, CMS |
+| `changeKey` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator³ | — |
 | `testKey` | LUKS, VC (Linux or tcplay), APFS, GELI | PEFS | — |
 | `generatePassphrase` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `generateKeyFile` | LUKS, VC, GELI | PEFS | CMS |
@@ -450,29 +441,22 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `recipientSet` | — | — | age, GnuPG, CMS |
 | `signatureCreate` | — | — | GnuPG, CMS |
 | `signatureVerify` | — | — | GnuPG, CMS |
-| `methodList` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
-| `methodBenchmark` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `benchmark` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `check` | LUKS, VC, DMG, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 
 ¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.
 
-[`enableEncryption`](usage.html#vault-enableEncryption) and [`disableEncryption`](usage.html#vault-disableEncryption) change existing storage in place. LUKS2 uses `cryptsetup reencrypt --encrypt` or `--decrypt`. APFS uses `diskutil apfs encryptVolume` or `decryptVolume`. [`replaceEncryption`](usage.html#vault-replaceEncryption) uses `cryptsetup reencrypt` to rotate the volume key on LUKS1 or LUKS2. `migrateEncryption` copies data to a new [vault](usage.html#vault-migrateEncryption) or [directory](usage.html#directory-migrateEncryption) using the selected encryption method, verifies the copy and leaves the source intact.
-
-[`changeKey --private-key`](usage.html#file-changeKey) sets or changes the passphrase protecting a private key. For age and OpenSSL, use `--output` to write a new protected file. GnuPG updates the keyring entry selected by fingerprint.
-
 [`recipientSet`](usage.html#file-recipientSet) writes a new copy for the specified recipients with a fresh content key. For a GnuPG message with only public-key recipients, `recipientSet --add` keeps the existing recipients, content key and encrypted payload. Earlier copies remain readable with their original credentials.
 
-`check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `sessionClose` targets Linux and BSD. `methodBenchmark` measures Lurker workflows across methods.
+`check` covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. `benchmark` measures Lurker workflows across methods.
 
 ### 3. Removed actions
 
-#### Consolidated into other actions (8)
+#### Consolidated into other actions (6)
 
 | Action | Methods | Replacement |
 | --- | --- | --- |
 | `addRecipient` | GnuPG | `recipientSet --add` |
-| `protectKey` | age, GnuPG, CMS | `changeKey --private-key` |
-| `upgrade` | CryFS, Cryptomator³ | `convert DIRECTORY --upgrade` |
 | `upgradeKey` | LUKS2 | `changeKey --upgrade-kdf` |
 | `resetPassword` | gocryptfs, Cryptomator³ | `changeKey --recovery-key` |
 | `checkBackup` | Methods supporting `metadataBackup` | `check --backup` |

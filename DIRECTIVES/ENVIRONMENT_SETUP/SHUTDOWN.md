@@ -5,13 +5,14 @@ the [shutdown and reboot rule](../SPECS/CATALOGS/PLATFORMS.md#shutdown-and-reboo
 Never make power-off or reboot conditional on a successful close. Do not
 ask for confirmation, prompt for credentials or request more shutdown time.
 
-For a managed application session, call `sessionClose` once per vault after
+For a managed application session, call `close --timeout SECONDS` for vaults or
+`unmount --timeout SECONDS` for directories after
 its consumers stop. Use the same mount namespace while the vault source,
 mount and native tools are available. For example, a Linux administrator
 can close a native LUKS2 vault from a service stop script.
 
 ```sh
-/usr/bin/lurker sessionClose --method luks2 --timeout 30 /srv/vaults/profile.img </dev/null
+/usr/bin/lurker close --method luks2 --timeout 30 /srv/vaults/profile.img </dev/null
 ```
 
 Use the explicit backend and the absolute path of the encrypted directory or
@@ -21,7 +22,7 @@ login-user directory backends and Linux user-mode VeraCrypt as the account
 that opened the vault, with its runtime directory available. Use manual
 `unmount` for tagged mappings or physical devices.
 
-The optional `--timeout` limits how long the caller waits, in seconds.
+The hook option `--timeout` limits how long the caller waits, in seconds.
 It grants no extra time for shutdown. Keep calls that wait for completion
 out of the path that initiates or approves shutdown or reboot.
 A busy filesystem returns the usual close error and remains mounted. Exit
@@ -39,7 +40,7 @@ stop while VeraCrypt can still service FFS writes. Use the absolute path of
 the encrypted container under an administrator-controlled parent directory.
 
 ```sh
-/usr/local/bin/lurker sessionClose --method veracrypt --timeout 30 \
+/usr/local/bin/lurker close --method veracrypt --timeout 30 \
     '/srv/vaults/profile.hc' </dev/null
 ```
 
