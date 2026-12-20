@@ -1,5 +1,6 @@
 # Private host inventory
 /tools/conf/site.toml
+/tools/conf/ansible.ini
 
 # Local agent and IDE state
 .codex
