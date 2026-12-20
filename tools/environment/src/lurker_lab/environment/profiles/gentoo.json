@@ -7,6 +7,14 @@
   "rust": "rustup",
   "bootstrap": ["dev-vcs/git", "dev-lang/python", "app-misc/ca-certificates", "net-misc/curl"],
   "tool_search": ["/etc/java-config-2/current-system-vm/bin"],
+  "portage_use": [
+    "# Managed by lurker-lab. Keep unrelated package.use files.",
+    "media-libs/libglvnd X",
+    "media-libs/mesa X wayland vulkan",
+    "media-libs/freetype harfbuzz",
+    "x11-libs/libxkbcommon X wayland",
+    "x11-base/xorg-server xvfb -elogind"
+  ],
   "optional_packages": ["sys-fs/zfs", "sys-fs/zfs-kmod"],
   "packages": [
     "dev-lang/perl",

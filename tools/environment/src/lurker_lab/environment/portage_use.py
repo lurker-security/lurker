@@ -1,13 +1,13 @@
 """Publish the scoped native Gentoo desktop dependency configuration."""
 
 import hashlib
-from importlib.resources import files
 import inspect
 import json
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_json
 from .packages import command
+from .profiles import load_profile
 from .protected_install import trusted_path
 
 
@@ -18,7 +18,7 @@ PREVIOUS = (b'# Managed by lurker-lab. Keep unrelated package.use files.\n'
             b'x11-base/xorg-server xvfb\n')
 
 # Match Gentoo's Wayland Mesa binary. Xvfb doesn't need login session management.
-CONTENT = files("lurker_lab.environment").joinpath("profiles/gentoo.package.use").read_bytes()
+CONTENT = ("\n".join(load_profile("gentoo")["portage_use"]) + "\n").encode()
 
 
 def configure(action, owner):

@@ -6,7 +6,7 @@
 
 - name: Supply Lurker's desktop USE flags without overwriting local settings
   ansible.builtin.copy:
-    src: "{{ profiles }}/gentoo.package.use"
+    content: "{{ profile.portage_use | join('\n') }}\n"
     dest: /etc/portage/package.use/zz-lurker-lab
     mode: '0644'
     force: false
