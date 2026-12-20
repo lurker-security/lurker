@@ -430,6 +430,32 @@ mod program_lookup_tests {
     }
 
     #[test]
+    fn listing_reclaims_only_idle_sessions_under_lock() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("source");
+        let runtime = Runtime { path: root.path().into(), _lock: File::create(&source).unwrap() };
+        let (dir, mut s) = runtime.reserve(&source, None, false, Provider::Veracrypt4, None).unwrap();
+        let list = || inventory(root.path(), Some(&runtime), &[]).unwrap();
+        assert!(inventory(root.path(), None, &[]).unwrap().is_empty());
+        assert!(dir.exists());
+        s.process = process_identity(std::process::id());
+        save_session(&dir, &s).unwrap();
+        assert!(list().is_empty() && dir.exists());
+        s.process = None;
+        s.raw_mount_id = Some(42);
+        save_session(&dir, &s).unwrap();
+        let mount = MountInfo {
+            mount_id: 42, private_fuse_uid: Some(crate::effective_uid()), readonly: false,
+            mount_point: s.provider.raw(&dir).parent().unwrap().into(),
+            source: Some("veracrypt".into()), fs_type: "fuse.veracrypt".into(),
+        };
+        let rows = inventory(root.path(), Some(&runtime), &[mount]).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].mountpoint.is_none() && dir.exists());
+        assert!(list().is_empty() && !dir.exists() && source.exists());
+    }
+
+    #[test]
     fn system_tools_remain_available_without_a_login_path() {
         let path =
             find_program_with_path("true", Some("/nonexistent/lurker-empty-path".into())).unwrap();
@@ -1907,9 +1933,14 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
         return Ok(Vec::new());
     }
     secure_directory(&path)?;
-    let mounts = read_mountinfo()?;
+    // Never reclaim a reservation while another operation is starting a worker.
+    let lock = Runtime::lock().ok();
+    inventory(&path, lock.as_ref(), &read_mountinfo()?)
+}
+
+fn inventory(path: &Path, lock: Option<&Runtime>, mounts: &[MountInfo]) -> AppResult<Vec<ActiveVolume>> {
     let mut result = Vec::new();
-    for (dir, session) in sessions_in(&path)? {
+    for (dir, session) in sessions_in(path)? {
         let raw_open = mounts.iter().any(|m| {
             Some(m.mount_id) == session.raw_mount_id
                 && m.mount_point == session.provider.raw(&dir).parent().unwrap()
@@ -1917,7 +1948,14 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
         let mounted = mounts.iter().find(|m| {
             Some(m.mount_id) == session.filesystem_mount_id && m.mount_point == session.mountpoint
         });
-        if !raw_open && mounted.is_none() && !session.process.as_ref().is_some_and(process_alive) {
+        if !raw_open && mounted.is_none() {
+            if lock.is_some()
+                && !mounts.iter().any(|m| m.mount_point.starts_with(&dir) || m.mount_point == session.mountpoint)
+                && !session.process.as_ref().is_some_and(process_alive)
+                && !session.crypto_process.as_ref().is_some_and(process_alive)
+            {
+                fs::remove_dir_all(&dir).map_err(|e| AppError::io("Remove stale vault session", e))?;
+            }
             continue;
         }
         result.push(ActiveVolume {

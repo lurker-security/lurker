@@ -1846,12 +1846,25 @@ pub(crate) fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
         || (cfg!(any(target_os = "openbsd", target_os = "dragonfly")) && crate::effective_uid() != 0) {
         return Ok(Vec::new());
     }
+    let path = runtime_path()?;
+    if !path.try_exists().map_err(|e| AppError::io("Inspect directory sessions", e))? {
+        return Ok(Vec::new());
+    }
+    // Keep discovery available during an operation, but only prune under its lock.
+    let lock = Runtime::lock().ok();
+    inventory(&path, lock.as_ref())
+}
+
+fn inventory(path: &Path, lock: Option<&Runtime>) -> AppResult<Vec<ActiveVolume>> {
     let mut result = Vec::new();
-    for (dir, s) in session_snapshot(&runtime_path()?)? {
+    for (dir, s) in session_snapshot(path)? {
         #[cfg(target_os = "dragonfly")]
         let mut s = s;
         #[cfg(target_os = "freebsd")]
         if from_previous_freebsd_boot(&s)? {
+            if lock.is_some() && mount_identity(&s.mountpoint)?.is_none() {
+                fs::remove_dir_all(&dir).map_err(|e| AppError::io("Remove previous boot session", e))?;
+            }
             continue;
         }
         #[cfg(target_os = "dragonfly")]
@@ -1859,8 +1872,8 @@ pub(crate) fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
             if dragonfly::previous_boot(&s)? { continue; }
             if let Some(row) = dragonfly::observation(&dir, &s)? { s.mountpoint = row.target; }
         }
-        let mounted = session_mount_observation(&dir, &s)?
-            .is_some_and(|identity| s.mount_identity.as_ref() == Some(&identity));
+        let observed = session_mount_observation(&dir, &s)?;
+        let mounted = observed.is_some() && observed == s.mount_identity;
         let running = match s.process.as_ref() {
             Some(process) => alive(process)?,
             None => false,
@@ -1885,9 +1898,13 @@ pub(crate) fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
                     dir.file_name().unwrap().to_string_lossy()
                 ),
                 mapper_path: dir,
-                mountpoint: Some(s.mountpoint),
+                mountpoint: mounted.then_some(s.mountpoint),
                 filesystem_type: Some(s.backend.to_string()),
             });
+        } else if lock.is_some() && observed.is_none()
+            && !s.supervisor.as_ref().map(exit_pending).transpose()?.unwrap_or(false)
+        {
+            fs::remove_dir_all(&dir).map_err(|e| AppError::io("Remove stale directory session", e))?;
         }
     }
     Ok(result)
@@ -2123,6 +2140,29 @@ mod tests {
         assert!(!directory.exists());
         assert!(session_snapshot(&root).unwrap().is_empty());
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn stale_directory_records_require_an_idle_backend_and_lock() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("private");
+        secure_dir(&path).unwrap();
+        let runtime = Runtime { path: path.clone(), _lock: File::create(path.join("lock")).unwrap() };
+        let dir = path.join("session-test");
+        secure_dir(&dir).unwrap();
+        let mut s = snapshot_record();
+        s.mountpoint = path.join("view");
+        s.supervisor = process_snapshot(std::process::id()).unwrap();
+        save(&dir, &s).unwrap();
+        assert!(inventory(&path, Some(&runtime)).unwrap().is_empty());
+        assert!(dir.exists());
+        s.supervisor = None;
+        save(&dir, &s).unwrap();
+        assert!(inventory(&path, None).unwrap().is_empty());
+        assert!(dir.exists());
+        assert!(inventory(&path, Some(&runtime)).unwrap().is_empty());
+        assert!(!dir.exists());
     }
 
     #[test]
