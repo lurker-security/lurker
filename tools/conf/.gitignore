@@ -1,8 +1,7 @@
-/site.toml
-/ansible.cfg
-/inventory.yml
-/ssh_config
-/keys/
-/host_vars/
-*.key
-*.pem
+# Keep operator settings and keys private by default.
+*
+!/.gitignore
+!/*.example
+!/*.example.yml
+!/group_vars/
+!/group_vars/*.yml
