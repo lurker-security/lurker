@@ -56,6 +56,7 @@ class BuildCliTests(unittest.TestCase):
                                    "--output", plan["output"]]), 2)
         self.assertEqual(output.getvalue().splitlines()[0], folder.name)
         self.assertEqual(progress.getvalue().count("BLOCKED"), 11)
+        self.assertIn(f"{folder.name}  exit 2", progress.getvalue())
         self.assertEqual(ssh.call_count, 12)
         results = folder / "results.json"
         self.assertEqual(len(read_json(results)["hosts"]), 11)
