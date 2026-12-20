@@ -18,10 +18,39 @@ Purge a session's records on successful close. Remove confirmed stale records
 on close, when opening Sessions and when listing sessions. No background
 garbage collector, persistent session database or closed-session history.
 
-Backend encryption and recovery metadata stays entirely outside this work.
-Leave NetBSD CGD parameters and OpenBSD RAID1C descriptors untouched,
-including their file sidecars and the existing `/var/db/lurker-cgd/` and
-`/var/db/lurker-raid1c/` locations.
+## Persistent storage decisions
+
+Keep the following data outside `lurker-run/`. Session discovery and cleanup
+must never use these files as a catalog or delete them.
+
+Use a single administrator-controlled `/var/db/lurker/` parent for all
+Lurker paths under `/var/db/`. Create subdirectories only as needed.
+
+| Purpose | Current location | Agreed location |
+| --- | --- | --- |
+| NetBSD physical CGD parameters | `/var/db/lurker-cgd/` | `/var/db/lurker/cgd/` |
+| OpenBSD physical RAID1C descriptors | `/var/db/lurker-raid1c/` | `/var/db/lurker/raid1c/` |
+| OpenBSD CryFS integrity state | `/var/db/lurker-cryfs-state/<UID>/` | `/var/db/lurker/cryfs/<UID>/` |
+| Inactive DragonFly BSD CryFS prototype | `/var/db/lurker-cryfs/<UID>/` | `/var/db/lurker/cryfs/<UID>/` |
+| Development and QA hosts only | `/var/db/lurker-lab/` | `/var/db/lurker/lab/` |
+
+Preserve existing metadata, filenames, ownership and permissions when moving
+these directories. Never overwrite conflicting records or regenerate missing
+CGD parameters. Keep file vault sidecars beside their images and directory
+format files with the encrypted data.
+
+**Desktop appearance.** Use `$HOME/.config/lurker/appearance` on Linux,
+macOS and all four BSDs. Ignore `XDG_CONFIG_HOME` and drop
+`$HOME/Library/Application Support/Lurker/` for desktop settings.
+Save only an explicit appearance choice. Startup alone creates no file.
+
+**CryFS.** The engine needs writable local state. Its `basedirs` file can
+retain encrypted directory paths and filesystem IDs after close. Preserve
+this state for identity and integrity checks across mounts. The location is
+configurable through `CRYFS_LOCAL_STATE_DIR`. Use the private per-user path
+above on OpenBSD. Keep the existing login-user defaults on Linux, macOS,
+FreeBSD and NetBSD (`$XDG_DATA_HOME/cryfs/` or `$HOME/.local/share/cryfs/`).
+Never point CryFS at the disposable runtime tree.
 
 ## Lifecycle
 
@@ -129,6 +158,11 @@ and [native close guarantees](../SPECS/CATALOGS/PLATFORMS.md) through a purge.
 
 ## Acceptance
 
+- [ ] Verify upgrades preserve physical CGD and RAID1C access and reuse
+  existing CryFS state. Closing sessions and purging `lurker-run/` must
+  leave all persistent data intact.
+- [ ] Verify the desktop uses only `$HOME/.config/lurker/appearance` on
+  all six platforms, including with a custom `XDG_CONFIG_HOME`.
 - [ ] On each supported native route, verify the lifecycle table from both
   frontends. Use disposable file vaults, separately assigned physical
   devices and encrypted directories on plain filesystems.
