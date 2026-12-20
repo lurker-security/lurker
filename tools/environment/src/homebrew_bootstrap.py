@@ -1,17 +1,9 @@
-"""Install a missing native Homebrew with the verified official installer."""
+"""Inspect native Homebrew without triggering a download or update."""
 
-import base64
 import subprocess
-from pathlib import Path
 
-from lurker_lab.common.dependencies import inputs
-from lurker_lab.common.downloads import fetch_pinned
-from lurker_lab.common.records import atomic_json, read_json
-from lurker_lab.common.transport.ssh import RemoteCommandError, RemoteError
-from lurker_lab.common.transport import bootstrap_jobs
+from lurker_lab.common.transport.ssh import RemoteError
 
-
-INSTALLER = inputs("setup")["homebrew"]
 
 PROBE = r'''
 set -eu
@@ -31,27 +23,6 @@ fi
 printf '%s\t%s\n' "$state" "$version"
 '''
 
-INSTALL = r'''
-set -eu
-umask 077
-PATH=/usr/bin:/bin:/usr/sbin:/sbin
-export PATH LC_ALL=C
-test "$(uname -s)" = Darwin
-test "$(uname -m)" = arm64
-test "$(id -u)" -ne 0
-test ! -e /opt/homebrew/bin/brew
-test ! -L /opt/homebrew/bin/brew
-test ! -d /opt/homebrew/Library/Homebrew
-directory=$(mktemp -d "$TMPDIR/lurker-brew.XXXXXXXX")
-installer=$directory/install.sh
-trap 'rm -f "$installer"; rmdir "$directory"' EXIT
-printf '%s' "$1" | /usr/bin/base64 -D > "$installer"
-test "$(/usr/bin/shasum -a 256 "$installer" | /usr/bin/awk '{print $1}')" = "$2"
-test "$(/usr/bin/wc -c < "$installer" | /usr/bin/tr -d ' ')" = "$3"
-/usr/bin/env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" PATH="$PATH" \
-    TMPDIR="$TMPDIR" HOMEBREW_CACHE="$TMPDIR/brew-cache" NONINTERACTIVE=1 /bin/bash --noprofile --norc "$installer"
-'''
-
 
 def inspect(transport=None):
     if transport is None:
@@ -63,38 +34,3 @@ def inspect(transport=None):
             or (state == "ready") != bool(version) or any(c in version for c in "\n\t\r")):
         raise RemoteError("malformed native Homebrew observation")
     return {"path": "/opt/homebrew/bin/brew", "state": state, "version": version}
-
-
-def prepare(transport, identity, *, root, token, journal):
-    if identity.system != "Darwin" or identity.arch != "arm64":
-        raise ValueError("Homebrew bootstrap requires the assigned native arm64 Mac")
-    journal = Path(journal) if journal else None
-    saved = read_json(journal) if journal and journal.exists() else None
-    before = inspect(transport)
-    if saved is None and before["state"] == "ready":
-        return []
-    if saved is None and before["state"] == "broken":
-        raise RemoteCommandError("Repair the existing /opt/homebrew installation as its owner, then resume setup.", 69)
-    if not root or not token or journal is None:
-        raise ValueError("missing Homebrew requires a persistent job, lock token, and journal")
-    owner = {"machine": identity.machine, "boot": identity.boot, "uid": identity.uid}
-    if saved is not None and (saved["owner"] != owner or saved["installer"] != INSTALLER):
-        raise ValueError("Homebrew bootstrap resume differs from its original owner or installer")
-    if saved is not None and saved["status"] == "ready":
-        if before["state"] != "ready":
-            raise RemoteCommandError("Restore the completed Homebrew installation before resuming setup.", 69)
-        return [{"id": "bootstrap.homebrew", "owner": identity.uid, "before": saved["before"], "after": before,
-                 "installer": INSTALLER, "job": saved["job"]}]
-    if saved is None:
-        saved = {"schema": 1, "owner": owner, "before": before, "installer": INSTALLER, "status": "started"}
-        atomic_json(journal, saved)
-    archive = fetch_pinned(INSTALLER, journal.parent / "bootstrap-downloads")
-    payload = base64.b64encode(archive.read_bytes()).decode("ascii")
-    state = bootstrap_jobs.run(transport, root, token, INSTALL, [payload, INSTALLER["sha256"], str(INSTALLER["bytes"])])
-    after = inspect(transport)
-    if after["state"] != "ready":
-        raise RemoteError("official Homebrew installer completed without a usable native prefix")
-    saved.update(status="ready", after=after, job=state)
-    atomic_json(journal, saved)
-    return [{"id": "bootstrap.homebrew", "owner": identity.uid, "before": saved["before"], "after": after,
-             "installer": INSTALLER, "job": state}]

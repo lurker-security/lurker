@@ -23,8 +23,8 @@ from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256
 from lurker_lab.common.source import bundle_source, package_tools, private_directory, transfer_file, worker_tools
 from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
-from . import homebrew_bootstrap, xcode_bootstrap
-from .bootstrap import bootstrap, external_paths, invalid_paths, missing_packages, prepare_root, resolve
+from . import ansible, homebrew_bootstrap, xcode_bootstrap
+from .bootstrap import external_paths, invalid_paths, missing_packages, resolve
 from .doctor import checklist, display
 from .inspection import packages as inspect_packages
 from .profiles import for_python, load_profile
@@ -108,8 +108,7 @@ def run_host(site, host, identity, profile, directory, manifest):
             if request["identity"] != identity.record():
                 raise ValueError("host identity changed since the setup operation started")
         else:
-            if (manifest["action"] == "apply" and external_paths(host, profile)
-                    and not (local / "bootstrap.json").exists()):
+            if manifest["action"] == "apply" and external_paths(host, profile):
                 invalid = invalid_paths(host, resolve(transport), profile)
                 if invalid:
                     record = {"status": "blocked", "reason": "Correct configured tool paths for " + ", ".join(invalid),
@@ -121,27 +120,25 @@ def run_host(site, host, identity, profile, directory, manifest):
             acquiring = lock
             lock.acquire()
             acquiring = None
-            if manifest["action"] == "verify":
-                tools, changes = resolve(transport), []
-                missing = [name for name in ("python", "git") if not tools[name]]
-                if missing:
-                    lock.release()
-                    record = {"status": "blocked", "reason": "Apply setup or restore the configured bootstrap tool paths.",
-                              "missing_bootstrap": missing, "lock_retained": False, "remote_root": job_root}
-                    atomic_json(local / "result.json", record)
-                    print(f"{host.id} setup blocked", flush=True)
-                    return record
-            else:
-                try:
-                    prepare_root(transport, identity, Path(roots["work_root"]).parent, site.setup_owner)
-                except RemoteCommandError as error:
-                    lock.release()
-                    record = {"status": "blocked", "reason": str(error), "lock_retained": False, "remote_root": job_root}
-                    atomic_json(local / "result.json", record)
-                    return record
-                tools, changes = bootstrap(transport, identity, profile,
-                                           root=str(Path(roots["work_root"]) / "bootstrap" / manifest["operation"]),
-                                           token=token, journal=local / "bootstrap.json")
+            changes = []
+            try:
+                if manifest["action"] == "apply":
+                    if host.id == "macos":
+                        changes = xcode_bootstrap.prepare(transport, identity, local / "xcode-bootstrap.json")
+                    ansible.install(site, host, roots, manifest, local)
+                tools = resolve(transport)
+            except (OSError, RuntimeError, ValueError) as error:
+                lock.release()
+                record = {"status": "blocked", "reason": str(error), "lock_retained": False, "remote_root": job_root}
+                atomic_json(local / "result.json", record)
+                return record
+            missing = [name for name in ("python", "git") if not tools[name]]
+            if missing:
+                lock.release()
+                record = {"status": "blocked", "reason": "Check the package playbook and configured tool paths.",
+                          "missing_bootstrap": missing, "lock_retained": False, "remote_root": job_root}
+                atomic_json(local / "result.json", record)
+                return record
             tools_path = transfer_file(transport, tools["python"], directory / "tools.zip", roots["work_root"])
             bundle_path = None
             if manifest["action"] == "apply":
@@ -216,6 +213,8 @@ def run(args, site, selected, identities, errors):
             raise ValueError("invalid setup operation ID")
         directory = setup_base(site) / args.resume
         manifest = read_json(directory / "manifest.json")
+        if args.action == "apply" and args.upgrade and not manifest["upgrade"]:
+            raise ValueError("cannot add --upgrade to a resumed installation")
         if manifest["inventory_sha256"] != site.sha256 or manifest["action"] != args.action or manifest["hosts"] != [host.id for host in selected]:
             raise ValueError("resume inputs differ from the original setup operation")
     else:
@@ -229,6 +228,7 @@ def run(args, site, selected, identities, errors):
                     "tools_commit": version["commit"], "tools_identity": version}
         manifest["tools"] = package_tools(directory / "tools.zip", version)
         if args.action == "apply":
+            manifest["upgrade"] = args.upgrade
             manifest["source"] = bundle_source(args.repo, args.commit, directory / "source.bundle")
         atomic_json(directory / "manifest.json", manifest)
     print("setup_operation=" + manifest["operation"], flush=True)
@@ -283,6 +283,7 @@ def main(argv=None):
             command.add_argument("--operation", required=True)
         if name == "apply":
             command.add_argument("--repo", type=Path, required=True)
+            command.add_argument("--upgrade", action="store_true", help="upgrade the listed Ansible packages")
             command.add_argument("--commit", default="HEAD")
     args = parser.parse_args(argv)
     try:

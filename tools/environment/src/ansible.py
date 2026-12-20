@@ -1,0 +1,35 @@
+"""Run the same package playbook an operator can run directly."""
+
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+
+from lurker_lab.common.transport.ssh import ssh_options
+
+
+def install(site, host, roots, manifest, local):
+    conf = site.path.parent
+    inventory = conf / "inventory.yml"
+    config = conf / "ansible.cfg"
+    playbook = conf.parent / "ansible/packages.yml"
+    for path in (inventory, config, playbook):
+        if not path.is_file():
+            raise ValueError(f"Missing {path}. See tools/ansible/README.md.")
+    options = {
+        "lurker_operation": manifest["operation"],
+        "lurker_output_root": str(Path(roots["work_root"]).parent),
+        "lurker_cache_root": roots["cache_root"],
+        "setup_owner": site.setup_owner,
+        "upgrade": manifest["upgrade"],
+    }
+    log = local / "ansible.log"
+    command = ["ansible-playbook", "-i", str(inventory), str(playbook), "--limit", host.id,
+               "--ssh-extra-args", shlex.join(ssh_options()[1:]), "--extra-vars", json.dumps(options)]
+    env = dict(os.environ, ANSIBLE_CONFIG=str(config), ANSIBLE_HOST_PATTERN_MISMATCH="error",
+               ANSIBLE_INVENTORY_UNPARSED_FAILED="true", ANSIBLE_HOST_KEY_CHECKING="true")
+    with log.open("a") as output:
+        result = subprocess.run(command, env=env, stdout=output, stderr=subprocess.STDOUT)
+    if result.returncode:
+        raise RuntimeError(f"Ansible exited with {result.returncode}. See {log}.")

@@ -25,7 +25,7 @@ class VerifyBootstrapTests(unittest.TestCase):
                 lock.inspect.return_value = owner
                 with (patch("lurker_lab.environment.cli.SSH"),
                       patch("lurker_lab.environment.cli.HostLock", return_value=lock),
-                      patch("lurker_lab.environment.cli.bootstrap") as install):
+                      patch("lurker_lab.environment.cli.ansible.install") as install):
                     record = run_host(None, host, identity, {}, root, manifest)
                 self.assertEqual((record["status"], record["lock_retained"]), ("blocked", retained))
                 self.assertEqual(read_json(root / "hosts/debian/result.json"), record)
@@ -45,7 +45,7 @@ class VerifyBootstrapTests(unittest.TestCase):
                 with patch("lurker_lab.environment.cli.SSH"), \
                      patch("lurker_lab.environment.cli.HostLock", return_value=lock), \
                      patch("lurker_lab.environment.cli.resolve", return_value=tools), \
-                     patch("lurker_lab.environment.cli.bootstrap") as install, \
+                     patch("lurker_lab.environment.cli.ansible.install") as install, \
                      patch("lurker_lab.environment.cli.transfer_file") as transfer, \
                      patch("lurker_lab.environment.cli.remote_job") as worker:
                     record = run_host(None, host, identity, {}, root, manifest)

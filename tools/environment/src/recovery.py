@@ -98,8 +98,7 @@ def recover(site, host, identity, operation):
     local = directory / "hosts" / host.id
     request_path = local / "request.json"
     if not request_path.exists():
-        from .bootstrap_recovery import recover as recover_bootstrap
-        return recover_bootstrap(site, host, identity, operation, manifest, SSH(host))
+        return {"status": "blocked", "reason": "No worker was launched. Resume the setup operation."}
     request = read_json(request_path)
     if request["identity"] != identity.record():
         return {"status": "blocked", "reason": "host identity changed after the setup failure"}
