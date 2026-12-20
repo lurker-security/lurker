@@ -28,7 +28,7 @@ from .stage import RELEASE_SECONDS
 from .deb_build import ASSETS as LINUX_ASSETS
 
 
-def reuse_packages(previous, work, output, version, hammer2):
+def reuse_packages(previous, work, output, version):
     """Carry verified packages and their original receipts into a separate retry."""
     old = read_plan(previous)
     if old["controls"] or old["version"] != version:
@@ -56,8 +56,6 @@ def reuse_packages(previous, work, output, version, hammer2):
                 raise ValueError(f"{name}: collect the successful release before retrying")
             continue
         receipt = read_json(terminal)
-        if name == "netbsd" and old.get("hammer2") != hammer2:
-            continue
         package = receipt["package"]
         origins[name] = old.get("reused", {}).get(name) or {
             "operation": old["operation"], "product": old["product"], "tools": old["tools"]}
@@ -70,8 +68,8 @@ def reuse_packages(previous, work, output, version, hammer2):
                 shutil.copyfile(folder / log["path"], target / log["path"])
         private_directory(output / name)
         shutil.copyfile(directory / package["path"], output / package["path"])
-        if name == "netbsd":
-            shutil.copyfile(directory / hammer2, output / hammer2)
+        if name == "netbsd" and "hammer2" in old:
+            shutil.copyfile(directory / old["hammer2"], output / old["hammer2"])
     return origins
 
 
@@ -159,7 +157,6 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
                  "controls": list(CONTROLS) if output is None else [],
                  "output": None if output is None else str(output.resolve())}
         if output is not None:
-            value["hammer2"] = hammer2_path(load_json(content(f"{DIRECTORY}/netbsd-hammer2.json"))["version"])
             private_directory(output)
             if output.is_symlink() or any(output.iterdir()):
                 raise ValueError("package destination changed during preparation")
@@ -169,7 +166,14 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
                 stream.flush()
                 os.fsync(stream.fileno())
             if previous is not None:
-                value["reused"] = reuse_packages(previous, work, output, release, value["hammer2"])
+                value["reused"] = reuse_packages(previous, work, output, release)
+            if "netbsd" in value.get("reused", {}):
+                # A retry preserves the original release, including pre-HAMMER2 builds.
+                receipt = read_json(work / "hosts/netbsd/terminal.json")
+                if "hammer2" in receipt:
+                    value["hammer2"] = receipt["hammer2"]["path"]
+            else:
+                value["hammer2"] = hammer2_path(load_json(content(f"{DIRECTORY}/netbsd-hammer2.json"))["version"])
         atomic_json(work / "plan.json", value)
         atomic_json(work / "plan-sha256.json", {"sha256": sha256_file(work / "plan.json")})
         os.rename(work, root / identifier)
