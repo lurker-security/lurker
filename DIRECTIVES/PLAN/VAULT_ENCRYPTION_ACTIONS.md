@@ -1,5 +1,6 @@
-# Remove Enable, Disable and Replace Encryption
+# Remove the Encryption action group
 
-- [ ] Remove `enableEncryption`, `disableEncryption` and `replaceEncryption` from the core, CLI and desktop, including their LUKS1, LUKS2 and APFS handlers.
-- [ ] Update the QA catalog, action counts and docs. Document copying files into or out of a mounted vault and verifying the copy before deleting originals.
-- [ ] Test that all three removed subcommands fail without modifying storage. Preserve `create` and `migrateEncryption`.
+- [ ] Remove `enableEncryption`, `disableEncryption`, `replaceEncryption` and `migrateEncryption` from the core, CLI and desktop for Vault and Directory.
+- [ ] Delete the associated LUKS and APFS handlers, migration workflow and empty action group.
+- [ ] Update the QA catalog, action counts and docs. Document manual copying between mounts and verification before deleting originals.
+- [ ] Verify all four removed subcommands fail without modifying storage. Keep `create`, `mount` and `unmount` working.
