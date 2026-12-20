@@ -52,7 +52,8 @@ existing development changes.
 lurker-env apply --repo . --commit HEAD
 ```
 
-Add `--host debian` to select Debian or `--upgrade` to upgrade the listed packages.
+Add `--host debian` to select Debian or `--upgrade` to upgrade all native
+repository packages before normal installation.
 For packages alone, [run Ansible directly](ansible/README.md#run-directly).
 
 [Setup guide](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md) · [Host requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md)

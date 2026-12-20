@@ -281,7 +281,8 @@ def main(argv=None):
             command.add_argument("--operation", required=True)
         if name == "apply":
             command.add_argument("--repo", type=Path, required=True)
-            command.add_argument("--upgrade", action="store_true", help="upgrade the listed Ansible packages")
+            command.add_argument("--upgrade", action="store_true",
+                                 help="upgrade all native repository packages before normal installation")
             command.add_argument("--commit", default="HEAD")
     args = parser.parse_args(argv)
     try:

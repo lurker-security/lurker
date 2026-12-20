@@ -33,11 +33,22 @@
   failed_when: flags.stat.checksum | default('') != portage_use | hash('sha256')
   when: not ansible_check_mode
 
-- name: Prefer Gentoo binaries and allow source builds
+- name: Upgrade Gentoo world and Lurker's one-shot packages
   community.general.portage:
-    name: "{{ install_packages }}"
-    state: "{{ package_state }}"
+    name: "{{ ['@world'] + install_packages }}"
+    state: latest
+    sync: 'yes'
+    deep: true
+    noreplace: false
     usepkg: true
     getbinpkg: true
     oneshot: true
-    sync: "{{ 'yes' if upgrade_packages else 'no' }}"
+  when: upgrade_packages
+
+- name: Prefer Gentoo binaries and allow source builds
+  community.general.portage:
+    name: "{{ install_packages }}"
+    state: present
+    usepkg: true
+    getbinpkg: true
+    oneshot: true

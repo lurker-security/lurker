@@ -19,11 +19,17 @@
   register: homebrew
   changed_when: "'installed' in homebrew.stdout_lines"
 
+- name: Upgrade installed Homebrew formulae
+  community.general.homebrew:
+    update_homebrew: true
+    upgrade_all: true
+    upgrade_options: [formula]
+  when: upgrade_packages
+
 - name: Install Homebrew formulae as the macOS login user
   community.general.homebrew:
     name: "{{ install_packages }}"
-    state: "{{ package_state }}"
-    update_homebrew: "{{ upgrade_packages }}"
+    state: present
     force_formula: true
   environment:
     HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -37,5 +43,4 @@
 - name: Install the upstream filesystem packages as separate macOS prerequisites
   community.general.homebrew_cask:
     name: "{{ upstream_downloads.argo + upstream_downloads.additional }}"
-    state: "{{ package_state }}"
-    greedy: "{{ upgrade_packages }}"
+    state: present

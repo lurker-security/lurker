@@ -1,12 +1,24 @@
 ---
+- name: Upgrade all packages for this OpenBSD release
+  community.general.openbsd_pkg:
+    name: '*'
+    state: latest
+  when: upgrade_packages
+
 - name: Install OpenBSD packages
   community.general.openbsd_pkg:
     name: "{{ install_packages }}"
-    state: "{{ package_state }}"
+    state: present
 
-- name: Check installed OpenBSD package minimums
-  ansible.builtin.command:
-    argv: [/usr/sbin/pkg_info, -q, -e, "{{ item.key }}->={{ item.value }}"]
-  loop: "{{ package_minimums | default({}) | dict2items }}"
-  changed_when: false
-  when: not ansible_check_mode
+- name: Upgrade OpenBSD packages below their minimums
+  ansible.builtin.shell: |
+    set -eu
+    requirement={{ (item.key + '->=' + item.value) | quote }}
+    if ! /usr/sbin/pkg_info -q -e "$requirement"; then
+      /usr/sbin/pkg_add -Iu {{ item.key | quote }}
+      /usr/sbin/pkg_info -q -e "$requirement"
+      echo changed
+    fi
+  loop: "{{ package_minimums | dict2items }}"
+  register: minimum
+  changed_when: "'changed' in minimum.stdout_lines"

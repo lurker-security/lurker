@@ -58,8 +58,7 @@ def checklist(profile, identity, bootstrap, native):
         if version and name not in pending:
             add("Packages", name, needed, version)
         else:
-            add("Packages", name, needed, version or "missing", "incompatible" if version else "missing",
-                "Run apply --upgrade." if version else "Run apply.")
+            add("Packages", name, needed, version or "missing", "incompatible" if version else "missing", "Run apply.")
     if native is None:
         add("Environment", "native checks", "working inspection", "unchecked", "unchecked")
         return rows

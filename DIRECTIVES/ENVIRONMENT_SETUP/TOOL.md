@@ -70,9 +70,10 @@ the checks on the other selected hosts.
 ### Apply missing requirements
 
 Apply checks the live host, takes its lock and runs the [Ansible playbook](../../tools/ansible/packages.yml)
-for the selected platform. It needs no saved Doctor report. Use `--upgrade` to
-update the listed packages, for example `lurker-env apply --repo . --host debian --upgrade`.
-The administrator maintains the OS and kernel.
+for the selected platform. It needs no saved Doctor report. By default, install
+missing dependencies and upgrade those below their minimums. With `--upgrade`,
+upgrade all native repository packages first. Both [modes](../../tools/ansible/README.md#run-directly)
+stay on the targeted stable OS release and leave a current installation unchanged.
 
 The coordinator logs the playbook under `hosts/HOST_ID/ansible.log` in the
 operation directory. A failed play blocks that host. After installation,
