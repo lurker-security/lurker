@@ -1,13 +1,12 @@
-"""Detach and reconcile an initial installer using only base POSIX utilities."""
+"""Launch and observe a detached guest job using base POSIX utilities."""
 
 import hashlib
 from pathlib import PurePosixPath
 import re
 import shlex
-import time
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.common.transport.ssh import RemoteCommandError, RemoteError
+from lurker_lab.common.transport.ssh import RemoteError
 
 
 CONTROL = r'''
@@ -98,17 +97,3 @@ def observe(transport, root, token, script, arguments=(), *, launch=False):
             raise RemoteError("invalid native bootstrap exit status")
         values["exit"] = int(values["exit"])
     return values | {"root": str(path), "request_sha256": claim}
-
-
-def run(transport, root, token, script, arguments=(), *, timeout=3600):
-    state = observe(transport, root, token, script, arguments, launch=True)
-    deadline = time.monotonic() + timeout
-    while state["status"] == "running" and time.monotonic() < deadline:
-        print(f"{transport.host.id} bootstrap running", flush=True)
-        time.sleep(2)
-        state = observe(transport, root, token, script, arguments)
-    if state["status"] != "terminal":
-        raise RemoteError("bootstrap ownership requires reconciliation: " + state["status"] + "; " + str(root))
-    if state["exit"]:
-        raise RemoteCommandError("native bootstrap failed; retained log: " + str(PurePosixPath(root) / "worker.log"), state["exit"])
-    return state

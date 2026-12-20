@@ -2,16 +2,13 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
-from types import SimpleNamespace
 import unittest
 
 from lurker_lab.common.transport.ssh import RemoteCommandError
-from lurker_lab.common.transport.bootstrap_jobs import identity, observe, run
+from lurker_lab.common.transport.bootstrap_jobs import identity, observe
 
 
 class LocalShell:
-    host = SimpleNamespace(id="native-test")
-
     def shell(self, script, args):
         result = subprocess.run(["/bin/sh", "-c", script, "test-bootstrap", *args], capture_output=True)
         if result.returncode:
@@ -37,13 +34,13 @@ class BootstrapJobTests(unittest.TestCase):
             self.assertEqual(result["status"], "terminal")
             self.assertEqual(result["exit"], 0)
 
-    def test_reconnection_observes_one_installation_with_literal_arguments(self):
+    def test_reconnection_observes_one_job_with_literal_arguments(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             job = str(root / "private/work/bootstrap/operation")
             destination = root / "literal $(bad) `name`"
             script = 'printf "%s\\n" "$2" >> "$1"; printf "%s" "$TMPDIR"; sleep 0.1'
-            args = [str(destination), "one installation; $(nothing)"]
+            args = [str(destination), "one job; $(nothing)"]
             first = observe(LocalShell(), job, "a" * 32, script, args, launch=True)
             self.assertIn(first["status"], ("running", "terminal"))
             for _ in range(100):
@@ -58,14 +55,6 @@ class BootstrapJobTests(unittest.TestCase):
             self.assertEqual((root / "private/work").stat().st_mode & 0o777, 0o700)
             with self.assertRaises(RemoteCommandError):
                 observe(LocalShell(), job, "b" * 32, script, args, launch=True)
-
-    def test_failed_native_step_has_a_terminal_exit_and_preserved_log(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            job = str(Path(temporary) / "job")
-            with self.assertRaisesRegex(RemoteCommandError, "retained log"):
-                run(LocalShell(), job, "a" * 32, 'printf "native failure\\n"; exit 19')
-            self.assertEqual((Path(job) / "terminal").read_text().strip(), "19")
-            self.assertIn("native failure", (Path(job) / "worker.log").read_text())
 
     def test_uncertain_claim_is_preserved_without_relaunch(self):
         with tempfile.TemporaryDirectory() as temporary:
