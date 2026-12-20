@@ -1,0 +1,6 @@
+# Managed by lurker-lab. Keep unrelated package.use files.
+media-libs/libglvnd X
+media-libs/mesa X wayland vulkan
+media-libs/freetype harfbuzz
+x11-libs/libxkbcommon X wayland
+x11-base/xorg-server xvfb -elogind
