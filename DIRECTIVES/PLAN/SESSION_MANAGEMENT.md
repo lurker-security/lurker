@@ -54,6 +54,9 @@ Never point CryFS at the disposable runtime tree.
 
 ## Lifecycle
 
+The table describes what Sessions observes. Refresh from live state after
+OS mount and unmount operations, including those performed outside Lurker.
+
 | Storage | Operation | Result in Sessions |
 | --- | --- | --- |
 | Vault or directory | Create and finish initialization | No row |
@@ -72,32 +75,41 @@ alone cannot establish that a vault has closed.
 
 ## Shared interface
 
-Replace `sessionList`, `sessionStatus` and `sessionClose` with one `session`
-action. Use one Sessions screen shared by the Vault and Directory menus.
-Exclude File and Shredder. Both frontends use the same discovery, state and
-operation rules in `lurker-core`. Desktop authorization stays in `lurker-helper`.
+Both frontends use `lurker-core` to discover active sessions. Show state,
+kind, encryption method, source and mountpoint in the table. Show the
+mapping, filesystem, backend and owning privilege mode in session details.
 
-Show state, kind, encryption method, source and mountpoint in the table.
-Show the selected session's mapping, filesystem, backend and owning privilege
-mode in its details. Offer Mount, Unmount and Close according to the current
-state and backend capabilities. Refresh on entry, on request and after each
-operation. No polling is required.
+### CLI
 
-Proposed CLI contract
+Replace `sessionList` and `sessionStatus` with one `session` action for
+listing and inspection only.
 
 | Invocation | Behavior |
 | --- | --- |
 | `lurker session [list] [--json]` | List active vaults and directories. Default to list. |
 | `lurker session status TARGET [--json]` | Show exactly one session. |
-| `lurker session mount TARGET MOUNTPOINT` | Mount an opened vault without reopening crypto. |
-| `lurker session unmount TARGET` | Unmount the filesystem. Keep a vault open or end a directory session. |
-| `lurker session close TARGET` | Close the whole session with normal authorization. |
-| `lurker session shutdown --method METHOD [--mode MODE] [--timeout SECONDS] ABSOLUTE_SOURCE` | Preserve the noninteractive Linux and BSD shutdown hook under the same action. |
 
 Resolve a unique source, mapping or mountpoint. Refuse missing or ambiguous
-targets. Retain array JSON for list and object JSON for status. Preserve the
-[shutdown rules](../ENVIRONMENT_SETUP/SHUTDOWN.md) for hooks. Never prompt,
-force a detach or delay shutdown.
+targets. Retain array JSON for list and object JSON for status.
+
+Keep existing storage commands unchanged. Use `lurker close` for vaults
+and `lurker unmount` for encrypted directories. A filesystem-only OS
+unmount leaves a vault Opened if its crypto mapping remains active.
+
+Before retiring `sessionClose`, document how existing Linux and BSD
+[shutdown scripts](../ENVIRONMENT_SETUP/SHUTDOWN.md) can close configured
+sources without prompting, escalating privileges or losing the optional
+timeout. The [FreeBSD service](../../lurker/native/freebsd/lurker_shutdown)
+already uses `lurker unmount`. Check its obsolete `--type auto` argument
+separately.
+
+### Desktop
+
+Use one Sessions screen shared by Vault and Directory. Exclude File and
+Shredder. Offer Mount, Unmount and Close for vaults where supported and
+Close for mounted directories. Use the existing storage operations through
+`lurker-core` and `lurker-helper`. Refresh on entry, on request and after
+each operation. No polling is required.
 
 ## Runtime layout proposal
 
@@ -164,9 +176,6 @@ and [native close guarantees](../SPECS/CATALOGS/PLATFORMS.md) through a purge.
 - [ ] Establish how each adapter can rediscover live ownership, maintain
   exclusion and confirm clean teardown with the entire runtime tree gone.
   Resolve this before consolidating existing files.
-- [ ] Confirm the CLI syntax above. The existing top-level `unmount` locks
-  the vault. The proposed `session unmount` leaves it open. Decide whether
-  to retain the top-level behavior for compatibility.
 - [ ] Decide which routes require Close only. Determine how to display
   suspended LUKS or GELI sessions and offer Resume without losing mount state.
 - [ ] Decide whether externally opened macOS attachments belong in Sessions
@@ -182,9 +191,9 @@ and [native close guarantees](../SPECS/CATALOGS/PLATFORMS.md) through a purge.
   leave all persistent data intact.
 - [ ] Verify the desktop uses only `$HOME/.config/lurker/appearance` on
   all six platforms, including with a custom `XDG_CONFIG_HOME`.
-- [ ] On each supported native route, verify the lifecycle table from both
-  frontends. Use disposable file vaults, separately assigned physical
-  devices and encrypted directories on plain filesystems.
+- [ ] Verify CLI and desktop show the same state after changes made through
+  Lurker or native OS tools. Use disposable file vaults, separately assigned
+  physical devices and encrypted directories on plain filesystems.
 - [ ] In an isolated test environment, purge the proposed runtime tree while
   opened, while mounted and during an operation. Verify uninterrupted I/O,
   duplicate-open prevention and rediscovery from a fresh CLI and desktop.
