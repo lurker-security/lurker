@@ -51,8 +51,6 @@ def observe(job, host, identity, roots, python, temporary, report, *, profile, s
     # An explicit system Python or Git must not shadow other selected SDKs.
     search = [str(Path(path).parent) for path in configured.values()]
     search = [path for path in search if path not in ("/usr/bin", "/bin")]
-    for pattern in ("go/*/bin", "jdk/*/bin"):
-        search.extend(str(path) for path in sorted((cache / "sdks").glob(pattern), reverse=True) if path.is_dir())
     if os.environ.get("CARGO_HOME"):
         search.append(str(Path(os.environ["CARGO_HOME"]) / "bin"))
     search.extend([str(home / ".local/bin"), str(home / ".cargo/bin")])

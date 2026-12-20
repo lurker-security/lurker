@@ -42,3 +42,11 @@
   loop: "{{ go_packages.argo + go_packages.additional if go_packages is defined else [] }}"
   register: go_install
   changed_when: "'changed' in go_install.stdout_lines"
+
+- name: Install the upstream Go and JDK distributions where required
+  ansible.builtin.include_tasks: sdk.yml
+  loop: "{{ downloads | intersect(['go', 'Temurin JDK']) | sort }}"
+  loop_control:
+    loop_var: sdk
+  vars:
+    sdk_home: "{{ login_home }}/.local/opt/lurker-{{ 'go' if sdk == 'go' else 'jdk' }}"

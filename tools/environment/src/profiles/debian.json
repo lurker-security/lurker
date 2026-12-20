@@ -1,5 +1,8 @@
 {
   "schema": 1,
   "id": "debian",
-  "release_pattern": "13(?:\\..*)?"
+  "release_pattern": "13(?:\\..*)?",
+  "tool_search": [
+    "~/.local/opt/lurker-go/bin"
+  ]
 }
