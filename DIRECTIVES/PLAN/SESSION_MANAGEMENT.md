@@ -57,8 +57,11 @@ sticky shared parents at installation and boot. Users create their private
 UID directories and can recreate their own tracking directory without
 elevation. Verify ownership before use.
 
-For portable Linux and BSD launches with a private `$XDG_RUNTIME_DIR`,
-use `lurker-run/` and `lurker-session/` beneath it for login-user operations.
+For portable Linux and BSD launches, put `lurker-run/` and `lurker-session/`
+under the login user's private `$XDG_RUNTIME_DIR`. If unavailable, use
+`/tmp/lurker/<UID>/` as the base for both. Create the private UID directory
+with mode `0700` without elevation and verify ownership before use.
+
 On macOS, resolve the per-user paths with `confstr` so the app needs no
 installer. Never change the backend path if tracking storage disappears.
 
