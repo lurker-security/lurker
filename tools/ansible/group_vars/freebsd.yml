@@ -70,10 +70,7 @@ pip_packages:
 
 rustup_packages:
   argo:
-    - rustc
-    - cargo
-    - rustfmt
-    - clippy
+    - stable
   additional: []
 
 upstream_downloads:

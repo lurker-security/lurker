@@ -78,10 +78,7 @@ pip_packages:
 
 rustup_packages:
   argo:
-    - rustc
-    - cargo
-    - rustfmt
-    - clippy
+    - stable
   additional: []
 
 uv_packages:

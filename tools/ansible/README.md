@@ -10,6 +10,8 @@ The playbook installs both groups of `os_packages` on Linux and BSD or
 The other lists are for reference. Each tool has one source. Direct downloads
 go in `upstream_downloads`. On Linux and macOS, uv supplies the build account's
 Python. Ansible uses the interpreter configured in the inventory.
+The rustup lists specify one stable toolchain with rustc, Cargo, rustfmt and
+Clippy. DragonFly and OpenBSD use the system Rust package.
 
 Run from this directory with Ansible and `community.general`. List packages offline with
 
