@@ -104,4 +104,4 @@ upstream_downloads:
     - pip  # PyPI bootstrap wheel
     - age
     - direnv
-    - go
+    - go  # Debian's Go is below the gocryptfs build minimum.

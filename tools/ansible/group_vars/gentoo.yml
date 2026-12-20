@@ -92,8 +92,8 @@ upstream_downloads:
   additional:
     - pip  # PyPI bootstrap wheel
     - direnv
-    - go
-    - Temurin JDK
+    - go  # Includes the runtime license missing from the Gentoo package.
+    - Temurin JDK  # Gentoo's jlink failed to build the Cryptomator runtime.
     - wtype
 
 portage_use: |
