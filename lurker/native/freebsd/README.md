@@ -37,11 +37,12 @@ closing storage. `service lurker_shutdown onestop` explicitly tests that plan
 before a machine shutdown. Keep the selected cohort within the host's measured
 memory capacity.
 
-Measure the complete `onestop` duration before enabling a large list. FreeBSD's
-`rcshutdown_timeout` limits the entire rc.shutdown sequence; allow time for this
-list and the other system services. Set it explicitly with, for example,
-`sudo sysrc rcshutdown_timeout=251` only when that value fits the measured host
-cohort. Close busy mounts normally before requesting shutdown.
+The service uses the earlier of the FreeBSD shutdown watchdog and two
+minutes from the start of rc.shutdown. It subtracts time already spent
+and reserves time for the OS. All mountpoints share that deadline.
+If the remaining time is unknown, the service skips cleanup. On timeout
+it stops waiting and leaves any current close running. An explicit
+`onestop` rehearsal measures the list from the start of that invocation.
 
 User FUSE also needs the ordinary host prerequisites. To persist the installed
 native module and user-mount authorization, an administrator can add fusefs to

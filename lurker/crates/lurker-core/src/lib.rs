@@ -149,13 +149,19 @@ fn run_storage(command: CommandAction, output: Output) -> AppResult<()> {
 
 /// Close a configured encrypted source through the normal teardown path.
 #[cfg(not(target_os = "macos"))]
-pub fn run_configured_close(command: UnmountCommand, output: Output) -> AppResult<()> {
+pub fn run_configured_close(command: UnmountCommand, output: Output) -> AppResult<Option<SessionUpdate>> {
+    close_source(command, output)?;
+    Ok(tracking::after_close())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn close_source(command: UnmountCommand, output: Output) -> AppResult<()> {
     if !command.volume_type.is_directory() {
         #[cfg(target_os = "linux")]
         if command.privilege_mode == PrivilegeMode::Unprivileged {
             return userspace::unmount_source(command, output);
         }
-        return run(CommandAction::Unmount(command), output);
+        return run_storage(CommandAction::Unmount(command), output);
     }
     #[cfg(target_os = "freebsd")]
     if command.volume_type == VolumeType::Pefs {

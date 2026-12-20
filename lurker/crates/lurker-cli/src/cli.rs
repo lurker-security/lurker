@@ -120,6 +120,9 @@ fn confirm(req: &Request) -> AppResult<()> {
 }
 
 fn elevate(args: &[OsString]) -> AppResult<()> {
+    if std::env::var_os("LURKER_SHUTDOWN_DEADLINE").is_some() {
+        return Err(AppError::new("Shutdown requires existing authority."));
+    }
     let exe = std::env::current_exe().map_err(|e| AppError::io("Resolve CLI", e))?;
     let app = trusted_privileged_executable(&exe)?;
     let program = trusted_system_executable(if cfg!(target_os = "openbsd") {

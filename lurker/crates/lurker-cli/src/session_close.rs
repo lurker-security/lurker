@@ -59,7 +59,10 @@ pub fn close(mut command: UnmountCommand, output: &Output) -> AppResult<()> {
             "Configure the encrypted directory or container file as the vault source.",
         ));
     }
-    run_configured_close(command, output.clone())
+    if let Some(update) = run_configured_close(command, output.clone())? {
+        update.finish_cli();
+    }
+    Ok(())
 }
 
 pub fn timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()> {

@@ -199,10 +199,10 @@ impl SessionUpdate {
 }
 
 pub(crate) fn after_close() -> Option<SessionUpdate> {
-    let scope = if cfg!(any(target_os = "linux", target_os = "macos")) {
-        None
-    } else if crate::effective_uid() == 0 {
+    let scope = if crate::effective_uid() == 0 {
         Some(PrivilegeMode::Privileged)
+    } else if cfg!(any(target_os = "linux", target_os = "macos")) {
+        None
     } else {
         Some(PrivilegeMode::Unprivileged)
     };

@@ -103,7 +103,7 @@ def measured_budget(config, rehearsal, backing, *, filesystem="fusefs"):
             or rehearsal.get("backing") != backing or rehearsal.get("mount_filesystem", "fusefs") != filesystem
             or type(elapsed) is not int or elapsed < 0):
         raise ValueError("The measured close must match this shutdown cohort, boot, and backing file")
-    remaining = config["watchdog_seconds"] * 1000 - elapsed
+    remaining = min(120, config["watchdog_seconds"]) * 1000 - elapsed
     if remaining <= 0:
         raise ValueError(f"The cohort close took {elapsed} ms with a {config['watchdog_seconds']} s shutdown watchdog")
     return config | {"status": "ready", "measured_close_ms": elapsed, "watchdog_remaining_ms": remaining}
@@ -183,7 +183,7 @@ def measure_cohort(account, source, mountpoint, query=native, *, filesystem="fus
     provider, backing = mounted_fixture(account, source, mountpoint, query, filesystem=filesystem)
     config = configured_cohort(account, mountpoint, query)
     start = time.monotonic_ns()
-    query(["/usr/sbin/service", "lurker_shutdown", "onestop"], timeout=config["watchdog_seconds"])
+    query(["/usr/sbin/service", "lurker_shutdown", "onestop"], timeout=min(120, config["watchdog_seconds"]))
     elapsed = (time.monotonic_ns() - start + 999999) // 1000000
     if (mount_rows(query(["/sbin/mount", "-p"]), mountpoint)
             or os.path.lexists(provider) or os.path.lexists(provider.with_suffix(""))):

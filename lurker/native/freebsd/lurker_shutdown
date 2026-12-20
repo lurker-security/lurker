@@ -89,7 +89,9 @@ lurker_shutdown_run()
     lurker_shutdown_trusted "$lurker_shutdown_targets" || exit 1
     [ -f "$lurker_shutdown_targets" ] || { warn "Shutdown target list must be a regular file"; exit 1; }
     umask 077
-    directory=$(/usr/bin/mktemp -d /var/run/lurker-shutdown.XXXXXXXX) || exit 1
+    /bin/mkdir -p -m 711 /var/run/lurker || exit 1
+    lurker_shutdown_trusted /var/run/lurker || exit 1
+    directory=$(/usr/bin/mktemp -d /var/run/lurker/shutdown.XXXXXXXX) || exit 1
     snapshot="$directory/targets"
     seen="$directory/seen"
     trap '/bin/rm -f "$snapshot" "$seen"; /bin/rmdir "$directory"' EXIT
@@ -109,11 +111,12 @@ lurker_shutdown_run()
             printf '%s\t%s\n' "$lurker_shutdown_account" "$lurker_shutdown_target"
             continue
         fi
+        [ "$(/bin/date +%s)" -lt "$deadline" ] || exit 124
         uid=$(/usr/bin/id -u "$lurker_shutdown_account") || exit 1
         if [ "$uid" = 0 ]; then
-            /usr/local/bin/lurker unmount --type auto --color=never "$lurker_shutdown_target" || exit 1
+            /usr/local/bin/lurker unmount --color=never "$lurker_shutdown_target" || exit 1
         else
-            /usr/local/bin/sudo -n -u "$lurker_shutdown_account" -- /usr/local/bin/lurker unmount --type auto --color=never "$lurker_shutdown_target" || exit 1
+            /usr/local/bin/sudo -n -u "$lurker_shutdown_account" -- /usr/bin/env LURKER_SHUTDOWN_DEADLINE="$deadline" /usr/local/bin/lurker unmount --color=never "$lurker_shutdown_target" || exit 1
         fi
     done < "$snapshot"
 )
@@ -125,10 +128,36 @@ lurker_shutdown_plan()
 
 lurker_shutdown_stop()
 {
-    lurker_shutdown_run stop
+    local start elapsed budget deadline worker
+    start=$(/bin/date +%s) || return 1
+    case "$rcshutdown_timeout" in ''|*[!0-9]*|0) warn "Unknown shutdown budget"; return 1 ;; esac
+    budget=$rcshutdown_timeout
+    [ "$budget" -le 120 ] || budget=120
+    # rc.shutdown invokes faststop. Only an explicit onestop rehearsal
+    # starts a fresh budget. Count time spent stopping earlier services.
+    if [ "$lurker_shutdown_action" != onestop ]; then
+        elapsed=$(/bin/ps -ww -p "$$,$PPID" -o etimes=,command= |
+            /usr/bin/awk '$0 ~ /\/etc\/rc[.]shutdown( |$)/ { print $1; exit }')
+        case "$elapsed" in ''|*[!0-9]*) warn "Unknown shutdown start"; return 1 ;; esac
+        budget=$((budget - elapsed))
+    fi
+    deadline=$((start + budget - 1))
+    [ "$deadline" -gt "$start" ] || { warn "No shutdown time remains"; return 1; }
+    export LURKER_SHUTDOWN_DEADLINE="$deadline"
+    lurker_shutdown_run stop </dev/null >/dev/null 2>&1 &
+    worker=$!
+    while kill -0 "$worker" 2>/dev/null; do
+        if ! [ "$(/bin/date +%s)" -lt "$deadline" ]; then
+            warn "Shutdown close unfinished. Leaving the current drain alone."
+            return 124
+        fi
+        sleep 0.1
+    done
+    wait "$worker" || { warn "Shutdown close failed"; return 1; }
 }
 
 load_rc_config "$name"
 : ${lurker_shutdown_enable:=NO}
 : ${lurker_shutdown_targets:=/usr/local/etc/lurker/shutdown-targets}
+lurker_shutdown_action="$1"
 run_rc_command "$1"

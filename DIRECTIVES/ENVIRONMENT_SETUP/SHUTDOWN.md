@@ -23,7 +23,10 @@ that opened the vault, with its runtime directory available. Use manual
 `unmount` for tagged mappings or physical devices.
 
 The hook option `--timeout` limits how long the caller waits, in seconds.
-It grants no extra time for shutdown. Keep calls that wait for completion
+For shutdown, export the same `LURKER_SHUTDOWN_DEADLINE` (Unix seconds)
+to every call. Set it before the earlier of the OS deadline and two minutes
+from shutdown start, leaving time for the OS to finish. Skip cleanup if the
+remaining time is unknown. A shorter caller timeout still applies. Keep calls that wait for completion
 out of the path that initiates or approves shutdown or reboot.
 A busy filesystem returns the usual close error and remains mounted. Exit
 status `124` means the normal close may still be running. The hook reports
