@@ -54,12 +54,13 @@ On Gentoo, Ansible initializes missing Portage profiles with `emerge-webrsync`,
 prefers binary packages and allows source builds. It writes the [desktop USE
 flags](../../tools/conf/group_vars/gentoo.yml) to `/etc/portage/package.use/zz-lurker-lab`
 and stops if an existing file conflicts. It builds `wtype` from verified
-source as the login user.
+source as the login user. Gentoo's `dev-java/openjdk` includes the JMODs
+that `jlink` uses to build Cryptomator's private runtime. Setup verifies
+that it can build and start that runtime.
 
-Ansible installs verified upstream Go on Debian and Gentoo and the Temurin
-JDK on Gentoo under `~/.local/opt/`. Setup honors explicit tool paths and
-checks the Go minimum for gocryptfs. On Gentoo it also checks the Go runtime
-license and uses `jlink` to verify the Cryptomator runtime. For a separate Go
+Ansible installs verified upstream Go under `~/.local/opt/` on Debian and
+Gentoo. Setup honors explicit tool paths and checks the Go minimum for
+gocryptfs. On Gentoo it also checks the Go runtime license. For a separate Go
 notice directory, set `LURKER_GO_LICENSE_DIR` in the target build environment.
 
 For the native exFAT cases, provide `mkfs.exfat` from `exfatprogs` and the exFAT driver for the running kernel. Setup records the driver as `kernel.module.exfat`. The suite checks the formatter before it creates a test container.

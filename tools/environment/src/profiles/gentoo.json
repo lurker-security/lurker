@@ -4,7 +4,6 @@
   "release_pattern": "(?:[0-9]+(?:[.][0-9]+)*)?",
   "tool_search": [
     "~/.local/opt/lurker-go/bin",
-    "~/.local/opt/lurker-jdk/bin",
-    "/etc/java-config-2/current-system-vm/bin"
+    "/usr/lib64/openjdk-25/bin"
   ]
 }

@@ -1,52 +1,36 @@
 ---
-- name: Read the installed upstream SDK release
+- name: Read the installed Go release
   ansible.builtin.shell: |
     set -eu
     cd {{ sdk_home | quote }}
-    if [ {{ sdk | quote }} = go ]; then
-      test -s LICENSE
-      bin/go version
-    else
-      test -x bin/javac && test -x bin/jlink || exit 1
-      bin/java --version
-    fi
+    test -s LICENSE
+    bin/go version
   register: installed_sdk
   changed_when: false
   failed_when: false
 
-- name: Resolve a stable upstream release
+- name: Resolve the latest stable Go release
   when: not ansible_check_mode and (installed_sdk.rc != 0 or upgrade_packages)
   vars:
-    major: "{{ setup_inputs.jdk.minimum }}"
     go_release: "{{ catalog.json | selectattr('stable') | first }}"
     go_archive: >-
       {{ go_release.files | selectattr('os', 'equalto', 'linux') | selectattr('arch', 'equalto', 'amd64')
           | selectattr('kind', 'equalto', 'archive') | first }}
-    temurin: "{{ catalog.json | first }}"
-    jdk_archive: "{{ temurin.binary.package }}"
-    version: "{{ go_release.version if sdk == 'go' else temurin.release_name | replace('jdk-', '') }}"
-    url: "{{ 'https://go.dev/dl/' + go_archive.filename if sdk == 'go' else jdk_archive.link }}"
-    digest: "{{ go_archive.sha256 if sdk == 'go' else jdk_archive.checksum }}"
   block:
-    - name: Read the vendor's release catalog
+    - name: Read the Go release catalog
       ansible.builtin.uri:
-        url: >-
-          {{ 'https://go.dev/dl/?mode=json' if sdk == 'go' else
-             'https://api.adoptium.net/v3/assets/latest/' ~ major ~ '/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse' }}
+        url: https://go.dev/dl/?mode=json
       register: catalog
 
-    - name: Verify native SDK source and digest
+    - name: Verify the Go archive name and digest
       ansible.builtin.assert:
         that:
-          - digest is match('^[a-f0-9]{64}$')
-          - >-
-            (sdk == 'go' and go_archive.filename == version + '.linux-amd64.tar.gz') or
-            (sdk == 'Temurin JDK' and temurin.vendor == 'eclipse' and
-             url.startswith('https://github.com/adoptium/temurin' ~ major ~ '-binaries/releases/download/'))
+          - go_archive.sha256 is match('^[a-f0-9]{64}$')
+          - go_archive.filename == go_release.version + '.linux-amd64.tar.gz'
         quiet: true
 
     - name: Install a new SDK in a clean directory
-      when: installed_sdk.rc != 0 or version not in installed_sdk.stdout
+      when: installed_sdk.rc != 0 or go_release.version not in installed_sdk.stdout
       block:
         - name: Create the local software directory
           ansible.builtin.file:
@@ -61,9 +45,9 @@
 
         - name: Verify the archive against the vendor checksum
           ansible.builtin.get_url:
-            url: "{{ url }}"
+            url: "https://go.dev/dl/{{ go_archive.filename }}"
             dest: "{{ staging.path }}/sdk.tar.gz"
-            checksum: "sha256:{{ digest }}"
+            checksum: "sha256:{{ go_archive.sha256 }}"
 
         - name: Extract the SDK without mixing files from different releases
           ansible.builtin.unarchive:
@@ -76,10 +60,9 @@
             set -eu
             cd {{ staging.path | quote }}
             dest={{ sdk_home | quote }}
-            release={{ ('go' if sdk == 'go' else temurin.release_name) | quote }}
-            test -d "$release/bin"
+            test -d go/bin
             if [ -d "$dest" ]; then mv "$dest" previous; fi
-            mv "$release" "$dest" || { mv previous "$dest"; exit 1; }
+            mv go "$dest" || { mv previous "$dest"; exit 1; }
       always:
         - name: Remove temporary files and the superseded SDK
           ansible.builtin.file:

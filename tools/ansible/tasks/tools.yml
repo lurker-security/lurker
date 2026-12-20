@@ -43,13 +43,11 @@
   register: go_install
   changed_when: "'changed' in go_install.stdout_lines"
 
-- name: Install the upstream Go and JDK distributions where required
-  ansible.builtin.include_tasks: sdk.yml
-  loop: "{{ downloads | intersect(['go', 'Temurin JDK']) | sort }}"
-  loop_control:
-    loop_var: sdk
+- name: Install upstream Go
+  ansible.builtin.include_tasks: go.yml
+  when: "'go' in downloads"
   vars:
-    sdk_home: "{{ login_home }}/.local/opt/lurker-{{ 'go' if sdk == 'go' else 'jdk' }}"
+    sdk_home: "{{ login_home }}/.local/opt/lurker-go"
 
 - name: Install the private macOS packaging libraries
   when: pip_packages is defined

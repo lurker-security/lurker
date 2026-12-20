@@ -18,6 +18,7 @@ os_packages:
     - dev-build/meson
     - dev-build/ninja
     - dev-java/maven-bin
+    - dev-java/openjdk:25
     - dev-lang/perl
     - dev-libs/json-c
     - dev-libs/libgcrypt
@@ -85,7 +86,6 @@ upstream_downloads:
   additional:
     - direnv
     - go  # Includes the runtime license missing from the Gentoo package.
-    - Temurin JDK  # Gentoo's jlink failed to build the Cryptomator runtime.
     - wtype
 
 portage_use: |
