@@ -9,9 +9,8 @@ The [support catalog](../SPECS/CATALOGS/README.md) distinguishes stable
 and experimental paths. A target stays unqualified until the packaged
 implementation passes the applicable [native cases](../TEST_SUITES/README.md).
 
-The [file vault privilege plan](VAULT_PRIVILEGE_MODES/README.md) covers
-only [existing implementations](VAULT_PRIVILEGE_MODES/PLATFORMS.md#current-implementations).
-Keep the new ports below independent of privilege selection.
+Keep the new ports below independent of [privilege selection for existing
+file vaults](../../docs/usage.md#luks-and-veracrypt-file-modes).
 
 ## Integration order
 

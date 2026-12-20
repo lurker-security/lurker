@@ -20,9 +20,12 @@ Each request checks only the tools its operation needs.
    request that needs authorization. Expose the same result to both clients.
 4. Verify that removing an unrelated tool leaves other operations usable
    and that an incompatible helper rejects a request before execution.
-5. Resolve [vault privilege selection](VAULT_PRIVILEGE_MODES/README.md)
+5. Resolve [file vault privileges](../SPECS/ARCHITECTURE.md#core-invariants)
    by method, source and operation. Return crypto authority, any required
    filesystem authorization and the reason for each disabled choice.
+6. Complete security review and native package qualification for each
+   advertised mode. On Linux, test explicit mode selection and reopening
+   the same file in both directions for LUKS1, LUKS2 and VeraCrypt.
 
 The [current dispatch and integration rules](../SPECS/CATALOGS/PLATFORMS.md)
 define the behavior that the change must preserve.

@@ -21,7 +21,7 @@
 ## Remove the public Method List action
 
 - [ ] Remove `methodList` from the CLI and desktop. Keep `--help` for supported methods, actions and syntax.
-- [ ] Keep runtime compatibility and dependency checks internal, including [per-mode capabilities](VAULT_PRIVILEGE_MODES/README.md) previously planned for `methodList --json`.
+- [ ] Keep runtime compatibility and dependency checks internal, including [capabilities for each vault mode](BACKEND_REGISTRY.md#work).
 - [ ] Show unavailable methods and reasons in desktop selectors. Report missing dependencies when an affected CLI command runs.
 
 ## Rename Method Benchmark

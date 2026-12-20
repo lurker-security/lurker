@@ -167,8 +167,8 @@ other processes under that UID. A private path is useful against other users.
 The [earlier Linux study](linux-userspace.md) describes a historical
 `--unprivileged` switch and desktop selector. At this baseline the
 [core router](../../lurker/crates/lurker-core/src/actions/route.rs)
-selects eligible files automatically. The [new plan](../../DIRECTIVES/PLAN/VAULT_PRIVILEGE_MODES/README.md)
-keeps automatic defaults when the user omits the new two-value option.
+selects eligible files automatically. The [current CLI](../usage.md#luks-and-veracrypt-file-modes)
+keeps automatic selection when the user omits `--mode`.
 
 - https://raw.githubusercontent.com/veracrypt/VeraCrypt/7afc449f2bc69366e8b67b82ad66201325d318c3/src/Driver/Fuse/FuseService.cpp
 - https://github.com/lkl/linux

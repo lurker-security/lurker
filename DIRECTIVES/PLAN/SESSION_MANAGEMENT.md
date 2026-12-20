@@ -221,7 +221,7 @@ Discard runtime files from previous boots. If they survive a reboot, remove
 them on the next backend use without restoring or archiving them.
 
 A record never authorizes an operation. Recheck the live source, mapping,
-mount and owner under the [existing privilege rules](VAULT_PRIVILEGE_MODES/README.md).
+mount and owner under the [existing privilege rules](../SPECS/ARCHITECTURE.md#core-invariants).
 Preserve physical device and mirror checks, file-backed device ownership,
 worker flush confirmation and [native close guarantees](../SPECS/CATALOGS/PLATFORMS.md).
 
