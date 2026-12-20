@@ -1,8 +1,11 @@
 """Fetch pinned HTTPS inputs and extract regular-file SDK archives."""
 
+from datetime import timezone
+from email.utils import parsedate_to_datetime
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
+import random
 import re
 import shutil
 import tarfile
@@ -14,6 +17,11 @@ import urllib.request
 
 from .records import sha256_file
 from .source import private_directory
+
+
+DOWNLOAD_ATTEMPTS = 8
+MAX_BACKOFF = 5 * 60
+DOWNLOAD_TIMEOUT = 30 * 60
 
 
 class HTTPSOnly(urllib.request.HTTPRedirectHandler):
@@ -34,22 +42,47 @@ def https_bytes(url, *, limit=16 * 1024**2, headers=None):
     return data
 
 
-def open_download(url):
-    """Allow simultaneous native builds to back off on an upstream rate limit."""
+def retry_after_seconds(value):
+    """Accept either HTTP delay seconds or a date. Ignore malformed hints."""
+    if not value:
+        return 0
+    value = value.strip()
+    if value.isascii() and value.isdecimal():
+        return float(value)
+    try:
+        when = parsedate_to_datetime(value)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return max(0, when.timestamp() - time.time())
+    except (ValueError, TypeError, OverflowError, OSError):
+        return 0
+
+
+def open_download(url, deadline=None):
+    """Spread simultaneous host retries over a bounded window after HTTP 429."""
+    if deadline is None:
+        deadline = time.monotonic() + DOWNLOAD_TIMEOUT
     opener = urllib.request.build_opener(HTTPSOnly())
-    for delay in (10, 30, 90, None):
+    for attempt in range(DOWNLOAD_ATTEMPTS):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("download deadline expired")
         try:
-            return opener.open(url, timeout=60)
+            return opener.open(url, timeout=min(60, remaining))
         except urllib.error.HTTPError as error:
             error.close()
-            if error.code != 429 or delay is None:
+            if error.code != 429 or attempt + 1 == DOWNLOAD_ATTEMPTS:
                 raise
-            retry = error.headers.get("Retry-After")
-            if retry is not None:
-                if not retry.isdecimal() or int(retry) > 120:
-                    raise
-                delay = max(delay, int(retry))
-            time.sleep(delay)
+            retry = retry_after_seconds((error.headers or {}).get("Retry-After"))
+            # Keep room for jitter even when exponential backoff reaches its cap.
+            backoff = min(10 * 3**attempt, MAX_BACKOFF)
+            jitter = min(backoff / 2, 30)
+            delay = max(retry, min(backoff, MAX_BACKOFF - jitter))
+            remaining = deadline - time.monotonic()
+            if delay >= remaining:
+                raise
+            window = min(jitter, max(0, MAX_BACKOFF - delay), (remaining - delay) / 2)
+            time.sleep(delay + random.uniform(0, window))
 
 
 def fetch_pinned(record, cache):
@@ -72,8 +105,14 @@ def fetch_pinned(record, cache):
         temporary = Path(output.name)
         try:
             count, actual = 0, hashlib.sha256()
-            with open_download(url) as response:
-                while chunk := response.read(1024**2):
+            deadline = time.monotonic() + DOWNLOAD_TIMEOUT
+            with open_download(url, deadline) as response:
+                while True:
+                    chunk = response.read1(1024**2)
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("download deadline expired")
+                    if not chunk:
+                        break
                     count += len(chunk)
                     if count > size:
                         raise ValueError("download exceeds its size limit")

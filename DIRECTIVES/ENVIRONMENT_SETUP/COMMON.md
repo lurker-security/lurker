@@ -55,6 +55,20 @@ VM configuration and storage capacity to the administrator.
 
 Use `lurker-env doctor` to check the requirements on each host. Build and QA check their own requirements directly.
 
+## Pinned source downloads
+
+The shared downloader checks the host's cached file against the pinned SHA-256
+digest before reuse. On a cache miss, it allows up to eight HTTPS attempts
+within 30 minutes per file, including waits and transfer time.
+Only HTTP 429 triggers a retry. The delay grows exponentially from 10 seconds
+with random jitter and a five-minute cap to spread requests across hosts.
+
+A valid `Retry-After` in seconds or as an HTTP date sets the minimum wait,
+even above five minutes. If the wait leaves no time for another attempt,
+the downloader returns the rate-limit error. It discards partial, late or
+unverified downloads. These rules apply to pinned sources fetched by Setup
+and Build. Native package managers retain their own retry policies.
+
 ## Build and test host requirements
 
 Apply each requirement only to the operations that use it. Build checks
