@@ -96,13 +96,6 @@ Keep existing storage commands unchanged. Use `lurker close` for vaults
 and `lurker unmount` for encrypted directories. A filesystem-only OS
 unmount leaves a vault Opened if its crypto mapping remains active.
 
-Before retiring `sessionClose`, document how existing Linux and BSD
-[shutdown scripts](../ENVIRONMENT_SETUP/SHUTDOWN.md) can close configured
-sources without prompting, escalating privileges or losing the optional
-timeout. The [FreeBSD service](../../lurker/native/freebsd/lurker_shutdown)
-already uses `lurker unmount`. Check its obsolete `--type auto` argument
-separately.
-
 ### Desktop
 
 Use one Sessions screen shared by Vault and Directory. Exclude File and
@@ -110,6 +103,34 @@ Shredder. Offer Mount, Unmount and Close for vaults where supported and
 Close for mounted directories. Use the existing storage operations through
 `lurker-core` and `lurker-helper`. Refresh on entry, on request and after
 each operation. No polling is required.
+
+## Shutdown and reboot
+
+Keep graceful cleanup where it protects data in physical vaults, virtual
+disk vaults and encrypted directories. Flush writes and unmount the
+filesystem or export its ZFS pool before releasing the encrypted storage.
+Preserve native cleanup, Linux userspace worker shutdown and FreeBSD
+XFS/Btrfs flush checks. Keep Cryptomator's JVM hook on Linux and macOS
+and its managed close on FreeBSD.
+
+**Two minutes is the limit for the whole shutdown or reboot.** All Lurker
+hooks and sessions share the remaining time. Respect any earlier OS
+deadline and leave time for the OS to finish. Lurker can bound its own
+waits only. If the remaining time is unknown, let the OS proceed without
+waiting for cleanup.
+
+Follow the [platform shutdown rules](../SPECS/CATALOGS/PLATFORMS.md#shutdown-and-reboot).
+Never block shutdown or reboot, request more time, prompt or require a
+successful close. Use existing authority only. Stop waiting at the deadline.
+Never force a detach or report an unfinished close as successful.
+A hardware power cut can interrupt writes before any hook runs.
+
+Keep the [FreeBSD service](../../lurker/native/freebsd/lurker_shutdown)
+opt-in. A reboot stalled with a suspended ZFS pool on a physical VeraCrypt
+vault. In a separate test, sending VeraCrypt `SIGTERM` left the pool active.
+The service gives ZFS time to export while VeraCrypt still handles I/O.
+A rehearsal took 111 seconds to close 43 mounts. The service processes
+mounts one at a time without an overall deadline.
 
 ## Runtime layout proposal
 
@@ -201,8 +222,18 @@ and [native close guarantees](../SPECS/CATALOGS/PLATFORMS.md) through a purge.
 - [ ] After a purge, mount, unmount, remount and close where supported.
   Reopen and compare written data. Verify busy refusal, safe retry and
   rejection of replaced resources. Confirm clean close leaves no history.
-- [ ] Verify stale cleanup on list and screen entry, privilege separation,
-  noninteractive hooks and the absence of session records for file encryption.
+- [ ] Verify stale cleanup on list and screen entry, privilege separation
+  and the absence of session records for file encryption.
+- [ ] Before retiring `sessionClose`, document how existing Linux and BSD
+  [shutdown scripts](../ENVIRONMENT_SETUP/SHUTDOWN.md) can close configured
+  sources noninteractively. Preserve shorter caller timeouts within the
+  shared deadline. Verify that a stalled worker cannot hold up shutdown.
+- [ ] Fix the FreeBSD service's obsolete `--type auto` argument, enforce the
+  shared deadline and remove the [251-second timeout example](../../lurker/native/freebsd/README.md).
+  Verify ZFS export before VeraCrypt dismount on a disposable test host.
+- [ ] Measure total shutdown and reboot time with multiple sessions, recent
+  writes, a busy mount and a stalled close. Check the two-minute limit,
+  reopen storage and verify filesystem health and saved data.
 - [ ] Update the action catalog, help, usage, helper capabilities, shutdown
   hooks, QA expectations and owning specifications together. Retire this
   plan only after native verification.
