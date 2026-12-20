@@ -16,6 +16,7 @@ sys.path.insert(0, str(PROJECT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import inputs
     from lurker_lab.common.macos import FUSE_T_HELPER
+    from lurker_lab.common.macos_fuse import FUSE_T, MACFUSE, require_build_library
     from lurker_lab.common.recipes.veracrypt import macos_sources
 finally:
     sys.path.pop(0)
@@ -28,11 +29,11 @@ SOURCES = macos_sources(RELEASE)
 
 FOLDER_FUSE_MOUNT = inputs("folders", PROJECT)["macos_mount"]
 # Explicit native transport for hosts with the separately approved kernel driver.
-MACFUSE_REFERENCE = {"package": "fuse", "library": "/usr/local/lib/libfuse.2.dylib",
+MACFUSE_REFERENCE = {"package": "fuse", "library": str(MACFUSE),
                      "info": "/Library/Filesystems/macfuse.fs/Contents/Info.plist"}
 FUSE_RUNTIMES = {
     "macfuse": {**MACFUSE_REFERENCE, "flags": []},
-    "fuse-t": {"package": "fuse-t", "library": "/usr/local/lib/libfuse-t.dylib",
+    "fuse-t": {"package": "fuse-t", "library": str(FUSE_T),
                "flags": ["WITHFUSET=1", "VC_OSX_FUSET=1"]},
 }
 
@@ -163,7 +164,7 @@ def fuse_runtime_info(runtime):
     run("pkg-config", "--exists", package)
     api_version = run("pkg-config", "--modversion", package, capture=True).strip()
     library = configuration["library"]
-    require_administrator_controlled(library)
+    require_build_library(library)
     return {"implementation": runtime, "version": api_version, "api_version": api_version,
             "pkg_config": package, "library": library, "library_sha256": sha256(library)}
 
@@ -340,7 +341,7 @@ def stage_macho(source_binary, destination, frameworks, architecture, *, fuse_ru
             if runtime is not None:
                 if runtime != (fuse_runtime or "fuse-t") or (runtime == "macfuse" and external_fuse != MACFUSE_REFERENCE["library"]):
                     raise RuntimeError(f"Unsupported external FUSE dependency: {dependency}")
-                require_administrator_controlled(external_fuse)
+                require_build_library(external_fuse)
                 resolved_runtime = external_fuse_runtime(str(Path(external_fuse).resolve()))
                 if resolved_runtime is not None and resolved_runtime != runtime:
                     raise RuntimeError(f"External FUSE alias resolves to a different runtime: {external_fuse}")

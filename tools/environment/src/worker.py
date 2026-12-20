@@ -276,7 +276,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             capabilities.append(capability("setting.freebsd." + name, expected, settings[name],
                                            settings[name] == expected, "Apply the managed FreeBSD setup settings."))
     if host.id == "macos":
-        from lurker_lab.common import macos
+        from lurker_lab.common import macos, macos_fuse
         if request["action"] != "doctor":
             from . import homebrew_bootstrap
             brew = homebrew_bootstrap.inspect()
@@ -286,6 +286,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         if not python:
             python = next((item['observed'].get('path') for item in capabilities if item['id'] == 'tool.python'), None)
         capabilities.extend(macos.capabilities(identity, python))
+        capabilities.append(macos_fuse.build_capability())
     if host.id == "netbsd":
         capabilities.append(capability("setting.netbsd.puffs", netbsd.EXPECTED, settings,
                                        settings == netbsd.EXPECTED, "Apply the native NetBSD puffs setup settings."))

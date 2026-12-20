@@ -8,6 +8,7 @@ import shutil
 import subprocess
 
 from lurker_lab.common.commands import stop_group
+from lurker_lab.common import macos_fuse
 from lurker_lab.common.validation import seconds_left
 from lurker_lab.common.transport.jobs import birth_signature
 from lurker_lab.common.records import sha256_file
@@ -180,6 +181,8 @@ def check(host, identity, tools, environment, *, minimums, source=False, deadlin
             rows.append(_record("bsd-build-libraries", observed, observed.get("exit") == 0,
                                 f"Provide the native development files for {' and '.join(libraries)}."))
     if identity.system == "Darwin" and not source:
+        fuse = macos_fuse.build_capability()
+        rows.append(_record(fuse["id"], fuse["observed"], fuse["status"] == "ready", fuse["action"]))
         python = next(row for row in rows if row["id"] == "tool.python")
         cache = getattr(host, "roots", {}).get("cache_root")
         if isinstance(cache, str) and cache.startswith("~/"):

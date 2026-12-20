@@ -26,6 +26,21 @@ and writes a `.sha256` file. Set `CODESIGN_IDENTITY` for distribution
 signing. Notarize the signed release separately.
 https://developer.apple.com/developer-id/
 
+## FUSE build inputs
+
+Setup and release Build check the macFUSE 2, macFUSE 3 and FUSE-T library
+paths before compilation. Only the two real directories `/usr/local/lib`
+and `/usr/local/include` may belong to either root or the unprivileged
+build account. Their ancestors and the libraries must belong to root.
+Directories and regular files must deny group and other writes. A root-owned
+`libfuse-t.dylib` alias may point directly to its versioned library in the
+same directory. A failed prerequisite blocks the Mac. Permission errors
+identify the path, observed UID, GID and mode, and the required access.
+
+Native builders repeat the checks when using and staging the libraries.
+This allowance applies only to build inputs. Runtime helpers and all
+privileged operations still require administrator-controlled paths.
+
 ## Application icon
 
 The DMG builder uses the [verified icon exports](../README.md#application-icons)

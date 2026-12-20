@@ -139,6 +139,8 @@ class WorkerTests(unittest.TestCase):
             stack.enter_context(patch.dict(os.environ, dict(os.environ)))
             stack.enter_context(patch("lurker_lab.environment.worker.HostLock"))
             stack.enter_context(patch("lurker_lab.common.macos.capabilities", return_value=[]))
+            stack.enter_context(patch("lurker_lab.common.macos_fuse.require_build_library",
+                                      side_effect=RuntimeError("Unsafe FUSE build input /usr/local/include")))
             brew = {"state": "ready", "version": "Homebrew 5.0", "path": "/opt/homebrew/bin/brew"}
             stack.enter_context(patch("lurker_lab.environment.homebrew_bootstrap.inspect", return_value=brew))
             replacements = {
@@ -159,6 +161,8 @@ class WorkerTests(unittest.TestCase):
             observed = {c["id"]: c for c in result["receipt"]["capabilities"]}
             self.assertEqual(observed["macos.homebrew"]["observed"], brew)
             self.assertEqual(observed["macos.homebrew"]["status"], "ready")
+            self.assertEqual(observed["macos.fuse-build-inputs"]["status"], "blocked")
+            self.assertIn("/usr/local/include", observed["macos.fuse-build-inputs"]["action"])
             environment = activation.call_args.args[1]
             self.assertEqual(environment["PYTHONPATH"], "/private/dmg-site")
             self.assertEqual(environment["PYTHONDONTWRITEBYTECODE"], "1")

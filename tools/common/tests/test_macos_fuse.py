@@ -1,0 +1,60 @@
+from pathlib import Path
+import stat
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.common import macos_fuse as fuse
+
+
+class MacFuseBuildInputs(unittest.TestCase):
+    def setUp(self):
+        self.target = Path("libfuse-t-1.2.9.dylib")
+        self.entries = {}
+        for path in (*fuse.LIB.parents, fuse.LIB, fuse.INCLUDE):
+            self.entry(path, 0, stat.S_IFDIR | 0o755)
+        for path in (fuse.MACFUSE, fuse.MACFUSE3, fuse.LIB / self.target):
+            self.entry(path, 0, stat.S_IFREG | 0o755)
+        self.entry(fuse.FUSE_T, 0, stat.S_IFLNK | 0o777)
+        self.enterContext(patch.object(Path, "lstat", autospec=True, side_effect=self.entries.__getitem__))
+        self.enterContext(patch.object(Path, "readlink", autospec=True, side_effect=lambda path: self.target))
+        self.enterContext(patch.object(fuse.os, "getuid", return_value=703))
+        self.euid = self.enterContext(patch.object(fuse.os, "geteuid", return_value=703))
+
+    def entry(self, path, uid, mode):
+        self.entries[path] = SimpleNamespace(st_uid=uid, st_gid=20, st_mode=mode)
+
+    def test_root_and_login_owned_directories(self):
+        for uid in (0, 703):
+            for path in (fuse.LIB, fuse.INCLUDE):
+                self.entry(path, uid, stat.S_IFDIR | 0o755)
+            self.assertEqual(fuse.build_capability()["status"], "ready")
+        self.euid.return_value = 0
+        self.assertEqual(fuse.build_capability()["status"], "blocked")
+
+    def test_bad_directory_reports_actual_and_expected_ownership_and_mode(self):
+        for path in (fuse.LIB, fuse.INCLUDE):
+            for uid, mode in ((501, 0o755), (703, 0o775), (0, 0o777)):
+                with self.subTest(path=path, uid=uid, mode=mode):
+                    self.entry(path, uid, stat.S_IFDIR | mode)
+                    row = fuse.build_capability()
+                    self.assertEqual(row["status"], "blocked")
+                    for detail in (str(path), f"uid {uid}", f"{mode:04o}", "uid 0 or 703", "write bits"):
+                        self.assertIn(detail, row["action"])
+            self.entry(path, 0, stat.S_IFDIR | 0o755)
+
+    def test_exception_never_extends_to_ancestors_libraries_or_aliases(self):
+        for path in (fuse.LIB.parent, fuse.MACFUSE, fuse.MACFUSE3, fuse.FUSE_T, fuse.LIB / self.target):
+            with self.subTest(path=path):
+                self.entries[path].st_uid = 703
+                self.assertIn(str(path), fuse.build_capability()["action"])
+                self.entries[path].st_uid = 0
+        self.entries[fuse.MACFUSE].st_mode |= 0o020
+        self.assertEqual(fuse.build_capability()["status"], "blocked")
+
+    def test_linked_directory_redirected_alias_and_chained_alias_are_rejected(self):
+        for path in (fuse.LIB, fuse.INCLUDE, fuse.LIB / self.target):
+            with patch.object(self.entries[path], "st_mode", stat.S_IFLNK | 0o755):
+                self.assertEqual(fuse.build_capability()["status"], "blocked")
+        for self.target in (Path("/tmp/libfuse-t-1.2.9.dylib"), fuse.MACFUSE):
+            self.assertEqual(fuse.build_capability()["status"], "blocked")

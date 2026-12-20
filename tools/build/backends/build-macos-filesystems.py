@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned
+from lurker_lab.common.macos_fuse import MACFUSE, require_build_library
 from lurker_lab.common.formats.macos_app import (
     FILESYSTEM_LICENSES, FILESYSTEM_MANIFEST, FILESYSTEM_SOURCES,
     tree_files, verify_filesystem_stage,
@@ -142,6 +143,7 @@ def build(work, jobs):
     run(ntfs, "make", "-C", "ntfsprogs", "mkntfs", "-j" + str(jobs))
 
     # exFAT needs macFUSE 2 even when FUSE-T and macFUSE 3 are installed.
+    require_build_library(MACFUSE)
     pc = work / "macfuse2-pc"
     pc.mkdir()
     shutil.copyfile("/usr/local/lib/pkgconfig/fuse.pc", pc / "fuse.pc")

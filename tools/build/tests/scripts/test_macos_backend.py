@@ -298,7 +298,7 @@ class MacBackendTests(unittest.TestCase):
 
             with patch.object(backend, "dependencies", side_effect=deps), \
                  patch.object(backend, "architectures", return_value={"arm64"}), \
-                 patch.object(backend, "require_administrator_controlled"), \
+                 patch.object(backend, "require_build_library"), \
                  patch.object(backend, "run", side_effect=run):
                 targets, external = backend.stage_macho(source, destination, frameworks, "arm64")
             self.assertEqual(len(targets), 2)
@@ -340,7 +340,7 @@ class MacBackendTests(unittest.TestCase):
             calls = []
             with patch.object(backend, "architectures", return_value={"arm64"}), \
                  patch.object(backend, "dependencies", side_effect=[["@rpath/libfuse-t.dylib"], []]), \
-                 patch.object(backend, "require_administrator_controlled"), \
+                 patch.object(backend, "require_build_library"), \
                  patch.object(backend, "run", side_effect=lambda *a, **kw: calls.append(a) or ""):
                 _, external = backend.stage_macho(source, destination, root / "output/Frameworks", "arm64")
             self.assertEqual(external, ["/usr/local/lib/libfuse-t.dylib"])
@@ -355,12 +355,12 @@ class MacBackendTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "Unsupported external FUSE dependency"):
                     backend.stage_macho(source, root / "out/backend", root / "out/Frameworks", "arm64", fuse_runtime="macfuse")
 
-    def test_explicit_macfuse_stays_external_and_checks_administrator_control(self):
+    def test_explicit_macfuse_stays_external_and_checks_build_library(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary); source = root / "source"; source.write_bytes(b"exe")
             with patch.object(backend, "architectures", return_value={"arm64"}), \
                  patch.object(backend, "dependencies", side_effect=[["/usr/local/lib/libfuse.2.dylib"], []]), \
-                 patch.object(backend, "require_administrator_controlled") as trusted, \
+                 patch.object(backend, "require_build_library") as trusted, \
                  patch.object(backend, "run", return_value=""):
                 _, external = backend.stage_macho(source, root / "out/backend", root / "out/Frameworks", "arm64", fuse_runtime="macfuse")
             trusted.assert_called_once_with("/usr/local/lib/libfuse.2.dylib")
@@ -372,7 +372,7 @@ class MacBackendTests(unittest.TestCase):
             root = Path(temporary); source = root / "source"; source.write_bytes(b"exe")
             with patch.object(backend, "architectures", return_value={"arm64"}), \
                  patch.object(backend, "dependencies", side_effect=[["/usr/local/lib/libfuse.2.dylib"], []]), \
-                 patch.object(backend, "require_administrator_controlled") as trusted, \
+                 patch.object(backend, "require_build_library") as trusted, \
                  patch.object(backend, "run", return_value=""):
                 with self.assertRaisesRegex(RuntimeError, "Unsupported external FUSE dependency"):
                     backend.stage_macho(source, root / "out/backend", root / "out/Frameworks", "arm64", fuse_runtime="fuse-t")

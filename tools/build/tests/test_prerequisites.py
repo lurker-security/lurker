@@ -47,8 +47,9 @@ class ReleasePrerequisitesTests(unittest.TestCase):
             self.assertEqual(bool(row["action"]), row["status"] == "blocked")
         return indexed
 
+    @patch.object(prerequisites.macos_fuse, "require_build_library", return_value=None)
     @patch.object(prerequisites, "packaging_runtime", return_value={"site": "/private/verified"})
-    def test_each_package_format_without_install_or_qa_tools(self, packaging):
+    def test_each_package_format_without_install_or_qa_tools(self, packaging, library):
         packagers = ["makepkg", "dpkg-deb", "dpkg-deb", "rpmbuild", "rpmbuild", None,
                      "pkg", "pkg_create", "pkg_create", "pkg", "hdiutil"]
         for target, command in zip(HOST_IDS, packagers, strict=True):
@@ -64,9 +65,11 @@ class ReleasePrerequisitesTests(unittest.TestCase):
                 self.assertFalse((self.root / "mutated").exists())
                 self.assertEqual([name for name, row in rows.items() if row["status"] != "ready"], [])
         packaging.assert_called_once()
+        self.assertEqual(library.call_count, 3)
 
+    @patch.object(prerequisites.macos_fuse, "require_build_library", return_value=None)
     @patch.object(prerequisites, "packaging_runtime", return_value={"site": "/private/verified"})
-    def test_mac_rustup_discovery_and_explicit_compiler_use_the_probed_tools(self, packaging):
+    def test_mac_rustup_discovery_and_explicit_compiler_use_the_probed_tools(self, packaging, library):
         host = SimpleNamespace(id="macos", tools=self.tools.copy())
         host.tools.pop("cargo")
         host.tools.pop("clang")
@@ -214,7 +217,11 @@ class ReleasePrerequisitesTests(unittest.TestCase):
             self.assertEqual(caught.exception.output, "partial")
 
     def test_mac_missing_libraries_block_packaging(self):
-        rows = self.observe("macos")
+        with patch.object(prerequisites.macos_fuse, "require_build_library",
+                          side_effect=RuntimeError("Unsafe FUSE build input /usr/local/lib")):
+            rows = self.observe("macos")
+        self.assertEqual(rows["macos.fuse-build-inputs"]["status"], "blocked")
+        self.assertIn("/usr/local/lib", rows["macos.fuse-build-inputs"]["action"])
         self.assertEqual(rows["build.macos-dmg-runtime"]["status"], "blocked")
         self.assertNotIn("tool.readelf", rows)
 

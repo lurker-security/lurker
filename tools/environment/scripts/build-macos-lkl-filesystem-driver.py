@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import platform
 import shutil
-import stat
 import subprocess
 import sys
 import time
@@ -18,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import inputs
+    from lurker_lab.common.macos_fuse import MACFUSE3 as MACFUSE_LIBRARY, require_build_library
 finally:
     sys.path.pop(0)
 
@@ -33,7 +33,6 @@ KERNEL_EXPORTS = {
     "_lkl_start_kernel", "_lkl_sys_halt", "_lkl_syscall", "_lkl_trigger_irq",
     "___vmalloc_noprof", "_blake2s_compress_generic", "_init_thread_info", "_jiffies_64",
 }
-MACFUSE_LIBRARY = Path("/usr/local/lib/libfuse3.4.dylib")
 
 
 def sha256(path: Path) -> str:
@@ -42,14 +41,6 @@ def sha256(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
-
-
-def checked_host_dependency(path: Path) -> None:
-    """Check the actual native library and every resolved path ancestor."""
-    for item in (path.resolve(strict=True), *path.resolve(strict=True).parents):
-        info = item.stat()
-        if info.st_uid != 0 or stat.S_IMODE(info.st_mode) & 0o022:
-            raise ValueError(f"Expected an administrator-owned, protected dependency: {item}")
 
 
 def kernel_exports(symbols: str) -> set[str]:
@@ -133,7 +124,7 @@ def main() -> int:
         ).strip()
         if revision != LKL_COMMIT or tree != LKL_TREE:
             parser.error(f"Expected pinned companion LKL {LKL_COMMIT}")
-    checked_host_dependency(MACFUSE_LIBRARY)
+    require_build_library(MACFUSE_LIBRARY)
     patch = ROOT / "lurker/native/macos/lklfuse-darwin.patch"
     flush_patch = ROOT / "lurker/native/macos/lkl-darwin-flush.patch"
     symbols_patch = ROOT / "lurker/native/macos/lkl-darwin-symbols.patch"

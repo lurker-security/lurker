@@ -106,6 +106,10 @@ Ansible installs missing Homebrew as the login user with the SHA-256-verified
 upstream installer. It manages the build formulae and installs the two external
 FUSE packages through Homebrew casks. Approve the extensions on the Mac.
 
+Setup checks the [FUSE build inputs](../BUILD_AND_PACKAGING/packaging/macos-backends.md#fuse-build-inputs)
+separately from the administrator-controlled runtime helpers. It reports
+an unsafe path as blocked and leaves ownership and permissions alone.
+
 - **VeraCrypt** uses native macFUSE. Approval may require Reduced Security
   in macOS Recovery.
 - **Directory engines** use local FUSE-T FSKit on macOS 26 or later.
