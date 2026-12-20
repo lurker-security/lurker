@@ -71,7 +71,6 @@ os_packages:
     - pam-devel
     - pcsc-lite-devel
     - perl
-    - python3-devel
     - rpm-build
     - sway
     - systemd-devel

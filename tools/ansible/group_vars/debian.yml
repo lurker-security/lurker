@@ -65,7 +65,6 @@ os_packages:
     - libxrandr-dev
     - libzstd-dev
     - ntfs-3g
-    - python3-venv
     - sway
     - unzip
     - wtype

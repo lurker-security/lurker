@@ -68,7 +68,6 @@ os_packages:
     - Mesa-libGL-devel
     - pam-devel
     - pcsc-lite-devel
-    - python3-devel
     - rpm-build
     - sway
     - sway-branding-upstream

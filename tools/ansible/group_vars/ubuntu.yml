@@ -65,7 +65,6 @@ os_packages:
     - libxkbcommon-x11-dev
     - libxrandr-dev
     - libzstd-dev
-    - python3-venv
     - sway
     - unzip
     - wtype
