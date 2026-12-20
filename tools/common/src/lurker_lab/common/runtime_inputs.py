@@ -13,7 +13,7 @@ import ds_store,mac_alias
 assert all(pathlib.Path(module.__file__).resolve().is_relative_to(site.resolve()) for module in (ds_store,mac_alias))
 scratch=pathlib.Path('/private/tmp/lurker')
 scratch.mkdir(mode=0o1700,exist_ok=True)
-if scratch.is_symlink() or scratch.stat().st_uid not in (0,os.geteuid()) or not scratch.stat().st_mode & 0o1000:raise ValueError('Unsafe temporary directory')
+if scratch.is_symlink() or scratch.stat().st_uid not in (0,os.geteuid()) or (scratch.stat().st_mode & 0o022 and not scratch.stat().st_mode & 0o1000):raise ValueError('Unsafe temporary directory')
 with tempfile.TemporaryDirectory(prefix='lurker-dmg-runtime-',dir=scratch) as temporary:
  root=pathlib.Path(temporary);payload=root/'probe.txt';payload.write_bytes(b'private DMG runtime probe')
  # Alias serialization belongs to the packager's HFS+ image. APFS file IDs
