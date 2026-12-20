@@ -887,13 +887,18 @@ index 6532197..5e8c13b 100644
  static int memfd_create(const char *name, unsigned int flags)
  {
  	return syscall(SYS_memfd_create, name, flags);
-@@ -69,7 +71,16 @@ xfile_create_fd(
+@@ -69,7 +71,21 @@ xfile_create_fd(
  	 * causes -EINVAL on old kernels, so fall back to omitting it so that
  	 * new xfs_repair can run on an older recovery cd kernel.
  	 */
 -	fd = memfd_create(description, MFD_CLOEXEC | MFD_NOEXEC_SEAL);
 +#ifdef LURKER_DARWIN_MKFS
-+ char template[] = "/tmp/lurker-xfs-scratch-XXXXXX";
++ char template[] = "/private/tmp/lurker/xfs-scratch-XXXXXX";
++ struct stat parent;
++ if (mkdir("/private/tmp/lurker", 01700) && errno != EEXIST) return -1;
++ if (lstat("/private/tmp/lurker", &parent)) return -1;
++ if (!S_ISDIR(parent.st_mode) || !(parent.st_mode & S_ISVTX) ||
++     (parent.st_uid && parent.st_uid != geteuid())) { errno = EACCES; return -1; }
 + fd = mkstemp(template);
 + if (fd < 0) return -1;
 + if (unlink(template) < 0 || fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) {
@@ -905,7 +910,7 @@ index 6532197..5e8c13b 100644
  	if (fd >= 0)
  		goto got_fd;
  	fd = memfd_create(description, MFD_CLOEXEC);
-@@ -99,6 +110,7 @@ xfile_create_fd(
+@@ -99,6 +115,7 @@ xfile_create_fd(
  	if (!errno)
  		errno = EOPNOTSUPP;
  	return -1;
@@ -913,7 +918,7 @@ index 6532197..5e8c13b 100644
  got_fd:
  	/*
  	 * Turn off mode bits we don't want -- group members and others should
-@@ -415,6 +427,11 @@ xfile_discard(
+@@ -415,6 +432,11 @@ xfile_discard(
  	loff_t			pos,
  	unsigned long long	count)
  {

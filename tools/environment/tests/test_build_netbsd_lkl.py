@@ -232,6 +232,7 @@ int main(void) {
         source = r'''
 #include <sys/types.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -273,7 +274,11 @@ int main(void) {
     void *exact=netbsd_mmap_exact(occupied,n,PROT_READ|PROT_WRITE,MAP_ANON|MAP_PRIVATE,-1,0);
     if(exact!=occupied) fprintf(stderr,"anonymous hint=%p returned=%p errno=%d\n",occupied,returned,errno);
     assert(exact==occupied); memset(exact,0x4b,n); assert(!munmap(exact,n));
-    char name[]="/tmp/lurker-lkl-mmap-XXXXXX";
+    struct stat scratch;
+    assert(mkdir("/tmp/lurker", 01700) == 0 || errno == EEXIST);
+    assert(lstat("/tmp/lurker", &scratch) == 0 && S_ISDIR(scratch.st_mode));
+    assert((scratch.st_uid == 0 || scratch.st_uid == geteuid()) && (scratch.st_mode & S_ISVTX));
+    char name[]="/tmp/lurker/lkl-mmap-XXXXXX";
     int fd=mkstemp(name); assert(fd>=0); assert(!unlink(name)); assert(!ftruncate(fd,n));
     void *shared_hint=(void *)(uintptr_t)0x50000000;
     unmapped=NULL;

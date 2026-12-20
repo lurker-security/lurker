@@ -106,7 +106,11 @@ static void native_snapshot_edges(void) {
          "groups_overflow=refused capacity=refused\n");
 }
 static void native_mount_identity_edges(void) {
-  char path[] = "/private/tmp/lurker-native-mount-gate-XXXXXX";
+  struct stat scratch;
+  assert(mkdir("/private/tmp/lurker", 01700) == 0 || errno == EEXIST);
+  assert(lstat("/private/tmp/lurker", &scratch) == 0 && S_ISDIR(scratch.st_mode));
+  assert((scratch.st_uid == 0 || scratch.st_uid == geteuid()) && (scratch.st_mode & S_ISVTX));
+  char path[] = "/private/tmp/lurker/native-mount-gate-XXXXXX";
   assert(mkdtemp(path));
   struct native_mount_watch w = {.point = path, .captured_ok = 1};
   assert(!lstat(path, &w.underlay));

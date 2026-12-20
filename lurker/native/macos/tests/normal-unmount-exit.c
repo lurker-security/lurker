@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
     return 77;
   char point[PATH_MAX], source[PATH_MAX];
   if (!realpath(argv[3], point) || !realpath(argv[4], source) ||
-      strncmp(point, "/private/tmp/lurker-boundary-", 29))
+      strncmp(point, "/private/tmp/lurker/boundary-", 29))
     return 77;
   struct stat st;
   struct statfs fs;

@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
     require(::uname(&host) == 0 && std::string(host.nodename) != "endeavour", "Use a dedicated native test host");
     require(argc == 2 || (argc == 3 && std::string(argv[2]) == "--finite-tmpfs"), "Usage: durability-test PRIVATE_TMP_DIRECTORY [--finite-tmpfs]");
     const bf::path root = bf::canonical(argv[1]);
-    require(root.string().find("/tmp/lurker-cryfs-durable-") == 0, "Private /tmp fixture required");
+    require(root.string().find("/tmp/lurker/cryfs-durable-") == 0, "Private /tmp fixture required");
     struct stat metadata{};
     require(::stat(root.c_str(), &metadata) == 0 && metadata.st_uid == ::geteuid() && !(metadata.st_mode & 0077), "Fixture must belong privately to this uid");
     const auto base = root / "blocks";
