@@ -39,6 +39,7 @@ def install(site, host, roots, manifest, local):
     env = dict(os.environ, ANSIBLE_CONFIG=str(config), ANSIBLE_HOST_PATTERN_MISMATCH="error",
                ANSIBLE_INVENTORY_UNPARSED_FAILED="true", ANSIBLE_HOST_KEY_CHECKING="true")
     with log.open("a") as output:
-        result = subprocess.run(command, env=env, stdout=output, stderr=subprocess.STDOUT)
+        # Concurrent SSH clients can set the coordinator's shared stdin to nonblocking.
+        result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
     if result.returncode:
         raise RuntimeError(f"Ansible exited with {result.returncode}. See {log}.")

@@ -1,6 +1,7 @@
 from dataclasses import replace
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -41,6 +42,7 @@ class AnsibleTests(unittest.TestCase):
         self.assertEqual(args[:6], ["ansible-playbook", "-i", str(self.root / "conf/inventory.yml"),
                                     str(self.root / "ansible/packages.yml"), "--limit", "debian"])
         self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_CONFIG"], str(self.root / "conf/ansible.cfg"))
+        self.assertEqual(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
         options = json.loads(args[-1])
         self.assertEqual(options["lurker_operation"], "setup")
         self.assertTrue(options["upgrade"])
