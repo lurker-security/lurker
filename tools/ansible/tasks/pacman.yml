@@ -1,15 +1,7 @@
 ---
-- name: Check for a compatible OpenJDK provider
-  ansible.builtin.command:
-    argv: [/usr/bin/pacman, -T, "java-environment-openjdk>={{ jdk_minimum }}"]
-  register: jdk
-  changed_when: false
-  check_mode: false
-  failed_when: jdk.rc not in [0, 127]
-
 - name: Preview the transaction with the existing Arch sync database
   community.general.pacman: &arch_packages
-    name: "{{ os_packages | difference(['jdk-openjdk'] if jdk.rc == 0 else []) }}"
+    name: "{{ os_packages }}"
     state: present
   check_mode: true
   diff: true

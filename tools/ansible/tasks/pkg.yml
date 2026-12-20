@@ -21,16 +21,7 @@
   vars:
     installed: "{{ dict(pkg_query.stdout_lines | map('split')) }}"
     outdated: "{{ comparisons.results | selectattr('stdout', 'defined') | selectattr('stdout', 'eq', '<') | map(attribute='item.key') }}"
-    # Keep the SQLite binding matched to the system Python running Ansible.
-    python: "3{{ ansible_facts.python.version.minor }}"
-    requested: >-
-      {{ os_packages | map('regex_replace', '^python3[0-9]+$', 'python' ~ python)
-                     | map('regex_replace', '^py3[0-9]+-sqlite3$', 'py' ~ python ~ '-sqlite3') }}
-    native_go: >-
-      {{ installed | dict2items | selectattr('key', 'match', '^go[0-9]+$')
-         | selectattr('value', 'version', go_minimum, '>=') | list }}
-    provided: "{{ os_packages | select('match', '^go[0-9]*$') | list if native_go else [] }}"
-    needed: "{{ requested | difference(installed.keys() | list + provided) + outdated }}"
+    needed: "{{ os_packages | difference(installed.keys() | list) + outdated }}"
   ansible.builtin.command:
     argv: "{{ ['/usr/local/sbin/pkg', 'install'] + (['-n', '-U'] if ansible_check_mode else ['-y']) + needed }}"
   when: needed | length > 0

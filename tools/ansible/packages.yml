@@ -19,9 +19,9 @@
           upstream_downloads: "{{ upstream_downloads | default(omit) }}"
       tags: [never, list]
 
-    - name: Identify the platform and Python interpreter
+    - name: Identify the platform
       ansible.builtin.setup:
-        gather_subset: ['!all', '!min', platform, distribution, python]
+        gather_subset: ['!all', '!min', platform, distribution]
 
     - name: Check the inventory group against the installed OS
       vars:

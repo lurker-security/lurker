@@ -25,7 +25,7 @@ os_packages:
   - gmake
   - gnubc
   - gnupg
-  - go
+  - go127
   - gsed
   - jsoncpp
   - libiconv
@@ -75,5 +75,3 @@ upstream_downloads:
   - pip  # PyPI bootstrap wheel
   - go  # Go SDK if the compiler is missing or too old
   - age  # If age-keygen is missing or lacks post-quantum support
-
-go_minimum: "1.26"

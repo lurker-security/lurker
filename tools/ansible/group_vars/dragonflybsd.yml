@@ -52,5 +52,3 @@ upstream_downloads:
 
 package_minimums:
   expat: "2.7.2"
-
-go_minimum: "1.26"

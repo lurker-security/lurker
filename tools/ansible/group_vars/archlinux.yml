@@ -27,7 +27,7 @@ os_packages:
   - git
   - gnupg
   - go
-  - jdk-openjdk
+  - jdk25-openjdk
   - libtirpc
   - libtool
   - libx11
@@ -83,5 +83,3 @@ upstream_downloads:
   - uv  # PyPI wheel if uv is unavailable
   - go  # Go SDK if the compiler is missing or too old
   - age  # If age-keygen is missing or lacks post-quantum support
-
-jdk_minimum: 25
