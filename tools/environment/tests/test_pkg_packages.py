@@ -2,18 +2,12 @@ from subprocess import CompletedProcess
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.environment.packages import package_adapter, satisfies
+from lurker_lab.environment.packages import satisfies
 from lurker_lab.environment.profiles import load_profile
 from lurker_lab.environment.pkg_packages import PKG, installed
 
 
 class PkgTests(unittest.TestCase):
-    def test_pkg_selects_the_package_version(self):
-        adapter = package_adapter("pkg", "/usr/local/bin/sudo")
-        self.assertIsNone(adapter.candidate)
-        self.assertEqual(adapter.argument("go", "1.26_21,2"), "go")
-        self.assertEqual(adapter.install, ["/usr/local/bin/sudo", "-n", PKG, "install", "-y", "-U"])
-
     def test_dragonfly_python_xml_binding_accepts_a_newer_expat(self):
         profile = load_profile("dragonflybsd")
         minimum = profile["package_minimums"]["expat"]

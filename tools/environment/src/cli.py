@@ -243,7 +243,8 @@ def run(args, site, selected, identities, errors):
             receipt = record.get("receipt", {})
             lock = receipt.get("dependency_lock")
             if lock:
-                native = {"installed": lock["packages"], "providers": lock.get("providers", {}),
+                native = {"installed": lock["packages"],
+                          "proposed": [{"package": name} for name in receipt["missing_packages"]],
                           "capabilities": receipt["capabilities"]}
                 profile = profiles[host.id]
                 record["checks"] = checklist(profile, receipt["identity"], None, native)

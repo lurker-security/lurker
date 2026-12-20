@@ -1,9 +1,6 @@
 """Native pkg observations shared by FreeBSD and DragonFly."""
 
-from pathlib import Path
 import subprocess
-
-from lurker_lab.common.records import sha256_file
 
 
 PKG = "/usr/local/sbin/pkg"
@@ -24,9 +21,3 @@ def installed(name):
     if len(versions) != 1:
         raise RuntimeError(f"multiple installed package versions for {name}")
     return versions.pop()
-
-
-def repository_state():
-    paths = sorted(Path("/var/db/pkg").glob("repo-*.sqlite"))
-    return {"configuration": query([PKG, "-vv"]).stdout,
-            "catalogs": {str(path): sha256_file(path) for path in paths}}

@@ -17,8 +17,7 @@ from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import checkout_source, observe_checkout, private_directory
 from lurker_lab.common.transport.ssh import IDENTITY_PROBE, parse_identity
 from lurker_lab.common import linux_kernel
-from .packages import prepare_packages
-from .package_checkpoint import prepare as prepare_package_stage
+from .packages import observe as observe_packages
 from .probes import capability, probe_capabilities, tool_environment, ntfs_fallback
 from .profiles import select_tools
 from .receipt_changes import compare as compare_capabilities
@@ -83,9 +82,9 @@ def execute(request, job):
         native_configuration_capabilities.append(capability(
             'setting.gentoo.use-flags', {'configured': True}, configured, configured['ready'],
             'Apply the scoped Gentoo X11, Wayland, and virtual-display configuration.'))
-    lockfile, changes, missing = prepare_package_stage(
-        request, profile | {"probe_host": host}, identity.sudo, job, package_prepare=prepare_packages)
-    changes.extend(native_configuration_changes)
+    lockfile, missing = observe_packages(profile)
+    atomic_json(job / "dependency-lock.json", lockfile)
+    changes = native_configuration_changes
     capabilities = resource_capabilities + native_configuration_capabilities
     details = evaluate(host, identity, profile, request, job, lockfile, previous, changes, capabilities,
                        lock=lock, lock_owner=lock_owner)
@@ -98,8 +97,7 @@ def execute(request, job):
         if matching:
             prior = previous.get("dependency_lock", {})
             for name, before, after in (
-                ("package_changes", prior.get("cohort", {}).get("accepted", prior.get("packages", {})),
-                 lockfile.get("cohort", {}).get("accepted", lockfile["packages"])),
+                ("package_changes", prior.get("packages", {}), lockfile["packages"]),
                 ("toolchain_changes", previous.get("toolchains", {}), details["toolchains"]),
             ):
                 details[name] = {key: {"before": before.get(key), "after": after.get(key)}
@@ -109,8 +107,8 @@ def execute(request, job):
         "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
         "dependency_lock": lockfile, **details, "changes": request["bootstrap_changes"] + changes,
         "capacity": capacity, "capabilities": capabilities,
-        "missing_packages": missing if request["action"] != "apply" else [],
-        "status": "blocked" if blocked or (missing and request["action"] != "apply") else "ready",
+        "missing_packages": missing,
+        "status": "blocked" if blocked or missing else "ready",
     }
     if previous:
         receipt["previous_sha256"] = sha256_file(previous_path)
@@ -243,8 +241,6 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         context = {"profile_sha256": profile["sha256"], "packages": lockfile["packages"], "toolchains": toolchains,
                    "environment": {name: build_environment[name] for name in environment_names if name in build_environment},
                    "platform": {name: identity.record()[name] for name in ("system", "arch", "release", "distribution", "distribution_release")}}
-        if "cohort" in lockfile:
-            context["native_cohort"] = lockfile["cohort"]["accepted"]
         if identity.system == "Linux":
             recipes = ((linux_filesystem, {"tool.cc", "tool.c++", "tool.python", "tool.make", "tool.perl", "tool.pkg-config", "headers.fuse3", "tool.readelf"}),)
         else:

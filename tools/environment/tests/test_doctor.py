@@ -25,11 +25,11 @@ class DoctorTests(unittest.TestCase):
             profile = load_profile(host.id) | {"packages": ["bash", "libfuse-dev"]}
             tools = {"python": "/opt/python", "git": ""}
             stack.enter_context(patch.dict(os.environ))
-            stack.enter_context(patch("lurker_lab.environment.inspection.inventory",
-                                      return_value=({"bash": "5.3", "libfuse-dev": None}, None)))
+            stack.enter_context(patch("lurker_lab.environment.packages.inventory",
+                                      return_value={"bash": "5.3", "libfuse-dev": None}))
             stack.enter_context(patch("lurker_lab.environment.resources.measure", return_value=({}, [])))
             forbidden = [stack.enter_context(patch("lurker_lab.environment.worker." + name))
-                         for name in ("HostLock", "prepare_packages", "checkout_source", "private_directory")]
+                         for name in ("HostLock", "checkout_source", "private_directory")]
             probes = {
                 "sdks.prepare": (host, [], [], {}), "tool_aliases.prepare": ([], {"id": "alias", "status": "ready"}, None),
                 "probe_capabilities": [], "linux_kernel.probe": [], "report_runtime.prepare": (None, [], {"id": "report"}),
@@ -84,7 +84,7 @@ class DoctorCommandTests(unittest.TestCase):
                 raise RuntimeError("package manager unavailable")
             installed = dict.fromkeys(profile["packages"], "1.0")
             installed.update(profile.get("package_minimums", {}))
-            return {"installed": installed, "proposed": [], "providers": {}, "capabilities": [
+            return {"installed": installed, "proposed": [], "capabilities": [
                 {"id": "tool.python", "status": "ready", "observed": {"path": python, "version": "Python 3.14"}}]}
 
         tools = {"python": "" if no_python else "/opt/python", "git": "/opt/git"}

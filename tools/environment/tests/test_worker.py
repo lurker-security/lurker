@@ -31,13 +31,13 @@ class WorkerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             host, identity, request = self.inputs(root, "archlinux")
-            before, after = {"bash": "1", "transitive": "1"}, {"bash": "1", "transitive": "2"}
-            current = {"manager": "pacman", "packages": {"bash": "1"}, "observed_before": {"bash": "1"}, "cohort": {"accepted": after}}
+            before, after = {"bash": "1", "git": "1"}, {"bash": "1", "git": "2"}
+            current = {"manager": "pacman", "packages": after}
             atomic_json(root / "dependency-lock.json", current)
             Path(host.roots["result_root"]).mkdir(mode=0o700)
             atomic_json(Path(host.roots["result_root"]) / "latest-setup.json", {
                 "identity": replace(identity, boot="prior").record(), "profile_sha256": request["profile"]["sha256"],
-                "dependency_lock": {"packages": {"bash": "1"}, "cohort": {"accepted": before}},
+                "dependency_lock": {"packages": before},
                 "toolchains": {"go": "old"}, "capabilities": []})
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.worker.HostLock"), \
@@ -46,7 +46,7 @@ class WorkerTests(unittest.TestCase):
                  patch("lurker_lab.environment.worker.age_probe.probe", return_value={"id": "file.age-pq", "status": "ready"}), \
                  patch("lurker_lab.environment.worker.gnupg_probe.probe", return_value=[]), \
                  patch("lurker_lab.environment.worker.cms_probe.probe", return_value=[]), \
-                 patch("lurker_lab.environment.worker.prepare_packages", return_value=(current, [], [])), \
+                 patch("lurker_lab.environment.worker.observe_packages", return_value=(current, [])), \
                  patch("lurker_lab.environment.worker.linux_kernel.probe", return_value=[]), \
                  patch("lurker_lab.environment.worker.probe_capabilities", return_value=[]):
                 result = execute(request, root)
@@ -54,17 +54,17 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(records["receipt.identity"]["status"], "ready")
             self.assertNotIn("packages.native-cohort", records)
             self.assertNotIn("toolchains.lock", records)
-            self.assertEqual(result["receipt"]["package_changes"], {"transitive": {"before": "1", "after": "2"}})
+            self.assertEqual(result["receipt"]["package_changes"], {"git": {"before": "1", "after": "2"}})
             self.assertEqual(result["receipt"]["toolchain_changes"], {"go": {"before": "old", "after": None}})
 
-    def test_small_scratch_blocks_before_package_changes(self):
+    def test_small_scratch_blocks_before_worker_configuration(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             host, identity, request = self.inputs(root)
             request["reserve_bytes"] = 2**63
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.worker.HostLock") as lock, \
-                 patch("lurker_lab.environment.worker.prepare_packages") as packages:
+                 patch("lurker_lab.environment.worker.observe_packages") as packages:
                 result = execute(request, root)
                 self.assertEqual(result["status"], "blocked")
                 receipt = result["receipt"]
@@ -89,7 +89,7 @@ class WorkerTests(unittest.TestCase):
                  patch("lurker_lab.environment.worker.age_probe.probe", return_value={"id": "file.age-pq", "status": "ready"}), \
                  patch("lurker_lab.environment.worker.gnupg_probe.probe", return_value=[]), \
                  patch("lurker_lab.environment.worker.cms_probe.probe", return_value=[]), \
-                 patch("lurker_lab.environment.worker.prepare_packages", return_value=({"packages": {}}, [], [])), \
+                 patch("lurker_lab.environment.worker.observe_packages", return_value=({"packages": {}}, [])), \
                  patch("lurker_lab.environment.worker.probe_capabilities", return_value=[]):
                 result = execute(request, root)
                 self.assertEqual(result["status"], "blocked")
@@ -109,7 +109,7 @@ class WorkerTests(unittest.TestCase):
             stack.enter_context(patch('lurker_lab.environment.worker.HostLock'))
             replacements = {
                 'parse_identity': identity, 'measure_resources': ({}, []),
-                'sdks.prepare': (host, [], [], {}), 'prepare_packages': (native_lock, [], []),
+                'sdks.prepare': (host, [], [], {}), 'observe_packages': (native_lock, []),
                 'probe_capabilities': [], 'linux_kernel.probe': [],
                 'age_probe.probe': {'id': 'file.age-pq', 'status': 'ready'},
                 'gnupg_probe.probe': [], 'cms_probe.probe': [],
@@ -149,7 +149,7 @@ class WorkerTests(unittest.TestCase):
             replacements = {
                 "parse_identity": identity,
                 "measure_resources": ({}, []),
-                "sdks.prepare": (host, [], [], {}), "prepare_packages": (native_lock, [], []),
+                "sdks.prepare": (host, [], [], {}), "observe_packages": (native_lock, []),
                 "probe_capabilities": [], "linux_kernel.probe": [],
                 "observe_checkout": {"path": str(development)},
                 "age_probe.probe": {"id": "file.age-pq", "status": "ready"},
