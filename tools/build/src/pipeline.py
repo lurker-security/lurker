@@ -23,7 +23,7 @@ PACKAGERS = {"debian": build_deb, "ubuntu": build_deb, "archlinux": partial(buil
              "freebsd": build_pkg, "dragonflybsd": build_pkg, "netbsd": build_netbsd, "openbsd": build_openbsd}
 
 
-def recipes(host, version, *, hammer2=True):
+def recipes(host, version):
     backends = sorted(BACKENDS["linux" if host in LINUX else host])
 
     def check(name, expected=True, comparison="exact"):
@@ -34,8 +34,6 @@ def recipes(host, version, *, hammer2=True):
                               check("staged-products", PRODUCTS, "set"), check("backend-set", backends, "set")]}
     package = {"timeout_seconds": RELEASE_SECONDS, "parameters": {"version": version},
                "assertions": [check("source-clean"), check("native-package-exit", 0), check("native-package-valid")]}
-    if host == "netbsd" and hammer2:
-        package["assertions"].append(check("hammer2-package-exit", 0))
     return {"B04": release} if host == "macos" else {"B04": release, "B05": package}
 
 
@@ -79,6 +77,6 @@ def produce(job, inputs, identity, cache, assets, runtimes, version, deadline, r
         raise ValueError("native distribution differs from the verified output")
     record = dict(target(host), path=package_name(host), bytes=path.stat().st_size,
                   sha256=candidate["sha256"], version=version, product_commit=inputs.product["commit"])
-    if host == "netbsd":
+    if "hammer2" in state:
         report["hammer2"] = state["hammer2"]
     return path, record

@@ -141,10 +141,11 @@ def verify_checks(expected, result):
 
 
 def verify_release(plan, name, result):
-    verify_checks(recipes(name, plan["version"], hammer2="hammer2" in plan), result)
+    verify_checks(recipes(name, plan["version"]), result)
     if name == "netbsd" and "hammer2" in plan:
         companion = result["hammer2"]
-        if companion["path"] != plan["hammer2"] or integer(companion["bytes"], 1) > 8 * 1024**3:
+        exits = [cmd["exit"] for cmd in result["stages"][-1]["commands"] if cmd["label"] == "hammer2-package-exit"]
+        if exits != [0] or companion["path"] != plan["hammer2"] or integer(companion["bytes"], 1) > 8 * 1024**3:
             raise ValueError("unexpected NetBSD HAMMER2 package")
         digest(companion["sha256"])
     package = result["package"]

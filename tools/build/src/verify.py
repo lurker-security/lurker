@@ -37,8 +37,7 @@ def verify_host(root, name, plan, item, packages, directory, *, collected=False)
         if (read_json(folder / "terminal.json") != native or read_json(folder / "collected.json") != native):
             raise ValueError("published result differs from native receipt")
         verify_release(plan, name, native)
-        if (counts["native-build-exit"] != 1 or counts["native-package-exit"] != int(name != "macos")
-                or counts["hammer2-package-exit"] != int(name == "netbsd" and "hammer2" in plan)):
+        if counts["native-build-exit"] != 1 or counts["native-package-exit"] != int(name != "macos"):
             raise ValueError("unexpected release or packaging command count")
         if packages.get(name) != item["package"] or not packages_match(directory, plan, name, item):
             raise ValueError("relocated package differs from recorded release")

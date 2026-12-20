@@ -23,11 +23,13 @@ def hammer2_path(version):
 def build_netbsd(case, inputs, identity, state):
     if identity.system != 'NetBSD' or identity.host_id != 'netbsd':
         raise ValueError('NetBSD packaging requires its native host')
-    candidate = build_bsd(case, inputs, identity, state, observe_inputs)
     path = hammer2_path(dependency("netbsd-hammer2", inputs.source)["version"])
     builder = checkout_scripts(inputs.source) / "backends/build-netbsd-hammer2.py"
-    case.command("hammer2-package-exit", [inputs.tools["python"], "-B", str(builder), "--output-dir", str(case.work)],
-                 inputs.source, inputs.environment)
+    argv = [inputs.tools["python"], "-B", str(builder), "--output-dir", str(case.work)]
+    result = case.operation("hammer2-package-exit", argv, inputs.source, inputs.environment)
+    if result["exit"] != 0:
+        case.check("native-package-exit", result["exit"], exit_value=result["exit"],
+                   duration_ms=result["duration_ms"], log=result["published_log"])
     package = case.work / Path(path).name
     if package.is_symlink() or not package.is_file():
         raise ValueError("missing or linked NetBSD HAMMER2 package")
@@ -35,4 +37,4 @@ def build_netbsd(case, inputs, identity, state):
     package.unlink()
     case.evidence.append(HAMMER2_ARTIFACT)
     state["hammer2"] = {"path": path, **artifact}
-    return candidate
+    return build_bsd(case, inputs, identity, state, observe_inputs)
