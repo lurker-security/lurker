@@ -505,13 +505,34 @@ mod split_helper_tests {
     }
 
     #[test]
-    fn root_is_rejected_before_helper_resolution() {
+    fn login_identity_reports_denied_and_invalid_fields() {
         let status = "Uid:\t1300 1300 1300 1300\nGid:\t100 100 100 100\nCapInh: 0\nCapPrm: 0\nCapEff: 0\n";
-        assert!(login_identity(status));
-        assert!(!login_identity(&status.replace("1300", "0")));
-        assert!(!login_identity(&status.replacen("100", "10", 1)));
-        assert!(!login_identity(&status.replace("CapPrm: 0", "CapPrm: 10")));
-        assert!(!login_identity(""));
+        assert!(login_identity(status).is_ok());
+        for (status, reason) in [
+            (status.replace("1300", "0"), "Uid=0/0/0/0"),
+            (status.replacen("100", "10", 1), "Gid=10/100/100/100"),
+            (status.replace("CapPrm: 0", "CapPrm: 10"), "CapPrm=0x10"),
+            (String::new(), "missing Uid"),
+            (status.replace("CapEff: 0", "CapEff: invalid"), "invalid CapEff"),
+            (status.replace("1300 1300 1300 1300", "1300 1300 1300"), "invalid Uid"),
+        ] {
+            let error = login_identity(&status).unwrap_err();
+            assert!(error.message.contains(reason), "{}", error.message);
+        }
+    }
+
+    #[test]
+    fn login_identity_accepts_normal_kernel_status_and_names_each_capability_failure() {
+        let status = "Name:\tlurker-desktop\nUid:\t1000\t1000\t1000\t1000\nGid:\t1000\t1000\t1000\t1000\nGroups:\t10 1000\nCapInh:\t0000000000000000\nCapPrm:\t0000000000000000\nCapEff:\t0000000000000000\nCapBnd:\t000001ffffffffff\nCapAmb:\t0000000000000000\n";
+        assert!(login_identity(status).is_ok());
+        for name in ["CapInh", "CapPrm", "CapEff"] {
+            let changed = status.replace(
+                &format!("{name}:\t0000000000000000"),
+                &format!("{name}:\t0000000000800000"),
+            );
+            let error = login_identity(&changed).unwrap_err();
+            assert!(error.message.contains(&format!("{name}=0x800000")), "{}", error.message);
+        }
     }
 
     #[test]
@@ -691,26 +712,50 @@ pub fn unprivileged_veracrypt_readiness() -> AppResult<()> {
 
 // Linux reports real, effective, saved and filesystem IDs for this thread.
 // Ambient capabilities are a subset of permitted and inheritable capabilities.
-fn login_identity(status: &str) -> bool {
-    let field = |name| status.lines().find_map(|line| line.strip_prefix(name));
-    ["Uid:", "Gid:"].into_iter().all(|name| {
-        let mut ids = field(name).unwrap_or_default().split_ascii_whitespace();
-        let Some(id) = ids.next() else { return false };
-        id != "0" && ids.eq([id, id, id])
-    }) && ["CapEff:", "CapPrm:", "CapInh:"].into_iter().all(|name| {
-        field(name).is_some_and(|bits| u64::from_str_radix(bits.trim(), 16) == Ok(0))
-    })
+fn login_identity(status: &str) -> AppResult<()> {
+    let invalid = |name| AppError::new(format!(
+        "Cannot check unprivileged process identity: invalid {name} in /proc/thread-self/status."
+    ));
+    let field = |name: &str| {
+        let prefix = format!("{name}:");
+        status.lines().find_map(|line| line.strip_prefix(prefix.as_str()))
+            .ok_or_else(|| AppError::new(format!(
+                "Cannot check unprivileged process identity: missing {name} in /proc/thread-self/status."
+            )))
+    };
+    for name in ["Uid", "Gid"] {
+        let ids = field(name)?.split_ascii_whitespace().map(str::parse::<u32>)
+            .collect::<Result<Vec<_>, _>>().map_err(|_| invalid(name))?;
+        if ids.len() != 4 {
+            return Err(invalid(name));
+        }
+        if ids[0] == 0 || ids.iter().any(|id| *id != ids[0]) {
+            return Err(AppError::new(format!(
+                "Unprivileged mode is blocked by {name}={}/{}/{}/{} (real/effective/saved/filesystem) in this process.",
+                ids[0], ids[1], ids[2], ids[3]
+            )));
+        }
+    }
+    for name in ["CapEff", "CapPrm", "CapInh"] {
+        let bits = u64::from_str_radix(field(name)?.trim(), 16).map_err(|_| invalid(name))?;
+        if bits != 0 {
+            return Err(AppError::new(format!(
+                "Unprivileged mode is blocked by {name}=0x{bits:x} in this process."
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn require_login_user() -> AppResult<()> {
-    if crate::effective_uid() == 0
-        || !fs::read_to_string("/proc/thread-self/status").is_ok_and(|s| login_identity(&s))
-    {
+    if crate::effective_uid() == 0 {
         return Err(AppError::new(
-            "Unprivileged mode requires a login user without elevated IDs or capabilities.",
+            "Unprivileged mode must run as your login user, without sudo.",
         ));
     }
-    Ok(())
+    let status = fs::read_to_string("/proc/thread-self/status")
+        .map_err(|e| AppError::io("Cannot read /proc/thread-self/status to check unprivileged process identity", e))?;
+    login_identity(&status)
 }
 
 pub(crate) fn readiness(kind: VolumeType, needs_filesystem: bool) -> AppResult<()> {
