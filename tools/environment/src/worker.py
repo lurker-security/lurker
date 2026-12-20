@@ -120,8 +120,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     host = replace(host, tools=select_tools(profile, request['host']['tools']) |
                    {name: request[name] for name in ('python', 'git') if request[name]})
     host, sdk_changes, sdk_capabilities, toolchains = sdks.prepare(
-        host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
-        select_python="python" not in request["host"]["tools"])
+        host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply")
     changes.extend(sdk_changes)
     alias_changes, alias_capability, alias_directory = tool_aliases.prepare(
         host, roots["cache_root"], job, apply=request["action"] == "apply")

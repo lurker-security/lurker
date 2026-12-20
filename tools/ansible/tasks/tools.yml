@@ -5,6 +5,18 @@
     state: directory
   when: go_packages is defined or downloads | intersect(['age', 'direnv', 'uv']) | length > 0
 
+- name: Install upstream commands for Linux
+  ansible.builtin.include_tasks: github.yml
+  loop: "{{ downloads | intersect(['age', 'direnv', 'uv']) | sort }}"
+  loop_control:
+    loop_var: tool
+
+- name: Install stable CPython with the login user's uv
+  ansible.builtin.command: "uv python install --no-bin {{ '--upgrade' if upgrade_packages else '' }} 3"
+  register: python_install
+  changed_when: "'Installed ' in python_install.stderr"
+  when: uv_packages is defined and 'CPython' in uv_packages.argo + uv_packages.additional
+
 - name: Set up the login user's Rust toolchain
   ansible.builtin.include_tasks: rustup.yml
   when: rustup_packages is defined

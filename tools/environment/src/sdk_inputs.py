@@ -27,24 +27,6 @@ def at_least(value, minimum):
     return tuple(map(int, value.split("."))) >= tuple(map(int, minimum.split(".")))
 
 
-def uv_input(identity):
-    raw, origin = metadata("https://pypi.org/pypi/uv/json")
-    data = json.loads(raw)
-    release = version(data["info"]["version"])
-    tags = {("Linux", "x86_64"): "manylinux_2_17_x86_64",
-            ("Darwin", "arm64"): "macosx_11_0_arm64"}
-    tag = tags[(identity.system, identity.arch)]
-    matches = [item for item in data["urls"] if item["filename"].endswith(".whl")
-               and tag in item["filename"] and not item["yanked"]]
-    if len(matches) != 1:
-        raise ValueError("vendor has no unique uv wheel for the native platform")
-    item = matches[0]
-    if urlsplit(item["url"]).hostname != "files.pythonhosted.org":
-        raise ValueError("unexpected uv distribution host")
-    return {"version": release, "url": item["url"], "sha256": item["digests"]["sha256"],
-            "bytes": item["size"], "metadata": origin}
-
-
 def go_input(identity):
     raw, origin = metadata("https://go.dev/dl/?mode=json")
     system = {"Linux": "linux", "Darwin": "darwin", "FreeBSD": "freebsd", "DragonFly": "dragonfly"}[identity.system]

@@ -66,7 +66,7 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         "pkg-config": ["--version"], "gpg": ["--version"], "openssl": ["version"], "readelf": ["--version"],
     }
     engines = profile.get("directory_engines", ["gocryptfs", "cryfs", "cryptomator"])
-    if identity.system == "OpenBSD" and "cryfs" in engines:
+    if identity.system in ("Linux", "Darwin") or (identity.system == "OpenBSD" and "cryfs" in engines):
         definitions["uv"] = ["--version"]
     if "gocryptfs" not in engines:
         definitions.pop("go")
@@ -81,6 +81,7 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
     if identity.system == "FreeBSD":
         definitions["gcc14"] = ["--version"]
     probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]
+    probes.append(tool_probe("direnv", host, environment, ["status", "--json"]))
     if identity.system in ("FreeBSD", "DragonFly"):
         name, path = (("pefs", Path("/usr/local/sbin/pefs")) if identity.system == "FreeBSD"
                       else ("tcplay", Path("/sbin/tcplay")))

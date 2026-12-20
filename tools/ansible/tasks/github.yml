@@ -1,0 +1,80 @@
+---
+- name: Check the installed upstream commands
+  ansible.builtin.shell: |
+    set -eu
+    cd {{ user_bin | quote }}
+    case {{ tool | quote }} in
+      uv) ./uv --version && ./uvx --version ;;
+      age) ./age --version && ./age-keygen --help 2>&1 | grep -q -- '-pq' ;;
+      direnv) ./direnv version ;;
+    esac
+  register: current
+  changed_when: false
+  failed_when: false
+
+- name: Install the stable Linux release
+  when: >-
+    not ansible_check_mode and (upgrade_packages or current.rc != 0 or
+    (tool == 'direnv' and current.stdout is version(setup_inputs.direnv.minimum, '<')))
+  vars:
+    repositories: {age: FiloSottile/age, direnv: direnv/direnv, uv: astral-sh/uv}
+    repository: "{{ repositories[tool] }}"
+    tag: "{{ release.json.tag_name }}"
+    filenames:
+      age: "age-{{ tag }}-linux-amd64.tar.gz"
+      direnv: direnv.linux-amd64
+      uv: uv-x86_64-unknown-linux-gnu.tar.gz
+    filename: "{{ filenames[tool] }}"
+    asset: "{{ release.json.assets | selectattr('name', 'equalto', filename) | first }}"
+  block:
+    - name: Read upstream release metadata
+      ansible.builtin.uri:
+        url: "https://api.github.com/repos/{{ repository }}/releases/latest"
+      register: release
+
+    - name: Verify release and checksum availability
+      ansible.builtin.assert:
+        that:
+          - not release.json.prerelease and not release.json.draft
+          - tag is match('^v?[0-9]+[.][0-9]+[.][0-9]+$')
+          - asset.digest is match('^sha256:[a-f0-9]{64}$')
+        quiet: true
+
+    - name: Install the verified direnv binary
+      ansible.builtin.get_url:
+        url: "https://github.com/{{ repository }}/releases/download/{{ tag }}/{{ filename }}"
+        dest: "{{ user_bin }}/direnv"
+        checksum: "{{ asset.digest }}"
+        mode: '0755'
+      when: tool == 'direnv'
+
+    - name: Install the verified commands from an archive
+      when: tool != 'direnv' and (current.rc != 0 or tag not in current.stdout.split())
+      block:
+        - name: Allocate a temporary archive
+          ansible.builtin.tempfile:
+            suffix: .tar.gz
+          register: archive
+          changed_when: false
+
+        - name: Download and verify the upstream archive
+          ansible.builtin.get_url:
+            url: "https://github.com/{{ repository }}/releases/download/{{ tag }}/{{ filename }}"
+            dest: "{{ archive.path }}"
+            checksum: "{{ asset.digest }}"
+          changed_when: false
+
+        - name: Extract the executables into the user path
+          ansible.builtin.unarchive:
+            src: "{{ archive.path }}"
+            dest: "{{ user_bin }}"
+            remote_src: true
+            include: "{{ ['age/age', 'age/age-keygen'] if tool == 'age' else ['uv-x86_64-unknown-linux-gnu/uv', 'uv-x86_64-unknown-linux-gnu/uvx'] }}"
+            extra_opts: [--strip-components=1]
+      always:
+        - name: Remove the temporary archive
+          ansible.builtin.file:
+            path: "{{ archive.path }}"
+            state: absent
+          changed_when: false
+          when: archive.path is defined
