@@ -7,6 +7,12 @@
 - [ ] Update the QA catalog, action counts and docs. Document manual copying between mounts and verification before deleting originals.
 - [ ] Verify all four removed subcommands fail without modifying storage. Keep `create`, `mount` and `unmount` working.
 
+## Remove Convert
+
+- [ ] Remove `convert` from the core, CLI and desktop. Delete LUKS and Apple disk image conversion and the CryFS and Cryptomator `--upgrade` paths.
+- [ ] Create gocryptfs, CryFS and Cryptomator directories only in the latest stable format supported by each bundled backend. Never upgrade existing directories on mount.
+- [ ] Update help, docs, action counts and QA. Test that `convert` is rejected and verify the format of newly created directories for all three methods.
+
 ## Remove the public Method List action
 
 - [ ] Remove `methodList` from the CLI and desktop. Keep `--help` for supported methods, actions and syntax.
