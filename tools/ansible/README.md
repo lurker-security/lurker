@@ -4,8 +4,14 @@ Each platform has one YAML file in [group_vars](../conf/group_vars/).
 `argo` lists packages already provided by Argo and `additional` lists Lurker's additions.
 Ansible installs both groups without requiring Argo. Homebrew runs as the macOS login user.
 
-Run from the repository root with Ansible and `community.general`. Copy
-[inventory.example.yml](../conf/inventory.example.yml) to `tools/conf/inventory.yml`.
+Run from the repository root with Ansible and `community.general`.
+Copy the tracked examples once. Git ignores both local files.
+
+```sh
+cp -n tools/conf/ansible.cfg.example tools/conf/ansible.cfg
+cp -n tools/conf/inventory.example.yml tools/conf/inventory.yml
+```
+
 Set SSH aliases, logins and system Python paths. Use the same machines and
 login accounts as [site.toml](../conf/site.toml.example). Keep private keys in
 `tools/conf/keys/` or use the normal SSH agent.
