@@ -141,7 +141,7 @@ pub(crate) fn softraid_password(
     Ok("Changed the active softraid credential.".into())
 }
 
-const STATE: &str = "/var/run/lurker-bsd";
+fn state() -> AppResult<PathBuf> { Ok(crate::paths::runtime()?.join("bsd")) }
 
 pub(super) struct PhysicalDevice {
     source: PathBuf,
@@ -279,7 +279,7 @@ struct Registry {
 impl Registry {
     fn open() -> AppResult<Self> {
         require_root()?;
-        let directory = PathBuf::from(STATE);
+        let directory = state()?;
         match fs::create_dir(&directory) {
             Ok(()) => fs::set_permissions(&directory, fs::Permissions::from_mode(0o700))
                 .map_err(|e| AppError::io("Protect BSD session directory", e))?,
@@ -1768,7 +1768,7 @@ fn verify_session(s: &Session) -> AppResult<()> {
         if s.backend == VolumeType::Veracrypt {
             return dragonfly_vc::verify(s);
         }
-        dragonfly::linear::verify(Path::new(STATE), s)?;
+        dragonfly::linear::verify(&state()?, s)?;
     }
     if let (Some(mapped), Some(backing)) = (&s.mapped, &s.backing) {
         #[cfg(target_os = "dragonfly")]
@@ -1948,7 +1948,7 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     if crate::effective_uid() != 0 {
         return Ok(Vec::new());
     }
-    if !Path::new(STATE).exists() {
+    if !state()?.exists() {
         return Ok(Vec::new());
     }
     let registry = Registry::open()?;

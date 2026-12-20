@@ -126,11 +126,8 @@ pub(in crate::folder) fn unmount(
                 "A current mount uses the old session source; preserve both.",
             ));
         }
-        let archive = archive_failed_session(&runtime.path, &dir)?;
-        return Err(AppError::new(format!(
-            "Previous-boot directory session has no confirmed close; evidence retained at {}. You can reopen the vault.",
-            archive.display()
-        )));
+        discard_session(&runtime.path, &dir)?;
+        return Err(AppError::new("The directory session ended on a previous boot."));
     }
     if by_source && Identity::read(&requested)? != session.source_identity {
         return Err(AppError::new(
@@ -158,11 +155,8 @@ pub(in crate::folder) fn unmount(
                 ));
             }
         }
-        let archive = archive_failed_session(&runtime.path, &dir)?;
-        return Err(AppError::new(format!(
-            "Failed unmounted startup retained at {}. You can retry mounting.",
-            archive.display()
-        )));
+        discard_session(&runtime.path, &dir)?;
+        return Err(AppError::new("Directory startup failed before mounting."));
     }
     let attach = supervisor::read_record::<AttachResult>(&dir, "native-attach-result.json")?
         .filter(|result| result.code == Some(0))

@@ -33,6 +33,7 @@ mod model;
 ))]
 mod new_filesystem;
 mod output;
+mod paths;
 mod session;
 pub use session::{SessionCommand, SessionOperation};
 mod sha256;

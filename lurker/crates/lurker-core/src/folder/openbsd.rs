@@ -50,7 +50,7 @@ pub(super) fn caller() -> AppResult<Owner> {
 }
 
 pub(super) fn runtime() -> AppResult<PathBuf> {
-    Ok(Path::new("/var/run").join(format!("lurker-folders-{}", caller()?.uid)))
+    Ok(crate::paths::runtime()?.join(format!("folders-{}", caller()?.uid)))
 }
 
 fn owned_directory(file: &File, path: &Path, owner: Owner) -> AppResult<()> {

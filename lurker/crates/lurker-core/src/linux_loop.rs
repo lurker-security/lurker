@@ -549,10 +549,7 @@ fn lease_directory() -> AppResult<PathBuf> {
         .and_then(|mut f| f.read_exact(&mut nonce))
         .map_err(|e| AppError::io("Cannot reserve loop lease", e))?;
     let name: String = nonce.iter().map(|b| format!("{b:02x}")).collect();
-    let directory = PathBuf::from(format!(
-        "/tmp/lurker-loop-{}-{name}",
-        crate::effective_uid()
-    ));
+    let directory = crate::paths::runtime()?.join(format!("loop-{name}"));
     fs::DirBuilder::new()
         .mode(0o700)
         .create(&directory)

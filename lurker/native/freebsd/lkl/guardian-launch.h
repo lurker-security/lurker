@@ -19,7 +19,10 @@ static inline int lfbd_root_directory(const char *path) {
     for(;;) {
         struct stat metadata;
         if(lstat(current,&metadata)<0)return -1;
-        if(!S_ISDIR(metadata.st_mode) || metadata.st_uid || (metadata.st_mode&0022)) {errno=EPERM;return -1;}
+        int shared = (metadata.st_mode&01777)==01777 &&
+            ((!strncmp(path,"/var/run/lurker-run/0/bsd/",26) && !strcmp(current,"/var/run/lurker-run")) ||
+             (!strncmp(path,"/tmp/lurker/0/lurker-run/bsd/",29) && (!strcmp(current,"/tmp/lurker") || !strcmp(current,"/tmp"))));
+        if(!S_ISDIR(metadata.st_mode) || metadata.st_uid || ((metadata.st_mode&0022) && !shared)) {errno=EPERM;return -1;}
         if(!strcmp(current,"/"))return 0;
         char *slash=strrchr(current,'/');if(!slash){errno=EINVAL;return -1;}
         if(slash==current)current[1]=0;else *slash=0;

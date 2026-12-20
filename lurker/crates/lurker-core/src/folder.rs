@@ -309,10 +309,7 @@ fn runtime_path() -> AppResult<PathBuf> {
     if crate::effective_uid() == 0 { return dragonfly::runtime(); }
     #[cfg(target_os = "openbsd")]
     if crate::effective_uid() == 0 { return openbsd::runtime(); }
-    // /tmp is a persistent location across CLI invocations on the supported OSs.
-    // Boot cleanup may discard records; existing mounts then require explicit
-    // native recovery rather than guessing ownership.
-    Ok(Path::new("/tmp").join(format!("lurker-folders-{}", crate::effective_uid())))
+    Ok(crate::paths::runtime()?.join("folders"))
 }
 struct Runtime {
     path: PathBuf,
@@ -485,34 +482,9 @@ fn from_previous_freebsd_boot(session: &Session) -> AppResult<bool> {
     Ok(freebsd_boot_id()?.is_some_and(|current| current != recorded))
 }
 
-fn archive_failed_session(runtime: &Path, directory: &Path) -> AppResult<PathBuf> {
-    let archive = runtime.join(format!(
-        "failed-{}",
-        directory.file_name().unwrap().to_string_lossy()
-    ));
-    fs::rename(directory, &archive)
-        .map_err(|error| AppError::io("Cannot preserve failed backend session", error))?;
-    sync_dir(runtime)?;
-    Ok(archive)
-}
-
-#[cfg(target_os = "freebsd")]
-fn archive_previous_freebsd_session(
-    runtime: &Path,
-    directory: &Path,
-    session: &Session,
-) -> AppResult<Option<PathBuf>> {
-    if !from_previous_freebsd_boot(session)? {
-        return Ok(None);
-    }
-    if mount_identity(&session.mountpoint)?.is_some() {
-        return Err(AppError::new(
-            "A mount occupies the previous boot's mountpoint. Preserving both the mount and the session.",
-        ));
-    }
-    // A previous kernel cannot own a current mount or process. Preserve its
-    // journal without using its device identity or issuing any native cleanup.
-    archive_failed_session(runtime, directory).map(Some)
+fn discard_session(runtime: &Path, directory: &Path) -> AppResult<()> {
+    fs::remove_dir_all(directory).map_err(|e| AppError::io("Remove inactive backend state", e))?;
+    sync_dir(runtime)
 }
 
 fn save(dir: &Path, session: &Session) -> AppResult<()> {
@@ -771,7 +743,7 @@ fn unescape(value: &str) -> String {
         .replace("\\012", "\n")
         .replace("\\134", "\\")
 }
-fn mount_identity(path: &Path) -> AppResult<Option<String>> {
+pub(crate) fn mount_identity(path: &Path) -> AppResult<Option<String>> {
     #[cfg(target_os = "dragonfly")]
     return dragonfly::mount_identity(path);
     #[cfg(any(target_os = "netbsd", target_os = "openbsd"))]
@@ -1568,13 +1540,10 @@ fn mount_inner(
             if !dragonfly::startup_failed_without_mount(&dir)? {
                 return Err(AppError::new(format!("Backend startup ended ({status}) without confirmed resource release; session retained at {}. {diagnostic}", dir.display())));
             }
-            let archive = runtime.path.join(format!("failed-{}", dir.file_name().unwrap().to_string_lossy()));
-            fs::rename(&dir, &archive).map_err(|e| AppError::io("Cannot preserve failed startup", e))?;
-            sync_dir(&runtime.path)?;
-            return Err(AppError::new(format!(
-                "{} mount failed ({status}). Evidence retained at {}. {diagnostic}",
-                session.backend, archive.display()
-            )));
+            if mount_identity(&session.mountpoint)?.is_none() {
+                discard_session(&runtime.path, &dir)?;
+            }
+            return Err(AppError::new(format!("{} mount failed ({status}). {diagnostic}", session.backend)));
         }
         if started.elapsed() > startup_timeout(session.backend) {
             // A live backend may still acquire a mount. Preserve its identity
@@ -1681,11 +1650,9 @@ fn unmount_generic(runtime: &Runtime, c: UnmountCommand, output: Output, source_
         ));
     }
     #[cfg(target_os = "freebsd")]
-    if let Some(archive) = archive_previous_freebsd_session(&runtime.path, &dir, &session)? {
-        return Err(AppError::new(format!(
-            "Previous-boot directory session has no confirmed close. Evidence retained at {}. You can reopen the vault.",
-            archive.display()
-        )));
+    if from_previous_freebsd_boot(&session)? {
+        discard_session(&runtime.path, &dir)?;
+        return Err(AppError::new("The directory session ended on a previous boot."));
     }
     #[cfg(target_os = "freebsd")]
     if session.managed.is_some() {
@@ -1780,13 +1747,8 @@ fn finish_close(runtime: &Runtime, dir: PathBuf, mut session: Session, output: O
     } else {
         Err(AppError::new("Legacy backend session has no recorded exit result; a clean close cannot be confirmed."))
     };
-    if let Err(error) = close_result {
-        // No mount or live backend remains: retain evidence without preventing
-        // an explicit reopen for inspection. Live/busy resources never reach here.
-        let archive = archive_failed_session(&runtime.path, &dir)?;
-        return Err(AppError::new(format!("Filesystem detached, but backend close failed. Evidence retained at {}. {}", archive.display(), error.message)));
-    }
-    fs::remove_dir_all(dir).map_err(|e| AppError::io("Cannot remove closed session", e))?;
+    discard_session(&runtime.path, &dir)?;
+    close_result?;
     output.success("Directory vault closed.");
     Ok(())
 }
@@ -2107,7 +2069,7 @@ mod tests {
     }
     #[cfg(target_os = "freebsd")]
     #[test]
-    fn previous_boot_preserves_an_occupied_mountpoint_and_archives_its_journal_when_vacant() {
+    fn previous_boot_discards_only_the_journal() {
         let root = std::env::temp_dir().join(format!("lurker-folder-boot-{}", nonce()));
         secure_dir(&root).unwrap();
         let directory = root.join("session-test");
@@ -2126,17 +2088,7 @@ mod tests {
         session.mountpoint = "/".into();
         save(&directory, &session).unwrap();
         assert!(from_previous_freebsd_boot(&session).unwrap());
-        assert!(archive_previous_freebsd_session(&root, &directory, &session).is_err());
-        assert_eq!(session_snapshot(&root).unwrap().len(), 1);
-
-        session.mountpoint = root.join("vacant");
-        secure_dir(&session.mountpoint).unwrap();
-        save(&directory, &session).unwrap();
-        let evidence = fs::read(directory.join("session.json")).unwrap();
-        let archive = archive_previous_freebsd_session(&root, &directory, &session)
-            .unwrap()
-            .unwrap();
-        assert_eq!(fs::read(archive.join("session.json")).unwrap(), evidence);
+        discard_session(&root, &directory).unwrap();
         assert!(!directory.exists());
         assert!(session_snapshot(&root).unwrap().is_empty());
         fs::remove_dir_all(&root).unwrap();

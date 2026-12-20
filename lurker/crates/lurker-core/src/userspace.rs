@@ -201,20 +201,7 @@ fn secure_directory(path: &Path) -> AppResult<()> {
 }
 
 fn runtime_path() -> AppResult<PathBuf> {
-    let parent = if let Some(path) = std::env::var_os("XDG_RUNTIME_DIR") {
-        let path = PathBuf::from(path);
-        let m = fs::symlink_metadata(&path)
-            .map_err(|e| AppError::io("Failed to inspect XDG_RUNTIME_DIR", e))?;
-        if !m.is_dir() || m.uid() != crate::effective_uid() || m.mode() & 0o077 != 0 {
-            return Err(AppError::new(
-                "XDG_RUNTIME_DIR must be a private directory owned by you.",
-            ));
-        }
-        path
-    } else {
-        std::env::temp_dir()
-    };
-    Ok(parent.join(format!("lurker-userspace-{}", crate::effective_uid())))
+    Ok(crate::paths::runtime()?.join("userspace"))
 }
 
 impl Runtime {

@@ -991,11 +991,8 @@ struct Registry {
     path: PathBuf,
     _lock: File,
 }
-fn registry_path() -> PathBuf {
-    Path::new("/tmp").join(format!(
-        "lurker-macos-filesystems-{}",
-        crate::effective_uid()
-    ))
+fn registry_path() -> AppResult<PathBuf> {
+    Ok(crate::paths::runtime()?.join("filesystems"))
 }
 fn secure_dir(path: &Path) -> AppResult<()> {
     match fs::DirBuilder::new().mode(0o700).create(path) {
@@ -1022,7 +1019,7 @@ fn secure_dir(path: &Path) -> AppResult<()> {
 }
 impl Registry {
     fn lock() -> AppResult<Self> {
-        let path = registry_path();
+        let path = registry_path()?;
         secure_dir(&path)?;
         let lock = OpenOptions::new()
             .read(true)
@@ -1955,7 +1952,7 @@ pub(super) fn mount_file(
     Ok(())
 }
 pub(super) fn unmount(target: &Path, kind: VolumeType) -> AppResult<bool> {
-    if !registry_path().exists() {
+    if !registry_path()?.exists() {
         return Ok(false);
     }
     let registry = Registry::lock()?;
@@ -1985,7 +1982,7 @@ pub(super) fn unmount(target: &Path, kind: VolumeType) -> AppResult<bool> {
     Ok(true)
 }
 pub(super) fn augment(volumes: &mut [Volume]) -> AppResult<()> {
-    if !registry_path().exists() {
+    if !registry_path()?.exists() {
         return Ok(());
     }
     let registry = Registry::lock()?;

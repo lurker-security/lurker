@@ -12,7 +12,14 @@ use std::time::{Duration, Instant};
 
 const MARKER: &str = "freebsd-lkl-guardian-5";
 const FRAME: usize = 512;
-pub(in crate::bsd) const INITIALIZATION_PARENT: &str = "/var/run/lurker-init";
+pub(in crate::bsd) const INITIALIZATION_PARENT: &str = "/var/run/lurker/init";
+
+fn verify_guardian_directory(path: &Path) -> AppResult<()> {
+    let root = crate::bsd::state()?;
+    if path.parent() != Some(root.as_path()) { return Err(retained()); }
+    private_owned(&root, true)?;
+    private_owned(path, true)
+}
 
 pub(in crate::bsd) fn initialization_target(session_id: &str) -> AppResult<PathBuf> {
     if session_id.is_empty()
@@ -24,7 +31,10 @@ pub(in crate::bsd) fn initialization_target(session_id: &str) -> AppResult<PathB
         return Err(retained());
     }
     let parent = Path::new(INITIALIZATION_PARENT);
-    crate::trust::trusted_runtime_directory(parent.parent().ok_or_else(retained)?)?;
+    let base = parent.parent().ok_or_else(retained)?;
+    crate::trust::trusted_runtime_directory(Path::new("/var/run"))?;
+    ensure_initialization_parent(base)?;
+    crate::trust::trusted_runtime_directory(base)?;
     ensure_initialization_parent(parent)?;
     crate::trust::trusted_runtime_directory(parent)?;
     Ok(parent.join(format!("init-{session_id}")))
@@ -362,7 +372,7 @@ impl Lease {
             .create(&directory)
             .map_err(|e| AppError::io("Reserve FreeBSD guardian directory", e))?;
         private_owned(&directory, true)?;
-        crate::trust::trusted_runtime_directory(&directory)?;
+        verify_guardian_directory(&directory)?;
         sync_directory(&registry.directory)?;
         Ok(Self {
             directory_identity: Identity::read(&directory)?,
@@ -387,7 +397,7 @@ impl Lease {
 
     fn check(&self) -> AppResult<()> {
         private_owned(&self.directory, true)?;
-        crate::trust::trusted_runtime_directory(&self.directory)?;
+        verify_guardian_directory(&self.directory)?;
         if !self.directory_identity.matches(&self.directory)
             || !crate::trust::FREEBSD_GUARDIANS
                 .contains(&self.component.to_str().ok_or_else(retained)?)

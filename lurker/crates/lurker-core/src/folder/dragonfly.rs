@@ -118,10 +118,7 @@ pub(super) fn caller() -> AppResult<Owner> {
 
 pub(super) fn runtime() -> AppResult<PathBuf> {
     // Discovery of ordinary root disk sessions must still work without SUDO_UID.
-    Ok(Path::new("/var/run").join(format!(
-        "lurker-folders-{}",
-        new_filesystem::invoking_owner()?.uid
-    )))
+    Ok(crate::paths::runtime()?.join(format!("folders-{}", new_filesystem::invoking_owner()?.uid)))
 }
 
 pub(super) fn validate_command(command: &CommandAction) -> AppResult<()> {

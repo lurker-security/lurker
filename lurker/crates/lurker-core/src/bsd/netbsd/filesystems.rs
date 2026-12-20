@@ -253,11 +253,11 @@ fn pool_name(device: &str) -> AppResult<String> {
     }
     Ok(name.to_owned())
 }
-fn pool_directory(pool: &str) -> PathBuf {
-    PathBuf::from("/var/run/lurker-bsd").join(format!("zfs-{pool}"))
+fn pool_directory(pool: &str) -> AppResult<PathBuf> {
+    Ok(crate::bsd::state()?.join(format!("zfs-{pool}")))
 }
 fn prepare_pool_directory(pool: &str, device: &str) -> AppResult<PathBuf> {
-    let directory = pool_directory(pool);
+    let directory = pool_directory(pool)?;
     match std::fs::DirBuilder::new().mode(0o700).create(&directory) {
         Ok(()) => (),
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
@@ -281,7 +281,7 @@ fn prepare_pool_directory(pool: &str, device: &str) -> AppResult<PathBuf> {
     Ok(directory)
 }
 fn remove_pool_directory(pool: &str, device: &str) -> AppResult<()> {
-    let directory = pool_directory(pool);
+    let directory = pool_directory(pool)?;
     let link = directory.join("device");
     if !directory.exists() {
         return Ok(());

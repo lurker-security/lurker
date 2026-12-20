@@ -1,7 +1,7 @@
 //! Use the host's FUSE device and installed filesystem drivers. DragonFly's
 //! native FUSE mount source names the FUSE device vnode, not the disk image.
 use super::super::{args, exec, mapping_name};
-use crate::bsd::{Mounted, STATE, exec_in_locale, mounts};
+use crate::bsd::{Mounted, state, exec_in_locale, mounts};
 use crate::{AppError, AppResult, CreateFilesystem};
 use std::ffi::CString;
 use std::fs::{self, OpenOptions};
@@ -32,7 +32,7 @@ extern "C" {
 }
 
 fn label(mapped: &str) -> AppResult<PathBuf> {
-    let path = Path::new(STATE).join(format!("fuse-{}", mapping_name(mapped)?));
+    let path = state()?.join(format!("fuse-{}", mapping_name(mapped)?));
     check_native_path(&path)?;
     Ok(path)
 }
@@ -173,7 +173,7 @@ mod tests {
     fn mount_labels_stay_in_the_private_mapping_namespace() {
         assert_eq!(
             label("/dev/mapper/lurker_test").unwrap(),
-            Path::new(STATE).join("fuse-lurker_test")
+            state().unwrap().join("fuse-lurker_test")
         );
         assert!(label("/dev/mapper/root").is_err());
         assert!(label("/dev/mapper/lurker_../../root").is_err());

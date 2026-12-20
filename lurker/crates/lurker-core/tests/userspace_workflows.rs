@@ -391,7 +391,7 @@ fn real_userspace_veracrypt_workflows() {
             let raw = f.active(&source).mapper_path;
             let state_root = f
                 .path("runtime")
-                .join(format!("lurker-userspace-{}", effective_uid()));
+                .join("lurker-run/userspace");
             let session_file = fs::read_dir(state_root)
                 .unwrap()
                 .filter_map(Result::ok)
@@ -633,7 +633,7 @@ exit 1
     ok(mount(&source, &at));
     let session_file = fs::read_dir(
         f.path("runtime")
-            .join(format!("lurker-userspace-{}", effective_uid())),
+            .join("lurker-run/userspace"),
     )
     .unwrap()
     .filter_map(Result::ok)
