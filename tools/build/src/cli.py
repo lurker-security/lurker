@@ -4,7 +4,6 @@ import argparse
 import os
 from pathlib import Path
 import re
-import shlex
 import signal
 import subprocess
 import sys
@@ -85,14 +84,11 @@ def main(argv=None):
                 with collection_lock(root):
                     root = prepare(site, args.repo, args.commit, args.output, previous=root)
 
-        resume_command = shlex.join(["lurker-build", "collect", "--operation", root.name,
-                                     "--config", str(args.config.resolve())])
-
         def terminated(signum, frame):
             # Keep the signal exit status even if the console has gone away.
             signal.signal(signum, signal.SIG_DFL)
             try:
-                os.write(2, os.fsencode(f"SIGTERM received. Resume with {resume_command}\n"))
+                os.write(2, f"SIGTERM received. Use collect --operation {root.name} with the same config.\n".encode())
             finally:
                 signal.raise_signal(signum)
 

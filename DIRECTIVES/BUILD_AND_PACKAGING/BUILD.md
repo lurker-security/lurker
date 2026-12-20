@@ -19,9 +19,9 @@ decision. Never call Setup or Test Suites. QA uses the package on its original t
 The coordinator prints the operation ID before dispatch. On stderr it reports
 its PID, target deadlines, observed release stages and remote command log paths,
 SSH retries, host results and exit status. After two minutes without a host
-result it lists outstanding targets. On SIGTERM it prints the recovery command
-and preserves signal termination. It writes the
-results and logs under `OUTPUT_ROOT/build/OPERATION_ID`. Save that directory.
+result it lists outstanding targets. On SIGTERM it prints the operation ID
+and a reminder to use `collect` with the same site, then exits by signal.
+It writes results and logs under `OUTPUT_ROOT/build/OPERATION_ID`. Save that directory.
 If the coordinator stops, collect the original operation by ID. To reproduce its
 HTML offline, use the saved results file.
 
