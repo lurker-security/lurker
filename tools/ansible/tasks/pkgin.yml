@@ -1,0 +1,13 @@
+---
+- name: Install NetBSD packages
+  community.general.pkgin:
+    name: "{{ os_packages }}"
+    state: present
+  environment:
+    PATH: /usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/usr/sbin:/bin:/sbin
+
+- name: Check installed NetBSD package minimums
+  ansible.builtin.command:
+    argv: [/usr/pkg/sbin/pkg_info, -q, -e, "{{ item.key }}>={{ item.value }}"]
+  loop: "{{ package_minimums | default({}) | dict2items }}"
+  changed_when: false

@@ -1,0 +1,5 @@
+---
+- name: Install Fedora packages
+  ansible.builtin.dnf5:
+    name: "{{ os_packages }}"
+    state: present

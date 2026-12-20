@@ -1,0 +1,20 @@
+---
+- name: Create the Gentoo package.use directory if absent
+  ansible.builtin.file:
+    path: /etc/portage/package.use
+    state: directory
+
+- name: Supply desktop USE flags without replacing local settings
+  ansible.builtin.copy:
+    content: "{{ portage_use }}"
+    dest: /etc/portage/package.use/zz-lurker-lab
+    mode: '0644'
+    force: false
+
+- name: Prefer Gentoo binaries and allow source builds
+  community.general.portage:
+    name: "{{ os_packages }}"
+    state: present
+    usepkg: true
+    getbinpkg: true
+    oneshot: true

@@ -1,0 +1,11 @@
+---
+- name: Install OpenBSD packages
+  community.general.openbsd_pkg:
+    name: "{{ os_packages }}"
+    state: present
+
+- name: Check installed OpenBSD package minimums
+  ansible.builtin.command:
+    argv: [/usr/sbin/pkg_info, -q, -e, "{{ item.key }}->={{ item.value }}"]
+  loop: "{{ package_minimums | default({}) | dict2items }}"
+  changed_when: false

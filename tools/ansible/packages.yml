@@ -1,0 +1,35 @@
+---
+- name: Install development packages
+  hosts: lurker
+  gather_facts: false
+  strategy: free
+  become: false
+  tasks:
+    - name: List package groups without connecting to hosts
+      ansible.builtin.debug:
+        msg:
+          manager: "{{ package_manager }}"
+          os_packages: "{{ os_packages }}"
+          optional_packages: "{{ optional_packages | default([]) }}"
+          external_packages: "{{ external_packages }}"
+          external_fallbacks: "{{ external_fallbacks | default([]) }}"
+      tags: [never, list]
+
+    - name: Identify the platform and Python interpreter
+      ansible.builtin.setup:
+        gather_subset: ['!all', '!min', platform, distribution, python]
+
+    - name: Check the inventory group against the installed OS
+      vars:
+        os: "{{ ansible_facts.distribution if ansible_facts.system == 'Linux' else ansible_facts.system }}"
+        aliases: {Darwin: macos, DragonFly: dragonflybsd, 'openSUSE Leap': opensuse, 'Arch Linux': archlinux}
+      ansible.builtin.assert:
+        that: aliases.get(os, os | lower) in group_names
+        fail_msg: "{{ inventory_hostname }} runs {{ os }}. Check its inventory group."
+        quiet: true
+
+    - name: Install repository packages
+      ansible.builtin.include_tasks:
+        file: "tasks/{{ package_manager }}.yml"
+        apply:
+          become: "{{ package_manager != 'brew' }}"
