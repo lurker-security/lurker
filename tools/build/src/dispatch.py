@@ -74,7 +74,7 @@ def dispatch(root, plan, host, identity):
         atomic_json(progress, state)
 
     def attempt():
-        if "collect_until" in plan and not state["intent"]:
+        if "collect_until" in plan and not state["intent"] and not state.get("digest"):
             raise ValueError("collection cannot launch a Build")
         save(attempts=state["attempts"] + 1)
         if identify(transport) != identity:
@@ -105,6 +105,16 @@ def dispatch(root, plan, host, identity):
 
         if state["intent"]:
             observed = remote("observe-claim")
+        elif "collect_until" in plan:
+            # The request digest precedes lock acquisition. Launch intent precedes any worker.
+            lock = HostLock(transport, identity, request["token"], plan["operation"])
+            owner = lock.inspect()
+            if owner is not None:
+                if owner["token"] != request["token"] or owner["operation"] != plan["operation"]:
+                    raise BuildStopped("BLOCKED", "another operation owns the host lock")
+                lock.release()
+            save(lock=False)
+            raise BuildStopped("ERROR", "Build interrupted before worker launch")
         else:
             required = plan["product"]["bytes"] + plan["tools"]["bytes"] + request_path.stat().st_size
             free = int(transport.python(python, FREE, [str(work)]).stdout)

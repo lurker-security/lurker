@@ -55,6 +55,22 @@ class DispatchTests(unittest.TestCase):
                 ssh.run(["cat"], data=b"upload", timeout=300)
             self.assertEqual(run.call_args.kwargs["timeout"], 2)
 
+    def test_collect_interrupted_upload_releases_only_the_original_lock(self):
+        from lurker_lab.build.coordinator import assignment
+        with patch.object(dispatch, "transfer_file", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.invoke()
+        folder = self.root / "hosts/debian"
+        self.plan = assignment(folder, self.plan | {"output": "packages"}, True)
+        self.lock.inspect.return_value = dict(operation="other", token="other")
+        self.assertEqual(self.invoke()["status"], "BLOCKED")
+        self.lock.release.assert_not_called()
+        self.lock.inspect.return_value = dispatch.read_json(folder / "request.json")
+        result = self.invoke()
+        self.assertEqual(result["status"], "ERROR")
+        self.assertFalse(result["lock_retained"])
+        self.lock.release.assert_called_once()
+        self.remote.assert_not_called()
+
     def test_late_collection_can_only_observe_the_existing_job(self):
         self.remote.side_effect = [KeyboardInterrupt(), self.terminal]
         with self.assertRaises(KeyboardInterrupt):

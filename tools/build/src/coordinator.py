@@ -21,7 +21,8 @@ def assignment(folder, plan, collecting):
     clock = private_directory(folder) / "deadline.json"
     if collecting:
         progress = folder / "progress.json"
-        if not progress.exists() or not read_json(progress)["intent"]:
+        state = read_json(progress) if progress.exists() else {}
+        if not state.get("intent") and not state.get("digest"):
             raise ValueError("no dispatched Build to collect")
         # Keep the original request intact, including for older operations.
         deadline = read_json(folder / "request.json")["deadline"]
