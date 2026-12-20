@@ -60,10 +60,10 @@ fn response(r: Result<OperationResponse, String>) -> AppResult<String> {
         .map(|l| l.message.as_str())
         .collect::<Vec<_>>()
         .join("\n");
+    if let Some(update) = r.session_update { update.apply(); }
     if !r.ok {
         return Err(AppError::new(r.error.unwrap_or(logs)));
     }
-    if let Some(update) = r.session_update { update.apply(); }
     Ok(if logs.is_empty() {
         "Operation complete.".into()
     } else {
@@ -93,7 +93,12 @@ fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
         Route::Shredder => Err(AppError::new("Shredder requires a confirmed file selection.")),
         Route::Sessions | Route::Shutdown(_) => Err(AppError::new("Select a row in Sessions.")),
         Route::Generate => req.generate(),
-        Route::Benchmark => req.benchmark(|cmd| storage(cmd).map(|_| ())),
+        Route::Benchmark => req.benchmark(|cmd| {
+            let helper = resolve_helper_path().map_err(AppError::new)?;
+            let mut result = run_helper(&helper, cmd).map_err(AppError::new)?;
+            result.session_update = None;
+            response(Ok(result)).map(|_| ())
+        }),
     }
 }
 

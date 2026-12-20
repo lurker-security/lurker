@@ -314,7 +314,7 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
 pub(super) fn check_close(dir: &Path, backend: VolumeType) -> AppResult<()> {
     let result = read_record::<BackendResult>(dir, "backend-result.json")?.ok_or_else(|| {
         AppError::new(
-            "Backend exit result is unavailable; session retained. No clean close was confirmed.",
+            "Directory backend close failed. Backend exit result is unavailable.",
         )
     })?;
     let accepted = if backend == VolumeType::Cryptomator {
@@ -326,7 +326,7 @@ pub(super) fn check_close(dir: &Path, backend: VolumeType) -> AppResult<()> {
         return Ok(());
     }
     Err(AppError::new(format!(
-        "Backend did not confirm a clean close (exit {:?}, signal {:?}, close acknowledgment {}). Inspect the retained backend-result.json for redacted diagnostics.",
+        "Directory backend close failed. Backend did not confirm a clean close (exit {:?}, signal {:?}, close acknowledgment {}).",
         result.code, result.signal, result.closed_ack
     )))
 }
@@ -334,11 +334,11 @@ pub(super) fn check_close(dir: &Path, backend: VolumeType) -> AppResult<()> {
 #[cfg(target_os = "freebsd")]
 pub(super) fn check_managed_close(dir: &Path) -> AppResult<()> {
     let result = read_record::<BackendResult>(dir, "backend-result.json")?
-        .ok_or_else(|| AppError::new("Managed backend exit result unavailable; session retained."))?;
+        .ok_or_else(|| AppError::new("Managed backend exit result unavailable."))?;
     if managed_exit_accepted(&result) {
         Ok(())
     } else {
-        Err(AppError::new("Managed backend requires natural exit zero and its close acknowledgment; session retained."))
+        Err(AppError::new("Managed backend requires natural exit zero and its close acknowledgment."))
     }
 }
 

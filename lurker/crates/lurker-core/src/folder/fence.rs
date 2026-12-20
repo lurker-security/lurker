@@ -110,8 +110,8 @@ pub(super) fn arm(path: &Path, file: &File, journal: &mut Journal) -> AppResult<
     if unsafe { libc::fchmod(file.as_raw_fd(), 0) } != 0 {
         return Err(AppError::io("Cannot fence underlying mountpoint", std::io::Error::last_os_error()));
     }
-    file.sync_all().map_err(|e| AppError::io("Cannot persist mountpoint fence", e))?;
     journal.armed = true;
+    file.sync_all().map_err(|e| AppError::io("Cannot persist mountpoint fence", e))?;
     validate(path, file, journal, 0)?;
     if !empty(file)? { return Err(AppError::new("Mountpoint changed before fencing; protected directory retained.")); }
     Ok(())
@@ -134,7 +134,7 @@ pub(super) fn inherited(descriptor: Option<i32>, session: &Session) -> AppResult
     }
 }
 
-fn restore(session: &Session, file: &File) -> AppResult<()> {
+pub(super) fn restore(session: &Session, file: &File) -> AppResult<()> {
     let journal = session.fence.as_ref().ok_or_else(|| AppError::new("Missing fence journal"))?;
     if Identity::read(&session.source)? != session.source_identity || mount_identity(&session.mountpoint)?.is_some()
         || session.process.as_ref().is_some_and(|p| alive(p).unwrap_or(true)) {

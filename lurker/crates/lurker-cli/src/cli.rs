@@ -231,13 +231,12 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
             {
                 return elevate(args);
             }
-            if let Some(update) = run_observed(cmd, output)? {
+            return run_observed(cmd, output, |update| {
                 #[cfg(not(target_os = "macos"))]
                 update.finish_cli();
                 #[cfg(target_os = "macos")]
                 update.apply();
-            }
-            return Ok(());
+            });
         }
         Route::Sessions => req.sessions(sessions(native_sessions)?)?,
         Route::Shutdown(command) => {
@@ -257,7 +256,7 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
             target.execute(req.action)?
         }
         Route::Generate => req.generate()?,
-        Route::Benchmark => req.benchmark(|cmd| run_observed(cmd, Output::silent()).map(|_| ()))?,
+        Route::Benchmark => req.benchmark(|cmd| run_observed(cmd, Output::silent(), |_| ()))?,
         Route::Native(kind) => {
             if effective_uid() != 0 && req.native_authorization(kind) {
                 return elevate(args);

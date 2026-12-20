@@ -1338,7 +1338,6 @@ fn mount_inner(
     let dir = runtime
         .path
         .join(format!("session-{}-{}", std::process::id(), nonce()));
-    secure_dir(&dir)?;
     let held_fence = if fence::required(c.volume_type) { Some(fence::prepare(&mountpoint)?) } else { None };
     #[cfg(target_os = "freebsd")]
     let managed = if c.volume_type == VolumeType::Cryptomator { Some(managed::Lease::new()?) } else { None };
@@ -1369,11 +1368,6 @@ fn mount_inner(
     };
     #[cfg(target_os = "freebsd")]
     if session.managed.is_some() { session.schema = MANAGED_SCHEMA; }
-    save(&dir, &session)?;
-    if let Some((_, file)) = held_fence.as_ref() {
-        fence::arm(&session.mountpoint, file, session.fence.as_mut().unwrap())?;
-        save(&dir, &session)?;
-    }
     let supervisor = std::env::current_exe()
         .map_err(|e| AppError::io("Cannot locate folder supervisor", e))?;
     #[cfg(any(target_os = "openbsd", target_os = "dragonfly"))]
@@ -1402,9 +1396,28 @@ fn mount_inner(
             Ok(())
         });
     }
-    let mut child = command
-        .spawn()
-        .map_err(|e| AppError::io("Cannot start directory backend", e))?;
+    fs::DirBuilder::new().mode(0o700).create(&dir)
+        .map_err(|e| AppError::io("Create private backend state", e))?;
+    let started = (|| {
+        save(&dir, &session)?;
+        if let Some((_, file)) = held_fence.as_ref() {
+            fence::arm(&session.mountpoint, file, session.fence.as_mut().unwrap())?;
+            save(&dir, &session)?;
+        }
+        command.spawn().map_err(|e| AppError::io("Cannot start directory backend", e))
+    })();
+    let mut child = match started {
+        Ok(child) => child,
+        Err(error) => {
+            if let Some((_, file)) = &held_fence {
+                if session.fence.as_ref().is_some_and(|journal| journal.armed) {
+                    fence::restore(&session, file)?;
+                }
+            }
+            discard_session(&runtime.path, &dir)?;
+            return Err(error);
+        }
+    };
     #[cfg(any(target_os = "netbsd", target_os = "openbsd"))]
     { session.supervisor = owned_process_identity(&child); }
     #[cfg(not(any(target_os = "netbsd", target_os = "openbsd")))]
@@ -1735,8 +1748,9 @@ fn unmount_managed(dir: &Path, session: &Session, output: Output) -> AppResult<(
         }
         std::thread::sleep(Duration::from_millis(25));
     }
-    supervisor::check_managed_close(dir)?;
+    let result = supervisor::check_managed_close(dir);
     fs::remove_dir_all(dir).map_err(|e| AppError::io("Cannot remove closed managed session", e))?;
+    result?;
     output.success("Directory vault closed.");
     Ok(())
 }

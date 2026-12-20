@@ -78,13 +78,10 @@ use std::fs;
 use std::path::Path;
 
 pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
-    if let Some(update) = run_observed(command, output)? {
-        update.apply();
-    }
-    Ok(())
+    run_observed(command, output, |update| update.apply())
 }
 
-pub fn run_observed(command: CommandAction, output: Output) -> AppResult<Option<SessionUpdate>> {
+pub fn run_observed(command: CommandAction, output: Output, observe: impl FnOnce(SessionUpdate)) -> AppResult<()> {
     let source = match &command {
         CommandAction::Mount(c) => {
             if !c.open_only && !c.volume_type.is_directory() && !c.source.is_dir() {
@@ -104,7 +101,7 @@ pub fn run_observed(command: CommandAction, output: Output) -> AppResult<Option<
                     }
                     let point = std::path::absolute(&c.mountpoint).map_err(|e|AppError::io("Resolve mountpoint",e))?;
                     SessionCommand {session:row, operation: SessionOperation::Mount(point)}.run(output)?;
-                    return Ok(None);
+                    return Ok(());
                 }
             }
             Some(c.source.clone())
@@ -112,12 +109,17 @@ pub fn run_observed(command: CommandAction, output: Output) -> AppResult<Option<
         _ => None,
     };
     let closing = matches!(command, CommandAction::Unmount(_));
-    run_storage(command, output)?;
-    Ok(match source {
-        Some(source) => tracking::source_row(&source).map(SessionUpdate::Opened),
+    let result = run_storage(command, output);
+    let update = match source {
+        Some(source) if result.is_ok() => tracking::source_row(&source).map(SessionUpdate::Opened),
+        // A worker can report a failed flush after storage has already closed.
         None if closing => tracking::after_close(),
-        None => None,
-    })
+        _ => None,
+    };
+    if let Some(update) = update {
+        observe(update);
+    }
+    result
 }
 
 fn run_storage(command: CommandAction, output: Output) -> AppResult<()> {
@@ -151,9 +153,12 @@ fn run_storage(command: CommandAction, output: Output) -> AppResult<()> {
 
 /// Close a configured encrypted source through the normal teardown path.
 #[cfg(not(target_os = "macos"))]
-pub fn run_configured_close(command: UnmountCommand, output: Output) -> AppResult<Option<SessionUpdate>> {
-    close_source(command, output)?;
-    Ok(tracking::after_close())
+pub fn run_configured_close(command: UnmountCommand, output: Output, observe: impl FnOnce(SessionUpdate)) -> AppResult<()> {
+    let result = close_source(command, output);
+    if let Some(update) = tracking::after_close() {
+        observe(update);
+    }
+    result
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -358,24 +363,18 @@ pub fn validate_request(command: &CommandAction) -> AppResult<()> {
 
 pub fn run_buffered(command: CommandAction) -> OperationResponse {
     let (output, buffer) = Output::buffered();
-    match run_observed(command, output) {
-        Ok(session_update) => OperationResponse {
-            session_update: session_update.filter(|u| serde_json::to_value(u).is_ok()),
-            ok: true,
-            logs: buffer.entries(),
-            error: None,
-        },
-        Err(err) => {
-            let mut logs = buffer.entries();
-            logs.push(OutputEntry::error(err.message.clone()));
-            OperationResponse {
-                session_update: None,
-                ok: false,
-                logs,
-                error: Some(err.message),
-            }
+    let mut session_update = None;
+    let result = run_observed(command, output, |update| {
+        if serde_json::to_value(&update).is_ok() {
+            session_update = Some(update);
         }
+    });
+    let mut logs = buffer.entries();
+    let error = result.err().map(|e| e.message);
+    if let Some(message) = &error {
+        logs.push(OutputEntry::error(message.clone()));
     }
+    OperationResponse { session_update, ok: error.is_none(), logs, error }
 }
 
 pub fn probe_system() -> AppResult<SystemProbe> {

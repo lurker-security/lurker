@@ -20,10 +20,8 @@ SIGTERM's expected JVM exit code alone cannot prove that its shutdown hook
 succeeded. Both resources are attempted even when one fails.
 
 Once a mount is detached and its backend/monitor are conclusively dead, a failed
-or unavailable exit result produces a nonzero CLI/helper result. Its private
-session and diagnostics move to `failed-session-*` under the same runtime folder.
-They remain available for inspection while an explicit reopen can inspect the
-vault. This does not claim that pending writes were recovered. Older sessions
-without a supervisor cannot acquire a manufactured successful exit result.
+or unavailable exit result produces a nonzero CLI/helper result. Lurker
+reports the failure to the caller and removes the private runtime files.
+A busy close keeps the state needed for retry.
 
 See the [supervision and fault cases](../TEST_SUITES/CAMPAIGNS.md).
