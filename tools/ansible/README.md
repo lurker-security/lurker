@@ -24,16 +24,9 @@ ansible-playbook tools/ansible/packages.yml --limit debian -e upgrade=true
 ```
 
 `--tags list` prints the package lists offline. Omit `--limit` for all hosts.
-Use `-e with_optional=true` to install optional ZFS packages.
-
-| Ansible | `lurker-env apply` | Behavior |
-| --- | --- | --- |
-| Default | Default | Install missing dependencies and upgrade those below their minimums. |
-| `-e upgrade=true` | `--upgrade` | Also upgrade all system packages and managed dependencies. |
-
-Both modes stay on the targeted stable OS release. On macOS, package
-upgrades cover Homebrew formulae and casks. Arch refreshes its database
-only with a full upgrade.
+Use `-e upgrade=true` to upgrade the listed packages and `-e with_optional=true`
+to include optional ZFS packages. Arch uses the existing sync database and
+stops on a partial upgrade.
 
 Each [platform file](../conf/group_vars/) groups packages by installer. Ansible
 installs both `argo` and `additional` without requiring Argo. It uses the login

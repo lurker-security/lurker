@@ -1,12 +1,6 @@
 ---
-- name: Upgrade all Fedora packages
-  ansible.builtin.dnf5:
-    name: '*'
-    state: latest
-    update_cache: true
-  when: upgrade_packages
-
 - name: Install Fedora packages
   ansible.builtin.dnf5:
     name: "{{ install_packages }}"
-    state: present
+    update_cache: "{{ upgrade_packages }}"
+    state: "{{ package_state }}"

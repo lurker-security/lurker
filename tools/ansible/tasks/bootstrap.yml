@@ -4,8 +4,8 @@
     set -eu
     PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/pkg/bin
     case "$(uname -s)" in
-      Linux) . /etc/os-release; echo "$ID"; release=${VERSION_ID:-} ;;
-      *) uname -s; release=$(uname -r) ;;
+      Linux) . /etc/os-release; echo "$ID" ;;
+      *) uname -s ;;
     esac
     id -u
     echo "$HOME"
@@ -14,7 +14,6 @@
     else
       echo '{}'
     fi
-    echo "$release"
     if test -x {{ ansible_python_interpreter | quote }}; then echo ready; else echo absent; fi
   args:
     executable: /bin/sh
@@ -43,14 +42,6 @@
          and owner.operation | default('') == lurker_operation
          and owner.host_id == platform and owner.uid == target.stdout_lines[1] | int)
     fail_msg: Check the inventory group, SSH login and active Lurker lock on {{ inventory_hostname }}.
-    quiet: true
-
-- name: Require the targeted OS release before changing packages
-  ansible.builtin.assert:
-    that:
-      - target_profile.id == platform
-      - target.stdout_lines[4] is regex(target_profile.release_pattern, match_type='fullmatch')
-    fail_msg: "{{ platform }} release {{ target.stdout_lines[4] }} does not match the target profile."
     quiet: true
 
 - name: Check the macOS command line tools
@@ -85,4 +76,4 @@
   args:
     executable: /bin/sh
   become: true
-  when: platform != 'macos' and target.stdout_lines[5] == 'absent'
+  when: platform != 'macos' and target.stdout_lines[4] == 'absent'

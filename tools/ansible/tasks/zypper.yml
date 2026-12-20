@@ -1,14 +1,7 @@
 ---
-- name: Update all packages on the current openSUSE Leap release
-  community.general.zypper:
-    name: '*'
-    state: latest
-    update_cache: true
-    disable_recommends: true
-  when: upgrade_packages
-
 - name: Install openSUSE packages
   community.general.zypper:
     name: "{{ install_packages }}"
-    state: present
+    update_cache: "{{ upgrade_packages }}"
+    state: "{{ package_state }}"
     disable_recommends: true

@@ -1,14 +1,8 @@
 ---
-- name: Upgrade all FreeBSD or DragonFly packages
-  community.general.pkgng:
-    name: '*'
-    state: latest
-  when: upgrade_packages
-
 - name: Install FreeBSD or DragonFly packages
   community.general.pkgng:
     name: "{{ install_packages }}"
-    state: present
+    state: "{{ package_state }}"
 
 - name: Check installed versions with the native pkg comparator
   ansible.builtin.shell: |

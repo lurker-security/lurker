@@ -1,22 +1,26 @@
 ---
-- name: Refresh the Arch database only with a full system upgrade
-  community.general.pacman:
-    update_cache: true
-    upgrade: true
-  when: upgrade_packages
-
 - name: Preview the transaction with the existing Arch sync database
   community.general.pacman: &arch_packages
     name: "{{ install_packages }}"
-    state: present
+    state: "{{ package_state }}"
   check_mode: true
   diff: true
   register: plan
 
+- name: Read available Arch updates from the same sync database
+  ansible.builtin.command: /usr/bin/pacman -Quq
+  register: updates
+  changed_when: false
+  failed_when: updates.rc not in [0, 1]
+  check_mode: false
+  when: upgrade_packages and plan.changed
+
 - name: Avoid partial upgrades
   ansible.builtin.assert:
-    that: plan.diff.before | default('') | length == 0
-    fail_msg: Run with upgrade=true to avoid a partial Arch Linux upgrade.
+    that: >-
+      plan.diff.before | default('') | length == 0 or
+      (upgrade_packages and updates.stdout_lines | difference(install_packages) | length == 0)
+    fail_msg: Update Arch Linux first. This transaction would be a partial upgrade.
     quiet: true
 
 - name: Apply the selected Arch Linux packages

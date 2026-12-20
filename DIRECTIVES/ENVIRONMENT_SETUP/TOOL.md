@@ -70,14 +70,9 @@ the checks on the other selected hosts.
 ### Apply missing requirements
 
 Apply checks the live host, takes its lock and runs the [Ansible playbook](../../tools/ansible/packages.yml)
-for the selected platform. It needs no saved Doctor report.
-
-- By default, install missing dependencies and upgrade those below their minimums.
-- With `--upgrade`, also upgrade all system packages and managed dependencies.
-
-[Standalone Ansible](../../tools/ansible/README.md#run-directly) uses the same
-modes. Both stay on the targeted stable OS release and leave an up-to-date
-installation unchanged.
+for the selected platform. It needs no saved Doctor report. Use `--upgrade` to
+update the listed packages, for example `lurker-env apply --repo . --host debian --upgrade`.
+The administrator maintains the OS and kernel.
 
 The coordinator logs the playbook under `hosts/HOST_ID/ansible.log` in the
 operation directory. A failed play blocks that host. After installation,
@@ -219,8 +214,8 @@ Test the installed tool on the eleven assigned hosts independently of Build and 
 - Check Xcode tools, Homebrew and the required Mac runtimes. With standard
   input closed, require a specific block for an approval that is missing.
 - Run Doctor before Apply. Check that the host has no new checkout or setup
-  state. Verify that both entry points repair an outdated requirement by
-  default and upgrade an unrelated system package only in upgrade mode.
+  state. Check the same package list through Ansible and Apply. Verify that
+  `--upgrade` accepts a newer compatible package.
 - With all vault prerequisites present, check that missing GnuPG
   post-quantum support or CMS ML-KEM leaves vault setup ready. Require
   the affected recipient checks to report the missing capability.
