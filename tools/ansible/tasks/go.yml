@@ -10,8 +10,10 @@
   failed_when: false
 
 - name: Resolve the latest stable Go release
-  when: not ansible_check_mode and (installed_sdk.rc != 0 or upgrade_packages)
+  when: not ansible_check_mode and (installed_sdk.rc != 0 or installed_go is version(go_minimum, '<'))
   vars:
+    installed_go: "{{ installed_sdk.stdout | regex_search('[0-9]+[.][0-9]+(?:[.][0-9]+)?') | default('0', true) }}"
+    go_minimum: "{{ (lookup('file', playbook_dir + '/../common/src/lurker_lab/common/dependencies/folders.json') | from_json).gocryptfs.go_minimum }}"
     go_release: "{{ catalog.json | selectattr('stable') | first }}"
     go_archive: >-
       {{ go_release.files | selectattr('os', 'equalto', 'linux') | selectattr('arch', 'equalto', 'amd64')

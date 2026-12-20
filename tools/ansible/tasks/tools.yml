@@ -12,7 +12,7 @@
     loop_var: tool
 
 - name: Install stable CPython with the login user's uv
-  ansible.builtin.command: "uv python install --no-bin {{ '--upgrade' if upgrade_packages else '' }} 3"
+  ansible.builtin.command: uv python install --no-bin 3
   register: python_install
   changed_when: "'Installed ' in python_install.stderr"
   when: uv_packages is defined and 'CPython' in uv_packages.argo + uv_packages.additional

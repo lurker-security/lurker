@@ -14,7 +14,7 @@
 
 - name: Install the stable Linux release
   when: >-
-    not ansible_check_mode and (upgrade_packages or current.rc != 0 or
+    not ansible_check_mode and (current.rc != 0 or
     (tool == 'direnv' and current.stdout is version(setup_inputs.direnv.minimum, '<')))
   vars:
     repositories: {age: FiloSottile/age, direnv: direnv/direnv, uv: astral-sh/uv}
