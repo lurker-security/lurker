@@ -127,14 +127,16 @@ impl SessionCommand {
         } else {
             crate::workflow::change_session(row, close, destination, output.clone())?;
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        crate::bsd::change_session(row, destination)?;
+        #[cfg(target_os = "macos")]
         {
             let _ = destination;
             return Err(AppError::new(
                 "Filesystem-only changes are unavailable on this host.",
             ));
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(not(target_os = "macos"))]
         {
             output.success(if destination.is_some() {
                 "Vault mounted."

@@ -685,6 +685,10 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
     Ok(())
 }
 
+pub(super) fn check_target(session: &Session, target: &Path) -> AppResult<()> {
+    mountpoint(target, &state(session)?.members).map(|_| ())
+}
+
 fn mountpoint(path: &Path, members: &[Member]) -> AppResult<PathBuf> {
     if !path.exists() {
         fs::DirBuilder::new()

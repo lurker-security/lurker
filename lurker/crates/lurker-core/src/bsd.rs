@@ -1124,42 +1124,13 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
             ))
         })
         .transpose()?;
-    let target = if c.open_only { PathBuf::new() } else {
+    let target = if c.open_only {
+        PathBuf::new()
+    } else {
         if !c.mountpoint.exists() {
             fs::create_dir_all(&c.mountpoint).map_err(|e| AppError::io("Create mountpoint", e))?;
         }
-        if fs::symlink_metadata(&c.mountpoint)
-            .map_err(|e| AppError::io("Inspect mountpoint", e))?
-            .file_type()
-            .is_symlink()
-        {
-            return Err(AppError::new("Mountpoint must not be a symlink."));
-        }
-        let target =
-            fs::canonicalize(&c.mountpoint).map_err(|e| AppError::io("Resolve mountpoint", e))?;
-        // Native mount tables truncate longer paths on these kernels. Refuse them
-        // before mounting instead of losing an exact cleanup target.
-        #[cfg(any(target_os = "openbsd", target_os = "dragonfly"))]
-        {
-            use std::os::unix::ffi::OsStrExt;
-            let limit = if cfg!(target_os = "openbsd") { 90 } else { 80 };
-            if target.as_os_str().as_bytes().len() >= limit {
-                return Err(AppError::new(
-                    "Mountpoint exceeds this BSD's native mount identity limit.",
-                ));
-            }
-        }
-        if mounts()?.iter().any(|m| m.target == target) {
-            return Err(AppError::new("Mountpoint is already mounted."));
-        }
-        if fs::read_dir(&target)
-            .map_err(|e| AppError::io("Inspect mountpoint", e))?
-            .next()
-            .is_some()
-        {
-            return Err(AppError::new("Mountpoint must be empty."));
-        }
-        target
+        view_target(&c.mountpoint)?
     };
     let mut session = Session {
         version: 1,
@@ -1268,63 +1239,10 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
             output.success(&format!("Unlocked {} at {}", session.backend, session.mapped.as_deref().unwrap()));
             return Ok(());
         }
-        // Crypto acquisition uses the ordinary writable transport. Access to
-        // the inner filesystem is selected from its known native driver.
-        session.readonly = c.readonly
-            || filesystems::reader_only(session.mapped.as_deref().unwrap())?;
-        registry.save(&session)?;
-        #[cfg(target_os = "openbsd")]
-        let reader_view = if session.backend == VolumeType::Veracrypt && session.readonly {
-            let proof = session.veracrypt_proof.as_ref()
-                .ok_or_else(|| AppError::new("Missing VeraCrypt reader source identity."))?;
-            Some(veracrypt::reader_image(&session.source, session.mapped.as_deref().unwrap(), proof)?)
-        } else {
-            None
-        };
-        #[cfg(target_os = "dragonfly")]
-        if let Some((_, owner)) = &vc {
-            dragonfly_vc::mount(&registry, &mut session, &target, *owner)?;
-        } else {
-            mount_filesystem(session.mapped.as_deref().unwrap(), &target, session.readonly)?;
-        }
-        #[cfg(target_os = "freebsd")]
-        if !session.readonly {
-            if let Some(kind) = freebsd::guardian::filesystem_type(session.mapped.as_deref().unwrap())? {
-                freebsd::guardian::mount(&registry, &mut session, &target, kind)?;
-            } else {
-                mount_filesystem(session.mapped.as_deref().unwrap(), &target, false)?;
-            }
-        } else {
-            mount_filesystem(session.mapped.as_deref().unwrap(), &target, true)?;
-        }
-        #[cfg(target_os = "openbsd")]
-        native::mount_filesystem_with_view(
-            session.mapped.as_deref().unwrap(), &target, session.readonly, reader_view.as_deref(),
-        )?;
-        #[cfg(target_os = "netbsd")]
-        mount_filesystem(session.mapped.as_deref().unwrap(), &target, session.readonly)?;
-        session.mounted = mounts()?.into_iter().find(|m| m.target == target);
-        let mounted = session.mounted.as_ref().ok_or_else(|| AppError::new("Mount succeeded but native mount identity is missing; preserve session for recovery."))?;
-        let matches = match session.backend {
+        mount_view(&registry, &mut session, &target,
             #[cfg(target_os = "dragonfly")]
-            VolumeType::Veracrypt => dragonfly_vc::matches_mount(&session, mounted),
-            _ => {
-                matches_session_filesystem(&session, mounted)
-                    && mounted.readonly == session.readonly
-            }
-        };
-        if !matches {
-            return Err(AppError::new(
-                "Unexpected mounted device or read-only mode; preserve session for recovery.",
-            ));
-        }
-        registry.save(&session)?;
-        #[cfg(target_os = "dragonfly")]
-        if let Some((_, owner)) = &vc {
-            dragonfly_vc::verify_access(&session, &target, *owner)?;
-        }
-        require_write_journal(mounted)?;
-        Ok(())
+            vc.as_ref().map(|(_, owner)| *owner),
+        )
     })();
     if let Err(error) = result {
         return match cleanup(&registry, &mut session) {
@@ -1534,6 +1452,206 @@ fn require_write_journal(_mounted: &Mounted) -> AppResult<()> {
     Ok(())
 }
 
+fn view_target(path: &Path) -> AppResult<PathBuf> {
+    if fs::symlink_metadata(path)
+        .map_err(|e| AppError::io("Inspect mountpoint", e))?
+        .file_type()
+        .is_symlink()
+    {
+        return Err(AppError::new("Mountpoint must not be a symlink."));
+    }
+    let target =
+        fs::canonicalize(path).map_err(|e| AppError::io("Resolve mountpoint", e))?;
+    // Native mount tables truncate longer paths on these kernels. Refuse them
+    // before mounting instead of losing an exact cleanup target.
+    #[cfg(any(target_os = "openbsd", target_os = "dragonfly"))]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let limit = if cfg!(target_os = "openbsd") { 90 } else { 80 };
+        if target.as_os_str().as_bytes().len() >= limit {
+            return Err(AppError::new(
+                "Mountpoint exceeds this BSD's native mount identity limit.",
+            ));
+        }
+    }
+    if mounts()?.iter().any(|m| m.target == target) {
+        return Err(AppError::new("Mountpoint is already mounted."));
+    }
+    if fs::read_dir(&target)
+        .map_err(|e| AppError::io("Inspect mountpoint", e))?
+        .next()
+        .is_some()
+    {
+        return Err(AppError::new("Mountpoint must be empty."));
+    }
+    Ok(target)
+}
+
+fn mount_view(
+    registry: &Registry,
+    session: &mut Session,
+    target: &Path,
+    #[cfg(target_os = "dragonfly")] owner: Option<crate::new_filesystem::Owner>,
+) -> AppResult<()> {
+    // Crypto acquisition uses the ordinary writable transport. Access to
+    // the inner filesystem is selected from its known native driver.
+    session.readonly = session.readonly
+        || filesystems::reader_only(session.mapped.as_deref().unwrap())?;
+    registry.save(session)?;
+    #[cfg(target_os = "openbsd")]
+    let reader_view = if session.backend == VolumeType::Veracrypt && session.readonly {
+        let proof = session.veracrypt_proof.as_ref()
+            .ok_or_else(|| AppError::new("Missing VeraCrypt reader source identity."))?;
+        Some(veracrypt::reader_image(&session.source, session.mapped.as_deref().unwrap(), proof)?)
+    } else {
+        None
+    };
+    #[cfg(target_os = "dragonfly")]
+    if let Some(owner) = owner {
+        dragonfly_vc::mount(registry, session, target, owner)?;
+    } else {
+        mount_filesystem(session.mapped.as_deref().unwrap(), target, session.readonly)?;
+    }
+    #[cfg(target_os = "freebsd")]
+    if !session.readonly {
+        if let Some(kind) = freebsd::guardian::filesystem_type(session.mapped.as_deref().unwrap())? {
+            freebsd::guardian::mount(registry, session, target, kind)?;
+        } else {
+            mount_filesystem(session.mapped.as_deref().unwrap(), target, false)?;
+        }
+    } else {
+        mount_filesystem(session.mapped.as_deref().unwrap(), target, true)?;
+    }
+    #[cfg(target_os = "openbsd")]
+    native::mount_filesystem_with_view(
+        session.mapped.as_deref().unwrap(), target, session.readonly, reader_view.as_deref(),
+    )?;
+    #[cfg(target_os = "netbsd")]
+    mount_filesystem(session.mapped.as_deref().unwrap(), target, session.readonly)?;
+    session.mounted = mounts()?.into_iter().find(|m| m.target == target);
+    let mounted = session.mounted.as_ref().ok_or_else(|| AppError::new("Mount succeeded but native mount identity is missing; preserve session for recovery."))?;
+    let matches = match session.backend {
+        #[cfg(target_os = "dragonfly")]
+        VolumeType::Veracrypt => dragonfly_vc::matches_mount(session, mounted),
+        _ => {
+            matches_session_filesystem(session, mounted)
+                && mounted.readonly == session.readonly
+        }
+    };
+    if !matches {
+        return Err(AppError::new(
+            "Unexpected mounted device or read-only mode; preserve session for recovery.",
+        ));
+    }
+    registry.save(session)?;
+    #[cfg(target_os = "dragonfly")]
+    if let Some(owner) = owner {
+        dragonfly_vc::verify_access(session, target, owner)?;
+    }
+    require_write_journal(mounted)?;
+    Ok(())
+}
+
+fn unmount_view(registry: &Registry, s: &mut Session, force: bool) -> AppResult<()> {
+    if let Some(recorded) = &s.mounted {
+        let current = mounts()?;
+        if let Some(now) = current.iter().find(|m| m.target == recorded.target) {
+            if now != recorded {
+                return Err(AppError::new(
+                    "Mount identity changed; refusing to unmount its replacement.",
+                ));
+            }
+            let mut argv = Vec::new();
+            if force { argv.push("-f".into()); }
+            argv.push(recorded.target.as_os_str().to_owned());
+            #[cfg(target_os = "dragonfly")]
+            if s.backend == VolumeType::Veracrypt {
+                exec_dragonfly_locked(
+                    registry,
+                    Path::new("/sbin/umount"),
+                    &argv,
+                    None,
+                    Duration::from_secs(300),
+                )?;
+            } else {
+                exec("/sbin/umount", &argv, None)?;
+            }
+            #[cfg(not(target_os = "dragonfly"))]
+            exec("/sbin/umount", &argv, None)?;
+        }
+        s.mounted = None;
+        s.intended_mountpoint = None;
+        registry.save(s)?;
+    }
+    #[cfg(target_os = "freebsd")]
+    freebsd::guardian::released(s)?;
+    if let Some(mapped) = &s.mapped {
+        if mounts()?.iter().any(|m| {
+            #[cfg(target_os = "dragonfly")]
+            if s.backend == VolumeType::Veracrypt {
+                return dragonfly_vc::mount_uses_mapper(m, mapped);
+            }
+            matches_session_filesystem(s, m)
+        }) {
+            return Err(AppError::new(
+                "The crypto device still has a mounted filesystem; leave session recoverable.",
+            ));
+        }
+        native::close_filesystem(mapped)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn change_session(row: &ActiveVolume, target: Option<&Path>) -> AppResult<()> {
+    let registry = Registry::open()?;
+    let mut session = registry.records()?.into_iter().find(|s| {
+        row.mapper_name == format!("lurker_{}", s.id) && row.source() == s.source
+            && s.mapped.as_deref().map(Path::new) == Some(&row.mapper_path)
+    }).ok_or_else(|| AppError::new("Vault mapping changed. Refresh sessions."))?;
+    verify_session(&session)?;
+    if session.create_target.is_some() || session.initialization_directory.is_some()
+        || session.mounted.as_ref().map(|m| &m.target) != row.mountpoint.as_ref()
+    {
+        return Err(AppError::new("Incomplete native operation. Close the vault first."));
+    }
+    #[cfg(target_os = "freebsd")]
+    if session.freebsd_guardian.is_some() {
+        return Err(AppError::new("This filesystem requires a full close to release its guardian."));
+    }
+    let Some(path) = target else {
+        return unmount_view(&registry, &mut session, false);
+    };
+    if session.intended_mountpoint.is_some() || mounts()?.iter().any(|m| matches_session_filesystem(&session, m)) {
+        return Err(AppError::new("An existing mount must be closed first."));
+    }
+    let target = view_target(path)?;
+    #[cfg(target_os = "openbsd")]
+    if session.backend == VolumeType::Raid1c {
+        raid1c::check_target(&session, &target)?;
+    }
+    #[cfg(target_os = "dragonfly")]
+    let owner = (session.backend == VolumeType::Veracrypt)
+        .then(crate::new_filesystem::invoking_owner).transpose()?;
+    session.intended_mountpoint = Some(target.clone());
+    registry.save(&session)?;
+    if let Err(error) = mount_view(&registry, &mut session, &target,
+        #[cfg(target_os = "dragonfly")]
+        owner,
+    ) {
+        // A guardian may still be acquiring its mount. Preserve its recorded target.
+        #[cfg(target_os = "freebsd")]
+        if session.freebsd_guardian.is_some() {
+            return Err(error);
+        }
+        if session.mounted.is_none() && !mounts()?.iter().any(|m| m.target == target) {
+            session.intended_mountpoint = None;
+            registry.save(&session)?;
+        }
+        return Err(error);
+    }
+    Ok(())
+}
+
 fn unmount(c: UnmountCommand, output: Output) -> AppResult<()> {
     unmount_matching(c, output, false)
 }
@@ -1717,51 +1835,8 @@ fn close_session_with_flags(registry: &Registry, s: &mut Session, force: bool) -
             }
         }
     }
-    if let Some(recorded) = &s.mounted {
-        let current = mounts()?;
-        if let Some(now) = current.iter().find(|m| m.target == recorded.target) {
-            if now != recorded {
-                return Err(AppError::new(
-                    "Mount identity changed; refusing to unmount its replacement.",
-                ));
-            }
-            let mut argv = Vec::new();
-            if force { argv.push("-f".into()); }
-            argv.push(recorded.target.as_os_str().to_owned());
-            #[cfg(target_os = "dragonfly")]
-            if s.backend == VolumeType::Veracrypt {
-                exec_dragonfly_locked(
-                    registry,
-                    Path::new("/sbin/umount"),
-                    &argv,
-                    None,
-                    Duration::from_secs(300),
-                )?;
-            } else {
-                exec("/sbin/umount", &argv, None)?;
-            }
-            #[cfg(not(target_os = "dragonfly"))]
-            exec("/sbin/umount", &argv, None)?;
-        }
-        s.mounted = None;
-        s.intended_mountpoint = None;
-        registry.save(s)?;
-    }
-    #[cfg(target_os = "freebsd")]
-    freebsd::guardian::released(s)?;
+    unmount_view(registry, s, force)?;
     if let Some(mapped) = &s.mapped {
-        if mounts()?.iter().any(|m| {
-            #[cfg(target_os = "dragonfly")]
-            if s.backend == VolumeType::Veracrypt {
-                return dragonfly_vc::mount_uses_mapper(m, mapped);
-            }
-            matches_session_filesystem(s, m)
-        }) {
-            return Err(AppError::new(
-                "The crypto device still has a mounted filesystem; leave session recoverable.",
-            ));
-        }
-        native::close_filesystem(mapped)?;
         #[cfg(target_os = "netbsd")]
         {
             s.netbsd_detach = Some(netbsd::DetachIntent::Cgd);
@@ -1881,6 +1956,8 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     registry
         .records()?
         .into_iter()
+        // A partially acquired backing provider is recovery state, not an open vault.
+        .filter(|s| s.mapped.is_some() || s.mounted.is_some())
         .map(|s| {
             verify_session(&s)?;
             let mounted = s
