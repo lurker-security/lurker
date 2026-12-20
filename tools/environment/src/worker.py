@@ -20,7 +20,7 @@ from lurker_lab.common import linux_kernel
 from .packages import prepare_packages
 from .package_checkpoint import prepare as prepare_package_stage
 from .probes import capability, probe_capabilities, tool_environment, ntfs_fallback
-from .profiles import for_python, load_profile, select_tools
+from .profiles import select_tools
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
 from lurker_lab.common.checks import age_probe, cms_probe, gnupg_probe
@@ -45,10 +45,10 @@ def execute(request, job):
     identity = parse_identity(host, raw)
     if identity.record() != request["identity"]:
         raise ValueError("native host identity changed after dispatch")
-    profile = for_python(load_profile(host.id), sys.version_info)
+    profile = request["profile"]
     check_release(profile, identity)
-    if profile["sha256"] != request["profile_sha256"]:
-        raise ValueError("setup profile differs from the frozen request")
+    if profile["id"] != host.id:
+        raise ValueError("setup profile belongs to a different host")
     host = replace(host, tools=select_tools(profile, host.tools) |
                    {"python": request["python"], "git": request["git"]})
     lock = HostLock(LocalTransport(), identity, request["token"], request["operation"])

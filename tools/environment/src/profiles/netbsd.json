@@ -2,20 +2,19 @@
   "schema": 1,
   "id": "netbsd",
   "release_pattern": "11\\.1",
-  "manager": "pkgin",
-  "candidate_format": "tgz",
-  "rust": "rustup",
-  "directory_engines": ["cryfs"],
-  "bootstrap": ["git-base", "python314", "mozilla-rootcerts", "curl"],
-  "tool_search": ["/usr/X11R7/bin"],
-  "tools": {"make": "/usr/pkg/bin/gmake", "patch": "/usr/pkg/bin/gpatch", "openssl": "/usr/pkg/bin/openssl"},
-  "package_minimums": {"bash": "5"},
-  "packages": [
-    "age",
-    "direnv", "bash",
-    "git-base", "python314", "gmake", "patch", "pkgconf", "cmake", "ninja-build", "boost-headers",
-    "boost-libs", "fmtlib", "spdlog", "range-v3", "libxkbcommon", "libuuid",
-    "fuse", "fuse-ntfs-3g", "fuse-exfat", "ntfsprogs", "gnupg2", "openssl",
-    "pinentry", "mozilla-rootcerts", "curl", "gettext-tools", "bison", "zstd", "xdotool", "dejavu-ttf"
-  ]
+  "directory_engines": [
+    "cryfs"
+  ],
+  "tool_search": [
+    "/usr/X11R7/bin"
+  ],
+  "tools": {
+    "make": "/usr/pkg/bin/gmake",
+    "patch": "/usr/pkg/bin/gpatch",
+    "openssl": "/usr/pkg/bin/openssl"
+  },
+  "package_minimums": {
+    "bash": "5"
+  },
+  "native_python": "/usr/pkg/bin/python3.14"
 }

@@ -24,10 +24,10 @@ from lurker_lab.common.source import bundle_source, package_tools, private_direc
 from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
 from . import ansible, homebrew_bootstrap, xcode_bootstrap
-from .bootstrap import external_paths, invalid_paths, missing_packages, resolve
+from .bootstrap import external_paths, invalid_paths, resolve
 from .doctor import checklist, display
 from .inspection import packages as inspect_packages
-from .profiles import for_python, load_profile
+from .profiles import load_profile
 
 
 def operation_id():
@@ -47,7 +47,7 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
     def diagnose(host):
         if host.id in errors:
             return {"status": "blocked", "reason": errors[host.id]}
-        profile = load_profile(host.id)
+        profile = load_profile(host.id, site.path.parent)
         identity = identities[host.id]
         transport = SSH(host)
         tools = {}
@@ -61,7 +61,6 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
             brew = tools.get("homebrew", {}).get("state")
             native = None
             if tools.get("python") and brew in (None, "ready"):
-                profile = for_python(profile, tools.get("interpreter", {}).get("version"))
                 native = inspect_packages(transport, tools["python"], host, identity, profile, archive, bootstrap=tools)
             checks = checklist(profile, identity.record(), tools, native)
             invalid = invalid_paths(host, tools, profile) if "python" in tools else []
@@ -70,7 +69,7 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
                 if brew == "absent":
                     proposed.append("homebrew")
                 if "python" in tools:
-                    proposed.extend(missing_packages(profile, tools))
+                    proposed.extend(name for name in ("git", "python") if not tools[name])
             for row in checks:
                 if row["section"] == "Host" and row["name"] in invalid:
                     row["action"] = "Correct the configured path in the site file."
@@ -145,7 +144,7 @@ def run_host(site, host, identity, profile, directory, manifest):
                 bundle_path = transfer_file(transport, tools["python"], directory / "source.bundle", roots["work_root"])
             request = {
                 "schema": 1, "action": manifest["action"], "operation": manifest["operation"], "token": token,
-                "host": asdict(host), "identity": identity.record(), "profile_sha256": profile["sha256"],
+                "host": asdict(host), "identity": identity.record(), "profile": profile,
                 "python": tools["python"], "git": tools["git"], "tools_path": tools_path,
                 "tools_sha256": manifest["tools"]["sha256"], "tools_commit": manifest["tools_commit"],
                 "inventory_sha256": site.sha256, "source": manifest.get("source"), "bundle_path": bundle_path,
@@ -203,7 +202,7 @@ def run(args, site, selected, identities, errors):
     for host in selected:
         if host.id in errors:
             continue
-        profiles[host.id] = load_profile(host.id)
+        profiles[host.id] = load_profile(host.id, site.path.parent)
         try:
             check_release(profiles[host.id], identities[host.id])
         except ValueError as error:
@@ -247,8 +246,6 @@ def run(args, site, selected, identities, errors):
                 native = {"installed": lock["packages"], "providers": lock.get("providers", {}),
                           "capabilities": receipt["capabilities"]}
                 profile = profiles[host.id]
-                if profile["manager"] == "pkg":
-                    profile = profile | {"packages": sorted(native["installed"].keys() | native["providers"].keys())}
                 record["checks"] = checklist(profile, receipt["identity"], None, native)
             elif receipt.get("reason"):
                 record["reason"] = receipt["reason"]

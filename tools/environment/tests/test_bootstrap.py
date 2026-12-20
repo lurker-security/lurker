@@ -10,20 +10,6 @@ from lurker_lab.environment.bootstrap import resolve
 
 
 class BootstrapTests(unittest.TestCase):
-    def test_all_profiles_request_only_missing_bootstrap_tools(self):
-        from lurker_lab.environment.bootstrap import missing_packages
-        from lurker_lab.environment.profiles import HOST_IDS, load_profile
-        for name in HOST_IDS:
-            with self.subTest(name=name):
-                profile = load_profile(name)
-                git, python, *support = profile["bootstrap"]
-                self.assertIn("git", git)
-                self.assertIn("python", python)
-                self.assertTrue(set(support) <= set(profile["packages"]))
-                self.assertEqual(missing_packages(profile, {"git": "", "python": "/opt/python"}), [git])
-                self.assertEqual(missing_packages(profile, {"git": "/opt/git", "python": ""}), [python])
-                self.assertEqual(missing_packages(profile, {"git": "/opt/git", "python": "/opt/python"}), [])
-
     def test_absent_configured_tool_paths_need_correction_before_installation(self):
         host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["debian"]
         host = replace(host, tools={"python": "/missing/native/python", "git": "/missing/native/git",
@@ -60,14 +46,12 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(len(transport.shell_calls), 1)
         self.assertEqual(tools["interpreter"]["version"], [3, 13, 5])
 
-    def test_mac_configured_homebrew_paths_can_be_installed(self):
+    def test_mac_homebrew_supplies_git_and_custom_python_must_exist(self):
         from lurker_lab.environment.bootstrap import invalid_paths
         from lurker_lab.environment.profiles import load_profile
         profile = load_profile("macos")
         tools = {"python": "", "git": ""}
         host = SimpleNamespace(tools={"python": "/opt/homebrew/bin/python3.15", "git": "/opt/homebrew/bin/git"})
-        self.assertEqual(invalid_paths(host, tools, profile), [])
-        host.tools["python"] = "/opt/homebrew/bin/custom-python"
         self.assertEqual(invalid_paths(host, tools, profile), ["python"])
 
     def test_configured_paths_are_passed_as_data(self):

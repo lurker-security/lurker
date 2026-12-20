@@ -15,13 +15,14 @@ from lurker_lab.environment.worker import execute
 
 class WorkerTests(unittest.TestCase):
     def inputs(self, root, host_id="debian"):
+        self.enterContext(patch("lurker_lab.environment.worker.subprocess.check_output", return_value=b""))
         host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts[host_id]
         host = replace(host, roots={name: str(root / name) for name in host.roots})
         identity = Identity(host_id, "Linux", "x86_64", "6.12", "arch" if host_id == "archlinux" else "debian",
                             "" if host_id == "archlinux" else "13", 1001,
                             "/home/tester", "machine-1", "boot-1", "/usr/bin/sudo")
         request = {"host": asdict(host), "identity": identity.record(), "token": "a" * 32, "operation": "setup-test",
-                   "profile_sha256": load_profile(host_id)["sha256"], "reserve_bytes": 1, "action": "verify",
+                   "profile": load_profile(host_id), "reserve_bytes": 1, "action": "verify",
                    "tools_commit": "b" * 40, "tools_sha256": "c" * 64, "inventory_sha256": "d" * 64,
                    "bootstrap_changes": [], "python": "/usr/bin/python3", "git": "/usr/bin/git"}
         return host, identity, request
@@ -35,7 +36,7 @@ class WorkerTests(unittest.TestCase):
             atomic_json(root / "dependency-lock.json", current)
             Path(host.roots["result_root"]).mkdir(mode=0o700)
             atomic_json(Path(host.roots["result_root"]) / "latest-setup.json", {
-                "identity": replace(identity, boot="prior").record(), "profile_sha256": request["profile_sha256"],
+                "identity": replace(identity, boot="prior").record(), "profile_sha256": request["profile"]["sha256"],
                 "dependency_lock": {"packages": {"bash": "1"}, "cohort": {"accepted": before}},
                 "toolchains": {"go": "old"}, "capabilities": []})
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
@@ -67,7 +68,7 @@ class WorkerTests(unittest.TestCase):
                 result = execute(request, root)
                 self.assertEqual(result["status"], "blocked")
                 receipt = result["receipt"]
-                for field in ("action", "operation", "profile_sha256", "inventory_sha256", "tools_commit", "tools_sha256"):
+                for field in ("action", "operation", "inventory_sha256", "tools_commit", "tools_sha256"):
                     self.assertEqual(receipt[field], request[field])
                 self.assertEqual(receipt["identity"], identity.record())
                 self.assertEqual(receipt["changes"], [])

@@ -14,7 +14,7 @@ from lurker_lab.common.version import tools_identity
 from lurker_lab.common.transport.guest_reboot import (
     PREFLIGHT, REBOOT, capture, launch_locked_reboot, observe_new_boot, owner_record, same_machine, validate_target,
 )
-from .profiles import load_profile
+from .profiles import target_profile
 
 
 def run(site, host, identity, *, expected_release=None, resume=None, timeout=300):
@@ -33,7 +33,7 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
             raise ValueError("guest reboot resume kernel differs from the original operation")
         before = Identity(**manifest["before"])
     else:
-        check_release(load_profile(host.id), identity)
+        check_release(target_profile(host.id), identity)
         transport.shell(PREFLIGHT, [identity.system, expected_release, identity.sudo])
         native_probe = capture(transport, host, identity)
         operation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]

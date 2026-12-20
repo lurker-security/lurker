@@ -2,22 +2,13 @@
   "schema": 1,
   "id": "macos",
   "release_pattern": "27\\..*",
-  "manager": "brew",
-  "candidate_format": "dmg",
-  "rust": "rustup",
-  "bootstrap": ["git", "python@3.15", "uv"],
-  "tools": {"patch": "/opt/homebrew/bin/gpatch"},
+  "tools": {
+    "patch": "/opt/homebrew/bin/gpatch"
+  },
   "tool_search": [
     "/opt/homebrew/opt/rustup/bin",
     "/opt/homebrew/opt/openjdk/bin",
     "/opt/homebrew/opt/llvm@19/bin",
     "/opt/homebrew/opt/openssl@4/bin"
-  ],
-  "packages": [
-    "age",
-    "direnv",
-    "git", "uv", "rustup", "go", "cmake", "ninja", "pkgconf", "maven", "openjdk",
-    "autoconf", "automake", "libtool", "gettext", "llvm@19", "libomp", "gnupg", "openssl@4",
-    "pinentry", "fontconfig", "xz", "zstd", "curl", "gpatch"
   ]
 }

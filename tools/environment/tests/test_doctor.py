@@ -124,7 +124,7 @@ class DoctorCommandTests(unittest.TestCase):
         code, output = self.invoke("--host", "macos", "--json", no_python=True, brew="absent")
         self.assertEqual(code, 2)
         mac = json.loads(output)["hosts"]["macos"]
-        self.assertEqual(mac["proposed_bootstrap"], ["homebrew", "python@3.15"])
+        self.assertEqual(mac["proposed_bootstrap"], ["homebrew", "python"])
         self.assertEqual(mac["bootstrap"]["homebrew"]["state"], "absent")
         rows = {row["name"]: row for row in mac["checks"]}
         self.assertEqual(rows["Homebrew"]["status"], "missing")

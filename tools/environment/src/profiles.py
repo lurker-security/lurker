@@ -1,30 +1,48 @@
-"""Load executable setup data from the installed tool package."""
+"""Combine release requirements with the package list used by Ansible."""
 
 import hashlib
 from importlib.resources import files
 import json
 import re
 
-from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.inventory import HOST_IDS, default_site_path
+from lurker_lab.common.records import json_bytes
 
 
-def load_profile(host_id):
+def target_profile(host_id):
     if host_id not in HOST_IDS:
         raise ValueError(f"unknown host profile {host_id}")
-    raw = files("lurker_lab.environment").joinpath("profiles", host_id + ".json").read_bytes()
-    profile = json.loads(raw)
+    data = files("lurker_lab.environment").joinpath("profiles", host_id + ".json").read_bytes()
+    profile = json.loads(data)
     if profile["schema"] != 1 or profile["id"] != host_id:
         raise ValueError("invalid setup profile identity")
-    for name in profile["bootstrap"] + profile["packages"] + profile.get("optional_packages", []):
+    return profile
+
+
+def load_profile(host_id, conf=None):
+    # Only the coordinator needs PyYAML. Workers receive the resolved profile.
+    import yaml
+
+    profile = target_profile(host_id)
+    path = (conf or default_site_path().parent) / "group_vars" / (host_id + ".yml")
+    try:
+        groups = yaml.safe_load(path.read_bytes())
+    except yaml.YAMLError as error:
+        raise ValueError(f"invalid Ansible package list {path}: {error}") from error
+    manager = groups["package_manager"]
+    native = groups["brew_packages" if manager == "brew" else "os_packages"]
+    profile.update(manager=manager, packages=native["argo"] + native["additional"],
+                   rust="rustup" if "rustup_packages" in groups else "system")
+    if optional := groups.get("optional_packages"):
+        profile["optional_packages"] = optional["argo"] + optional["additional"]
+    if "portage_use" in groups:
+        profile["portage_use"] = groups["portage_use"]
+    for name in profile["packages"] + profile.get("optional_packages", []):
         if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_+./:@%-]*", name):
-            raise ValueError("invalid profile package name")
-    # Git and Python start the worker. Check support packages in the native inventory.
-    profile["packages"] = list(dict.fromkeys(profile["packages"] + profile["bootstrap"][2:]))
-    minimums = profile.get("package_minimums", {})
-    if (not isinstance(minimums, dict) or not minimums.keys() <= set(profile["packages"])
-            or any(not isinstance(v, str) or not re.fullmatch(r"[0-9]+(?:[.][0-9]+)*", v) for v in minimums.values())):
-        raise ValueError("invalid profile package minimum")
-    profile["sha256"] = hashlib.sha256(raw).hexdigest()
+            raise ValueError(f"invalid package name in {path}")
+    if not profile.get("package_minimums", {}).keys() <= set(profile["packages"]):
+        raise ValueError(f"missing package with a release minimum in {path}")
+    profile["sha256"] = hashlib.sha256(json_bytes(profile)).hexdigest()
     return profile
 
 
@@ -37,21 +55,5 @@ def select_tools(profile, configured):
 
 
 def bsd_python(host_id):
-    """The native pkg and pkgsrc package python3X installs python3.X."""
-    prefix = {"freebsd": "/usr/local/bin", "netbsd": "/usr/pkg/bin"}[host_id]
-    package = load_profile(host_id)["bootstrap"][1]
-    match = re.fullmatch(r"python3([0-9]+)", package)
-    if not match:
-        raise ValueError(f"Invalid native Python package for {host_id}")
-    return f"{prefix}/python3.{match[1]}"
-
-
-def for_python(profile, version):
-    """The FreeBSD and DragonFly SQLite binding must match the selected Python."""
-    if profile["manager"] != "pkg" or not version:
-        return profile
-    if version[0] != 3 or type(version[1]) is not int or version[1] < 11:
-        raise ValueError("Select Python 3.11 or later for native pkg bindings.")
-    name = f"py3{version[1]}-sqlite3"
-    return profile | {"packages": [name if re.fullmatch(r"py3[0-9]+-sqlite3", item) else item
-                                   for item in profile["packages"]]}
+    """Protected setup helpers run with the system interpreter."""
+    return target_profile(host_id)["native_python"]

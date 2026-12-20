@@ -2,22 +2,13 @@
   "schema": 1,
   "id": "freebsd",
   "release_pattern": "15\\.2-RELEASE(?:-p[0-9]+)?",
-  "manager": "pkg",
-  "candidate_format": "pkg",
-  "rust": "rustup",
-  "tools": {"make": "/usr/local/bin/gmake"},
-  "tool_search": ["/usr/local/go127/bin", "/usr/local/go126/bin", "/usr/local/openjdk25/bin"],
-  "bootstrap": ["git", "python315", "ca_root_nss", "curl"],
-  "packages": [
-    "gcc14", "coreutils", "gsed", "gnubc",
-    "age",
-    "direnv", "bash",
-    "git", "python315", "py315-sqlite3", "uv", "rustup-init", "gmake", "pkgconf", "cmake-core", "ninja",
-    "binutils", "bison", "patch", "yasm", "pcsc-lite", "boost-libs", "range-v3", "spdlog", "jsoncpp", "libuuid",
-    "go", "openjdk25", "maven39", "fusefs-libs", "fusefs-libs3", "libxkbcommon",
-    "fontconfig", "libX11", "libXcursor", "libXrandr", "libXi", "wayland", "dejavu",
-    "xorg-vfbserver", "xauth", "xdotool", "pefs-kmod", "e2fsprogs", "libiconv",
-    "fusefs-ntfs", "fusefs-exfat", "exfat-utils", "ntfs2btrfs", "xfsprogs", "gnupg",
-    "openssl36", "pinentry-curses", "curl", "zstd", "lzo2"
-  ]
+  "tools": {
+    "make": "/usr/local/bin/gmake"
+  },
+  "tool_search": [
+    "/usr/local/go127/bin",
+    "/usr/local/go126/bin",
+    "/usr/local/openjdk25/bin"
+  ],
+  "native_python": "/usr/local/bin/python3.15"
 }

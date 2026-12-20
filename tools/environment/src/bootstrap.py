@@ -73,21 +73,12 @@ def resolve(transport):
 
 
 def external_paths(host, profile):
-    """Only pre-require configured paths that bootstrap cannot supply."""
+    """Explicit executables must work unless the playbook supplies them."""
     names = {"python", "git"}.intersection(host.tools)
-    if profile.get("manager") == "brew":
-        python = profile["bootstrap"][1].replace("@", "")
-        if host.tools.get("python") in ("/opt/homebrew/bin/python3", "/opt/homebrew/bin/" + python):
-            names.discard("python")
-        if host.tools.get("git") == "/opt/homebrew/bin/git":
-            names.discard("git")
+    if profile.get("manager") == "brew" and host.tools.get("git") == "/opt/homebrew/bin/git":
+        names.discard("git")
     return [name for name in ("python", "git") if name in names]
 
 
 def invalid_paths(host, tools, profile):
     return [name for name in external_paths(host, profile) if not tools[name]]
-
-
-def missing_packages(profile, tools):
-    """Bootstrap only the tools needed to run the native worker."""
-    return [package for tool, package in zip(("git", "python"), profile["bootstrap"]) if not tools[tool]]

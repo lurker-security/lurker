@@ -57,6 +57,3 @@ upstream_downloads:
   argo: []
   additional:
     - pip  # PyPI bootstrap wheel
-
-package_minimums:
-  expat: "2.7.2"

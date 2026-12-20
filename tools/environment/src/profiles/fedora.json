@@ -1,27 +1,5 @@
 {
   "schema": 1,
   "id": "fedora",
-  "release_pattern": "45",
-  "manager": "dnf",
-  "candidate_format": "rpm",
-  "rust": "rustup",
-  "bootstrap": ["git", "python3", "ca-certificates", "curl", "xz"],
-  "packages": [
-    "perl",
-    "age",
-    "bc",
-    "direnv",
-    "gcc", "gcc-c++", "make", "git", "python3", "python3-devel", "curl", "rustup", "uv",
-    "golang", "java-25-openjdk-devel", "java-25-openjdk-jmods", "maven", "cmake", "ninja-build", "pkgconf-pkg-config",
-    "boost-devel", "fuse-devel", "fuse3-devel", "libcurl-devel", "openssl-devel", "pcsc-lite-devel",
-    "libxkbcommon-devel", "libxkbcommon-x11-devel", "fontconfig-devel", "libX11-devel",
-    "libXcursor-devel", "libXrandr-devel", "libXi-devel", "wayland-devel", "mesa-libGL-devel",
-    "systemd-devel", "pam-devel", "libuuid-devel", "libtirpc-devel", "libblkid-devel",
-    "zlib-ng", "zlib-ng-compat-devel", "bzip2-devel",
-    "xz-devel", "libzstd-devel", "lzo-devel", "json-c-devel", "rpm-build", "cryptsetup",
-    "btrfs-progs", "xfsprogs", "e2fsprogs", "dosfstools", "exfatprogs", "ntfs-3g", "ntfsprogs",
-    "gnupg2", "openssl", "pinentry", "fuse", "fuse3", "xorg-x11-server-Xvfb",
-    "xorg-x11-xauth", "xdotool", "sway", "wtype", "dejavu-sans-fonts", "autoconf", "automake", "libtool",
-    "bison", "flex", "patch", "binutils", "unzip", "zip"
-  ]
+  "release_pattern": "45"
 }
