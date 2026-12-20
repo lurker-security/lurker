@@ -31,7 +31,7 @@ def check_sources(files, role, sources):
     expected = {root + evidence_path(name): {"sha256": digest(sha), "executable": False}
                 for name, sha in sources.items()}
     if not expected or expected != {name: meta for name, meta in files.items() if name.startswith(root)}:
-        raise ValueError("filesystem sources differ from their build record: " + role)
+        raise ValueError("packaged sources differ from their build record: " + role)
 
 
 def check_filesystem_helper(manifest, metadata):
@@ -67,17 +67,21 @@ def check_filesystem_helper(manifest, metadata):
     return binary
 
 
-def check_linux_luks(manifest, metadata):
+def check_linux_luks(manifest, metadata, source_root=None):
     binary = "libexec/lurker/backends/lurker-luks"
     proof = "share/lurker/provenance/luks-userspace.json"
     files = manifest["files"]
     if "luks-userspace" not in manifest["bundled_artifacts"] or binary not in files or proof not in files:
         raise ValueError("missing private Linux LUKS worker or provenance")
-    pin = inputs("linux-luks")
+    pin = inputs("linux-luks", source_root)
     record = metadata(proof)
     if (any(record.get(key) != value for key, value in pin.items())
             or files[binary] != {"sha256": digest(record["binary_sha256"]), "executable": True}):
         raise ValueError("Linux LUKS worker differs from the pinned build")
+    check_sources(files, "linux-luks", record["inputs"] | {
+        "cryptsetup.patch": pin["patch_sha256"], "cryptsetup-release.gpg": pin["signing_key_sha256"],
+        Path(pin["source"]).name: pin["source_archive_sha256"], Path(pin["signature"]).name: pin["signature_sha256"],
+    })
     for name, checksum in pin["license_files"].items():
         path = "share/lurker/licenses/luks-userspace/" + name.removeprefix("licenses/")
         if files.get(path) != {"sha256": checksum, "executable": False}:
@@ -179,7 +183,7 @@ def resolve_bundled_dependency(path, members, directories):
     raise ValueError("bundled dependency does not name a regular file")
 
 
-def inspect_archive(archive, expected_sha256, commit, system, architecture):
+def inspect_archive(archive, expected_sha256, commit, system, architecture, source_root=None):
     if sha256_file(archive) != digest(expected_sha256):
         raise ValueError("staged archive digest differs from its build receipt")
     digest(commit, git=True)
@@ -275,7 +279,7 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
             required_private.extend("libexec/lurker/backends/cryptomator/" + name for name in ("lurker-cryptomator", "runtime/bin/java"))
             metadata("libexec/lurker/backends/cryptomator/manifest.json")
         if system == "Linux" and ("luks-userspace" in manifest["bundled_artifacts"] or set(selected) == set(BACKENDS["linux"])):
-            required_private.append(check_linux_luks(manifest, metadata))
+            required_private.append(check_linux_luks(manifest, metadata, source_root))
         if "veracrypt" in selected:
             engines = {"Linux": ("lurker-veracrypt", "lurker-veracrypt-create"), "FreeBSD": ("lurker-veracrypt-bsd",),
                        "OpenBSD": ("lurker-veracrypt-bsd",), "DragonFly": ()}
@@ -345,9 +349,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     for name in ("archive", "sha256", "commit", "system", "architecture", "output"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--source-root", type=Path)
     args = parser.parse_args(argv)
     try:
-        result = inspect_archive(Path(args.archive), args.sha256, args.commit, args.system, args.architecture)
+        result = inspect_archive(Path(args.archive), args.sha256, args.commit, args.system, args.architecture, args.source_root)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError) as error:
         result = {"schema": 1, "valid": False, "error": str(error)}
     atomic_json(Path(args.output), result)

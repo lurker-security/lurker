@@ -83,7 +83,7 @@ def signed_source(cache, work, run):
     tree = work / PROJECT
     patch = verified((NATIVE / "cryptsetup.patch").read_bytes(), PIN["patch_sha256"], "cryptsetup.patch")
     run(["patch", "--batch", "--forward", "--fuzz=0", "-p1"], cwd=tree, input=patch)
-    return tree
+    return tree, archive, signature
 
 
 def check_vectors(output):
@@ -145,8 +145,16 @@ def build(output, cache, jobs):
         def run(args, **kwargs):
             return subprocess.run(args, env=env, check=True, timeout=360, **kwargs)
 
-        tree = signed_source(cache, work, run)
-        inputs = {name: sha((NATIVE / name).read_bytes()) for name in ("main.c", "storage.c", "storage.h")}
+        tree, archive, signature = signed_source(cache, work, run)
+        sources = output.parent / "sources"
+        for key, path in (("source", archive), ("signature", signature)):
+            publish(sources / Path(PIN[key]).name, path.read_bytes())
+        publish(sources / PUBLIC_KEY.name, PUBLIC_KEY.read_bytes())
+        inputs = {}
+        for name in ("main.c", "storage.c", "storage.h", "cryptsetup.patch", "README.md"):
+            data = (NATIVE / name).read_bytes()
+            inputs[name] = sha(data)
+            publish(sources / name, data)
         binary, details = compile_provider(work, tree, run, jobs)
         if any(sha((NATIVE / name).read_bytes()) != value for name, value in inputs.items()):
             raise RuntimeError("Changed LUKS adapter during build")

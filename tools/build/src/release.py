@@ -123,7 +123,7 @@ def build_unix(case, inputs, identity, cache_root, state):
     code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.common.formats.unix_stage import main;raise SystemExit(main())"
     verifier = [inputs.tools["python"], "-c", code, str(inputs.tools_archive), "--archive", str(archive),
                 "--sha256", announced, "--commit", inputs.product["commit"], "--system", identity.system,
-                "--architecture", identity.arch, "--output", str(audit_path)]
+                "--architecture", identity.arch, "--output", str(audit_path), "--source-root", str(inputs.source)]
 
     def observed(result):
         if audit_path.is_file():

@@ -825,7 +825,13 @@ def verify_linux_crypto_contract(root, source):
 
 def verify_linux_luks(root, source):
     pin = source.dependency("linux-luks")
-    names = {"lurker-luks", "luks-source.json", *pin["license_files"]}
+    native = {name: hashlib.sha256(source.read("lurker/native/linux/luks/" + name)).hexdigest()
+              for name in ("main.c", "storage.c", "storage.h", "cryptsetup.patch", "README.md")}
+    sources = native | {Path(pin["source"]).name: pin["source_archive_sha256"],
+                        Path(pin["signature"]).name: pin["signature_sha256"],
+                        "cryptsetup-release.gpg": pin["signing_key_sha256"]}
+    verify_files(root / "sources", sources)
+    names = {"lurker-luks", "luks-source.json", *pin["license_files"], *("sources/" + name for name in sources)}
     if {str(path.relative_to(root)) for path, _ in entries(root)} != names or any(
             (root / name).is_symlink() or bool((root / name).stat().st_mode & 0o111) != (name == "lurker-luks")
             for name in names):
@@ -833,21 +839,18 @@ def verify_linux_luks(root, source):
     provenance = json_file(root / "luks-source.json")
     builder = "tools/build/backends/build-linux-luks.py"
 
-    def native_digest(name):
-        return hashlib.sha256(source.read("lurker/native/linux/luks/" + name)).hexdigest()
-
     expected = pin | {
         "configure": source.constant(builder, "OPTIONS"),
         "cflags": source.constant(builder, "CFLAGS"),
         "ldflags": source.constant(builder, "LDFLAGS"),
         "binary_sha256": digest(root / "lurker-luks"),
-        "inputs": {name: native_digest(name) for name in ("main.c", "storage.c", "storage.h")},
+        "inputs": native,
     }
     dependencies = provenance.get("dependencies")
     if (type(provenance.get("schema")) is not int or any(provenance.get(k) != v for k, v in expected.items())
             or expected["signing_key_sha256"] != hashlib.sha256(
                 source.read("tools/build/backends/cryptsetup-release.gpg")).hexdigest()
-            or expected["patch_sha256"] != native_digest("cryptsetup.patch")
+            or expected["patch_sha256"] != native["cryptsetup.patch"]
             or not isinstance(dependencies, dict) or set(dependencies) != set(source.constant(builder, "LIBRARIES"))
             or not all(isinstance(v, str) and v.strip() for v in [*dependencies.values(), provenance.get("compiler")])):
         fail("Linux LUKS source, patch, protocol or executable provenance differs")
@@ -1573,6 +1576,8 @@ def stage(args):
                 copied_file(metadata, share / "provenance" / (kind + ".json"))
                 licenses = "licenses/" + kind if kind in {"gocryptfs", "cryfs"} else "licenses"
                 copied_tree(licenses, share / "licenses" / kind)
+                if kind == "luks-userspace":
+                    copied_tree("sources", share / "sources/linux-luks")
                 if kind == "veracrypt-create":
                     copied_tree("lib", private / "lib")
                     # The privileged loader guard reads this before executing
