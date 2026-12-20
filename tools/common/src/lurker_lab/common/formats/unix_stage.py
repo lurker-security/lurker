@@ -7,6 +7,7 @@ import re
 import tarfile
 from collections import deque
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.recipes.filesystem_delivery import FREEBSD_BINARY, HELPERS, LINUX_BINARY, LINUX_CONTRACT
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.records import load_json
@@ -34,7 +35,7 @@ def check_sources(files, role, sources):
 
 def check_filesystem_helper(manifest, metadata):
     files = manifest["files"]
-    if manifest["os"] == "Linux" and "veracrypt-userspace" in manifest.get("bundled_artifacts", []):
+    if manifest["os"] == "Linux" and {"veracrypt-userspace", "luks-userspace"}.intersection(manifest["bundled_artifacts"]):
         role, binary = "linux-filesystem", LINUX_BINARY
         proof = metadata("share/lurker/provenance/linux-filesystem.json")
         if (manifest.get("userspace_filesystem") != LINUX_CONTRACT or proof["role"] != role
@@ -62,6 +63,29 @@ def check_filesystem_helper(manifest, metadata):
             raise ValueError("filesystem license differs from its build record: " + name)
     if files.get(binary) != {"sha256": digest(checksum), "executable": True}:
         raise ValueError("filesystem helper differs from its build record")
+    return binary
+
+
+def check_linux_luks(manifest, metadata):
+    binary = "libexec/lurker/backends/lurker-luks"
+    proof = "share/lurker/provenance/luks-userspace.json"
+    files = manifest["files"]
+    if "luks-userspace" not in manifest["bundled_artifacts"] or binary not in files or proof not in files:
+        raise ValueError("missing private Linux LUKS worker or provenance")
+    pin = inputs("linux-luks")
+    record = metadata(proof)
+    if (any(record.get(key) != value for key, value in pin.items())
+            or files[binary] != {"sha256": digest(record["binary_sha256"]), "executable": True}):
+        raise ValueError("Linux LUKS worker differs from the pinned build")
+    for name, checksum in pin["license_files"].items():
+        path = "share/lurker/licenses/luks-userspace/" + name.removeprefix("licenses/")
+        if files.get(path) != {"sha256": checksum, "executable": False}:
+            raise ValueError("Linux LUKS notice differs from the pinned build")
+    native = [item for item in manifest["native_dependencies"] if item["file"] == binary]
+    if (len(native) != 1 or not native[0]["bundled"]
+            or any(dep["bundled"] or dep["name"].startswith("libcryptsetup") for dep in native[0]["dependencies"])
+            or sorted(dep["name"] for dep in native[0]["dependencies"] if not dep["name"].startswith("/")) != record["needed"]):
+        raise ValueError("Linux LUKS worker library inventory differs")
     return binary
 
 
@@ -245,6 +269,8 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         if "cryptomator" in selected:
             required_private.extend("libexec/lurker/backends/cryptomator/" + name for name in ("lurker-cryptomator", "runtime/bin/java"))
             metadata("libexec/lurker/backends/cryptomator/manifest.json")
+        if system == "Linux" and {"luks", "luks1"}.intersection(selected):
+            required_private.append(check_linux_luks(manifest, metadata))
         if "veracrypt" in selected:
             engines = {"Linux": ("lurker-veracrypt", "lurker-veracrypt-create"), "FreeBSD": ("lurker-veracrypt-bsd",),
                        "OpenBSD": ("lurker-veracrypt-bsd",), "DragonFly": ()}

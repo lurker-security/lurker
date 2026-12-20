@@ -72,7 +72,7 @@ def supplied_artifacts(values, selected, system, module):
         if kind in result:
             raise ValueError("duplicate backend artifact: " + kind)
         backend = module.ARTIFACTS[kind]
-        if backend not in selected:
+        if not module.artifact_selected(kind, system, selected):
             raise ValueError("artifact supplied for an unselected backend: " + kind)
         if backend == "veracrypt" and kind not in module.VERACRYPT_ARTIFACTS.get(system, set()):
             raise ValueError("VeraCrypt artifact does not match the native OS")
@@ -154,6 +154,11 @@ def recipe(args, system, selected, artifacts, cache, work, module):
         if not (directory / marker).is_file():
             stages.append(("build-" + kind, command))
 
+    if system == "Linux" and selected & {"luks", "luks1"} and "luks-userspace" not in artifacts:
+        directory = work / "luks-userspace"
+        native("luks-userspace", directory, "luks-source.json",
+               [python, str(scripts / "backends/build-linux-luks.py"), "--cache", str(cache / "luks-sources"),
+                "--output", str(directory / "lurker-luks"), "--jobs", str(args.jobs)])
     if "veracrypt" in selected and system in module.VERACRYPT_ARTIFACTS and not artifacts.keys() & module.VERACRYPT_ARTIFACTS[system]:
         directory = cache / ("veracrypt-" + args.native_keys["veracrypt"]) / "output"
         if system == "Linux":
@@ -191,7 +196,7 @@ def recipe(args, system, selected, artifacts, cache, work, module):
         native("cryptomator", directory, "manifest.json", command)
     stage = [python, str(scripts / "packaging/stage-unix.py"), "stage", *source_args, "--binaries", str(binaries),
              "--binary-manifest", str(binary_record), "--output", str(args.output)]
-    if "veracrypt-userspace" in artifacts:
+    if module.USERSPACE & artifacts.keys():
         exported = work / "linux-filesystem"
         installed = module.filesystem_delivery.LINUX_PROGRAM.resolve().parent
         stages.insert(0, ("linux-filesystem", [
@@ -301,7 +306,9 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
 def prerequisites(stages, args, system):
     tools = {"cargo"}
     for name, _ in stages:
-        if name == "build-veracrypt-userspace":
+        if name == "build-luks-userspace":
+            tools.update(("cc", "make", "pkg-config", "gpgv", "gpgrt-config", "patch", "strip", "readelf"))
+        elif name == "build-veracrypt-userspace":
             tools.update(("gcc", "g++", "make", "pkg-config", "patch", "strip"))
         elif name == "build-veracrypt-bsd":
             tools.update(("gmake", "c++", "pkg-config", "patch"))

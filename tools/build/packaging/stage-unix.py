@@ -35,10 +35,11 @@ ALLOW = {
     "cryptomator": {"Linux", "FreeBSD"}, "geli": {"FreeBSD"}, "pefs": {"FreeBSD"},
     "cgd": {"NetBSD"}, "softraid": {"OpenBSD"}, "raid1c": {"OpenBSD"},
 }
-ARTIFACTS = {"veracrypt-create": "veracrypt", "veracrypt-userspace": "veracrypt",
+USERSPACE = {"luks-userspace", "veracrypt-userspace"}
+ARTIFACTS = {"luks-userspace": "luks", "veracrypt-create": "veracrypt", "veracrypt-userspace": "veracrypt",
              "veracrypt-bsd": "veracrypt", "gocryptfs": "gocryptfs",
              "cryfs": "cryfs", "cryptomator": "cryptomator"}
-ENTRY = {"veracrypt-create": ["lurker-veracrypt-create"],
+ENTRY = {"luks-userspace": ["lurker-luks"], "veracrypt-create": ["lurker-veracrypt-create"],
          "veracrypt-userspace": ["lurker-veracrypt", "lurker-veracrypt-create"],
          "veracrypt-bsd": ["lurker-veracrypt-bsd"], "gocryptfs": ["gocryptfs"],
          "cryfs": ["cryfs"], "cryptomator": ["lurker-cryptomator", "runtime/bin/java"]}
@@ -68,6 +69,12 @@ TOOLS = {
 
 def fail(message):
     raise ValueError(message)
+
+
+def artifact_selected(kind, system, selected):
+    if kind == "luks-userspace":
+        return system == "Linux" and bool(selected & {"luks", "luks1"})
+    return ARTIFACTS[kind] in selected
 
 
 def backend_entries(kind):
@@ -813,6 +820,51 @@ def verify_linux_crypto_contract(root, source):
         fail("Linux private crypto artifact contains a filesystem driver or unrelated input")
 
 
+def verify_linux_luks(root, source):
+    pin = source.dependency("linux-luks")
+    names = {"lurker-luks", "luks-source.json", *pin["license_files"]}
+    if {str(path.relative_to(root)) for path, _ in entries(root)} != names or any(
+            (root / name).is_symlink() or bool((root / name).stat().st_mode & 0o111) != (name == "lurker-luks")
+            for name in names):
+        fail("Linux LUKS executable, provenance or notice inventory differs")
+    provenance = json_file(root / "luks-source.json")
+    builder = "tools/build/backends/build-linux-luks.py"
+
+    def native_digest(name):
+        return hashlib.sha256(source.read("lurker/native/linux/luks/" + name)).hexdigest()
+
+    expected = pin | {
+        "configure": source.constant(builder, "OPTIONS"),
+        "cflags": source.constant(builder, "CFLAGS"),
+        "ldflags": source.constant(builder, "LDFLAGS"),
+        "binary_sha256": digest(root / "lurker-luks"),
+        "inputs": {name: native_digest(name) for name in ("main.c", "storage.c", "storage.h")},
+    }
+    dependencies = provenance.get("dependencies")
+    if (type(provenance.get("schema")) is not int or any(provenance.get(k) != v for k, v in expected.items())
+            or expected["signing_key_sha256"] != hashlib.sha256(
+                source.read("tools/build/backends/cryptsetup-release.gpg")).hexdigest()
+            or expected["patch_sha256"] != native_digest("cryptsetup.patch")
+            or not isinstance(dependencies, dict) or set(dependencies) != set(source.constant(builder, "LIBRARIES"))
+            or not all(isinstance(v, str) and v.strip() for v in [*dependencies.values(), provenance.get("compiler")])):
+        fail("Linux LUKS source, patch, protocol or executable provenance differs")
+    verify_files(root, pin["license_files"])
+    readelf = shutil.which("readelf") or shutil.which("llvm-readelf")
+    if not readelf:
+        fail("readelf/llvm-readelf is required to inspect Linux LUKS")
+    # The pinned static cryptsetup library must never resolve against the
+    # host libcryptsetup or the VeraCrypt creator's private loader directory.
+    info = elf_info(root / "lurker-luks", readelf)
+    required = {"libgcrypt.so.20", "libargon2.so.1", "libjson-c.so.5", "libgcc_s.so.1"}
+    allowed = required | {"libuuid.so.1", "libdevmapper.so.1.02", "libdevmapper.so.1.02.1", "libdevmapper.so.1.03",
+                          "libfuse3.so.3", "libfuse3.so.4", "libgpg-error.so.0"}
+    if (not info or info["search"] or info["interpreters"] != ["/lib64/ld-linux-x86-64.so.2"]
+            or sorted(info["needed"]) != provenance.get("needed") or not required <= set(info["needed"])
+            or len(set(info["needed"]) & {"libfuse3.so.3", "libfuse3.so.4"}) != 1
+            or any(name not in allowed and not LINUX_SYSTEM_ELF.fullmatch(name) for name in info["needed"])):
+        fail("Linux LUKS requires the approved native loader and host libraries")
+
+
 def validate_backend(kind, directory, source):
     root = safe_root(directory)
     list(entries(root))
@@ -862,6 +914,8 @@ def validate_backend(kind, directory, source):
                 fail("Cryptomator contains patches for another platform")
         if not list((root / "mods").glob("*.jar")) or not (root / "runtime/lib").is_dir():
             fail("Cryptomator private Java runtime/modules are incomplete")
+    elif kind == "luks-userspace":
+        verify_linux_luks(root, source)
     elif kind in {"veracrypt-create", "veracrypt-userspace"}:
         manifest = json_file(root / "creator-source.json")
         expected = linux_crypto_inputs(source, "veracrypt-create")
@@ -1398,7 +1452,7 @@ def stage(args):
         name, separator, directory = item.partition("=")
         if not separator or name not in ARTIFACTS or name in artifacts:
             fail("invalid/duplicate backend artifact: " + item)
-        if ARTIFACTS[name] not in selected:
+        if not artifact_selected(name, system, selected):
             fail("artifact backend was not selected: " + name)
         if ARTIFACTS[name] == "veracrypt" and name not in VERACRYPT_ARTIFACTS.get(system, set()):
             fail("VeraCrypt artifact route does not match native OS")
@@ -1407,6 +1461,8 @@ def stage(args):
     for name in selected & {"gocryptfs", "cryfs", "cryptomator"}:
         if name not in artifacts:
             fail("selected backend runtime missing: " + name)
+    if artifact_selected("luks-userspace", system, selected) and "luks-userspace" not in artifacts:
+        fail("selected Linux LUKS private runtime missing")
     if "veracrypt" in selected and system in VERACRYPT_ARTIFACTS and not artifacts.keys() & VERACRYPT_ARTIFACTS[system]:
         fail("selected VeraCrypt private runtime missing")
     if "veracrypt-userspace" in artifacts and "veracrypt-create" in artifacts:
@@ -1429,10 +1485,11 @@ def stage(args):
             if match is None:
                 fail("selected backend host tool missing: " + " or ".join(choices))
             requirements[match[0]] = match[1]
-    if "veracrypt-userspace" in artifacts:
+    userspace = USERSPACE & artifacts.keys()
+    if userspace:
         fuse = shutil.which("fusermount3")
         if not fuse:
-            fail("userspace VeraCrypt requires the host fusermount3 helper")
+            fail("userspace vaults require the host fusermount3 helper")
         requirements["fusermount3"] = fuse
     authorization = desktop_authorization(selected, args.desktop)
     output = args.output.absolute()
@@ -1504,11 +1561,12 @@ def stage(args):
                 if platform.system() == "DragonFly":
                     copied_file("lurker-dragonfly-native", private / "lurker-dragonfly-native")
                     (private / "lurker-dragonfly-native").chmod(0o755)
-            elif kind in {"gocryptfs", "cryfs", "veracrypt-create"}:
+            elif kind in {"gocryptfs", "cryfs", "veracrypt-create", "luks-userspace"}:
                 for name in backend_entries(kind):
                     copied_file(name, private / name)
                     (private / name).chmod(0o755)
-                metadata = "creator-source.json" if kind == "veracrypt-create" else kind + ".json"
+                metadata = {"veracrypt-create": "creator-source.json",
+                            "luks-userspace": "luks-source.json"}.get(kind, kind + ".json")
                 copied_file(metadata, share / "provenance" / (kind + ".json"))
                 licenses = "licenses/" + kind if kind in {"gocryptfs", "cryfs"} else "licenses"
                 copied_tree(licenses, share / "licenses" / kind)
@@ -1537,7 +1595,7 @@ def stage(args):
             stage_netbsd_providers(prefix, args.netbsd_fuse, source)
         elif system == "FreeBSD" and selected & {"geli", "veracrypt"}:
             filesystem_delivery.stage_freebsd(prefix, source)
-        elif "veracrypt-userspace" in artifacts:
+        elif userspace:
             filesystem_delivery.stage_linux(prefix, source, args.filesystem_sources)
         dependencies = audit_dependencies(prefix)
         host_fuse = {}
@@ -1561,7 +1619,7 @@ def stage(args):
                     "host_tools": requirements, "native_dependencies": dependencies, "host_fuse": host_fuse,
                     "host_libraries": host_libraries,
                     "userspace_filesystem": (filesystem_delivery.LINUX_CONTRACT
-                                             if "veracrypt-userspace" in artifacts else None),
+                                             if userspace else None),
                     "desktop_authorization": authorization,
                     "desktop_runtime": desktop_display_requirements(system, args.desktop),
                     "host_tool_requirements": {backend: TOOLS.get(system, {}).get(backend, []) for backend in sorted(selected)},
@@ -1582,7 +1640,7 @@ def stage(args):
                             ["Cryptomator requires the separately installed native libfuse2, fuse module and administrator-authorized mount/close; Java is private"]
                             if system == "DragonFly" else ["Cryptomator's qualified Linux adapter requires libfuse3 and fusermount3"])
                            if "cryptomator" in selected else [])
-                        + (["VeraCrypt userspace uses the packaged lurker-fs helper and host FUSE3/fusermount3"] if "veracrypt-userspace" in artifacts else [])
+                        + (["Unprivileged vaults use the packaged lurker-fs helper and host FUSE3/fusermount3"] if userspace else [])
                         + (["VeraCrypt's creator requires the declared native host FUSE userspace ABI; FUSE libraries remain external prerequisites"]
                            if any(host_libraries.values()) else [])
                         + (["VeraCrypt requires the declared native host FUSE2 userspace library and kernel interface"] if "veracrypt-bsd" in artifacts else [])
