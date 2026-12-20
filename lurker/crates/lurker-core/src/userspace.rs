@@ -522,10 +522,10 @@ mod split_helper_tests {
     }
 
     #[test]
-    fn login_identity_accepts_normal_kernel_status_and_names_each_capability_failure() {
-        let status = "Name:\tlurker-desktop\nUid:\t1000\t1000\t1000\t1000\nGid:\t1000\t1000\t1000\t1000\nGroups:\t10 1000\nCapInh:\t0000000000000000\nCapPrm:\t0000000000000000\nCapEff:\t0000000000000000\nCapBnd:\t000001ffffffffff\nCapAmb:\t0000000000000000\n";
-        assert!(login_identity(status).is_ok());
-        for name in ["CapInh", "CapPrm", "CapEff"] {
+    fn login_identity_distinguishes_inheritable_from_usable_capabilities() {
+        let status = "Name:\tlurker-desktop\nUid:\t1201\t1201\t1201\t1201\nGid:\t1201\t1201\t1201\t1201\nCapInh:\t0000000800000000\nCapPrm:\t0000000000000000\nCapEff:\t0000000000000000\nCapBnd:\t000001ffffffffff\nCapAmb:\t0000000000000000\n";
+        assert_eq!(login_identity(status).unwrap(), rustix::thread::CapabilitySet::WAKE_ALARM.bits());
+        for name in ["CapPrm", "CapEff"] {
             let changed = status.replace(
                 &format!("{name}:\t0000000000000000"),
                 &format!("{name}:\t0000000000800000"),
@@ -710,9 +710,9 @@ pub fn unprivileged_veracrypt_readiness() -> AppResult<()> {
     readiness(VolumeType::Veracrypt, true)
 }
 
-// Linux reports real, effective, saved and filesystem IDs for this thread.
-// Ambient capabilities are a subset of permitted and inheritable capabilities.
-fn login_identity(status: &str) -> AppResult<()> {
+// Check real, effective, saved and filesystem IDs. Return any inheritable
+// bits to discard. An empty permitted set also rules out ambient capabilities.
+fn login_identity(status: &str) -> AppResult<u64> {
     let invalid = |name| AppError::new(format!(
         "Cannot check unprivileged process identity: invalid {name} in /proc/thread-self/status."
     ));
@@ -736,18 +736,23 @@ fn login_identity(status: &str) -> AppResult<()> {
             )));
         }
     }
-    for name in ["CapEff", "CapPrm", "CapInh"] {
-        let bits = u64::from_str_radix(field(name)?.trim(), 16).map_err(|_| invalid(name))?;
+    let capability = |name| {
+        u64::from_str_radix(field(name)?.trim(), 16).map_err(|_| invalid(name))
+    };
+    for name in ["CapEff", "CapPrm"] {
+        let bits = capability(name)?;
         if bits != 0 {
             return Err(AppError::new(format!(
                 "Unprivileged mode is blocked by {name}=0x{bits:x} in this process."
             )));
         }
     }
-    Ok(())
+    capability("CapInh")
 }
 
 fn require_login_user() -> AppResult<()> {
+    use rustix::thread::{set_capabilities, CapabilitySet, CapabilitySets};
+
     if crate::effective_uid() == 0 {
         return Err(AppError::new(
             "Unprivileged mode must run as your login user, without sudo.",
@@ -755,7 +760,17 @@ fn require_login_user() -> AppResult<()> {
     }
     let status = fs::read_to_string("/proc/thread-self/status")
         .map_err(|e| AppError::io("Cannot read /proc/thread-self/status to check unprivileged process identity", e))?;
-    login_identity(&status)
+    if login_identity(&status)? != 0 {
+        // Desktop sessions can pass on CAP_WAKE_ALARM. Drop inheritable bits
+        // on this thread before it probes or launches any vault helper.
+        let empty = CapabilitySet::empty();
+        set_capabilities(None, CapabilitySets {
+            effective: empty,
+            permitted: empty,
+            inheritable: empty,
+        }).map_err(|e| AppError::io("Cannot clear inheritable capabilities for this vault", e.into()))?;
+    }
+    Ok(())
 }
 
 pub(crate) fn readiness(kind: VolumeType, needs_filesystem: bool) -> AppResult<()> {

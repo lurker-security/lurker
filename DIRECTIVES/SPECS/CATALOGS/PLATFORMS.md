@@ -97,6 +97,11 @@ helpers for privileged operations. Interactive authorization supports
 `pkexec` and terminal sudo. macOS file containers stay in the login session.
 Device operations have separate authorization and target checks.
 
+For unprivileged Linux file vaults, the backend requires one nonzero UID,
+one nonzero GID and empty effective and permitted capability sets. It
+clears inheritable capabilities on the calling thread before probing or
+starting helpers. A failure stops the operation before helper execution.
+
 The credential interface uses private input streams or native APIs. Each
 backend defines its newline, NUL and binary keyfile rules. Passphrases stay
 out of arguments, environment variables, temporary files, logs and session
