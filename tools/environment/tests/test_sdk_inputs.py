@@ -28,12 +28,11 @@ class InputTests(unittest.TestCase):
         self.assertEqual(result["url"], "https://go.dev/dl/go1.27.4.linux-amd64.tar.gz")
 
     def test_uv_rejects_unexpected_download_origin(self):
-        data = {"info": {"version": "0.13.13"}, "urls": [
-            {"filename": "uv-py3-none-manylinux_2_17_x86_64.whl", "yanked": False,
-             "url": "https://untrusted.invalid/uv.whl"}]}
+        data = {"tag_name": "1.2.3", "assets": [{"name": "uv-installer.sh", "digest": "sha256:" + "a" * 64,
+                                                 "browser_download_url": "https://untrusted.invalid/uv-installer.sh"}]}
         with patch("lurker_lab.environment.sdk_inputs.metadata", return_value=(json.dumps(data).encode(), {})):
-            with self.assertRaisesRegex(ValueError, "distribution host"):
-                uv_input(self.identity)
+            with self.assertRaisesRegex(ValueError, "installer origin"):
+                uv_input()
 
     def test_temurin_jdk_uses_the_exact_native_release_and_archive(self):
         release = f"jdk-{JDK_MINIMUM}.0.5.1+2"

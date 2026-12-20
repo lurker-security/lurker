@@ -8,13 +8,10 @@ from . import age_sdk, direnv_sdk, dragonfly_sdk, go_sdk, java_sdk, rust_sdk, uv
 from .probes import resolve_tool, tool_environment
 
 
-def prepare(host, identity, profile, cache, journal, *, apply, select_python):
+def prepare(host, identity, profile, cache, journal, *, apply):
     changes, capabilities = [], []
     for module in (uv_sdk, rust_sdk, go_sdk, java_sdk, dragonfly_sdk, direnv_sdk, age_sdk):
-        options = {"apply": apply}
-        if module is uv_sdk:
-            options["select_python"] = select_python
-        paths, steps, records = module.prepare(host, identity, profile, cache, journal, **options)
+        paths, steps, records = module.prepare(host, identity, profile, cache, journal, apply=apply)
         host = replace(host, tools=host.tools | paths)
         changes.extend(steps)
         capabilities.extend(records)

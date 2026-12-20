@@ -33,7 +33,7 @@ class ToolAliasTests(unittest.TestCase):
                            sdks.direnv_sdk, sdks.age_sdk):
                 stack.enter_context(patch.object(module, "prepare", return_value=({}, [], [])))
             resolve = stack.enter_context(patch.object(sdks, "resolve_tool", return_value="/usr/bin/gpg"))
-            selected, _, _, _ = sdks.prepare(host, None, {}, root, root, apply=True, select_python=False)
+            selected, _, _, _ = sdks.prepare(host, None, {}, root, root, apply=True)
             resolve.assert_called_once()
             _, result, _ = prepare(selected, root, root, apply=True)
             self.assertEqual(result["status"], "ready")

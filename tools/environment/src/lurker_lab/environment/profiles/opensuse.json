@@ -12,7 +12,7 @@
     "age",
     "bc",
     "direnv",
-    "gcc", "gcc-c++", "make", "git", "python313", "python3-devel", "curl", "go",
+    "gcc", "gcc-c++", "make", "git", "python313", "python313-uv", "python3-devel", "curl", "go",
     "java-25-openjdk-devel", "java-25-openjdk-jmods", "maven", "cmake", "ninja", "pkgconf-pkg-config", "boost-devel",
     "libboost_filesystem-devel", "libcurl-devel",
     "libfuse2", "fuse-devel", "fuse3", "fuse3-devel", "libopenssl-devel", "pcsc-lite-devel",

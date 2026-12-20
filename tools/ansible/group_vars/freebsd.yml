@@ -27,7 +27,6 @@ os_packages:
     - python315
     - rustup-init
     - spdlog
-    - uv
     - zstd
   additional:
     - age
