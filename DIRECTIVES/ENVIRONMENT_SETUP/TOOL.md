@@ -25,6 +25,8 @@ The installed command can run outside the product checkout.
 Copy `tools/conf/site.toml.example` to `tools/conf/site.toml`. Git ignores the private copy.
 Run the installed commands from the repository root to use the default.
 From elsewhere, pass `--config /path/to/checkout/tools/conf/site.toml`.
+Keep the [platform package lists](../../tools/conf/group_vars/) beside the site file.
+For Apply, [configure Ansible](../../tools/ansible/README.md) in the same tools checkout.
 Follow the [inventory contract](INVENTORY.md).
 Include all eleven host IDs, even when you select one host for an operation.
 Set the SSH aliases, remote roots, tool paths, and build concurrency for your site.
@@ -67,24 +69,16 @@ the checks on the other selected hosts.
 
 ### Apply missing requirements
 
-Apply checks the live host again. It needs no saved Doctor report. It selects
-a working Python and Git before it starts the native worker. It requests only
-missing bootstrap tools. Correct invalid explicit paths in the site file.
+Apply checks the live host, takes its lock and runs the [Ansible playbook](../../tools/ansible/packages.yml)
+for the selected platform. It needs no saved Doctor report. Use `--upgrade` to
+update the listed packages, for example `lurker-env apply --repo . --host debian --upgrade`.
+The administrator maintains the OS and kernel.
 
-The worker checks the native package inventory. It accepts a working alternative
-for supported standalone tools, including Go, a complete JDK, Maven and uv.
-Library, header and driver checks remain separate. A package marked
-`installed` requires presence. Apply requests missing packages and those
-below the [profile minimum](INVENTORY.md#setup-recipes). Check capabilities
-as well. Check Go against the selected gocryptfs module's minimum,
-Bash against the NetBSD profile and the Cryptomator JDK for both `javac`
-and `jlink`.
-The administrator handles system updates.
-
-The native manager can resolve dependencies. On Arch, setup uses the current
-catalog and stops if the plan would change installed packages. Update the
-host separately if necessary. After a transaction the worker checks the
-installed versions and restarts in the selected interpreter.
+The coordinator logs the playbook under `hosts/HOST_ID/ansible.log` in the
+operation directory. A failed play blocks that host. After installation,
+Apply resolves Python and Git and starts the native worker. The worker checks
+installed versions against [release minimums](INVENTORY.md#setup-recipes),
+then probes the tools, headers and drivers.
 
 Apply creates an editable development clone if necessary. It leaves an existing
 developer revision and local changes in place. It checks the managed activation
@@ -128,21 +122,16 @@ lurker-env apply --repo /absolute/lurker --commit HEAD --resume OPERATION_ID
 
 On macOS, use the kernel boot session UUID for new setup records and locks. The UUID stays fixed during a clock adjustment. A retained lock with an older boot timestamp needs separate reconciliation before a new operation can use the host.
 
-Resume observes the saved initial installer or detached worker.
-It does not start a second installer when the saved owner is uncertain.
-For a terminal failure that retains its lock, use explicit recovery.
+Resume reuses the original upgrade choice. If Apply stopped before saving
+the worker request, it reruns the playbook. Otherwise it resumes the saved
+worker operation. For a terminal worker failure that retains its lock, run
 
 ```sh
 lurker-env recover --host debian --operation OPERATION_ID
 ```
 
-Recovery checks the saved owner, terminal records, live processes, and managed
-resources before it releases the lock. Recovery can inspect a failed initial
-installer when remote Git and Python are absent. Keep an uncertain lock and its
-original evidence. Do not remove the lock by hand.
-An installer can return zero without installing the required tools. For this
-recorded failure, recovery repeats the original tool checks. It requires a
-missing tool and no live installer before it releases the lock.
+Recovery checks the saved owner, terminal records, live processes and managed
+resources before releasing the lock. Keep uncertain locks and their evidence.
 
 ## Start an assigned guest on its installed kernel
 
@@ -179,9 +168,7 @@ During development, an authorized agent may create disposable VMs, add disk spac
 
 Use a persistent host lock before changing a machine. Record its owner,
 operation, host, boot and worker identity. Preserve it across an authorized
-reboot. A disconnect does not justify a second installation.
-Check space on the source, work, cache, install and result filesystems before
-bootstrap. The worker currently measures capacity after bootstrap and input
+reboot. The worker checks capacity after package installation and input
 transfer. A low-space block can therefore follow changes to the host.
 
 Verify the worker and Git bundle digests and the requested commit and tree.
@@ -227,14 +214,14 @@ Test the installed tool on the eleven assigned hosts independently of Build and 
 - Check Xcode tools, Homebrew and the required Mac runtimes. With standard
   input closed, require a specific block for an approval that is missing.
 - Run Doctor before Apply. Check that the host has no new checkout or setup
-  state. Compare missing and incompatible packages with the native transaction.
-  Check an alternate tool provider and a newer compatible package version.
+  state. Check the same package list through Ansible and Apply. Verify that
+  `--upgrade` accepts a newer compatible package.
 - With all vault prerequisites present, check that missing GnuPG
   post-quantum support or CMS ML-KEM leaves vault setup ready. Require
   the affected recipient checks to report the missing capability.
 - Repeat Apply after editing the checkout. Require zero changes and preservation
   of the edit. On a disposable host, remove a managed prerequisite. Require
   Verify to detect it and Apply to restore it.
-- Interrupt SSH during installation. Verify a single completed installation
-  after recovery. Verify lock ownership across an authorized guest reboot.
+- Resume an interrupted Apply and check the resulting package state.
+  Verify lock ownership across an authorized guest reboot.
   Check that low space stops affected work and identifies the filesystem.
