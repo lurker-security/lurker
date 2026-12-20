@@ -28,3 +28,14 @@
   environment:
     HOMEBREW_NO_AUTO_UPDATE: "1"
     HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+- name: Enable the upstream FUSE-T cask
+  community.general.homebrew_tap:
+    name: macos-fuse-t/cask
+  when: "'macos-fuse-t/cask/fuse-t' in upstream_downloads.argo + upstream_downloads.additional"
+
+- name: Install the upstream filesystem packages as separate macOS prerequisites
+  community.general.homebrew_cask:
+    name: "{{ upstream_downloads.argo + upstream_downloads.additional }}"
+    state: "{{ package_state }}"
+    greedy: "{{ upgrade_packages }}"

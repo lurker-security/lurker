@@ -49,5 +49,5 @@ uv_packages:
 upstream_downloads:
   argo: []
   additional:
-    - macFUSE  # VeraCrypt
-    - FUSE-T FSKit  # Directory encryption
+    - macfuse  # VeraCrypt
+    - macos-fuse-t/cask/fuse-t  # FUSE-T FSKit for directory encryption
