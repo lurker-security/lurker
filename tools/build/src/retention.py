@@ -50,8 +50,9 @@ def collected(root, plan):
                 return False
         else:
             progress = folder / "progress.json"
+            state = read_json(progress) if progress.exists() else {"intent": False}
             if (result["status"] not in ("BLOCKED", "ERROR") or (folder / "terminal.json").exists()
-                    or (progress.exists() and read_json(progress)["intent"])):
+                    or state["intent"] or state.get("lock")):
                 return False
     return True
 

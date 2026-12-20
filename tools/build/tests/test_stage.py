@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.common.records import sha256_file
+from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.build.stage import BuildStopped, Stage
 
 
@@ -48,6 +48,7 @@ time.sleep(60)
                           self.root, {})
         self.stage.run(launch)
         self.assertEqual(self.stage.record["status"], "PASS")
+        self.assertEqual(read_json(self.root / "progress.json"), {"stage": "b04", "command": "exit"})
         log, = self.stage.record["logs"]
         path = self.stage.result_root / log["path"]
         self.assertEqual(sha256_file(path), log["sha256"])

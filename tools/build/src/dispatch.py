@@ -1,7 +1,10 @@
 """Dispatch one native Build and resume the same worker after SSH loss."""
 
+from contextlib import suppress
 from pathlib import Path
+import re
 import secrets
+import sys
 import time
 
 from lurker_lab.common.dependencies import check_release
@@ -15,7 +18,7 @@ from lurker_lab.common.checks.physical_mac import hardware_problem
 from lurker_lab.common.transport.polling import poll
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory, transfer_file
-from lurker_lab.common.transport.ssh import SSH, RemoteCommandError, identify
+from lurker_lab.common.transport.ssh import SSH, RemoteCommandError, RemoteError, identify
 from lurker_lab.common.validation import timestamp
 from .collect import collect
 from .retire import retire
@@ -31,6 +34,12 @@ while not path.exists():
     path = path.parent
 print(shutil.disk_usage(path).free)
 """
+
+
+def notice(name, message):
+    # A closed console must not affect collection or the saved verdict.
+    with suppress(OSError, ValueError):
+        sys.stderr.write(f"{utc_text(utc_now())}  {name:<13} {message}\n")
 
 
 def request_for(plan, name, identity, work, python, token):
@@ -62,6 +71,15 @@ def dispatch(root, plan, host, identity):
     cutoff = plan.get("collect_until", plan["deadline"])
     deadline = time.monotonic() + (timestamp(cutoff) - utc_now()).total_seconds()
     transport.deadline = deadline
+    last = None
+
+    def report(message):
+        nonlocal last
+        if message != last:
+            notice(host.id, message)
+            last = message
+
+    report(f"{'Collecting' if 'collect_until' in plan else 'Dispatching'}  deadline {cutoff}")
 
     def timeout():
         remaining = deadline - time.monotonic()
@@ -74,7 +92,7 @@ def dispatch(root, plan, host, identity):
         atomic_json(progress, state)
 
     def attempt():
-        if "collect_until" in plan and not state["intent"]:
+        if "collect_until" in plan and not state["intent"] and not state.get("digest"):
             raise ValueError("collection cannot launch a Build")
         save(attempts=state["attempts"] + 1)
         if identify(transport) != identity:
@@ -105,19 +123,32 @@ def dispatch(root, plan, host, identity):
 
         if state["intent"]:
             observed = remote("observe-claim")
+        elif "collect_until" in plan:
+            # The request digest precedes lock acquisition. Launch intent precedes any worker.
+            lock = HostLock(transport, identity, request["token"], plan["operation"])
+            owner = lock.inspect()
+            if owner is not None:
+                if owner["token"] != request["token"] or owner["operation"] != plan["operation"]:
+                    raise BuildStopped("BLOCKED", "another operation owns the host lock")
+                lock.release()
+            state.pop("blocked", None)
+            save(lock=False)
+            raise BuildStopped("ERROR", "Build interrupted before worker launch")
         else:
             required = plan["product"]["bytes"] + plan["tools"]["bytes"] + request_path.stat().st_size
             free = int(transport.python(python, FREE, [str(work)]).stdout)
             if free < required:
                 raise BuildStopped("BLOCKED", f"Insufficient storage at {work}, need {required} bytes, have {free}")
             lock = HostLock(transport, identity, request["token"], plan["operation"])
+            # A lost acquire reply leaves ownership unresolved until collection.
+            save(lock=True)
             try:
                 lock.acquire()
             except RemoteCommandError as error:
                 if error.returncode == 73:
+                    save(lock=False)
                     raise BuildStopped("BLOCKED", "native host lock unavailable") from error
                 raise
-            save(lock=True)
             remote_request = str(work / (state["digest"] + ".json"))
             try:
                 for path, expected in ((root / "tools.zip", request["tools_path"]),
@@ -136,6 +167,17 @@ def dispatch(root, plan, host, identity):
         status = observed["status"]
         save(observation=status, last_contact=utc_text(utc_now()))
         if status in ("running", "process-check-pending"):
+            progress = observed.get("progress")
+            if isinstance(progress, dict) and progress.get("stage") in ("b04", "b05") and re.fullmatch(
+                    r"[a-z0-9-]{1,80}", str(progress.get("command", ""))):
+                stage, command = progress["stage"], progress["command"]
+                log = progress.get("log")
+                if not (isinstance(log, str) and len(log) <= 1024 and log.isprintable()
+                        and log.startswith("/") and log.endswith(".log")):
+                    log = f"{job}/work/{stage}/{command}/native.log"
+                report(f"{stage.upper()} {command}  {log}")
+            else:
+                report(status)
             return False, None
         if status != "terminal":
             raise ValueError(f"unresolved Build launch or worker ({status}), no relaunch")
@@ -148,6 +190,7 @@ def dispatch(root, plan, host, identity):
         else:
             atomic_json(receipt, result)
         save(lock=result["lock_retained"])
+        report("Collecting worker output")
         collect(root, plan, host, job / "output", result, timeout)
         if result["status"] == "PASS" and result.get("package") and "checkout_identity" in result:
             source_root = host.resolved_roots(identity.home)["source_root"]
@@ -161,8 +204,16 @@ def dispatch(root, plan, host, identity):
             try_cleanup(discard_scratch, transport, python, scratch, min(60, max(1, deadline - time.monotonic())))
         return True, result
 
+    def observe():
+        try:
+            return attempt()
+        except RemoteError as error:
+            if not isinstance(error, RemoteCommandError):
+                report("SSH interrupted, retrying")
+            raise
+
     try:
-        return poll(attempt, deadline, now=time.monotonic, sleep=time.sleep)
+        return poll(observe, deadline, now=time.monotonic, sleep=time.sleep)
     except Exception as error:
         problem = redact(str(error)).replace(host.ssh, "[host]")
         if receipt.exists():

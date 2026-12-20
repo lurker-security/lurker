@@ -1,8 +1,10 @@
 """Independent native release publication and offline Build report replay."""
 
 import argparse
+import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 
@@ -10,6 +12,7 @@ from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.common.records import atomic_bytes, read_json
 from .coordinator import coordinate
+from .dispatch import notice
 from .retention import prune_builds
 from lurker_lab.common.retention import attempt
 from .plan import DEFAULT_OUTPUT, build_base, prepare, read_plan
@@ -52,6 +55,7 @@ def main(argv=None):
     replay.add_argument("--results", type=Path, required=True)
     args = parser.parse_args(argv)
     code = 64
+    previous = None
     try:
         if args.command == "verify":
             from lurker_lab.common.records import json_bytes
@@ -79,7 +83,18 @@ def main(argv=None):
             if args.command == "retry":
                 with collection_lock(root):
                     root = prepare(site, args.repo, args.commit, args.output, previous=root)
+
+        def terminated(signum, frame):
+            # Keep the signal exit status even if the console has gone away.
+            signal.signal(signum, signal.SIG_DFL)
+            try:
+                os.write(2, f"SIGTERM received. Use collect --operation {root.name} with the same config.\n".encode())
+            finally:
+                signal.raise_signal(signum)
+
         print(root.name, flush=True)
+        previous = signal.signal(signal.SIGTERM, terminated)
+        notice("Build", f"{args.command} {root.name}  pid {os.getpid()}")
         with collection_lock(root):
             plan = read_plan(root)
             code = 2
@@ -92,6 +107,11 @@ def main(argv=None):
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         print(f"lurker-build: {error}", file=sys.stderr)
         return code
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
+            if sys.exception() is None:
+                notice("Build", f"{root.name}  exit {code}")
 
 
 if __name__ == "__main__":

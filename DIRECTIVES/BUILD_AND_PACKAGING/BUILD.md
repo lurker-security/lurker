@@ -16,8 +16,12 @@ per target. Return verified native package files, a manifest, results and
 logs. Finish without installation of Lurker, product tests or an operator
 decision. Never call Setup or Test Suites. QA uses the package on its original target. A Build result gives no QA credit.
 
-The coordinator prints the operation ID before dispatch. It writes the
-results and logs under `OUTPUT_ROOT/build/OPERATION_ID`. Save that directory.
+The coordinator prints the operation ID before dispatch. On stderr it reports
+its PID, target deadlines, observed release stages and remote command log paths,
+SSH retries, host results and exit status. After two minutes without a host
+result it lists outstanding targets. On SIGTERM it prints the operation ID
+and a reminder to use `collect` with the same site, then exits by signal.
+It writes results and logs under `OUTPUT_ROOT/build/OPERATION_ID`. Save that directory.
 If the coordinator stops, collect the original operation by ID. To reproduce its
 HTML offline, use the saved results file.
 
@@ -42,7 +46,10 @@ uncollected, active or locked operations. Retry unavailable hosts on the
 next collection. Keep each original host package while a retained retry or
 unfinished QA run uses it. Leave shared caches and development files alone.
 
-Collection uses the original destination. It does not launch a replacement release. Each target
+Collection uses the original destination. It does not launch a replacement release.
+If upload stopped before launch intent was recorded, collection checks the original
+request and machine, releases only the matching operation’s lock and reports the
+interrupted target for retry. Each target
 has 45 minutes from dispatch. The queue does not use that time. An explicit
 collection can retrieve completed output for up to five minutes per target.
 Replay returns the recorded verdict. Exit 1 indicates a failure. Exit 2

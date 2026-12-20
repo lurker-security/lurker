@@ -5,6 +5,7 @@ Uses existing user-selected toolchains. Native storage tests are separate;
 this command neither mounts storage nor installs host prerequisites.
 """
 import argparse
+from contextlib import suppress
 import hashlib
 import importlib.util
 import json
@@ -238,6 +239,7 @@ def stop_child(process):
 
 def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=None):
     result = {"schema": 1, "source_commit": commit, "status": "running", "stages": []}
+    progress = os.environ.pop("LURKER_BUILD_PROGRESS", None)
     paths = resource_paths or [work]
     def shortage():
         for path in paths:
@@ -258,6 +260,13 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
                     process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL,
                                                stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
                     deadline = time.monotonic() + timeout
+                    if progress:
+                        with suppress(OSError, ValueError, IndexError):
+                            active = log
+                            if name in ("build-cryfs", "build-gocryptfs"):
+                                cache = Path(command[command.index("--cache") + 1])
+                                active = cache / (name.removeprefix("build-") + ".log")
+                            write_json(Path(progress), {"stage": "b04", "command": name, "log": str(active)})
                     while True:
                         if diagnostic := shortage():
                             stop_child(process)
@@ -294,12 +303,12 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
             stage["diagnostic"] = diagnostic
         result["stages"].append(stage)
         result["status"] = "cancelled" if code == 130 else ("failed" if code else "running")
-        write_result(work, result)
+        write_json(work / "result.json", result)
         print(json.dumps(stage), flush=True)
         if code:
             return result
     result["status"] = "built"
-    write_result(work, result)
+    write_json(work / "result.json", result)
     return result
 
 
@@ -333,10 +342,10 @@ def prerequisites(stages, args, system):
         raise ValueError("missing build prerequisites (nothing installed): " + ", ".join(missing))
 
 
-def write_result(work, value):
-    temporary = work / "result.json.tmp"
+def write_json(path, value):
+    temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(json.dumps(value, indent=2) + "\n")
-    temporary.replace(work / "result.json")
+    temporary.replace(path)
 
 
 def main():

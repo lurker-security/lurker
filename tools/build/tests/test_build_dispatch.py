@@ -2,10 +2,12 @@ from dataclasses import asdict
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from lurker_lab.build import dispatch
+from lurker_lab.build import coordinator, dispatch
+from lurker_lab.common.records import read_json
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.ssh import Identity, RemoteError, RemoteTimeout, SSH
 
@@ -55,6 +57,39 @@ class DispatchTests(unittest.TestCase):
                 ssh.run(["cat"], data=b"upload", timeout=300)
             self.assertEqual(run.call_args.kwargs["timeout"], 2)
 
+    def test_collect_interrupted_upload_releases_only_the_original_lock(self):
+        with patch.object(dispatch, "transfer_file", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.invoke()
+        folder = self.root / "hosts/debian"
+        self.plan = coordinator.assignment(folder, self.plan | {"output": "packages"}, True)
+        self.lock.inspect.return_value = dict(operation="other", token="other")
+        self.assertEqual(self.invoke()["status"], "BLOCKED")
+        self.lock.release.assert_not_called()
+        self.lock.inspect.return_value = read_json(folder / "request.json")
+        result = self.invoke()
+        self.assertEqual(result["status"], "ERROR")
+        self.assertFalse(result["lock_retained"])
+        self.lock.release.assert_called_once()
+        self.remote.assert_not_called()
+
+    def test_coordinator_rechecks_interrupted_upload_after_blocked_collection(self):
+        with patch.object(dispatch, "transfer_file", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.invoke()
+        site = SimpleNamespace(hosts={"debian": self.host}, parallel_hosts=1)
+        plan = self.plan | {"output": str(self.root / "packages")}
+        self.enterContext(patch.object(coordinator, "HOST_IDS", ("debian",)))
+        resolve = Mock(side_effect=[(None, "sudo temporarily unavailable"), (self.identity, None)])
+        self.enterContext(patch.object(coordinator, "contacts", return_value=(["debian"], resolve)))
+        self.lock.inspect.return_value = read_json(self.root / "hosts/debian/request.json")
+        blocked = coordinator.coordinate(self.root, plan, site, collecting=True)
+        self.assertEqual(blocked["debian"]["status"], "BLOCKED")
+        self.assertTrue(blocked["debian"]["lock_retained"])
+        recovered = coordinator.coordinate(self.root, plan, site, collecting=True)
+        self.assertEqual(recovered["debian"]["status"], "ERROR")
+        self.assertFalse(recovered["debian"]["lock_retained"])
+        self.lock.release.assert_called_once()
+        self.remote.assert_not_called()
+
     def test_late_collection_can_only_observe_the_existing_job(self):
         self.remote.side_effect = [KeyboardInterrupt(), self.terminal]
         with self.assertRaises(KeyboardInterrupt):
@@ -69,6 +104,20 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(self.invoke(), self.result)
         self.assertEqual(self.transport.python.call_args.args[2], [
             "/work/build-example", "/build/build-example/work", "/build/build-example/output/evidence"])
+
+    def test_progress_uses_existing_polls_and_only_reports_changes(self):
+        running = dict(status="running", progress=dict(stage="b04", command="native-build-exit"))
+        child = dict(status="running", progress=dict(stage="b04", command="build-cryfs", log="/cache/src/cryfs.log"))
+        self.remote.side_effect = [running, running, RemoteError("lost"), running, child, self.terminal]
+        with patch.object(dispatch, "notice") as notice:
+            self.assertEqual(self.invoke(), self.result)
+        messages = [call.args[1] for call in notice.call_args_list]
+        self.assertEqual(len(messages), 6)
+        self.assertIn("B04 native-build-exit", messages[1])
+        self.assertTrue(messages[1].endswith("/work/b04/native-build-exit/native.log"))
+        self.assertIn("SSH interrupted", messages[2])
+        self.assertEqual(messages[1], messages[3])
+        self.assertEqual(messages[4], "B04 build-cryfs  /cache/src/cryfs.log")
 
     def test_lost_launch_and_copy(self):
         self.remote.side_effect = [RemoteError("lost"), self.terminal, self.terminal]
