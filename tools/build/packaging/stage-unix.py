@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import DIRECTORY
     from lurker_lab.common.recipes import cryptomator, filesystem_delivery, folders
+    from lurker_lab.common.recipes.release_profile import BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
     from lurker_lab.common.recipes.veracrypt import bsd_sources
 finally:
     sys.path.pop(0)
@@ -53,15 +54,17 @@ TOOLS = {
               "luks1": ["cryptsetup", *LINUX_FORMATTERS, "mount", "umount", "lsblk", "losetup"],
               "veracrypt": ["cryptsetup", *LINUX_FORMATTERS, "mount", "umount", "losetup"],
               "gocryptfs": [["fusermount3", "fusermount"]], "cryfs": ["fusermount"], "cryptomator": ["fusermount3"]},
-    "FreeBSD": {"geli": ["geli", "mdconfig", "newfs", "mount", "umount"],
+    "FreeBSD": {"geli": ["geli", "mdconfig", "newfs", "mount", "umount", *BSD_FILESYSTEM_TOOLS["FreeBSD"]],
+                "veracrypt": BSD_FILESYSTEM_TOOLS["FreeBSD"],
                 "pefs": ["pefs", "mount", "umount"], "gocryptfs": ["mount_fusefs"],
                 "cryfs": ["mount_fusefs", "umount"], "cryptomator": ["mount_fusefs"]},
     "NetBSD": {"cgd": ["cgdconfig", "vnconfig", "newfs", "mount", "umount",
-                       "mkntfs", "ntfs-3g", "mkexfatfs", "exfatfsck", "mount.exfat-fuse"],
+                       "mkntfs", "ntfs-3g", "mkexfatfs", "exfatfsck", "mount.exfat-fuse",
+                       *BSD_FILESYSTEM_TOOLS["NetBSD"]],
                "cryfs": ["umount"]},
-    "OpenBSD": {"softraid": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"],
-                "raid1c": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"],
-                "cryfs": ["umount"]},
+    "OpenBSD": {"softraid": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount", *BSD_FILESYSTEM_TOOLS["OpenBSD"]],
+                "raid1c": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount", *BSD_FILESYSTEM_TOOLS["OpenBSD"]],
+                "veracrypt": BSD_FILESYSTEM_TOOLS["OpenBSD"], "cryfs": ["umount"]},
     "DragonFly": {"luks1": ["cryptsetup", "vnconfig", "dmsetup", "kldload", "newfs", "mount", "umount"],
                   "veracrypt": ["tcplay", "vnconfig", "dmsetup", "kldload", "fstyp", "newfs_hammer2",
                                 "newfs_msdos", "mount_msdos", "umount"]},
@@ -1485,7 +1488,7 @@ def stage(args):
             match = next(((tool, path) for tool, path in found if path), None)
             if match is None:
                 fail("selected backend host tool missing: " + " or ".join(choices))
-            requirements[match[0]] = match[1]
+            requirements[Path(match[0]).name] = match[1]
     userspace = USERSPACE & artifacts.keys()
     if userspace:
         fuse = shutil.which("fusermount3")
@@ -1609,6 +1612,11 @@ def stage(args):
         if "cryptomator" in artifacts and system == "FreeBSD":
             host_fuse["cryptomator"] = verify_freebsd_cryptomator_host_fuse()
         host_libraries = {}
+        if system == "DragonFly" and "veracrypt" in selected:
+            library = administrator_file(TCPLAY_LIBRARY)
+            if magic(library) != b"\x7fELF":
+                fail("DragonFly VeraCrypt requires native libtcplay")
+            host_libraries["tcplay"] = {"path": TCPLAY_LIBRARY, "sha256": digest(library)}
         for kind in ("veracrypt-create", "veracrypt-userspace"):
             if kind in artifacts:
                 readelf = shutil.which("readelf") or shutil.which("llvm-readelf")
@@ -1643,7 +1651,7 @@ def stage(args):
                            if "cryptomator" in selected else [])
                         + (["Unprivileged vaults use the packaged lurker-fs helper and host FUSE3/fusermount3"] if userspace else [])
                         + (["VeraCrypt's creator requires the declared native host FUSE userspace ABI; FUSE libraries remain external prerequisites"]
-                           if any(host_libraries.values()) else [])
+                           if system == "Linux" and any(host_libraries.values()) else [])
                         + (["VeraCrypt requires the declared native host FUSE2 userspace library and kernel interface"] if "veracrypt-bsd" in artifacts else [])
                         + (["LUKS1 requires the stock DragonFly dm_target_linear kernel module"] if system == "DragonFly" and "luks1" in selected else [])
                         + (["VeraCrypt requires the stock DragonFly dm_target_crypt kernel module"] if system == "DragonFly" and "veracrypt" in selected else []),

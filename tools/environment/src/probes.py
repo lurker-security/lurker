@@ -8,6 +8,7 @@ import subprocess
 
 from lurker_lab.common.checks.probes import capability, resolve_tool, tool_environment
 from lurker_lab.common.recipes.component_proof import trusted_path
+from lurker_lab.common.recipes.release_profile import BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
 from .sdk_inputs import JDK_MINIMUM
 
 
@@ -84,9 +85,19 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         definitions["gcc14"] = ["--version"]
     probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]
     probes.append(tool_probe("direnv", host, environment, ["status", "--json"]))
-    if identity.system in ("FreeBSD", "DragonFly"):
-        name, path = (("pefs", Path("/usr/local/sbin/pefs")) if identity.system == "FreeBSD"
-                      else ("tcplay", Path("/sbin/tcplay")))
+    if identity.system == "DragonFly":
+        library = Path(TCPLAY_LIBRARY)
+        try:
+            trusted_path(library)
+            ready = library.is_file() and os.access(library, os.R_OK)
+        except (ValueError, OSError):
+            ready = False
+        probes.append(capability("library.tcplay", {"path": TCPLAY_LIBRARY}, {"readable": ready}, ready,
+                                 "Restore the native DragonFly libtcplay library."))
+    native_tools = {"FreeBSD": ("/usr/local/sbin/pefs",), "DragonFly": ("/sbin/tcplay",)}
+    for value in native_tools.get(identity.system, ()) + BSD_FILESYSTEM_TOOLS.get(identity.system, ()):
+        path = Path(value)
+        name = path.name
         observed = {"path": str(path)}
         try:
             trusted_path(path)
@@ -96,6 +107,7 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
             ready = False
         probes.append(capability("tool." + name, {"executable": True}, observed, ready,
                                  f"Restore the native {name} utility."))
+    if identity.system in ("FreeBSD", "DragonFly"):
         sqlite = tool_probe("python", host, environment, ["-I", "-B", "-c", "import sqlite3;print(sqlite3.sqlite_version)"])
         probes.append(capability("python.sqlite3", {"import": True}, sqlite["observed"], sqlite["status"] == "ready",
                                  "Provide the SQLite module for the selected Python interpreter."))

@@ -8,6 +8,7 @@ import tarfile
 from collections import deque
 
 from lurker_lab.common.dependencies import inputs
+from lurker_lab.common.recipes.release_profile import BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
 from lurker_lab.common.recipes.filesystem_delivery import FREEBSD_BINARY, HELPERS, LINUX_BINARY, LINUX_CONTRACT
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.records import load_json
@@ -256,6 +257,10 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         backend_evidence = {}
         selected = manifest["selected_backends"]
         sequence(selected, text, unique=True)
+        if {"geli", "veracrypt", "cgd", "softraid", "raid1c"}.intersection(selected):
+            for path in BSD_FILESYSTEM_TOOLS.get(system, ()):
+                if manifest["host_tools"].get(Path(path).name) != path:
+                    raise ValueError("missing native filesystem tool: " + path)
         for backend in ("gocryptfs", "cryfs"):
             if backend in selected:
                 executable = "libexec/lurker/backends/" + backend
@@ -274,8 +279,11 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         if "veracrypt" in selected:
             engines = {"Linux": ("lurker-veracrypt", "lurker-veracrypt-create"), "FreeBSD": ("lurker-veracrypt-bsd",),
                        "OpenBSD": ("lurker-veracrypt-bsd",), "DragonFly": ()}
-            if system == "DragonFly" and manifest["host_tools"].get("tcplay") != "/sbin/tcplay":
-                raise ValueError("DragonFly VeraCrypt requires system tcplay")
+            if system == "DragonFly":
+                if manifest["host_tools"].get("tcplay") != "/sbin/tcplay":
+                    raise ValueError("DragonFly VeraCrypt requires system tcplay")
+                if manifest["host_libraries"].get("tcplay") != {"path": TCPLAY_LIBRARY, "sha256": sha256_file(TCPLAY_LIBRARY)}:
+                    raise ValueError("DragonFly VeraCrypt requires matching system libtcplay")
             required_private.extend("libexec/lurker/backends/" + name for name in engines[system])
         for name in required_private:
             if name not in members or not members[name].isfile() or inventory[name].get("executable") is not True:
