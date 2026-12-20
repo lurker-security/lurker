@@ -32,7 +32,7 @@ class DoctorTests(unittest.TestCase):
                          for name in ("HostLock", "checkout_source", "private_directory")]
             probes = {
                 "sdks.prepare": (host, [], [], {}), "tool_aliases.prepare": ([], {"id": "alias", "status": "ready"}, None),
-                "probe_capabilities": [], "linux_kernel.probe": [], "report_runtime.prepare": (None, [], {"id": "report"}),
+                "probe_capabilities": [], "linux_kernel.probe": [],
                 "age_probe.probe": {"id": "file.age-pq", "status": "ready"},
                 "gnupg_probe.probe": [{"id": "file.gnupg-passphrase", "status": "ready"},
                                       {"id": "file.gnupg-pq", "status": "blocked"}],
@@ -49,7 +49,7 @@ class DoctorTests(unittest.TestCase):
             file_checks = {c["id"]: c["status"] for c in result["capabilities"] if c.get("id", "").startswith("file.")}
             self.assertEqual(file_checks, {"file.age-pq": "ready", "file.gnupg-passphrase": "ready",
                                            "file.cms-shared": "blocked"})
-            for name in ("sdks.prepare", "tool_aliases.prepare", "report_runtime.prepare"):
+            for name in ("sdks.prepare", "tool_aliases.prepare"):
                 self.assertIs(mocks[name].call_args.kwargs["apply"], False)
             modules = mocks["linux_kernel.probe"].call_args.kwargs["required"]
             self.assertIn("kernel.module.dm_crypt", modules)

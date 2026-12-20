@@ -33,9 +33,6 @@ brew_packages:
 pip_packages:
   argo: []
   additional:
-    - setuptools
-    - Jinja2
-    - MarkupSafe
     - ds-store
     - mac-alias
 
@@ -52,6 +49,5 @@ uv_packages:
 upstream_downloads:
   argo: []
   additional:
-    - pip  # PyPI bootstrap wheel
     - macFUSE  # VeraCrypt
     - FUSE-T FSKit  # Directory encryption

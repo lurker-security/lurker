@@ -42,7 +42,6 @@ class WorkerTests(unittest.TestCase):
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.worker.HostLock"), \
                  patch("lurker_lab.environment.worker.sdks.prepare", return_value=(host, [], [], {})), \
-                 patch("lurker_lab.environment.worker.report_runtime.prepare", return_value=(None, [], {"id": "report.runtime", "status": "ready"})), \
                  patch("lurker_lab.environment.worker.age_probe.probe", return_value={"id": "file.age-pq", "status": "ready"}), \
                  patch("lurker_lab.environment.worker.gnupg_probe.probe", return_value=[]), \
                  patch("lurker_lab.environment.worker.cms_probe.probe", return_value=[]), \
@@ -85,7 +84,6 @@ class WorkerTests(unittest.TestCase):
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.worker.HostLock"), \
                  patch("lurker_lab.environment.worker.sdks.prepare", return_value=(host, [], [], {})), \
-                 patch("lurker_lab.environment.worker.report_runtime.prepare", return_value=(None, [], {"id": "report.runtime", "status": "ready"})), \
                  patch("lurker_lab.environment.worker.age_probe.probe", return_value={"id": "file.age-pq", "status": "ready"}), \
                  patch("lurker_lab.environment.worker.gnupg_probe.probe", return_value=[]), \
                  patch("lurker_lab.environment.worker.cms_probe.probe", return_value=[]), \
@@ -116,8 +114,6 @@ class WorkerTests(unittest.TestCase):
             }
             for name, value in replacements.items():
                 stack.enter_context(patch('lurker_lab.environment.worker.'+name, return_value=value))
-            stack.enter_context(patch('lurker_lab.environment.worker.report_runtime.prepare', return_value=(
-                {'site': '/private/report-site'}, [], {'id': 'report.runtime', 'status': 'ready'})))
             stack.enter_context(patch.object(dragonfly, 'prepare', side_effect=AssertionError('development FUSE')))
             prepare = stack.enter_context(patch.object(x11_directory, 'snapshot', return_value=x11_directory.EXPECTED))
             mapper = stack.enter_context(patch.object(dragonfly_mapper, 'prepare', return_value=([], dragonfly_mapper.EXPECTED)))
@@ -157,10 +153,8 @@ class WorkerTests(unittest.TestCase):
             }
             for name, value in replacements.items():
                 stack.enter_context(patch("lurker_lab.environment.worker." + name, return_value=value))
-            stack.enter_context(patch("lurker_lab.environment.worker.report_runtime.prepare", side_effect=[
-                ({"site": "/private/report-site"}, [], {"id": "report.runtime", "status": "ready"}),
-                ({"site": "/private/dmg-site"}, [], {"id": "build.macos-dmg-runtime", "status": "ready"}),
-            ]))
+            stack.enter_context(patch("lurker_lab.environment.worker.dmg_runtime.inspect", return_value={
+                "id": "build.macos-dmg-runtime", "status": "ready", "observed": {"site": "/private/dmg-site"}}))
             activation = stack.enter_context(patch("lurker_lab.environment.worker.activation.prepare", return_value=([], {"id": "development.activation", "status": "ready"})))
             result = execute(request, root)
             observed = {c["id"]: c for c in result["receipt"]["capabilities"]}

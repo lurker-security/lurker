@@ -23,7 +23,7 @@ from .profiles import select_tools
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
 from lurker_lab.common.checks import age_probe, cms_probe, gnupg_probe
-from . import activation, build_inputs, freebsd_guardian, linux_filesystem, report_runtime, sdks, tool_aliases
+from . import activation, build_inputs, freebsd_guardian, linux_filesystem, dmg_runtime, sdks, tool_aliases
 
 
 class LocalTransport:
@@ -209,17 +209,11 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         if name in os.environ:
             exported[name] = os.environ[name]
     exported.update(tool_environment_paths(roots))
-    reporting, report_changes, report_capability = report_runtime.prepare(
-        host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply")
-    changes.extend(report_changes)
-    capabilities.append(report_capability)
-    prerequisites = {"report-runtime": reporting}
+    prerequisites = {}
     if identity.system == "Darwin":
-        packaging, packaging_changes, packaging_capability = report_runtime.prepare(
-            host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply", kind="macos-dmg")
-        prerequisites["macos-dmg-runtime"] = packaging
-        changes.extend(packaging_changes)
-        capabilities.append(packaging_capability)
+        packaging = dmg_runtime.inspect(request["python"], roots["cache_root"], environment)
+        prerequisites["macos-dmg-runtime"] = packaging["observed"]
+        capabilities.append(packaging)
     if identity.system in ("Linux", "FreeBSD"):
         observed_capabilities = {record["id"]: record for record in capabilities}
         build_source, build_source_record = None, None
@@ -272,8 +266,8 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     destination = Path(roots["source_root"]) / "development"
     if destination.is_dir() and request["git"]:
         development_environment = dict(exported)
-        if identity.system == "Darwin" and packaging and packaging_capability["status"] == "ready":
-            development_environment["PYTHONPATH"] = packaging["site"]
+        if identity.system == "Darwin" and packaging["status"] == "ready":
+            development_environment["PYTHONPATH"] = packaging["observed"]["site"]
             development_environment["PYTHONDONTWRITEBYTECODE"] = "1"
         activation_changes, activation_capability = activation.prepare(
             destination, development_environment, roots["cache_root"], job, apply=request["action"] == "apply")

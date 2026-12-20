@@ -39,21 +39,9 @@ os_packages:
     - xdotool
     - xorg-vfbserver
 
-pip_packages:
-  argo: []
-  additional:
-    - setuptools
-    - Jinja2
-    - MarkupSafe
-
 go_packages:
   argo: []
   additional:
     - filippo.io/age/cmd/age
     - filippo.io/age/cmd/age-keygen
     - github.com/direnv/direnv/v2
-
-upstream_downloads:
-  argo: []
-  additional:
-    - pip  # PyPI bootstrap wheel

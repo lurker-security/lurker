@@ -65,13 +65,6 @@ os_packages:
     - xorg-xauth
     - zip
 
-pip_packages:
-  argo: []
-  additional:
-    - setuptools
-    - Jinja2
-    - MarkupSafe
-
 rustup_packages:
   argo:
     - stable
@@ -81,8 +74,3 @@ uv_packages:
   argo:
     - CPython
   additional: []
-
-upstream_downloads:
-  argo: []
-  additional:
-    - pip  # PyPI bootstrap wheel

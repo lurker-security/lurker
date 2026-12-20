@@ -50,3 +50,35 @@
     loop_var: sdk
   vars:
     sdk_home: "{{ login_home }}/.local/opt/lurker-{{ 'go' if sdk == 'go' else 'jdk' }}"
+
+- name: Install the private macOS packaging libraries
+  when: pip_packages is defined
+  vars:
+    cache: "{{ lurker_cache_root | default((lurker_output_root | default(login_home + '/.cache/lurker')) + '/cache') }}"
+    site: "{{ cache }}/macos-dmg-runtime/ansible/site-packages"
+    wheels: "{{ (lookup('file', playbook_dir + '/../common/src/lurker_lab/common/macos_dmg_inputs.json') | from_json).packages }}"
+  block:
+    - name: Prepare the private package directory
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0700'
+      loop: ["{{ cache }}", "{{ site }}"]
+
+    - name: Install the verified wheels with uv pip
+      ansible.builtin.command:
+        argv:
+          - uv
+          - pip
+          - install
+          - --target
+          - "{{ site }}"
+          - --link-mode=copy
+          - --no-cache
+          - --no-index
+          - --no-deps
+          - --require-hashes
+          - "{{ item }} @ {{ wheels[item].url }}#sha256={{ wheels[item].sha256 }}"
+      loop: "{{ pip_packages.argo + pip_packages.additional }}"
+      register: wheel_install
+      changed_when: "'Installed ' in wheel_install.stderr"

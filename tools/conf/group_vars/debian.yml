@@ -80,13 +80,6 @@ optional_packages:
     - zfsutils-linux
     - zfs-dkms
 
-pip_packages:
-  argo: []
-  additional:
-    - setuptools
-    - Jinja2
-    - MarkupSafe
-
 rustup_packages:
   argo:
     - stable
@@ -101,7 +94,6 @@ upstream_downloads:
   argo:
     - uv
   additional:
-    - pip  # PyPI bootstrap wheel
     - age
     - direnv
     - go  # Debian's Go is below the gocryptfs build minimum.
