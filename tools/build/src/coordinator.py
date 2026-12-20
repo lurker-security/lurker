@@ -69,7 +69,7 @@ def coordinate(root, plan, site, *, collecting=False):
         progress = folder / "progress.json"
         if collecting and output is not None and not origin and not path.exists() and progress.exists():
             state = read_json(progress)
-            if not state["intent"] and state.get("blocked", {}).get("status") == "BLOCKED":
+            if not state["intent"] and not state.get("lock") and state.get("blocked", {}).get("status") == "BLOCKED":
                 accept(name, state["blocked"])
                 continue
         if origin and not path.exists():
@@ -112,7 +112,9 @@ def coordinate(root, plan, site, *, collecting=False):
             if output is not None and results[name]["status"] == "BLOCKED":
                 progress = root / "hosts" / name / "progress.json"
                 state = read_json(progress) if progress.exists() else dict(intent=False, lock=False, attempts=0)
-                if not state["intent"]:
+                if state.get("lock"):
+                    results[name]["lock_retained"] = True
+                elif not state["intent"]:
                     atomic_json(progress, state | {"blocked": results[name]})
             if name in packages:
                 checkpoint()

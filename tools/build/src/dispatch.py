@@ -131,6 +131,7 @@ def dispatch(root, plan, host, identity):
                 if owner["token"] != request["token"] or owner["operation"] != plan["operation"]:
                     raise BuildStopped("BLOCKED", "another operation owns the host lock")
                 lock.release()
+            state.pop("blocked", None)
             save(lock=False)
             raise BuildStopped("ERROR", "Build interrupted before worker launch")
         else:
@@ -139,13 +140,15 @@ def dispatch(root, plan, host, identity):
             if free < required:
                 raise BuildStopped("BLOCKED", f"Insufficient storage at {work}, need {required} bytes, have {free}")
             lock = HostLock(transport, identity, request["token"], plan["operation"])
+            # A lost acquire reply leaves ownership unresolved until collection.
+            save(lock=True)
             try:
                 lock.acquire()
             except RemoteCommandError as error:
                 if error.returncode == 73:
+                    save(lock=False)
                     raise BuildStopped("BLOCKED", "native host lock unavailable") from error
                 raise
-            save(lock=True)
             remote_request = str(work / (state["digest"] + ".json"))
             try:
                 for path, expected in ((root / "tools.zip", request["tools_path"]),

@@ -2,10 +2,12 @@ from dataclasses import asdict
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from lurker_lab.build import dispatch
+from lurker_lab.build import coordinator, dispatch, retention
+from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.ssh import Identity, RemoteError, RemoteTimeout, SSH
 
@@ -56,11 +58,10 @@ class DispatchTests(unittest.TestCase):
             self.assertEqual(run.call_args.kwargs["timeout"], 2)
 
     def test_collect_interrupted_upload_releases_only_the_original_lock(self):
-        from lurker_lab.build.coordinator import assignment
         with patch.object(dispatch, "transfer_file", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             self.invoke()
         folder = self.root / "hosts/debian"
-        self.plan = assignment(folder, self.plan | {"output": "packages"}, True)
+        self.plan = coordinator.assignment(folder, self.plan | {"output": "packages"}, True)
         self.lock.inspect.return_value = dict(operation="other", token="other")
         self.assertEqual(self.invoke()["status"], "BLOCKED")
         self.lock.release.assert_not_called()
@@ -68,6 +69,30 @@ class DispatchTests(unittest.TestCase):
         result = self.invoke()
         self.assertEqual(result["status"], "ERROR")
         self.assertFalse(result["lock_retained"])
+        self.lock.release.assert_called_once()
+        self.remote.assert_not_called()
+
+    def test_coordinator_rechecks_interrupted_upload_after_blocked_collection(self):
+        with patch.object(dispatch, "transfer_file", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.invoke()
+        site = SimpleNamespace(hosts={"debian": self.host}, parallel_hosts=1)
+        plan = self.plan | {"output": str(self.root / "packages")}
+        self.enterContext(patch.object(coordinator, "HOST_IDS", ("debian",)))
+        resolve = Mock(side_effect=[(None, "sudo temporarily unavailable"), (self.identity, None)])
+        self.enterContext(patch.object(coordinator, "contacts", return_value=(["debian"], resolve)))
+        self.lock.inspect.return_value = read_json(self.root / "hosts/debian/request.json")
+        blocked = coordinator.coordinate(self.root, plan, site, collecting=True)
+        self.assertEqual(blocked["debian"]["status"], "BLOCKED")
+        self.assertTrue(blocked["debian"]["lock_retained"])
+        # Earlier reports could omit the lock while caching the transient block.
+        del blocked["debian"]["lock_retained"]
+        progress = self.root / "hosts/debian/progress.json"
+        atomic_json(progress, read_json(progress) | {"blocked": blocked["debian"]})
+        atomic_json(self.root / "results.json", dict(operation=self.root.name, hosts=blocked))
+        self.assertFalse(retention.collected(self.root, plan))
+        recovered = coordinator.coordinate(self.root, plan, site, collecting=True)
+        self.assertEqual(recovered["debian"]["status"], "ERROR")
+        self.assertFalse(recovered["debian"]["lock_retained"])
         self.lock.release.assert_called_once()
         self.remote.assert_not_called()
 
