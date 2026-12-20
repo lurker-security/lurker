@@ -57,17 +57,6 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
         if read_json(root / "claim.json") != expected:
             raise ValueError("worker launch claim differs from the existing operation")
         return observe_job(root)
-    prefixes = [str(tools_path)]
-    runtime = request.get("report_runtime")
-    if runtime is not None:
-        if module == "lurker_lab.build.worker":
-            raise ValueError("Build does not load a Setup report runtime")
-        from lurker_lab.common.runtime_inputs import inventory
-        if (runtime["python"] != request["python"]
-                or sha256_file(Path(request["python"]).resolve()) != runtime["context"]["python"]["sha256"]
-                or inventory(runtime["site"]) != runtime["files"]):
-            raise ValueError("worker report runtime differs from its setup receipt")
-        prefixes.append(runtime["site"])
     environment = None
     assignment = request.get("host")
     if isinstance(assignment, dict) and "temp_root" in assignment.get("roots", {}):
@@ -80,10 +69,10 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
     atomic_json(root / "claim.json", expected)
     saved_request = root / "request.json"
     atomic_bytes(saved_request, request_bytes)
-    code = "import sys;sys.path[:0]=[sys.argv.pop(1) for _ in range(" + str(len(prefixes)) + ")];from " + module + " import main;raise SystemExit(main())"
+    code = "import sys;sys.path.insert(0,sys.argv.pop(1));from " + module + " import main;raise SystemExit(main())"
     with (root / "worker.log").open("xb") as log:
         process = subprocess.Popen(
-            [request["python"], "-I", "-B", "-c", code, *prefixes, str(saved_request), str(root)],
+            [request["python"], "-I", "-B", "-c", code, str(tools_path), str(saved_request), str(root)],
             stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, close_fds=True, env=environment,
         )
     atomic_json(root / "launcher.json", {"pid": process.pid, "signature": birth_signature(process.pid)})

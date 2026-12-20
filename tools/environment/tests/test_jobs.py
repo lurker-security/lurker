@@ -12,7 +12,6 @@ import unittest
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.transport.jobs import birth_signature, launch_job, live_identity, observe_job, process_identity
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.environment.report_runtime import inventory
 
 
 class JobTests(unittest.TestCase):
@@ -106,21 +105,16 @@ class JobTests(unittest.TestCase):
                 atomic_json(root / "terminal.json", {"status": "PASS"})
                 self.assertEqual(observe_job(root)["result"], {"status": "PASS"})
 
-    def test_native_worker_imports_only_the_verified_explicit_report_runtime(self):
+    def test_worker_uses_the_transferred_archive_and_private_workspace(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            site = root / "runtime"
-            site.mkdir()
-            (site / "native_report_fixture.py").write_text("VALUE='verified private runtime'\n")
-            runtime = {"python": sys.executable, "context": {"python": {"sha256": sha256_file(Path(sys.executable).resolve())}},
-                       "site": str(site), "files": inventory(site)}
             request, tools, job = root / "request.json", root / "tools.zip", root / "job"
             config = root / "site.toml"
             example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
             config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
             site_data = load_site(config, package_qa=True)
             host = site_data.hosts["debian"]
-            payload = {"token": "a" * 32, "python": sys.executable, "report_runtime": runtime,
+            payload = {"token": "a" * 32, "python": sys.executable,
                        "host": asdict(host), "identity": {"home": str(root)}}
             atomic_json(request, payload)
             worker = """\
@@ -132,6 +126,7 @@ def main():
     return 0
 """
             with zipfile.ZipFile(tools, "w") as archive:
+                archive.writestr("native_report_fixture.py", "VALUE='from worker archive'")
                 archive.writestr("lurker_lab/__init__.py", "")
                 archive.writestr("lurker_lab/suites/__init__.py", "")
                 archive.writestr("lurker_lab/suites/worker.py", worker)
@@ -141,20 +136,13 @@ def main():
                 time.sleep(0.01)
                 result = observe_job(job)
             self.assertEqual(result["status"], "terminal")
-            self.assertEqual(result["result"], {"status": "verified private runtime",
+            self.assertEqual(result["result"], {"status": "from worker archive",
                                                 "tmp": str(root / "lab/tmp"), "uv": str(root / "lab/cache/uv")})
             self.assertEqual(set((root / "lab").iterdir()), {root / "lab/tmp", root / "lab/cache"})
             self.assertEqual((job / "request.json").read_bytes(), request.read_bytes())
             self.assertEqual(sha256_file(job / "request.json"), sha256_file(request))
             atomic_json(request, {"token": "b" * 32})
             self.assertNotEqual((job / "request.json").read_bytes(), request.read_bytes())
-            atomic_json(request, payload)
-            (site / "native_report_fixture.py").write_text("VALUE='changed runtime'\n")
-            with patch("subprocess.Popen") as popen:
-                with self.assertRaisesRegex(ValueError, "differs from its setup"):
-                    launch_job(root / "new-job", request, sha256_file(request), tools, sha256_file(tools), "lurker_lab.suites.worker")
-                popen.assert_not_called()
-            self.assertFalse((root / "new-job").exists())
 
 
 if __name__ == "__main__":
