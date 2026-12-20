@@ -14,7 +14,7 @@
 - name: Prefer Gentoo binaries and allow source builds
   community.general.portage:
     name: "{{ install_packages }}"
-    state: present
+    state: "{{ package_state }}"
     usepkg: true
     getbinpkg: true
     oneshot: true

@@ -1,28 +1,17 @@
 ---
-- name: Read the FreeBSD or DragonFly package inventory
-  ansible.builtin.command:
-    argv: [/usr/local/sbin/pkg, query, '%n %v']
-  register: pkg_query
-  changed_when: false
-  check_mode: false
+- name: Install FreeBSD or DragonFly packages
+  community.general.pkgng:
+    name: "{{ install_packages }}"
+    state: "{{ package_state }}"
 
-- name: Check installed versions with pkg
-  ansible.builtin.command:
-    argv: [/usr/local/sbin/pkg, version, -t, "{{ installed[item.key] }}", "{{ item.value }}"]
-  vars:
-    installed: "{{ dict(pkg_query.stdout_lines | map('split')) }}"
+- name: Check installed versions with the native pkg comparator
+  ansible.builtin.shell: |
+    set -eu
+    version=$(/usr/local/sbin/pkg query '%v' {{ item.key | quote }})
+    test -n "$version"
+    /usr/local/sbin/pkg version -t "$version" {{ item.value | quote }}
   loop: "{{ package_minimums | default({}) | dict2items }}"
-  when: item.key in installed
-  register: comparisons
+  register: minimum
   changed_when: false
-  check_mode: false
-
-- name: Install missing or outdated packages with native pkg
-  vars:
-    installed: "{{ dict(pkg_query.stdout_lines | map('split')) }}"
-    outdated: "{{ comparisons.results | selectattr('stdout', 'defined') | selectattr('stdout', 'eq', '<') | map(attribute='item.key') }}"
-    needed: "{{ install_packages | difference(installed.keys() | list) + outdated }}"
-  ansible.builtin.command:
-    argv: "{{ ['/usr/local/sbin/pkg', 'install'] + (['-n', '-U'] if ansible_check_mode else ['-y']) + needed }}"
-  when: needed | length > 0
-  check_mode: false
+  failed_when: minimum.rc != 0 or minimum.stdout not in ['=', '>']
+  when: not ansible_check_mode

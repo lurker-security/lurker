@@ -2,4 +2,5 @@
 - name: Install Fedora packages
   ansible.builtin.dnf5:
     name: "{{ install_packages }}"
-    state: present
+    update_cache: "{{ upgrade_packages }}"
+    state: "{{ package_state }}"

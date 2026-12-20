@@ -3,11 +3,24 @@
   community.general.pkgin:
     name: "{{ install_packages }}"
     state: present
+    update_cache: "{{ upgrade_packages }}"
   environment:
-    PATH: /usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/usr/sbin:/bin:/sbin
+    PATH: /usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/usr/sbin:/sbin
+
+- name: Upgrade only the requested pkgin packages
+  ansible.builtin.shell: |
+    set -eu
+    before=$(/usr/pkg/sbin/pkg_info -e '*')
+    /usr/pkg/bin/pkgin -y install {{ install_packages | map('quote') | join(' ') }}
+    after=$(/usr/pkg/sbin/pkg_info -e '*')
+    if [ "$before" != "$after" ]; then echo upgraded; fi
+  register: pkgin
+  changed_when: "'upgraded' in pkgin.stdout_lines"
+  when: upgrade_packages
 
 - name: Check installed NetBSD package minimums
   ansible.builtin.command:
     argv: [/usr/pkg/sbin/pkg_info, -q, -e, "{{ item.key }}>={{ item.value }}"]
   loop: "{{ package_minimums | default({}) | dict2items }}"
   changed_when: false
+  when: not ansible_check_mode

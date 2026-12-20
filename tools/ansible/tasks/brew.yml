@@ -2,7 +2,8 @@
 - name: Install Homebrew formulae as the macOS login user
   community.general.homebrew:
     name: "{{ install_packages }}"
-    state: present
+    state: "{{ package_state }}"
+    update_homebrew: "{{ upgrade_packages }}"
     force_formula: true
   environment:
     HOMEBREW_NO_AUTO_UPDATE: "1"

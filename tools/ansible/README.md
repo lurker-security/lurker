@@ -20,6 +20,10 @@ ansible-playbook tools/ansible/packages.yml --limit archlinux
 Omit `--limit` to select all hosts. Use `-i tools/conf/inventory.example.yml --tags list`
 to inspect the example inventory offline.
 
+Add `-e upgrade=true` to update the listed packages. Arch uses the current sync
+database and stops on a partial upgrade. Add `-e with_optional=true` to include
+the optional ZFS packages where listed.
+
 The playbook installs `os_packages` on Linux and BSD and `brew_packages` on macOS.
 The other lists are for reference. The rustup lists specify one stable toolchain
 with rustc, Cargo, rustfmt and Clippy. DragonFly and OpenBSD use system Rust.

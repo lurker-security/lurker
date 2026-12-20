@@ -4,6 +4,10 @@
   gather_facts: false
   strategy: free
   become: false
+  vars:
+    upgrade_packages: "{{ upgrade | default(false) | bool }}"
+    package_state: "{{ 'latest' if upgrade_packages else 'present' }}"
+    optional: "{{ optional_packages | default({'argo': [], 'additional': []}) }}"
   tasks:
     - name: List package groups without connecting to hosts
       ansible.builtin.debug:
@@ -35,7 +39,9 @@
     - name: Install repository packages
       vars:
         repository_packages: "{{ brew_packages if package_manager == 'brew' else os_packages }}"
-        install_packages: "{{ repository_packages.argo + repository_packages.additional }}"
+        install_packages: >-
+          {{ repository_packages.argo + repository_packages.additional
+             + (optional.argo + optional.additional if with_optional | default(false) | bool else []) }}
       ansible.builtin.include_tasks:
         file: "tasks/{{ package_manager }}.yml"
         apply:
