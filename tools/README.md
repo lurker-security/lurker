@@ -55,6 +55,29 @@ Add `--host debian` to apply changes only to Debian. Run `doctor` again to check
 
 [Setup guide](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md) · [Host requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md)
 
+### Repository packages with Ansible
+
+The standalone [playbook](environment/ansible/packages.yml) uses the same
+[11 platform profiles](environment/src/lurker_lab/environment/profiles/) as Setup.
+It needs only an SSH inventory. To list packages offline, run from the checkout root.
+
+```sh
+uv run --no-project --with ansible ansible-playbook -i tools/conf/ansible.example.ini tools/environment/ansible/packages.yml --tags list
+```
+
+For installation, copy [the example](conf/ansible.example.ini) to `tools/conf/ansible.ini`
+and set the SSH aliases and Python paths. Use verified host keys and working package
+repositories. Linux and BSD use sudo. Gentoo also creates the [desktop USE file](../DIRECTIVES/ENVIRONMENT_SETUP/LINUX.md#distribution-packages-and-host-tools)
+if absent. macOS uses Homebrew as the login user.
+
+```sh
+uv run --no-project --with ansible ansible-playbook -i tools/conf/ansible.ini tools/environment/ansible/packages.yml --limit archlinux --check
+```
+
+Remove `--check` to install and omit `--limit archlinux` to target the whole inventory.
+The playbook installs required repository packages. It lists optional packages and
+external tools separately. Use `lurker-env apply` for SDKs and other host preparation.
+
 ## 2. lurker-build
 
 Build and package the current Git commit once per target. Uncommitted edits are excluded.

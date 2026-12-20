@@ -4,10 +4,19 @@ Git ignores the private `tools/conf/site.toml` file.
 The SSH alias selects the account, port, and host key from the operator's SSH configuration.
 The host ID selects the test cases. An alias can change without a change to the host ID.
 
+## Standalone package installation
+
+The [Ansible playbook](../../tools/README.md#repository-packages-with-ansible)
+uses a separate, Git-ignored `tools/conf/ansible.ini` inventory. Each host name
+or its `lurker_platform` override selects one [platform file](../../tools/environment/src/lurker_lab/environment/profiles/).
+Ansible installs required packages from the configured repositories, using Homebrew
+on macOS. The lists `optional_packages` and `external_packages` are for reference.
+External entries marked `fallback` apply when the installed tool is missing or unsuitable.
+
 ## Site file
 
 Use one private copy of the [site template](../../tools/conf/site.toml.example)
-for `lurker-env`, `lurker-build` and `lurker-test`. All host operations use
+for `lurker-env`, `lurker-build` and `lurker-test`. These commands use
 `tools/conf/site.toml` by default. Checkout launchers resolve this path from
 their own repository root. Installed commands resolve it from the working
 directory. Use `--config PATH` to override the default for one command.
