@@ -19,11 +19,21 @@ class AnsibleTests(unittest.TestCase):
         self.host = self.site.hosts["debian"]
         self.manifest = {"action": "apply", "operation": "setup", "tokens": {"debian": "a" * 32}, "upgrade": True}
 
-    def test_selected_host_private_inventory_and_upgrade(self):
-        for name in ("conf/inventory.yml", "conf/ansible.cfg", "ansible/packages.yml"):
+        for name in ("conf/ansible.cfg", "ansible/packages.yml"):
             path = self.root / name
             path.parent.mkdir(exist_ok=True)
             path.touch()
+        self.inventory = self.root / "conf/inventory.yml"
+
+    def test_empty_or_ambiguous_target_does_not_launch_the_playbook(self):
+        for hosts in ({}, {"first": {}, "second": {}}):
+            self.inventory.write_text(json.dumps({"lurker": {"children": {"debian": {"hosts": hosts}}}}))
+            with patch.object(ansible.subprocess, "run") as run, self.assertRaisesRegex(ValueError, "one host"):
+                ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
+            run.assert_not_called()
+
+    def test_selected_host_private_inventory_and_upgrade(self):
+        self.inventory.write_bytes((Path(__file__).resolve().parents[2] / "conf/inventory.example.yml").read_bytes())
         with patch.object(ansible.subprocess, "run") as run:
             run.return_value.returncode = 0
             ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)

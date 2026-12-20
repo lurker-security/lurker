@@ -10,6 +10,8 @@ from lurker_lab.common.transport.ssh import ssh_options
 
 
 def install(site, host, roots, manifest, local):
+    import yaml
+
     conf = site.path.parent
     inventory = conf / "inventory.yml"
     config = conf / "ansible.cfg"
@@ -17,6 +19,13 @@ def install(site, host, roots, manifest, local):
     for path in (inventory, config, playbook):
         if not path.is_file():
             raise ValueError(f"Missing {path}. See tools/ansible/README.md.")
+    # Ansible can exit successfully when the inventory contains no hosts.
+    try:
+        hosts = yaml.safe_load(inventory.read_bytes())["lurker"]["children"][host.id]["hosts"]
+    except (yaml.YAMLError, KeyError, TypeError) as error:
+        raise ValueError(f"Invalid inventory for {host.id} in {inventory}.") from error
+    if not isinstance(hosts, dict) or len(hosts) != 1:
+        raise ValueError(f"Apply needs one host in the {host.id} group in {inventory}.")
     options = {
         "lurker_operation": manifest["operation"],
         "lurker_output_root": str(Path(roots["work_root"]).parent),

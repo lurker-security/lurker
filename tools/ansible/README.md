@@ -10,8 +10,8 @@ cp -n tools/conf/inventory.example.yml tools/conf/inventory.yml
 ```
 
 Edit the inventory. Use verified SSH aliases, non-root logins with passwordless
-sudo and the target's system Python path. For `lurker-env apply`, point each
-platform group at the same machine and login as [site.toml](../conf/site.toml.example).
+sudo and the target's system Python path. For `lurker-env apply`, keep one
+host per platform group, matching the machine and login in [site.toml](../conf/site.toml.example).
 Git ignores the private copies and `tools/conf/keys/`.
 
 ## Run directly
