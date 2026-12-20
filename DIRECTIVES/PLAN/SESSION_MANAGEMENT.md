@@ -124,6 +124,11 @@ Both frontends use `lurker-core` to read the same tracked entries. Show state,
 kind, encryption method, source and mountpoint in the table. Show the
 mapping, filesystem, backend and owning privilege mode in session details.
 
+For tracked LUKS and GELI vaults, read suspension status from the backend
+on refresh. The CLI and Desktop show **Opened (Suspended)** or
+**Mounted (Suspended)** until the vault resumes.
+Neither suspend nor resume creates or restores a tracking record.
+
 ### CLI
 
 Replace `sessionList` and `sessionStatus` with one `session` action for
@@ -208,8 +213,7 @@ worker flush confirmation and [native close guarantees](../SPECS/CATALOGS/PLATFO
 
 ## Decisions still open
 
-- [ ] Decide which routes require Close only. Determine how to display
-  suspended LUKS or GELI sessions and offer Resume without losing mount state.
+- [ ] Decide which routes require Close only.
 
 ## Acceptance
 
@@ -225,6 +229,9 @@ worker flush confirmation and [native close guarantees](../SPECS/CATALOGS/PLATFO
 - [ ] Verify CLI and desktop show the same state after changes made through
   Lurker or native OS tools. Use disposable file vaults, separately assigned
   physical devices and encrypted directories on plain filesystems.
+- [ ] Suspend and resume opened and mounted LUKS and GELI vaults where
+  supported. Verify the indicator in CLI list, status and Desktop. Check
+  that the mount state stays visible and forgotten vaults stay hidden.
 - [ ] Delete one record, then all records, with opened and mounted storage.
   Check list, status and Desktop after refresh and restart. Forgotten entries
   stay absent, other entries remain and external attachments never appear.
