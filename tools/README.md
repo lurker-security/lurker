@@ -44,14 +44,16 @@ lurker-env doctor
 lurker-env doctor --host debian --json
 ```
 
-To prepare all hosts, run the following command. It installs missing prerequisites, applies host settings
-and creates a development checkout where needed. It leaves existing development changes in place.
+Before the first Apply, [configure Ansible](ansible/README.md). Apply runs the package
+playbook, applies host settings and prepares the development checkout. It preserves
+existing development changes.
 
 ```sh
 lurker-env apply --repo . --commit HEAD
 ```
 
-Add `--host debian` to apply changes only to Debian. Run `doctor` again to check readiness.
+Add `--host debian` to select Debian or `--upgrade` to upgrade the listed packages.
+For packages alone, [run Ansible directly](ansible/README.md#run-directly).
 
 [Setup guide](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md) · [Host requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md)
 
