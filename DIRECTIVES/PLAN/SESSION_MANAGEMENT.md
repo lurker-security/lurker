@@ -12,7 +12,7 @@ entry, recent item or history. Never scan disks for vaults.
 
 | Directory | Contents | Lifetime |
 | --- | --- | --- |
-| `lurker-run/` | Backend locks, PIDs, sockets, journals, private mounts and worker results | Only the backend cleans up its files once it no longer needs them for operation or recovery. |
+| `lurker-run/` | Backend locks, PIDs, sockets, journals, private mounts and worker results | The backend removes each file as soon as it no longer needs it. |
 | `lurker-session/` | One optional file per tracked vault or directory for display in CLI and Desktop | The user may delete one record or the entire list at any time. |
 
 **Storage operations never depend on tracking.** Open, mount, unmount,
@@ -35,8 +35,9 @@ change the result or exit status of any storage operation.
 - A forgotten vault stays forgotten through filesystem unmount and remount.
   Track new opens and mounts normally, including a forgotten item once
   closed and reopened. Keep no record of deletions.
-- Remove the matching record on successful close. Prune confirmed stale
-  records on close, on `session list` and when opening or refreshing Sessions.
+- Remove the matching record once storage is confirmed closed. Prune
+  confirmed stale records on close, on `session list` and when opening
+  or refreshing Sessions.
   No background cleanup, database or history.
 
 ### Paths outside `$HOME`
@@ -206,6 +207,15 @@ in `lurker-run/`.
 Use native discovery for direct operations and for checking tracked entries.
 Only `lurker-session/` determines which entries appear in Sessions.
 
+Keep only the runtime files needed for active storage, work in progress or
+a close that still needs a retry. Once the vault or directory is closed,
+remove its remaining runtime files. Report startup and close errors directly
+to the caller. Never create `failed-session-*` archives or retain diagnostics
+after cleanup, even when the operation failed.
+
+Discard runtime files from previous boots. If they survive a reboot, remove
+them on the next backend use without restoring or archiving them.
+
 A record never authorizes an operation. Recheck the live source, mapping,
 mount and owner under the [existing privilege rules](VAULT_PRIVILEGE_MODES/README.md).
 Preserve physical device and mirror checks, file-backed device ownership,
@@ -240,6 +250,10 @@ worker flush confirmation and [native close guarantees](../SPECS/CATALOGS/PLATFO
   I/O, duplicate-open prevention, busy refusal, safe retry and shutdown cleanup.
   Remounting a forgotten open vault leaves it hidden. Never delete live
   backend files.
+- [ ] Verify a busy close preserves the files needed for retry. Once storage
+  is inactive, verify cleanup after normal close, failed startup and failed
+  close. Errors must reach the caller. Check that no diagnostic archives
+  remain and the first backend use after reboot discards old runtime files.
 - [ ] Verify a fresh open or mount from closed storage creates one record
   again when writable. Compare saved data. Verify successful close removes
   the record and stale cleanup runs on close, list and screen entry.
