@@ -304,7 +304,10 @@ The Vault tab supports Apple images, APFS and VeraCrypt. The session list includ
 
 For exchange with Linux, use VeraCrypt with exFAT. Opening Btrfs or XFS
 on macOS requires the [guardian](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#macos)
-and a regular VeraCrypt file. Lurker on macOS cannot open LUKS containers.
+and a regular VeraCrypt file. Both installers can write
+`/usr/local/lib/libfuse3.4.dylib`. If FUSE-T replaced the native library,
+reinstall macFUSE after FUSE-T to restore Btrfs and XFS support.
+Lurker on macOS cannot open LUKS containers.
 
 If macOS refuses to create an encrypted APFS image on a mounted exFAT
 disk image, create it on a supported filesystem and copy it after closing.

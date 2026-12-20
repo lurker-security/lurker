@@ -90,7 +90,7 @@ pub(crate) fn missing_prerequisite(method: VolumeType, target: SourceKind, fs: C
     match requested(Some(fs))? {
         Kind::NativeGuardianBtrfs | Kind::NativeGuardianXfs => guardian::available()
             .err()
-            .map(|_| "Requires native macFUSE guardian v2".into()),
+            .map(|error| error.message),
         Kind::Zfs => zfs::check_tools()
             .err()
             .map(|_| "Requires OpenZFS tools".into()),

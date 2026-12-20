@@ -52,6 +52,9 @@ Encrypted APFS data volumes always use APFS.
 The [LKL guardian](../../ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md)
 adds Btrfs and XFS on **VeraCrypt regular files only**. Apple disk images
 and physical partitions cannot use this path.
+The guardian checks the installed macFUSE 3 library's signing identity
+before starting. If FUSE-T replaced it, only these two filesystem choices
+require restoring native macFUSE 3.
 
 ### FreeBSD
 

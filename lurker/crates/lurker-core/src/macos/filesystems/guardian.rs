@@ -40,12 +40,27 @@ fn digest(path: &Path) -> AppResult<String> {
     Ok(value.to_ascii_lowercase())
 }
 
+fn require_native_fuse3(library: &Path) -> AppResult<()> {
+    // Both installers write libfuse3.4.dylib with the same identifier and ABI version.
+    let requirement = r#"-R=identifier libfuse3 and anchor apple generic and certificate leaf[subject.OU] = "3T5GSNBU6W""#;
+    checked(
+        Path::new("/usr/bin/codesign"),
+        &["--verify".into(), requirement.into(), library.into()],
+        None,
+    )
+    .map(|_| ())
+    .map_err(|_| AppError::new(
+        "VeraCrypt Btrfs and XFS require native macFUSE 3. If FUSE-T replaced libfuse3.4.dylib, reinstall macFUSE after FUSE-T.",
+    ))
+}
+
 pub(super) fn available() -> AppResult<PathBuf> {
     if crate::effective_uid() == 0 {
         return Err(AppError::new(
             "Native filesystem guardians must run as the login user.",
         ));
     }
+    require_native_fuse3(Path::new("/usr/local/lib/libfuse3.4.dylib"))?;
     // A user-writable app cannot supply the guardian. An administrator can
     // install the same helpers under the protected system prefix instead.
     let exe = std::env::current_exe().ok();
@@ -89,6 +104,12 @@ pub(super) fn available() -> AppResult<PathBuf> {
         }
     }
     Ok(driver)
+}
+
+#[test]
+fn guardian_rejects_an_unrelated_signed_binary_as_macfuse() {
+    let error = require_native_fuse3(Path::new("/usr/bin/true")).unwrap_err();
+    assert!(error.message.contains("native macFUSE 3"));
 }
 
 fn u64_at(bytes: &[u8], offset: usize) -> u64 {
