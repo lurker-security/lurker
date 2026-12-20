@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 
 
 def backing_id(root):
@@ -21,7 +22,7 @@ def backing_id(root):
 
 
 def mount_backing(case, identity, env, commands):
-    root = Path(tempfile.mkdtemp(prefix="lurker-folder-fault-", dir="/tmp"))
+    root = Path(tempfile.mkdtemp(prefix="lurker-folder-fault-", dir=scratch_root()))
     backing = root / "backing"
     backing.mkdir(mode=0o700)
     case.add_evidence("full-storage-fixture", {"root": str(root)})

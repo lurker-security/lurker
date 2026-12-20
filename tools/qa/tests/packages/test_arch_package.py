@@ -1,3 +1,4 @@
+from lurker_lab.common.scratch import scratch_root
 import gzip
 import hashlib
 import io
@@ -110,7 +111,7 @@ class ArchArchiveControls(unittest.TestCase):
 @unittest.skipUnless(native_fixtures.native_distribution() == 'arch', 'native Arch makepkg and zstd are required')
 class NativeArchPackageControls(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix='lurker-arch-control-')
+        self.temporary = tempfile.TemporaryDirectory(prefix='lurker-arch-control-', dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.expected, self.contents = payload()

@@ -1,3 +1,4 @@
+from lurker_lab.common.scratch import scratch_root
 import importlib.util
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ SPEC.loader.exec_module(HARNESS)
 
 class BSDKeyfileSafetyTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-keyfile-selftest-", dir="/tmp")
+        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-keyfile-selftest-", dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.parent = Path(self.temporary.name).resolve()
         os.chown(self.parent, -1, os.getegid())

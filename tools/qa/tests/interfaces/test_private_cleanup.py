@@ -1,3 +1,4 @@
+from lurker_lab.common.scratch import scratch_root
 from pathlib import Path
 import socket
 import tempfile
@@ -9,7 +10,7 @@ from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 
 class PrivateTreeCleanupTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix='ll-cleanup-', dir='/tmp')
+        self.temporary = tempfile.TemporaryDirectory(prefix='ll-cleanup-', dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.case = SimpleNamespace(work=self.root, retained=[])

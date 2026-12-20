@@ -1161,7 +1161,11 @@ def audit_dependencies(prefix):
         info = inspect(path)
         if info is None:
             if path.suffix == ".jar" and path.is_relative_to(prefix):
-                with zipfile.ZipFile(path) as jar, tempfile.TemporaryDirectory(prefix="lurker-jar-audit-") as temporary:
+                scratch = Path("/tmp/lurker")
+                scratch.mkdir(mode=0o1700, exist_ok=True)
+                if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+                    raise ValueError("Unsafe temporary directory")
+                with zipfile.ZipFile(path) as jar, tempfile.TemporaryDirectory(prefix="lurker-jar-audit-", dir=scratch) as temporary:
                     for member in jar.infolist():
                         if member.is_dir():
                             continue

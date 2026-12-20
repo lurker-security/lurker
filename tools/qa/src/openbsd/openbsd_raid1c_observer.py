@@ -77,7 +77,7 @@ def observe_raid1c(request, *, filesystem='ufs2', allow_confirmed_reboot=False):
     members = request['members']
     path = request['path']
     owner = request['lock']
-    scope = re.fullmatch(r'/tmp/lurker-(o0[12]|v0[14569])-[a-z0-9_]{8}/mnt', path) if isinstance(path, str) else None
+    scope = re.fullmatch(r'/tmp/lurker/lurker-(o0[12]|v0[14569])-[a-z0-9_]{8}/mnt', path) if isinstance(path, str) else None
     case_id = scope[1] if scope is not None else None
     if case_id is None and isinstance(owner, dict) and is_openbsd_reboot_mountpoint(path, owner.get('uid')):
         case_id = 'v10'

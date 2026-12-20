@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tarfile
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 from unittest.mock import patch
 
@@ -17,7 +18,7 @@ spec.loader.exec_module(builder)
 
 class SourceProvenance(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-bsd-build-test-")
+        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-bsd-build-test-", dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.cache = Path(self.temporary.name)
         self.archive = self.cache / "example-fixed.tar.gz"

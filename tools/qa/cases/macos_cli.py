@@ -63,7 +63,11 @@ def invoke(arguments, prompts=(), succeeds=True):
 def main():
     if sys.platform != "darwin":
         raise SystemExit("macOS only")
-    with tempfile.TemporaryDirectory(prefix="lurker-cli-test-") as directory:
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    with tempfile.TemporaryDirectory(prefix="lurker-cli-test-", dir=scratch) as directory:
         root = Path(directory)
         source = root / "vault with spaces.dmg"
         mount = root / "new mount directory"

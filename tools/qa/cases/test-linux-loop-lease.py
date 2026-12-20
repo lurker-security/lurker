@@ -83,7 +83,11 @@ def main():
     user = pwd.getpwnam(options.user)
     if user.pw_uid == 0:
         parser.error("The fixture owner must be unprivileged")
-    root = Path(tempfile.mkdtemp(prefix='lurker-loop-lifetime-', dir='/tmp')); root.chmod(0o755)
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    root = Path(tempfile.mkdtemp(prefix='lurker-loop-lifetime-', dir=scratch)); root.chmod(0o755)
     report = {'schema': 1, 'status': 'running', 'source_commit': options.source_commit,
               'helper_sha256': hashlib.sha256(helper.read_bytes()).hexdigest(), 'harness_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
               'root': str(root), 'cases': [], 'started': time.time()}

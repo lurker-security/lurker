@@ -77,7 +77,11 @@ def sign(directory, data, signer):
 
 
 def verify(directory, data, signer, keyring, selected):
-    with tempfile.TemporaryDirectory(prefix="lurker-release-verify-") as scratch:
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    with tempfile.TemporaryDirectory(prefix="lurker-release-verify-", dir=scratch) as scratch:
         manifest = Path(scratch) / CHECKSUMS
         signature = Path(scratch) / SIGNATURE
         manifest.write_bytes(data)

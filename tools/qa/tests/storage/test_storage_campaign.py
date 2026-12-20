@@ -73,7 +73,7 @@ class StorageCampaignTests(unittest.TestCase):
                          "resumed_sha256": hashlib.sha256(b"committed-after-releasing-space\x00" * 256).hexdigest(),
                          "append_prefix_after_reopen": {"matches": True}, "full_close_exit": 1}
         self.assertEqual(verify_fault(full, parameters, commit, cli), (True, False))
-        full.update(failure_evidence="archive", full_close_diagnostic="backend close failed")
+        full.update(runtime_removed=True, full_close_diagnostic="backend close failed")
         self.assertEqual(verify_fault(full, parameters, commit, cli), (True, True))
         self.assertEqual(verify_fault(full | {"write_errno": errno.EIO}, parameters, commit, cli), (False, True))
 
@@ -82,7 +82,7 @@ class StorageCampaignTests(unittest.TestCase):
         from unittest.mock import Mock, patch
         from lurker_lab.suites.campaigns.campaign_backing import backing_id, release_backing
 
-        root = Path("/tmp/lurker-folder-fault-example")
+        root = Path("/tmp/lurker/lurker-folder-fault-example")
         row = f"25 11 0:7 / {root}/backing rw,nosuid,nodev,noexec - tmpfs tmpfs rw\n"
         with patch.object(Path, "read_text", return_value=row):
             original = backing_id(root)

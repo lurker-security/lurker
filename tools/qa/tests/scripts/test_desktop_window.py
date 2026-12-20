@@ -3,6 +3,7 @@ import importlib.util
 from pathlib import Path
 import json
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 from unittest import mock
 
@@ -39,7 +40,7 @@ class WindowEvidence(unittest.TestCase):
             self.observe("close")
 
     def test_private_server_loader_path_cannot_leak_into_the_application(self):
-        with tempfile.TemporaryDirectory(prefix="lurker-server-libs-") as libraries:
+        with tempfile.TemporaryDirectory(prefix="lurker-server-libs-", dir=scratch_root()) as libraries:
             with mock.patch.dict(probe.os.environ, {"LD_LIBRARY_PATH": "/untrusted", "LD_PRELOAD": "/untrusted.so", "WAYLAND_DISPLAY": "existing"}, clear=True):
                 app, server = probe.display_environments(":87", "/private/auth", [Path(libraries)])
             self.assertFalse(any(name.startswith("LD_") for name in app))
@@ -48,7 +49,7 @@ class WindowEvidence(unittest.TestCase):
             self.assertNotIn("LD_PRELOAD", server)
 
     def test_existing_output_is_never_overwritten(self):
-        with tempfile.TemporaryDirectory(prefix="lurker-window-unit-") as root:
+        with tempfile.TemporaryDirectory(prefix="lurker-window-unit-", dir=scratch_root()) as root:
             output = probe.private_output(Path(root) / "new")
             self.assertEqual(0o700, output.stat().st_mode & 0o777)
             with self.assertRaises(FileExistsError):

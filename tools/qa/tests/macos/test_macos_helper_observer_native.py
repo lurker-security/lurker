@@ -1,5 +1,6 @@
 """Run a scoped process observer control on an assigned macOS test host."""
 
+from lurker_lab.common.scratch import scratch_root
 import os
 from pathlib import Path
 import platform
@@ -39,7 +40,7 @@ int main(int argc, char **argv) {
                      'an assigned macOS test host is required')
 class MacHelperObserverNativeTest(unittest.TestCase):
     def test_two_native_helper_phases_and_original_exit(self):
-        with TemporaryDirectory(prefix='lurker-mac-helper-', dir='/private/tmp') as directory:
+        with TemporaryDirectory(prefix='lurker-mac-helper-', dir=scratch_root()) as directory:
             root = Path(directory)
             desktop, helper = root / 'lurker-desktop', root / 'lurker-helper'
             subprocess.run(['/usr/bin/clang', '-x', 'c', '-', '-o', str(desktop)], input=APPLICATION,

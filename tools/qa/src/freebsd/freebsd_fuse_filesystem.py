@@ -122,7 +122,7 @@ def observe_freebsd_veracrypt_md(request, filesystem):
         if not isinstance(source, str) or re.fullmatch(r'/dev/md(?:0|[1-9][0-9]{0,7})', source) is None:
             raise ValueError('FreeBSD VeraCrypt requires its assigned MD provider')
         mount_source = freebsd_md_mount_source(source, filesystem)
-    if (re.fullmatch(r'/tmp/lurker-v01-[a-z0-9_]{8}/mnt', target) is None
+    if (re.fullmatch(r'/tmp/lurker/lurker-v01-[a-z0-9_]{8}/mnt', target) is None
             or mount['system'] != 'FreeBSD' or mount['source'] != mount_source or mount['filesystem'] != mount_type
             or mount['readonly'] is not False or mount['fsid_authority'] != 'descriptor'
             or mount['root']['uid'] != owner['uid'] or mount['root']['mode'] != 0o40700):

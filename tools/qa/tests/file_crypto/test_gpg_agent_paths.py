@@ -1,3 +1,4 @@
+from lurker_lab.common.scratch import scratch_root
 from pathlib import Path
 import socket
 import tempfile
@@ -9,7 +10,7 @@ from lurker_lab.suites.file_crypto.gpg_agent_paths import (admit_socket, native_
 
 class GnuPGAgentPathTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix='ll-gap-', dir='/tmp')
+        self.temporary = tempfile.TemporaryDirectory(prefix='ll-gap-', dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name).resolve()
         self.home = self.root / 'keyring'

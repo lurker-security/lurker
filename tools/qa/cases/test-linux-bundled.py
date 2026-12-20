@@ -27,7 +27,11 @@ def main():
     if os.geteuid() != 0:
         parser.error("Run as root inside a disposable test VM.")
     cli = args.cli.resolve(strict=True)
-    root = Path(tempfile.mkdtemp(prefix="lurker-bundled-test-", dir="/tmp"))
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    root = Path(tempfile.mkdtemp(prefix="lurker-bundled-test-", dir=scratch))
     root.chmod(0o700)
     key = root / "test.key"
     wrong = root / "incorrect.key"

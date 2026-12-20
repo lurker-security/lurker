@@ -6,6 +6,7 @@ import platform
 import shutil
 import subprocess
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -53,7 +54,7 @@ def compile_control(destination):
 class ExclusivePublicationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temporary = tempfile.TemporaryDirectory(prefix='lurker-cryfs-publication-')
+        cls.temporary = tempfile.TemporaryDirectory(prefix='lurker-cryfs-publication-', dir=scratch_root())
         cls.root = Path(cls.temporary.name)
         cls.binary = compile_control(cls.root)
 

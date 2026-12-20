@@ -15,7 +15,11 @@ import tempfile
 def check_companion_trust(original_cli, cases, failures, user):
     # /run and every executable ancestor are administrator-owned. The rejected
     # boundary is therefore the library/receipt itself, not an unsafe /tmp CLI.
-    with tempfile.TemporaryDirectory(prefix="lurker-creator-library-", dir="/run") as directory:
+    parent = Path("/var/run/lurker")
+    parent.mkdir(mode=0o755, exist_ok=True)
+    if parent.is_symlink() or parent.stat().st_uid != 0 or parent.stat().st_mode & 0o022:
+        raise ValueError("Unsafe runtime directory")
+    with tempfile.TemporaryDirectory(prefix="creator-library-", dir=parent.resolve(strict=True)) as directory:
         root = Path(directory)
         cli = root / "lurker"
         shutil.copy2(original_cli, cli); cli.chmod(0o755)
@@ -74,7 +78,11 @@ def main():
     if version.returncode or version.stdout != b"lurker-creator-1\n":
         raise SystemExit("Incompatible creator")
     failures = []
-    with tempfile.TemporaryDirectory(prefix="lurker-creator-guard-", dir="/tmp") as directory:
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    with tempfile.TemporaryDirectory(prefix="lurker-creator-guard-", dir=scratch) as directory:
         target = str(Path(directory) / "never-created.img")
         prefix = ["-t", "--create", "--filesystem=none"]
         cases = {

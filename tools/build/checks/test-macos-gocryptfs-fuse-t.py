@@ -202,7 +202,11 @@ def probe(output: Path, transport: str, results: Path, debug: bool) -> bool:
             or any(built.get(name) != value for name, value in SOURCES.items())):
         raise RuntimeError("candidate identity differs from the build record or selected release")
     env = dict(os.environ, LURKER_EXPERIMENT_FUSE_T_TRANSPORT=transport)
-    root = Path(tempfile.mkdtemp(prefix="lurker-gocryptfs-fuset-", dir="/private/tmp"))
+    scratch = Path("/private/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    root = Path(tempfile.mkdtemp(prefix="lurker-gocryptfs-fuset-", dir=scratch))
     source, point = root / "encrypted", root / "view"
     source.mkdir()
     point.mkdir()

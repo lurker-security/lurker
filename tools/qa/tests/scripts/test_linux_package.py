@@ -3,6 +3,7 @@ import importlib.util
 import os
 from pathlib import Path
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 from unittest import mock
 
@@ -13,7 +14,7 @@ spec.loader.exec_module(runner)
 
 class ReclaimPolicy(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-matrix-reclaim-test-")
+        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-matrix-reclaim-test-", dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.job = Path(self.temporary.name).resolve()
         self.root = self.job / "lurker-conformance-owned"

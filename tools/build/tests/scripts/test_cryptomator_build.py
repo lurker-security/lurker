@@ -5,6 +5,7 @@ import difflib
 import subprocess
 from pathlib import Path
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -16,7 +17,7 @@ SPEC.loader.exec_module(BUILD)
 
 class DependencyLockTests(unittest.TestCase):
     def test_missing_extra_and_modified_jars_fail_closed(self):
-        with tempfile.TemporaryDirectory(prefix="lurker-cryptomator-lock-") as directory:
+        with tempfile.TemporaryDirectory(prefix="lurker-cryptomator-lock-", dir=scratch_root()) as directory:
             root = Path(directory)
             modules = root / "mods"
             modules.mkdir()
@@ -47,7 +48,7 @@ class RuntimeLinkTests(unittest.TestCase):
         self.assertEqual(BUILD.MOUNT_PROFILES["Linux"]["transport"], "fuse3")
 
     def test_traditional_jdk_uses_jmods(self):
-        with tempfile.TemporaryDirectory(prefix="lurker-jdk-link-") as directory:
+        with tempfile.TemporaryDirectory(prefix="lurker-jdk-link-", dir=scratch_root()) as directory:
             root = Path(directory)
             (root / "jmods").mkdir()
             (root / "jmods/java.base.jmod").touch()
@@ -65,7 +66,7 @@ class RuntimeLinkTests(unittest.TestCase):
 
 class LinuxPatchTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-java-patch-")
+        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-java-patch-", dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         (self.root / "linux-patches").mkdir()

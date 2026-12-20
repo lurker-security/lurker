@@ -48,7 +48,10 @@ try:
  finally:os.close(parent)
  source=storage_source_record(os.fstat(source_fd))
  if source!=request['expected_image'] or source['uid']!=owner['uid'] or source['mode']!=0o100600 or source['links']!=1 or source['bytes']!=536870912:raise ValueError('native root workflow has a foreign source')
- directory=Path('/tmp')/('lurker-lab-lease-0-'+owner['token']);directory.mkdir(mode=0o700);owned_directory=directory
+ scratch=Path('/tmp/lurker')
+ scratch.mkdir(mode=0o1700,exist_ok=True)
+ if scratch.is_symlink() or scratch.stat().st_uid!=0 or not scratch.stat().st_mode&0o1000:raise ValueError('Unsafe temporary directory')
+ directory=scratch/('lab-lease-0-'+owner['token']);directory.mkdir(mode=0o700);owned_directory=directory
  endpoint=directory/'control.sock';server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);server.settimeout(30);server.bind(str(endpoint));server.listen(1)
  save_record(journal/'intent.json',{'schema':1,'scope':'native-root-source-lease-control','lock':owner,'client':original,'image':request['image'],'source':source,'endpoint':str(endpoint),'product_qualification':False})
  incoming,send=os.pipe();receive,outgoing=os.pipe();errors,error_out=os.pipe();pipe_fds=[incoming,send,receive,outgoing,errors,error_out]

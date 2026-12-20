@@ -19,7 +19,7 @@ class OpenBSDCryFSAuthorization(unittest.TestCase):
         commit, digest = "a" * 40, "b" * 64
         report = {
             "commit": commit, "helper_sha256": digest, "status": "passed", "cleanup": "closed-fixture-removed",
-            "fixture": "/tmp/lurker-cryfs-auth-identifier", "vault": {"uid": 1000, "gid": 1000, "mode": "0700"},
+            "fixture": "/tmp/lurker/lurker-cryfs-auth-identifier", "vault": {"uid": 1000, "gid": 1000, "mode": "0700"},
             "access": {"uid": 32767, "public_read_passed": True, "plaintext_read_denied": True},
             "engine": AUTH.confined_engine(b"53 1000 SU cryfs", 53, 1000),
         }

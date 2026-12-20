@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 from types import SimpleNamespace
 import unittest
 from urllib.parse import unquote
@@ -24,7 +25,7 @@ class NativeGnuPGAgentControls(unittest.TestCase):
         directory = Path(tools['gpg']).resolve().parent
         agent, gpgconf = directory / 'gpg-agent', directory / 'gpgconf'
         self.assertTrue(os.access(agent, os.X_OK) and os.access(gpgconf, os.X_OK))
-        root = Path(tempfile.mkdtemp(prefix='ll-gn-', dir='/tmp')).resolve()
+        root = Path(tempfile.mkdtemp(prefix='ll-gn-', dir=scratch_root())).resolve()
         scopes, namespaces = [], []
         clean = True
         try:

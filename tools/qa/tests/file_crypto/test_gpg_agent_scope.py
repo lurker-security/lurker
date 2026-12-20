@@ -1,3 +1,4 @@
+from lurker_lab.common.scratch import scratch_root
 from datetime import timedelta
 import os
 from pathlib import Path
@@ -43,7 +44,7 @@ os._exit(0)
 
 class GnuPGAgentScopeTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix='ll-as-', dir='/tmp')).resolve()
+        self.root = Path(tempfile.mkdtemp(prefix='ll-as-', dir=scratch_root())).resolve()
         self.scopes = []
         self.addCleanup(self.finish)
         self.agent = self.root / 'agent'

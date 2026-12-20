@@ -666,7 +666,7 @@ class QualificationCandidateTests(unittest.TestCase):
                  'libexec/lurker/backends/lurker-dragonfly-native')
         files = {'usr/local/' + name: {'sha256': '1' * 64} for name in names}
         commit = '2' * 40
-        root = Path('/tmp/lurker-control')
+        root = Path('/tmp/lurker/lurker-control')
         report = {'manifest': {'source': commit, 'sha256': dict.fromkeys(names, '1' * 64)}, 'prefix': '/usr/local',
                   'status': 'passed', 'fixture': str(root / 'lg-recover-abcdef123456'),
                   'checks': [{'name': name, 'passed': True} for name in CHECKS],

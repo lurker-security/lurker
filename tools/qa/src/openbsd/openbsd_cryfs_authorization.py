@@ -14,6 +14,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 
 
 HELPER = Path("/usr/local/bin/lurker-helper")
@@ -194,7 +195,7 @@ def main():
     if helper_sha256 != args.helper_sha256:
         parser.error("Installed helper differs from the recorded package")
     os.umask(0o077)
-    directory = Path(tempfile.mkdtemp(dir="/tmp", prefix="lurker-cryfs-auth-"))
+    directory = Path(tempfile.mkdtemp(dir=scratch_root(), prefix="lurker-cryfs-auth-"))
     directory.chmod(0o755)
     report = exercise(directory, args.commit, helper_sha256)
     print(json.dumps(report, sort_keys=True))

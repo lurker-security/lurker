@@ -1,3 +1,4 @@
+from lurker_lab.common.scratch import scratch_root
 from pathlib import Path
 import platform
 import tempfile
@@ -20,7 +21,7 @@ def native_distribution():
 @unittest.skipUnless(native_distribution() in DEPENDENCIES, 'native Fedora or openSUSE RPM tools are required')
 class NativeRpmInspectionControls(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix='lurker-rpm-control-')
+        self.temporary = tempfile.TemporaryDirectory(prefix='lurker-rpm-control-', dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.distribution = native_distribution()

@@ -14,6 +14,7 @@ class CustomBuildHook(BuildHookInterface):
         root = Path(self.root)
         sys.path.insert(0, str(root / "common/src"))
         try:
+            from lurker_lab.common.scratch import scratch_root
             from lurker_lab.common.assets import source_path
             from lurker_lab.common.version import tools_identity
             identity = tools_identity()
@@ -23,7 +24,7 @@ class CustomBuildHook(BuildHookInterface):
         prefix = "lurker_lab/" if self.target_name == "wheel" else "common/src/lurker_lab/"
         for name in identity["files"]:
             build_data["force_include"][str(source_path(package, name))] = prefix + name
-        self.scratch = Path(tempfile.mkdtemp(prefix="lurker-lab-build-"))
+        self.scratch = Path(tempfile.mkdtemp(prefix="lurker-lab-build-", dir=scratch_root()))
         record = self.scratch / "_build.json"
         record.write_text(json.dumps(identity, sort_keys=True) + "\n")
         build_data["force_include"][str(record)] = prefix + "_build.json"

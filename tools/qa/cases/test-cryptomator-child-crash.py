@@ -216,7 +216,11 @@ def main():
                                  "runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
     for relative, digest in manifest["files"].items():
         assert hashlib.sha256((backend.parent / relative).read_bytes()).hexdigest() == digest, "Backend image changed"
-    root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-child-crash-", dir="/tmp")).resolve()
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-child-crash-", dir=scratch)).resolve()
     started = time.monotonic()
     result = check(backend, root)
     result.update(runner_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),

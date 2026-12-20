@@ -62,7 +62,11 @@ def main():
         assert previous["status"] == "failed"
         assert previous.get("payload_sha256") == payload_hashes
     else:
-        root = Path(tempfile.mkdtemp(prefix="lurker-macos-package-", dir="/private/tmp"))
+        scratch = Path("/private/tmp/lurker")
+        scratch.mkdir(mode=0o1700, exist_ok=True)
+        if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+            raise ValueError("Unsafe temporary directory")
+        root = Path(tempfile.mkdtemp(prefix="lurker-macos-package-", dir=scratch))
     root.chmod(0o700)
     point = root / "dmg"
     point.mkdir(exist_ok=True)

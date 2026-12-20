@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 
 
@@ -19,7 +20,7 @@ SCRIPT = Path(__file__).resolve().parents[2] / "cases/release-signatures.py"
 class ReleaseSignatures(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix="lurker-signing-")
+        temporary = tempfile.TemporaryDirectory(prefix="lurker-signing-", dir=scratch_root())
         cls.addClassCleanup(temporary.cleanup)
         root = Path(temporary.name)
         home = root / "gpg"
@@ -44,7 +45,7 @@ class ReleaseSignatures(unittest.TestCase):
         cls.keyring.write_bytes(run("--export", primary))
 
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix="lurker-release-")
+        temporary = tempfile.TemporaryDirectory(prefix="lurker-release-", dir=scratch_root())
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)
         self.manifest = self.directory / "SHA256SUMS"

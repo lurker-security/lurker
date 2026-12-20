@@ -23,7 +23,11 @@ def main() -> None:
     if os.uname().nodename.split(".")[0] == "endeavour":
         raise SystemExit("Runtime encryption testing is disabled on endeavour")
     backend = str(args.backend.resolve(strict=True))
-    root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-test-", dir="/tmp"))
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-test-", dir=scratch))
     root.chmod(0o700)
     vault, mountpoint = root / "vault ü", root / "mount ü"
     vault.mkdir(mode=0o700)

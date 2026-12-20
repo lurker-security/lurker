@@ -13,7 +13,7 @@ from lurker_lab.suites.storage.storage_payload_profile import DRAGONFLY_CONFIGUR
 class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
     def test_veracrypt_statfs_authority_accepts_only_the_assigned_hammer2_mount(self):
         owner = {'host_id': 'dragonflybsd', 'uid': 1300}
-        path = '/tmp/lurker-y01-abcdefgh/mnt'
+        path = '/tmp/lurker/lurker-y01-abcdefgh/mnt'
         request = {'schema': 1, 'lock': owner, 'path': path}
         observed = {'root': {'uid': 1300}, 'source': '/dev/mapper/lurker_vc_80_111_1@DATA',
                     'filesystem': 'hammer2', 'readonly': False}
@@ -38,7 +38,7 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
 
     def test_veracrypt_alternate_statfs_requires_the_writable_v01_mapper(self):
         owner = {'host_id': 'dragonflybsd', 'uid': 1300}
-        request = {'schema': 1, 'lock': owner, 'path': '/tmp/lurker-v01-abcdefgh/mnt'}
+        request = {'schema': 1, 'lock': owner, 'path': '/tmp/lurker/lurker-v01-abcdefgh/mnt'}
         observed = {'root': {'uid': 1300}, 'source': '/dev/mapper/lurker_vc_80_111_1',
                     'filesystem': 'msdos', 'readonly': False}
         for option, native_type in (('fat32', 'msdos'), ('ufs1', 'ufs')):

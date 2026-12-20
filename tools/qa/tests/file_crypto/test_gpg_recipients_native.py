@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 from types import SimpleNamespace
 import unittest
 
@@ -27,7 +28,7 @@ from file_crypto import test_gpg_recipients as controls
 class NativeGnuPGRecipientFixtures(unittest.TestCase):
     def test_two_pq_recipients_restore_independently_and_an_empty_keyring_cannot_restore(self):
         tools = json.loads(Path(os.environ['LURKER_LAB_GPG_TOOLS']).read_text())
-        root = Path(tempfile.mkdtemp(prefix='ll-gr-test-', dir='/tmp')).resolve()
+        root = Path(tempfile.mkdtemp(prefix='ll-gr-test-', dir=scratch_root())).resolve()
         recipients, clean = None, False
         case = None
         try:

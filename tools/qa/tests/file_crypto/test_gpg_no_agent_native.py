@@ -9,6 +9,7 @@ import shutil
 import stat
 import sys
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 
 from lurker_lab.common.records import atomic_bytes
@@ -28,7 +29,7 @@ class GnuPGNoAgentControls(unittest.TestCase):
         gpg = tools['gpg']
         self.assertTrue(Path(gpg).is_absolute() and os.access(gpg, os.X_OK))
         # Short native socket paths also make unintended socket creation observable.
-        root = Path(tempfile.mkdtemp(prefix='ll-gpg-test-', dir='/tmp'))
+        root = Path(tempfile.mkdtemp(prefix='ll-gpg-test-', dir=scratch_root()))
         retained = False
         try:
             archive = root / 'tools.zip'

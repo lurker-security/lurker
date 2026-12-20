@@ -5,6 +5,7 @@ import unittest
 import time
 import struct
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 from types import SimpleNamespace
 from unittest import mock
 
@@ -15,9 +16,9 @@ SPEC.loader.exec_module(SUITE)
 
 class Raid1cHarnessTests(unittest.TestCase):
     def test_owned_resource_scope_resists_prefix_and_parent_traversal(self):
-        root = Path("/tmp/lurker-owned")
+        root = Path("/tmp/lurker/lurker-owned")
         self.assertTrue(SUITE.contains_owned_path({"mirror": {"members": [{"path": str(root / "member")}] }}, root))
-        for outside in ["/tmp/lurker-owned-other/member", "/tmp/lurker-owned/../foreign", "/critical", "relative"]:
+        for outside in ["/tmp/lurker/lurker-owned-other/member", "/tmp/lurker/lurker-owned/../foreign", "/critical", "relative"]:
             self.assertFalse(SUITE.contains_owned_path({"source": outside}, root))
 
     def test_quiet_window_gate_rejects_foreign_arrays_and_raw_vnodes(self):
@@ -45,10 +46,10 @@ class Raid1cHarnessTests(unittest.TestCase):
     def test_close_can_identify_a_missing_logical_primary_without_statting_it(self):
         suite = object.__new__(SUITE.MirrorSuite)
         suite.options = SimpleNamespace(binary=Path("/owned/lurker"), size_gb="0.125")
-        suite.mountpoint = Path("/tmp/lurker-owned/mounted")
+        suite.mountpoint = Path("/tmp/lurker/lurker-owned/mounted")
         suite.cli = mock.Mock()
         suite.footprint = lambda: {"vnconfig": "vnd0: not in use\n", "bioctl": "", "sessions": {}}
-        missing = Path("/tmp/lurker-owned/missing-primary.img")
+        missing = Path("/tmp/lurker/lurker-owned/missing-primary.img")
         with mock.patch.object(SUITE.os.path, "ismount", return_value=False):
             suite.close(target=missing)
         self.assertEqual(suite.cli.call_args.args[0][-1], str(missing))
@@ -57,8 +58,8 @@ class Raid1cHarnessTests(unittest.TestCase):
     def test_o03_observes_duplicate_member_refusal_with_same_source(self):
         suite = object.__new__(SUITE.MirrorSuite)
         suite.options = SimpleNamespace(binary=Path("/owned/lurker"), size_gb="0.125")
-        suite.source = Path("/tmp/lurker-owned/primary.img")
-        suite.other_mount = Path("/tmp/lurker-owned/other")
+        suite.source = Path("/tmp/lurker/lurker-owned/primary.img")
+        suite.other_mount = Path("/tmp/lurker/lurker-owned/other")
         suite.password = b"private test password"
         suite.guarded_rejection = mock.Mock()
         suite.duplicate_member()
@@ -198,8 +199,8 @@ class Raid1cHarnessTests(unittest.TestCase):
     def test_failure_preservation_does_not_launch_cleanup_commands(self):
         suite = object.__new__(SUITE.MirrorSuite)
         suite.options = SimpleNamespace(preserve_failure=True)
-        suite.mountpoint = Path("/tmp/lurker-owned/mounted")
-        suite.other_mount = Path("/tmp/lurker-owned/other")
+        suite.mountpoint = Path("/tmp/lurker/lurker-owned/mounted")
+        suite.other_mount = Path("/tmp/lurker/lurker-owned/other")
         suite.result = {"status": "running", "started": time.time(), "cases": []}
         suite.save = mock.Mock()
         attempted = []
@@ -222,18 +223,18 @@ class Raid1cHarnessTests(unittest.TestCase):
         suite = object.__new__(SUITE.InvokingOwnerSuite)
         suite.options = SimpleNamespace(binary=Path("/owned/lurker"), size_gb="0.125")
         suite.owner = SimpleNamespace(pw_uid=1300, pw_gid=1300)
-        suite.source = Path("/tmp/lurker-owned/primary.img")
-        suite.peer = Path("/tmp/lurker-owned/peer.img")
+        suite.source = Path("/tmp/lurker/lurker-owned/primary.img")
+        suite.peer = Path("/tmp/lurker/lurker-owned/peer.img")
         create = suite.create_args()
         self.assertEqual(create[:3], ["/usr/bin/env", "SUDO_UID=1300", "SUDO_GID=1300"])
         self.assertIn("--member", create)
-        mount = suite.command("mount", mountpoint=Path("/tmp/lurker-owned/mnt"))
+        mount = suite.command("mount", mountpoint=Path("/tmp/lurker/lurker-owned/mnt"))
         self.assertNotIn("/usr/bin/env", mount)
         self.assertFalse(any("SUDO_UID" in argument for argument in mount))
         compile(SUITE.USER_WORKLOAD, "normal-user-workload.py", "exec")
 
     def test_firefox_requires_the_invoking_owner_fixture(self):
-        with tempfile.TemporaryDirectory(prefix="lurker-raid1c-browser-", dir="/tmp") as directory:
+        with tempfile.TemporaryDirectory(prefix="lurker-raid1c-browser-", dir=scratch_root()) as directory:
             binary = Path(directory).resolve() / "executable"
             binary.write_text("#!/bin/sh\nexit 0\n")
             binary.chmod(0o700)
@@ -249,7 +250,7 @@ class Raid1cHarnessTests(unittest.TestCase):
                 self.assertFalse(options.native_folder_authorization)
 
     def test_retained_header_capture_is_bounded_and_preserves_conflicting_roles(self):
-        with tempfile.TemporaryDirectory(prefix="lurker-raid1c-header-", dir="/tmp") as directory:
+        with tempfile.TemporaryDirectory(prefix="lurker-raid1c-header-", dir=scratch_root()) as directory:
             path = Path(directory) / "member.img"
             value = bytearray(8192 + 168)
             struct.pack_into("=Q", value, 8192, 0x4d4152436372616d)
@@ -266,7 +267,7 @@ class Raid1cHarnessTests(unittest.TestCase):
             with self.assertRaises(AssertionError): SUITE.native_headers([path])
 
     def test_long_encrypted_parent_does_not_lengthen_native_mountpoint(self):
-        root = Path("/tmp/lurker-conformance-example")
+        root = Path("/tmp/lurker/lurker-conformance-example")
         parent = SUITE.member_parent(root, True)
         self.assertEqual(len(parent.name), 120)
         self.assertTrue(parent.is_relative_to(root))

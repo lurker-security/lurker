@@ -25,6 +25,11 @@ def main():
     target = platform.system()
     if target not in ("FreeBSD", "OpenBSD") or os.geteuid() != 0:
         parser.error("Only root on a designated FreeBSD/OpenBSD test guest may run this suite")
+    if options.root == Path("/tmp"):
+        options.root = options.root / "lurker"
+        options.root.mkdir(mode=0o1700, exist_ok=True)
+        if options.root.is_symlink() or options.root.stat().st_uid != 0 or not options.root.stat().st_mode & 0o1000:
+            raise ValueError("Unsafe temporary directory")
     root = Path(tempfile.mkdtemp(prefix="lurker-bsd-vc-test-", dir=options.root))
     binary = options.backend.resolve(strict=True)
     results = []

@@ -95,7 +95,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
                     bsd_veracrypt_mount('FreeBSD', before, after, target, dragonfly_filesystem=option)
 
     def test_openbsd_exchange_mount_requires_the_same_auxiliary_generation_as_the_engine(self):
-        target = '/tmp/lurker-v01-12345678/mnt'
+        target = '/tmp/lurker/lurker-v01-12345678/mnt'
         auxiliary = '/tmp/.veracrypt_aux_mnt-' + 'a' * 32
         before = {'valid': True, 'mounts': []}
         row = {'source': 'fusefs', 'target': target, 'type': 'fuse', 'flags': ['rw']}
@@ -117,7 +117,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
 
     def test_openbsd_exchange_vnode_must_cover_the_auxiliary_volume(self):
         auxiliary = '/tmp/.veracrypt_aux_mnt-' + 'a' * 32
-        request = {'schema': 1, 'lock': {'uid': 123}, 'path': '/tmp/lurker-v01-12345678/mnt', 'provider': '/dev/vnd12a',
+        request = {'schema': 1, 'lock': {'uid': 123}, 'path': '/tmp/lurker/lurker-v01-12345678/mnt', 'provider': '/dev/vnd12a',
                    'auxiliary': auxiliary, 'source_bytes': 512 * 1024**2, 'gid': 124}
         length = request['source_bytes'] - 2 * filesystem.VERACRYPT_HEADER_REGION
         target = {'filesystem': 'fuse', 'source': 'fusefs', 'readonly': False, 'fsid': '2000', 'root': {'uid': 123}}
@@ -150,7 +150,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
 
     def test_openbsd_ffs_provider_uses_its_auxiliary_and_original_block_node(self):
         auxiliary = '/tmp/.veracrypt_aux_mnt-' + 'a' * 32
-        request = {'schema': 1, 'lock': {'uid': 123}, 'path': '/tmp/lurker-v01-12345678/mnt', 'provider': '/dev/vnd12a',
+        request = {'schema': 1, 'lock': {'uid': 123}, 'path': '/tmp/lurker/lurker-v01-12345678/mnt', 'provider': '/dev/vnd12a',
                    'auxiliary': auxiliary, 'source_bytes': 512 * 1024**2, 'gid': 124}
         mounted = {'filesystem': 'ffs', 'source': '/dev/vnd12a', 'readonly': False, 'fsid': '2000',
                    'root': {'uid': 123, 'device': 100}}
@@ -175,7 +175,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
 
     def test_freebsd_zfs_requires_a_new_private_native_dataset(self):
         before = {'valid': True, 'mounts': []}
-        target = '/tmp/lurker-v01-12345678/mnt'
+        target = '/tmp/lurker/lurker-v01-12345678/mnt'
         pool = 'lurker_123_1796970000000000000_0'
         row = {'source': pool, 'type': 'zfs', 'target': target, 'flags': ['rw']}
         after = {'valid': True, 'mounts': [row]}
@@ -187,7 +187,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
                 bsd_veracrypt_mount('FreeBSD', before, changed, target, freebsd_filesystem='zfs')
 
     def test_dragonfly_fuse_volume_requires_the_pinned_label_and_extent(self):
-        target = '/tmp/lurker-v01-12345678/mnt'
+        target = '/tmp/lurker/lurker-v01-12345678/mnt'
         mapper = '/dev/mapper/lurker_vc_12_3_4'
         source = '/var/run/lurker-run/0/bsd/fuse-lurker_vc_12_3_4'
         request = {'schema': 1, 'lock': {}, 'path': target, 'source': source, 'action': 'mounted',
@@ -222,7 +222,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
 
     def test_dragonfly_fuse_release_requires_both_mapper_and_label_absent(self):
         source = '/var/run/lurker-run/0/bsd/fuse-lurker_vc_12_3_4'
-        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker-v01-12345678/mnt', 'source': source,
+        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker/lurker-v01-12345678/mnt', 'source': source,
                    'action': 'released', 'source_bytes': 512 * 1024**2}
         with (patch.object(filesystem, 'guard_owner', return_value={'host_id': 'dragonflybsd'}),
               patch.object(filesystem.os.path, 'lexists', side_effect=lambda path: path == source) as exists):
@@ -233,7 +233,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
 
     def test_freebsd_alternate_formats_require_their_original_native_fuse_provider(self):
         before = {'valid': True, 'mounts': []}
-        target, source = '/tmp/lurker-v01-12345678/mnt', '/dev/md2'
+        target, source = '/tmp/lurker/lurker-v01-12345678/mnt', '/dev/md2'
         row = {'source': source, 'target': target, 'type': 'fusefs', 'flags': ['rw']}
         after = {'valid': True, 'mounts': [row]}
         for option in ('exfat', 'ntfs'):
@@ -247,7 +247,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
 
     def test_freebsd_hammer2_requires_the_md_data_suffix(self):
         before = {'valid': True, 'mounts': []}
-        target, source = '/tmp/lurker-v01-12345678/mnt', '/dev/md2@DATA'
+        target, source = '/tmp/lurker/lurker-v01-12345678/mnt', '/dev/md2@DATA'
         row = {'source': source, 'target': target, 'type': 'hammer2', 'flags': ['rw']}
         self.assertEqual(bsd_veracrypt_mount('FreeBSD', before, {'valid': True, 'mounts': [row]}, target,
                                              freebsd_filesystem='hammer2')['source'], source)

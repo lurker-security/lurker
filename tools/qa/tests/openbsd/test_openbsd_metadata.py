@@ -1,3 +1,4 @@
+from lurker_lab.common.scratch import scratch_root
 import base64
 import hashlib
 from pathlib import Path
@@ -97,7 +98,7 @@ class OpenbsdMetadataControls(unittest.TestCase):
 @unittest.skipUnless(platform.system() == 'OpenBSD', 'native OpenBSD pkg_create and dependency metadata are required')
 class NativeOpenbsdMetadataControls(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix='lurker-lab-openbsd-package-'))
+        self.root = Path(tempfile.mkdtemp(prefix='lurker-lab-openbsd-package-', dir=scratch_root()))
         self.retained = False
         self.addCleanup(lambda: None if self.retained else shutil.rmtree(self.root))
         _, self.files, self.contents, _, _, _, _ = metadata()

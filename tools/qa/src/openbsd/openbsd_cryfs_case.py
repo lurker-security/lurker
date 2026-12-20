@@ -23,7 +23,7 @@ def authorization_accepted(report, product_commit, helper_digest, uid, gid, othe
     try:
         if (report["commit"] != product_commit or report["helper_sha256"] != helper_digest
                 or report["status"] != "passed" or report["cleanup"] != "closed-fixture-removed"
-                or re.fullmatch(r"/tmp/lurker-cryfs-auth-[a-z0-9_]+", report["fixture"]) is None
+                or re.fullmatch(r"/tmp/lurker/lurker-cryfs-auth-[a-z0-9_]+", report["fixture"]) is None
                 or json_bytes(report["vault"]) != json_bytes({"uid": uid, "gid": gid, "mode": "0700"})
                 or other_uid in {0, uid}
                 or json_bytes(report["access"]) != json_bytes({

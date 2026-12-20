@@ -6,6 +6,7 @@ import lzma
 import tarfile
 from pathlib import Path
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 from unittest import mock
 import json
@@ -19,7 +20,7 @@ class NativeSourcePreparation(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('linux_sources', Path(__file__).resolve().parents[4] / 'tools/common/scripts/linux_sources.py')
         self.builder = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.builder)
-        self.temporary = tempfile.TemporaryDirectory(prefix='lurker-build-test-')
+        self.temporary = tempfile.TemporaryDirectory(prefix='lurker-build-test-', dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.builder.ROOT = self.root
@@ -214,7 +215,7 @@ class NativePrivatePackaging(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('userspace_builder', SCRIPT)
         self.builder = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.builder)
-        temporary = tempfile.TemporaryDirectory(prefix='lurker-native-package-test-')
+        temporary = tempfile.TemporaryDirectory(prefix='lurker-native-package-test-', dir=scratch_root())
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 

@@ -45,7 +45,11 @@ def verify_package(package, output):
             raise SignatureMismatch(f'Unexpected native signature result: {label}')
         return outcome.stdout
 
-    with tempfile.TemporaryDirectory(prefix='lurker-qa-sign-') as directory:
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    with tempfile.TemporaryDirectory(prefix='lurker-qa-sign-', dir=scratch) as directory:
         work = Path(directory)
         inputs = work / 'inputs'
         inputs.mkdir(mode=0o700)
@@ -111,7 +115,11 @@ def verify_package(package, output):
 def worker_observation(package):
     # Keep administrator-owned diagnostics private. The case log receives the
     # command results, including a failing prefix, before the scratch area closes.
-    with tempfile.TemporaryDirectory(prefix='lurker-signature-output-') as temporary:
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    with tempfile.TemporaryDirectory(prefix='lurker-signature-output-', dir=scratch) as temporary:
         output = Path(temporary) / 'checks'
         try:
             result = verify_package(package, output)

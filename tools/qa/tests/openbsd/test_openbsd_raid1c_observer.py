@@ -23,14 +23,14 @@ softraid0 0 Degraded        536600576 sd1     RAID1C
 
 class OpenBSDRaid1cObserverTests(unittest.TestCase):
     def test_native_observer_accepts_the_o01_platform_mount_only_in_its_scope(self):
-        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker-o01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
+        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker/lurker-o01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
         with patch('lurker_lab.suites.openbsd.openbsd_raid1c_observer.observe_openbsd_mount',
                    side_effect=RuntimeError('native mount check reached')) as mount:
             with self.assertRaisesRegex(RuntimeError, 'native mount check reached'):
                 observe_raid1c(request)
             mount.assert_called_once_with({name: request[name] for name in ('schema', 'lock', 'path')})
             with self.assertRaisesRegex(ValueError, 'private test mount'):
-                observe_raid1c(request | {'path': '/tmp/lurker-o03-abcdefgh/mnt'})
+                observe_raid1c(request | {'path': '/tmp/lurker/lurker-o03-abcdefgh/mnt'})
 
     def test_online_array_identifies_two_distinct_native_members_in_order(self):
         self.assertEqual(raid1c_status(LISTING, 'sd1'),
@@ -39,11 +39,11 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
         compile(administrator_raid1c_observer_source(), 'OpenBSD RAID1C authority', 'exec')
 
     def test_ffs1_observation_requires_the_normal_v01_scope(self):
-        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker-v01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
+        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker/lurker-v01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
         with patch('lurker_lab.suites.openbsd.openbsd_raid1c_observer.observe_openbsd_mount',
                    side_effect=RuntimeError('native mount check reached')) as mount:
             with self.assertRaisesRegex(ValueError, 'private test mount'):
-                observe_raid1c(request | {'path': '/tmp/lurker-o01-abcdefgh/mnt'}, filesystem='ufs1')
+                observe_raid1c(request | {'path': '/tmp/lurker/lurker-o01-abcdefgh/mnt'}, filesystem='ufs1')
             with self.assertRaisesRegex(ValueError, 'member identities'):
                 observe_raid1c(request | {'members': {'0': {}}}, filesystem='ufs1')
             mount.assert_not_called()
@@ -62,7 +62,7 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
         with patch('lurker_lab.suites.openbsd.openbsd_raid1c_observer.observe_openbsd_mount',
                    side_effect=RuntimeError('native mount check reached')) as mount:
             with self.assertRaisesRegex(ValueError, 'private test mount'):
-                observe_raid1c(request | {'path': '/tmp/lurker-v01-abcdefgh/mnt'}, allow_confirmed_reboot=True)
+                observe_raid1c(request | {'path': '/tmp/lurker/lurker-v01-abcdefgh/mnt'}, allow_confirmed_reboot=True)
             with self.assertRaisesRegex(ValueError, 'private test mount'):
                 observe_raid1c(request | {'path': '/var/tmp/lurker-v10-abcdefgh/mnt'}, allow_confirmed_reboot=True)
             point.parent.chmod(0o755)
@@ -102,14 +102,14 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
                 raid1c_exchange_disk(LISTING + LISTING.split('\n', 1)[1].replace('sd1', 'sd2'), original)
 
     def test_exchange_observer_is_admitted_only_for_a_complete_v01_pair(self):
-        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker-v01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
+        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker/lurker-v01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
         for filesystem in ('ntfs', 'exfat'):
             source = administrator_raid1c_observer_source(filesystem)
             compile(source, f'OpenBSD RAID1C {filesystem} authority', 'exec')
             with patch('lurker_lab.suites.openbsd.openbsd_raid1c_observer.observe_openbsd_mount',
                        side_effect=RuntimeError('native mount check reached')) as mount:
                 with self.assertRaisesRegex(ValueError, 'private test mount'):
-                    observe_raid1c(request | {'path': '/tmp/lurker-o01-abcdefgh/mnt'}, filesystem=filesystem)
+                    observe_raid1c(request | {'path': '/tmp/lurker/lurker-o01-abcdefgh/mnt'}, filesystem=filesystem)
                 with self.assertRaisesRegex(ValueError, 'member identities'):
                     observe_raid1c(request | {'members': {'0': {}}}, filesystem=filesystem)
                 mount.assert_not_called()

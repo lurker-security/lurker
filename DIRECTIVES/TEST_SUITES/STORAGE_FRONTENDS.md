@@ -246,7 +246,7 @@ Require the fixed installed helper path and its admitted package digest for all 
 The original caller process must execute `lurker-helper run` as the assigned login user.
 The root workflow must execute `lurker-helper --as-root run` in that caller's original ancestry.
 The distinct root lease process must be a direct child of that workflow.
-Require its private root-owned socket under `/tmp/lurker-loop-0-<nonce>/control.sock`.
+Require its private root-owned socket under `/run/lurker-run/0/loop-<nonce>/control.sock`.
 Do not apply the CLI socket's caller-ownership rule to this root workflow.
 
 Read bounded role arguments only after installed executable admission.

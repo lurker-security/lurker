@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 import tarfile
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 from unittest import mock
 
@@ -12,7 +13,7 @@ SPEC.loader.exec_module(wx)
 
 class LinuxWxTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-wx-unit-")
+        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-wx-unit-", dir=scratch_root())
         self.root = Path(self.temporary.name)
         self.source = self.root / "source"; self.source.mkdir()
         (self.source / "code.cpp").write_text("int stable_source;\n")

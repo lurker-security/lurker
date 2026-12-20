@@ -50,7 +50,11 @@ def main():
     user = pwd.getpwnam(args.user)
     if user.pw_uid == 0:
         parser.error("The fixture owner must be unprivileged")
-    root = Path(tempfile.mkdtemp(prefix="lurker-cross-mode-", dir="/tmp"))
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    root = Path(tempfile.mkdtemp(prefix="lurker-cross-mode-", dir=scratch))
     os.chown(root, user.pw_uid, user.pw_gid)
     key = root / "binary key.bin"
     key.write_bytes(os.urandom(128)); key.chmod(0o600)

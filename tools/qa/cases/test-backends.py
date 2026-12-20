@@ -505,6 +505,11 @@ class Suite:
     def __init__(self, options):
         self.options = options
         parent = Path(options.root).resolve()
+        if parent == Path("/tmp").resolve():
+            parent = parent / "lurker"
+            parent.mkdir(mode=0o1700, exist_ok=True)
+            if parent.is_symlink() or parent.stat().st_uid not in (0, os.geteuid()) or not parent.stat().st_mode & 0o1000:
+                raise ValueError("Unsafe temporary directory")
         if not parent.is_dir():
             raise ValueError("--root must name an existing parent directory")
         self.root = Path(tempfile.mkdtemp(prefix="lurker-conformance-", dir=parent))

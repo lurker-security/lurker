@@ -9,6 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 from unittest import mock
 
@@ -20,7 +21,7 @@ spec.loader.exec_module(builder)
 
 class UnixBuild(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix="lurker-build-plan-")
+        temporary = tempfile.TemporaryDirectory(prefix="lurker-build-plan-", dir=scratch_root())
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.module = builder.stager()

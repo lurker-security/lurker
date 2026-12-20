@@ -8,6 +8,7 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 from unittest import mock
 
@@ -19,7 +20,7 @@ spec.loader.exec_module(harness)
 
 class HarnessTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="lurker-harness-unit-", dir="/tmp")
+        self.temp = tempfile.TemporaryDirectory(prefix="lurker-harness-unit-", dir=scratch_root())
         self.root = Path(self.temp.name).resolve()
         self.binary = self.root / "fake-cli"
         self.binary.write_text("import sys\nsys.exit(0)\n")

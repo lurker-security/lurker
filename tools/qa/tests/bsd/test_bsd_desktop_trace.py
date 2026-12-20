@@ -84,7 +84,7 @@ class FreeBSDDesktopTraceTests(unittest.TestCase):
         before, after = name_lookups(self.before, 411, 412), name_lookups(self.after, 414, 415)
         proof = freebsd_mismatch_interval(before + self.body + after, 413, '/bin/sh', helper)
         self.assertTrue(proof['installed_helper_paths_verified'])
-        for replacement in ('412 300002 sh NAMI "/tmp/lurker-helper"', f'412 300003 sh NAMI "{helper}"'):
+        for replacement in ('412 300002 sh NAMI "/tmp/lurker/lurker-helper"', f'412 300003 sh NAMI "{helper}"'):
             changed = before.replace(f'412 300002 sh NAMI "{helper}"', replacement)
             with self.subTest(replacement=replacement), self.assertRaisesRegex(ValueError, 'different pathname'):
                 freebsd_mismatch_interval(changed + self.body + after, 413, '/bin/sh', helper)
@@ -117,7 +117,7 @@ class FreeBSDDesktopTraceTests(unittest.TestCase):
         self.assertEqual(early['phases'], [{'name': 'open-append', 'executions': 1}, {'name': 'close-append', 'executions': 0}])
         self.assertTrue(early['original_processes_exited'])
         for body in (opened + first + second + closed,
-                     first + opened + second + closed.replace(helper, '/tmp/lurker-helper'),
+                     first + opened + second + closed.replace(helper, '/tmp/lurker/lurker-helper'),
                      first + opened + second + closed.replace('83 300001 lurker-helper CALL _exit(0)\n', '')):
             with self.subTest(body=body), self.assertRaises(ValueError):
                 bsd_storage_interval(body + self.body, 413, markers, helper, 'FreeBSD', '/usr/bin/true')

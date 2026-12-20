@@ -56,7 +56,7 @@ def observe_fat32(request, *, case_id='Y08'):
     image, point = Path(request['source']), Path(request['point'])
     if (owner['host_id'] != 'dragonflybsd' or not image.is_absolute() or image.name != 'image'
             or image.parent.name != 'payload' or image.resolve(strict=True) != image
-            or re.fullmatch(rf'/tmp/lurker-{case_id.lower()}-[a-z0-9_]{{8}}/mnt', str(point)) is None):
+            or re.fullmatch(rf'/tmp/lurker/lurker-{case_id.lower()}-[a-z0-9_]{{8}}/mnt', str(point)) is None):
         raise ValueError('FAT32 observation requires its original fixture paths')
     expected = image.lstat()
     image_bytes = VERACRYPT_FILE_BYTES if case_id == 'V01' else IMAGE_BYTES

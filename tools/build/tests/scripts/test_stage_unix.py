@@ -9,6 +9,7 @@ from pathlib import Path
 import stat
 import tarfile
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 import zipfile
 from unittest import mock
@@ -21,7 +22,7 @@ spec.loader.exec_module(stager)
 
 class PackagingPolicy(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-stage-test-")
+        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-stage-test-", dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name).resolve()
 

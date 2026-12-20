@@ -79,7 +79,9 @@ set +u
 . /etc/rc.conf
 set -u
 checkyesno do_rcshutdown
-proposed=$(mktemp /tmp/lurker-zfs-hook.XXXXXXXX)
+test -d /tmp/lurker || mkdir -m 1777 /tmp/lurker
+test "$(find /tmp/lurker -prune -type d -user root -perm 1777 -print)" = /tmp/lurker
+proposed=$(mktemp /tmp/lurker/zfs-hook.XXXXXXXX)
 stage=
 trap 'rm -f "$proposed"; if [ -n "$stage" ]; then rm -f "$stage"; fi' EXIT
 cat > "$proposed"

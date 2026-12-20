@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import secrets
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 
 from lurker_lab.common.records import atomic_bytes, json_bytes
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
@@ -534,7 +535,7 @@ class OpenBSDRaid1c:
             self.target = create_openbsd_reboot_mountpoint(self.identity.uid)
         else:
             parent = Path(tempfile.mkdtemp(prefix='lurker-' + self.case.recipe['id'].lower() + '-',
-                                           dir=Path('/tmp').resolve(strict=True)))
+                                           dir=scratch_root()))
             self.target = parent / 'mnt'
             self.target.mkdir(mode=0o700)
         self.underlay = mount_root_metadata(self.target.lstat())

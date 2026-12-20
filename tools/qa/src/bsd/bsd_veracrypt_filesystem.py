@@ -171,7 +171,7 @@ def observe_dragonfly_veracrypt_fuse(request, filesystem):
             or set(request) != {'schema', 'lock', 'path', 'source', 'source_bytes', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or request['action'] not in {'mounted', 'released'}
-            or not isinstance(request['path'], str) or re.fullmatch(r'/tmp/lurker-v01-[a-z0-9_]{8}/mnt', request['path']) is None
+            or not isinstance(request['path'], str) or re.fullmatch(r'/tmp/lurker/lurker-v01-[a-z0-9_]{8}/mnt', request['path']) is None
             or not isinstance(request['source'], str) or type(request['source_bytes']) is not int
             or not 64 * 1024**2 <= request['source_bytes'] < 2**63 or request['source_bytes'] % 512):
         raise ValueError('DragonFly VeraCrypt FUSE requires the original mount and source extent')

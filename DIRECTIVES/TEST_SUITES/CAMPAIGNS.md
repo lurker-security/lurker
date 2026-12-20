@@ -76,7 +76,7 @@ These cases do not change the ordinary QA totals.
 ## Full backing store
 
 C01 runs create and append for gocryptfs, CryFS and Cryptomator.
-The worker mounts a private 16 MiB tmpfs under `/tmp/lurker-folder-fault-*`.
+The worker mounts a private 16 MiB tmpfs under `/tmp/lurker/lurker-folder-fault-*`.
 It checks for ENOSPC and verifies the committed files and SQLite rows after reopen.
 It removes the mount only after a successful result, a closed vault and a matching mount identity.
 If the worker cannot verify cleanup, it retains the fixture and records the problem.

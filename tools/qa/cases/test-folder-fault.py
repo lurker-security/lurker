@@ -49,8 +49,8 @@ def fsync(path):
 
 def fixture_backing(path):
     root = path.resolve(strict=True)
-    if path.is_symlink() or root.parent != Path("/tmp") or not root.name.startswith("lurker-folder-fault-"):
-        raise ValueError("Use a private /tmp/lurker-folder-fault-* fixture")
+    if path.is_symlink() or root.parent != Path("/tmp/lurker") or not root.name.startswith("lurker-folder-fault-"):
+        raise ValueError("Use a private /tmp/lurker/lurker-folder-fault-* fixture")
     backing = root / "backing"
     for directory in (root, backing):
         if not directory.is_dir() or directory.is_symlink():

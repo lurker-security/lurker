@@ -14,6 +14,7 @@ import uuid
 
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.lock import HostLock
+from lurker_lab.common.scratch import scratch_root
 from lurker_lab.common.records import atomic_json,json_bytes,sha256_file
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.storage.encrypted_control import encrypted_control_unreferenced
@@ -39,7 +40,7 @@ try:
  raw=sys.stdin.buffer.read(16385);request=load_json(raw)
  if len(raw)>16384 or set(request)!={'schema','lock','image','expected_image','socket'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native lease control')
  owner=guard_owner(request['lock']);client_uid=0 if ROOT_CLIENT else owner['uid']
- expected='/tmp/lurker-lab-lease-'+str(client_uid)+'-'+owner['token']+'/control.sock'
+ expected='/tmp/lurker/lab-lease-'+str(client_uid)+'-'+owner['token']+'/control.sock'
  if request['socket']!=expected:raise ValueError('native lease control socket differs from original owner')
  directory=open_mount_directory(str(Path(expected).parent))
  try:
@@ -175,7 +176,7 @@ class NativeLinuxLeaseJoinControls(unittest.TestCase):
         owner=lock.acquire();atomic_json(journal/'owner.json',owner)
         image=journal/'image';source_fd=os.open(image,os.O_RDWR|os.O_CREAT|os.O_EXCL,0o600);os.ftruncate(source_fd,536870912)
         source=storage_source_record(os.fstat(source_fd));os.close(source_fd);source_fd=os.open(image,os.O_RDONLY|os.O_NOFOLLOW)
-        directory=Path('/tmp')/('lurker-lab-lease-'+str(os.getuid())+'-'+owner['token']);directory.mkdir(mode=0o700)
+        directory=scratch_root()/('lab-lease-'+str(os.getuid())+'-'+owner['token']);directory.mkdir(mode=0o700)
         endpoint=directory/'control.sock';server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);server.settimeout(30);server.bind(str(endpoint));server.listen(1)
         process=connection=watch=None;retired=False;claim=None
         def query(program,request):

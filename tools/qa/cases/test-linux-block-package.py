@@ -33,7 +33,11 @@ def main():
     prefix = args.prefix.resolve(strict=True)
     cli = trusted(prefix / "bin/lurker")
     losetup = trusted(shutil.which("losetup"))
-    root = Path(tempfile.mkdtemp(prefix="lurker-block-package-", dir="/tmp"))
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    root = Path(tempfile.mkdtemp(prefix="lurker-block-package-", dir=scratch))
     key = root / "binary key.bin"; key.write_bytes(os.urandom(128)); key.chmod(0o600)
     env = os.environ.copy(); env["LC_ALL"] = "C.UTF-8"
     env.pop("LURKER_BACKEND_DIR", None)

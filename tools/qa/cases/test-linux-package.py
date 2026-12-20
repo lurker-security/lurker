@@ -98,7 +98,11 @@ def main():
         *([("veracrypt", cipher, True) for cipher in ciphers]
           if "veracrypt-userspace" in manifest["bundled_artifacts"] else []),
         ("gocryptfs", None, False), ("cryfs", None, False), ("cryptomator", None, False)]
-    job = Path(tempfile.mkdtemp(prefix="lurker-package-qualification-", dir="/tmp"))
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    job = Path(tempfile.mkdtemp(prefix="lurker-package-qualification-", dir=scratch))
     report = {"schema": 1, "source_commit": args.commit, "route": args.route, "prefix": str(prefix),
               "status": "running", "started": time.time(), "external_applications": external,
               "package_manifest_sha256": digest(prefix / "share/lurker/manifest.json"),

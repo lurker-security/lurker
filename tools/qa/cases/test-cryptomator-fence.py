@@ -84,7 +84,11 @@ def run(args):
                           "source_commit": args.commit, "binary_sha256": args.binary_sha256,
                           "diagnostic": "The app bundle selects Contents/Helpers before the crash wrapper."}))
         return 2
-    root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-fence-", dir="/private/tmp"))
+    scratch = Path("/private/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-fence-", dir=scratch))
     root.chmod(0o700)
     result = {"status": "failed", "source_commit": args.commit, "fixture": str(root),
               "binary_sha256": args.binary_sha256,

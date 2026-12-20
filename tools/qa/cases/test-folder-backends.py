@@ -134,7 +134,11 @@ def main() -> int:
         parser.error("Run as the login user without sudo")
     failed = False
     for kind in args.backends:
-        root = Path(tempfile.mkdtemp(prefix=f"lurker-folder-{kind}-", dir="/tmp"))
+        scratch = Path("/tmp/lurker")
+        scratch.mkdir(mode=0o1700, exist_ok=True)
+        if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+            raise ValueError("Unsafe temporary directory")
+        root = Path(tempfile.mkdtemp(prefix=f"lurker-folder-{kind}-", dir=scratch))
         started = time.monotonic()
         try:
             count = check_backend(cli, kind, root)

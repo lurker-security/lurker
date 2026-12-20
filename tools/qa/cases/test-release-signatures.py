@@ -47,7 +47,11 @@ def campaign(paths, selected, output):
     tool = [sys.executable, '-I', '-S', '-B', str(RELEASE_TOOL)]
     results = {}
 
-    with tempfile.TemporaryDirectory(prefix='lurker-signing-') as home:
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    with tempfile.TemporaryDirectory(prefix='lurker-signing-', dir=scratch) as home:
         env = {**os.environ, 'GNUPGHOME': home, 'LC_ALL': 'C'}
         gpg = ['gpg', '--no-options', '--batch', '--pinentry-mode', 'loopback', '--passphrase', '']
 

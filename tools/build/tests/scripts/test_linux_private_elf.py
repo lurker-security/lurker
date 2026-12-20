@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from lurker_lab.common.scratch import scratch_root
 import unittest
 from unittest import mock
 
@@ -16,7 +17,7 @@ SPEC.loader.exec_module(elf)
 
 class PrivateElfTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-elf-unit-")
+        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-elf-unit-", dir=scratch_root())
         self.root = Path(self.temporary.name)
         self.helper = self.root / "lurker-test"
         self.helper.write_bytes(b"not executed")

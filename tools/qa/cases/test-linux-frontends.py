@@ -116,7 +116,11 @@ def must_succeed(response):
 
 @contextlib.contextmanager
 def fixture():
-    root = Path(tempfile.mkdtemp(prefix='lurker-frontends-', dir='/tmp'))
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    root = Path(tempfile.mkdtemp(prefix='lurker-frontends-', dir=scratch))
     completed = False
     try:
         yield root

@@ -87,7 +87,11 @@ def main():
     old = "  CLI original 密碼  "
     new = "  CLI new password 密碼  "
     third = "  CLI third password 密碼  "
-    with tempfile.TemporaryDirectory(prefix="lurker-credential-frontends-") as directory:
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    with tempfile.TemporaryDirectory(prefix="lurker-credential-frontends-", dir=scratch) as directory:
         root = Path(directory)
         image = root / "vault with spaces.img"
         with image.open("wb") as file:

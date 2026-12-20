@@ -54,7 +54,11 @@ def request(action, **fields):
 
 
 for kind in ['ntfs3', 'xfs']:
-    directory = tempfile.mkdtemp(prefix='lurker-userspace-extra-')
+    scratch = Path("/tmp/lurker")
+    scratch.mkdir(mode=0o1700, exist_ok=True)
+    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
+        raise ValueError("Unsafe temporary directory")
+    directory = tempfile.mkdtemp(prefix='lurker-userspace-extra-', dir=scratch)
     root = Path(directory)
     runtime = root / 'runtime'; runtime.mkdir(mode=0o700)
     native = root / 'native'; native.mkdir(mode=0o700)

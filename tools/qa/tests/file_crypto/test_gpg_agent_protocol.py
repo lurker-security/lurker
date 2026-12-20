@@ -1,3 +1,4 @@
+from lurker_lab.common.scratch import scratch_root
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -14,7 +15,7 @@ from lurker_lab.suites.file_crypto.gpg_agent_protocol import AgentConnection, so
 class AgentProtocolTests(unittest.TestCase):
     @contextmanager
     def server(self, *, pid=None, reply=None, delay=0):
-        with tempfile.TemporaryDirectory(prefix='ll-ap-', dir='/tmp') as root:
+        with tempfile.TemporaryDirectory(prefix='ll-ap-', dir=scratch_root()) as root:
             path = Path(root) / 'S.agent'
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
                 listener.bind(str(path))
