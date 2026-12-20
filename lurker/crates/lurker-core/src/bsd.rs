@@ -1952,6 +1952,10 @@ fn close_mapping(s: &Session, mapped: &str) -> AppResult<()> {
 }
 
 pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
+    selected_volumes(&[])
+}
+
+pub(crate) fn selected_volumes(selected: &[PathBuf]) -> AppResult<Vec<ActiveVolume>> {
     // Native sessions are privileged state. An ordinary user's global probe
     // must still be able to merge its independent userspace folder sessions.
     if crate::effective_uid() != 0 {
@@ -1965,6 +1969,7 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     registry
         .records()?
         .into_iter()
+        .filter(|s| selected.is_empty() || selected.contains(&s.source))
         // A partially acquired backing provider is recovery state, not an open vault.
         .filter(|s| s.mapped.is_some() || s.mounted.is_some())
         .map(|s| {

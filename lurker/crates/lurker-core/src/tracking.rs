@@ -131,7 +131,11 @@ pub fn sessions(
     if saved.is_empty() {
         return Ok(vec![]);
     }
-    let mut live = crate::list_active_volumes()?;
+    let selected: Vec<_> = saved
+        .iter()
+        .flat_map(|(_, r)| [r.mapping.clone(), r.source.clone()])
+        .collect();
+    let mut live = crate::selected_volumes(&selected)?;
     if cfg!(not(any(target_os = "linux", target_os = "macos")))
         && crate::effective_uid() != 0
         && saved
@@ -141,6 +145,18 @@ pub fn sessions(
         live.extend(native()?);
     }
     Ok(reconcile(saved, &live, None))
+}
+
+/// Read the caller's selection before the BSD helper requests authorization.
+pub fn native_sources() -> Vec<PathBuf> {
+    let Ok(root) = paths::tracking(false) else {
+        return vec![];
+    };
+    records(&root)
+        .into_iter()
+        .filter(|(_, r)| r.owner == PrivilegeMode::Privileged)
+        .map(|(_, r)| r.source)
+        .collect()
 }
 
 pub(crate) fn source_row(source: &Path) -> Option<ActiveVolume> {

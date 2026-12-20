@@ -467,9 +467,10 @@ fn volumes() -> AppResult<Vec<Volume>> {
     Ok(result)
 }
 
-pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
+pub(crate) fn selected_volumes(selected: &[PathBuf]) -> AppResult<Vec<ActiveVolume>> {
     Ok(volumes()?
         .into_iter()
+        .filter(|v| selected.is_empty() || selected.contains(&v.source))
         .map(|v| ActiveVolume {
             method: crate::actions::method_name(v.kind).into(),
             suspended: false,

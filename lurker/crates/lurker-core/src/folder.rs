@@ -1742,6 +1742,10 @@ fn unmount_managed(dir: &Path, session: &Session, output: Output) -> AppResult<(
 }
 
 pub(crate) fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
+    selected_volumes(&[])
+}
+
+pub(crate) fn selected_volumes(selected: &[PathBuf]) -> AppResult<Vec<ActiveVolume>> {
     if (crate::effective_uid() == 0 && !cfg!(any(target_os = "openbsd", target_os = "dragonfly")))
         || (cfg!(any(target_os = "openbsd", target_os = "dragonfly")) && crate::effective_uid() != 0) {
         return Ok(Vec::new());
@@ -1752,12 +1756,13 @@ pub(crate) fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     }
     // Keep discovery available during an operation, but only prune under its lock.
     let lock = Runtime::lock().ok();
-    inventory(&path, lock.as_ref())
+    inventory(&path, lock.as_ref(), selected)
 }
 
-fn inventory(path: &Path, lock: Option<&Runtime>) -> AppResult<Vec<ActiveVolume>> {
+fn inventory(path: &Path, lock: Option<&Runtime>, selected: &[PathBuf]) -> AppResult<Vec<ActiveVolume>> {
     let mut result = Vec::new();
     for (dir, s) in session_snapshot(path)? {
+        if !selected.is_empty() && !selected.contains(&s.source) { continue; }
         #[cfg(target_os = "dragonfly")]
         let mut s = s;
         #[cfg(target_os = "freebsd")]
@@ -2047,13 +2052,13 @@ mod tests {
         s.mountpoint = path.join("view");
         s.supervisor = process_snapshot(std::process::id()).unwrap();
         save(&dir, &s).unwrap();
-        assert!(inventory(&path, Some(&runtime)).unwrap().is_empty());
+        assert!(inventory(&path, Some(&runtime), &[]).unwrap().is_empty());
         assert!(dir.exists());
         s.supervisor = None;
         save(&dir, &s).unwrap();
-        assert!(inventory(&path, None).unwrap().is_empty());
+        assert!(inventory(&path, None, &[]).unwrap().is_empty());
         assert!(dir.exists());
-        assert!(inventory(&path, Some(&runtime)).unwrap().is_empty());
+        assert!(inventory(&path, Some(&runtime), &[]).unwrap().is_empty());
         assert!(!dir.exists());
     }
 

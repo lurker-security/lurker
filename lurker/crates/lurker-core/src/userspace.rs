@@ -422,8 +422,8 @@ mod program_lookup_tests {
         let source = root.path().join("source");
         let runtime = Runtime { path: root.path().into(), _lock: File::create(&source).unwrap() };
         let (dir, mut s) = runtime.reserve(&source, None, false, Provider::Veracrypt4, None).unwrap();
-        let list = || inventory(root.path(), Some(&runtime), &[]).unwrap();
-        assert!(inventory(root.path(), None, &[]).unwrap().is_empty());
+        let list = || inventory(root.path(), Some(&runtime), &[], &[]).unwrap();
+        assert!(inventory(root.path(), None, &[], &[]).unwrap().is_empty());
         assert!(dir.exists());
         s.process = process_identity(std::process::id());
         save_session(&dir, &s).unwrap();
@@ -436,7 +436,7 @@ mod program_lookup_tests {
             mount_point: s.provider.raw(&dir).parent().unwrap().into(),
             source: Some("veracrypt".into()), fs_type: "fuse.veracrypt".into(),
         };
-        let rows = inventory(root.path(), Some(&runtime), &[mount]).unwrap();
+        let rows = inventory(root.path(), Some(&runtime), &[mount], &[]).unwrap();
         assert_eq!(rows.len(), 1);
         assert!(rows[0].mountpoint.is_none() && dir.exists());
         assert!(list().is_empty() && !dir.exists() && source.exists());
@@ -1994,7 +1994,7 @@ pub(crate) fn owner(target: &Path) -> AppResult<Option<VolumeType>> {
     Ok(matching_session(&path, target, false)?.map(|(_, s)| s.provider.method()))
 }
 
-pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
+pub(crate) fn selected_volumes(selected: &[PathBuf]) -> AppResult<Vec<ActiveVolume>> {
     if crate::effective_uid() == 0 {
         return Ok(Vec::new());
     }
@@ -2005,12 +2005,13 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     secure_directory(&path)?;
     // Never reclaim a reservation while another operation is starting a worker.
     let lock = Runtime::lock().ok();
-    inventory(&path, lock.as_ref(), &read_mountinfo()?)
+    inventory(&path, lock.as_ref(), &read_mountinfo()?, selected)
 }
 
-fn inventory(path: &Path, lock: Option<&Runtime>, mounts: &[MountInfo]) -> AppResult<Vec<ActiveVolume>> {
+fn inventory(path: &Path, lock: Option<&Runtime>, mounts: &[MountInfo], selected: &[PathBuf]) -> AppResult<Vec<ActiveVolume>> {
     let mut result = Vec::new();
     for (dir, session) in sessions_in(path)? {
+        if !selected.is_empty() && !selected.contains(&session.source) { continue; }
         let raw_open = mounts.iter().any(|m| {
             Some(m.mount_id) == session.raw_mount_id
                 && m.mount_point == session.provider.raw(&dir).parent().unwrap()

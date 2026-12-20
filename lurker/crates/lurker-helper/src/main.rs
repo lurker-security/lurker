@@ -165,7 +165,14 @@ fn handle_native_list(as_root: bool) -> NativeVolumeListResponse {
         return native_list_error("Authorized native listing is supported on BSD only.");
     }
     if is_root() {
-        return match lurker_core::list_native_active_volumes() {
+        let selected = if as_root {
+            match read_stdin().and_then(|body| serde_json::from_slice::<Vec<std::path::PathBuf>>(&body)
+                .map_err(|e| e.to_string())) {
+                Ok(paths) if !paths.is_empty() => paths,
+                _ => return native_list_error("Missing native session selection."),
+            }
+        } else { Vec::new() };
+        return match lurker_core::list_native_active_volumes(&selected) {
             Ok(volumes) => NativeVolumeListResponse {
                 ok: true,
                 volumes: volumes
@@ -190,7 +197,12 @@ fn rerun_native_list(program: &str) -> Result<NativeVolumeListResponse, String> 
         .map_err(|error| format!("Failed to locate helper executable: {error}"))?;
     let current_exe =
         lurker_core::trusted_privileged_executable(&current_exe).map_err(|error| error.message)?;
-    let output = spawn_reexec_action(program, &current_exe, b"", "list-native")?;
+    let selected = lurker_core::native_sources();
+    if selected.is_empty() {
+        return Ok(NativeVolumeListResponse { ok: true, volumes: vec![], error: None });
+    }
+    let payload = serde_json::to_vec(&selected).map_err(|e| e.to_string())?;
+    let output = spawn_reexec_action(program, &current_exe, &payload, "list-native")?;
     decode_native_list_output(program, output)
 }
 

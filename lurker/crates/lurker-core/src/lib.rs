@@ -37,7 +37,8 @@ mod paths;
 pub use paths::{temporary_directory, temporary_fixture};
 mod session;
 mod tracking;
-pub use tracking::{sessions, SessionUpdate};
+pub use tracking::{native_sources, sessions, SessionUpdate};
+use std::path::PathBuf;
 pub use session::{SessionCommand, SessionOperation};
 mod sha256;
 pub mod shredder;
@@ -405,7 +406,7 @@ pub fn probe_system() -> AppResult<SystemProbe> {
 
 /// Read the private BSD native namespace after helper authorization. Do not
 /// inspect root's unrelated directory sessions while serving a login user.
-pub fn list_native_active_volumes() -> AppResult<Vec<ActiveVolume>> {
+pub fn list_native_active_volumes(selected: &[PathBuf]) -> AppResult<Vec<ActiveVolume>> {
     #[cfg(any(
         target_os = "freebsd",
         target_os = "dragonfly",
@@ -418,9 +419,9 @@ pub fn list_native_active_volumes() -> AppResult<Vec<ActiveVolume>> {
                 "Native volume listing requires administrator authorization.",
             ));
         }
-        let mut volumes = bsd::list_active_volumes()?;
+        let mut volumes = bsd::selected_volumes(selected)?;
         #[cfg(any(target_os = "openbsd", target_os = "dragonfly"))]
-        volumes.extend(folder::list_active_volumes()?);
+        volumes.extend(folder::selected_volumes(selected)?);
         Ok(volumes)
     }
     #[cfg(not(any(
@@ -430,6 +431,7 @@ pub fn list_native_active_volumes() -> AppResult<Vec<ActiveVolume>> {
         target_os = "openbsd"
     )))]
     {
+        let _ = selected;
         Err(AppError::new(
             "Authorized native listing is supported on BSD only.",
         ))
@@ -437,15 +439,19 @@ pub fn list_native_active_volumes() -> AppResult<Vec<ActiveVolume>> {
 }
 
 pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
+    selected_volumes(&[])
+}
+
+fn selected_volumes(selected: &[PathBuf]) -> AppResult<Vec<ActiveVolume>> {
     #[cfg(target_os = "macos")]
     {
-        let mut volumes = macos::list_active_volumes()?;
-        volumes.extend(folder::list_active_volumes()?);
+        let mut volumes = macos::selected_volumes(selected)?;
+        volumes.extend(folder::selected_volumes(selected)?);
         Ok(volumes)
     }
     #[cfg(target_os = "linux")]
     {
-        list_linux_volumes()
+        list_linux_volumes(selected)
     }
     #[cfg(any(
         target_os = "freebsd",
@@ -454,17 +460,17 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
         target_os = "openbsd"
     ))]
     {
-        let mut volumes = bsd::list_active_volumes()?;
-        volumes.extend(folder::list_active_volumes()?);
+        let mut volumes = bsd::selected_volumes(selected)?;
+        volumes.extend(folder::selected_volumes(selected)?);
         Ok(volumes)
     }
 }
 
 #[cfg(target_os = "linux")]
-fn list_linux_volumes() -> AppResult<Vec<ActiveVolume>> {
+fn list_linux_volumes(selected: &[PathBuf]) -> AppResult<Vec<ActiveVolume>> {
     let mounts = read_mountinfo()?;
-    let mut volumes = userspace::list_active_volumes()?;
-    volumes.extend(folder::list_active_volumes()?);
+    let mut volumes = userspace::selected_volumes(selected)?;
+    volumes.extend(folder::selected_volumes(selected)?);
     let entries = match fs::read_dir("/dev/mapper") {
         Ok(entries) => entries,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(volumes),
@@ -473,7 +479,7 @@ fn list_linux_volumes() -> AppResult<Vec<ActiveVolume>> {
     for entry in entries {
         let entry = entry.map_err(|err| AppError::io("Failed to inspect /dev/mapper", err))?;
         let path = entry.path();
-        if path == Path::new("/dev/mapper/control") {
+        if (!selected.is_empty() && !selected.contains(&path)) || path == Path::new("/dev/mapper/control") {
             continue;
         }
 
