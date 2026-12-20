@@ -44,4 +44,4 @@ rustup_packages:
 upstream_downloads:
   argo:
     - rustup-init
-  additional:
+  additional: []
