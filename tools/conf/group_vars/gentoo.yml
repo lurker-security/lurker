@@ -43,7 +43,10 @@ os_packages:
   additional:
     - app-arch/zip
     - app-crypt/age
+    - app-crypt/argon2
     - dev-libs/boost
+    - dev-libs/libgpg-error
+    - dev-libs/popt
     - dev-libs/wayland
     - dev-util/wayland-scanner
     - gui-wm/sway
@@ -55,6 +58,7 @@ os_packages:
     - sys-fs/exfatprogs
     - sys-fs/fuse:0
     - sys-fs/fuse:3
+    - sys-fs/lvm2
     - sys-fs/ntfs3g
     - sys-fs/xfsprogs
     - x11-apps/xauth

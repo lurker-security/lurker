@@ -43,18 +43,24 @@ os_packages:
     - bison
     - flex
     - gettext
+    - gpgv
+    - libargon2-dev
     - libboost-filesystem-dev
     - libbz2-dev
     - libcurl4-openssl-dev
+    - libdevmapper-dev
     - libfontconfig1-dev
     - libfuse-dev
     - libfuse3-dev
+    - libgcrypt20-dev
     - libgl1-mesa-dev
+    - libgpg-error-dev
     - libjson-c-dev
     - liblzma-dev
     - liblzo2-dev
     - libpam0g-dev
     - libpcsclite-dev
+    - libpopt-dev
     - libssl-dev
     - libtool
     - libudev-dev
