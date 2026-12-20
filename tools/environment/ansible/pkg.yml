@@ -1,0 +1,38 @@
+---
+- name: Read the FreeBSD or DragonFly package inventory
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/pkg, query, '%n %v']
+  register: pkg_query
+  changed_when: false
+  check_mode: false
+
+- name: Check installed versions against the profile minimums
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/pkg, version, -t, "{{ installed[item.key] }}", "{{ item.value }}"]
+  vars:
+    installed: "{{ dict(pkg_query.stdout_lines | map('split')) }}"
+  loop: "{{ profile.package_minimums | default({}) | dict2items }}"
+  when: item.key in installed
+  register: comparisons
+  changed_when: false
+  check_mode: false
+
+- name: Install missing or outdated packages with native pkg
+  vars:
+    installed: "{{ dict(pkg_query.stdout_lines | map('split')) }}"
+    outdated: "{{ comparisons.results | selectattr('stdout', 'defined') | selectattr('stdout', 'eq', '<') | map(attribute='item.key') }}"
+    # Use the Python running Ansible and its matching SQLite binding.
+    python: "3{{ ansible_facts.python.version.minor }}"
+    requested: >-
+      {{ packages | map('regex_replace', '^python3[0-9]+$', 'python' ~ python)
+                  | map('regex_replace', '^py3[0-9]+-sqlite3$', 'py' ~ python ~ '-sqlite3') }}
+    folders: "{{ lookup('ansible.builtin.file', dependencies ~ '/folders.json') | from_json }}"
+    native_go: >-
+      {{ installed | dict2items | selectattr('key', 'match', '^go[0-9]+$')
+         | selectattr('value', 'version', folders.gocryptfs.go_minimum, '>=') | list }}
+    provided: "{{ packages | select('match', '^go[0-9]*$') | list if native_go else [] }}"
+    needed: "{{ requested | difference(installed.keys() | list + provided) + outdated }}"
+  ansible.builtin.command:
+    argv: "{{ ['/usr/local/sbin/pkg', 'install'] + (['-n', '-U'] if ansible_check_mode else ['-y']) + needed }}"
+  when: needed | length > 0
+  check_mode: false

@@ -1,0 +1,28 @@
+---
+- name: Check for a compatible versioned OpenJDK
+  vars:
+    setup: "{{ lookup('ansible.builtin.file', dependencies ~ '/setup.json') | from_json }}"
+  ansible.builtin.command:
+    argv: [/usr/bin/pacman, -T, "java-environment-openjdk>={{ setup.jdk.minimum }}"]
+  register: jdk
+  changed_when: false
+  check_mode: false
+  failed_when: jdk.rc not in [0, 127]
+
+- name: Preview the transaction using Arch's current sync database
+  community.general.pacman: &arch_packages
+    name: "{{ packages | difference(['jdk-openjdk'] if jdk.rc == 0 else []) }}"
+    state: present
+  check_mode: true
+  diff: true
+  register: plan
+
+- name: Leave upgrades of installed packages to the administrator
+  ansible.builtin.assert:
+    that: plan.diff.before | default('') | length == 0
+    fail_msg: "Update Arch Linux first. This transaction would change installed packages."
+    quiet: true
+
+- name: Install missing Arch Linux packages
+  community.general.pacman: *arch_packages
+  when: plan.changed and not ansible_check_mode

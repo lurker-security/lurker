@@ -1,0 +1,98 @@
+---
+- name: Install Lurker development packages from native repositories
+  hosts: lurker
+  gather_facts: false
+  strategy: free
+  become: false
+  vars:
+    profiles: "{{ playbook_dir }}/../src/lurker_lab/environment/profiles"
+    dependencies: "{{ playbook_dir }}/../../common/src/lurker_lab/common/dependencies"
+    platform: "{{ lurker_platform | default(inventory_hostname) }}"
+    profile: "{{ lookup('ansible.builtin.file', profiles ~ '/' ~ platform ~ '.json') | from_json }}"
+    # Ansible already has a Python interpreter. Include Git and bootstrap support packages.
+    packages: "{{ (profile.packages + profile.bootstrap[:1] + profile.bootstrap[2:]) | unique(case_sensitive=true) }}"
+  tasks:
+    - name: Show the requested packages offline
+      ansible.builtin.debug:
+        msg:
+          manager: "{{ profile.manager }}"
+          packages: "{{ packages }}"
+          minimums: "{{ profile.package_minimums | default({}) }}"
+      tags: [never, list]
+
+    - name: Identify the OS and system Python
+      ansible.builtin.setup:
+        gather_subset: ['!all', '!min', platform, distribution, python]
+
+    - name: Check the platform before installing packages
+      vars:
+        os: "{{ ansible_facts.distribution if ansible_facts.system == 'Linux' else ansible_facts.system }}"
+        aliases: {Darwin: macos, DragonFly: dragonflybsd, 'openSUSE Leap': opensuse, 'Arch Linux': archlinux}
+      ansible.builtin.assert:
+        that: profile.id == aliases.get(os, os | lower)
+        fail_msg: "Expected {{ platform }}, found {{ os }}"
+        quiet: true
+
+    - name: Install system packages
+      become: true
+      when: profile.manager != 'brew'
+      block:
+        - name: Install Debian and Ubuntu packages
+          ansible.builtin.apt:
+            name: "{{ packages }}"
+            state: present
+            install_recommends: false
+            fail_on_autoremove: true
+          when: profile.manager == 'apt'
+
+        - name: Install Fedora packages
+          ansible.builtin.dnf5:
+            name: "{{ packages }}"
+            state: present
+          when: profile.manager == 'dnf'
+
+        - name: Install openSUSE Leap packages
+          community.general.zypper:
+            name: "{{ packages }}"
+            state: present
+            disable_recommends: true
+          when: profile.manager == 'zypper'
+
+        - name: Install NetBSD packages
+          community.general.pkgin:
+            name: "{{ packages }}"
+            state: present
+          when: profile.manager == 'pkgin'
+
+        - name: Install OpenBSD packages
+          community.general.openbsd_pkg:
+            name: "{{ packages }}"
+            state: present
+          when: profile.manager == 'pkg_add'
+
+        - name: Check the installed NetBSD and OpenBSD package minimums
+          vars:
+            netbsd: "{{ profile.manager == 'pkgin' }}"
+          ansible.builtin.command:
+            argv:
+              - "{{ '/usr/pkg/sbin/pkg_info' if netbsd else '/usr/sbin/pkg_info' }}"
+              - -q
+              - -e
+              - "{{ item.key }}{{ '>=' if netbsd else '->=' }}{{ item.value }}"
+          loop: "{{ profile.package_minimums | default({}) | dict2items }}"
+          when: profile.manager in ['pkgin', 'pkg_add']
+          changed_when: false
+
+        - name: Run the pacman, Portage or pkg tasks
+          ansible.builtin.include_tasks: "{{ profile.manager }}.yml"
+          when: profile.manager in ['pacman', 'emerge', 'pkg']
+
+    - name: Install Homebrew formulae as the macOS login user
+      community.general.homebrew:
+        name: "{{ packages }}"
+        state: present
+        force_formula: true
+      environment:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+        HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      when: profile.manager == 'brew'
