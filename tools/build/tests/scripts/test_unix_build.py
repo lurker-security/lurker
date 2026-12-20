@@ -188,6 +188,26 @@ class UnixBuild(unittest.TestCase):
             self.assertLess(names.index(step), names.index("rust-build"))
         self.assertFalse(any(name == "build-veracrypt-userspace" for name, _ in stages))
 
+    def test_live_progress_identifies_the_compiler_log(self):
+        work = self.root / "work"
+        work.mkdir()
+        progress = self.root / "progress.json"
+        stages = [(name, command) for name, command in self.recipe("Linux", {"cryfs"})
+                  if name in ("rust-build", "build-cryfs")]
+        observed = []
+
+        def wait(timeout):
+            observed.append(json.loads(progress.read_text()))
+            return 0
+
+        with mock.patch.dict(os.environ, LURKER_BUILD_PROGRESS=str(progress)), mock.patch.object(
+                builder.subprocess, "Popen", return_value=mock.Mock(wait=wait)):
+            builder.execute(stages, work, 60, self.args.source_commit)
+        self.assertEqual(observed, [
+            dict(stage="b04", command="rust-build", log=str(work / "rust-build.log")),
+            dict(stage="b04", command="build-cryfs", log=str(self.root / "cache/folders-folders/src/cryfs.log")),
+        ])
+
     def test_failed_stage_stops_and_retains_source_identity(self):
         work = self.root / "work"
         work.mkdir()

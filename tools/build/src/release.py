@@ -93,7 +93,10 @@ def build_unix(case, inputs, identity, cache_root, state):
         if notices is not None:
             case.add_evidence("go-runtime-notices", notices)
             environment["LURKER_GO_LICENSE_DIR"] = notices["directory"]
-    result = case.operation("native-build-exit", argv, inputs.source, environment)
+    build_env = environment.copy()
+    if isinstance(case, Stage):
+        build_env["LURKER_BUILD_PROGRESS"] = str(case.result_root.parent / "progress.json")
+    result = case.operation("native-build-exit", argv, inputs.source, build_env)
     log = failed_build_stage(case, result, output, inputs.product["commit"])
     case.check("native-build-exit", result['exit'], argv=argv, exit_value=result['exit'], duration_ms=result['duration_ms'],
                log=log, failure_reason="timeout" if result['status'] == "timeout" else "assertion")

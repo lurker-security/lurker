@@ -113,15 +113,17 @@ class DispatchTests(unittest.TestCase):
 
     def test_progress_uses_existing_polls_and_only_reports_changes(self):
         running = dict(status="running", progress=dict(stage="b04", command="native-build-exit"))
-        self.remote.side_effect = [running, running, RemoteError("lost"), running, self.terminal]
+        child = dict(status="running", progress=dict(stage="b04", command="build-cryfs", log="/cache/src/cryfs.log"))
+        self.remote.side_effect = [running, running, RemoteError("lost"), running, child, self.terminal]
         with patch.object(dispatch, "notice") as notice:
             self.assertEqual(self.invoke(), self.result)
         messages = [call.args[1] for call in notice.call_args_list]
-        self.assertEqual(len(messages), 5)
+        self.assertEqual(len(messages), 6)
         self.assertIn("B04 native-build-exit", messages[1])
         self.assertTrue(messages[1].endswith("/work/b04/native-build-exit/native.log"))
         self.assertIn("SSH interrupted", messages[2])
         self.assertEqual(messages[1], messages[3])
+        self.assertEqual(messages[4], "B04 build-cryfs  /cache/src/cryfs.log")
 
     def test_lost_launch_and_copy(self):
         self.remote.side_effect = [RemoteError("lost"), self.terminal, self.terminal]

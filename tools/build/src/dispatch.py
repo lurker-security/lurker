@@ -171,7 +171,11 @@ def dispatch(root, plan, host, identity):
             if isinstance(progress, dict) and progress.get("stage") in ("b04", "b05") and re.fullmatch(
                     r"[a-z0-9-]{1,80}", str(progress.get("command", ""))):
                 stage, command = progress["stage"], progress["command"]
-                report(f"{stage.upper()} {command}  {job}/work/{stage}/{command}/native.log")
+                log = progress.get("log")
+                if not (isinstance(log, str) and len(log) <= 1024 and log.isprintable()
+                        and log.startswith("/") and log.endswith(".log")):
+                    log = f"{job}/work/{stage}/{command}/native.log"
+                report(f"{stage.upper()} {command}  {log}")
             else:
                 report(status)
             return False, None
