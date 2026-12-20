@@ -1,0 +1,146 @@
+# Active vault and directory sessions
+
+Status — TODO
+
+## Agreed scope
+
+Track only active vaults (virtual disks and physical devices) and encrypted
+directories. Single-file encryption is out of scope. Creation leaves no
+catalog entry, recent item or history. Never scan storage for closed vaults.
+Prefer runtime storage outside `$HOME`.
+
+Consolidate Lurker's session, process, PID, lock and temporary runtime files
+under one `<base>/lurker-run/` tree per host. **Deleting the entire tree at
+any time must leave active sessions usable and manageable.** This includes
+deletion while a CLI or desktop operation is in progress.
+
+Purge a session's records on successful close. Remove confirmed stale records
+on close, when opening Sessions and when listing sessions. No background
+garbage collector, persistent session database or closed-session history.
+
+Backend encryption and recovery metadata stays entirely outside this work.
+Leave NetBSD CGD parameters and OpenBSD RAID1C descriptors untouched,
+including their file sidecars and the existing `/var/db/lurker-cgd/` and
+`/var/db/lurker-raid1c/` locations.
+
+## Lifecycle
+
+| Storage | Operation | Result in Sessions |
+| --- | --- | --- |
+| Vault or directory | Create and finish initialization | No row |
+| Closed vault | Open | Opened, with no filesystem mountpoint |
+| Closed vault | Mount | Mounted |
+| Opened vault | Mount at an empty directory | Mounted, using the existing unlocked device |
+| Mounted vault | Unmount filesystem only | Opened, with crypto still active |
+| Opened or mounted vault | Close | Unmount if needed, lock and remove the row |
+| Closed directory | Mount | Mounted |
+| Mounted directory | Close or unmount | Shut down the backend and remove the row |
+
+Directory engines expose plaintext through a mount. There is no independent
+Opened step. A busy or failed close must report the failure and preserve the
+ability to retry. Recheck live state after each operation. A missing mount
+alone cannot establish that a vault has closed.
+
+## Shared interface
+
+Replace `sessionList`, `sessionStatus` and `sessionClose` with one `session`
+action. Use one Sessions screen shared by the Vault and Directory menus.
+Exclude File and Shredder. Both frontends use the same discovery, state and
+operation rules in `lurker-core`. Desktop authorization stays in `lurker-helper`.
+
+Show state, kind, encryption method, source and mountpoint in the table.
+Show the selected session's mapping, filesystem, backend and owning privilege
+mode in its details. Offer Mount, Unmount and Close according to the current
+state and backend capabilities. Refresh on entry, on request and after each
+operation. No polling is required.
+
+Proposed CLI contract
+
+| Invocation | Behavior |
+| --- | --- |
+| `lurker session [list] [--json]` | List active vaults and directories. Default to list. |
+| `lurker session status TARGET [--json]` | Show exactly one session. |
+| `lurker session mount TARGET MOUNTPOINT` | Mount an opened vault without reopening crypto. |
+| `lurker session unmount TARGET` | Unmount the filesystem. Keep a vault open or end a directory session. |
+| `lurker session close TARGET` | Close the whole session with normal authorization. |
+| `lurker session shutdown --method METHOD [--mode MODE] [--timeout SECONDS] ABSOLUTE_SOURCE` | Preserve the noninteractive Linux and BSD shutdown hook under the same action. |
+
+Resolve a unique source, mapping or mountpoint. Refuse missing or ambiguous
+targets. Retain array JSON for list and object JSON for status. Preserve the
+[shutdown rules](../ENVIRONMENT_SETUP/SHUTDOWN.md) for hooks. Never prompt,
+force a detach or delay shutdown.
+
+## Runtime layout proposal
+
+| OS | Proposed shared root |
+| --- | --- |
+| Linux | `/run/lurker-run/` |
+| macOS, FreeBSD, OpenBSD, NetBSD, DragonFly BSD | `/var/run/lurker-run/` |
+
+Use private numeric UID directories, with `0/` for root-owned state. Create
+`sessions/`, `pids/`, `locks/` and `tmp/` below each UID only as needed.
+Use owner-only directories (`0700`) and files (`0600`). Keep privileged state
+under administrator control. Never store credentials in the tree.
+
+The common parent needs provisioning and a way to recover after deletion.
+Confirm how a login user can start and continue without elevation, especially
+with the drag-and-drop macOS app and portable installs. A per-user runtime
+directory such as `$XDG_RUNTIME_DIR` and private directories under `/tmp` were
+considered before consolidation. Avoid `/var/tmp` for its longer lifetime.
+The exact base and provisioning mechanism remain open.
+
+## Findings and blockers
+
+The main blocker is **independence from runtime files**. Moving existing
+registries into a common directory would leave active sessions dependent on
+files that can disappear. Use live OS state and existing backend processes
+to recover the information needed for safe operations. Cache only what can
+be discarded. Avoid adding a second registry elsewhere.
+
+| Area | What the implementation must address |
+| --- | --- |
+| Linux native vaults | Correlate verified crypto mappings with live mounts, including ZFS pools and tagged mappings. Identify the physical backing device or loop-backed file. |
+| Linux login-user vaults | Private FUSE image mounts, worker identities and flush acknowledgements currently depend on runtime paths. Keep live mounts outside any deletable tree and preserve safe drain and retry. |
+| Physical devices | Device names can change or be reused. Recheck native device and partition identities and mirror membership. Never detach a physical provider as a temporary file-backed device. |
+| BSD native vaults | Root-controlled journals bind providers, mappings and mounts. Preserve ownership checks and authorized discovery alongside login-user directory sessions. |
+| macOS | Native discovery can include attachments opened outside Lurker. Verify ownership before acting. Some filesystem routes depend on separate leases, mount identities and close records. |
+| Managed filesystems | FreeBSD writable XFS and Btrfs guardians require live completion through crypto detach. Check each route before offering independent unmount and remount. |
+| Directories | FUSE supervisors use process birth, mount identities and exit results. Preserve busy handling, flush confirmation and any required mountpoint restoration. Include native PEFS and authorized OpenBSD CryFS where supported. |
+| Locks and control files | Removing a named lock can allow a second process to acquire a replacement. Live sockets, required journals and worker acknowledgements cannot depend on disposable paths. Informational PID files and logs may be discarded. |
+
+Keep the [existing authority](VAULT_PRIVILEGE_MODES/README.md) of a live
+session. Rediscovery must never grant permission to detach a replacement
+mount or kill a reused PID. Preserve [directory supervision](../SPECS/FOLDER_SUPERVISION.md)
+and [native close guarantees](../SPECS/CATALOGS/PLATFORMS.md) through a purge.
+
+## Decisions still open
+
+- [ ] Select and verify the shared root and its recreation on each OS.
+- [ ] Establish how each adapter can rediscover live ownership, maintain
+  exclusion and confirm clean teardown with the entire runtime tree gone.
+  Resolve this before consolidating existing files.
+- [ ] Confirm the CLI syntax above. The existing top-level `unmount` locks
+  the vault. The proposed `session unmount` leaves it open. Decide whether
+  to retain the top-level behavior for compatibility.
+- [ ] Decide which routes require Close only. Determine how to display
+  suspended LUKS or GELI sessions and offer Resume without losing mount state.
+- [ ] Decide whether externally opened macOS attachments belong in Sessions
+  and which operations are available when ownership cannot be verified.
+
+## Acceptance
+
+- [ ] On each supported native route, verify the lifecycle table from both
+  frontends. Use disposable file vaults, separately assigned physical
+  devices and encrypted directories on plain filesystems.
+- [ ] In an isolated test environment, purge the proposed runtime tree while
+  opened, while mounted and during an operation. Verify uninterrupted I/O,
+  duplicate-open prevention and rediscovery from a fresh CLI and desktop.
+  Never run this against existing live runtime directories containing mounts.
+- [ ] After a purge, mount, unmount, remount and close where supported.
+  Reopen and compare written data. Verify busy refusal, safe retry and
+  rejection of replaced resources. Confirm clean close leaves no history.
+- [ ] Verify stale cleanup on list and screen entry, privilege separation,
+  noninteractive hooks and the absence of session records for file encryption.
+- [ ] Update the action catalog, help, usage, helper capabilities, shutdown
+  hooks, QA expectations and owning specifications together. Retire this
+  plan only after native verification.
