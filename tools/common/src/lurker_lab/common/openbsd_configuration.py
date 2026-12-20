@@ -73,7 +73,7 @@ def observe_memory(uid, owner, publish=None):
         raise ValueError('OpenBSD memory settings have an invalid machine owner')
 
     def check_owner():
-        active = protected_path('/var/db/lurker-lab/active', True)
+        active = protected_path('/var/db/lurker/lab/active', True)
         if (json.loads(protected_path(active/'owner.json').read_bytes()) != owner
                 or protected_path(active/'token').read_text().strip() != owner['token']):
             raise ValueError('OpenBSD memory settings do not own the active machine lock')

@@ -31,7 +31,7 @@ class StoragePayloadCaseControls(unittest.TestCase):
         self.fixture.allow_reboot = False
         self.fixture.identity=SimpleNamespace(uid=os.getuid(),sudo='/usr/bin/sudo');self.fixture.transaction='a'*32
         self.fixture.owner={'uid':os.getuid()};self.fixture.environment={}
-        root='/var/db/lurker-lab/storage-fixtures/'+'a'*32
+        root='/var/db/lurker/lab/storage-fixtures/'+'a'*32
         self.fixture.claim={'image':root+'/source/image','source':{'inode':73},'mountpoint':root+'/mnt'}
         self.chain={'mount':{'mountpoint':root+'/mnt','root':{'uid':os.getuid()}},'source':{'inode':73},
                     'loop':{'loop':'/dev/loop7'},'btrfs':{'bytes_used':8388608,'filesystem_uuid':'original'}}

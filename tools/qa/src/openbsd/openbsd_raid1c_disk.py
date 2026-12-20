@@ -19,7 +19,7 @@ from .openbsd_raid1c_observer import raid1c_status
 from .openbsd_softraid_profile import decode_softraid_profile
 
 
-RAID1C_DESCRIPTOR_DIR = '/var/db/lurker-raid1c'
+RAID1C_DESCRIPTOR_DIR = '/var/db/lurker/raid1c'
 
 
 def inspect_openbsd_raid1c_pair(assignments, *, idle):

@@ -187,7 +187,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
 
     def test_ext4_partition_mount_binds_the_decrypted_extent_and_exact_geli_provider(self):
         source = Path('/dev/vtbd2p1')
-        provider, target = str(source) + '.eli', '/var/db/lurker-lab/freebsd-guardian-fixtures/case/scratch/plain/mount'
+        provider, target = str(source) + '.eli', '/var/db/lurker/lab/freebsd-guardian-fixtures/case/scratch/plain/mount'
         extent = 3 << 30
         partition = {'length_bytes': extent + 512}
         listing = (GELI_LISTING.replace('md0', source.name).replace('536870912', str(partition['length_bytes']))
@@ -213,7 +213,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
                                               source, target, 'ext4', partition, backend='geli')
 
     def test_veracrypt_partition_ufs_checks_the_original_md_vnode_and_physical_extent(self):
-        source, provider, target = Path('/dev/vtbd2p1'), '/dev/md7', '/var/db/lurker-lab/test/plain/mount'
+        source, provider, target = Path('/dev/vtbd2p1'), '/dev/md7', '/var/db/lurker/lab/test/plain/mount'
         partition = {'length_bytes': (3 << 30) + 512}
         extent = partition['length_bytes'] - (256 << 10)
         backing = {'device': 41, 'inode': 44, 'mode': 0o100600, 'uid': 0, 'gid': 0, 'links': 1, 'bytes': extent}

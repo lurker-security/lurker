@@ -15,8 +15,8 @@ from lurker_lab.suites.netbsd.netbsd_cryfs_mapping import cryfs_mount_matches
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
-BSD_PATHS = {'FreeBSD': ('/usr/local/libexec/lurker/backends/cryfs', '/var/db/lurker-lab/plain-ufs2'),
-             'NetBSD': ('/usr/pkg/libexec/lurker/backends/cryfs', '/var/db/lurker-lab/netbsd-plain-ffs')}
+BSD_PATHS = {'FreeBSD': ('/usr/local/libexec/lurker/backends/cryfs', '/var/db/lurker/lab/plain-ufs2'),
+             'NetBSD': ('/usr/pkg/libexec/lurker/backends/cryfs', '/var/db/lurker/lab/netbsd-plain-ffs')}
 UNMOUNT = '/sbin/umount'
 
 

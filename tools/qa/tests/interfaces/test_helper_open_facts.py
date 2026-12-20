@@ -12,7 +12,7 @@ def open_observer_facts(context=None,guardian=None,launcher=None,phase=0):
     context,ready,create=observer_facts(context,guardian,launcher);ready['scope']='helper-open-observer-ready'
     original=create['observation'];candidate=original['proofs']['format'];launcher=ready['launcher']
     source=original['source']|{'uid':context['lock']['uid'],'gid':launcher['gids'][0]}
-    opening={'schema':1,'image':'/var/db/lurker-lab/storage-fixtures/'+('a'*32)+'/source/image','source':source,'phase':phase}
+    opening={'schema':1,'image':'/var/db/lurker/lab/storage-fixtures/'+('a'*32)+'/source/image','source':source,'phase':phase}
     loop={'schema':1,'system':'Linux','boot':context['lock']['boot'],'image':opening['image'],'source':source,
         'loop':'/dev/loop7','device':source['device'],'inode':source['inode'],'offset':0,'size_limit':0,'number':7,
         'readonly':False,'autoclear':True,'direct_io':False,'bytes':source['bytes'],'block_device':os.makedev(7,7)}

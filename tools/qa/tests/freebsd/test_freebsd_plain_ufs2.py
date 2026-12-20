@@ -50,7 +50,7 @@ class FreeBSDPlainUfs2Tests(unittest.TestCase):
         compile(backing.administrator_plain_ufs2_source(allow_reboot=True), '<native-ufs2-reboot>', 'exec')
 
     def test_native_mount_joins_the_assigned_md_character_device_and_plain_superblock(self):
-        point = '/var/db/lurker-lab/plain-ufs2/fixture/backing'
+        point = '/var/db/lurker/lab/plain-ufs2/fixture/backing'
         claim = {'mountpoint': point, 'unit': 'md5'}
         row = {'source': '/dev/md5', 'type': 'ufs', 'flags': ['rw', 'soft-updates']}
         native = {'path': '/dev/md5', 'bytes': backing.IMAGE_BYTES}
@@ -73,7 +73,7 @@ class FreeBSDPlainUfs2Tests(unittest.TestCase):
                 backing.plain_ufs2_observation(claim, row, lambda argv: 'native-superblock')
 
     def test_fuse_mount_joins_login_owner_md_device_and_volume_serial(self):
-        point = '/var/db/lurker-lab/plain-ntfs/fixture/backing'
+        point = '/var/db/lurker/lab/plain-ntfs/fixture/backing'
         claim = {'mountpoint': point, 'unit': 'md5', 'lock': {'uid': 501}, 'gid': 20}
         row = {'source': '/dev/md5', 'type': 'fusefs', 'flags': ['rw']}
         device = {'path': '/dev/md5', 'bytes': backing.IMAGE_BYTES}
@@ -99,7 +99,7 @@ class FreeBSDPlainUfs2Tests(unittest.TestCase):
                 backing.plain_fuse_observation(claim, row | {'source': '/dev/md6'}, lambda argv: 'ntfs', 'ntfs')
 
     def test_ext4_mount_requires_extents_without_a_journal_and_the_original_provider(self):
-        point = '/var/db/lurker-lab/plain-ext4/fixture/backing'
+        point = '/var/db/lurker/lab/plain-ext4/fixture/backing'
         claim = {'mountpoint': point, 'unit': 'md5'}
         row = {'source': '/dev/md5', 'type': 'ext2fs', 'flags': ['rw']}
         device = {'path': '/dev/md5', 'bytes': backing.IMAGE_BYTES}

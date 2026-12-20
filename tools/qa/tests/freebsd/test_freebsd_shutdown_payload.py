@@ -6,7 +6,7 @@ from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 class FreeBSDShutdownPayloadTests(unittest.TestCase):
     def setUp(self):
-        root = '/var/db/lurker-lab/freebsd-shutdown-fixture/test'
+        root = '/var/db/lurker/lab/freebsd-shutdown-fixture/test'
         self.mounted = {'status': 'mounted', 'account': 'fixture-login', 'boot': 'boot-2',
                         'mountpoint': root + '/mount', 'mounted_provider': '/dev/md1.eli',
                         'cohort_sha256': 'a' * 64, 'guest': {'machine': 'original-guest'},

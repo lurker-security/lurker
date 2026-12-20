@@ -109,7 +109,7 @@ class DragonFlyPartitionTests(unittest.TestCase):
         compile(administrator_dragonfly_partition_source(), 'DragonFly partition guard', 'exec')
 
     def test_plain_partition_admits_only_its_exact_writable_mount(self):
-        target = '/var/db/lurker-lab/case/backing'
+        target = '/var/db/lurker/lab/case/backing'
         partition = {'source': DATA, 'disk_node': {'rdev': 0x1e111917}}
         original = f'{DATA}@DATA {target} hammer2 rw 0 0\n'
         root = '/dev/ad0 / ufs rw 0 0\n'

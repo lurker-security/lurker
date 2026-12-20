@@ -9,8 +9,8 @@
     esac
     id -u
     echo "$HOME"
-    if [ -d /var/db/lurker-lab/active ]; then
-      sudo -n cat /var/db/lurker-lab/active/owner.json
+    if [ -d /var/db/lurker/lab/active ]; then
+      sudo -n cat /var/db/lurker/lab/active/owner.json
     else
       echo '{}'
     fi

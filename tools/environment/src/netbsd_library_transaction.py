@@ -5,7 +5,7 @@ import re
 
 
 NAMES = ("libpuffs.so.2", "libperfuse.so.0", "librefuse.so.2")
-BACKUPS = "/var/db/lurker-lab/install-backups/netbsd-fuse"
+BACKUPS = "/var/db/lurker/lab/install-backups/netbsd-fuse"
 
 
 def validate(record):

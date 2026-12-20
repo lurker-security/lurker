@@ -52,7 +52,7 @@ def geli_profile_control(request):
             or type(request['schema']) is not int or request['schema'] != 1):
         raise ValueError('native GELI control requires its fixed FreeBSD request')
     owner = guard_owner(request['lock'])
-    base = root_directory('/var/db/lurker-lab/geli-profile-controls', 0o755)
+    base = root_directory('/var/db/lurker/lab/geli-profile-controls', 0o755)
     root = base / owner['token']
     root.mkdir(mode=0o700)
     root_path(root, True)

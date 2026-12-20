@@ -172,7 +172,7 @@ def freebsd_storage_observation(request, *, credential='passphrase', filesystem=
     from pathlib import Path
     import uuid
     owner = guard_owner(request['lock'])
-    base = root_directory('/var/db/lurker-lab/freebsd-storage-observers', 0o755)
+    base = root_directory('/var/db/lurker/lab/freebsd-storage-observers', 0o755)
     journal = root_directory(base / (owner['token'] + '-' + uuid.uuid4().hex))
     sequence = 0
     def query(argv):

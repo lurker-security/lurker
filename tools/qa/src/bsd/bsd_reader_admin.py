@@ -135,7 +135,7 @@ def admin_main():
     if (request["filesystem"] not in available or type(request["try_create"]) is not bool
             or HOST == "freebsd" and request["try_create"]):
         raise ValueError("invalid BSD reader selection")
-    root = root_directory("/var/db/lurker-lab/" + HOST + "-reader-fixtures")
+    root = root_directory("/var/db/lurker/lab/" + HOST + "-reader-fixtures")
     directory = root / name
     claim = {key: value for key, value in request.items() if key != "action"}
     if request["action"] == "run":

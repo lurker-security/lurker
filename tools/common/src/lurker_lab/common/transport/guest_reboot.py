@@ -34,12 +34,12 @@ set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH LC_ALL=C
 test "$(uname -s)" != Darwin
-for path in /var/db/lurker-lab /var/db/lurker-lab/active; do
+for path in /var/db/lurker /var/db/lurker/lab /var/db/lurker/lab/active; do
     test ! -L "$path"
     test -n "$(find "$path" -prune -type d -user root ! -perm -0022)"
 done
-test "$(cat /var/db/lurker-lab/active/token)" = "$1"
-test "$(cat /var/db/lurker-lab/active/owner.json)" = "$2"
+test "$(cat /var/db/lurker/lab/active/token)" = "$1"
+test "$(cat /var/db/lurker/lab/active/owner.json)" = "$2"
 case "$(uname -s)" in
 Darwin) exit 64;;
 Linux)
@@ -61,7 +61,7 @@ REBOOT = "\n".join(("set -eu", 'test "$(uname -s)" != Darwin',
                     '"$1" -n /bin/sh -c ' + shlex.quote(ROOT_REBOOT) + ' guest-reboot "$3" "$4"', ""))
 
 HANDOFF_MARKER = r'''
-marker=/var/db/lurker-lab/active/reboot-handoff
+marker=/var/db/lurker/lab/active/reboot-handoff
 trusted_marker() {
     test ! -L "$marker"
     test -n "$(find "$marker" -prune -type d -user root ! -perm -0022)"
@@ -107,9 +107,9 @@ set -eu
 umask 077
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH LC_ALL=C TZ=UTC
-active=/var/db/lurker-lab/active
+active=/var/db/lurker/lab/active
 ''' + HANDOFF_MARKER + r'''
-for path in /var/db/lurker-lab "$active"; do
+for path in /var/db/lurker /var/db/lurker/lab "$active"; do
     test ! -L "$path"
     test -n "$(find "$path" -prune -type d -user root ! -perm -0022)"
 done

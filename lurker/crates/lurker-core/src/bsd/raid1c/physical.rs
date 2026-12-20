@@ -4,7 +4,7 @@ use super::*;
 use crate::bsd::physical::{capture, ensure_idle, BackingIdentity};
 use crate::SourceKind;
 
-const DIRECTORY: &str = "/var/db/lurker-raid1c";
+const DIRECTORY: &str = "/var/db/lurker/raid1c";
 
 fn whole_disk(path: &Path) -> AppResult<(Identity, BackingIdentity)> {
     let (identity, proof) = capture(path)?;
@@ -114,8 +114,9 @@ fn refresh_member(member: &mut Member) -> AppResult<()> {
 }
 
 fn save_descriptor(registry: &Registry, session: &mut Session) -> AppResult<()> {
+    crate::trust::persistent_parent()?;
     match fs::DirBuilder::new().mode(0o700).create(DIRECTORY) {
-        Ok(()) => sync_directory(Path::new("/var/db"))?,
+        Ok(()) => sync_directory(Path::new("/var/db/lurker"))?,
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
         Err(e) => {
             return Err(AppError::io(

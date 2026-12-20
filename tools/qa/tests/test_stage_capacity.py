@@ -223,7 +223,7 @@ class CaseCapacityTests(unittest.TestCase):
                 with patch("lurker_lab.common.capacity.volume", side_effect=native) as probe:
                     result = case_capacity(self.roots, "/lab/job", self.environment, host,
                                            {"operation": operation, "phase": "exercise"})
-                probe.assert_any_call('/var/db/lurker-lab/'+directory)
+                probe.assert_any_call('/var/db/lurker/lab/'+directory)
                 self.assertFalse(result["ready"])
                 self.assertEqual(result["paths"]["encrypted-fixture"]["additional_bytes"], GIB)
                 self.assertFalse(result["filesystems"]["2"]["ready"])

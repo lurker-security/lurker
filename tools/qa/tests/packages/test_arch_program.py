@@ -29,7 +29,7 @@ class FixedArchProgramControls(unittest.TestCase):
         package, build = fixtures.metadata()
         value = namespace['inspect_metadata'](package, build, '0.1.0', 'x86_64', '2.39', 123)
         self.assertEqual(value['name'], 'lurker')
-        root = Path('/var/db/lurker-lab/arch-transactions')/('a'*32)
+        root = Path('/var/db/lurker/lab/arch-transactions')/('a'*32)
         text = namespace['configuration_text'](root, 'x86_64')
         self.assertIn('DBPath = /var/lib/pacman/\n', text)
         self.assertIn('LocalFileSigLevel = Never\n', text)

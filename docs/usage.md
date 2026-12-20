@@ -189,7 +189,7 @@ sudo lurker unmount /mnt/vault
 ```
 
 Physical CGD recovery parameters live in
-`/var/db/lurker-cgd/<GPT-partition-UUID>.cgdparams`. Back up that mandatory file
+`/var/db/lurker/cgd/<GPT-partition-UUID>.cgdparams`. Back up that mandatory file
 with the encrypted partition. Wedge numbers can change after reboot; Lurker
 finds the parameters from the current wedge's checked GPT UUID. Existing
 parameters are never overwritten during create, even with `--force`; preserve

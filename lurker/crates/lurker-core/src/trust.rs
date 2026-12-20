@@ -81,6 +81,19 @@ fn validate_runtime_ownership(path: &Path) -> AppResult<()> {
     Ok(())
 }
 
+#[cfg(any(target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))]
+pub(crate) fn persistent_parent() -> AppResult<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    let path = Path::new("/var/db/lurker");
+    match fs::DirBuilder::new().mode(0o755).create(path) {
+        Ok(()) => fs::File::open("/var/db").and_then(|f| f.sync_all())
+            .map_err(|e| AppError::io("Sync persistent directory", e))?,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
+        Err(e) => return Err(AppError::io("Create persistent directory", e)),
+    }
+    validate_runtime_ownership(path)
+}
+
 /// Private loader companions are read from their actual installation paths,
 /// without following an alias into a different library or manifest inventory.
 #[cfg(any(target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]

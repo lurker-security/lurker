@@ -22,7 +22,7 @@ from .openbsd_storage import parse_disks, vnode_nodes
 from .openbsd_storage_fixture import openbsd_fixture_queries
 
 
-OPENBSD_PLAIN_FFS_BASE = '/var/db/lurker-lab/obsd-ffs'
+OPENBSD_PLAIN_FFS_BASE = '/var/db/lurker/lab/obsd-ffs'
 OPENBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ntfs')
 OPENBSD_NTFS_FORMAT, OPENBSD_NTFS_MOUNT = OPENBSD_EXCHANGE_TOOLS['ntfs']
 PLAIN_FFS_BYTES = 64 * 1024**2
@@ -229,7 +229,7 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=Fals
         mounted = mounts()
         previous = load_json(root_path(ready_path, single=True).read_bytes()) if ready_path.exists() else None
         if action == 'reopen':
-            marker = root_path('/var/db/lurker-lab/active/reboot-handoff/from', single=True)
+            marker = root_path('/var/db/lurker/lab/active/reboot-handoff/from', single=True)
             intent = journal / 'reopen.intent.json'
             if (previous is None or previous['boot'] != claim['boot'] or previous['boot'] == boot
                     or previous['boot'] != marker.read_text().strip() or os.path.lexists(intent)

@@ -89,7 +89,7 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
     ids = [line[3:].strip().strip('\'"') for line in release.splitlines() if line.startswith('ID=')]
     if owner['host_id'] not in distributions or ids != [distributions[owner['host_id']]]:
         raise ValueError('Linux machine lock differs from the native distribution')
-    active = root_path('/var/db/lurker-lab/active', True)
+    active = root_path('/var/db/lurker/lab/active', True)
     original = load_json(root_path(active/'owner.json').read_bytes())
     boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     confirmed = (allow_confirmed_reboot and boot != original['boot']

@@ -34,14 +34,14 @@ from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_direct
 from lurker_lab.suites.storage.mounted_identity import linux_mount_identity, mount_unescape
 
 
-UFS_DEVICE_BASE = '/var/db/lurker-lab/ufs1-devices'
+UFS_DEVICE_BASE = '/var/db/lurker/lab/ufs1-devices'
 UFS_DEVICE_BYTES = 536870912
-BTRFS_DEVICE_BASE = '/var/db/lurker-lab/btrfs-devices'
-DEVICE_BASES = {'ufs1': UFS_DEVICE_BASE, 'ufs2': '/var/db/lurker-lab/ufs2-devices', 'btrfs': BTRFS_DEVICE_BASE,
-                'ext4': '/var/db/lurker-lab/ext4-devices', 'xfs': '/var/db/lurker-lab/xfs-devices',
-                'exfat': '/var/db/lurker-lab/exfat-devices', 'ntfs': '/var/db/lurker-lab/ntfs-devices',
-                'hammer2': '/var/db/lurker-lab/hammer2-devices', 'zfs': '/var/db/lurker-lab/zfs-devices',
-                'apfs': '/var/db/lurker-lab/apfs-devices'}
+BTRFS_DEVICE_BASE = '/var/db/lurker/lab/btrfs-devices'
+DEVICE_BASES = {'ufs1': UFS_DEVICE_BASE, 'ufs2': '/var/db/lurker/lab/ufs2-devices', 'btrfs': BTRFS_DEVICE_BASE,
+                'ext4': '/var/db/lurker/lab/ext4-devices', 'xfs': '/var/db/lurker/lab/xfs-devices',
+                'exfat': '/var/db/lurker/lab/exfat-devices', 'ntfs': '/var/db/lurker/lab/ntfs-devices',
+                'hammer2': '/var/db/lurker/lab/hammer2-devices', 'zfs': '/var/db/lurker/lab/zfs-devices',
+                'apfs': '/var/db/lurker/lab/apfs-devices'}
 DEVICE_SUPERBLOCKS = {'ext4': linux_ext4_identity, 'xfs': linux_xfs_identity,
                       'exfat': linux_exfat_identity, 'ntfs': linux_ntfs_identity, 'hammer2': linux_hammer2_identity,
                       'zfs': linux_zfs_identity, 'apfs': linux_apfs_identity}

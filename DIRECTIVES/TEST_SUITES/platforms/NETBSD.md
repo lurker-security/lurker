@@ -39,7 +39,7 @@ Keep VeraCrypt, gocryptfs and Cryptomator outside the positive matrix.
 | ID | Procedure | Required result |
 | --- | --- | --- |
 | N01 | Create a CGD image. Move its parameter file aside after close. Restore it after a failed open. | Open requires the original sidecar. After restoration, the FFS verifier and five hashes match. Preserve both original files. |
-| N02 | Create on the assigned wedge. Reopen with its recorded GPT UUID and geometry. | The root-owned recovery record under `/var/db/lurker-cgd/` binds that UUID. Revalidate the wedge before close. |
+| N02 | Create on the assigned wedge. Reopen with its recorded GPT UUID and geometry. | The root-owned recovery record under `/var/db/lurker/cgd/` binds that UUID. Revalidate the wedge before close. |
 | N03 | Try permission and named ACL changes on a CGD NTFS fixture. | Mounted files retain the fixed caller UID/GID and mode policy. The driver cannot grant the requested named ACL. |
 | N04 | Run the CryFS namespace workload on NTFS. Close CryFS first, then request normal backing close once. | Require a successful first close. Record an actual EBUSY as failure. A later ordinary close can release the fixture. Preserve both observations. |
 | N05 | Test the documented shared writable mapping limit on a disposable CryFS mount. | Verify ordinary file writes and reads. Record the unavailable shared writable mapping separately. Give no application WAL credit. |

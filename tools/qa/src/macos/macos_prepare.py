@@ -33,7 +33,7 @@ def prepare_mac(data):
     source, artifact = Path(candidate['app']), Path(candidate['artifact'])
     if not source.is_absolute() or not artifact.is_absolute():
         raise ValueError('Mac app inputs require complete paths')
-    root = trusted_directory('/private/var/db/lurker-lab/macos-app-transactions/' + transaction, 0o700)
+    root = trusted_directory('/private/var/db/lurker/lab/macos-app-transactions/' + transaction, 0o700)
     descriptor = os.open(root / 'guard', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(descriptor, 'a+b') as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)

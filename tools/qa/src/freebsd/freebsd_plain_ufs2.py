@@ -33,7 +33,7 @@ from lurker_lab.suites.packages.pkg_guard import (boot_fields, boot_matches, con
                         root_directory, root_path)
 
 
-PLAIN_BASE = Path('/var/db/lurker-lab/plain-ufs2')
+PLAIN_BASE = Path('/var/db/lurker/lab/plain-ufs2')
 IMAGE_BYTES = 512 * 1024**2
 HAMMER2_IMAGE_BYTES = 1024**3
 FREEBSD_FUSE_BACKINGS = {
@@ -349,7 +349,7 @@ def plain_ufs2_operation(request, *, filesystem='ufs2', allow_reboot=False):
         row = plain_mount_row(claim['mountpoint'], output)
         original = load_json(root_path(opened_path, single=True).read_bytes()) if allow_reboot and opened_path.exists() else None
         if action == 'reopen':
-            marker = root_path('/var/db/lurker-lab/active/reboot-handoff/from', single=True)
+            marker = root_path('/var/db/lurker/lab/active/reboot-handoff/from', single=True)
             intent = journal / 'reopen.intent.json'
             unit = claim['unit']
             if (not isinstance(unit, str) or freebsd_md_units(unit) != [unit]

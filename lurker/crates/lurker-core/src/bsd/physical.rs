@@ -122,7 +122,7 @@ pub(super) fn cgd_path(metadata_id: Option<&str>) -> AppResult<std::path::PathBu
         .ok_or_else(|| {
             AppError::new("Physical CGD recovery metadata requires a canonical GPT partition UUID.")
         })?;
-    Ok(Path::new("/var/db/lurker-cgd").join(format!("{id}.cgdparams")))
+    Ok(Path::new("/var/db/lurker/cgd").join(format!("{id}.cgdparams")))
 }
 
 pub(super) fn create(command: CreateCommand, output: Output) -> AppResult<()> {
@@ -201,6 +201,7 @@ fn create_cgd(c: CreateCommand, output: Output) -> AppResult<()> {
         readonly: false,
     };
     let params = params_path(&session)?;
+    crate::trust::persistent_parent()?;
     let parent = params.parent().unwrap();
     match fs::DirBuilder::new().mode(0o700).create(parent) {
         Ok(()) => sync_directory(parent.parent().unwrap())?,

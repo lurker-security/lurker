@@ -27,7 +27,7 @@ class StorageFixtureCaseControls(unittest.TestCase):
         self.owner={'schema':1,'token':'b'*32,'operation':'fixture-control','machine':self.identity.machine,
                     'boot':self.identity.boot,'uid':os.getuid(),'host_id':'debian'}
         self.fixture=LinuxStorageFixture(self.case,SimpleNamespace(),self.identity,{},self.owner)
-        root='/var/db/lurker-lab/storage-fixtures/'+self.fixture.transaction
+        root='/var/db/lurker/lab/storage-fixtures/'+self.fixture.transaction
         self.claim={'scope':'installed-storage-fixture','lock':self.owner,'transaction':self.fixture.transaction,
                     'image':root+'/source/image','source_parent':root+'/source','mountpoint':root+'/mnt','source':None,'profile':None}
         self.state={'status':'prepared','next_phase':0,'current_chain':None}

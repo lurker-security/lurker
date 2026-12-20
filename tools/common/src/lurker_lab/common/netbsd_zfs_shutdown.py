@@ -14,7 +14,7 @@ set -eu
 export PATH=/sbin:/bin:/usr/sbin:/usr/bin LC_ALL=C
 umask 077
 
-active=/var/db/lurker-lab/active
+active=/var/db/lurker/lab/active
 request=$active/n06-zfs-export.request
 receipt=$active/n06-zfs-export.receipt
 [ -e "$request" ] || exit 0
@@ -23,7 +23,7 @@ trusted() {
     [ ! -L "$1" ] && [ "$(/usr/bin/find "$1" -prune -type "$2" -user root -group wheel ! -perm -0022 -print)" = "$1" ]
 }
 
-for path in /var /var/db /var/db/lurker-lab "$active" "$active/reboot-handoff"; do
+for path in /var /var/db /var/db/lurker/lab "$active" "$active/reboot-handoff"; do
     trusted "$path" d
 done
 for path in "$request" "$active/token" "$active/reboot-handoff/from"; do

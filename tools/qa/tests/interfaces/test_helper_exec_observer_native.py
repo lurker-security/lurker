@@ -26,7 +26,7 @@ from lurker_lab.suites.linux.linux_guard import administrator_python, guard_owne
 FIXTURE = r'''
 import hashlib,pathlib,shutil,stat,sys
 request=load_json(sys.stdin.buffer.read(16385));owner=guard_owner(request['owner'])
-base=root_directory('/var/db/lurker-lab/exec-protocol-controls',0o755);prefix=base/owner['token'];path=prefix/'true'
+base=root_directory('/var/db/lurker/lab/exec-protocol-controls',0o755);prefix=base/owner['token'];path=prefix/'true'
 if request['action']=='prepare':
  original=pathlib.Path('/usr/bin/true').resolve(strict=True);root_path(original.parent,True);info=original.lstat()
  assert stat.S_ISREG(info.st_mode) and info.st_uid==info.st_gid==0 and not info.st_mode&0o022 and 0<info.st_size<=64*1024**2

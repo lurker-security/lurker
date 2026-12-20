@@ -23,7 +23,7 @@ def mutate_arch(data):
         guard_owner(owner, allow_confirmed_reboot=action != 'install')
 
     check_owner()
-    root = root_path('/var/db/lurker-lab/arch-transactions/' + transaction, True)
+    root = root_path('/var/db/lurker/lab/arch-transactions/' + transaction, True)
     with os.fdopen(os.open(root_path(root/'guard'), os.O_RDWR | os.O_NOFOLLOW), 'a+b') as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         claim = load_json(root_path(root/'claim.json').read_bytes())

@@ -112,7 +112,7 @@ def administer_backing(request, backend):
     selector, _, prefix = BACKING_SELECTIONS[backend]
     selection = request[selector]
     scripts = (CRYFS_SCRIPT, *SCRIPTS) if backend == "cryfs" else SCRIPTS
-    root = root_directory("/var/db/lurker-lab/freebsd-" + backend + "-fixtures", mode=0o755)
+    root = root_directory("/var/db/lurker/lab/freebsd-" + backend + "-fixtures", mode=0o755)
     directory = root / request["transaction"]
     claim = {key: value for key, value in request.items() if key != "action"}
     if request["action"] == "run":

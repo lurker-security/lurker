@@ -136,7 +136,8 @@ fn engine_state(owner: Owner, initializing: bool) -> AppResult<PathBuf> {
         secure_dir(&path)?;
         return Ok(path);
     }
-    let parent = Path::new("/var/db/lurker-cryfs-state");
+    crate::trust::persistent_parent()?;
+    let parent = Path::new("/var/db/lurker/cryfs");
     match fs::DirBuilder::new().mode(0o755).create(parent) {
         Ok(()) => (),
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),

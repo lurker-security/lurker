@@ -96,7 +96,7 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
     def test_configured_close_payload_rechecks_its_exact_mount_and_original_source_chain(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         transaction = 'e' * 32
-        path = '/var/db/lurker-lab/dfly-storage/' + transaction + '/mnt'
+        path = '/var/db/lurker/lab/dfly-storage/' + transaction + '/mnt'
         mount = {'system': 'DragonFly', 'mountpoint': path, 'filesystem': 'ufs', 'readonly': False,
                  'root': {'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o40700}}
         chain = {'system': 'DragonFly', 'mount': mount, 'filesystem': {'filesystem': 'ufs1'}}

@@ -40,7 +40,7 @@ def mutate_pkg(data):
     action = data["action"]
     require(action in {"install", "remove", "reinstall", "restore", "probe"}, "unknown native PKG action")
     require(isinstance(data["transaction"], str) and re.fullmatch(r"[a-f0-9]{32}", data["transaction"]), "invalid native PKG transaction identity")
-    root = Path("/var/db/lurker-lab/pkg-transactions") / data["transaction"]
+    root = Path("/var/db/lurker/lab/pkg-transactions") / data["transaction"]
 
     def trusted(path):
         for entry in (path, *path.parents):
@@ -75,7 +75,7 @@ def mutate_pkg(data):
     environment = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin", "LC_ALL": "C", "LANG": "C", "TZ": "UTC", "ASSUME_ALWAYS_YES": "yes"}
     with (root / "guard").open("a+b") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        active = Path("/var/db/lurker-lab/active")
+        active = Path("/var/db/lurker/lab/active")
         require(load_json(trusted(active / "owner.json").read_bytes()) == data["lock"], "native PKG machine lock changed")
         terminal = root / (action + ".result.json")
         if action != "probe" and terminal.exists():

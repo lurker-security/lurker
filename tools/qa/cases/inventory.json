@@ -250,7 +250,7 @@
     ],
     "N02": [
       "Create on the assigned wedge. Reopen with its recorded GPT UUID and geometry.",
-      "The root-owned recovery record under /var/db/lurker-cgd/ binds that UUID. Revalidate the wedge before close."
+      "The root-owned recovery record under /var/db/lurker/cgd/ binds that UUID. Revalidate the wedge before close."
     ],
     "N03": [
       "Try permission and named ACL changes on a CGD NTFS fixture.",

@@ -9,7 +9,7 @@ from lurker_lab.common.transport.ssh import RemoteError
 LOCK_SCRIPT = r'''
 set -eu
 umask 077
-base=/var/db/lurker-lab
+base=/var/db/lurker/lab
 active=$base/active
 action=$1
 token=$2
@@ -25,6 +25,11 @@ fi
 if [ ! -d /var/db ]; then mkdir -m 755 /var/db; fi
 if [ -L /var/db ] || [ -z "$(find /var/db -prune -type d -user root ! -perm -0022)" ]; then
     printf 'unsafe machine lock parent\n' >&2
+    exit 73
+fi
+if [ ! -d /var/db/lurker ]; then mkdir -m 755 /var/db/lurker; fi
+if [ -L /var/db/lurker ] || [ -z "$(find /var/db/lurker -prune -type d -user root ! -perm -0022)" ]; then
+    printf 'unsafe Lurker database parent\n' >&2
     exit 73
 fi
 if [ ! -d "$base" ]; then mkdir -m 755 "$base"; fi

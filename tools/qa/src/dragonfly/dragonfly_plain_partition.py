@@ -186,7 +186,7 @@ def dragonfly_plain_partition_operation(request, *, allow_reboot=False, virtual_
         started = load_json(root_path(ready_path, single=True).read_bytes()) if ready_path.exists() else None
         if allow_reboot and action != 'prepare':
             if action == 'reopen':
-                marker = root_path('/var/db/lurker-lab/active/reboot-handoff/from', single=True)
+                marker = root_path('/var/db/lurker/lab/active/reboot-handoff/from', single=True)
                 intent = journal / 'reopen.intent.json'
                 if (started is None or claim['boot'] != started['boot'] or boot in {started['boot'], owner['boot']}
                         or started['boot'] != marker.read_text().strip() or os.path.lexists(intent)

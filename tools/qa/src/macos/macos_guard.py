@@ -100,7 +100,7 @@ def guard_owner(owner):
             or not isinstance(owner['machine'], str) or re.fullmatch('[a-f0-9]{64}', owner['machine']) is None
             or not isinstance(owner['operation'], str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}', owner['operation']) is None):
         raise ValueError('invalid native Mac administrator identity or owner')
-    active = trusted_path('/private/var/db/lurker-lab/active', True)
+    active = trusted_path('/private/var/db/lurker/lab/active', True)
     record = trusted_path(active / 'owner.json')
     if record.stat().st_size > 32768 or load_json(record.read_bytes()) != owner:
         raise ValueError('native Mac transaction does not own the machine lock')

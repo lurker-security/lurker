@@ -29,7 +29,7 @@ child=None;gate_read=gate_write=None;completed=False
 try:
  raw=sys.stdin.buffer.readline(16385);request=load_json(raw)
  if len(raw)>16384 or set(request)!={'schema','lock'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid two-role control request')
- owner=guard_owner(request['lock']);journal=root_directory('/var/db/lurker-lab/helper-retirement-controls/'+owner['token'])
+ owner=guard_owner(request['lock']);journal=root_directory('/var/db/lurker/lab/helper-retirement-controls/'+owner['token'])
  workflow=linux_process_identity(os.getpid())
  save_record(journal/'intent.json',{'schema':1,'scope':'native-two-root-process-control','lock':owner,'workflow':workflow})
  gate_read,gate_write=os.pipe();child=os.fork()

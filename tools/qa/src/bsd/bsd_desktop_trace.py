@@ -279,7 +279,7 @@ def root_trace():
     import tempfile
     import time
 
-    prefix = '/var/db/lurker-lab'
+    prefix = '/var/db/lurker/lab'
     environment = {'PATH': '/usr/bin:/bin:/usr/sbin:/sbin', 'LC_ALL': 'C', 'TZ': 'UTC'}
     data = load_json(sys.stdin.buffer.readline(4097))
     if platform.system() != TRACE_SYSTEM or set(data) != {'lock', 'application', 'parent', 'birth', 'desktop', 'helper', 'activity'}:

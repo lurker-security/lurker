@@ -65,7 +65,7 @@ the worker removes that checkout following identity checks. Package QA uses
 the supplied installers and creates no source tree.
 
 The root covers lab files. System packages and their databases, protected
-locks and privileged receipts under `/var/db/lurker-lab`, native installation
+locks and privileged receipts under `/var/db/lurker/lab`, native installation
 prefixes, device changes, system logs, and OS or product socket locations
 remain machine state. Some native mounts and privileged fixtures require
 specific `/tmp` or `/var/tmp` paths. Before the configured scratch directory

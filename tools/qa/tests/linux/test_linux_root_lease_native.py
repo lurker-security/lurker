@@ -42,7 +42,7 @@ try:
  raw=sys.stdin.buffer.readline(16385);request=load_json(raw)
  if len(raw)>16384 or set(request)!={'schema','lock','image','expected_image'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native root workflow request')
  owner=guard_owner(request['lock']);original=linux_process_identity(os.getpid());python=administrator_python()
- journal=root_directory('/var/db/lurker-lab/root-lease-controls/'+owner['token'])
+ journal=root_directory('/var/db/lurker/lab/root-lease-controls/'+owner['token'])
  parent=open_mount_directory(str(Path(request['image']).parent))
  try:source_fd=os.open(Path(request['image']).name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC,dir_fd=parent)
  finally:os.close(parent)

@@ -18,7 +18,7 @@ import time
 SERVICE = Path("/usr/local/etc/rc.d/lurker_shutdown")
 PACKAGE_SCRIPT = Path("/usr/local/share/lurker/host-setup/freebsd/lurker_shutdown")
 CLI = Path("/usr/local/bin/lurker")
-FIXTURE = Path("/var/db/lurker-lab/freebsd-shutdown-fixture")
+FIXTURE = Path("/var/db/lurker/lab/freebsd-shutdown-fixture")
 SESSIONS = Path("/var/run/lurker-bsd")
 SHUTDOWN_ACCOUNT = "root"
 BOOT = re.compile(r"\{ sec = ([1-9][0-9]*), usec = ([0-9]{1,6}) \} .+")

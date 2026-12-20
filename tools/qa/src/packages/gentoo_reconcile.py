@@ -20,7 +20,7 @@ def reconcile_installation(data):
             raise ValueError('invalid Gentoo reconciliation identity')
     owner, transaction = data['lock'], data['transaction']
     guard_owner(owner)
-    root = root_path('/var/db/lurker-lab/gentoo-transactions/' + transaction, True)
+    root = root_path('/var/db/lurker/lab/gentoo-transactions/' + transaction, True)
     with os.fdopen(os.open(root_path(root/'guard'), os.O_RDWR | os.O_NOFOLLOW), 'a+b') as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         claim = load_json(root_path(root/'claim.json').read_bytes())

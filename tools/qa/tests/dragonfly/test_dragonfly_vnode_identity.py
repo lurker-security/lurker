@@ -10,7 +10,7 @@ from lurker_lab.suites.dragonfly.dragonfly_vnode_identity import decode_dragonfl
 class DragonFlyVnodeIdentityTests(unittest.TestCase):
     def test_vnode_identity_binds_the_unit_path_and_both_source_numbers(self):
         identity = {'device': 65280, 'inode': 515566}
-        source = '/var/db/lurker-lab/fixture/source/image'
+        source = '/var/db/lurker/lab/fixture/source/image'
         packet = struct.pack('@i1024s4xI4xQ', 4, source.encode(), identity['device'], identity['inode'])
         observed = decode_dragonfly_vnode(packet, 4, source, identity)
         self.assertEqual(observed, {'unit': 4, 'source': source, **identity})

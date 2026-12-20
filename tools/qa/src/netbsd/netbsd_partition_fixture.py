@@ -33,7 +33,7 @@ from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY
 from lurker_lab.suites.storage.payload_fixture import drop_control_user
 
 
-BASE = '/var/db/lurker-lab/netbsd-wedge-fixtures'
+BASE = '/var/db/lurker/lab/netbsd-wedge-fixtures'
 
 
 def wedge_parameters(path, *, verification='ffs'):
@@ -81,7 +81,7 @@ def wedge_fixture(request, *, filesystem='ufs2'):
     if (action == 'admit' and request['partition'] is not None
             or action != 'admit' and request['partition'] != partition):
         raise ValueError('the assigned CGD partition changed')
-    path = Path('/var/db/lurker-cgd') / (partition['partition_uuid'] + '.cgdparams')
+    path = Path('/var/db/lurker/cgd') / (partition['partition_uuid'] + '.cgdparams')
     params = wedge_parameters(path, verification=verification)
     binding = {'schema': 1, 'lock': owner, 'transaction': request['transaction'], 'assignment': assignment,
                'partition': partition, 'filesystem': filesystem}

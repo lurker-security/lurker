@@ -27,7 +27,7 @@ from lurker_lab.suites.packages.pkg_guard import (boot_fields, boot_matches, con
                         root_directory, root_path)
 
 
-DRAGONFLY_PLAIN_HAMMER2_BASE = '/var/db/lurker-lab/dfly-h2'
+DRAGONFLY_PLAIN_HAMMER2_BASE = '/var/db/lurker/lab/dfly-h2'
 HAMMER2_IMAGE_BYTES = 1024**3
 UFS1_IMAGE_BYTES = 512 * 1024**2
 HAMMER2_UUID = r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
@@ -277,7 +277,7 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2', allow_re
             if action != 'reopen' and (started is None or started['boot'] != boot):
                 raise ValueError('DragonFly backing requires its original fixture after reboot')
             if action == 'reopen':
-                marker = root_path('/var/db/lurker-lab/active/reboot-handoff/from', single=True)
+                marker = root_path('/var/db/lurker/lab/active/reboot-handoff/from', single=True)
                 intent = journal / 'reopen.intent.json'
                 if (started is None or started['boot'] == boot or started['boot'] != marker.read_text().strip()
                         or current is not None or os.path.lexists(intent)

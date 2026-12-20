@@ -46,7 +46,7 @@ try:
   info=os.fstat(directory)
   if info.st_uid!=client_uid or info.st_mode!=0o40700:raise ValueError('native lease control socket parent is not private')
  finally:os.close(directory)
- journal=root_directory('/var/db/lurker-lab/lease-controls/'+owner['token'])
+ journal=root_directory('/var/db/lurker/lab/lease-controls/'+owner['token'])
  original=linux_process_identity(os.getpid());save_record(journal/'process.json',original)
  save_record(journal/'intent.json',{'schema':1,'scope':'native-loop-lease-control','lock':owner,'image':request['image'],'source':request['expected_image'],'process':original})
  connection=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);connection.settimeout(15);connection.connect(expected)

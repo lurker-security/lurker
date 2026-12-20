@@ -457,7 +457,8 @@ pub(super) fn prepare(
         // target; CryFS only validates this private, unmounted probe directory.
         let probe = dir.join("engine-mountpoint");
         secure_dir(&probe)?;
-        let state_root = Path::new("/var/db/lurker-cryfs");
+        crate::trust::persistent_parent()?;
+        let state_root = Path::new("/var/db/lurker/cryfs");
         secure_dir(state_root)?;
         let state = state_root.join(owner.uid.to_string());
         secure_dir(&state)?;

@@ -120,10 +120,10 @@ class ReportCommandTests(unittest.TestCase):
               patch("lurker_lab.suites.cli.run_shutdown", return_value={"status": "BLOCKED"}) as run,
               redirect_stdout(output)):
             code = main(["freebsd-shutdown", "--case", "V10", "--config", "/site.toml",
-                         "--mountpoint", "/var/db/lurker-lab/freebsd-shutdown-fixture/test/mount",
+                         "--mountpoint", "/var/db/lurker/lab/freebsd-shutdown-fixture/test/mount",
                          "--product-commit", "a" * 40, "--cli-sha256", "b" * 64, "--shutdown-reserve", "45"])
         self.assertEqual(code, 2)
-        run.assert_called_once_with("site", Path("/var/db/lurker-lab/freebsd-shutdown-fixture/test/mount"),
+        run.assert_called_once_with("site", Path("/var/db/lurker/lab/freebsd-shutdown-fixture/test/mount"),
                                     "b" * 64, "a" * 40, 45, case_id="V10")
         self.assertIn(b"BLOCKED", output.buffer.getvalue())
 

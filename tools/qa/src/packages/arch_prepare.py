@@ -34,7 +34,7 @@ def prepare_arch(data):
     root_path(PACMAN_DB, True)
     for value in (PACMAN, ZSTD):
         administrator_file(value)
-    root = root_directory('/var/db/lurker-lab/arch-transactions/' + transaction)
+    root = root_directory('/var/db/lurker/lab/arch-transactions/' + transaction)
     reference = Path('/usr/local/share/lurker-lab/arch-candidates') / transaction
     protected = reference/'candidate.pkg.tar.zst'
     marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}

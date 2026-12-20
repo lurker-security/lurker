@@ -24,7 +24,7 @@ def mutate_mac(data):
             raise ValueError('invalid Mac application transaction or attempt identity')
     owner, transaction, action, attempt = data['lock'], data['transaction'], data['action'], data['attempt']
     guard_owner(owner)
-    root = trusted_path('/private/var/db/lurker-lab/macos-app-transactions/' + transaction, True)
+    root = trusted_path('/private/var/db/lurker/lab/macos-app-transactions/' + transaction, True)
     descriptor = os.open(trusted_path(root / 'guard'), os.O_RDWR | os.O_NOFOLLOW)
     with os.fdopen(descriptor, 'a+b') as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)

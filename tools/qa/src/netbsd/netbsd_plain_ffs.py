@@ -35,7 +35,7 @@ from .netbsd_zfs_backing import (netbsd_zfs_identity, netbsd_zfs_pool, netbsd_zf
                                  require_netbsd_zfs_export, validate_netbsd_cgd_pool_name)
 
 
-NETBSD_PLAIN_FFS_BASE = '/var/db/lurker-lab/netbsd-plain-ffs'
+NETBSD_PLAIN_FFS_BASE = '/var/db/lurker/lab/netbsd-plain-ffs'
 NETBSD_PLAIN_FFS_BYTES = 512 * 1024**2
 NETBSD_PLAIN_HAMMER2_BYTES = 1024**3
 NETBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', 'ntfs', 'hammer2', 'zfs')
@@ -357,7 +357,7 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False
         if allow_reboot and action != 'prepare':
             previous = load_json(root_path(mounted_path, single=True).read_bytes())
             if action == 'reopen':
-                marker = root_path('/var/db/lurker-lab/active/reboot-handoff/from', single=True)
+                marker = root_path('/var/db/lurker/lab/active/reboot-handoff/from', single=True)
                 unit = claim['unit']
                 if (previous['boot'] == boot or previous['boot'] != marker.read_text().strip()
                         or plain_ffs_mount(claim, output(['/sbin/mount'])) is not None

@@ -45,7 +45,7 @@ class StorageFixtureControls(unittest.TestCase):
         def read(path, *args, **kwargs):
             if path == boot_file:
                 return current + '\n'
-            if path == Path('/var/db/lurker-lab/active/reboot-handoff/from'):
+            if path == Path('/var/db/lurker/lab/active/reboot-handoff/from'):
                 return 'original-boot\n'
             return read_text(path, *args, **kwargs)
 

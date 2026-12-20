@@ -44,7 +44,7 @@ def publish_memory(original, updated, identity, check_owner, read_configuration)
     check_owner()
     if read_configuration() != (original, identity):
         raise ValueError('OpenBSD sysctl configuration changed before publication')
-    directory = Path('/var/db/lurker-lab/openbsd-settings')
+    directory = Path('/var/db/lurker/lab/openbsd-settings')
     if not directory.exists():
         protected_path(directory.parent, True)
         directory.mkdir(mode=0o700)

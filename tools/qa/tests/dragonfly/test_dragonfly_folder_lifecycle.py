@@ -14,8 +14,8 @@ class DragonFlyFolderLifecycleTests(unittest.TestCase):
         lifecycle.cli = '/usr/local/bin/lurker'
         lifecycle.sudo = '/usr/local/bin/sudo'
         lifecycle.backend = 'cryptomator'
-        lifecycle.vault = Path('/var/db/lurker-lab/dfly-h2/test-transaction/backing/data/vault')
-        lifecycle.point = Path('/var/db/lurker-lab/dfly-h2/test-transaction/payload/mount')
+        lifecycle.vault = Path('/var/db/lurker/lab/dfly-h2/test-transaction/backing/data/vault')
+        lifecycle.point = Path('/var/db/lurker/lab/dfly-h2/test-transaction/payload/mount')
         lifecycle.environment = {'PATH': '/usr/local/bin:/usr/bin:/bin'}
         lifecycle.case = SimpleNamespace(work=Path('/private/case'), operation=Mock(), cleanup_operation=Mock())
         argv = [lifecycle.sudo, '-n', '--', lifecycle.cli, 'unmount', '--method', lifecycle.backend, str(lifecycle.vault)]

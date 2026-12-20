@@ -28,7 +28,7 @@ class FreeBSDStoragePayloadCaseControls(unittest.TestCase):
         self.fixture.case, self.fixture.uncertain, self.fixture.transaction = self.case, False, 'a'*32
         self.fixture.identity = SimpleNamespace(uid=os.getuid(), sudo='/usr/local/bin/sudo')
         self.fixture.owner, self.fixture.environment = {'uid': os.getuid()}, {}
-        root = '/var/db/lurker-lab/freebsd-storage-fixtures/' + 'a'*32
+        root = '/var/db/lurker/lab/freebsd-storage-fixtures/' + 'a'*32
         self.fixture.claim = {'image': root + '/source/image', 'source': {'inode': 73}, 'mountpoint': root + '/mnt'}
         self.chain = {'system': 'FreeBSD', 'mount': {'mountpoint': root + '/mnt', 'root': {'uid': os.getuid()}},
                       'source': {'inode': 73}, 'md': {'unit': 'md7'}, 'ufs2': {'filesystem_id': 'original'}}

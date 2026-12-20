@@ -101,12 +101,12 @@ def case_capacity(roots, job, environment, host_id, recipe):
     elif operation == "openbsd-cryfs-authorization":
         allocations["cryfs-fixture"] = ("/tmp", 64 * MIB)
     elif operation in {"openbsd-reader-import", "freebsd-reader-import"}:
-        allocations["reader-fixture"] = ("/var/db/lurker-lab", 2 * GIB)
+        allocations["reader-fixture"] = ("/var/db/lurker/lab", 2 * GIB)
         allocations["reader-auxiliary"] = ("/tmp", GIB)
     elif operation == "freebsd-pefs-ufs2":
-        allocations["pefs-backing"] = ("/var/db/lurker-lab/freebsd-pefs-fixtures", 256 * MIB)
+        allocations["pefs-backing"] = ("/var/db/lurker/lab/freebsd-pefs-fixtures", 256 * MIB)
     elif operation == "freebsd-cryfs-backing":
-        allocations["cryfs-backing"] = ("/var/db/lurker-lab/freebsd-cryfs-fixtures", 256 * MIB)
+        allocations["cryfs-backing"] = ("/var/db/lurker/lab/freebsd-cryfs-fixtures", 256 * MIB)
     elif operation in {"freebsd-guardian-file", "freebsd-guardian-device"}:
         image = freebsd_geli_image_bytes(recipe["parameters"]["filesystem"])
         copies = 1 if operation == "freebsd-guardian-device" else 2
@@ -127,7 +127,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
         fixture = {"freebsd": FREEBSD_STORAGE_FIXTURE_BASE, "netbsd": NETBSD_FIXTURE_BASE,
                    "openbsd": OPENBSD_FIXTURE_BASE, "dragonflybsd": DRAGONFLY_FIXTURE_BASE}
-        allocations["encrypted-fixture"] = (fixture.get(host_id, "/var/db/lurker-lab/storage-fixtures"), GIB)
+        allocations["encrypted-fixture"] = (fixture.get(host_id, "/var/db/lurker/lab/storage-fixtures"), GIB)
     elif operation == DRAGONFLY_LUKS1_PROFILE:
         allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
     elif operation == OPENBSD_SOFTRAID_METADATA:
@@ -139,13 +139,13 @@ def case_capacity(roots, job, environment, host_id, recipe):
     elif operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL, OPENBSD_RAID1C_REBOOT}:
         work = GIB
     elif operation == "linux-directory-reboot":
-        allocations["directory-backing"] = ("/var/db/lurker-lab/plain-btrfs", 512 * MIB)
+        allocations["directory-backing"] = ("/var/db/lurker/lab/plain-btrfs", 512 * MIB)
     elif operation == "netbsd-directory-reboot":
-        allocations["directory-backing"] = ("/var/db/lurker-lab/netbsd-plain-ffs", 512 * MIB)
+        allocations["directory-backing"] = ("/var/db/lurker/lab/netbsd-plain-ffs", 512 * MIB)
     elif operation == "dragonfly-directory-reboot":
-        allocations["directory-backing"] = ("/var/db/lurker-lab/dfly-h2", GIB)
+        allocations["directory-backing"] = ("/var/db/lurker/lab/dfly-h2", GIB)
     elif operation == "freebsd-directory-reboot":
-        allocations["directory-backing"] = ("/var/db/lurker-lab/plain-ufs2", 512 * MIB)
+        allocations["directory-backing"] = ("/var/db/lurker/lab/plain-ufs2", 512 * MIB)
     elif operation in {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile", "netbsd-cgd-metadata",
                       "linux-ufs1-file", "fedora-ufs2-namespace", "debian-ufs2-helper", "linux-ufs2-namespace",
                       "linux-luks-metadata", "linux-veracrypt-metadata", "linux-storage-reboot",
@@ -153,13 +153,13 @@ def case_capacity(roots, job, environment, host_id, recipe):
         fixture = {"freebsd": "freebsd-storage-fixtures", "netbsd": "netbsd-storage-fixtures"}.get(host_id, "storage-fixtures")
         profile_bytes = recipe.get('parameters', {}).get('profile', {}).get('source_bytes') or GIB
         needed = freebsd_geli_image_bytes(recipe['parameters']['filesystem']) if operation == 'freebsd-geli-profile' else profile_bytes
-        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, max(GIB, needed))
+        allocations["encrypted-fixture"] = ("/var/db/lurker/lab/" + fixture, max(GIB, needed))
     elif operation in {"linux-create-policy", "linux-cross-mode", "linux-keyslot-payload"}:
         work = GIB
     elif operation == "linux-tagged-mount":
         work = 2 * GIB
     elif operation == 'linux-device-policy':
-        allocations['policy-device'] = ('/var/db/lurker-lab/policy-devices', GIB)
+        allocations['policy-device'] = ('/var/db/lurker/lab/policy-devices', GIB)
     finalization = recipe["phase"] == "finalize"
     if finalization:
         work = reports = temporary = 0

@@ -13,7 +13,7 @@ def package_command(transaction, action, version):
             or action not in {'install', 'remove'} or not isinstance(version, str) or len(version) > 100
             or re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version) is None):
         raise ValueError('OpenBSD native package command has an invalid action or identity')
-    root = root_path('/var/db/lurker-lab/openbsd-transactions/'+transaction, True)
+    root = root_path('/var/db/lurker/lab/openbsd-transactions/'+transaction, True)
     temporary = root_path(root/'tmp', True)
     if stat.S_IMODE(temporary.stat().st_mode) != 0o700:
         raise ValueError('OpenBSD package temporary directory is not private')
