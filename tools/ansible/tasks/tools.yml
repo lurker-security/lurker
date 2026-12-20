@@ -82,3 +82,7 @@
       loop: "{{ pip_packages.argo + pip_packages.additional }}"
       register: wheel_install
       changed_when: "'Installed ' in wheel_install.stderr"
+
+- name: Supply the Gentoo Wayland input tool
+  ansible.builtin.include_tasks: wtype.yml
+  when: "'wtype' in downloads"

@@ -1,0 +1,70 @@
+---
+- name: Inspect the existing wtype installation
+  ansible.builtin.stat:
+    path: /usr/local/bin/wtype
+    get_checksum: false
+  register: wtype
+
+- name: Build the selected wtype release as the login user
+  vars:
+    source: "{{ setup_inputs.wtype }}"
+    parent: /usr/local/share/lurker-lab/gentoo-wtype
+    destination: "{{ parent }}/{{ source.sha256 }}"
+  when: >-
+    not ansible_check_mode and
+    (not wtype.stat.exists or
+     (wtype.stat.lnk_source | default('')).startswith(parent + '/') and
+     wtype.stat.lnk_source != destination + '/wtype')
+  block:
+    - name: Allocate a temporary build directory
+      ansible.builtin.tempfile:
+        state: directory
+      register: work
+
+    - name: Download the verified wtype source
+      ansible.builtin.get_url:
+        url: "{{ source.url }}"
+        checksum: "sha256:{{ source.sha256 }}"
+        dest: "{{ work.path }}/wtype.tar.gz"
+
+    - name: Build wtype
+      ansible.builtin.shell: |
+        set -eu
+        tar -xzf wtype.tar.gz --strip-components=1
+        meson setup build
+        ninja -C build -j1 wtype
+      args:
+        chdir: "{{ work.path }}"
+
+    - name: Install the executable and license
+      become: true
+      block:
+        - name: Prepare the installation directory
+          ansible.builtin.file:
+            path: "{{ destination }}"
+            state: directory
+            owner: root
+            mode: '0755'
+
+        - name: Publish root-owned files
+          ansible.builtin.copy:
+            remote_src: true
+            src: "{{ work.path }}/{{ item }}"
+            dest: "{{ destination }}/{{ item | basename }}"
+            owner: root
+            group: root
+            mode: "{{ '0755' if item == 'build/wtype' else '0644' }}"
+          loop: [build/wtype, LICENSE]
+
+        - name: Select the installed wtype
+          ansible.builtin.file:
+            path: /usr/local/bin/wtype
+            src: "{{ destination }}/wtype"
+            state: link
+            follow: false
+  always:
+    - name: Remove the temporary build
+      ansible.builtin.file:
+        path: "{{ work.path }}"
+        state: absent
+      when: work.path is defined

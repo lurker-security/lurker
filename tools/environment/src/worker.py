@@ -253,10 +253,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             capabilities.append(row)
     if host.id == "gentoo":
         from . import gentoo_wtype
-        native_changes, wtype = gentoo_wtype.prepare(
-            identity, roots, environment, lock_owner, job, apply=request["action"] == "apply")
-        changes.extend(native_changes)
-        capabilities.append(wtype)
+        capabilities.append(gentoo_wtype.probe(environment))
     capabilities.append(age_probe.probe(host, environment, job))
     # The native probes retain PQ observations for diagnosis. Only the
     # dedicated recipient cases require them when QA checks the host.
