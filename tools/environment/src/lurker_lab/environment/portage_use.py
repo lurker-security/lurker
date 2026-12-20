@@ -7,7 +7,6 @@ from pathlib import Path
 
 from lurker_lab.common.records import atomic_json
 from .packages import command
-from .profiles import load_profile
 from .protected_install import trusted_path
 
 
@@ -18,7 +17,12 @@ PREVIOUS = (b'# Managed by lurker-lab. Keep unrelated package.use files.\n'
             b'x11-base/xorg-server xvfb\n')
 
 # Match Gentoo's Wayland Mesa binary. Xvfb doesn't need login session management.
-CONTENT = ("\n".join(load_profile("gentoo")["portage_use"]) + "\n").encode()
+CONTENT = (b'# Managed by lurker-lab. Keep unrelated package.use files.\n'
+           b'media-libs/libglvnd X\n'
+           b'media-libs/mesa X wayland vulkan\n'
+           b'media-libs/freetype harfbuzz\n'
+           b'x11-libs/libxkbcommon X wayland\n'
+           b'x11-base/xorg-server xvfb -elogind\n')
 
 
 def configure(action, owner):

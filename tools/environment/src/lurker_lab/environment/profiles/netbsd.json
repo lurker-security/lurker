@@ -17,10 +17,5 @@
     "boost-libs", "fmtlib", "spdlog", "range-v3", "libxkbcommon", "libuuid",
     "fuse", "fuse-ntfs-3g", "fuse-exfat", "ntfsprogs", "gnupg2", "openssl",
     "pinentry", "mozilla-rootcerts", "curl", "gettext-tools", "bison", "zstd", "xdotool", "dejavu-ttf"
-  ],
-  "external_packages": [
-    {"source": "PyPI", "names": ["pip", "setuptools", "Jinja2", "MarkupSafe"]},
-    {"source": "rustup", "names": ["rustc", "cargo", "rustfmt", "clippy"]},
-    {"source": "Rust", "names": ["rustup-init"], "fallback": true}
   ]
 }

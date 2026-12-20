@@ -19,12 +19,5 @@
     "libx11", "libxcursor", "libxrandr", "libxi", "wayland", "ttf-dejavu", "openssl",
     "gnupg", "pinentry", "xorg-server-xvfb", "xorg-xauth", "xdotool", "sway", "wtype", "autoconf",
     "automake", "libtool", "bison", "flex", "unzip", "zip", "binutils"
-  ],
-  "external_packages": [
-    {"source": "PyPI", "names": ["pip", "setuptools", "Jinja2", "MarkupSafe"]},
-    {"source": "rustup", "names": ["rustc", "cargo", "rustfmt", "clippy"]},
-    {"source": "uv", "names": ["CPython"], "fallback": true},
-    {"source": "PyPI", "names": ["uv"], "fallback": true},
-    {"source": "upstream releases", "names": ["go", "age"], "fallback": true}
   ]
 }

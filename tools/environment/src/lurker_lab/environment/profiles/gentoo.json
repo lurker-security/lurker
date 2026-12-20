@@ -7,14 +7,6 @@
   "rust": "rustup",
   "bootstrap": ["dev-vcs/git", "dev-lang/python", "app-misc/ca-certificates", "net-misc/curl"],
   "tool_search": ["/etc/java-config-2/current-system-vm/bin"],
-  "portage_use": [
-    "# Managed by lurker-lab. Keep unrelated package.use files.",
-    "media-libs/libglvnd X",
-    "media-libs/mesa X wayland vulkan",
-    "media-libs/freetype harfbuzz",
-    "x11-libs/libxkbcommon X wayland",
-    "x11-base/xorg-server xvfb -elogind"
-  ],
   "optional_packages": ["sys-fs/zfs", "sys-fs/zfs-kmod"],
   "packages": [
     "dev-lang/perl",
@@ -31,15 +23,5 @@
     "app-misc/ca-certificates", "sys-libs/zlib", "app-arch/bzip2", "app-arch/xz-utils", "app-arch/zstd",
     "dev-libs/json-c", "sys-libs/pam", "dev-build/autoconf", "dev-build/automake", "dev-build/libtool",
     "sys-devel/bison", "sys-devel/flex", "sys-devel/binutils", "sys-devel/patch", "app-arch/unzip", "app-arch/zip"
-  ],
-  "external_packages": [
-    {"source": "PyPI", "names": ["pip", "setuptools", "Jinja2", "MarkupSafe"]},
-    {"source": "rustup", "names": ["rustc", "cargo", "rustfmt", "clippy"]},
-    {"source": "uv", "names": ["CPython"], "fallback": true},
-    {"source": "PyPI", "names": ["uv"], "fallback": true},
-    {"source": "Rust", "names": ["rustup-init"], "fallback": true},
-    {"source": "upstream releases", "names": ["go", "age", "direnv"], "fallback": true},
-    {"source": "Adoptium", "names": ["Temurin JDK"], "fallback": true},
-    {"source": "upstream source", "names": ["wtype"], "fallback": true}
   ]
 }
