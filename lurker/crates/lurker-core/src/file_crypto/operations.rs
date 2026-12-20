@@ -140,7 +140,7 @@ impl Request {
                     }
                 }
                 let temp = if matches!(self.action, Check | RecipientSet) {
-                    Some(tempfile::TempDir::new().map_err(io_error)?)
+                    Some(crate::temporary_fixture().map_err(io_error)?)
                 } else {
                     None
                 };

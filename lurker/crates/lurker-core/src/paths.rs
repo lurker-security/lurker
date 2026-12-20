@@ -103,7 +103,7 @@ pub(crate) fn tracking(create: bool) -> io::Result<PathBuf> {
     }
 }
 
-pub(crate) fn runtime() -> AppResult<PathBuf> {
+pub fn runtime() -> AppResult<PathBuf> {
     let path = root("lurker-run")
         .and_then(ensure)
         .map_err(|e| AppError::io("Prepare private runtime", e))?;

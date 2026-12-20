@@ -1168,7 +1168,7 @@ fn check_filesystem(actual: &str, requested: Option<crate::CreateFilesystem>, re
 fn decrypted_view_must_have_one_matching_signature_before_mount_or_recovery() {
     use crate::CreateFilesystem::*;
     use std::os::unix::fs::FileExt;
-    let file = tempfile::NamedTempFile::new().unwrap();
+    let file = tempfile::NamedTempFile::new_in(crate::temporary_directory().unwrap()).unwrap();
     let path = file.path();
     let file = file.as_file();
     file.set_len(128 * 1024).unwrap();

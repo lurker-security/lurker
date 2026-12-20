@@ -47,7 +47,7 @@ impl Request {
                 }
                 // Test only a temporary image with the external header. Never
                 // attempt restoration or activation as part of a check.
-                let mut temp = tempfile::NamedTempFile::new().map_err(io_error)?;
+                let mut temp = tempfile::NamedTempFile::new_in(crate::temporary_directory().map_err(io_error)?).map_err(io_error)?;
                 let mut data = std::fs::File::open(copy).map_err(io_error)?;
                 if io::copy(&mut data, &mut temp).map_err(io_error)? != size {
                     return Err(AppError::new("Backup length changed."));
@@ -180,7 +180,7 @@ mod tests {
     use super::*;
     #[test]
     fn only_regular_native_backup_sizes() {
-        let temp = tempfile::NamedTempFile::new().unwrap();
+        let temp = tempfile::NamedTempFile::new_in(crate::temporary_directory().unwrap()).unwrap();
         for size in [0, 512, 1024, 131072, 131073] {
             temp.as_file().set_len(size).unwrap();
             assert_eq!(
