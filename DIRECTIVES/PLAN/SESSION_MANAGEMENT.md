@@ -71,18 +71,16 @@ cleanup must never use these files as a catalog or delete them.
 Use a single administrator-controlled `/var/db/lurker/` parent for all
 Lurker paths under `/var/db/`. Create subdirectories only as needed.
 
-| Purpose | Current location | Agreed location |
-| --- | --- | --- |
-| NetBSD physical CGD parameters | `/var/db/lurker-cgd/` | `/var/db/lurker/cgd/` |
-| OpenBSD physical RAID1C descriptors | `/var/db/lurker-raid1c/` | `/var/db/lurker/raid1c/` |
-| OpenBSD CryFS integrity state | `/var/db/lurker-cryfs-state/<UID>/` | `/var/db/lurker/cryfs/<UID>/` |
-| Inactive DragonFly BSD CryFS prototype | `/var/db/lurker-cryfs/<UID>/` | `/var/db/lurker/cryfs/<UID>/` |
-| Development and QA hosts only | `/var/db/lurker-lab/` | `/var/db/lurker/lab/` |
+| Purpose | Location |
+| --- | --- |
+| NetBSD physical CGD parameters | `/var/db/lurker/cgd/` |
+| OpenBSD physical RAID1C descriptors | `/var/db/lurker/raid1c/` |
+| OpenBSD CryFS integrity state | `/var/db/lurker/cryfs/<UID>/` |
+| Inactive DragonFly BSD CryFS prototype | `/var/db/lurker/cryfs/<UID>/` |
+| Development and QA hosts only | `/var/db/lurker/lab/` |
 
-Preserve existing metadata, filenames, ownership and permissions when moving
-these directories. Never overwrite conflicting records or regenerate missing
-CGD parameters. Keep file vault sidecars beside their images and directory
-format files with the encrypted data.
+Keep file vault sidecars beside their images and directory format files
+with the encrypted data.
 
 **Desktop appearance.** Use `$HOME/.config/lurker/appearance` on Linux,
 macOS and all four BSDs. Ignore `XDG_CONFIG_HOME` and drop
@@ -231,9 +229,8 @@ worker flush confirmation and [native close guarantees](../SPECS/CATALOGS/PLATFO
   and reboot, including portable launches. Verify the login user can recreate
   their tracking directory without elevation. Check remaining
   `/var/run/lurker*` and `/tmp/lurker*` paths against the agreed layout.
-- [ ] Verify upgrades preserve physical CGD and RAID1C access and reuse
-  existing CryFS state. Closing storage and deleting `lurker-session/` must
-  leave all persistent data intact.
+- [ ] Verify the `/var/db/lurker/` layout. Closing storage and deleting
+  `lurker-session/` must leave all persistent data intact.
 - [ ] Verify the desktop uses only `$HOME/.config/lurker/appearance` on
   all six platforms, including with a custom `XDG_CONFIG_HOME`.
 - [ ] Verify CLI and desktop show the same state after changes made through
