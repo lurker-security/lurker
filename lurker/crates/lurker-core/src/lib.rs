@@ -33,6 +33,8 @@ mod model;
 ))]
 mod new_filesystem;
 mod output;
+mod session;
+pub use session::{SessionCommand, SessionOperation};
 mod sha256;
 pub mod shredder;
 mod size;
@@ -429,11 +431,13 @@ fn list_linux_volumes() -> AppResult<Vec<ActiveVolume>> {
 
         let canonical_mapper = canonical_device_path(&path);
         let mount = mounts.iter().find(|mount| {
-            mount
-                .source
-                .as_ref()
-                .map(|source| canonical_device_path(source) == canonical_mapper)
-                .unwrap_or(false)
+            mount.source.as_ref().is_some_and(|source| {
+                if mount.fs_type == "zfs" {
+                    source == Path::new(mapper_name)
+                } else {
+                    source.is_absolute() && canonical_device_path(source) == canonical_mapper
+                }
+            })
         });
 
         let (backend, source_path) = match linux::mapper_session(&path) {

@@ -246,7 +246,7 @@ mod linux_backend;
 #[cfg(target_os = "linux")]
 pub use linux_backend::run;
 #[cfg(target_os = "linux")]
-pub(crate) use linux_backend::{descriptor_mount_id, write_random_file};
+pub(crate) use linux_backend::{change_session, descriptor_mount_id, write_random_file};
 
 #[cfg(target_os = "linux")]
 pub(crate) fn userspace_luks_format_args(cipher: CreateCipher, luks1: bool) -> Vec<OsString> {

@@ -227,6 +227,10 @@ pub(crate) fn mapper_session(path: &Path) -> Option<(&'static str, Option<PathBu
         if slaves.next().is_some() {
             return None;
         }
+        if !slave.path().join("loop").exists() {
+            let device = Path::new("/dev").join(slave.file_name());
+            return is_block_device_target(&device).then_some(device);
+        }
         let mut bytes = fs::read(slave.path().join("loop/backing_file")).ok()?;
         if bytes.pop()? != b'\n' || bytes.ends_with(b" (deleted)") {
             return None;

@@ -1377,7 +1377,7 @@ fn needs_recovery(dir: &Path) -> AppResult<bool> {
         && (dir.join("ready").exists() || dir.join("recovering").exists()))
 }
 
-fn close_session(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> {
+fn drain_filesystem(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> {
     if let Some(mount) = mount_at(&session.mountpoint)? {
         if session.filesystem_mount_id != Some(mount.mount_id) || !private_fuse(&mount, "lurker-fs") {
             return Err(AppError::new(
@@ -1418,6 +1418,11 @@ fn close_session(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> 
     if needs_recovery(dir)? {
         return Err(AppError::new("The filesystem did not confirm a clean shutdown. Its encrypted image remains open for recovery; inspect the session filesystem.log before retrying."));
     }
+    Ok(())
+}
+
+fn close_session(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> {
+    drain_filesystem(tools, dir, session)?;
     let raw = session.provider.raw(dir);
     if let Some(mount) = mount_at(raw.parent().unwrap())? {
         if !owns_raw(dir, session, &mount)? {
@@ -1606,6 +1611,80 @@ fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) 
         mountpoint.display()
     ));
     Ok(())
+}
+
+// Reuse the live crypto worker. A failed drain leaves the journal intact for close.
+pub(crate) fn change_session(row: &ActiveVolume, destination: Option<&Path>) -> AppResult<()> {
+    require_login_user()?;
+    let runtime = Runtime::lock()?;
+    let (dir, mut session) = matching_session(&runtime.path, row.source(), true)?
+        .ok_or_else(|| AppError::new("Login-user vault is no longer open."))?;
+    let raw = session.provider.raw(&dir);
+    let mount = mount_at(raw.parent().unwrap())?
+        .ok_or_else(|| AppError::new("Decrypted image is no longer available."))?;
+    if raw != row.mapper_path || !owns_raw(&dir, &session, &mount)? {
+        return Err(AppError::new("Decrypted image changed. Refresh sessions."));
+    }
+    let tools = Tools::for_operation(None, destination.is_some())?;
+    if let Some(path) = destination {
+        if session.filesystem_mount_id.is_some() || session.process.is_some() || needs_recovery(&dir)? {
+            return Err(AppError::new("Close the previous filesystem session before mounting again."));
+        }
+        let path = absolute_path(path)?;
+        if path.starts_with(&runtime.path) || mount_at(&path)?.is_some()
+            || fs::read_dir(&path).map_err(|e| AppError::io("Inspect mountpoint", e))?.next().is_some()
+        {
+            return Err(AppError::new("Choose an empty, unmounted directory outside session storage."));
+        }
+        session.mountpoint = path;
+        save_session(&dir, &session)?;
+        start_filesystem(&tools, &dir, &mut session, None)?;
+    } else {
+        if row.mountpoint.as_ref() != Some(&session.mountpoint) || session.filesystem_mount_id.is_none() {
+            return Err(AppError::new("The filesystem mount changed. Refresh sessions."));
+        }
+        drain_filesystem(&tools, &dir, &session)?;
+        reset_view(&runtime, &dir, &mut session)?;
+    }
+    Ok(())
+}
+
+fn reset_view(runtime: &Runtime, dir: &Path, session: &mut Session) -> AppResult<()> {
+    if session.created_mountpoint {
+        let _ = fs::remove_dir(&session.mountpoint);
+    }
+    for marker in ["ready", "recovering", "stopped"] {
+        match fs::remove_file(dir.join(marker)) {
+            Ok(()) => (),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(AppError::io("Clear filesystem acknowledgement", e)),
+        }
+    }
+    session.process = None;
+    session.filesystem_mount_id = None;
+    session.created_mountpoint = false;
+    session.mountpoint = runtime.path.join("unmounted");
+    save_session(dir, session)
+}
+
+#[test]
+fn drained_view_can_mount_again_without_old_worker_receipts() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let runtime = Runtime { path: root.path().into(), _lock: File::create(&source).unwrap() };
+    let (dir, mut s) = runtime.reserve(&source, None, false, Provider::Veracrypt4, None).unwrap();
+    s.raw_mount_id = Some(5);
+    s.filesystem_mount_id = Some(6);
+    s.process = process_identity(std::process::id());
+    for marker in ["ready", "stopped", "recovering"] {
+        fs::write(dir.join(marker), b"stopped\n").unwrap();
+    }
+    reset_view(&runtime, &dir, &mut s).unwrap();
+    let saved = runtime.sessions().unwrap().pop().unwrap().1;
+    assert_eq!(saved.raw_mount_id, Some(5));
+    assert!(saved.process.is_none() && saved.filesystem_mount_id.is_none());
+    assert!(!needs_recovery(&dir).unwrap());
+    assert_eq!(shutdown_state(&dir).unwrap(), ShutdownState::Unacknowledged);
 }
 
 fn unmount(

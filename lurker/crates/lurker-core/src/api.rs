@@ -377,7 +377,7 @@ pub struct SystemProbe {
     pub tools: Vec<ToolStatus>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActiveVolume {
     /// Session inventory records are observations. Absence is never authority.
     #[serde(default, skip_serializing_if = "Option::is_none")]

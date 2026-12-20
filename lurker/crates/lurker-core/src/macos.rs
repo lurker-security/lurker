@@ -469,6 +469,7 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
             backend: match v.kind {
                 VolumeType::Veracrypt => Some("veracrypt-macfuse".into()),
                 VolumeType::Apple => Some("hdiutil".into()),
+                VolumeType::Apfs => Some("diskutil".into()),
                 _ => None,
             },
             privilege_mode: authority::mode(&v),

@@ -165,6 +165,46 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
     }
 }
 
+pub(crate) fn change_session(
+    row: &crate::ActiveVolume,
+    close: UnmountCommand,
+    destination: Option<&Path>,
+    output: Output,
+) -> AppResult<()> {
+    let mut ctx = AppContext::new(&CommandAction::Unmount(close), output)?;
+    let active = resolve_umount_target(&row.mapper_path, None)?;
+    if active.mapper_name != row.mapper_name || active.mountpoint != row.mountpoint
+        || crate::linux::mapper_session(&active.mapper_path).is_none()
+        || active_mapper_volume_type(&mut ctx, &active.mapper_name)?.is_none()
+    {
+        return Err(AppError::new("Active mapping changed. Refresh sessions."));
+    }
+    let _source = if let Some(path) = row.source_path.as_deref().filter(|p| p.is_file()) {
+        let file = lock_file_source(path)?;
+        verify_mapper_source(&mut ctx, &active.mapper_name, &file, path)?;
+        Some(file)
+    } else {
+        None
+    };
+    if let Some(path) = destination {
+        let target = MountTarget::pin(path)?;
+        ctx.tools.mount = Some(crate::trusted_system_executable("mount")?);
+        return mount_open_mapper(&mut ctx, &active.mapper_name, &target, row.readonly);
+    }
+    let point = active.mountpoint.as_deref().ok_or_else(|| AppError::new("No mounted filesystem."))?;
+    let mount = mount_at_target(&read_mountinfo()?, point)?
+        .ok_or_else(|| AppError::new("The mount is no longer active."))?;
+    if mount.fs_type == "zfs" && mount.source.as_deref() == Some(Path::new(&active.mapper_name)) {
+        return export_zfs(&mut ctx, &active.mapper_name, Some(point));
+    }
+    if mount.source.as_deref().map(crate::linux::canonical_device_path)
+        != Some(crate::linux::canonical_device_path(&active.mapper_path))
+    {
+        return Err(AppError::new("Mount source changed. Refresh sessions."));
+    }
+    unmount_unchanged(&mut ctx, &mount)
+}
+
 fn unmount_device(ctx: &mut AppContext, command: UnmountCommand) -> AppResult<()> {
     // Hold the same inode lock used by create and mount for source-addressed
     // closes, including the opt-in shutdown hook.
