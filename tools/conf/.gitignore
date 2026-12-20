@@ -1,0 +1,7 @@
+/site.toml
+/inventory.yml
+/ssh_config
+/keys/
+/host_vars/
+*.key
+*.pem
