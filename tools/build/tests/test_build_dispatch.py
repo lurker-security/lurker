@@ -86,6 +86,18 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(self.transport.python.call_args.args[2], [
             "/work/build-example", "/build/build-example/work", "/build/build-example/output/evidence"])
 
+    def test_progress_uses_existing_polls_and_only_reports_changes(self):
+        running = dict(status="running", progress=dict(stage="b04", command="native-build-exit"))
+        self.remote.side_effect = [running, running, RemoteError("lost"), running, self.terminal]
+        with patch.object(dispatch, "notice") as notice:
+            self.assertEqual(self.invoke(), self.result)
+        messages = [call.args[1] for call in notice.call_args_list]
+        self.assertEqual(len(messages), 5)
+        self.assertIn("B04 native-build-exit", messages[1])
+        self.assertTrue(messages[1].endswith("/work/b04/native-build-exit/native.log"))
+        self.assertIn("SSH interrupted", messages[2])
+        self.assertEqual(messages[1], messages[3])
+
     def test_lost_launch_and_copy(self):
         self.remote.side_effect = [RemoteError("lost"), self.terminal, self.terminal]
         self.collect.side_effect = [RemoteError("lost copy"), None]

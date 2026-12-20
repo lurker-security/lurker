@@ -1,6 +1,6 @@
 """Run independent native Build assignments under one frozen plan."""
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import timedelta
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from lurker_lab.common.inventory import HOST_IDS, Host
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.ssh import SSH
-from .dispatch import dispatch
+from .dispatch import dispatch, notice
 from .stage import RELEASE_SECONDS, redact
 from .verify import verify_host
 
@@ -52,6 +52,12 @@ def coordinate(root, plan, site, *, collecting=False):
                 results[name] = item | {"status": "ERROR", "package": None, "problem": redact(str(error))}
             else:
                 packages[name] = item["package"]
+        result = results[name]
+        problem = redact(result.get("problem") or "").strip().splitlines()
+        detail = "  " + ascii(problem[-1][:240])[1:-1] if problem else ""
+        if result.get("stages") and problem:
+            detail += f"  {root}/hosts/{name}/logs"
+        notice(name, result["status"] + detail)
 
     def checkpoint():
         atomic_json(output / "manifest.json", {"schema": 1, "packages": packages})
@@ -64,7 +70,7 @@ def coordinate(root, plan, site, *, collecting=False):
         if collecting and output is not None and not origin and not path.exists() and progress.exists():
             state = read_json(progress)
             if not state["intent"] and state.get("blocked", {}).get("status") == "BLOCKED":
-                results[name] = state["blocked"]
+                accept(name, state["blocked"])
                 continue
         if origin and not path.exists():
             raise ValueError(f"{name}: original receipt missing, refusing rebuild")
@@ -95,8 +101,13 @@ def coordinate(root, plan, site, *, collecting=False):
         selected = {key: hosts[key] for key in pending}
         order, resolve = contacts(pool, selected, plan["deadline"], SSH)
         jobs = {pool.submit(run, name): name for name in order}
-        for future in as_completed(jobs):
-            name = jobs[future]
+        while jobs:
+            done, _ = wait(jobs, timeout=120, return_when=FIRST_COMPLETED)
+            if not done:
+                notice("Build", f"{len(results)}/{len(hosts)} finished, waiting for {', '.join(jobs.values())}")
+                continue
+            future = done.pop()
+            name = jobs.pop(future)
             accept(name, future.result())
             if output is not None and results[name]["status"] == "BLOCKED":
                 progress = root / "hosts" / name / "progress.json"

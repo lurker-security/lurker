@@ -51,9 +51,11 @@ class BuildCliTests(unittest.TestCase):
         self.enterContext(patch("lurker_lab.common.transport.contact.time.sleep"))
         ssh = self.enterContext(patch("lurker_lab.build.coordinator.SSH", side_effect=replies))
         output = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        progress = self.enterContext(contextlib.redirect_stderr(io.StringIO()))
         self.assertEqual(cli.main(["all", "--config", str(site), "--repo", ".", "--commit", "HEAD",
                                    "--output", plan["output"]]), 2)
         self.assertEqual(output.getvalue().splitlines()[0], folder.name)
+        self.assertEqual(progress.getvalue().count("BLOCKED"), 11)
         self.assertEqual(ssh.call_count, 12)
         results = folder / "results.json"
         self.assertEqual(len(read_json(results)["hosts"]), 11)
