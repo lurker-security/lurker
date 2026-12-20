@@ -6,8 +6,9 @@ import shutil
 import subprocess
 
 from lurker_lab.common.downloads import fetch_pinned
+from lurker_lab.common.records import atomic_json
 from .probes import capability, resolve_tool, tool_environment
-from .sdk_inputs import rustup_input
+from .sdk_inputs import rust_input
 from .sdk_steps import command, observe
 
 
@@ -28,12 +29,12 @@ def prepare(host, identity, profile, cache, journal, *, apply):
     rustup = resolve_tool("rustup", host, environment)
     changes = []
     if not rustup and apply and "rustup" not in host.tools:
+        source = rust_input(identity)
         native = shutil.which("rustup-init", path=environment["PATH"])
         if native:
-            source = observe(native, ["--version"], environment)
+            source["native_installer"] = observe(native, ["--version"], environment)
         else:
-            source = rustup_input(identity)
-            native = str(fetch_pinned(source, Path(cache) / "downloads"))
+            native = str(fetch_pinned(source["installer"], Path(cache) / "downloads"))
             Path(native).chmod(0o700)
         changes.append(command("sdk-rustup", ["rustup-init", "-y", "--no-modify-path", "--profile", "minimal",
                                                 "--default-toolchain", "stable"],
@@ -42,6 +43,9 @@ def prepare(host, identity, profile, cache, journal, *, apply):
         rustup = str(cargo_home / "bin/rustup")
     selected = active_toolchain(rustup, environment) if rustup else None
     if rustup and not selected and apply:
+        source = rust_input(identity)
+        changes.append(command("sdk-rust-toolchain", [rustup, "toolchain", "install", "stable", "--profile", "minimal"],
+                               environment, journal, source=source))
         changes.append(command("sdk-rust-default", [rustup, "default", "stable"], environment, journal))
         selected = active_toolchain(rustup, environment)
     tools, records = {}, []
@@ -69,4 +73,5 @@ def prepare(host, identity, profile, cache, journal, *, apply):
     else:
         records.append(capability("sdk.rustup", {"active_toolchain": True}, {"path": rustup, "toolchain": selected}, False,
                                   "Apply setup to initialize the login account's rustup toolchain."))
+    atomic_json(Path(journal) / "rust-toolchain.json", {"schema": 1, "selected": selected, "tools": tools, "capabilities": records})
     return tools, changes, records

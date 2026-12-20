@@ -12,7 +12,7 @@ from .probes import resolve_tool, tool_environment, tool_probe
 TOOLS = {
     "git": ("git", "git-base", "dev-vcs/git"),
     "python": ("python", "python3", "dev-lang/python"),
-    "uv": ("uv", "dev-python/uv", "python313-uv"),
+    "uv": ("uv", "dev-python/uv"),
     "rustup": ("rustup", "rustup-init"),
     "go": ("go", "golang", "golang-go", "dev-lang/go"),
     "java": ("openjdk", "jdk-openjdk", "dev-java/openjdk-bin"),

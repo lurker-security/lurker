@@ -13,7 +13,7 @@
     "app-crypt/age",
     "sys-devel/bc",
     "dev-vcs/git", "dev-lang/python", "sys-devel/gcc", "dev-build/make", "dev-util/pkgconf",
-    "dev-build/cmake", "dev-build/ninja", "dev-build/meson", "dev-python/uv", "dev-libs/boost",
+    "dev-build/cmake", "dev-build/ninja", "dev-build/meson", "dev-python/uv", "dev-lang/go", "dev-libs/boost", "dev-java/openjdk-bin",
     "dev-java/maven-bin", "sys-fs/fuse:0", "sys-fs/fuse:3", "dev-libs/openssl", "dev-libs/libgcrypt", "sys-apps/pcsc-lite",
     "sys-fs/cryptsetup", "sys-fs/btrfs-progs", "sys-fs/xfsprogs", "sys-fs/e2fsprogs", "sys-fs/ntfs3g",
     "sys-fs/exfatprogs", "sys-fs/dosfstools", "sys-apps/util-linux", "x11-libs/libxkbcommon",

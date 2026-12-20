@@ -15,7 +15,6 @@
   "optional_packages": ["zfsutils-linux"],
   "packages": [
     "perl",
-    "rustup",
     "age",
     "bc",
     "direnv",

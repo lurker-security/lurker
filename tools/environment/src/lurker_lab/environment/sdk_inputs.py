@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import tomllib
 from urllib.parse import unquote, urlsplit
 
 from lurker_lab.common.dependencies import inputs
@@ -27,16 +28,22 @@ def at_least(value, minimum):
     return tuple(map(int, value.split("."))) >= tuple(map(int, minimum.split(".")))
 
 
-def uv_input():
-    raw, origin = metadata("https://api.github.com/repos/astral-sh/uv/releases/latest")
-    release = json.loads(raw)
-    tag = version(release["tag_name"])
-    url = f"https://github.com/astral-sh/uv/releases/download/{tag}/uv-installer.sh"
-    installer, = (asset for asset in release["assets"] if asset["name"] == "uv-installer.sh")
-    if installer["browser_download_url"] != url or not re.fullmatch(r"sha256:[0-9a-f]{64}", installer.get("digest") or ""):
-        raise ValueError("invalid uv installer origin or checksum")
-    return {"version": tag, "url": url, "sha256": installer["digest"].removeprefix("sha256:"),
-            "bytes": installer["size"], "metadata": origin}
+def uv_input(identity):
+    raw, origin = metadata("https://pypi.org/pypi/uv/json")
+    data = json.loads(raw)
+    release = version(data["info"]["version"])
+    tags = {("Linux", "x86_64"): "manylinux_2_17_x86_64",
+            ("Darwin", "arm64"): "macosx_11_0_arm64"}
+    tag = tags[(identity.system, identity.arch)]
+    matches = [item for item in data["urls"] if item["filename"].endswith(".whl")
+               and tag in item["filename"] and not item["yanked"]]
+    if len(matches) != 1:
+        raise ValueError("vendor has no unique uv wheel for the native platform")
+    item = matches[0]
+    if urlsplit(item["url"]).hostname != "files.pythonhosted.org":
+        raise ValueError("unexpected uv distribution host")
+    return {"version": release, "url": item["url"], "sha256": item["digests"]["sha256"],
+            "bytes": item["size"], "metadata": origin}
 
 
 def go_input(identity):
@@ -93,11 +100,25 @@ def java_input(identity):
             "bytes": package["size"], "metadata": origin}
 
 
-def rustup_input(identity):
+def rust_input(identity):
+    raw, origin = metadata("https://static.rust-lang.org/dist/channel-rust-stable.toml")
+    checksum = https_bytes(origin["url"] + ".sha256").decode().split()[0]
+    if origin["sha256"] != checksum:
+        raise ValueError("Rust channel manifest digest mismatch")
+    manifest = tomllib.loads(raw.decode())
+    release = version(manifest["pkg"]["rust"]["version"].split()[0])
     triple = {("Linux", "x86_64"): "x86_64-unknown-linux-gnu",
               ("Darwin", "arm64"): "aarch64-apple-darwin",
               ("FreeBSD", "amd64"): "x86_64-unknown-freebsd",
               ("NetBSD", "amd64"): "x86_64-unknown-netbsd"}[(identity.system, identity.arch)]
-    url = f"https://static.rust-lang.org/rustup/dist/{triple}/rustup-init"
+    if not manifest["pkg"]["rust"]["target"][triple]["available"]:
+        raise ValueError("stable Rust is unavailable on the native platform")
+    raw, installer_origin = metadata("https://static.rust-lang.org/rustup/release-stable.toml")
+    installer_version = version(tomllib.loads(raw.decode())["version"])
+    url = f"https://static.rust-lang.org/rustup/archive/{installer_version}/{triple}/rustup-init"
     digest = https_bytes(url + ".sha256").decode().split()[0]
-    return {"url": url, "sha256": digest}
+    if not re.fullmatch(r"[a-f0-9]{64}", digest):
+        raise ValueError("invalid rustup installer digest")
+    return {"version": release, "target": triple, "metadata": origin,
+            "installer": {"version": installer_version, "url": url, "sha256": digest,
+                          "metadata": installer_origin}}
