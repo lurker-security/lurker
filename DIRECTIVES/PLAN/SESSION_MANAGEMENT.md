@@ -16,29 +16,29 @@ legacy path lookups and compatibility aliases.
 | Directory | Contents | Lifetime |
 | --- | --- | --- |
 | `lurker-run/` | Backend locks, PIDs, sockets, journals, private mounts and worker results | The backend removes each file as soon as it no longer needs it. |
-| `lurker-session/` | One optional file per tracked vault or directory for display in CLI and Desktop | The user may delete one record or the entire list at any time. |
+| `lurker-session/` | One subdirectory per tracked session | The user may delete one subdirectory or the entire list at any time. |
 
 **Storage operations never depend on tracking.** Open, mount, unmount,
 close, duplicate-open checks, recovery and shutdown use the OS and backend
 runtime directly. Treat all record writes and removals as best effort.
 Missing, unreadable, unwritable or corrupt records cannot block, undo or
-change the result or exit status of any storage operation.
+change the result or exit status of any storage operation. Keep credentials
+out of both trees.
 
 ### Tracking
 
-- Write one record after Lurker successfully opens a closed vault or mounts
-  a closed vault or directory. Store only enough to identify that particular
-  opening or mount. Neither directory may contain credentials.
+- When Lurker opens a closed vault or mounts a closed vault or directory,
+  create a subdirectory named after it. Add a suffix only to avoid collisions.
 - Read existing records to list or inspect sessions. Check live state for
   those entries only. Never rebuild the list from mounts, backend runtime
   files or devices opened outside Lurker.
-- Deleting a record forgets that item. Deleting the entire list forgets all
-  tracked items. Both take effect on the next read. Nothing is unmounted,
-  locked or stopped. Direct operations by target still work.
+- Delete one session subdirectory to forget that item or all of them to
+  forget the entire list. The next read reflects the deletion. Nothing is
+  unmounted, locked or stopped. Direct operations by target still work.
 - A forgotten vault stays forgotten through filesystem unmount and remount.
   Track new opens and mounts normally, including a forgotten item once
   closed and reopened. Keep no record of deletions.
-- Remove the matching record once storage is confirmed closed. Prune
+- Remove the session subdirectory once storage is confirmed closed. Prune
   confirmed stale records on close, on `session list` and when opening
   or refreshing Sessions.
   No background cleanup, database or history.
@@ -140,6 +140,10 @@ Use one `session` action for listing and inspection only.
 
 Resolve a unique source, mapping or mountpoint. Refuse missing or ambiguous
 targets. Return a JSON array for list and a JSON object for status.
+
+Where supported, `lurker mount SOURCE MOUNTPOINT` reuses an already open
+vault, including unprivileged LUKS and VeraCrypt file vaults on Linux.
+Mounting a forgotten vault this way leaves it untracked.
 
 Use `lurker close` for vaults and `lurker unmount` for encrypted directories.
 Use OS `mount` and `umount` for filesystem-only operations where supported.
