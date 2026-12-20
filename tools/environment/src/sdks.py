@@ -1,4 +1,4 @@
-"""Prepare shared user SDKs before native build capability checks."""
+"""Inspect the selected toolchains and record the resolved executables."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -8,12 +8,12 @@ from . import go_sdk, java_sdk, rust_sdk
 from .probes import resolve_tool, tool_environment
 
 
-def prepare(host, identity, profile, cache, journal, *, apply):
-    changes, capabilities = [], []
-    for module in (rust_sdk, go_sdk, java_sdk):
-        paths, steps, records = module.prepare(host, identity, profile, cache, journal, apply=apply)
+def inspect(host, profile, journal):
+    capabilities = []
+    for paths, records in (rust_sdk.inspect(host, profile, journal),
+                           go_sdk.inspect(host, profile),
+                           java_sdk.inspect(host, profile, journal)):
         host = replace(host, tools=host.tools | paths)
-        changes.extend(steps)
         capabilities.extend(records)
     # Resolve before adding the alias directory so Apply replaces any
     # managed links to previously provisioned private PQ tools.
@@ -23,4 +23,4 @@ def prepare(host, identity, profile, cache, journal, *, apply):
     host = replace(host, tools=host.tools | installed)
     record = {"schema": 1, "tools": host.tools, "capabilities": capabilities}
     atomic_json(Path(journal) / "toolchain-lock.json", record)
-    return host, changes, capabilities, record
+    return host, capabilities, record

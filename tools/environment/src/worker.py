@@ -115,13 +115,11 @@ def execute(request, job):
 
 
 def evaluate(host, identity, profile, request, job, lockfile, previous, changes, capabilities, *, lock, lock_owner):
-    """Evaluate native requirements after the package inventory or installation."""
+    """Evaluate native requirements after reading the installed packages."""
     roots = host.resolved_roots(identity.home)
     host = replace(host, tools=select_tools(profile, request['host']['tools']) |
                    {name: request[name] for name in ('python', 'git') if request[name]})
-    host, sdk_changes, sdk_capabilities, toolchains = sdks.prepare(
-        host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply")
-    changes.extend(sdk_changes)
+    host, sdk_capabilities, toolchains = sdks.inspect(host, profile, job)
     alias_changes, alias_capability, alias_directory = tool_aliases.prepare(
         host, roots["cache_root"], job, apply=request["action"] == "apply")
     changes.extend(alias_changes)

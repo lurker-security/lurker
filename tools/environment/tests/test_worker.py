@@ -41,7 +41,7 @@ class WorkerTests(unittest.TestCase):
                 "toolchains": {"go": "old"}, "capabilities": []})
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.worker.HostLock"), \
-                 patch("lurker_lab.environment.worker.sdks.prepare", return_value=(host, [], [], {})), \
+                 patch("lurker_lab.environment.worker.sdks.inspect", return_value=(host, [], {})), \
                  patch("lurker_lab.environment.worker.age_probe.probe", return_value={"id": "file.age-pq", "status": "ready"}), \
                  patch("lurker_lab.environment.worker.gnupg_probe.probe", return_value=[]), \
                  patch("lurker_lab.environment.worker.cms_probe.probe", return_value=[]), \
@@ -83,7 +83,7 @@ class WorkerTests(unittest.TestCase):
             atomic_json(root / "dependency-lock.json", {"packages": {}})
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.worker.HostLock"), \
-                 patch("lurker_lab.environment.worker.sdks.prepare", return_value=(host, [], [], {})), \
+                 patch("lurker_lab.environment.worker.sdks.inspect", return_value=(host, [], {})), \
                  patch("lurker_lab.environment.worker.age_probe.probe", return_value={"id": "file.age-pq", "status": "ready"}), \
                  patch("lurker_lab.environment.worker.gnupg_probe.probe", return_value=[]), \
                  patch("lurker_lab.environment.worker.cms_probe.probe", return_value=[]), \
@@ -107,7 +107,7 @@ class WorkerTests(unittest.TestCase):
             stack.enter_context(patch('lurker_lab.environment.worker.HostLock'))
             replacements = {
                 'parse_identity': identity, 'measure_resources': ({}, []),
-                'sdks.prepare': (host, [], [], {}), 'observe_packages': (native_lock, []),
+                'sdks.inspect': (host, [], {}), 'observe_packages': (native_lock, []),
                 'probe_capabilities': [], 'linux_kernel.probe': [],
                 'age_probe.probe': {'id': 'file.age-pq', 'status': 'ready'},
                 'gnupg_probe.probe': [], 'cms_probe.probe': [],
@@ -144,7 +144,7 @@ class WorkerTests(unittest.TestCase):
             replacements = {
                 "parse_identity": identity,
                 "measure_resources": ({}, []),
-                "sdks.prepare": (host, [], [], {}), "observe_packages": (native_lock, []),
+                "sdks.inspect": (host, [], {}), "observe_packages": (native_lock, []),
                 "probe_capabilities": [], "linux_kernel.probe": [],
                 "observe_checkout": {"path": str(development)},
                 "age_probe.probe": {"id": "file.age-pq", "status": "ready"},

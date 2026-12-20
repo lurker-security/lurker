@@ -4,12 +4,12 @@ from pathlib import Path
 import re
 from subprocess import SubprocessError
 
+from lurker_lab.common.checks.probes import observe
 from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.records import sha256_file
 from . import fedora_go
 from .probes import capability, resolve_tool, tool_environment
 from .sdk_inputs import at_least
-from .sdk_steps import observe
 
 
 LICENSE_SDKS = {"fedora", "gentoo"}
@@ -54,10 +54,10 @@ def observe_go(path, environment, host_id):
     return record | {"goroot": goroot, "runtime_license": license_file}
 
 
-def prepare(host, identity, profile, cache, journal, *, apply):
+def inspect(host, profile):
     engines = profile.get("directory_engines", ["gocryptfs", "cryfs", "cryptomator"])
     if "gocryptfs" not in engines:
-        return {}, [], []
+        return {}, []
     environment = tool_environment(host, profile)
     require_license = host.id in LICENSE_SDKS
     path = resolve_tool("go", host, environment)
@@ -73,4 +73,4 @@ def prepare(host, identity, profile, cache, journal, *, apply):
         records.append(capability(
             "sdk.go-runtime-license", {"compiler_license_present": True}, actual,
             actual.get("runtime_license") is not None, action))
-    return ({"go": path} if ready else {}), [], records
+    return ({"go": path} if ready else {}), records

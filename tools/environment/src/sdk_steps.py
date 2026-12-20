@@ -1,10 +1,9 @@
-"""Journal login-user SDK operations and their executable identities."""
+"""Journal login-user build commands and their executable identities."""
 
 import os
 from pathlib import Path
 import subprocess
 
-from lurker_lab.common.checks.probes import observe
 from lurker_lab.common.records import atomic_json, sha256_file
 
 

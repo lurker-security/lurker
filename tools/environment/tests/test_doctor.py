@@ -31,7 +31,7 @@ class DoctorTests(unittest.TestCase):
             forbidden = [stack.enter_context(patch("lurker_lab.environment.worker." + name))
                          for name in ("HostLock", "checkout_source", "private_directory")]
             probes = {
-                "sdks.prepare": (host, [], [], {}), "tool_aliases.prepare": ([], {"id": "alias", "status": "ready"}, None),
+                "sdks.inspect": (host, [], {}), "tool_aliases.prepare": ([], {"id": "alias", "status": "ready"}, None),
                 "probe_capabilities": [], "linux_kernel.probe": [],
                 "age_probe.probe": {"id": "file.age-pq", "status": "ready"},
                 "gnupg_probe.probe": [{"id": "file.gnupg-passphrase", "status": "ready"},
@@ -49,15 +49,14 @@ class DoctorTests(unittest.TestCase):
             file_checks = {c["id"]: c["status"] for c in result["capabilities"] if c.get("id", "").startswith("file.")}
             self.assertEqual(file_checks, {"file.age-pq": "ready", "file.gnupg-passphrase": "ready",
                                            "file.cms-shared": "blocked"})
-            for name in ("sdks.prepare", "tool_aliases.prepare"):
-                self.assertIs(mocks[name].call_args.kwargs["apply"], False)
+            self.assertIs(mocks["tool_aliases.prepare"].call_args.kwargs["apply"], False)
             modules = mocks["linux_kernel.probe"].call_args.kwargs["required"]
             self.assertIn("kernel.module.dm_crypt", modules)
             self.assertTrue(modules.isdisjoint({"kernel.module." + name for name in ("ufs", "apfs", "hammer2")}))
             for method in forbidden:
                 method.assert_not_called()
             self.assertEqual(list(root.iterdir()), [])
-            mocks["sdks.prepare"].side_effect = ValueError("bad SDK")
+            mocks["sdks.inspect"].side_effect = ValueError("bad SDK")
             result = inspect_native(host, identity, profile, tools, root)
             self.assertEqual(result["capabilities"][-1]["status"], "blocked")
             self.assertEqual(result["capabilities"][-1]["action"], "bad SDK")

@@ -19,9 +19,9 @@ def active_toolchain(rustup, environment):
     return value
 
 
-def prepare(host, identity, profile, cache, journal, *, apply):
+def inspect(host, profile, journal):
     if profile["rust"] != "rustup":
-        return {}, [], []
+        return {}, []
     environment = tool_environment(host, profile)
     rustup = resolve_tool("rustup", host, environment)
     selected = active_toolchain(rustup, environment) if rustup else None
@@ -44,4 +44,4 @@ def prepare(host, identity, profile, cache, journal, *, apply):
         records.append(capability("sdk.rustup", {"active_toolchain": True}, {"path": rustup, "toolchain": selected}, False,
                                   "Apply setup to initialize the login account's rustup toolchain."))
     atomic_json(Path(journal) / "rust-toolchain.json", {"schema": 1, "selected": selected, "tools": tools, "capabilities": records})
-    return tools, [], records
+    return tools, records

@@ -2,12 +2,12 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.environment.rust_sdk import active_toolchain, prepare
+from lurker_lab.environment.rust_sdk import active_toolchain, inspect
 
 
 class RustTests(unittest.TestCase):
-    def test_system_rust_profile_cannot_initialize_rustup(self):
-        self.assertEqual(prepare(None, None, {"rust": "system"}, None, None, apply=True), ({}, [], []))
+    def test_system_rust_profile_needs_no_rustup(self):
+        self.assertEqual(inspect(None, {"rust": "system"}, None), ({}, []))
 
     def test_active_toolchain_preserves_existing_selection(self):
         with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, "stable-x86_64-unknown-linux-gnu (default)\n", "")):

@@ -30,13 +30,13 @@ def runtime_observation(host, environment, journal):
     return observed | {"jlink": jlink, "runtime_modules": modules}, set(MODULES).issubset(modules)
 
 
-def prepare(host, identity, profile, cache, journal, *, apply):
+def inspect(host, profile, journal):
     engines = profile.get("directory_engines", ("cryptomator",))
     if host.id != "gentoo" or "cryptomator" not in engines:
-        return {}, [], []
+        return {}, []
     environment = tool_environment(host, profile)
     observed, ready = runtime_observation(host, environment, journal)
     record = capability(CAPABILITY, {"modules": list(MODULES), "minimum_major": JDK_MINIMUM}, observed, ready,
                         f"Apply setup or select JDK {JDK_MINIMUM} or later with runtime image support.")
     tools = {"java": observed["path"]} if ready else {}
-    return tools, [], [record]
+    return tools, [record]
