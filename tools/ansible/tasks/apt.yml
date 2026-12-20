@@ -1,8 +1,15 @@
 ---
+- name: Upgrade all packages on the current Debian or Ubuntu release
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: safe
+    force_apt_get: true
+    fail_on_autoremove: true
+  when: upgrade_packages
+
 - name: Install Debian or Ubuntu packages
   ansible.builtin.apt:
     name: "{{ install_packages }}"
-    update_cache: "{{ upgrade_packages }}"
-    state: "{{ package_state }}"
+    state: present
     install_recommends: false
     fail_on_autoremove: true

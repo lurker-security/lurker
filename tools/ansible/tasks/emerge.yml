@@ -35,8 +35,11 @@
 
 - name: Prefer Gentoo binaries and allow source builds
   community.general.portage:
-    name: "{{ install_packages }}"
-    state: "{{ package_state }}"
+    name: "{{ ['@world'] + install_packages if upgrade_packages else install_packages }}"
+    state: "{{ 'latest' if upgrade_packages else 'present' }}"
+    deep: "{{ upgrade_packages }}"
+    newuse: "{{ upgrade_packages }}"
+    noreplace: "{{ not upgrade_packages }}"
     usepkg: true
     getbinpkg: true
     oneshot: true

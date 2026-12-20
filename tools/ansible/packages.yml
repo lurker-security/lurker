@@ -6,7 +6,6 @@
   become: false
   vars:
     upgrade_packages: "{{ upgrade | default(false) | bool }}"
-    package_state: "{{ 'latest' if upgrade_packages else 'present' }}"
     setup_inputs: "{{ lookup('file', playbook_dir + '/../common/src/lurker_lab/common/dependencies/setup.json') | from_json }}"
     target_profile: "{{ lookup('file', playbook_dir + '/../environment/src/profiles/' + platform + '.json') | from_json }}"
     package_minimums: "{{ target_profile.get('package_minimums', {}) }}"

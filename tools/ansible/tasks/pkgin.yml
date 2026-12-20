@@ -3,17 +3,18 @@
 - name: Install the selected NetBSD packages with pkgin
   ansible.builtin.shell: |
     set -eu
-    upgrade={{ 'yes' if upgrade_packages else 'no' }}
-    if [ "$upgrade" = yes ]; then /usr/pkg/bin/pkgin -y update; fi
+    before=$(/usr/pkg/sbin/pkg_info -e '*')
+    if {{ 'true' if upgrade_packages else 'false' }}; then
+      /usr/pkg/bin/pkgin -y update
+      /usr/pkg/bin/pkgin -y full-upgrade
+    fi
     set --
     for package in {{ install_packages | map('quote') | join(' ') }}; do
-      if [ "$upgrade" = yes ] || ! /usr/pkg/sbin/pkg_info -q -e "$package-[0-9]*"; then
+      if ! /usr/pkg/sbin/pkg_info -q -e "$package-[0-9]*"; then
         set -- "$@" "$package"
       fi
     done
-    test "$#" -gt 0 || exit 0
-    before=$(/usr/pkg/sbin/pkg_info -e '*')
-    /usr/pkg/bin/pkgin -y install "$@"
+    if [ "$#" -gt 0 ]; then /usr/pkg/bin/pkgin -y install "$@"; fi
     after=$(/usr/pkg/sbin/pkg_info -e '*')
     if [ "$before" != "$after" ]; then echo changed; fi
   environment:

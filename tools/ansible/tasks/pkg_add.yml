@@ -1,8 +1,14 @@
 ---
+- name: Upgrade all packages for this OpenBSD release
+  community.general.openbsd_pkg:
+    name: '*'
+    state: latest
+  when: upgrade_packages
+
 - name: Install OpenBSD packages
   community.general.openbsd_pkg:
     name: "{{ install_packages }}"
-    state: "{{ package_state }}"
+    state: present
 
 - name: Check installed OpenBSD package minimums
   ansible.builtin.command:
