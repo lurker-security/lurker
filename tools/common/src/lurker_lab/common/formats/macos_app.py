@@ -17,7 +17,6 @@ from lurker_lab.common.formats.unix_stage import HOST_FUSE, link_target
 
 PRODUCTS = ("lurker", "lurker-helper", "lurker-desktop")
 GENERATED = {"Contents/Info.plist", "Contents/PkgInfo", "Contents/Resources/Lurker.icns", "Contents/_CodeSignature/CodeResources"}
-EXTERNAL = {"/usr/local/lib/libfuse.2.dylib", "/usr/local/lib/libfuse-t.dylib"}
 MACHO_MAGIC = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"}
 
 
@@ -27,6 +26,11 @@ FILESYSTEM_HELPERS = {
     "mkfs.xfs": None,
     "mkntfs": None,
     "ntfs2btrfs": None,
+}
+FUSE_LINKS = {
+    "Contents/Helpers/lurker-veracrypt": "/usr/local/lib/libfuse.2.dylib",
+    "Contents/Helpers/cryfs": "/usr/local/lib/libfuse-t.dylib",
+    **{"Contents/Helpers/" + name: library for name, library in FILESYSTEM_HELPERS.items() if library},
 }
 FILESYSTEM_SOURCES = "Resources/backend-sources/filesystems/"
 FILESYSTEM_LICENSES = "Resources/backend-licenses/filesystems/"
@@ -190,6 +194,11 @@ def linkage_targets(name, binary, native, inventory):
                 rpaths.append(normalized(executable, value[len("@executable_path"):].lstrip("/") or "."))
             else:
                 raise ValueError("Java launcher has a nonlocal inherited runtime path")
+    # Only these helpers link a provider. The app must launch with either provider absent.
+    required = FUSE_LINKS.get(name)
+    external = [lib["name"] for lib in binary["libraries"] if lib["name"].startswith("/usr/local/")]
+    if external != ([required] if required else []):
+        raise ValueError(f"unexpected external FUSE dependency for {name}")
     targets = []
     for library in binary["libraries"]:
         value = library["name"]
@@ -197,14 +206,7 @@ def linkage_targets(name, binary, native, inventory):
             if any(part in {"", ".", ".."} for part in value[1:].split("/")):
                 raise ValueError("app system dependency has an ambiguous path")
             target = value
-        elif value in EXTERNAL or value == FILESYSTEM_HELPERS["lklfuse-macfuse"]:
-            # Only native private backend consumers may use external FUSE.
-            if name.startswith("Contents/MacOS/") or name.startswith(java):
-                raise ValueError("product or Java code links an external FUSE library")
-            helper = name.removeprefix("Contents/Helpers/")
-            if ((helper in FILESYSTEM_HELPERS and FILESYSTEM_HELPERS[helper] != value)
-                    or (helper not in FILESYSTEM_HELPERS and value not in EXTERNAL)):
-                raise ValueError("unexpected external FUSE consumer")
+        elif value == required:
             target = value
         else:
             if value.startswith("@rpath/"):

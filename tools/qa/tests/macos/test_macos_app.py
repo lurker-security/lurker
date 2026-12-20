@@ -141,6 +141,23 @@ class MacAppAuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.inspect()
 
+    def test_only_the_matching_helper_can_link_each_external_fuse_library(self):
+        native = '/usr/local/lib/libfuse.2.dylib'
+        fuset = '/usr/local/lib/libfuse-t.dylib'
+        guardian = '/usr/local/lib/libfuse3.4.dylib'
+        for helper, expected in [('lurker-veracrypt', native), ('cryfs', fuset), ('gocryptfs', None),
+                                 ('lurker-cryptomator', None), ('lklfuse-macfuse', guardian),
+                                 ('fuse-exfat-macfuse', native)]:
+            for library in (None, native, fuset, guardian):
+                with self.subTest(helper=helper, library=library):
+                    binary = inspect_macho(self.put('sample', image(extra_command=linkage(12, library) if library else b'')))
+                    name = 'Contents/Helpers/' + helper
+                    if library == expected:
+                        linkage_targets(name, binary, {}, {})
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'external FUSE'):
+                            linkage_targets(name, binary, {}, {})
+
     def test_dependencies_cannot_escape_or_use_developer_paths(self):
         name = 'Contents/Helpers/engine'
         library = 'Contents/Frameworks/libprivate.dylib'

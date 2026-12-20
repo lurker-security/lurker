@@ -15,7 +15,7 @@ import tempfile
 
 from desktop_icons import build_icns
 from macos_backend import (
-    VERACRYPT_FUSE_T_MINIMUM, architectures, minimum_version, sha256, stage_macho,
+    architectures, minimum_version, sha256, stage_macho,
     verify_cryptomator_manifest, verify_folder_manifest, verify_gocryptfs_fuse_helper, verify_veracrypt_manifest,
 )
 
@@ -309,13 +309,13 @@ def main():
             "Lurker\n\n"
             "Drag Lurker.app onto Applications, then eject this disk image.\n"
             "Open Lurker from Applications. No package installer or terminal install is needed.\n\n"
-            "Apple encrypted disk images work with built-in macOS tools.\n"
-            + (f"VeraCrypt support is included. Install FUSE-T {VERACRYPT_FUSE_T_MINIMUM} or later.\n"
-               if selected_fuse == "fuse-t" else
-               "VeraCrypt support is included. Install macFUSE and approve its kernel extension.\n")
-            + "VeraCrypt Btrfs and XFS require macFUSE and administrator-owned helpers.\n"
-              "Use a protected app or have an administrator install lklfuse-macfuse, mkfs.xfs,\n"
-              "mkntfs and ntfs2btrfs from Contents/Helpers in /usr/local/libexec/lurker-filesystems/native-guardian-v2.\n"
+            "Apple encrypted disk images and APFS use built-in macOS tools.\n"
+            "Install only the FUSE providers you need. You can use both with this app.\n"
+            "For VeraCrypt, install macFUSE and approve its kernel extension.\n"
+            "VeraCrypt Btrfs and XFS require native macFUSE 3 and administrator-owned helpers.\n"
+            "If FUSE-T replaced libfuse3.4.dylib, reinstall macFUSE after FUSE-T.\n"
+            "Use a protected app or have an administrator install lklfuse-macfuse, mkfs.xfs,\n"
+            "mkntfs and ntfs2btrfs from Contents/Helpers in /usr/local/libexec/lurker-filesystems/native-guardian-v2.\n"
             + ("Included directory backends: " + ", ".join(options.folder_backends) + ".\n"
                if options.folder_backends else "")
             + ("The bundled directory backends require FUSE-T with FSKit enabled.\n"

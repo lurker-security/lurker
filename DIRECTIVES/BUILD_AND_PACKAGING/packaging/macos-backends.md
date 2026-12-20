@@ -11,7 +11,11 @@ Build VeraCrypt with `python tools/build/packaging/build-macos-backends.py --fus
 Include the [Btrfs and XFS guardian](../../ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md)
 and [patched exFAT driver for CryFS](../../ENVIRONMENT_SETUP/native/macos/exfat-macfuse.md)
 in the [release build](../BUILD.md#select-release-inputs).
-Users install and approve macFUSE and FUSE-T separately as needed.
+The full build requires both providers. Ship one DMG. On the user's Mac,
+Apple images and APFS need neither provider. VeraCrypt uses macFUSE and
+directory mounts use FUSE-T FSKit. The app audit checks each helper's
+external library and rejects FUSE links on the desktop, CLI and helper
+launcher. Users install and approve only the providers they need.
 
 Before signing, set the app directories to `0755` and the non-executable files to `0644`.
 Keep the executable modes and the runtime links. Apply these changes only to the staged copy.
