@@ -36,8 +36,10 @@ def install(site, host, roots, manifest, local):
     log = local / "ansible.log"
     command = ["ansible-playbook", "-i", str(inventory), str(playbook), "--limit", host.id,
                "--ssh-extra-args", shlex.join(ssh_options()[1:]), "--extra-vars", json.dumps(options)]
+    # With a remote TTY, sudo can emit terminal controls alongside the lock owner's JSON.
     env = dict(os.environ, ANSIBLE_CONFIG=str(config), ANSIBLE_HOST_PATTERN_MISMATCH="error",
-               ANSIBLE_INVENTORY_UNPARSED_FAILED="true", ANSIBLE_HOST_KEY_CHECKING="true")
+               ANSIBLE_INVENTORY_UNPARSED_FAILED="true", ANSIBLE_HOST_KEY_CHECKING="true",
+               ANSIBLE_SSH_USETTY="false")
     with log.open("a") as output:
         # Concurrent SSH clients can set the coordinator's shared stdin to nonblocking.
         result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
