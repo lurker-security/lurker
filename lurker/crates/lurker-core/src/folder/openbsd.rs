@@ -130,9 +130,9 @@ pub(super) fn configure_supervisor(command: &mut Command, executable: &Path) -> 
     Ok(())
 }
 
-fn engine_state(owner: Owner, initializing: bool) -> AppResult<PathBuf> {
-    if initializing {
-        let path = runtime()?.join("initial-state");
+fn engine_state(owner: Owner, initialization: Option<&Path>) -> AppResult<PathBuf> {
+    if let Some(dir) = initialization {
+        let path = dir.join("initial-state");
         secure_dir(&path)?;
         return Ok(path);
     }
@@ -159,7 +159,7 @@ fn engine_state(owner: Owner, initializing: bool) -> AppResult<PathBuf> {
 /// unveil inside main, after exec has reset any inherited unveil policy.
 pub(super) fn confine(
     command: &mut Command,
-    _executable: &Path,
+    dir: &Path,
     session: &Session,
     initializing: bool,
 ) -> AppResult<()> {
@@ -176,7 +176,7 @@ pub(super) fn confine(
         ));
     }
     let engine_owner = if initializing { Owner { uid: 0, gid: 0 } } else { owner };
-    let state_path = engine_state(engine_owner, initializing)?;
+    let state_path = engine_state(engine_owner, initializing.then_some(dir))?;
     let state = directory(&state_path)?;
     command
         .env_clear()

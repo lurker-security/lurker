@@ -210,7 +210,7 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(target_os = "openbsd")]
-    { openbsd::confine(&mut command, &executable, &session, initializing)?; }
+    { openbsd::confine(&mut command, &dir, &session, initializing)?; }
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
