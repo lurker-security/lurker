@@ -118,6 +118,22 @@ directory such as `$XDG_RUNTIME_DIR` and private directories under `/tmp` were
 considered before consolidation. Avoid `/var/tmp` for its longer lifetime.
 The exact base and provisioning mechanism remain open.
 
+## Other runtime and temporary paths
+
+Keep the `lurker-run/` rules above for disposable session and process files.
+Group all remaining Lurker-created paths by purpose under these parents,
+including paths created by helpers, native tools, build scripts and tests.
+
+| Current paths | Consolidated paths | Examples |
+| --- | --- | --- |
+| `/var/run/lurker*` | `/var/run/lurker/*` | FreeBSD initialization mountpoints and shutdown snapshots |
+| `/tmp/lurker*` | `/tmp/lurker/*` | Temporary mounts, CGD parameter snapshots and test fixtures |
+
+Apply the same layout to macOS paths spelled with `/private`. Preserve
+private per-user access and administrator control of privileged paths.
+Each operation cleans up its own files. Never purge either parent during
+session cleanup or recursively remove a live mountpoint.
+
 ## Findings and blockers
 
 The main blocker is **independence from runtime files**. Moving existing
@@ -158,6 +174,9 @@ and [native close guarantees](../SPECS/CATALOGS/PLATFORMS.md) through a purge.
 
 ## Acceptance
 
+- [ ] Check generated paths and update helper checks, hooks and test fixtures
+  together. Verify no uncovered `/var/run/lurker*` or `/tmp/lurker*` paths
+  remain outside the agreed directories.
 - [ ] Verify upgrades preserve physical CGD and RAID1C access and reuse
   existing CryFS state. Closing sessions and purging `lurker-run/` must
   leave all persistent data intact.
