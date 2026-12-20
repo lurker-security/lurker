@@ -303,8 +303,7 @@ impl Request {
             }
         }
         if self.has("mode") {
-            let mode = self
-                .requested_mode()
+            self.requested_mode()
                 .ok_or_else(|| AppError::new("Choose --mode privileged or --mode unprivileged."))?;
             if self
                 .method()
@@ -312,16 +311,6 @@ impl Request {
             {
                 return Err(AppError::new(
                     "--mode applies only to LUKS and VeraCrypt file vaults.",
-                ));
-            }
-            // On privileged-only BSDs the elevated CLI parses the original
-            // arguments again. The file route resolves either spelling there.
-            if mode == crate::PrivilegeMode::Unprivileged
-                && cfg!(any(target_os = "linux", target_os = "macos"))
-                && crate::effective_uid() == 0
-            {
-                return Err(AppError::new(
-                    "Unprivileged mode must run as your login user, without sudo.",
                 ));
             }
         }

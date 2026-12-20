@@ -141,8 +141,8 @@ live session.
 - [ ] In `lurker-desktop/src/logic.rs`, `main.rs` and `ui/app-window.slint`
   add two adjacent native Slint choices next to the vault method. Show
   them only for eligible file actions when the OS supports both modes
-  for the chosen method. If a prerequisite is missing, disable that choice
-  and explain why. Hide the control on device selection. Show the owning
+  for the chosen method. Check caller authority and installed prerequisites
+  in the backend at dispatch. Hide the control on device selection. Show the owning
   mode on active sessions.
 - [ ] Keep filesystem and mode choices consistent in both directions.
   If a selection becomes unavailable, retain it disabled and block submit

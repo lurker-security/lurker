@@ -125,8 +125,9 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 Choose **Vault**, **Directory** or **File**, then an action and method. The sidebar follows the [CLI groups](actions.md). The File tab accepts one dropped regular file or a file picked in the form. Choose an output path and credential. Credentials are cleared after submission. Use the zoom controls for text sizing.
 
 The **Privileged** and **Unprivileged** buttons appear beside the method
-only when the OS supports both modes for that file vault. A disabled
-choice explains what is missing. The session list shows the owning mode.
+only when the OS supports both modes for that file vault. Choose either
+compatible mode. Lurker checks permissions and required tools when you
+submit the action. The session list shows the owning mode.
 
 In **Shredder**, drop or choose one regular file. **Scramble** overwrites its contents with random bytes and keeps the file. **Shred** also deletes it after verification, bypassing Trash. Once you click either action, **it starts automatically in 10 seconds**. Click the action in the dialog to start immediately, or cancel with **Cancel**, Escape or by closing the window. Earlier copies may survive on SSDs, in snapshots or in backups.
 

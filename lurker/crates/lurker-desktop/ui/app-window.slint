@@ -376,7 +376,7 @@ export component MainWindow inherits Window {
                         }
                         if root.methods.length > 0: Rectangle {
                             background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
-                            height: ((root.credentials.length > 0 ? 114px : 58px) + (root.mode-visible ? 110px : 0px)) * Style.z;
+                            height: ((root.credentials.length > 0 ? 114px : 58px) + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
                         HorizontalLayout { height: 57px * Style.z;
                             Text { text: "Method"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
@@ -400,7 +400,7 @@ export component MainWindow inherits Window {
                                 choose => { root.choose-mode("unprivileged"); }
                             }
                         }
-                        if root.mode-visible: Text {
+                        if root.mode-visible && root.mode-detail != "": Text {
                             height: 60px * Style.z; wrap: word-wrap;
                             text: root.mode-detail; color: Style.secondary; font-size: 13px * Style.z;
                             vertical-alignment: center;

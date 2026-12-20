@@ -95,6 +95,16 @@ impl Choice {
         self
     }
 
+    fn for_caller(self, root: bool) -> Self {
+        if root && self.mode == Mode::Unprivileged {
+            return self.disabled(
+                Reason::PolicyDenied,
+                "Unprivileged mode must run as your login user, without sudo.",
+            );
+        }
+        self
+    }
+
     pub fn require(self) -> AppResult<Mode> {
         if self.available {
             Ok(self.mode)
@@ -136,7 +146,7 @@ pub fn closing(action: Action) -> bool {
     )
 }
 
-fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root: bool) -> Choice {
+fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice {
     use Action::*;
     use Mode::*;
     let create = matches!(action, Create | Encrypt);
@@ -184,12 +194,6 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
         return c.disabled(
             Reason::Unsupported,
             "Mode selection requires a supported LUKS or VeraCrypt regular-file vault.",
-        );
-    }
-    if root && mode == Unprivileged {
-        return c.disabled(
-            Reason::PolicyDenied,
-            "Unprivileged mode must run as your login user, without sudo.",
         );
     }
     let user = mode == Unprivileged;
@@ -301,15 +305,9 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>, root
 }
 
 pub(crate) fn admit(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> AppResult<Mode> {
-    policy(
-        std::env::consts::OS,
-        action,
-        kind,
-        mode,
-        fs,
-        crate::effective_uid() == 0,
-    )
-    .require()
+    policy(std::env::consts::OS, action, kind, mode, fs)
+        .for_caller(crate::effective_uid() == 0)
+        .require()
 }
 
 /// Only probe the selected path. Never prompt, create state or enumerate devices.
@@ -317,21 +315,15 @@ pub fn choice(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice 
     choice_with_tag(action, kind, mode, fs, false)
 }
 
-pub fn choice_with_tag(
+/// Form compatibility only. The backend checks the caller and tools on dispatch.
+pub fn selection(
     action: Action,
     kind: Kind,
     mode: Mode,
     fs: Option<Fs>,
     tagged: bool,
 ) -> Choice {
-    let c = policy(
-        std::env::consts::OS,
-        action,
-        kind,
-        mode,
-        fs,
-        crate::effective_uid() == 0,
-    );
+    let c = policy(std::env::consts::OS, action, kind, mode, fs);
     if !c.available || closing(action) {
         return c;
     }
@@ -344,6 +336,20 @@ pub fn choice_with_tag(
             Reason::Unsupported,
             "--tag requires a native Linux LUKS mapping.",
         );
+    }
+    c
+}
+
+pub fn choice_with_tag(
+    action: Action,
+    kind: Kind,
+    mode: Mode,
+    fs: Option<Fs>,
+    tagged: bool,
+) -> Choice {
+    let c = selection(action, kind, mode, fs, tagged).for_caller(crate::effective_uid() == 0);
+    if !c.available || closing(action) {
+        return c;
     }
     #[cfg(target_os = "linux")]
     {
@@ -500,7 +506,7 @@ mod tests {
             ] {
                 for (mode, want) in [(Mode::Privileged, privileged), (Mode::Unprivileged, user)] {
                     assert_eq!(file_modes(os, kind).contains(&mode), want, "{os} {kind}");
-                    let c = policy(os, action, kind, mode, None, false);
+                    let c = policy(os, action, kind, mode, None);
                     assert_eq!(c.available, want, "{os} {kind} {action:?} {mode:?}");
                     if os == "dragonfly" && kind == Veracrypt && want {
                         assert_eq!(c.backend, Some("tcplay"));
@@ -509,7 +515,7 @@ mod tests {
                         assert!(!c.reason.is_empty());
                     }
                 }
-                assert!(!policy(os, action, kind, Mode::Unprivileged, None, true).available);
+                assert!(!policy(os, action, kind, Mode::Unprivileged, None).for_caller(true).available);
             }
         }
     }
@@ -522,7 +528,6 @@ mod tests {
                 Kind::Veracrypt,
                 Mode::Unprivileged,
                 fs,
-                false,
             )
         };
         let create = plan(Action::Create, Some(Fs::Zfs));
@@ -555,7 +560,6 @@ mod tests {
                 Kind::Veracrypt,
                 Mode::Unprivileged,
                 None,
-                false,
             )
         };
         assert!(!vc(Action::Open).dependencies.contains(&"lurker-fs"));
@@ -570,7 +574,6 @@ mod tests {
                 Kind::Veracrypt,
                 Mode::Unprivileged,
                 Some(Fs::Zfs),
-                false
             )
             .available
         );

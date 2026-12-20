@@ -40,8 +40,7 @@ fn preview(
     };
     selectable(kind).then(|| {
         [Mode::Privileged, Mode::Unprivileged].map(|m| {
-            vault_modes::choice_with_tag(action, kind, m, fs, tagged)
-                .for_profile(credential, cipher)
+            vault_modes::selection(action, kind, m, fs, tagged).for_profile(credential, cipher)
         })
     })
 }
@@ -56,44 +55,19 @@ fn clear(w: &MainWindow) {
     w.set_user_reason("".into());
 }
 
-fn display(w: &MainWindow, [admin, user]: [Choice; 2]) {
-    let requested = Mode::parse(&w.get_requested_mode());
-    let selected = requested.unwrap_or_else(|| {
-        let kind = volume_type(user.method).expect("vault preview has a known method");
-        vault_modes::preferred_file_mode(kind, || user.available)
-    });
-    let current = if selected == Mode::Unprivileged {
-        &user
+fn display(w: &MainWindow, [admin, user]: [Choice; 2], selected: Mode) {
+    let (current, other) = if selected == Mode::Unprivileged {
+        (&user, &admin)
     } else {
-        &admin
+        (&admin, &user)
     };
-    let disabled = |c: &Choice| {
-        if c.available {
-            "".to_string()
-        } else {
-            c.reason.clone()
-        }
-    };
-    let mut detail = if current.reason.is_empty() {
-        "Runs as your login user.".to_string()
-    } else {
-        current.reason.clone()
-    };
-    let other = if current.mode == user.mode {
-        &admin
-    } else {
-        &user
-    };
-    if !other.available && current.available {
-        detail.push(' ');
-        detail.push_str(&other.reason);
-    }
+    let disabled = |c: &Choice| if c.available { String::new() } else { c.reason.clone() };
     w.set_admin_reason(disabled(&admin).into());
     w.set_user_reason(disabled(&user).into());
     w.set_mode_visible(true);
     w.set_effective_mode(current.mode.as_str().into());
     w.set_mode_blocked(!current.available);
-    w.set_mode_detail(detail.into());
+    w.set_mode_detail(disabled(if current.available { other } else { current }).into());
 }
 
 pub fn refresh(w: &MainWindow) {
@@ -120,6 +94,7 @@ pub fn refresh(w: &MainWindow) {
     }
     let fs = Fs::parse(&field("filesystem").to_ascii_lowercase());
     let tagged = !field("tag").is_empty();
+    let requested = Mode::parse(&w.get_requested_mode());
     let credential = vault_modes::Credential::from_keyfile(w.get_auth() == "Key file");
     let cipher = matches!(action, Action::Create | Action::Encrypt)
         .then(|| CreateCipher::parse(&field("cipher").to_ascii_lowercase()).unwrap_or_default());
@@ -145,13 +120,23 @@ pub fn refresh(w: &MainWindow) {
                 credential,
                 cipher,
                 tagged,
-            );
+            )
+            .map(|[admin, user]| {
+                // Only the initial VeraCrypt default depends on installed helpers.
+                let selected = requested.unwrap_or_else(|| {
+                    let kind = volume_type(user.method).expect("known vault method");
+                    vault_modes::preferred_file_mode(kind, || {
+                        user.available && vault_modes::choice(action, kind, user.mode, fs).available
+                    })
+                });
+                ([admin, user], selected)
+            });
             let _ = weak.upgrade_in_event_loop(move |w| {
                 if revision != w.get_mode_revision() {
                     return;
                 }
                 match choices {
-                    Some(pair) => display(&w, pair),
+                    Some((pair, selected)) => display(&w, pair, selected),
                     None => clear(&w),
                 }
             });
@@ -171,7 +156,9 @@ pub fn choose(w: &MainWindow, name: &str) {
     w.set_requested_mode(name.into());
     w.set_effective_mode(name.into());
     filesystems::refresh(w, true);
-    refresh(w);
+    if w.get_mode_blocked() {
+        refresh(w);
+    }
 }
 
 pub fn apply(w: &MainWindow, args: &mut Vec<String>) -> Result<(), String> {
@@ -204,9 +191,7 @@ mod tests {
         )
         .unwrap();
         assert!(!user.available);
-        if lurker_core::effective_uid() != 0 {
-            assert!(user.reason.contains("--tag"));
-        }
+        assert!(user.reason.contains("--tag"));
     }
     #[test]
     fn vault_scope_excludes_device_and_maintenance() {
