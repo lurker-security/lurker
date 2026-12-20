@@ -1,6 +1,6 @@
 # Session management and public actions
 
-Status — TODO
+Status — IN PROGRESS
 
 ## Session scope
 
@@ -185,8 +185,8 @@ Keep the [FreeBSD service](../../lurker/native/freebsd/lurker_shutdown)
 opt-in. A reboot stalled with a suspended ZFS pool on a physical VeraCrypt
 vault. In a separate test, sending VeraCrypt `SIGTERM` left the pool active.
 The service gives ZFS time to export while VeraCrypt still handles I/O.
-A rehearsal took 111 seconds to close 43 mounts. The service processes
-mounts one at a time without an overall deadline.
+A rehearsal took 111 seconds to close 43 mounts. The service now shares
+one deadline across all mounts.
 
 ## Other runtime and temporary paths
 
@@ -281,10 +281,10 @@ behavior unchanged.
 
 - [ ] Verify all four removed subcommands fail without modifying storage.
   Keep `create`, `mount` and `unmount` working.
-- [ ] Verify `resize` is rejected without modifying storage.
+- [x] Verify `resize` is rejected without modifying storage.
 - [ ] Test that `convert` is rejected and verify the format of newly
   created directories for all three methods.
-- [ ] Verify all three File methods reject `changeKey` without modifying
+- [x] Verify all three File methods reject `changeKey` without modifying
   private keys.
 - [ ] Verify the paths and private permissions on all six OSes after install
   and reboot, including portable launches. Verify the login user can recreate

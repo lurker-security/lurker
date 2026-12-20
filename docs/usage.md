@@ -137,7 +137,7 @@ Choose **Vault**, **Directory** or **File**, then an action and method. The side
 The **Privileged** and **Unprivileged** buttons appear beside the method
 only when the OS supports both modes for that file vault. Choose either
 compatible mode. Lurker checks permissions and required tools when you
-submit the action. The session list shows the owning mode.
+submit the action. Select a row in **Sessions** to see the owning mode.
 
 In **Shredder**, drop or choose one regular file. **Scramble** overwrites its contents with random bytes and keeps the file. **Shred** also deletes it after verification, bypassing Trash. Once you click either action, **it starts automatically in 10 seconds**. Click the action in the dialog to start immediately, or cancel with **Cancel**, Escape or by closing the window. Earlier copies may survive on SSDs, in snapshots or in backups.
 

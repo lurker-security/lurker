@@ -112,11 +112,14 @@ File creation uses private staging in the destination directory. Publication
 follows initialization and close. Existing vaults and partially initialized
 directories are protected against accidental replacement.
 
-Session locks guard against duplicate opens and conflicting attachment modes.
-Private session records contain non-secret recovery information. Depending on
-the adapter this includes the source, owner, mount and backing identities,
-backend version, process identity and start time, and lifecycle stage.
-Session updates use atomic replacement.
+Backend locks in `lurker-run/` guard against duplicate opens and conflicting
+attachment modes. Private journals store the source, owner, mount and backing
+identities, backend version, process identity and lifecycle stage as needed.
+The backend replaces journals atomically and removes them after close.
+
+Optional `lurker-session/` records select the rows in
+[Sessions](../ARCHITECTURE.md#sessions). Deleting them leaves storage,
+recovery and close operations unaffected.
 
 Close drains and unmounts the application filesystem before closing the
 decrypted layer and detaching its backing device. Cleanup applies only to
@@ -138,7 +141,9 @@ Lurker never takes a shutdown inhibitor, requests extra time or asks for
 confirmation, credentials or administrator approval during shutdown or
 reboot. An existing prompt cannot hold up either operation.
 
-Cleanup is best effort within the time the OS provides. Shutdown and
+All cleanup shares the time remaining before the earlier of the OS deadline
+and two minutes from shutdown start. Leave time for the OS to finish. Skip
+waiting if the remaining time is unknown. Shutdown and
 reboot never depend on a successful flush, unmount or close, even with a
 busy vault, expired authorization or an I/O error. Lurker never forces
 a detach or reports a failed close as successful to meet a deadline.
