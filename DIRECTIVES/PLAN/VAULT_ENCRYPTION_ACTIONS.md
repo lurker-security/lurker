@@ -18,6 +18,11 @@
 - [ ] For each Lurker build, create new gocryptfs, CryFS and Cryptomator directories in the newest stable format that the backend bundled with that build can create. Never upgrade existing directories on mount.
 - [ ] Update help, docs, action counts and QA. Test that `convert` is rejected and verify the format of newly created directories for all three methods.
 
+## Remove Change Key from File
+
+- [ ] Remove `changeKey` for age, GnuPG and OpenSSL from the core, CLI and desktop. Keep it for Vault and Directory.
+- [ ] Update help, docs and QA. Verify all three File methods reject `changeKey` without modifying private keys.
+
 ## Remove the public Method List action
 
 - [ ] Remove `methodList` from the CLI and desktop. Keep `--help` for supported methods, actions and syntax.
