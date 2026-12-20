@@ -24,7 +24,7 @@ upstream binary for the workspace. It preserves existing denials.
 
 Use the distribution’s stable kernel, cryptsetup and
 [official filesystem packages](../SPECS/DEVELOPMENT.md#filesystem-sources).
-The [Setup worker](../../tools/environment/src/lurker_lab/environment/worker.py)
+The [Setup worker](../../tools/environment/src/worker.py)
 checks `dm_crypt`, `btrfs`, `ext4`, `xfs`, `exfat`, `fuse` and `ntfs3`.
 Where the stable kernel lacks `ntfs3`, Setup accepts the distribution’s NTFS-3G.
 

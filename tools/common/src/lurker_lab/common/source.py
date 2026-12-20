@@ -46,10 +46,10 @@ def worker_tools(identity, component):
 
 def local_files(package):
     """Enumerate checkout files for local controls without requiring a clean commit."""
-    for root in package_roots(package):
+    for prefix, root in package_roots(package).items():
         for path in root.rglob("*"):
             if path.is_file() and "__pycache__" not in path.parts and path.suffix not in (".pyc", ".pyo"):
-                yield str(path.relative_to(root)), path
+                yield (Path(prefix) / path.relative_to(root)).as_posix(), path
     for name in ASSETS:
         path = source_path(package, name)
         if path.is_file():

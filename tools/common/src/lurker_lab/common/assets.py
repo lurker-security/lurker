@@ -46,11 +46,15 @@ def source_path(package, name):
         canonical = package.parents[3] / ASSETS[name]
         if canonical.is_file():
             return canonical
-    for root in package_roots(package)[1:]:
-        candidate = root / name
-        if candidate.is_file():
-            return candidate
+    prefix, _, relative = name.partition("/")
+    root = package_roots(package).get(prefix)
+    if root:
+        return root / relative
     return package / name
+
+
+def asset_path(name):
+    return source_path(Path(__file__).resolve().parents[1], name)
 
 
 def asset_bytes(name):
@@ -58,4 +62,4 @@ def asset_bytes(name):
     resource = files("lurker_lab").joinpath(name)
     if resource.is_file():
         return resource.read_bytes()
-    return source_path(Path(__file__).resolve().parents[1], name).read_bytes()
+    return asset_path(name).read_bytes()

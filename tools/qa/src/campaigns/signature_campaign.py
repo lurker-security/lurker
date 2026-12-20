@@ -1,14 +1,13 @@
 """Run the release signature checks locally against supplied package files."""
 
 from hashlib import sha256
-from pathlib import Path
 import re
 import secrets
 import shutil
 import subprocess
 import sys
 
-from lurker_lab.common.assets import source_path
+from lurker_lab.common.assets import asset_path
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.packages import read_release
 from lurker_lab.common.records import atomic_json, sha256_file
@@ -43,7 +42,7 @@ def execute(work, packages, hosts):
     available = shutil.disk_usage(work).free
     if available < needed:
         return trace | {"blocked": f"{work} needs {needed} bytes for release copies, {available} available"}
-    script = source_path(Path(__file__).resolve().parents[2], SCRIPT)
+    script = asset_path(SCRIPT)
     command = [sys.executable, "-ISB", script, "--output", work / "checks", "--artifact", paths[0].name, *paths]
     with (work / "command.log").open("xb") as log:
         process = subprocess.run(command, cwd=work, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)

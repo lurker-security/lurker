@@ -1,14 +1,12 @@
 """Admit the sealed V03 input bundle before a native reader runs."""
 
 import hashlib
-from importlib.resources import files
 import io
 import os
-from pathlib import Path
 import stat
 import tarfile
 
-from lurker_lab.common.assets import source_path
+from lurker_lab.common.assets import asset_bytes
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.common.source import private_directory
 from lurker_lab.suites.bundles import load_json
@@ -20,11 +18,7 @@ BUNDLE_SHA256 = "82c0e99fe8aa43da9061fb5fc6b7ffc53dab9f5726c7578c7e31c005bc93a56
 
 
 def seed_lock():
-    name = "_assets/reader-seeds.json"
-    resource = files("lurker_lab").joinpath(name)
-    if resource.is_file():
-        return resource.read_bytes()
-    return source_path(Path(__file__).resolve().parents[2], name).read_bytes()
+    return asset_bytes("_assets/reader-seeds.json")
 
 
 def read_sealed_bundle(path):

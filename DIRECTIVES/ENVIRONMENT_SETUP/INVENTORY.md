@@ -154,7 +154,7 @@ Verify the native machine identity after login. Two aliases for one machine inva
 
 ## Setup recipes
 
-Each [target profile](../../tools/environment/src/lurker_lab/environment/profiles/)
+Each [target profile](../../tools/environment/src/profiles/)
 selects the stable OS release or rolling distribution, architecture, packages
 and tool paths. Include compilers, SDKs, packaging tools, test dependencies,
 FUSE, formatters, display tools, drivers and their capability checks.

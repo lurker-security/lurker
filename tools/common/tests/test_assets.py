@@ -57,7 +57,7 @@ class AssetTests(unittest.TestCase):
                      patch("lurker_lab.common.version.source_path", return_value=Path(__file__)):
                     identity = tools_identity(owner)
                     paths = git.call_args_list[1].args[0]
-                    relevant = ["tools/common/src/lurker_lab", f"tools/{owner}/src/lurker_lab"]
+                    relevant = ["tools/common/src/lurker_lab", f"tools/{owner}/src"]
                     fixtures = ["tools/qa/cases/fixture"] if owner == "qa" else []
                     self.assertEqual(paths[paths.index("--") + 1:], relevant + fixtures)
                     self.assertEqual("fixture" in identity["files"], owner == "qa")

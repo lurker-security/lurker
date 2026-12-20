@@ -19,7 +19,7 @@ class PackageLayoutTests(unittest.TestCase):
             identity = {"files": {}}
             for owner, name in (("common", "common/source.py"), ("environment", "environment/cli.py"),
                                 ("build", "build/cli.py"), ("qa", "suites/cli.py")):
-                path = tools / owner / "src/lurker_lab" / name
+                path = package / name if owner == "common" else tools / owner / "src" / "cli.py"
                 path.parent.mkdir(parents=True)
                 path.write_text(owner)
                 self.assertEqual(source_path(package, name), path)

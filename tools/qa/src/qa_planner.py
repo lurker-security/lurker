@@ -8,7 +8,7 @@ import secrets
 import tempfile
 
 from lurker_lab.common.layout import prepare_layout, qa_base
-from lurker_lab.common.assets import source_path
+from lurker_lab.common.assets import asset_path
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.packages import read_release, release_path
 from lurker_lab.common.transport.collection_lock import collection_lock
@@ -87,7 +87,7 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
             presentation["limits"].append("No disposable disk assigned on " + ", ".join(unassigned) + ".")
         package_tools(work / "tools.zip", version)
         renderer = include_renderer(work / "tools.zip")
-        template = source_path(Path(__file__).resolve().parents[1], "_assets/report.html.j2")
+        template = asset_path("_assets/report.html.j2")
         inputs.update({"catalog.json": json_bytes(catalog), "fixtures.json": json_bytes(fixtures),
                        "inventory.json": json_bytes(inventory), "packages.json": json_bytes(assignments),
                        "presentation.json": json_bytes(presentation), "report.html.j2": template.read_bytes(),

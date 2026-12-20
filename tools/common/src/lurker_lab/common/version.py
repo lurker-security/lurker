@@ -30,7 +30,7 @@ def tools_identity(owner=None):
     package = Path(__file__).resolve().parents[1]
     try:
         root = subprocess.check_output(["git", "-C", str(package), "rev-parse", "--show-toplevel"], text=True).strip()
-        roots = [str(path.relative_to(root)) for path in package_roots(package, owner)]
+        roots = {str(path.relative_to(root)): name for name, path in package_roots(package, owner).items()}
         assets = ASSETS if owner in (None, "qa") else {}
         dirty = subprocess.check_output(["git", "-C", root, "status", "--porcelain", "--", *roots, *assets.values()], text=True)
         if dirty:
@@ -43,7 +43,7 @@ def tools_identity(owner=None):
             if name:
                 source = Path(root) / name
                 prefix = next(directory for directory in roots if name.startswith(directory + "/"))
-                relative = name[len(prefix) + 1:]
+                relative = (Path(roots[prefix]) / source.relative_to(Path(root) / prefix)).as_posix()
                 if relative in sources:
                     raise ValueError(f"duplicate tool module: {relative}")
                 sources[relative] = hashlib.sha256(source.read_bytes()).hexdigest()

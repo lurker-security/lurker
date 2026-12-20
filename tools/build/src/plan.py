@@ -69,7 +69,7 @@ def reuse_packages(previous, work, output, version):
     return origins
 
 
-PROFILES = "tools/environment/src/lurker_lab/environment/profiles"
+PROFILES = "tools/environment/src/profiles"
 LOCKS = ("lurker/native/folder/cryfs/conan.lock", "lurker/native/folder/cryptomator/dependencies.lock.json",
          "lurker/native/folder/cryptomator/linux-patches/manifest.json")
 

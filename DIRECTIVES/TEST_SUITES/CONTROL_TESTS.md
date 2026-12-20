@@ -74,7 +74,7 @@ command with a private output directory.
 PYTHONPATH=tools/common/src python -B tools/qa/tests/run_controls.py --output-root ./control-results </dev/null
 ```
 
-The [selection](../../tools/qa/src/lurker_lab/suites/control_evidence.py)
+The [selection](../../tools/qa/src/control_evidence.py)
 maps each ID to specific checks. The command runs each unique check once.
 It records the test source digest, counts and output under `control-evidence`.
 The report reader checks the trace digests in `control-evidence` beside
@@ -85,7 +85,7 @@ renders it a second time and compares the bytes.
 A PASS applies to the listed fixtures. These are local automation results.
 They cannot establish native package or product acceptance.
 
-Use the [control map](../../tools/qa/src/lurker_lab/suites/control_evidence.py)
+Use the [control map](../../tools/qa/src/control_evidence.py)
 for the exact automated checks. Focused tests outside that mapping supply
 no direct control result. Verify failure precedence during cleanup and
 distinguish a product deadline from a monitor timeout. Use `T04-preflight`

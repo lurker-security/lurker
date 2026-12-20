@@ -38,7 +38,7 @@ class BuildPlanTests(unittest.TestCase):
             data.mkdir(parents=True)
             (data / "folders.json").write_text('{"gocryptfs":{"go_minimum":"1.29"}}')
             (data / "setup.json").write_text('{"jdk":{"minimum":28}}')
-            profiles = repo / "tools/environment/src/lurker_lab/environment/profiles"
+            profiles = repo / "tools/environment/src/profiles"
             profiles.mkdir(parents=True)
             (profiles / "debian.json").write_text('{"id":"debian","release_pattern":"stable"}')
             (repo / "lurker/Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')

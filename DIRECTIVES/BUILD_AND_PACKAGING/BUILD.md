@@ -82,7 +82,7 @@ including experimental drivers and helpers built during Setup.
 Keep the normal path short. Check the target, prepare one checkout,
 compile once, package, verify, transfer and clean up. Do not add a framework, service or automatic rebuild.
 
-Use [build/](../../tools/build/src/lurker_lab/build/) for orchestration,
+Use [build/src/](../../tools/build/src/) for orchestration,
 [common/](../../tools/common/src/lurker_lab/common/) for shared file
 checks and [backends/](../../tools/build/backends/) and [packaging/](../../tools/build/packaging/) for native builders. Keep installation
 in QA and provisioning in Setup. Keep the existing CLI and manifest format.

@@ -19,7 +19,6 @@ rustc-ice-*.txt
 # Other generated output and local scratch directories
 build/
 !/tools/build/
-!/tools/build/src/lurker_lab/build/
 dist/
 tmp/
 temp/

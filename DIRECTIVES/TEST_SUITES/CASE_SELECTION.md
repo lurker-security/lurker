@@ -132,7 +132,7 @@ Each directory has its own `tests/`. Product unit tests stay with the product.
 Each operational module can import common utilities. Prohibit direct imports
 or calls between the three operational modules, including worker entry points.
 
-In [suites/](../../tools/qa/src/lurker_lab/suites/), the command, coordinator,
+In [qa/src/](../../tools/qa/src/), the command, coordinator,
 worker and operation registry are at the top level. Use `planning/` for catalogs
 and selection, `packages/` for installation and `reports/` for publication.
 Shared checks are in `file_crypto/`, `directories/`, `storage/`, `interfaces/`

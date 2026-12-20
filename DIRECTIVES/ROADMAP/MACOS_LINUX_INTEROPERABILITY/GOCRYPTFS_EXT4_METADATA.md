@@ -19,7 +19,7 @@ On ext4, an AppleDouble companion beside `gocryptfs.diriv` can cause
 The reviewed gocryptfs Rmdir code expects only the IV file. Its limited
 `.DS_Store` handling does not repair AppleDouble entries.
 
-The [Mac backing fixture](../../../tools/qa/src/lurker_lab/suites/macos/macos_backing.py)
+The [Mac backing fixture](../../../tools/qa/src/macos/macos_backing.py)
 uses `noapplexattr` for new ext4 images. This does not migrate existing
 ciphertext or establish complete attribute preservation.
 

@@ -25,7 +25,7 @@ an administrator-controlled location. Drain mounts before replacement.
 
 ## Native UFS formatter
 
-Prefer a packaged `makefs-freebsd`. The [formatter recipe](../../../../tools/environment/src/lurker_lab/environment/linux_ufs_formatter.py)
+Prefer a packaged `makefs-freebsd`. The [formatter recipe](../../../../tools/environment/src/linux_ufs_formatter.py)
 can build the upstream Linux port of FreeBSD makefs and check UFS1 and
 UFS2 superblock magic on temporary images. If Lurker supplies it, include
 the sources and license and deliver the verified executable with the release.

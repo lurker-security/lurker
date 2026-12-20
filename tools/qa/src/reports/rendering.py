@@ -1,17 +1,10 @@
 """Render the frozen offline report asset with strict, escaped plain values."""
 
-from importlib.resources import files
-from pathlib import Path
-
-from lurker_lab.common.assets import source_path
+from lurker_lab.common.assets import asset_bytes
 
 
 def report_asset(filename):
-    name = "_assets/" + filename
-    resource = files("lurker_lab").joinpath(name)
-    if resource.is_file():
-        return resource.read_bytes()
-    return source_path(Path(__file__).resolve().parents[2], name).read_bytes()
+    return asset_bytes("_assets/" + filename)
 
 
 def report_template():
