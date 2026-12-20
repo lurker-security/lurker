@@ -1,0 +1,103 @@
+---
+package_manager: dnf
+
+os_packages:
+  - age
+  - autoconf
+  - automake
+  - bc
+  - binutils
+  - bison
+  - boost-devel
+  - btrfs-progs
+  - bzip2-devel
+  - ca-certificates
+  - cmake
+  - cryptsetup
+  - curl
+  - dejavu-sans-fonts
+  - direnv
+  - dosfstools
+  - e2fsprogs
+  - exfatprogs
+  - flex
+  - fontconfig-devel
+  - fuse
+  - fuse-devel
+  - fuse3
+  - fuse3-devel
+  - gcc
+  - gcc-c++
+  - git
+  - gnupg2
+  - golang
+  - java-25-openjdk-devel
+  - java-25-openjdk-jmods
+  - json-c-devel
+  - libblkid-devel
+  - libcurl-devel
+  - libtirpc-devel
+  - libtool
+  - libuuid-devel
+  - libX11-devel
+  - libXcursor-devel
+  - libXi-devel
+  - libxkbcommon-devel
+  - libxkbcommon-x11-devel
+  - libXrandr-devel
+  - libzstd-devel
+  - lzo-devel
+  - make
+  - maven
+  - mesa-libGL-devel
+  - ninja-build
+  - ntfs-3g
+  - ntfsprogs
+  - openssl
+  - openssl-devel
+  - pam-devel
+  - patch
+  - pcsc-lite-devel
+  - perl
+  - pinentry
+  - pkgconf-pkg-config
+  - python3
+  - python3-devel
+  - rpm-build
+  - rustup
+  - sway
+  - systemd-devel
+  - unzip
+  - uv
+  - wayland-devel
+  - wtype
+  - xdotool
+  - xfsprogs
+  - xorg-x11-server-Xvfb
+  - xorg-x11-xauth
+  - xz
+  - xz-devel
+  - zip
+  - zlib-ng
+  - zlib-ng-compat-devel
+
+external_packages:
+  # PyPI
+  - pip
+  - setuptools
+  - Jinja2
+  - MarkupSafe
+  # rustup
+  - rustc
+  - cargo
+  - rustfmt
+  - clippy
+
+external_fallbacks:
+  # uv
+  - CPython
+  # PyPI
+  - uv
+  # upstream releases
+  - go
+  - age

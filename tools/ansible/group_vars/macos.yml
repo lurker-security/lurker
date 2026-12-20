@@ -1,0 +1,56 @@
+---
+package_manager: brew
+
+# Homebrew formulae
+os_packages:
+  - age
+  - autoconf
+  - automake
+  - cmake
+  - curl
+  - direnv
+  - fontconfig
+  - gettext
+  - git
+  - gnupg
+  - go
+  - gpatch
+  - libomp
+  - libtool
+  - llvm@19
+  - maven
+  - ninja
+  - openjdk
+  - openssl@4
+  - pinentry
+  - pkgconf
+  - rustup
+  - uv
+  - xz
+  - zstd
+
+external_packages:
+  # PyPI
+  - pip
+  - setuptools
+  - Jinja2
+  - MarkupSafe
+  - ds-store
+  - mac-alias
+  # rustup
+  - rustc
+  - cargo
+  - rustfmt
+  - clippy
+  # vendor installer
+  - macFUSE
+  - FUSE-T FSKit
+
+external_fallbacks:
+  # uv
+  - CPython
+  # PyPI
+  - uv
+  # upstream releases
+  - go
+  - age

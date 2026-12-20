@@ -1,0 +1,51 @@
+---
+package_manager: pkg_add
+
+os_packages:
+  - age
+  - bash
+  - binutils
+  - boost
+  - bzip2
+  - cmake-core
+  - coreutils
+  - curl
+  - direnv
+  - e2fsprogs
+  - epoll-shim
+  - exfat-fuse
+  - fmt
+  - gcc
+  - git
+  - gmake
+  - gnupg
+  - gpatch
+  - gsed
+  - jsoncpp
+  - libiconv
+  - libxkbcommon
+  - ninja
+  - ntfs_3g
+  - openssl
+  - pcsc-lite
+  - pinentry
+  - python
+  - range-v3
+  - rust
+  - spdlog
+  - uv
+  - wayland
+  - xdotool
+  - xz
+  - yasm
+  - zstd
+
+external_packages:
+  # PyPI
+  - pip
+  - setuptools
+  - Jinja2
+  - MarkupSafe
+
+package_minimums:
+  openssl: "3.0"

@@ -1,0 +1,80 @@
+---
+package_manager: pkg
+
+os_packages:
+  - age
+  - bash
+  - binutils
+  - bison
+  - boost-libs
+  - ca_root_nss
+  - cmake-core
+  - coreutils
+  - curl
+  - dejavu
+  - direnv
+  - e2fsprogs
+  - exfat-utils
+  - fontconfig
+  - fusefs-exfat
+  - fusefs-libs
+  - fusefs-libs3
+  - fusefs-ntfs
+  - gcc14
+  - git
+  - gmake
+  - gnubc
+  - gnupg
+  - go
+  - gsed
+  - jsoncpp
+  - libiconv
+  - libuuid
+  - libX11
+  - libXcursor
+  - libXi
+  - libxkbcommon
+  - libXrandr
+  - lzo2
+  - maven39
+  - ninja
+  - ntfs2btrfs
+  - openjdk25
+  - openssl36
+  - patch
+  - pcsc-lite
+  - pefs-kmod
+  - pinentry-curses
+  - pkgconf
+  - py315-sqlite3
+  - python315
+  - range-v3
+  - rustup-init
+  - spdlog
+  - uv
+  - wayland
+  - xauth
+  - xdotool
+  - xfsprogs
+  - xorg-vfbserver
+  - yasm
+  - zstd
+
+external_packages:
+  # PyPI
+  - pip
+  - setuptools
+  - Jinja2
+  - MarkupSafe
+  # rustup
+  - rustc
+  - cargo
+  - rustfmt
+  - clippy
+
+external_fallbacks:
+  # upstream releases
+  - go
+  - age
+
+go_minimum: "1.26"

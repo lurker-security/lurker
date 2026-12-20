@@ -1,0 +1,99 @@
+---
+package_manager: apt
+
+os_packages:
+  - age
+  - autoconf
+  - automake
+  - bc
+  - binutils
+  - bison
+  - btrfs-progs
+  - build-essential
+  - ca-certificates
+  - cmake
+  - cryptsetup-bin
+  - curl
+  - direnv
+  - dosfstools
+  - e2fsprogs
+  - exfatprogs
+  - flex
+  - fontconfig
+  - fonts-dejavu-core
+  - fuse3
+  - gettext
+  - git
+  - gnupg
+  - golang-go
+  - libboost-filesystem-dev
+  - libbz2-dev
+  - libcurl4-openssl-dev
+  - libfontconfig1-dev
+  - libfuse-dev
+  - libfuse3-dev
+  - libgl1-mesa-dev
+  - libjson-c-dev
+  - liblzma-dev
+  - liblzo2-dev
+  - libpam0g-dev
+  - libpcsclite-dev
+  - libssl-dev
+  - libtool
+  - libudev-dev
+  - libwayland-dev
+  - libx11-dev
+  - libxcursor-dev
+  - libxi-dev
+  - libxkbcommon-dev
+  - libxkbcommon-x11-dev
+  - libxrandr-dev
+  - libzstd-dev
+  - make
+  - maven
+  - ninja-build
+  - ntfs-3g
+  - openjdk-25-jdk-headless
+  - openssl
+  - patch
+  - perl
+  - pinentry-curses
+  - pkg-config
+  - python3-venv
+  - sway
+  - unzip
+  - uuid-dev
+  - wtype
+  - xauth
+  - xdotool
+  - xfsprogs
+  - xvfb
+  - xz-utils
+  - zip
+  - zlib1g-dev
+
+optional_packages:
+  - zfsutils-linux
+
+external_packages:
+  # PyPI
+  - pip
+  - setuptools
+  - Jinja2
+  - MarkupSafe
+  # rustup
+  - rustc
+  - cargo
+  - rustfmt
+  - clippy
+
+external_fallbacks:
+  # uv
+  - CPython
+  # PyPI
+  - uv
+  # Rust
+  - rustup-init
+  # upstream releases
+  - go
+  - age

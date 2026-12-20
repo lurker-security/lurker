@@ -1,0 +1,88 @@
+---
+package_manager: pacman
+
+os_packages:
+  - age
+  - autoconf
+  - automake
+  - base-devel
+  - bc
+  - binutils
+  - bison
+  - boost
+  - boost-libs
+  - btrfs-progs
+  - ca-certificates
+  - cmake
+  - cryptsetup
+  - curl
+  - direnv
+  - dosfstools
+  - e2fsprogs
+  - exfatprogs
+  - flex
+  - fontconfig
+  - fuse2
+  - fuse3
+  - git
+  - gnupg
+  - go
+  - jdk-openjdk
+  - libtirpc
+  - libtool
+  - libx11
+  - libxcursor
+  - libxi
+  - libxkbcommon
+  - libxkbcommon-x11
+  - libxrandr
+  - lzo
+  - maven
+  - ninja
+  - ntfs-3g
+  - ntfsprogs
+  - openssl
+  - pcsclite
+  - perl
+  - pinentry
+  - pkgconf
+  - python
+  - rustup
+  - sway
+  - ttf-dejavu
+  - unzip
+  - util-linux
+  - uv
+  - wayland
+  - wtype
+  - xdotool
+  - xfsprogs
+  - xorg-server-xvfb
+  - xorg-xauth
+  - xz
+  - zip
+  - zlib
+  - zstd
+
+external_packages:
+  # PyPI
+  - pip
+  - setuptools
+  - Jinja2
+  - MarkupSafe
+  # rustup
+  - rustc
+  - cargo
+  - rustfmt
+  - clippy
+
+external_fallbacks:
+  # uv
+  - CPython
+  # PyPI
+  - uv
+  # upstream releases
+  - go
+  - age
+
+jdk_minimum: 25

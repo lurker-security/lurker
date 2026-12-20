@@ -1,0 +1,58 @@
+---
+# Replace ansible_host with an SSH alias, hostname or address.
+# Add ansible_user or ansible_port as needed. Use the installed system Python.
+lurker:
+  vars:
+    ansible_connection: ssh
+    ansible_ssh_common_args: -o BatchMode=yes -o StrictHostKeyChecking=yes
+    ansible_python_interpreter: /usr/bin/python3
+  children:
+    archlinux:
+      hosts:
+        archlinux-01:
+          ansible_host: archlinux.example.org
+    debian:
+      hosts:
+        debian-01:
+          ansible_host: debian.example.org
+    ubuntu:
+      hosts:
+        ubuntu-01:
+          ansible_host: ubuntu.example.org
+    fedora:
+      hosts:
+        fedora-01:
+          ansible_host: fedora.example.org
+    opensuse:
+      hosts:
+        opensuse-01:
+          ansible_host: opensuse.example.org
+    gentoo:
+      hosts:
+        gentoo-01:
+          ansible_host: gentoo.example.org
+    freebsd:
+      hosts:
+        freebsd-01:
+          ansible_host: freebsd.example.org
+          ansible_python_interpreter: /usr/local/bin/python3.15
+    netbsd:
+      hosts:
+        netbsd-01:
+          ansible_host: netbsd.example.org
+          ansible_python_interpreter: /usr/pkg/bin/python3.14
+    openbsd:
+      hosts:
+        openbsd-01:
+          ansible_host: openbsd.example.org
+          ansible_python_interpreter: /usr/local/bin/python3.14
+    dragonflybsd:
+      hosts:
+        dragonflybsd-01:
+          ansible_host: dragonflybsd.example.org
+          ansible_python_interpreter: /usr/local/bin/python3.14
+    macos:
+      hosts:
+        macos-01:
+          ansible_host: macos.example.org
+          ansible_python_interpreter: auto

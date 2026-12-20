@@ -1,0 +1,56 @@
+---
+package_manager: pkg
+
+os_packages:
+  - autoconf
+  - automake
+  - bash
+  - binutils
+  - ca_root_nss
+  - cmake-core
+  - curl
+  - dejavu
+  - expat
+  - fontconfig
+  - git
+  - gmake
+  - gnupg
+  - go127
+  - libtool
+  - libuuid
+  - libX11
+  - libXcursor
+  - libXi
+  - libxkbcommon
+  - libXrandr
+  - ninja
+  - openssl
+  - patch
+  - pinentry-curses
+  - pkgconf
+  - py314-sqlite3
+  - python314
+  - rust
+  - wayland
+  - xauth
+  - xdotool
+  - xorg-vfbserver
+  - zstd
+
+external_packages:
+  # PyPI
+  - pip
+  - setuptools
+  - Jinja2
+  - MarkupSafe
+
+external_fallbacks:
+  # go install
+  - age
+  - age-keygen
+  - direnv
+
+package_minimums:
+  expat: "2.7.2"
+
+go_minimum: "1.26"

@@ -1,0 +1,54 @@
+---
+package_manager: pkgin
+
+os_packages:
+  - age
+  - bash
+  - bison
+  - boost-headers
+  - boost-libs
+  - cmake
+  - curl
+  - dejavu-ttf
+  - direnv
+  - fmtlib
+  - fuse
+  - fuse-exfat
+  - fuse-ntfs-3g
+  - gettext-tools
+  - git-base
+  - gmake
+  - gnupg2
+  - libuuid
+  - libxkbcommon
+  - mozilla-rootcerts
+  - ninja-build
+  - ntfsprogs
+  - openssl
+  - patch
+  - pinentry
+  - pkgconf
+  - python314
+  - range-v3
+  - spdlog
+  - xdotool
+  - zstd
+
+external_packages:
+  # PyPI
+  - pip
+  - setuptools
+  - Jinja2
+  - MarkupSafe
+  # rustup
+  - rustc
+  - cargo
+  - rustfmt
+  - clippy
+
+external_fallbacks:
+  # Rust
+  - rustup-init
+
+package_minimums:
+  bash: "5"
