@@ -37,18 +37,18 @@ os_packages:
   - xorg-vfbserver
   - zstd
 
-external_packages:
-  # PyPI
-  - pip
+pip_packages:
   - setuptools
   - Jinja2
   - MarkupSafe
 
-external_fallbacks:
-  # go install
-  - age
-  - age-keygen
-  - direnv
+go_packages:
+  - filippo.io/age/cmd/age  # Fallback for the age interoperability check
+  - filippo.io/age/cmd/age-keygen  # Paired with age
+  - github.com/direnv/direnv/v2  # Fallback if direnv is missing
+
+upstream_downloads:
+  - pip  # PyPI bootstrap wheel
 
 package_minimums:
   expat: "2.7.2"

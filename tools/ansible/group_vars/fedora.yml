@@ -81,23 +81,22 @@ os_packages:
   - zlib-ng
   - zlib-ng-compat-devel
 
-external_packages:
-  # PyPI
-  - pip
+pip_packages:
   - setuptools
   - Jinja2
   - MarkupSafe
-  # rustup
+
+rustup_packages:
   - rustc
   - cargo
   - rustfmt
   - clippy
 
-external_fallbacks:
-  # uv
-  - CPython
-  # PyPI
-  - uv
-  # upstream releases
-  - go
-  - age
+uv_packages:
+  - CPython  # Fallback if a suitable Python is missing
+
+upstream_downloads:
+  - pip  # PyPI bootstrap wheel
+  - uv  # PyPI wheel if uv is unavailable
+  - go  # Go SDK if the compiler is missing, too old or lacks its license
+  - age  # If age-keygen is missing or lacks post-quantum support

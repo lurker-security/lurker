@@ -1,8 +1,7 @@
 ---
 package_manager: brew
 
-# Homebrew formulae
-os_packages:
+brew_packages:
   - age
   - autoconf
   - automake
@@ -29,28 +28,26 @@ os_packages:
   - xz
   - zstd
 
-external_packages:
-  # PyPI
-  - pip
+pip_packages:
   - setuptools
   - Jinja2
   - MarkupSafe
   - ds-store
   - mac-alias
-  # rustup
+
+rustup_packages:
   - rustc
   - cargo
   - rustfmt
   - clippy
-  # vendor installer
-  - macFUSE
-  - FUSE-T FSKit
 
-external_fallbacks:
-  # uv
-  - CPython
-  # PyPI
-  - uv
-  # upstream releases
-  - go
-  - age
+uv_packages:
+  - CPython  # Fallback if a suitable Python is missing
+
+upstream_downloads:
+  - pip  # PyPI bootstrap wheel
+  - macFUSE  # VeraCrypt
+  - FUSE-T FSKit  # Directory encryption
+  - uv  # PyPI wheel if uv is unavailable
+  - go  # Go SDK if the compiler is missing or too old
+  - age  # If age-keygen is missing or lacks post-quantum support

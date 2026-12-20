@@ -1,8 +1,12 @@
 # Development packages
 
 Each platform has one YAML file in [group_vars](group_vars/). The playbook installs
-`os_packages` from configured repositories, using Homebrew on macOS.
-`optional_packages`, `external_packages` and `external_fallbacks` are for reference.
+`os_packages` on Linux and BSD and `brew_packages` on macOS.
+
+The other lists are for reference. `optional_packages` contains optional repository
+packages. Each additional package manager has its own list, such as `pip_packages`
+or `rustup_packages`. Direct downloads go in `upstream_downloads`. Comments explain
+when a fallback is needed.
 
 Run from this directory with Ansible and `community.general`. List packages offline with
 

@@ -34,21 +34,20 @@ os_packages:
   - xdotool
   - zstd
 
-external_packages:
-  # PyPI
-  - pip
+pip_packages:
   - setuptools
   - Jinja2
   - MarkupSafe
-  # rustup
+
+rustup_packages:
   - rustc
   - cargo
   - rustfmt
   - clippy
 
-external_fallbacks:
-  # Rust
-  - rustup-init
+upstream_downloads:
+  - pip  # PyPI bootstrap wheel
+  - rustup-init  # Rust installer if rustup is missing
 
 package_minimums:
   bash: "5"

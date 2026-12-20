@@ -40,12 +40,13 @@ os_packages:
   - yasm
   - zstd
 
-external_packages:
-  # PyPI
-  - pip
+pip_packages:
   - setuptools
   - Jinja2
   - MarkupSafe
+
+upstream_downloads:
+  - pip  # PyPI bootstrap wheel
 
 package_minimums:
   openssl: "3.0"

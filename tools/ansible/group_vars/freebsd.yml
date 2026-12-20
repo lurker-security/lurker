@@ -60,21 +60,20 @@ os_packages:
   - yasm
   - zstd
 
-external_packages:
-  # PyPI
-  - pip
+pip_packages:
   - setuptools
   - Jinja2
   - MarkupSafe
-  # rustup
+
+rustup_packages:
   - rustc
   - cargo
   - rustfmt
   - clippy
 
-external_fallbacks:
-  # upstream releases
-  - go
-  - age
+upstream_downloads:
+  - pip  # PyPI bootstrap wheel
+  - go  # Go SDK if the compiler is missing or too old
+  - age  # If age-keygen is missing or lacks post-quantum support
 
 go_minimum: "1.26"

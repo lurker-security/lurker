@@ -1,7 +1,7 @@
 ---
 - name: Install Homebrew formulae as the macOS login user
   community.general.homebrew:
-    name: "{{ os_packages }}"
+    name: "{{ brew_packages }}"
     state: present
     force_formula: true
   environment:

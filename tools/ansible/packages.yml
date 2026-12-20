@@ -9,10 +9,14 @@
       ansible.builtin.debug:
         msg:
           manager: "{{ package_manager }}"
-          os_packages: "{{ os_packages }}"
-          optional_packages: "{{ optional_packages | default([]) }}"
-          external_packages: "{{ external_packages }}"
-          external_fallbacks: "{{ external_fallbacks | default([]) }}"
+          os_packages: "{{ os_packages | default(omit) }}"
+          brew_packages: "{{ brew_packages | default(omit) }}"
+          optional_packages: "{{ optional_packages | default(omit) }}"
+          pip_packages: "{{ pip_packages | default(omit) }}"
+          rustup_packages: "{{ rustup_packages | default(omit) }}"
+          uv_packages: "{{ uv_packages | default(omit) }}"
+          go_packages: "{{ go_packages | default(omit) }}"
+          upstream_downloads: "{{ upstream_downloads | default(omit) }}"
       tags: [never, list]
 
     - name: Identify the platform and Python interpreter
