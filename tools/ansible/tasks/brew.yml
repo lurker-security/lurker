@@ -1,4 +1,24 @@
 ---
+- name: Bootstrap Homebrew on Apple Silicon with the verified upstream installer
+  ansible.builtin.shell: |
+    set -eu
+    test "$(uname -m)" = arm64
+    if [ -x /opt/homebrew/bin/brew ]; then
+        test "$(/opt/homebrew/bin/brew --prefix)" = /opt/homebrew
+        exit 0
+    fi
+    test ! -e /opt/homebrew/bin/brew && test ! -L /opt/homebrew/bin/brew || exit 1
+    test ! -d /opt/homebrew/Library/Homebrew
+    umask 077
+    installer=$(mktemp)
+    trap 'rm -f "$installer"' EXIT
+    /usr/bin/curl -fsSL {{ setup_inputs.homebrew.url | quote }} -o "$installer"
+    echo "{{ setup_inputs.homebrew.sha256 }}  $installer" | /usr/bin/shasum -a 256 -c -
+    NONINTERACTIVE=1 /bin/bash --noprofile --norc "$installer"
+    echo installed
+  register: homebrew
+  changed_when: "'installed' in homebrew.stdout_lines"
+
 - name: Install Homebrew formulae as the macOS login user
   community.general.homebrew:
     name: "{{ install_packages }}"

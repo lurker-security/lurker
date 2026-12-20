@@ -7,6 +7,7 @@
   vars:
     upgrade_packages: "{{ upgrade | default(false) | bool }}"
     package_state: "{{ 'latest' if upgrade_packages else 'present' }}"
+    setup_inputs: "{{ lookup('file', playbook_dir + '/../common/src/lurker_lab/common/dependencies/setup.json') | from_json }}"
     optional: "{{ optional_packages | default({'argo': [], 'additional': []}) }}"
   tasks:
     - name: List package groups without connecting to hosts
@@ -23,18 +24,28 @@
           upstream_downloads: "{{ upstream_downloads | default(omit) }}"
       tags: [never, list]
 
-    - name: Identify the platform
-      ansible.builtin.setup:
-        gather_subset: ['!all', '!min', platform, distribution]
+    - name: Check the target and ensure Ansible has a system Python
+      ansible.builtin.import_tasks: tasks/bootstrap.yml
 
-    - name: Check the inventory group against the installed OS
-      vars:
-        os: "{{ ansible_facts.distribution if ansible_facts.system == 'Linux' else ansible_facts.system }}"
-        aliases: {Darwin: macos, DragonFly: dragonflybsd, 'openSUSE Leap': opensuse, 'Arch Linux': archlinux}
-      ansible.builtin.assert:
-        that: aliases.get(os, os | lower) in group_names
-        fail_msg: "{{ inventory_hostname }} runs {{ os }}. Check its inventory group."
-        quiet: true
+    - name: Prepare workspace permissions
+      ansible.builtin.command:
+        argv: [/bin/sh, -s, --, "{{ lurker_output_root }}", "{{ setup_owner | default('') }}", "{{ login_home }}"]
+        stdin: "{{ lookup('file', 'workspace.sh') }}"
+      become: true
+      register: workspace
+      changed_when: "'changed' in workspace.stdout_lines"
+      when: lurker_output_root is defined
+
+    - name: Set the shared X11 socket directory permissions
+      ansible.builtin.file:
+        path: /tmp/.X11-unix
+        state: directory
+        owner: root
+        group: wheel
+        mode: '1777'
+        follow: false
+      become: true
+      when: platform in ['dragonflybsd', 'netbsd', 'openbsd']
 
     - name: Install repository packages
       vars:

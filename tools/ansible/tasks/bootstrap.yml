@@ -1,0 +1,79 @@
+---
+- name: Identify the machine before running privileged tasks
+  ansible.builtin.raw: |
+    set -eu
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/pkg/bin
+    case "$(uname -s)" in
+      Linux) . /etc/os-release; echo "$ID" ;;
+      *) uname -s ;;
+    esac
+    id -u
+    echo "$HOME"
+    if [ -d /var/db/lurker-lab/active ]; then
+      sudo -n cat /var/db/lurker-lab/active/owner.json
+    else
+      echo '{}'
+    fi
+    if test -x {{ ansible_python_interpreter | quote }}; then echo ready; else echo absent; fi
+  args:
+    executable: /bin/sh
+  register: target
+  no_log: true
+  changed_when: false
+  check_mode: false
+
+- name: Resolve platform name and login home
+  vars:
+    aliases: {Darwin: macos, DragonFly: dragonflybsd, opensuse-leap: opensuse, arch: archlinux}
+  ansible.builtin.set_fact:
+    platform: "{{ aliases.get(target.stdout_lines[0], target.stdout_lines[0] | lower) }}"
+    login_home: "{{ target.stdout_lines[2] }}"
+
+- name: Check platform, login and any active Lurker operation
+  vars:
+    owner: "{{ target.stdout_lines[3] | from_json }}"
+  ansible.builtin.assert:
+    that:
+      - platform in group_names
+      - target.stdout_lines[1] | int > 0
+      - >-
+        (owner == {} and lurker_operation is not defined) or
+        (lurker_operation is defined and ansible_play_hosts_all | length == 1
+         and owner.operation | default('') == lurker_operation
+         and owner.host_id == platform and owner.uid == target.stdout_lines[1] | int)
+    fail_msg: Check the inventory group, SSH login and active Lurker lock on {{ inventory_hostname }}.
+    quiet: true
+
+- name: Check the macOS command line tools
+  ansible.builtin.raw: /usr/bin/xcrun --sdk macosx --show-sdk-path
+  check_mode: false
+  changed_when: false
+  when: platform == 'macos'
+
+- name: Install the system Python for Ansible on a minimal host
+  ansible.builtin.raw: |
+    set -eu
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/sbin:/usr/pkg/bin
+    case {{ package_manager | quote }} in
+      apt) apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-remove --no-install-recommends python3 python3-apt ;;
+      pacman) pacman -S --needed --noconfirm python ;;
+      dnf) dnf install -y python3 ;;
+      zypper) zypper --non-interactive install --no-recommends python3 ;;
+      emerge) emerge --oneshot --usepkg --getbinpkg dev-lang/python ;;
+      pkg)
+        test -x /usr/local/sbin/pkg || /usr/sbin/pkg bootstrap -y
+        /usr/local/sbin/pkg install -y {{ ansible_python_interpreter | basename | replace('.', '') | quote }} ;;
+      pkgin)
+        if [ ! -x /usr/pkg/bin/pkgin ]; then
+          release=$(uname -r)
+          PKG_PATH="https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$(uname -m)/${release%%.*}.0/All" /usr/sbin/pkg_add pkgin
+        fi
+        pkgin -y update
+        pkgin -y install {{ ansible_python_interpreter | basename | replace('.', '') | quote }} ;;
+      pkg_add) /usr/sbin/pkg_add python%3 ;;
+    esac
+    test -x {{ ansible_python_interpreter | quote }}
+  args:
+    executable: /bin/sh
+  become: true
+  when: platform != 'macos' and target.stdout_lines[4] == 'absent'
