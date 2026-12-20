@@ -104,6 +104,8 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
         raise ValueError("PKG lacks Lurker or font license files")
     allowed = common | (METADATA & metadata.keys())
     allowed.update(verify_desktop(inventory))
+    if "share/lurker/lurker_runtime" in inventory:
+        allowed.add("share/lurker/lurker_runtime")
     libraries = {BACKENDS + name for name in proof["files"] if name.startswith("lib/")}
     if not libraries <= needed.keys():
         raise ValueError("PKG private libraries must be native ELF files")

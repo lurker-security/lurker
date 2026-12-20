@@ -169,7 +169,7 @@ def mutate_pkg(data):
                 require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_+.-]*", name), "invalid native dependency name")
                 actual = query(["/usr/local/sbin/pkg", "query", "%n\t%v\t%o", name])
                 require(actual["exit"] == 0 and not actual["stderr"] and actual["stdout"] == name + "\t" + expected["version"] + "\t" + expected["origin"] + "\n", "native PKG dependency changed")
-            argv = ["/usr/local/sbin/pkg", "add", "-I", str(package)]
+            argv = ["/usr/local/sbin/pkg", "add", str(package)]
         else:
             require(absent(before) or before["exit"] == 0 and not before["stderr"] and before["stdout"] == expected_registration,
                     "registered native package is not this candidate")
@@ -182,7 +182,7 @@ def mutate_pkg(data):
             dependents = query(["/usr/local/sbin/pkg", "query", "%rn", "lurker"])
             require(dependents["exit"] in {0, 1} and not dependents["stdout"] and not dependents["stderr"],
                     "native candidate has reverse dependencies; removal would change another package")
-            argv = ["/usr/local/sbin/pkg", "-o", "AUTOREMOVE=false", "delete", "-C", "-y", "-D", "-f", "lurker"]
+            argv = ["/usr/local/sbin/pkg", "-o", "AUTOREMOVE=false", "delete", "-C", "-y", "-f", "lurker"]
         save(root / (action + ".native.intent.json"), {"argv": argv, "before": before})
         log = root / (action + ".native.log")
         with log.open("xb") as output:

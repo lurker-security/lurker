@@ -145,7 +145,7 @@ def mutate_netbsd(data):
                 raise ValueError('NetBSD protected archive audit changed before installation')
             verify_context(candidate['native'], query)
             guard_owner(owner)
-            installed = query(['/usr/sbin/pkg_add', '-C', str(configuration), '-K', candidate['native']['database'], '-I', str(package)], timeout=3600)
+            installed = query(['/usr/sbin/pkg_add', '-C', str(configuration), '-K', candidate['native']['database'], str(package)], timeout=3600)
             code, native_log = installed['exit'], installed['stdout'] + installed['stderr']
             after = snapshot()
             if after['installed']:
@@ -157,7 +157,7 @@ def mutate_netbsd(data):
         else:
             if before['installed']:
                 guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
-                removed = query(['/usr/sbin/pkg_delete', '-K', candidate['native']['database'], '-D', 'lurker-'+candidate['version']], timeout=600)
+                removed = query(['/usr/sbin/pkg_delete', '-K', candidate['native']['database'], 'lurker-'+candidate['version']], timeout=600)
                 code, native_log = removed['exit'], removed['stdout'] + removed['stderr']
                 if code == 0:
                     retired = retire_directories(before['directories'], candidate['native']['database'], query)

@@ -23,7 +23,7 @@ class NetbsdArchiveControls(unittest.TestCase):
         _, self.build_info, self.files, self.contents, _ = fixtures.metadata()
 
     def controls(self):
-        rows = ['@name lurker-0.1.0', '@cwd /usr/pkg', '@blddep sudo-1.9.17p1', '@pkgdep sudo-1.9.17p1', '@owner root', '@group wheel']
+        rows = ['@name lurker-0.1.0', '@cwd /usr/pkg', '@blddep sudo-1.9.17p1', '@pkgdep sudo>=1.9.17p1', '@owner root', '@group wheel']
         for name, record in sorted(self.files.items()):
             comment = 'Symlink:' + record['symlink'] if 'symlink' in record else 'MD5:' + hashlib.md5(self.contents[name], usedforsecurity=False).hexdigest()
             rows += [name.removeprefix('usr/pkg/'), '@comment ' + comment]

@@ -24,6 +24,15 @@ MANIFEST_FIELDS = {"name", "origin", "version", "comment", "maintainer", "www", 
                    "shlibs_required", "shlibs_provided"}
 
 
+def runtime_setup(files, prefix):
+    record = files.get(prefix + "share/lurker/lurker_runtime")
+    if record is None:
+        return False
+    if record != {"sha256": "1eda5bc3b6bb41d1504687e962b5f6df9abe927e6cdb5a15974187ee5b1480f0", "executable": False}:
+        raise ValueError("unapproved BSD runtime setup")
+    return True
+
+
 def native_checksums(stream):
     sha, blake = hashlib.sha256(), hashlib.blake2b()
     for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -148,6 +157,11 @@ def inspect_pkg(package, expected_sha256, files, version, abi, altabi, system, o
         if member.issym():
             resolve_link(name, members)
     compact, full = controls["+COMPACT_MANIFEST"], controls["+MANIFEST"]
+    if runtime_setup(files, PREFIX):
+        expected_scripts = {"post-install": "/bin/sh /usr/local/share/lurker/lurker_runtime install",
+                            "pre-deinstall": "/bin/sh /usr/local/share/lurker/lurker_runtime remove"}
+        if full.pop("scripts", None) != expected_scripts:
+            raise ValueError("unexpected runtime setup directives")
     if not isinstance(compact, dict) or not isinstance(full, dict) or set(compact) - MANIFEST_FIELDS or set(full) - MANIFEST_FIELDS - {"files"}:
         raise ValueError("native PKG contains unapproved control fields or executable scripts")
     if {name: value for name, value in full.items() if name != "files"} != compact:

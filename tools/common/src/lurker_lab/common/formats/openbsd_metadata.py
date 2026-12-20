@@ -4,6 +4,7 @@ import base64
 import re
 
 from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
+from .pkg_package import runtime_setup
 from .bsd_payload import validate_bsd_files
 from lurker_lab.common.validation import digest
 
@@ -94,8 +95,14 @@ def inspect_plist(data, files, version, architecture, dependencies, wantlibs, si
                 raise ValueError('OpenBSD packing list lacks its bounded native file timestamp')
             timestamps[name] = int(match[1])
             position += 1
+    setup = runtime_setup(files, PREFIX)
+    if setup:
+        if lines[position:position+2] != ["@exec /bin/sh /usr/local/share/lurker/lurker_runtime install",
+                                         "@unexec /bin/sh /etc/rc.d/lurker_runtime remove"]:
+            raise ValueError("unexpected runtime setup directives")
+        position += 2
     if position != len(lines):
         raise ValueError('OpenBSD packing list has executable directives, extra files or unexpected removal scope')
     return {'schema': 1, 'name': 'lurker-'+version, 'architecture': architecture, 'prefix': '/usr/local',
             'dependencies': dependencies, 'wantlibs': wantlibs, 'files': sorted(files), 'sizes': sizes,
-            'timestamps': timestamps, 'executable_directives_absent': True}
+            'timestamps': timestamps, 'executable_directives_absent': not setup}

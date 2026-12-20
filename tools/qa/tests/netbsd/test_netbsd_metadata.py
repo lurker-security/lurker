@@ -16,7 +16,7 @@ def metadata():
             files[current] = dict(record)
             contents[current] = data[name]
     checksums = {name: hashlib.md5(value, usedforsecurity=False).hexdigest() for name, value in contents.items()}
-    rows = ['@name lurker-0.1.0', '@cwd /usr/pkg', '@blddep sudo-1.9.17p1', '@pkgdep sudo-1.9.17p1', '@owner root', '@group wheel']
+    rows = ['@name lurker-0.1.0', '@cwd /usr/pkg', '@blddep sudo-1.9.17p1', '@pkgdep sudo>=1.9.17p1', '@owner root', '@group wheel']
     for name, record in sorted(files.items()):
         rows += [name.removeprefix('usr/pkg/'), '@comment Symlink:' + record['symlink'] if 'symlink' in record else '@comment MD5:' + checksums[name]]
     rows += ['@cwd /usr/pkg', '@ignore', '+COMMENT', '@ignore', '+DESC', '@ignore', '+BUILD_INFO']
@@ -40,7 +40,7 @@ class NetbsdMetadataControls(unittest.TestCase):
         data = metadata()[0]
         for changed in (data.replace(b'lurker-0.1.0', b'lurker-0.2.0'), data.replace(b'@cwd /usr/pkg', b'@cwd /etc', 1),
                         data.replace(b'@owner root', b'@owner other'), data.replace(b'@group wheel', b'@group other'),
-                        data.replace(b'@pkgdep sudo-1.9.17p1', b'@pkgdep sudo-*'), data.replace(b'@blddep sudo-1.9.17p1\n', b'')):
+                        data.replace(b'@pkgdep sudo>=1.9.17p1', b'@pkgdep sudo-*'), data.replace(b'@blddep sudo-1.9.17p1\n', b'')):
             with self.subTest(changed=changed[:80]), self.assertRaises(ValueError):
                 self.inspect(changed)
 
@@ -56,7 +56,7 @@ class NetbsdMetadataControls(unittest.TestCase):
         original = checksums['usr/pkg/bin/lurker'].encode()
         for changed in (data.replace(b'bin/lurker\n', b'bin/lurker\nbin/lurker\n'), data.replace(original, b'0'*32),
                         data.replace(b'libexec/lurker/runtime/current\n', b''), data.replace(b'Symlink:java-Nested.class', b'Symlink:foreign'),
-                        data.replace(b'@pkgdep sudo-1.9.17p1\n', b'@pkgdep sudo-1.9.17p1\n@pkgdep sudo-1.9.17p1\n')):
+                        data.replace(b'@pkgdep sudo>=1.9.17p1\n', b'@pkgdep sudo>=1.9.17p1\n@pkgdep sudo>=1.9.17p1\n')):
             with self.subTest(changed=changed[:100]), self.assertRaises(ValueError):
                 self.inspect(changed)
 

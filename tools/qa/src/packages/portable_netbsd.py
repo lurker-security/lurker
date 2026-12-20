@@ -170,6 +170,8 @@ def check_provenance(manifest, rust, engine, notices, inventory):
             raise ValueError('NetBSD CryFS license differs from its provenance')
         expected.add(path)
     expected.update(verify_desktop(inventory))
+    if "share/lurker/lurker_runtime" in inventory:
+        expected.add("share/lurker/lurker_runtime")
     if inventory.keys() != expected | BINARIES:
         raise ValueError('NetBSD payload differs from the approved program and notice set')
     return next(iter(commits), None)
@@ -217,7 +219,7 @@ def inspect_archive(path):
     build = inspect_build_info(controls['+BUILD_INFO'], info['OS_VERSION'], 'x86_64', info['PKGTOOLS_VERSION'])
     rows = controls['+CONTENTS'].decode().splitlines()
     version = rows[0].removeprefix('@name lurker-')
-    dependencies = sorted(line[8:] for line in rows if line.startswith('@pkgdep '))
+    dependencies = sorted(line[8:] for line in rows if line.startswith('@blddep '))
     inspect_plist(controls['+CONTENTS'], files, version, dependencies, actual['native_md5'])
     check_netbsd_providers(manifest, metadata[NETBSD_PROVIDERS])
     check_runtime(manifest, programs)

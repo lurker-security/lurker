@@ -3,6 +3,7 @@
 import re
 
 from lurker_lab.common.recipes.desktop_assets import DESKTOP_PATHS
+from .pkg_package import runtime_setup
 from .bsd_payload import validate_bsd_files
 
 
@@ -76,7 +77,13 @@ def inspect_plist(data, files, version, dependencies, native_md5):
             raise ValueError('NetBSD packing list path, order or native checksum differs from the verified payload')
         position += 2
     tail = ['@cwd /usr/pkg', '@ignore', '+COMMENT', '@ignore', '+DESC', '@ignore', '+BUILD_INFO']
+    setup = runtime_setup(files, PREFIX)
+    if setup:
+        if lines[position:position+2] != ["@exec /bin/sh /usr/pkg/share/lurker/lurker_runtime install",
+                                         "@unexec /bin/sh /etc/rc.d/lurker_runtime remove"]:
+            raise ValueError("unexpected runtime setup directives")
+        position += 2
     if lines[position:] != tail:
         raise ValueError('NetBSD packing list has executable directives, extra paths or unexpected control scope')
     return {'name': 'lurker', 'version': version, 'prefix': '/usr/pkg', 'dependencies': dependencies,
-            'files': sorted(files), 'native_md5': native_md5, 'executable_directives_absent': True}
+            'files': sorted(files), 'native_md5': native_md5, 'executable_directives_absent': not setup}
