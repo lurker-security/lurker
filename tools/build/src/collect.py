@@ -24,6 +24,16 @@ def matches(path, size, sha):
             and path.stat().st_size == size and sha256_file(path) == sha)
 
 
+def packages_match(directory, plan, name, result):
+    if (directory / name).is_symlink():
+        return False
+    files = {package_name(name): result["package"]}
+    if name == "netbsd" and "hammer2" in plan:
+        files[plan["hammer2"]] = result.get("hammer2")
+    return all(record and record["path"] == path and matches(directory / path, record["bytes"], record["sha256"])
+               for path, record in files.items())
+
+
 def fetch(host, remote, destination, record, timeout):
     fetch_files(host, [(remote, destination, record)], timeout)
 
@@ -107,9 +117,11 @@ def collect(root, plan, host, remote, result, timeout):
         return
     verify_release(plan, name, result)
     package = result["package"]
-    fetch(host, remote / result["artifact"], Path(plan["output"]) / package["path"], package, timeout())
+    output = Path(plan["output"])
+    files = [(remote / result["artifact"], output / package["path"], package)]
     if name == "netbsd" and "hammer2" in plan:
-        fetch(host, remote / HAMMER2_ARTIFACT, Path(plan["output"]) / plan["hammer2"], result["hammer2"], timeout())
+        files.append((remote / HAMMER2_ARTIFACT, output / plan["hammer2"], result["hammer2"]))
+    fetch_files(host, files, timeout())
 
 
 def verify_checks(expected, result):

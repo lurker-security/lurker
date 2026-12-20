@@ -10,8 +10,7 @@ import re
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.packages import publish_manifest
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
-from .collect import matches
-from .pipeline import package_name
+from .collect import matches, packages_match
 
 
 def exit_code(results):
@@ -80,17 +79,10 @@ def publish(root, plan, records):
                 if not log["available"]:
                     problems.append("missing or damaged Build log")
         if output is not None and item["status"] == "PASS":
-            package = item["package"]
-            if (package["path"] != package_name(name) or (output / name).is_symlink()
-                    or not matches(output / package["path"], package["bytes"], package["sha256"])):
+            if not packages_match(output, plan, name, item):
                 problems.append("missing or damaged package")
-            elif name == "netbsd" and "hammer2" in plan:
-                companion = item.get("hammer2")
-                if (not companion or companion["path"] != plan["hammer2"]
-                        or not matches(output / plan["hammer2"], companion["bytes"], companion["sha256"])):
-                    problems.append("missing or damaged HAMMER2 package")
             if not problems:
-                packages[name] = package
+                packages[name] = item["package"]
         if problems:
             item.setdefault("collection_error", ", ".join(sorted(set(problems))))
             if item["status"] == "PASS":

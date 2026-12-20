@@ -8,7 +8,7 @@ import re
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.packages import release_metadata, validate_manifest
 from lurker_lab.common.records import read_json, sha256_file
-from .collect import matches, verify_release
+from .collect import matches, packages_match, verify_release
 from .report import exit_code, render
 
 
@@ -37,17 +37,11 @@ def verify_host(root, name, plan, item, packages, directory, *, collected=False)
         if (read_json(folder / "terminal.json") != native or read_json(folder / "collected.json") != native):
             raise ValueError("published result differs from native receipt")
         verify_release(plan, name, native)
-        if counts["native-build-exit"] != 1 or counts["native-package-exit"] != int(name != "macos"):
+        if (counts["native-build-exit"] != 1 or counts["native-package-exit"] != int(name != "macos")
+                or counts["hammer2-package-exit"] != int(name == "netbsd" and "hammer2" in plan)):
             raise ValueError("unexpected release or packaging command count")
-        package = packages.get(name)
-        if (package != item["package"] or (directory / name).is_symlink()
-                or not matches(directory / package["path"], package["bytes"], package["sha256"])):
+        if packages.get(name) != item["package"] or not packages_match(directory, plan, name, item):
             raise ValueError("relocated package differs from recorded release")
-        if name == "netbsd" and "hammer2" in plan:
-            companion = item["hammer2"]
-            if (counts["hammer2-package-exit"] != 1
-                    or not matches(directory / plan["hammer2"], companion["bytes"], companion["sha256"])):
-                raise ValueError("relocated HAMMER2 package differs from recorded release")
     elif name in packages:
         raise ValueError("nonpassing target contributed a package")
     return {"status": item["status"], "verification": "PASS", "problem": item.get("problem"), "release_commands": counts["native-build-exit"],
