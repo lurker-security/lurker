@@ -12,3 +12,7 @@
 - [ ] Remove `methodList` from the CLI and desktop. Keep `--help` for supported methods, actions and syntax.
 - [ ] Keep runtime compatibility and dependency checks internal, including [per-mode capabilities](VAULT_PRIVILEGE_MODES/README.md) previously planned for `methodList --json`.
 - [ ] Show unavailable methods and reasons in desktop selectors. Report missing dependencies when an affected CLI command runs.
+
+## Rename Method Benchmark
+
+- [ ] Rename `methodBenchmark` to `benchmark` in the CLI and “Method Benchmark” to “Benchmark” in the desktop. Update help, docs and tests. Keep benchmark behavior unchanged.
