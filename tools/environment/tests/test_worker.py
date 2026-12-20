@@ -119,10 +119,10 @@ class WorkerTests(unittest.TestCase):
             stack.enter_context(patch('lurker_lab.environment.worker.report_runtime.prepare', return_value=(
                 {'site': '/private/report-site'}, [], {'id': 'report.runtime', 'status': 'ready'})))
             stack.enter_context(patch.object(dragonfly, 'prepare', side_effect=AssertionError('development FUSE')))
-            prepare = stack.enter_context(patch.object(x11_directory, 'prepare', return_value=([], x11_directory.EXPECTED)))
+            prepare = stack.enter_context(patch.object(x11_directory, 'snapshot', return_value=x11_directory.EXPECTED))
             mapper = stack.enter_context(patch.object(dragonfly_mapper, 'prepare', return_value=([], dragonfly_mapper.EXPECTED)))
             result = execute(request, root)
-            prepare.assert_called_once_with(identity, root, apply=False)
+            prepare.assert_called_once_with()
             mapper.assert_called_once_with(identity, root, apply=False)
             capability = next(row for row in result['receipt']['capabilities'] if row['id'] == 'setting.dragonfly.x11-directory')
             self.assertEqual(capability['status'], 'ready'); self.assertEqual(capability['observed'], x11_directory.EXPECTED)

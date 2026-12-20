@@ -1,4 +1,16 @@
 ---
+- name: Locate the Gentoo repository
+  ansible.builtin.command: /usr/bin/portageq get_repo_path / gentoo
+  register: gentoo_repo
+  changed_when: false
+  failed_when: not gentoo_repo.stdout.startswith('/')
+  check_mode: false
+
+- name: Initialize a missing Portage tree
+  ansible.builtin.command: /usr/bin/emerge-webrsync
+  args:
+    creates: "{{ gentoo_repo.stdout }}/profiles"
+
 - name: Create the Gentoo package.use directory if absent
   ansible.builtin.file:
     path: /etc/portage/package.use
@@ -9,7 +21,17 @@
     content: "{{ portage_use }}"
     dest: /etc/portage/package.use/zz-lurker-lab
     mode: '0644'
+    owner: root
+    group: root
     force: false
+
+- name: Report conflicting local settings before emerging desktop packages
+  ansible.builtin.stat:
+    path: /etc/portage/package.use/zz-lurker-lab
+    checksum_algorithm: sha256
+  register: flags
+  failed_when: flags.stat.checksum | default('') != portage_use | hash('sha256')
+  when: not ansible_check_mode
 
 - name: Prefer Gentoo binaries and allow source builds
   community.general.portage:
@@ -18,3 +40,4 @@
     usepkg: true
     getbinpkg: true
     oneshot: true
+    sync: "{{ 'yes' if upgrade_packages else 'no' }}"

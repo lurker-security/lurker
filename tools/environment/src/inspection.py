@@ -51,12 +51,6 @@ def inspect_native(host, identity, profile, bootstrap, scratch):
         check_release(profile, identity)
         _, resources = measure(roots, identity.system, host.build_jobs, 2 * 1024**3)
         checks.extend(resources)
-        if host.id == "gentoo":
-            from .portage_use import CONTENT
-            path = Path("/etc/portage/package.use/zz-lurker-lab")
-            configured = not path.is_symlink() and path.is_file() and path.read_bytes() == CONTENT
-            checks.append(capability("setting.gentoo.use-flags", {"configured": True}, {"configured": configured},
-                                     configured, "Check the scoped Gentoo USE settings."))
         from .worker import evaluate
         request = {"action": "doctor", "host": asdict(host), "python": bootstrap["python"], "git": bootstrap["git"]}
         evaluate(native, identity, profile, request, scratch, lock, previous, [], checks, lock=None, lock_owner=None)

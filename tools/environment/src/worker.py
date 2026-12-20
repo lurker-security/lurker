@@ -74,18 +74,10 @@ def execute(request, job):
         return {"status": "blocked", "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
     environment = tool_environment(host, profile)
     os.environ["PATH"] = environment["PATH"]
-    native_configuration_changes, native_configuration_capabilities = [], []
-    if host.id == 'gentoo':
-        from . import portage_use
-        native_configuration_changes, configured = portage_use.prepare(
-            identity, job, apply=request['action'] == 'apply', owner=lock_owner)
-        native_configuration_capabilities.append(capability(
-            'setting.gentoo.use-flags', {'configured': True}, configured, configured['ready'],
-            'Apply the scoped Gentoo X11, Wayland, and virtual-display configuration.'))
     lockfile, missing = observe_packages(profile)
     atomic_json(job / "dependency-lock.json", lockfile)
-    changes = native_configuration_changes
-    capabilities = resource_capabilities + native_configuration_capabilities
+    changes = []
+    capabilities = resource_capabilities
     details = evaluate(host, identity, profile, request, job, lockfile, previous, changes, capabilities,
                        lock=lock, lock_owner=lock_owner)
     if request["action"] == "verify":
@@ -139,43 +131,40 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     capabilities.extend(sdk_capabilities)
     capabilities.append(alias_capability)
     settings = {}
+    if host.id == "gentoo":
+        path = Path("/etc/portage/package.use/zz-lurker-lab")
+        configured = not path.is_symlink() and path.is_file() and path.read_text() == profile["portage_use"]
+        capabilities.append(capability("setting.gentoo.use-flags", {"configured": True}, {"configured": configured},
+                                       configured, "Check the Ansible-managed Gentoo USE flags."))
+    if host.id in ("dragonflybsd", "netbsd", "openbsd"):
+        from . import x11_directory
+        socket_dir = x11_directory.snapshot()
+        name = "dragonfly" if host.id == "dragonflybsd" else host.id
+        capabilities.append(capability(f"setting.{name}.x11-directory", x11_directory.EXPECTED, socket_dir,
+                                       socket_dir == x11_directory.EXPECTED, "Run the package playbook to set X11 permissions."))
     if host.id == "freebsd":
         from . import freebsd
         native_changes, settings = freebsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
     if host.id == "dragonflybsd":
-        from . import dragonfly_mapper, x11_directory
+        from . import dragonfly_mapper
         mapper_changes, mapper = dragonfly_mapper.prepare(identity, job, apply=request['action'] == 'apply')
         changes.extend(mapper_changes)
         capabilities.append(capability(
             'setting.dragonfly.device-mapper', dragonfly_mapper.EXPECTED, mapper, mapper == dragonfly_mapper.EXPECTED,
             'Supply the stock DragonFly device mapper and its crypt and linear kernel targets.'))
-        x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=request['action'] == 'apply')
-        changes.extend(x11_changes)
-        capabilities.append(capability(
-            'setting.dragonfly.x11-directory', x11_directory.EXPECTED, x11_settings,
-            x11_settings == x11_directory.EXPECTED, 'Apply the standard root-owned DragonFly X11 socket directory.'))
     if host.id == "netbsd":
-        from . import netbsd, x11_directory
+        from . import netbsd
         native_changes, settings = netbsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
         capabilities.append(netbsd.desktop_capability())
-        x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=request['action'] == 'apply')
-        changes.extend(x11_changes)
-        capabilities.append(capability(
-            'setting.netbsd.x11-directory', x11_directory.EXPECTED, x11_settings,
-            x11_settings == x11_directory.EXPECTED, 'Apply the standard root-owned NetBSD X11 socket directory.'))
     if host.id == "openbsd":
-        from . import openbsd, x11_directory
+        from . import openbsd
         apply = request["action"] == "apply"
         xvfb_changes, executable = openbsd.prepare_xvfb(identity, job, apply=apply, owner=lock_owner)
         changes.extend(xvfb_changes)
         capabilities.append(capability("desktop.openbsd-xvfb", True, executable, executable,
                                        "Install Xvfb from the OpenBSD xserv set or run Apply on the target."))
-        x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=apply)
-        changes.extend(x11_changes)
-        capabilities.append(capability("setting.openbsd.x11-directory", x11_directory.EXPECTED, x11_settings,
-                                       x11_settings == x11_directory.EXPECTED, "Apply the native X11 socket directory."))
     if host.id == "openbsd" and request["action"] == "doctor":
         from lurker_lab.common.openbsd_configuration import memory_configuration
         path = Path("/etc/sysctl.conf")
