@@ -32,6 +32,7 @@ def build_netbsd(case, inputs, identity, state):
     if package.is_symlink() or not package.is_file():
         raise ValueError("missing or linked NetBSD HAMMER2 package")
     artifact = publish_artifact(package, case.result_root / HAMMER2_ARTIFACT, sha256_file(package))
+    package.unlink()
     case.evidence.append(HAMMER2_ARTIFACT)
     state["hammer2"] = {"path": path, **artifact}
     return candidate
