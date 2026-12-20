@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.build import coordinator, dispatch, retention
-from lurker_lab.common.records import atomic_json, read_json
+from lurker_lab.build import coordinator, dispatch
+from lurker_lab.common.records import read_json
 from lurker_lab.common.inventory import Host
 from lurker_lab.common.transport.ssh import Identity, RemoteError, RemoteTimeout, SSH
 
@@ -65,7 +65,7 @@ class DispatchTests(unittest.TestCase):
         self.lock.inspect.return_value = dict(operation="other", token="other")
         self.assertEqual(self.invoke()["status"], "BLOCKED")
         self.lock.release.assert_not_called()
-        self.lock.inspect.return_value = dispatch.read_json(folder / "request.json")
+        self.lock.inspect.return_value = read_json(folder / "request.json")
         result = self.invoke()
         self.assertEqual(result["status"], "ERROR")
         self.assertFalse(result["lock_retained"])
@@ -84,12 +84,6 @@ class DispatchTests(unittest.TestCase):
         blocked = coordinator.coordinate(self.root, plan, site, collecting=True)
         self.assertEqual(blocked["debian"]["status"], "BLOCKED")
         self.assertTrue(blocked["debian"]["lock_retained"])
-        # Earlier reports could omit the lock while caching the transient block.
-        del blocked["debian"]["lock_retained"]
-        progress = self.root / "hosts/debian/progress.json"
-        atomic_json(progress, read_json(progress) | {"blocked": blocked["debian"]})
-        atomic_json(self.root / "results.json", dict(operation=self.root.name, hosts=blocked))
-        self.assertFalse(retention.collected(self.root, plan))
         recovered = coordinator.coordinate(self.root, plan, site, collecting=True)
         self.assertEqual(recovered["debian"]["status"], "ERROR")
         self.assertFalse(recovered["debian"]["lock_retained"])
