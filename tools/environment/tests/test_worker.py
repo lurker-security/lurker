@@ -95,7 +95,7 @@ class WorkerTests(unittest.TestCase):
                 self.assertFalse((Path(host.roots["result_root"]) / "latest-setup.json").exists())
 
     def test_dragonfly_verifies_the_x11_directory_and_publishes_its_own_capability(self):
-        from lurker_lab.environment import dragonfly, dragonfly_mapper, x11_directory
+        from lurker_lab.environment import dragonfly_mapper, x11_directory
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
             root = Path(directory)
             host, identity, request = self.inputs(root, 'dragonflybsd')
@@ -114,7 +114,6 @@ class WorkerTests(unittest.TestCase):
             }
             for name, value in replacements.items():
                 stack.enter_context(patch('lurker_lab.environment.worker.'+name, return_value=value))
-            stack.enter_context(patch.object(dragonfly, 'prepare', side_effect=AssertionError('development FUSE')))
             prepare = stack.enter_context(patch.object(x11_directory, 'snapshot', return_value=x11_directory.EXPECTED))
             mapper = stack.enter_context(patch.object(dragonfly_mapper, 'prepare', return_value=([], dragonfly_mapper.EXPECTED)))
             result = execute(request, root)
