@@ -55,8 +55,8 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Check `dmsetup` and HAMMER2 tools. The stable profile omits writable FUSE and
   directory engines. Revisit those capabilities through the
   [filesystem catalog](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
-  If pkg lacks age or direnv, Apply builds the selected source with native
-  Go and its public checksum database in the login user's SDK cache.
+  Ansible uses native Go and its public checksum database to install age,
+  age-keygen and direnv in the login user's `~/.local/bin`.
   Use the SQLite binding for the selected Python. Setup reuses a working binding. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
   Setup checks `/dev/mapper/control` and the `crypt` and `linear` device-mapper targets. Apply loads the stock `dm`, `dm_target_crypt`, and `dm_target_linear` modules if they are necessary. Verify checks the current boot. If the targets are missing after a reboot, apply setup again before the LUKS1 and VeraCrypt tests.
   For login-user Xvfb tests, provide `/tmp/.X11-unix` as a directory owned by root and wheel, with mode `01777`.
@@ -67,18 +67,14 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Use the Homebrew `gpatch` formula for GNU patch. Setup selects `/opt/homebrew/bin/gpatch` for native builds and source tests.
   Set up the Homebrew `libomp` formula for the CryFS build. Its CMake configuration checks `/opt/homebrew/opt/libomp/lib/libomp.dylib` on arm64.
 
-On NetBSD, use `/usr/sbin/pkg_add` to bootstrap a missing pkgin from the
-official pkgsrc repository for the target OS and architecture. Use the
-repository configuration supplied by pkgin.
-Setup then runs `pkgin -y update` before installing Git, Python, and the other initial tools.
-Setup installs the pkgsrc `patch` package and selects `/usr/pkg/bin/gpatch` as `patch` for build and source tests.
-Keep the native HTTPS and package verification policy. Preserve an unresolved bootstrap and its lock.
-Use `pkgin -n -p install PACKAGE` to preview the native package selection.
+On NetBSD, Ansible bootstraps a missing pkgin with `/usr/sbin/pkg_add` from
+the official pkgsrc repository for the OS and architecture. It uses pkgin
+for packages, including `patch`. Setup selects `/usr/pkg/bin/gpatch` as `patch`.
 
 For Linux unprivileged VeraCrypt, prepare [the filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) for packaging.
 Install the native PC/SC development headers and `libpcsclite` pkg-config metadata for these builds.
 Use `pcsclite` on Arch, `libpcsclite-dev` on Debian and Ubuntu, `pcsc-lite-devel` on Fedora and openSUSE,
-and `sys-apps/pcsc-lite` on Gentoo. Keep these packages explicit in the setup profiles.
+and `sys-apps/pcsc-lite` on Gentoo. List these packages in the [platform files](../../tools/conf/group_vars/).
 For DragonFly and OpenBSD, use the supported system Rust toolchain. Honor site tool paths on every target.
 Doctor, Setup and Build share the login account's uv and rustup installations.
 Build keeps Cargo dependencies and uv downloads in the workspace.
@@ -106,17 +102,9 @@ Apply checks the macOS SDK and clang first. If the command line tools are
 absent, Apply requests installation and stops for console approval. Complete
 the installation on the Mac. [Resume the operation](TOOL.md#continue-an-interrupted-operation).
 
-Apply installs missing Homebrew with the official installer. It checks
-the installer size and SHA-256, runs it as the login user in noninteractive
-mode and verifies the prefix and version. It reuses a working installation.
-If the installation is incomplete or broken, repair it before resuming.
-
-Apply uses Homebrew as the login user for missing tools and those below
-the profile minimum. It checks Git, Python, uv, rustup, Rust,
-GNU make, pkg-config, Go, CMake, the JDK and Maven. Homebrew can install
-dependencies of the requested formulae.
-
-Install the runtimes separately.
+Ansible installs missing Homebrew as the login user with the SHA-256-verified
+upstream installer. It manages the build formulae and installs the two external
+FUSE packages through Homebrew casks. Approve the extensions on the Mac.
 
 - **VeraCrypt** uses native macFUSE. Approval may require Reduced Security
   in macOS Recovery.
@@ -125,10 +113,9 @@ Install the runtimes separately.
 
 ### Python tools for DMG builds
 
-`lurker-env apply` prepares a private Python site for DMG builds.
-It installs verified `ds-store` and `mac-alias` wheels with the selected Python.
-The setup receipt records the wheel digests and the installed file digests.
-`lurker-env verify` checks these files again.
+Ansible uses `uv pip` to install the verified `ds-store` and `mac-alias`
+wheels in a private site under the host cache. Setup checks their versions
+and records file digests. Verify repeats these checks.
 
 The managed development activation exports this site through `PYTHONPATH`.
 It sets `PYTHONDONTWRITEBYTECODE=1` to prevent unverified Python cache files.

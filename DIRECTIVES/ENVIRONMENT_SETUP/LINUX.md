@@ -7,9 +7,8 @@ development interface or the Wayland client interface is available.
 On Fedora, Arch Linux, and openSUSE Leap, install `ntfsprogs` for `mkntfs` and `ntfs-3g` for the userspace driver. Kernel-specific NTFS cases require the writable kernel driver.
 For the installed L07 Wayland case, provide `sway`, `swaymsg`, and `wtype`. Setup installs `sway` and `wtype` on Arch Linux, Debian, Fedora, openSUSE Leap, and Ubuntu. On openSUSE Leap, setup uses `sway-branding-upstream` for the private compositor. The case starts a private display under the test account.
 
-For Debian and Gentoo, Apply checks that direnv supports `status --json`
-and explicit denials. With older native packages it selects a verified
-upstream binary for the workspace. It preserves existing denials.
+On Debian and Gentoo, Ansible installs verified upstream direnv in
+`~/.local/bin`. Setup checks `status --json` and preserves explicit denials.
 
 | Host | Install and configure | Ready when |
 | --- | --- | --- |
@@ -51,32 +50,16 @@ The release command checks the RPM owner of the compiler and the license.
 For Cryptomator, install the JMOD package matching the selected OpenJDK
 so `jlink` can build the private Java runtime.
 
-For Gentoo bootstrap, resolve the native repository path with `portageq get_repo_path / gentoo`.
-If its profiles are absent, run `emerge-webrsync` before installing the initial packages.
-Use `emerge --noreplace --usepkg --getbinpkg` for those packages. Keep native snapshot and binary-package signature verification enabled.
-Preserve the original bootstrap job and lock after an unresolved or failed action.
-Before package selection, setup creates the scoped file `/etc/portage/package.use/zz-lurker-lab`.
-It enables X for libglvnd, X and Wayland for Mesa and libxkbcommon, Vulkan for
-the matching Mesa binary and HarfBuzz for FreeType. Xorg uses `xvfb -elogind`
-to preserve the existing PAM login configuration. Setup builds `wtype`
-from the selected source if missing.
-Keep unrelated configuration files. A conflicting managed file, unsafe path, or
-file-form `package.use` requires reconciliation before setup can continue.
-The native administrator checks the current machine lock before publication.
-The setup receipt retains this change across a package-stage interpreter restart.
+On Gentoo, Ansible initializes missing Portage profiles with `emerge-webrsync`,
+prefers binary packages and allows source builds. It writes the [desktop USE
+flags](../../tools/conf/group_vars/gentoo.yml) to `/etc/portage/package.use/zz-lurker-lab`
+and stops if an existing file conflicts. It builds `wtype` from verified
+source as the login user.
 
-For a Gentoo gocryptfs package, use a Go compiler with its runtime license.
-If the native package omits the license, setup selects a verified Go SDK
-with its own runtime license. Setup preserves an explicit compiler selection.
-For a selected compiler with a separate notice directory, set
-`LURKER_GO_LICENSE_DIR` in the target build environment. Setup records the
-selected compiler and license digests.
-
-For a Gentoo Cryptomator package, use a JDK 25 or later that can create the
-required runtime image. Setup runs `jlink` and checks the modules in this image.
-If the native JDK fails, setup caches the verified Eclipse Temurin JDK
-selected by the profile. Record the archive digest and linker result. An explicit `java` executable in the host inventory stays
-selected. If this executable fails the check, select a JDK that can create
-the image, or remove the selection and run setup again.
+Ansible installs verified upstream Go on Debian and Gentoo and the Temurin
+JDK on Gentoo under `~/.local/opt/`. Setup honors explicit tool paths and
+checks the Go minimum for gocryptfs. On Gentoo it also checks the Go runtime
+license and uses `jlink` to verify the Cryptomator runtime. For a separate Go
+notice directory, set `LURKER_GO_LICENSE_DIR` in the target build environment.
 
 For the native exFAT cases, provide `mkfs.exfat` from `exfatprogs` and the exFAT driver for the running kernel. Setup records the driver as `kernel.module.exfat`. The suite checks the formatter before it creates a test container.
