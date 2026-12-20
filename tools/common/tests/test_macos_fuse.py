@@ -20,21 +20,30 @@ class MacFuseBuildInputs(unittest.TestCase):
         self.enterContext(patch.object(Path, "readlink", autospec=True, side_effect=lambda path: self.target))
         self.enterContext(patch.object(fuse.os, "getuid", return_value=703))
         self.euid = self.enterContext(patch.object(fuse.os, "geteuid", return_value=703))
-        self.isfile = self.enterContext(patch.object(Path, "is_file", return_value=False))
+        self.isfile = self.enterContext(patch.object(Path, "is_file", autospec=True, return_value=True))
+        self.signature = self.enterContext(patch.object(fuse.subprocess, "run")).return_value
+        self.signature.returncode = 0
 
-    def test_only_a_fuse_t_collision_requires_the_pinned_native_installer(self):
-        self.isfile.return_value = True
+    def test_only_native_macfuse_can_build_without_the_pinned_installer(self):
         sdk = fuse.inputs("macos-filesystems")["macfuse_sdk"]
         with patch.object(Path, "is_symlink", return_value=False), patch.object(fuse, "sha256_file") as digest:
-            digest.side_effect = ["fuse-t", "native"]
             self.assertIsNone(fuse.macfuse_sdk_package())
-            digest.side_effect = ["fuse-t", "fuse-t", "wrong"]
+            digest.assert_not_called()
+            self.signature.returncode = 3
+            digest.return_value = "wrong"
             row = fuse.build_capability()
             self.assertEqual(row["status"], "blocked")
             self.assertIn(str(fuse.MACFUSE3), row["action"])
             self.assertIn(sdk["pkg_sha256"], row["action"])
-            digest.side_effect = ["fuse-t", "fuse-t", sdk["pkg_sha256"]]
+            digest.return_value = sdk["pkg_sha256"]
             self.assertEqual(fuse.macfuse_sdk_package().name, f"macFUSE {sdk['version']}.pkg")
+
+    def test_missing_native_headers_or_package_metadata_block_before_compilation(self):
+        for missing in (fuse.INCLUDE / "fuse3/fuse.h", fuse.LIB / "pkgconfig/fuse-t.pc"):
+            self.isfile.side_effect = lambda path: path != missing
+            row = fuse.build_capability()
+            self.assertEqual(row["status"], "blocked")
+            self.assertIn(str(missing), row["action"])
 
     def entry(self, path, uid, mode):
         self.entries[path] = SimpleNamespace(st_uid=uid, st_gid=20, st_mode=mode)

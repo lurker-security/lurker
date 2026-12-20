@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import subprocess
 
 from .checks.probes import capability
 from .dependencies import inputs
@@ -15,7 +16,6 @@ INCLUDE = Path("/usr/local/include")
 MACFUSE = LIB / "libfuse.2.dylib"
 MACFUSE3 = LIB / "libfuse3.4.dylib"
 FUSE_T = LIB / "libfuse-t.dylib"
-FUSE_T3 = Path("/Library/Application Support/fuse-t/lib") / MACFUSE3.name
 
 
 def _check(path, *, directory=False, alias=False):
@@ -58,13 +58,16 @@ def require_build_library(path):
 
 def macfuse_sdk_package():
     """FUSE-T can overwrite the native macFUSE 3 library during installation."""
-    if not FUSE_T3.is_file() or sha256_file(FUSE_T3) != sha256_file(MACFUSE3):
+    # Use the same provider identity as the installed guardian, independent of install order.
+    requirement = '-R=identifier libfuse3 and anchor apple generic and certificate leaf[subject.OU] = "3T5GSNBU6W"'
+    if subprocess.run(["/usr/bin/codesign", "--verify", requirement, MACFUSE3],
+                      capture_output=True, timeout=10).returncode == 0:
         return None
     sdk = inputs("macos-filesystems")["macfuse_sdk"]
     version = sdk["version"]
     package = Path("/opt/homebrew/Caskroom/macfuse") / version / "Extras" / f"macFUSE {version}.pkg"
     if package.is_symlink() or not package.is_file() or sha256_file(package) != sdk["pkg_sha256"]:
-        raise RuntimeError(f"FUSE-T occupies {MACFUSE3}. Expected native macFUSE or {package} "
+        raise RuntimeError(f"Expected native macFUSE 3 at {MACFUSE3} or {package} "
                            f"with SHA256 {sdk['pkg_sha256']}")
     return package
 
@@ -78,7 +81,13 @@ def build_capability():
         package = macfuse_sdk_package()
         if package:
             observed["macfuse_sdk_package"] = str(package)
-    except (OSError, RuntimeError) as error:
+        required = [INCLUDE / "fuse/fuse.h", LIB / "pkgconfig/fuse.pc", LIB / "pkgconfig/fuse-t.pc"]
+        if not package:
+            required.extend([INCLUDE / "fuse3/fuse.h", INCLUDE / "fuse3/fuse_lowlevel.h"])
+        for path in required:
+            if not path.is_file():
+                raise RuntimeError(f"Missing FUSE build input {path}")
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
         observed["error"] = str(error)
     return capability("macos.fuse-build-inputs", {"libraries": libraries}, observed,
                       "error" not in observed, observed.get("error", ""))

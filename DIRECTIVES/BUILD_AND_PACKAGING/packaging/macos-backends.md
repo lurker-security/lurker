@@ -45,10 +45,12 @@ Native builders repeat the checks when using and staging the libraries.
 This allowance applies only to build inputs. Runtime helpers and all
 privileged operations still require administrator-controlled paths.
 
-FUSE-T can replace `/usr/local/lib/libfuse3.4.dylib` with its own library.
-When the files match, Setup and Build require the pinned macFUSE 5.5.0
-installer in Homebrew's Caskroom. The guardian builder verifies the copied
-installer and extracted library against the release hashes. It uses the
+Setup and Build check the FUSE headers and pkg-config files. FUSE-T can
+replace `/usr/local/lib/libfuse3.4.dylib` with its own library. If the
+installed library lacks the native macFUSE 3 signature, the build host
+needs the pinned macFUSE installer in Homebrew's Caskroom. The guardian
+builder verifies the copied installer and extracted library against the
+release hashes. It uses the
 extracted headers and library for compilation and the library for the
 unprivileged version check. It installs and packages neither. The guardian
 still links to native macFUSE 3 at the absolute path above, which must be

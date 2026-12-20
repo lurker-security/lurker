@@ -12,6 +12,9 @@ from lurker_lab.build import prerequisites, workspace
 from lurker_lab.common.inventory import HOST_IDS
 
 
+FUSE_READY = {"id": "macos.fuse-build-inputs", "observed": {}, "status": "ready", "action": ""}
+
+
 class ReleasePrerequisitesTests(unittest.TestCase):
     def setUp(self):
         location = TemporaryDirectory()
@@ -47,9 +50,9 @@ class ReleasePrerequisitesTests(unittest.TestCase):
             self.assertEqual(bool(row["action"]), row["status"] == "blocked")
         return indexed
 
-    @patch.object(prerequisites.macos_fuse, "require_build_library", return_value=None)
+    @patch.object(prerequisites.macos_fuse, "build_capability", return_value=FUSE_READY)
     @patch.object(prerequisites, "packaging_runtime", return_value={"site": "/private/verified"})
-    def test_each_package_format_without_install_or_qa_tools(self, packaging, library):
+    def test_each_package_format_without_install_or_qa_tools(self, packaging, fuse):
         packagers = ["makepkg", "dpkg-deb", "dpkg-deb", "rpmbuild", "rpmbuild", None,
                      "pkg", "pkg_create", "pkg_create", "pkg", "hdiutil"]
         for target, command in zip(HOST_IDS, packagers, strict=True):
@@ -65,11 +68,11 @@ class ReleasePrerequisitesTests(unittest.TestCase):
                 self.assertFalse((self.root / "mutated").exists())
                 self.assertEqual([name for name, row in rows.items() if row["status"] != "ready"], [])
         packaging.assert_called_once()
-        self.assertEqual(library.call_count, 3)
+        fuse.assert_called_once()
 
-    @patch.object(prerequisites.macos_fuse, "require_build_library", return_value=None)
+    @patch.object(prerequisites.macos_fuse, "build_capability", return_value=FUSE_READY)
     @patch.object(prerequisites, "packaging_runtime", return_value={"site": "/private/verified"})
-    def test_mac_rustup_discovery_and_explicit_compiler_use_the_probed_tools(self, packaging, library):
+    def test_mac_rustup_discovery_and_explicit_compiler_use_the_probed_tools(self, packaging, fuse):
         host = SimpleNamespace(id="macos", tools=self.tools.copy())
         host.tools.pop("cargo")
         host.tools.pop("clang")
