@@ -26,7 +26,7 @@ fn mounted<T>(
     // Never recursively delete a mountpoint, even after a partial mount.
     let path = tempfile::Builder::new()
         .prefix("lurker-view-")
-        .tempdir()
+        .tempdir_in(crate::temporary_directory().map_err(io_error)?)
         .map_err(io_error)?
         .keep();
     let mut mount = req.clone();
@@ -157,7 +157,7 @@ fn request(name: &str, method: &str, paths: Vec<PathBuf>, options: &[&str]) -> A
 }
 
 fn bench(method: &str, run: &mut Run) -> AppResult<Value> {
-    let dir = tempfile::tempdir().map_err(io_error)?;
+    let dir = crate::temporary_fixture().map_err(io_error)?;
     let plain = dir.path().join("sample");
     let encrypted = dir.path().join("encrypted");
     let output = dir.path().join("recovered");

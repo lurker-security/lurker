@@ -2426,7 +2426,7 @@ mod tests {
     #[ignore = "requires root BSD /tmp fixture"]
     fn initialization_cleanup_refuses_replacements_and_nonempty_directories() {
         require_root().unwrap();
-        let directory = PathBuf::from(format!("/tmp/lurker-init-cleanup-{}", unique_id()));
+        let directory = crate::temporary_directory().unwrap().join(format!("init-cleanup-{}", unique_id()));
         fs::create_dir(&directory).unwrap();
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
         let source = directory.join("image");
@@ -2512,7 +2512,7 @@ mod tests {
     }
     #[test]
     fn privileged_subprocess_rejects_a_writable_staging_path() {
-        let directory = std::env::temp_dir().join(format!("lurker-native-exec-{}", unique_id()));
+        let directory = crate::temporary_directory().unwrap().join(format!("lurker-native-exec-{}", unique_id()));
         fs::create_dir(&directory).unwrap();
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o770)).unwrap();
         let helper = directory.join("helper");
@@ -2524,7 +2524,7 @@ mod tests {
     }
     #[test]
     fn no_clobber_publication_preserves_existing_file() {
-        let root = std::env::temp_dir().join(format!("lurker-publish-{}", unique_id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-publish-{}", unique_id()));
         fs::create_dir(&root).unwrap();
         let mut stage = FileStage::create(&root).unwrap();
         let target = root.join("target");
@@ -2543,7 +2543,7 @@ mod tests {
     }
     #[test]
     fn source_identity_detects_replaced_file() {
-        let path = std::env::temp_dir().join(format!("lurker-identity-{}", unique_id()));
+        let path = crate::temporary_directory().unwrap().join(format!("lurker-identity-{}", unique_id()));
         fs::write(&path, "original").unwrap();
         let id = Identity::read(&path).unwrap();
         let alias = path.with_extension("alias");
@@ -2562,7 +2562,7 @@ mod tests {
     fn initialization_failure_retains_a_journaled_mapping_for_owned_cleanup() {
         require_root().unwrap();
         let registry = Registry::open().unwrap();
-        let directory = std::env::temp_dir().join(format!("lurker-init-failure-{}", unique_id()));
+        let directory = crate::temporary_directory().unwrap().join(format!("lurker-init-failure-{}", unique_id()));
         fs::create_dir(&directory).unwrap();
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
         let requested = directory.join("unpublished-vault");
@@ -2692,7 +2692,7 @@ mod tests {
     fn auto_dispatch_authenticates_existing_formats_without_changing_unknown_data() {
         require_root().unwrap();
         veracrypt::backend().unwrap();
-        let directory = std::env::temp_dir().join(format!("lurker-auto-{}", unique_id()));
+        let directory = crate::temporary_directory().unwrap().join(format!("lurker-auto-{}", unique_id()));
         fs::create_dir(&directory).unwrap();
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
         let mountpoint = directory.join("mnt");
@@ -2819,7 +2819,7 @@ mod tests {
     fn external_veracrypt_alias_cannot_be_mounted_or_force_replaced() {
         require_root().unwrap();
         veracrypt::backend().unwrap();
-        let directory = std::env::temp_dir().join(format!("lurker-external-{}", unique_id()));
+        let directory = crate::temporary_directory().unwrap().join(format!("lurker-external-{}", unique_id()));
         fs::create_dir(&directory).unwrap();
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
         let source = directory.join("external Slot: 1 密碼.img");
@@ -2906,7 +2906,7 @@ mod tests {
     fn verified_managed_veracrypt_sessions_can_coexist() {
         require_root().unwrap();
         veracrypt::backend().unwrap();
-        let directory = std::env::temp_dir().join(format!("lurker-managed-{}", unique_id()));
+        let directory = crate::temporary_directory().unwrap().join(format!("lurker-managed-{}", unique_id()));
         fs::create_dir(&directory).unwrap();
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
         let mut sessions = Vec::new();

@@ -466,7 +466,7 @@ mod tests {
     fn native_vnode_detach_retry_requires_intent_and_inactive_unit() {
         crate::bsd::require_root().unwrap();
         let id = crate::bsd::unique_id();
-        let directory = std::env::temp_dir().join(format!("lurker-metadata-close-{id}"));
+        let directory = crate::temporary_directory().unwrap().join(format!("lurker-metadata-close-{id}"));
         fs::DirBuilder::new().mode(0o700).create(&directory).unwrap();
         let source = directory.join("image");
         File::create(&source).unwrap().set_len(4096).unwrap();

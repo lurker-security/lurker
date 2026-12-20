@@ -1983,7 +1983,7 @@ mod tests {
     #[cfg(target_os = "freebsd")]
     #[test]
     fn managed_sessions_require_new_schema_and_bound_cryptomator_underlay() {
-        let root = std::env::temp_dir().join(format!("lurker-managed-schema-{}", nonce()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-managed-schema-{}", nonce()));
         secure_dir(&root).unwrap();
         let directory = root.join("session-test");
         secure_dir(&directory).unwrap();
@@ -2010,7 +2010,7 @@ mod tests {
     #[cfg(target_os = "freebsd")]
     #[test]
     fn previous_boot_discards_only_the_journal() {
-        let root = std::env::temp_dir().join(format!("lurker-folder-boot-{}", nonce()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-folder-boot-{}", nonce()));
         secure_dir(&root).unwrap();
         let directory = root.join("session-test");
         secure_dir(&directory).unwrap();
@@ -2037,7 +2037,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn stale_directory_records_require_an_idle_backend_and_lock() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let path = root.path().join("private");
         secure_dir(&path).unwrap();
         let runtime = Runtime { path: path.clone(), _lock: File::create(path.join("lock")).unwrap() };
@@ -2059,7 +2059,7 @@ mod tests {
 
     #[test]
     fn readonly_snapshot_ignores_operation_lock_and_never_recreates_state() {
-        let root = std::env::temp_dir().join(format!("lurker-folder-snapshot-{}", nonce()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-folder-snapshot-{}", nonce()));
         assert!(session_snapshot(&root).unwrap().is_empty());
         assert!(!root.exists());
         secure_dir(&root).unwrap();
@@ -2086,7 +2086,7 @@ mod tests {
     }
     #[test]
     fn readonly_snapshot_keeps_malformed_private_and_oversized_records_explicit() {
-        let root = std::env::temp_dir().join(format!("lurker-folder-invalid-snapshot-{}", nonce()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-folder-invalid-snapshot-{}", nonce()));
         secure_dir(&root).unwrap();
         let directory = root.join("session-test");
         secure_dir(&directory).unwrap();
@@ -2213,7 +2213,7 @@ mod tests {
     }
     #[test]
     fn atomic_record_replacement_preserves_held_snapshot_and_rejects_persistent_links() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let directory = root.path().join("session-test");
         secure_dir(&directory).unwrap();
         let old_session = snapshot_record();
@@ -2243,7 +2243,7 @@ mod tests {
 
     #[test]
     fn conflicting_vault_markers_are_rejected() {
-        let dir = std::env::temp_dir().join(format!("lurker-folder-markers-{}", nonce()));
+        let dir = crate::temporary_directory().unwrap().join(format!("lurker-folder-markers-{}", nonce()));
         fs::create_dir(&dir).unwrap();
         fs::write(dir.join("gocryptfs.conf"), b"{}").unwrap();
         assert_eq!(detect_type(&dir).unwrap(), VolumeType::Gocryptfs);

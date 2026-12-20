@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn a_private_or_writable_file_cannot_be_loaded_as_a_native_library() {
         use std::os::unix::fs::PermissionsExt;
-        let directory = tempfile::tempdir().unwrap();
+        let directory = crate::temporary_fixture().unwrap();
         let file = directory.path().join("fake.so");
         fs::write(&file, b"\x7fELFnot-a-library").unwrap();
         fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).unwrap();

@@ -132,7 +132,7 @@ pub fn file_method_hint(path: &Path) -> Option<VolumeType> {
 
 #[test]
 fn automatic_selector_requires_an_identified_regular_file() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = crate::temporary_fixture().unwrap();
     assert_eq!(file_method_hint(dir.path()), None);
     let path = dir.path().join("vault");
     let alias = dir.path().join("alias");
@@ -566,7 +566,7 @@ mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn explicit_mode_refuses_before_credentials_and_mutation() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let vault = dir.path().join("new");
         let path = vault.to_str().unwrap();
         for kind in ["luks1", "luks2"] {
@@ -633,7 +633,7 @@ mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn helper_rechecks_file_identity_across_aliases_before_unlock() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let source = dir.path().join("vault");
         let alias = dir.path().join("alias");
         fs::write(&source, b"LUKS\xba\xbe\0\x02").unwrap();
@@ -652,7 +652,7 @@ mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn alias_and_unlock_routes_are_distinct() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let file = dir.path().join("container");
         let path = file.to_str().unwrap();
         for spelling in ["create", "encrypt"] {

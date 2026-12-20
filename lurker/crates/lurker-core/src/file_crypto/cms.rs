@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn numbered_packages_follow_native_names_and_numeric_order() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let directory = root.path();
         for name in [
             "openssl@9",
@@ -263,7 +263,7 @@ mod tests {
 
     #[test]
     fn separate_installation_uses_its_own_libraries() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let lib = root.path().join("lib");
         fs::create_dir(&lib).unwrap();
         for name in ["libcrypto.dylib", "libcrypto.so.99", "libcrypto.so.old"] {

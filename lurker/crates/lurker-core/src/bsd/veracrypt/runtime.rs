@@ -571,9 +571,10 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         crate::bsd::require_root().unwrap();
         let root = PathBuf::from(format!(
-            "/var/run/lurker-host-fuse-audit-{}",
+            "/var/run/lurker/host-fuse-audit-{}",
             crate::bsd::unique_id()
         ));
+        fs::create_dir_all("/var/run/lurker").unwrap();
         fs::create_dir(&root).unwrap();
         fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
         let first = root.join("libfuse.so.2.1");
@@ -620,9 +621,10 @@ mod tests {
         #[cfg(target_os = "openbsd")]
         let platform = "OpenBSD";
         let root = PathBuf::from(format!(
-            "/var/run/lurker-bsd-runtime-audit-{}",
+            "/var/run/lurker/bsd-runtime-audit-{}",
             crate::bsd::unique_id()
         ));
+        fs::create_dir_all("/var/run/lurker").unwrap();
         fs::create_dir(&root).unwrap();
         fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
         for installed in [false, true] {

@@ -343,7 +343,7 @@ mod tests {
     }
     #[test]
     fn key_generation_rejects_existing_entries_before_staging() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let key = root.path().join("existing");
         generate_keyfile(&key).unwrap();
         let original = fs::read(&key).unwrap();
@@ -364,7 +364,7 @@ mod tests {
 
     #[test]
     fn keyfiles_are_binary_and_cannot_be_overwritten_by_create() {
-        let root = std::env::temp_dir().join(format!("lurker-credentials-{}", std::process::id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-credentials-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let key = root.join("key, with spaces.bin");
         fs::write(&key, [0, 255, 10, 13, 128]).unwrap();

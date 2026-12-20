@@ -97,8 +97,11 @@ pub fn timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppR
 
     // Reuse the actual CLI/core close path. An anonymous regular file keeps
     // the worker's output away from caller pipes even if it outlives the hook.
-    let log =
-        tempfile::tempfile().map_err(|error| AppError::io("Open session-close log", error))?;
+    let log = tempfile::tempfile_in(
+        lurker_core::temporary_directory()
+            .map_err(|e| AppError::io("Prepare close log directory", e))?,
+    )
+    .map_err(|error| AppError::io("Open session-close log", error))?;
     let mut process = Command::new(executable);
     process
         .args(args)

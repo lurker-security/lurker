@@ -636,7 +636,7 @@ mod tests {
 
     #[test]
     fn ciphertext_sync_refuses_a_replaced_file_in_both_backends() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let source = dir.path().join("image");
         File::create(&source).unwrap().set_len(4096).unwrap();
         let identity = Identity::read(&source).unwrap();
@@ -711,7 +711,7 @@ mod tests {
     #[ignore = "requires root on DragonFly; creates only disposable /tmp vnode files"]
     fn native_vnode_hardlinks_retain_backing_identity() {
         use std::os::unix::fs::DirBuilderExt;
-        let root = std::env::temp_dir().join(format!(
+        let root = crate::temporary_directory().unwrap().join(format!(
             "lurker-vnode-alias-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()

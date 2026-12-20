@@ -2016,7 +2016,7 @@ mod tests {
     fn veracrypt_zfs_requires_a_regular_file_before_formatting() {
         let fs = Some(CreateFilesystem::Zfs);
         assert_eq!(requested(fs), Some(Kind::Zfs));
-        let directory = tempfile::tempdir().unwrap();
+        let directory = crate::temporary_fixture().unwrap();
         let error = format(directory.path(), VolumeType::Veracrypt, fs, b"", None).unwrap_err();
         assert!(error.message.contains("regular file"));
     }

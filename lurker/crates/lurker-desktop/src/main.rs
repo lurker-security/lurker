@@ -739,7 +739,7 @@ mod tests {
         let w = MainWindow::new().unwrap();
         bind(&w);
         w.show().unwrap();
-        let dir = tempfile::tempdir().unwrap();
+        let dir = lurker_core::temporary_fixture().unwrap();
         let file = dir.path().join("sample");
         fs::write(&file, b"original").unwrap();
         let settle = || {

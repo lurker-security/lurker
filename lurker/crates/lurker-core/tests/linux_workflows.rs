@@ -18,7 +18,7 @@ struct Sandbox {
 }
 impl Sandbox {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!("lurker-integration-{}", std::process::id()));
+        let dir = lurker_core::temporary_directory().unwrap().join(format!("lurker-integration-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         Self {
             dir,

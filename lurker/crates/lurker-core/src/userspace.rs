@@ -394,7 +394,7 @@ mod program_lookup_tests {
 
     #[test]
     fn initialization_reserves_private_runtime_mounts_separate_from_ciphertext() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let source = root.path().join("staging");
         let runtime = Runtime {
             path: root.path().join("runtime"),
@@ -418,7 +418,7 @@ mod program_lookup_tests {
 
     #[test]
     fn listing_reclaims_only_idle_sessions_under_lock() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let source = root.path().join("source");
         let runtime = Runtime { path: root.path().into(), _lock: File::create(&source).unwrap() };
         let (dir, mut s) = runtime.reserve(&source, None, false, Provider::Veracrypt4, None).unwrap();
@@ -453,7 +453,7 @@ mod program_lookup_tests {
     #[test]
     fn unprivileged_lookup_preserves_explicit_path_precedence() {
         let directory =
-            std::env::temp_dir().join(format!("lurker-program-lookup-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-program-lookup-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let program = directory.join("true");
         fs::write(&program, b"#!/bin/sh\nexit 0\n").unwrap();
@@ -485,7 +485,7 @@ mod split_helper_tests {
 
     #[test]
     fn only_legacy_records_can_infer_a_provider_and_writes_never_follow_links() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let path = dir.path().join("session.json");
         let load = || read_session(File::open(&path).unwrap());
         let mut value = serde_json::json!({"version":1,"source":"file","source_device":1,
@@ -550,7 +550,7 @@ mod split_helper_tests {
 
     #[test]
     fn readiness_probes_bound_output_and_reject_old_protocols() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let checks = [
             ("printf 'lurker-userspace-4\\n'", CRYPTO_HELPER_VERSION, true),
             ("printf 'lurker-userspace-3\\n'", CRYPTO_HELPER_VERSION, false),
@@ -592,7 +592,7 @@ mod split_helper_tests {
     #[test]
     fn independent_overrides_and_legacy_layout_are_login_user_inputs() {
         let directory =
-            std::env::temp_dir().join(format!("lurker-split-helpers-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-split-helpers-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         for name in ["lurker-veracrypt", "lurker-fs", "external-fs"] {
             fs::write(directory.join(name), b"#!/bin/sh\nexit 0\n").unwrap();
@@ -621,7 +621,7 @@ mod split_helper_tests {
 
     #[test]
     fn only_absent_shutdown_acknowledgement_can_trigger_crash_recovery() {
-        let directory = std::env::temp_dir().join(format!(
+        let directory = crate::temporary_directory().unwrap().join(format!(
             "lurker-shutdown-state-{}",
             std::process::id()
         ));
@@ -646,7 +646,7 @@ mod split_helper_tests {
 
     #[test]
     fn shutdown_acknowledgement_rejects_links_unsafe_modes_and_oversized_records() {
-        let directory = std::env::temp_dir().join(format!(
+        let directory = crate::temporary_directory().unwrap().join(format!(
             "lurker-shutdown-identity-{}",
             std::process::id()
         ));
@@ -669,7 +669,7 @@ mod split_helper_tests {
 
     #[test]
     fn known_filesystem_failure_preserves_session_and_source_without_cleanup() {
-        let directory = std::env::temp_dir().join(format!(
+        let directory = crate::temporary_directory().unwrap().join(format!(
             "lurker-shutdown-failure-{}",
             std::process::id()
         ));
@@ -1470,7 +1470,7 @@ fn validate_source(source: &Path, kind: VolumeType) -> AppResult<PathBuf> {
 
 #[test]
 fn user_source_header_is_bound_to_the_selected_provider() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = crate::temporary_fixture().unwrap();
     let path = dir.path().join("vault");
     use VolumeType::{Luks, Luks1, Veracrypt};
     for (header, expected) in [
@@ -1660,7 +1660,7 @@ fn reset_view(runtime: &Runtime, dir: &Path, session: &mut Session) -> AppResult
 
 #[test]
 fn drained_view_can_mount_again_without_old_worker_receipts() {
-    let root = tempfile::tempdir().unwrap();
+    let root = crate::temporary_fixture().unwrap();
     let source = root.path().join("source");
     let runtime = Runtime { path: root.path().into(), _lock: File::create(&source).unwrap() };
     let (dir, mut s) = runtime.reserve(&source, None, false, Provider::Veracrypt4, None).unwrap();
@@ -1789,7 +1789,7 @@ fn protect_new_root(path: &Path, mount_id: Option<u64>) -> AppResult<()> {
 #[cfg(test)]
 #[test]
 fn new_root_refuses_to_chmod_unmounted_or_substituted_directories() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = crate::temporary_fixture().unwrap();
     let root = dir.path().join("root");
     let alias = dir.path().join("alias");
     fs::create_dir(&root).unwrap();

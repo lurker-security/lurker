@@ -117,7 +117,7 @@ impl Fixture {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = std::env::temp_dir().join(format!(
+        let root = lurker_core::temporary_directory().unwrap().join(format!(
             "lurker-userspace-test-{}-{nonce}",
             std::process::id()
         ));

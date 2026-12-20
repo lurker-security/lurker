@@ -542,7 +542,7 @@ mod tests {
         use std::os::unix::fs::DirBuilderExt;
 
         require_root().unwrap();
-        let work = std::env::temp_dir().join(format!("lurker-freebsd-detach-{}", unique_id()));
+        let work = crate::temporary_directory().unwrap().join(format!("lurker-freebsd-detach-{}", unique_id()));
         fs::DirBuilder::new().mode(0o700).create(&work).unwrap();
         let source = work.join("owned.img");
         fs::File::create(&source)
@@ -675,7 +675,7 @@ mod tests {
     #[test]
     fn image_probe_is_bounded_and_does_not_open_devices_as_images() {
         use std::io::Write;
-        let root = std::env::temp_dir().join(format!("lurker-geli-probe-{}", std::process::id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-geli-probe-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let path = root.join("vault 密碼 with spaces");
         let mut file = fs::File::create(&path).unwrap();

@@ -34,6 +34,7 @@ mod model;
 mod new_filesystem;
 mod output;
 mod paths;
+pub use paths::{temporary_directory, temporary_fixture};
 mod session;
 mod tracking;
 pub use tracking::{sessions, SessionUpdate};
@@ -574,7 +575,7 @@ mod openbsd_directory_policy_tests {
     use super::*;
     #[test]
     fn automatic_directory_authorization_is_exclusive_to_actual_cryfs() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let command = CommandAction::Mount(MountCommand {
             file_identity: None,
             open_only: false,

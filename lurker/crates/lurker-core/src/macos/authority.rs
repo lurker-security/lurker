@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn live_reference_requires_matching_executable_uid_and_inode() {
-        let stage = Staging::new(&std::env::temp_dir()).unwrap();
+        let stage = Staging::new(&crate::temporary_directory().unwrap()).unwrap();
         let source = stage.0.join("private file");
         let alias = stage.0.join("same inode");
         let held = fs::File::create(&source).unwrap();

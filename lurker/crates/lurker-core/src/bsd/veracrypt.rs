@@ -956,7 +956,7 @@ mod tests {
     #[test]
     fn legacy_proofs_fail_before_any_native_device_query() {
         let source =
-            std::env::temp_dir().join(format!("lurker-vc-legacy-proof-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-vc-legacy-proof-{}", std::process::id()));
         test_file(&source);
         let metadata = fs::metadata(&source).unwrap();
         let proof = RecoveryProof {
@@ -1063,7 +1063,7 @@ mod tests {
 
     #[test]
     fn inventory_requires_complete_trusted_context_and_rejects_replaced_pathnames() {
-        let root = std::env::temp_dir().join(format!("lurker-vc-inventory-{}", std::process::id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-vc-inventory-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let source = root.join("External Slot: 8 密碼.hc");
         let alias = root.join("old inode alias.hc");
@@ -1235,7 +1235,7 @@ mod tests {
                 .unwrap()
                 .trim()
         );
-        let root = std::env::temp_dir().join(format!("lurker-vc-fault-{}", std::process::id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-vc-fault-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
         eprintln!("native VeraCrypt fault fixture: {}", root.display());
@@ -1371,7 +1371,7 @@ mod tests {
             "native qualification requires root"
         );
         backend().unwrap();
-        let root = std::env::temp_dir().join(format!("lurker-bsd-vc-rust-{}", std::process::id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-bsd-vc-rust-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
         eprintln!("native private VeraCrypt fixture: {}", root.display());
@@ -1505,7 +1505,7 @@ mod tests {
         assert_eq!(crate::effective_uid(), 0);
         backend().unwrap();
         let root =
-            std::env::temp_dir().join(format!("lurker-vc-external-alias-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-vc-external-alias-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
         eprintln!("external-alias fixture: {}", root.display());

@@ -120,7 +120,7 @@ pub(super) fn run(request: &FileRequest, staged: &Path) -> AppResult<()> {
         Some(
             tempfile::Builder::new()
                 .prefix("lurker-gpg-")
-                .tempdir()
+                .tempdir_in(crate::temporary_directory().map_err(|e| AppError::io("Prepare temporary directory", e))?)
                 .map_err(|error| AppError::io("Create private GnuPG passphrase session", error))?,
         )
     } else {

@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn a_substituted_staging_directory_cannot_redirect_cleanup_or_publication() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let target = root.path().join("vault");
         let stage = Directory::new(&target).unwrap();
         let file = File::create_new(stage.creator_path()).unwrap();
@@ -223,7 +223,7 @@ mod tests {
 
     #[test]
     fn detached_crypto_worker_must_release_the_original_before_publication() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let path = dir.path().join("container.hc");
         let file = File::create_new(&path).unwrap();
         file.set_len(1024 * 1024).unwrap();
@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn only_a_closed_private_original_can_be_published() {
-        let root = std::env::temp_dir().join(format!("lurker-stage-{}", std::process::id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-stage-{}", std::process::id()));
         fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
         let path = root.join("container");
         let alias = root.join("alias");

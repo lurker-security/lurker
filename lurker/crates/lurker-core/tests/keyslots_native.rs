@@ -16,7 +16,7 @@ impl Fixture {
             .unwrap()
             .as_nanos();
         let root =
-            std::env::temp_dir().join(format!("lurker-keyslots-{}-{nonce}", std::process::id()));
+            lurker_core::temporary_directory().unwrap().join(format!("lurker-keyslots-{}-{nonce}", std::process::id()));
         fs::create_dir(&root).unwrap();
         Self(root)
     }

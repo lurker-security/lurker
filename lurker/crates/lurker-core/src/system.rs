@@ -874,7 +874,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = std::env::temp_dir().join(format!("lurker-sudo-probe-{nonce}"));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-sudo-probe-{nonce}"));
         std::fs::create_dir(&root).unwrap();
         std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
         let program = root.join("sudo");
@@ -973,7 +973,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let directory = std::env::temp_dir().join(format!("lurker-ext4-{nonce}"));
+        let directory = crate::temporary_directory().unwrap().join(format!("lurker-ext4-{nonce}"));
         std::fs::create_dir(&directory).unwrap();
         std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
         let image = directory.join("native.img");
@@ -1147,7 +1147,7 @@ mod tests {
 
     #[test]
     fn elevated_backend_rejects_writable_ancestors_and_user_builds() {
-        let directory = std::env::temp_dir().join(format!("lurker-trust-{}", std::process::id()));
+        let directory = crate::temporary_directory().unwrap().join(format!("lurker-trust-{}", std::process::id()));
         std::fs::create_dir(&directory).unwrap();
         let program = directory.join("creator");
         std::fs::write(&program, b"#!/bin/sh\nexit 0\n").unwrap();
@@ -1160,7 +1160,7 @@ mod tests {
     #[test]
     fn privileged_commands_reject_user_programs_before_authorization_or_cleanup() {
         let directory =
-            std::env::temp_dir().join(format!("lurker-path-trust-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-path-trust-{}", std::process::id()));
         std::fs::create_dir(&directory).unwrap();
         let program = directory.join("cryptsetup");
         std::fs::write(&program, b"#!/bin/sh\nexit 0\n").unwrap();

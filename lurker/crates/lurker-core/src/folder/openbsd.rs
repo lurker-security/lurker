@@ -291,7 +291,7 @@ mod tests {
     use crate::folder::publication::{CipherTree, publish_entries};
     #[test]
     fn publication_descriptors_confine_renamed_parents_and_reject_links() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let original = root.path().join("original");
         let moved = root.path().join("moved");
         let outside = root.path().join("outside");
@@ -337,7 +337,7 @@ mod tests {
             assert!(fs::write(target, b"must not write").is_err());
             return;
         }
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let original = root.path().join("original");
         let moved = root.path().join("moved");
         fs::create_dir(&original).unwrap();

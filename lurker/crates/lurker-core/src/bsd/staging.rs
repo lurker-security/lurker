@@ -319,7 +319,7 @@ mod tests {
 
     #[test]
     fn a_moved_stage_preserves_a_different_directory_at_its_former_path() {
-        let root = std::env::temp_dir().join(format!("lurker-stage-test-{}", unique_id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-stage-test-{}", unique_id()));
         fs::create_dir(&root).unwrap();
         let mut stage = FileStage::create(&root).unwrap();
         assert_eq!(fs::metadata(stage.path()).unwrap().mode() & 0o077, 0);
@@ -345,7 +345,7 @@ mod tests {
     #[cfg(target_os = "netbsd")]
     #[test]
     fn cgd_rollback_keeps_the_existing_destination() {
-        let root = std::env::temp_dir().join(format!("lurker-cgd-publish-{}", unique_id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-cgd-publish-{}", unique_id()));
         fs::create_dir(&root).unwrap();
         let mut stage = FileStage::create(&root).unwrap();
         stage
@@ -368,7 +368,7 @@ mod tests {
     #[cfg(target_os = "netbsd")]
     #[test]
     fn cgd_does_not_publish_the_image_if_syncing_the_sidecar_name_fails() {
-        let root = std::env::temp_dir().join(format!("lurker-cgd-sync-{}", unique_id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-cgd-sync-{}", unique_id()));
         fs::create_dir(&root).unwrap();
         let mut stage = FileStage::create(&root).unwrap();
         stage

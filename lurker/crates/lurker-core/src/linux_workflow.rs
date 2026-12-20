@@ -2603,7 +2603,7 @@ impl EmptyFilesystemRoot {
             .and_then(|mut file| file.read_exact(&mut random))
             .map_err(|e| AppError::io("Generate private filesystem seed name", e))?;
         let nonce: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
-        let parent = std::env::temp_dir().join(format!("lurker-new-filesystem-{nonce}"));
+        let parent = crate::temporary_directory().unwrap().join(format!("lurker-new-filesystem-{nonce}"));
         fs::DirBuilder::new()
             .mode(0o700)
             .create(&parent)
@@ -2887,7 +2887,7 @@ mod tests {
 
     #[test]
     fn native_mount_target_retains_the_original_directory_across_parent_replacement() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let parent = root.path().canonicalize().unwrap().join("parent");
         let path = parent.join("mountpoint");
         fs::create_dir_all(&path).unwrap();
@@ -2912,7 +2912,7 @@ mod tests {
 
     #[test]
     fn native_mount_descriptor_rejects_stale_ids_and_symlink_substitution() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let directory = File::open(root.path()).unwrap();
         let mut mount = MountInfo {
             mount_id: descriptor_mount_id(&directory).unwrap(),
@@ -3019,7 +3019,7 @@ mod tests {
 
     #[test]
     fn source_lock_is_shared_by_hardlink_aliases() {
-        let root = std::env::temp_dir().join(format!("lurker-inode-lock-{}", std::process::id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-inode-lock-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let source = root.join("source");
         let alias = root.join("alias");
@@ -3179,7 +3179,7 @@ mod tests {
 
     #[test]
     fn atomic_publication_never_clobbers_without_force() {
-        let dir = std::env::temp_dir().join(format!("lurker-publish-{}", std::process::id()));
+        let dir = crate::temporary_directory().unwrap().join(format!("lurker-publish-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let temp = dir.join("temp");
         let target = dir.join("target");
@@ -3201,7 +3201,7 @@ mod tests {
 
     #[test]
     fn file_target_guards_preserve_existing_content() {
-        let dir = std::env::temp_dir().join(format!("lurker-target-{}", std::process::id()));
+        let dir = crate::temporary_directory().unwrap().join(format!("lurker-target-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let file = dir.join("file");
         let link = dir.join("link");

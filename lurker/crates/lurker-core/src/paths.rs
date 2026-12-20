@@ -26,7 +26,6 @@ fn ensure(path: PathBuf) -> io::Result<PathBuf> {
 
 #[cfg(not(target_os = "macos"))]
 fn root(name: &str) -> io::Result<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
     let uid = effective_uid();
     let system = Path::new(if cfg!(target_os = "linux") {
         "/run"
@@ -48,7 +47,18 @@ fn root(name: &str) -> io::Result<PathBuf> {
             return Ok(base.join(name));
         }
     }
-    let tmp = Path::new("/tmp/lurker");
+    Ok(temporary_directory()?.join(name))
+}
+
+/// Private scratch space for temporary mounts, snapshots and fixtures.
+pub fn temporary_directory() -> io::Result<PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    let uid = effective_uid();
+    let tmp = Path::new(if cfg!(target_os = "macos") {
+        "/private/tmp/lurker"
+    } else {
+        "/tmp/lurker"
+    });
     match fs::DirBuilder::new().mode(0o700).create(tmp) {
         Ok(()) => fs::set_permissions(tmp, fs::Permissions::from_mode(0o1777))?,
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => (),
@@ -58,7 +68,11 @@ fn root(name: &str) -> io::Result<PathBuf> {
     if !m.is_dir() || (m.uid() != 0 && m.uid() != uid) || m.mode() & 0o1000 == 0 {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
-    Ok(ensure(tmp.join(uid.to_string()))?.join(name))
+    ensure(tmp.join(uid.to_string()))
+}
+
+pub fn temporary_fixture() -> io::Result<tempfile::TempDir> {
+    tempfile::tempdir_in(temporary_directory()?)
 }
 
 #[cfg(target_os = "macos")]

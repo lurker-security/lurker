@@ -388,7 +388,7 @@ mod tests {
     use super::*;
     #[test]
     fn raw_mount_requires_a_private_matching_worker_receipt() {
-        let d = tempfile::tempdir().unwrap();
+        let d = crate::temporary_fixture().unwrap();
         let dir = d.path();
         let mut mount = MountInfo {
             mount_id: 755,
@@ -416,7 +416,7 @@ mod tests {
 
     #[test]
     fn binary_credentials_and_shutdown_records_are_exact() {
-        let d = tempfile::tempdir().unwrap();
+        let d = crate::temporary_fixture().unwrap();
         let p = d.path().join("key");
         fs::write(&p, b"a\0\nb").unwrap();
         assert_eq!(&**credential("", Some(&p)).unwrap(), b"a\0\nb");
@@ -427,7 +427,7 @@ mod tests {
     }
     #[test]
     fn keyfile_pin_allows_regular_aliases_but_refuses_magic_links_and_special_files() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let key = dir.path().join("key");
         let alias = dir.path().join("alias");
         fs::write(&key, b"one\0two").unwrap();

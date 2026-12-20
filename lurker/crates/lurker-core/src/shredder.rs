@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn scramble_keeps_length_and_shred_removes_only_the_selected_entry() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let path = dir.path().join("file");
         for n in [0, 256 * 1024 + 3] {
             let contents = vec![0; n];
@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn refuses_non_regular_files_and_links() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let path = dir.path().join("file");
         let link = dir.path().join("link");
         fs::write(&path, b"keep").unwrap();
@@ -235,7 +235,7 @@ mod tests {
 
     #[test]
     fn replacement_before_write_or_delete_is_untouched() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let path = dir.path().join("file");
         let moved = dir.path().join("moved");
         fs::write(&path, b"first").unwrap();
@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn incomplete_overwrite_never_deletes() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         let path = dir.path().join("file");
         fs::write(&path, vec![1; 256 * 1024]).unwrap();
         let mut short = io::repeat(2).take(128 * 1024);

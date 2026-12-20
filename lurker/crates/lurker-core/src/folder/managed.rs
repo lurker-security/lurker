@@ -515,7 +515,7 @@ mod tests {
     };
 
     fn fixture() -> (tempfile::TempDir, UnixListener, Lease, Process) {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let listener = UnixListener::bind(dir.path().join("control.sock")).unwrap();
         fs::set_permissions(
@@ -1039,7 +1039,7 @@ mod tests {
         fn spawn(java: &Path, classpath: &OsString, mode: &'static str) -> FakeJvm {
             let directory = tempfile::Builder::new()
                 .prefix("lfmc1-")
-                .tempdir_in("/tmp")
+                .tempdir_in(crate::temporary_directory().unwrap())
                 .unwrap()
                 .keep();
             fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();

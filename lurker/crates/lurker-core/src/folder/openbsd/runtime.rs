@@ -140,7 +140,7 @@ mod tests {
     use super::*;
     #[test]
     fn packaged_layout_uses_the_stagers_flat_provenance() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let executable = root.path().join("libexec/lurker/backends/cryfs");
         fs::create_dir_all(executable.parent().unwrap()).unwrap();
         let manifest = root.path().join("share/lurker/provenance/cryfs.json");
@@ -153,7 +153,7 @@ mod tests {
 
     #[test]
     fn sdk_layout_keeps_its_adjacent_provenance() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let executable = root.path().join("cryfs");
         let manifest = root.path().join("cryfs.json");
         fs::write(&manifest, b"{}").unwrap();

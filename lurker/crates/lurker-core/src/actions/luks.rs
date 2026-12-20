@@ -363,7 +363,7 @@ mod tests {
     #[test]
     #[ignore = "Requires cryptsetup. Formats only a private temporary file, never activates a mapping."]
     fn disposable_headers() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::temporary_fixture().unwrap();
         for version in ["luks1", "luks2"] {
             let source = dir.path().join(version);
             File::create_new(&source)

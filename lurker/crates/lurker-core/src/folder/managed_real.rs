@@ -757,7 +757,7 @@ fn prepare() -> AppResult<Pilot> {
     let short = tempfile::Builder::new()
         .prefix("lcm-pilot-")
         .permissions(fs::Permissions::from_mode(0o700))
-        .tempdir_in("/tmp")
+        .tempdir_in(crate::temporary_directory().map_err(|_| failed())?)
         .map_err(|_| failed())?
         .keep();
     let short_node = Node::directory(&short)?;
@@ -845,7 +845,7 @@ fn payload_child() -> AppResult<PayloadReceipt> {
     require(input.bytes.len() <= 4096 && input.point.file_name() == Some(OsStr::new("m")))?;
     let parent = input.point.parent().ok_or_else(failed)?;
     require(
-        parent.parent() == Some(Path::new("/tmp"))
+        parent.parent() == Some(crate::temporary_directory().map_err(|_| failed())?.as_path())
             && parent
                 .file_name()
                 .is_some_and(|s| s.as_bytes().starts_with(b"lcm-pilot-")),

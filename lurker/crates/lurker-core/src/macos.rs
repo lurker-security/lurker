@@ -1160,7 +1160,7 @@ mod tests {
     use super::*;
     #[test]
     fn source_identity_includes_hardlink_aliases() {
-        let stage = Staging::new(&std::env::temp_dir()).unwrap();
+        let stage = Staging::new(&crate::temporary_directory().unwrap()).unwrap();
         let source = stage.0.join("container");
         let alias = stage.0.join("hardlink alias");
         let separate = stage.0.join("copy");
@@ -1255,7 +1255,7 @@ mod tests {
 
     #[test]
     fn publish_never_clobbers_a_competing_target_without_force() {
-        let stage = Staging::new(&std::env::temp_dir()).unwrap();
+        let stage = Staging::new(&crate::temporary_directory().unwrap()).unwrap();
         let source = stage.0.join("source");
         let target = stage.0.join("target");
         fs::write(&source, b"new").unwrap();
@@ -1274,7 +1274,7 @@ mod tests {
 
     #[test]
     fn recognizes_only_a_published_native_apple_double_companion() {
-        let stage = Staging::new(&std::env::temp_dir()).unwrap();
+        let stage = Staging::new(&crate::temporary_directory().unwrap()).unwrap();
         let source_dir = stage.0.join("source");
         fs::create_dir(&source_dir).unwrap();
         let source = source_dir.join("._data");

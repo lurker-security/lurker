@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn writable_staging_paths_cannot_be_elevated_even_through_aliases() {
         let directory =
-            std::env::temp_dir().join(format!("lurker-elevation-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-elevation-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let program = directory.join("helper");
         fs::write(&program, "#!/bin/sh\nexit 0\n").unwrap();

@@ -114,7 +114,7 @@ mod tests {
         name: &str,
     ) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
         let root =
-            std::env::temp_dir().join(format!("lurker-publication-{name}-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-publication-{name}-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let target = root.join("target");
         let temporary = root.join("incoming");
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn nonregular_sources_are_rejected_without_blocking_on_a_fifo() {
-        let root = std::env::temp_dir().join(format!("lurker-fifo-source-{}", std::process::id()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-fifo-source-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let path = root.join("pipe");
         let name = CString::new(path.as_os_str().as_bytes()).unwrap();
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn replacing_a_locked_path_is_detected_before_use() {
         let root =
-            std::env::temp_dir().join(format!("lurker-replaced-source-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-replaced-source-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let path = root.join("source");
         fs::write(&path, b"original").unwrap();

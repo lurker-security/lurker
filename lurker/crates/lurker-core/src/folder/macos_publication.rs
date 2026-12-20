@@ -446,7 +446,7 @@ mod tests {
 
     #[test]
     fn retains_exact_native_companions_of_nested_directories() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let input = root.path().join("stage/data");
         let output = root.path().join("vault/data");
         fs::create_dir_all(input.join("child")).unwrap();
@@ -466,7 +466,7 @@ mod tests {
 
     #[test]
     fn ordinary_dot_underscore_files_are_retained_and_never_ignored() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let input = root.path().join("stage/data");
         let output = root.path().join("vault/data");
         fs::create_dir_all(input.join("child")).unwrap();
@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn companion_winner_is_not_overwritten_or_removed() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let input = root.path().join("stage/data");
         let output = root.path().join("vault/data");
         fs::create_dir_all(&input).unwrap();
@@ -527,7 +527,7 @@ mod tests {
 
     #[test]
     fn malformed_and_symlink_companions_are_retained_before_publication() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let input = root.path().join("stage/data");
         let output = root.path().join("vault/data");
         fs::create_dir_all(&input).unwrap();
@@ -561,7 +561,7 @@ mod tests {
 
     #[test]
     fn publishes_nested_data_with_private_directories() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let input = root.path().join("stage/data");
         let output = root.path().join("vault/data");
         fs::create_dir_all(input.join("nested")).unwrap();
@@ -585,7 +585,7 @@ mod tests {
 
     #[test]
     fn preserves_directory_attributes_through_open_descriptors() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let input = root.path().join("stage/data");
         let output = root.path().join("vault/data");
         fs::create_dir_all(&input).unwrap();
@@ -625,7 +625,7 @@ mod tests {
 
     #[test]
     fn refuses_existing_directory_and_regular_file_winners() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let input = root.path().join("stage/data");
         let output = root.path().join("vault/data");
         fs::create_dir_all(&input).unwrap();
@@ -654,7 +654,7 @@ mod tests {
 
     #[test]
     fn partial_error_retains_data_without_following_symlinks() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let input = root.path().join("stage/data");
         let output = root.path().join("vault/data");
         fs::create_dir_all(&input).unwrap();

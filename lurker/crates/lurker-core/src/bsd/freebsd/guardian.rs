@@ -828,7 +828,7 @@ mod tests {
     #[test]
     fn only_a_fresh_initialization_parent_receives_traversal_permissions() {
         use std::os::unix::fs::{symlink, PermissionsExt};
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let path = root.path().join("init");
         ensure_initialization_parent(&path).unwrap();
         assert_eq!(path.metadata().unwrap().mode() & 0o7777, 0o711);
@@ -860,7 +860,7 @@ mod tests {
             .unwrap()
             .get("freebsd_guardian")
             .is_none());
-        let work = tempfile::tempdir().unwrap();
+        let work = crate::temporary_fixture().unwrap();
         let registry = Registry {
             directory: work.path().into(),
             _lock: std::fs::File::create(work.path().join("lock")).unwrap(),
@@ -976,7 +976,8 @@ mod tests {
         crate::trust::trusted_runtime_directory(&fixture_root).unwrap();
         let registry = Registry::open().unwrap();
         assert!(registry.records().unwrap().is_empty());
-        let targets = Path::new("/var/run/lurker-core-guardian-init");
+        fs::create_dir_all("/var/run/lurker").unwrap();
+        let targets = Path::new("/var/run/lurker/core-guardian-init");
         match fs::DirBuilder::new().mode(0o711).create(targets) {
             Ok(()) => sync_directory(targets.parent().unwrap()).unwrap(),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),

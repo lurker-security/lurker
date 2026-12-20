@@ -626,8 +626,8 @@ mod tests {
     }
 
     fn fixture(name: &str) -> (PathBuf, File, Request) {
-        let path = PathBuf::from(format!(
-            "/tmp/lurker-loop-protocol-{}-{name}",
+        let path = crate::temporary_directory().unwrap().join(format!(
+            "loop-protocol-{}-{name}",
             std::process::id()
         ));
         let source = OpenOptions::new()

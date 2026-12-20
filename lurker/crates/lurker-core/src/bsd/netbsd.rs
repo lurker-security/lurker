@@ -341,10 +341,9 @@ impl ParametersSnapshot {
             .and_then(|mut f| f.read_exact(&mut random))
             .map_err(|e| AppError::io("Failed to create private CGD parameter snapshot", e))?;
         let suffix: String = random.iter().map(|b| format!("{b:02x}")).collect();
-        let directory = PathBuf::from(format!(
-            "/tmp/lurker-cgd-params-{}-{suffix}",
-            std::process::id()
-        ));
+        let directory = crate::temporary_directory()
+            .map_err(|e| AppError::io("Prepare CGD snapshot directory", e))?
+            .join(format!("cgd-params-{}-{suffix}", std::process::id()));
         fs::DirBuilder::new()
             .mode(0o700)
             .create(&directory)
@@ -507,7 +506,7 @@ mod tests {
         use super::super::{cleanup, require_root, unique_id, Identity};
 
         require_root().unwrap();
-        let work = std::env::temp_dir().join(format!("lurker-netbsd-detach-{}", unique_id()));
+        let work = crate::temporary_directory().unwrap().join(format!("lurker-netbsd-detach-{}", unique_id()));
         fs::DirBuilder::new().mode(0o700).create(&work).unwrap();
         let source = work.join("owned.img");
         let file = File::create(&source).unwrap();
@@ -634,8 +633,8 @@ mod tests {
             0,
             "Native vnode identity test needs root"
         );
-        let root = PathBuf::from(format!(
-            "/tmp/lurker-vnd-identity-test-{}",
+        let root = crate::temporary_directory().unwrap().join(format!(
+            "vnd-identity-test-{}",
             std::process::id()
         ));
         fs::DirBuilder::new().mode(0o700).create(&root).unwrap();

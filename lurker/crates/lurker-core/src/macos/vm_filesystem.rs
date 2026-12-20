@@ -1025,7 +1025,7 @@ fn collect_guest(
 }
 
 fn lease() -> AppResult<File> {
-    let parent = Path::new("/tmp").join(format!("lurker-macos-vm-{}", crate::effective_uid()));
+    let parent = crate::paths::runtime()?.join("vm");
     match fs::DirBuilder::new().mode(0o700).create(&parent) {
         Ok(()) => (),
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),

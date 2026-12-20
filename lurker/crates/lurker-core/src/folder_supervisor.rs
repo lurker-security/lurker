@@ -394,7 +394,7 @@ mod tests {
     }
     #[test]
     fn mounted_ack_is_published_before_stdout_closes_and_only_after_a_complete_message() {
-        let dir = std::env::temp_dir().join(format!("lurker-supervisor-ready-{}", nonce()));
+        let dir = crate::temporary_directory().unwrap().join(format!("lurker-supervisor-ready-{}", nonce()));
         secure_dir(&dir).unwrap();
         let (reader, mut writer) = std::os::unix::net::UnixStream::pair().unwrap();
         let destination = dir.clone();
@@ -422,7 +422,7 @@ mod tests {
     }
     #[test]
     fn supervisor_resolves_a_symlinked_runtime_root_without_recreating_state() {
-        let base = std::env::temp_dir().join(format!("lurker-supervisor-alias-{}", nonce()));
+        let base = crate::temporary_directory().unwrap().join(format!("lurker-supervisor-alias-{}", nonce()));
         secure_dir(&base).unwrap();
         let real = base.join("real-runtime");
         secure_dir(&real).unwrap();
@@ -484,7 +484,7 @@ mod tests {
     }
     #[test]
     fn missing_or_failed_exit_never_becomes_clean_close() {
-        let dir = std::env::temp_dir().join(format!("lurker-folder-supervisor-test-{}", nonce()));
+        let dir = crate::temporary_directory().unwrap().join(format!("lurker-folder-supervisor-test-{}", nonce()));
         secure_dir(&dir).unwrap();
         assert!(check_close(&dir, VolumeType::Cryfs).is_err());
         write_record(

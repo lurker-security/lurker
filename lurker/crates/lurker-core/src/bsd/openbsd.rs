@@ -454,7 +454,7 @@ mod tests {
         use std::os::unix::fs::DirBuilderExt;
 
         require_root().unwrap();
-        let work = std::env::temp_dir().join(format!("lurker-openbsd-detach-{}", unique_id()));
+        let work = crate::temporary_directory().unwrap().join(format!("lurker-openbsd-detach-{}", unique_id()));
         fs::DirBuilder::new().mode(0o700).create(&work).unwrap();
         let source = work.join("owned.img");
         File::create(&source)
@@ -640,7 +640,7 @@ mod tests {
     fn native_backing_identity_accepts_hardlinks_and_rejects_reused_vnodes() {
         assert_eq!(crate::effective_uid(), 0);
         let root =
-            std::env::temp_dir().join(format!("lurker-softraid-identity-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-softraid-identity-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let source = root.join("source.img");
         let alias = root.join("hardlink alias.img");
@@ -676,7 +676,7 @@ mod tests {
     fn native_corrupt_metadata_cannot_initialize_or_rewrite_image() {
         assert_eq!(crate::effective_uid(), 0);
         let root =
-            std::env::temp_dir().join(format!("lurker-softraid-checksum-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-softraid-checksum-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let image = root.join("disposable corrupt metadata.img");
         let file = OpenOptions::new()
@@ -744,7 +744,7 @@ mod tests {
     fn native_softraid_file_lifecycle() {
         assert_eq!(crate::effective_uid(), 0);
         let root =
-            std::env::temp_dir().join(format!("lurker-softraid-test-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-softraid-test-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let image = root.join("test with spaces.img");
         let file = OpenOptions::new()

@@ -488,7 +488,7 @@ mod native_tests {
     fn fixture(label: &str, count: usize) -> (PathBuf, Vec<PathBuf>) {
         assert_eq!(crate::effective_uid(), 0);
         let root =
-            std::env::temp_dir().join(format!("lurker-raid1c-{label}-{}", std::process::id()));
+            crate::temporary_directory().unwrap().join(format!("lurker-raid1c-{label}-{}", std::process::id()));
         fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
         let paths = (0..count)
             .map(|i| {

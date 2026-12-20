@@ -328,7 +328,7 @@ mod tests {
 
     fn test_lease() -> (tempfile::TempDir, StatusLease, u32) {
         use std::os::unix::fs::PermissionsExt;
-        let parent = tempfile::tempdir().unwrap();
+        let parent = crate::temporary_fixture().unwrap();
         fs::set_permissions(parent.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let owner = unsafe { libc::geteuid() };
         let lease = StatusLease::prepare_owned(parent.path(), "test-session", owner).unwrap();

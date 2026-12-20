@@ -620,7 +620,7 @@ mod tests {
     use super::*;
     #[test]
     fn hybrid_roundtrip_and_wrong_recipient() {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = crate::temporary_fixture().unwrap();
         let path = |s: &str| temp.path().join(s).to_str().unwrap().to_string();
         let run = |s: &str| {
             Request::parse(

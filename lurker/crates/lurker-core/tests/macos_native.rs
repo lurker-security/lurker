@@ -11,7 +11,7 @@ const PASS: &str = "  Lurker native test passphrase ü!  ";
 struct Fixture(PathBuf);
 impl Fixture {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
+        let path = lurker_core::temporary_directory().unwrap().join(format!(
             "lurker-native-{}-{}",
             std::process::id(),
             SystemTime::now()

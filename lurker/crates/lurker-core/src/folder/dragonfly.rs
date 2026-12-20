@@ -665,7 +665,7 @@ mod tests {
     #[test]
     fn cached_native_mount_query_observes_root_and_absent_fixture() {
         assert!(mount_identity(Path::new("/")).unwrap().is_some());
-        let unmounted = std::env::temp_dir().join(format!("lurker-mount-query-{}", nonce()));
+        let unmounted = crate::temporary_directory().unwrap().join(format!("lurker-mount-query-{}", nonce()));
         assert!(mount_identity(&unmounted).unwrap().is_none());
     }
 
@@ -678,7 +678,7 @@ mod tests {
 
     #[test]
     fn held_directory_rejects_a_replaced_symlink_component() {
-        let root = std::env::temp_dir().join(format!("lurker-held-directory-{}", nonce()));
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-held-directory-{}", nonce()));
         secure_dir(&root).unwrap();
         let source = root.join("source");
         let moved = root.join("moved");

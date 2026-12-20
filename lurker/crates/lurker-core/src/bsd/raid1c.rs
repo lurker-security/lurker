@@ -1020,7 +1020,7 @@ mod tests {
     #[ignore = "requires root and real disposable OpenBSD RAID1C and vnode attachments"]
     fn cleanup_reconciles_completed_array_and_member_detaches() {
         require_root().unwrap();
-        let work = std::env::temp_dir().join(format!("lurker-raid1c-detach-{}", unique_id()));
+        let work = crate::temporary_directory().unwrap().join(format!("lurker-raid1c-detach-{}", unique_id()));
         fs::DirBuilder::new().mode(0o700).create(&work).unwrap();
         let registry = Registry {
             directory: work.clone(),
@@ -1114,7 +1114,7 @@ mod tests {
     #[ignore = "requires root OpenBSD /tmp fixture"]
     fn publication_failure_rolls_back_only_owned_links_and_retains_foreign_peer() {
         require_root().unwrap();
-        let directory = PathBuf::from(format!("/tmp/lurker-raid1c-publish-{}", unique_id()));
+        let directory = crate::temporary_directory().unwrap().join(format!("raid1c-publish-{}", unique_id()));
         fs::DirBuilder::new()
             .mode(0o700)
             .create(&directory)

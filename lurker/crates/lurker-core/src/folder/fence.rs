@@ -222,7 +222,7 @@ mod tests {
 
     fn fixture() -> (PathBuf, PathBuf, PathBuf) {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let root = std::env::temp_dir().join(format!("lurker-fence-unit-{}-{}-{}",
+        let root = crate::temporary_directory().unwrap().join(format!("lurker-fence-unit-{}-{}-{}",
             std::process::id(), nonce(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
         fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
         let source = root.join("source"); secure_dir(&source).unwrap();
