@@ -170,6 +170,8 @@ def check_provenance(manifest, rust, engine, notices, inventory):
             raise ValueError('NetBSD CryFS license differs from its provenance')
         expected.add(path)
     expected.update(verify_desktop(inventory))
+    # check_netbsd_providers already matched these files to the build record.
+    expected.update(name for name in inventory if name.startswith("share/lurker/sources/netbsd-fuse/"))
     if "share/lurker/lurker_runtime" in inventory:
         expected.add("share/lurker/lurker_runtime")
     if inventory.keys() != expected | BINARIES:
@@ -198,7 +200,8 @@ def inspect_archive(path):
                 metadata[name] = load_json(data)
                 if name == MANIFEST:
                     manifest_sha = hashlib.sha256(data).hexdigest()
-            elif name not in CONTROLS and name not in DESKTOP_PATHS and not name.startswith(LICENSES):
+            elif (name not in CONTROLS and name not in DESKTOP_PATHS and name != "share/lurker/lurker_runtime"
+                  and not name.startswith((LICENSES, "share/lurker/sources/netbsd-fuse/"))):
                 raise ValueError('unexpected NetBSD package member ' + name)
     manifest = metadata[MANIFEST]
     if (type(manifest['schema']) is not int or manifest['schema'] != 1 or manifest['os'] != 'NetBSD'
