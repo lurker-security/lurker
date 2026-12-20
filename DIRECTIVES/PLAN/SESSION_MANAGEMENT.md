@@ -8,6 +8,9 @@ Track physical vaults, virtual disk vaults and encrypted directories that
 Lurker opens or mounts. Exclude single-file encryption. Creation leaves no
 entry, recent item or history. Never scan disks for vaults.
 
+Use the paths and session commands below directly. Skip migration,
+legacy path lookups and compatibility aliases.
+
 ## Two separate directories
 
 | Directory | Contents | Lifetime |
@@ -82,16 +85,14 @@ Lurker paths under `/var/db/`. Create subdirectories only as needed.
 Keep file vault sidecars beside their images and directory format files
 with the encrypted data.
 
-**Desktop appearance.** Use `$HOME/.config/lurker/appearance` on Linux,
-macOS and all four BSDs. Ignore `XDG_CONFIG_HOME` and drop
-`$HOME/Library/Application Support/Lurker/` for desktop settings.
-Save only an explicit appearance choice. Startup alone creates no file.
+**Desktop appearance.** Use only `$HOME/.config/lurker/appearance` on all
+six platforms. Save only an explicit choice. Startup alone creates no file.
 
 **CryFS.** The engine needs writable local state. Its `basedirs` file can
 retain encrypted directory paths and filesystem IDs after close. Preserve
 this state for identity and integrity checks across mounts. The location is
 configurable through `CRYFS_LOCAL_STATE_DIR`. Use the private per-user path
-above on OpenBSD. Keep the existing login-user defaults on Linux, macOS,
+above on OpenBSD. Use the login-user defaults on Linux, macOS,
 FreeBSD and NetBSD (`$XDG_DATA_HOME/cryfs/` or `$HOME/.local/share/cryfs/`).
 Keep CryFS integrity state out of both directories.
 
@@ -130,8 +131,7 @@ Neither suspend nor resume creates or restores a tracking record.
 
 ### CLI
 
-Replace `sessionList` and `sessionStatus` with one `session` action for
-listing and inspection only.
+Use one `session` action for listing and inspection only.
 
 | Invocation | Behavior |
 | --- | --- |
@@ -139,11 +139,10 @@ listing and inspection only.
 | `lurker session status TARGET [--json]` | Show one tracked entry. Report a forgotten target as untracked. |
 
 Resolve a unique source, mapping or mountpoint. Refuse missing or ambiguous
-targets. Retain array JSON for list and object JSON for status.
+targets. Return a JSON array for list and a JSON object for status.
 
-Keep existing storage commands unchanged. Use `lurker close` for vaults
-and `lurker unmount` for encrypted directories. Use OS `mount` and
-`umount` for filesystem-only operations where supported.
+Use `lurker close` for vaults and `lurker unmount` for encrypted directories.
+Use OS `mount` and `umount` for filesystem-only operations where supported.
 
 ### Desktop
 
@@ -187,10 +186,10 @@ mounts one at a time without an overall deadline.
 Outside `lurker-run/` and `lurker-session/`, group remaining paths by purpose,
 including paths created by helpers, native tools, build scripts and tests.
 
-| Current paths | Consolidated paths | Examples |
-| --- | --- | --- |
-| `/var/run/lurker*` | `/var/run/lurker/*` | FreeBSD initialization mountpoints and shutdown snapshots |
-| `/tmp/lurker*` | `/tmp/lurker/*` | Temporary mounts, CGD parameter snapshots and test fixtures |
+| Parent | Examples |
+| --- | --- |
+| `/var/run/lurker/` | FreeBSD initialization mountpoints and shutdown snapshots |
+| `/tmp/lurker/` | Temporary mounts, CGD parameter snapshots and test fixtures |
 
 Apply the same layout to macOS paths spelled with `/private`. Preserve
 private per-user access and administrator control of privileged paths.
@@ -227,8 +226,8 @@ worker flush confirmation and [native close guarantees](../SPECS/CATALOGS/PLATFO
 
 - [ ] Verify the paths and private permissions on all six OSes after install
   and reboot, including portable launches. Verify the login user can recreate
-  their tracking directory without elevation. Check remaining
-  `/var/run/lurker*` and `/tmp/lurker*` paths against the agreed layout.
+  their tracking directory without elevation. Check all other runtime
+  and temporary paths against the agreed layout.
 - [ ] Verify the `/var/db/lurker/` layout. Closing storage and deleting
   `lurker-session/` must leave all persistent data intact.
 - [ ] Verify the desktop uses only `$HOME/.config/lurker/appearance` on
@@ -255,10 +254,9 @@ worker flush confirmation and [native close guarantees](../SPECS/CATALOGS/PLATFO
   again when writable. Compare saved data. Verify successful close removes
   the record and stale cleanup runs on close, list and screen entry.
   Verify no tracking on creation or single-file encryption.
-- [ ] Before retiring `sessionClose`, document how existing Linux and BSD
-  [shutdown scripts](../ENVIRONMENT_SETUP/SHUTDOWN.md) can close configured
-  sources noninteractively. Preserve shorter caller timeouts within the
-  shared deadline. Verify that a stalled worker cannot hold up shutdown.
+- [ ] Verify Linux and BSD [shutdown scripts](../ENVIRONMENT_SETUP/SHUTDOWN.md)
+  close configured sources noninteractively, respect shorter caller timeouts
+  within the shared deadline and let shutdown proceed if a worker stalls.
 - [ ] Fix the FreeBSD service's obsolete `--type auto` argument, enforce the
   shared deadline and remove the [251-second timeout example](../../lurker/native/freebsd/README.md).
   Verify ZFS export before VeraCrypt dismount on a disposable test host.
