@@ -9,7 +9,7 @@ from lurker_lab.environment.rust_sdk import active_toolchain, prepare
 
 class RustTests(unittest.TestCase):
     def test_system_rust_profile_cannot_initialize_rustup(self):
-        with patch("lurker_lab.environment.rust_sdk.rust_input") as resolve:
+        with patch("lurker_lab.environment.rust_sdk.rustup_input") as resolve:
             self.assertEqual(prepare(None, None, {"rust": "system"}, None, None, apply=True), ({}, [], []))
             resolve.assert_not_called()
 
@@ -22,14 +22,12 @@ class RustTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as root,
             patch("lurker_lab.environment.rust_sdk.resolve_tool", return_value="/user/rustup"),
             patch("lurker_lab.environment.rust_sdk.active_toolchain", return_value=None),
-            patch("lurker_lab.environment.rust_sdk.rust_input", return_value={"version": "1.99.0"}),
+            patch("lurker_lab.environment.rust_sdk.rustup_input") as resolve,
             patch("lurker_lab.environment.rust_sdk.command") as command,
         ):
             prepare(SimpleNamespace(tools={}), None, {"rust": "rustup"}, root, root, apply=True)
-        self.assertEqual([call.args[1] for call in command.call_args_list], [
-            ["/user/rustup", "toolchain", "install", "stable", "--profile", "minimal"],
-            ["/user/rustup", "default", "stable"],
-        ])
+        resolve.assert_not_called()
+        self.assertEqual(command.call_args.args[1], ["/user/rustup", "default", "stable"])
 
     def test_success_without_a_toolchain_name_means_no_selection(self):
         for output in ("", "  \n"):

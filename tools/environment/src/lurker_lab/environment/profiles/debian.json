@@ -9,6 +9,7 @@
   "optional_packages": ["zfsutils-linux", "zfs-dkms"],
   "packages": [
     "perl",
+    "rustup",
     "age",
     "bc",
     "direnv",

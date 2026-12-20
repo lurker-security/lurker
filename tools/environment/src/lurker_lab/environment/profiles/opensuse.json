@@ -8,6 +8,7 @@
   "bootstrap": ["git", "python3", "ca-certificates", "curl", "xz"],
   "packages": [
     "perl",
+    "rustup",
     "age",
     "bc",
     "direnv",

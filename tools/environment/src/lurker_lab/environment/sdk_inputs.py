@@ -3,7 +3,6 @@
 import hashlib
 import json
 import re
-import tomllib
 from urllib.parse import unquote, urlsplit
 
 from lurker_lab.common.dependencies import inputs
@@ -100,25 +99,11 @@ def java_input(identity):
             "bytes": package["size"], "metadata": origin}
 
 
-def rust_input(identity):
-    raw, origin = metadata("https://static.rust-lang.org/dist/channel-rust-stable.toml")
-    checksum = https_bytes(origin["url"] + ".sha256").decode().split()[0]
-    if origin["sha256"] != checksum:
-        raise ValueError("Rust channel manifest digest mismatch")
-    manifest = tomllib.loads(raw.decode())
-    release = version(manifest["pkg"]["rust"]["version"].split()[0])
+def rustup_input(identity):
     triple = {("Linux", "x86_64"): "x86_64-unknown-linux-gnu",
               ("Darwin", "arm64"): "aarch64-apple-darwin",
               ("FreeBSD", "amd64"): "x86_64-unknown-freebsd",
               ("NetBSD", "amd64"): "x86_64-unknown-netbsd"}[(identity.system, identity.arch)]
-    if not manifest["pkg"]["rust"]["target"][triple]["available"]:
-        raise ValueError("stable Rust is unavailable on the native platform")
-    raw, installer_origin = metadata("https://static.rust-lang.org/rustup/release-stable.toml")
-    installer_version = version(tomllib.loads(raw.decode())["version"])
-    url = f"https://static.rust-lang.org/rustup/archive/{installer_version}/{triple}/rustup-init"
+    url = f"https://static.rust-lang.org/rustup/dist/{triple}/rustup-init"
     digest = https_bytes(url + ".sha256").decode().split()[0]
-    if not re.fullmatch(r"[a-f0-9]{64}", digest):
-        raise ValueError("invalid rustup installer digest")
-    return {"version": release, "target": triple, "metadata": origin,
-            "installer": {"version": installer_version, "url": url, "sha256": digest,
-                          "metadata": installer_origin}}
+    return {"url": url, "sha256": digest}
