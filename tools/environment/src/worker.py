@@ -73,7 +73,7 @@ def execute(request, job):
         lock.release()
         return {"status": "blocked", "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
     environment = tool_environment(host, profile)
-    os.environ["PATH"] = environment["PATH"]
+    os.environ.update(PATH=environment["PATH"], RUSTUP_AUTO_INSTALL="0", GOTOOLCHAIN="local")
     lockfile, missing = observe_packages(profile)
     atomic_json(job / "dependency-lock.json", lockfile)
     changes = []
@@ -127,7 +127,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         host, roots["cache_root"], job, apply=request["action"] == "apply")
     changes.extend(alias_changes)
     environment = tool_environment(host, profile, alias_directory)
-    os.environ["PATH"] = environment["PATH"]
+    os.environ.update(PATH=environment["PATH"], RUSTUP_AUTO_INSTALL="0", GOTOOLCHAIN="local")
     capabilities.extend(sdk_capabilities)
     capabilities.append(alias_capability)
     settings = {}

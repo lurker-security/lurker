@@ -39,7 +39,7 @@ def supports_status(record):
 
 
 def prepare(host, identity, profile, cache, journal, *, apply):
-    if host.id not in ("debian", "gentoo"):
+    if host.id not in ("debian", "gentoo", "dragonflybsd"):
         return {}, [], []
     environment = tool_environment(host, profile)
     state = Path(cache) / "sdks/direnv-selected.json"
@@ -53,7 +53,7 @@ def prepare(host, identity, profile, cache, journal, *, apply):
             raise ValueError("managed direnv executable digest mismatch")
         actual = observe(path, ["version"], environment)
     changes = []
-    if apply and not configured and not supports_status(actual):
+    if apply and host.id != "dragonflybsd" and not configured and not supports_status(actual):
         source = release_input()
         step = {"id": "sdk-direnv", "owner": identity.uid, "source": source, "before": actual, "status": "started"}
         atomic_json(Path(journal) / "sdk-direnv.json", step)

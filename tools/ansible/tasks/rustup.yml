@@ -1,0 +1,72 @@
+---
+- name: Initialize rustup from the FreeBSD package
+  ansible.builtin.command: rustup-init -y --no-modify-path --default-toolchain none
+  args:
+    creates: "{{ login_home }}/.cargo/bin/rustup"
+  when: platform == 'freebsd'
+
+- name: Install upstream rustup on Gentoo and NetBSD
+  when: "'rustup-init' in downloads and not ansible_check_mode"
+  vars:
+    triple: "{{ 'x86_64-unknown-netbsd' if platform == 'netbsd' else 'x86_64-unknown-linux-gnu' }}"
+    url: "https://static.rust-lang.org/rustup/dist/{{ triple }}/rustup-init"
+  block:
+    - name: Check the user-managed rustup version
+      ansible.builtin.command: "{{ login_home }}/.cargo/bin/rustup --version"
+      register: rustup
+      changed_when: false
+      failed_when: false
+
+    - name: Prepare a temporary installer directory
+      ansible.builtin.tempfile:
+        state: directory
+      register: installer
+      when: rustup.rc != 0
+
+    - name: Download the verified rustup installer
+      ansible.builtin.get_url:
+        url: "{{ url }}"
+        checksum: "sha256:{{ url }}.sha256"
+        dest: "{{ installer.path }}/rustup-init"
+        mode: '0700'
+      when: rustup.rc != 0
+
+    - name: Initialize the user's rustup installation
+      ansible.builtin.command: "{{ installer.path }}/rustup-init -y --no-modify-path --default-toolchain none"
+      when: rustup.rc != 0
+
+    - name: Update upstream rustup
+      ansible.builtin.command: rustup self update
+      register: rustup_update
+      changed_when: "'rustup updated' in rustup_update.stderr"
+      when: rustup.rc == 0 and upgrade_packages
+  always:
+    - name: Remove the rustup installer
+      ansible.builtin.file:
+        path: "{{ installer.path }}"
+        state: absent
+      when: installer.path is defined
+
+- name: Install Rust with rustfmt and Clippy
+  ansible.builtin.shell: |
+    set -eu
+    toolchain={{ item | quote }}
+    status() {
+      rustup run "$toolchain" rustc --version 2>/dev/null || true
+      rustup component list --installed --toolchain "$toolchain" 2>/dev/null || true
+    }
+    before=$(status)
+    if [ -z "$before" ] || {{ 'true' if upgrade_packages else 'false' }}; then
+      rustup toolchain install "$toolchain" --profile minimal --no-self-update
+    fi
+    rustup component add --toolchain "$toolchain" rustfmt clippy
+    if [ -z "$(rustup show active-toolchain 2>/dev/null || true)" ]; then
+      rustup default "$toolchain"
+      echo changed
+    fi
+    if [ "$(status)" != "$before" ]; then echo changed; fi
+  environment:
+    RUSTUP_AUTO_INSTALL: '0'
+  loop: "{{ rustup_packages.argo + rustup_packages.additional }}"
+  register: toolchain_install
+  changed_when: "'changed' in toolchain_install.stdout_lines"

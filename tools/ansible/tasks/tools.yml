@@ -1,0 +1,32 @@
+---
+- name: Create the login user's executable directory
+  ansible.builtin.file:
+    path: "{{ user_bin }}"
+    state: directory
+  when: go_packages is defined or downloads | intersect(['age', 'direnv', 'uv']) | length > 0
+
+- name: Set up the login user's Rust toolchain
+  ansible.builtin.include_tasks: rustup.yml
+  when: rustup_packages is defined
+
+- name: Install the configured Go commands
+  ansible.builtin.shell: |
+    set -eu
+    version() { go version -m "$GOBIN/{{ executable }}" 2>/dev/null | awk '$1 == "mod" {print $3}'; }
+    before=$(version)
+    go install -trimpath {{ (item + '@v' + setup_inputs.dragonfly[project]) | quote }}
+    if [ "$(version)" != "$before" ]; then echo changed; fi
+  environment:
+    GOBIN: "{{ user_bin }}"
+    GOENV: 'off'
+    GOTOOLCHAIN: local
+    GOSUMDB: sum.golang.org
+    GOPRIVATE: ''
+    GONOSUMDB: ''
+    GOFLAGS: ''
+  vars:
+    project: "{{ 'age' if item.startswith('filippo.io/age/') else 'direnv' }}"
+    executable: "{{ item | basename if project == 'age' else 'direnv' }}"
+  loop: "{{ go_packages.argo + go_packages.additional if go_packages is defined else [] }}"
+  register: go_install
+  changed_when: "'changed' in go_install.stdout_lines"

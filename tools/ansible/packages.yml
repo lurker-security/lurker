@@ -59,3 +59,13 @@
         file: "tasks/{{ package_manager }}.yml"
         apply:
           become: "{{ package_manager != 'brew' }}"
+
+    - name: Install login-user tools
+      vars:
+        downloads: "{{ upstream_downloads.argo + upstream_downloads.additional if upstream_downloads is defined else [] }}"
+        user_bin: "{{ login_home }}/.local/bin"
+      ansible.builtin.include_tasks:
+        file: tasks/tools.yml
+        apply:
+          environment:
+            PATH: "{{ user_bin }}:{{ login_home }}/.cargo/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/usr/local/go127/bin:/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin:/usr/sbin:/sbin"

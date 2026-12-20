@@ -29,7 +29,7 @@ class ToolAliasTests(unittest.TestCase):
             previous = SimpleNamespace(tools={"openssl": "/old/bin/openssl", "gpg": "/old/bin/gpg"})
             _, _, aliases = prepare(previous, root, root, apply=True)
             host = Host("debian", "local", {}, {"openssl": "/configured/openssl"}, 2, ())
-            for module in (sdks.uv_sdk, sdks.rust_sdk, sdks.go_sdk, sdks.java_sdk, sdks.dragonfly_sdk,
+            for module in (sdks.uv_sdk, sdks.rust_sdk, sdks.go_sdk, sdks.java_sdk,
                            sdks.direnv_sdk, sdks.age_sdk):
                 stack.enter_context(patch.object(module, "prepare", return_value=({}, [], [])))
             resolve = stack.enter_context(patch.object(sdks, "resolve_tool", return_value="/usr/bin/gpg"))
