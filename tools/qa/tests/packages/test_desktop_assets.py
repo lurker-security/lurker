@@ -5,20 +5,21 @@ from pathlib import Path
 import unittest
 
 from lurker_lab.common.recipes.linux_assets import ASSETS
+from lurker_lab.common.recipes.desktop_assets import DESKTOP_ASSETS
 from lurker_lab.suites.packages.desktop_assets import desktop_digests
 from lurker_lab.suites.packages.installed_files import observe_files
 
 
 def artwork():
     root = Path(__file__).resolve().parents[4]
-    return {path.removeprefix("usr/"): (root / name).read_bytes() for name, path in ASSETS.items()}
+    return {path: (root / name).read_bytes() for name, path in DESKTOP_ASSETS.items()}
 
 
 class DesktopAssetTests(unittest.TestCase):
     def test_frozen_desktop_references_cover_every_installed_file(self):
         root = Path(__file__).resolve().parents[4]
         actual = {path: hashlib.sha256((root / name).read_bytes()).hexdigest() for name, path in ASSETS.items()}
-        self.assertEqual(len(actual), 13)
+        self.assertEqual(len(actual), 14)
         self.assertEqual(actual, desktop_digests("usr/"))
         entry = (root / "assets/desktop/io.lurker.desktop.desktop").read_text().splitlines()
         for line in ("Exec=lurker-desktop", "Icon=io.lurker.desktop", "StartupWMClass=io.lurker.desktop"):

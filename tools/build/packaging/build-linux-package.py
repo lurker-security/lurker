@@ -54,6 +54,10 @@ def copy_layout(prefix, image):
         launcher.parent.mkdir(parents=True, exist_ok=True)
         launcher.symlink_to("../lib/lurker/bin/" + product)
     install_unix(image / "usr")
+    config = image / "usr/lib/tmpfiles.d/lurker.conf"
+    config.parent.mkdir(exist_ok=True)
+    config.write_bytes((Path(__file__).resolve().parents[3] / "lurker/native/linux/lurker.conf").read_bytes())
+    config.chmod(0o644)
 
 
 def glibc_floor(manifest):
@@ -97,6 +101,9 @@ def build_deb(image, output, version, manifest):
         " Private encryption engines are included with the package.\n"
     )
     control.chmod(0o644)
+    postinst = control.with_name("postinst")
+    postinst.write_text("#!/bin/sh\nset -e\n/usr/bin/install -d -m 1777 /run/lurker-run /run/lurker-session\n")
+    postinst.chmod(0o755)
     subprocess.run(
         ["dpkg-deb", "--root-owner-group", "--build", str(image), str(output)],
         check=True,
@@ -146,6 +153,7 @@ cp -a %{{_sourcedir}}/root/usr %{{buildroot}}/
 /usr/bin/lurker
 /usr/bin/lurker-desktop
 /usr/lib/lurker
+/usr/lib/tmpfiles.d/lurker.conf
 {desktop_files}
 """)
     subprocess.run([
@@ -246,6 +254,10 @@ RDEPEND="
 
 src_install() {{
     cp -a usr "${{ED}}" || die "copying verified Lurker payload failed"
+}}
+
+pkg_postinst() {{
+    install -d -m 1777 "${{EROOT}}"/run/lurker-{{run,session}} || die
 }}
 """)
     with tarfile.open(output, "w:gz") as bundle:

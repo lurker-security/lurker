@@ -30,7 +30,7 @@ def validate_files(files):
     if any(not (name.startswith("usr/lib/lurker/") or name in PUBLIC) for name in files):
         raise ValueError("candidate expectation includes an unrelated system path")
     for name in PUBLIC & files.keys():
-        if name.startswith("usr/share/") and files[name].get("executable") is not False:
+        if not name.startswith("usr/bin/") and files[name].get("executable") is not False:
             raise ValueError("desktop assets must be non-executable regular files")
     required = PUBLIC | {"usr/lib/lurker/bin/" + name for name in ("lurker", "lurker-helper", "lurker-desktop")} | {"usr/lib/lurker/share/lurker/manifest.json"}
     if not required.issubset(files):

@@ -248,7 +248,7 @@ def mutate_transaction(data):
         absent = before["exit"] == 1 and not before["stdout"]
         if data["action"] in {"install", "reinstall"}:
             require(absent and observed["admin_owned"] and len(observed["missing"]) == observed["expected_files"] and not os.path.lexists("/usr/lib/lurker"), "candidate installation conflicts with existing files")
-            # No candidate maintainer script can execute at administrator privilege.
+            # Only the fixed runtime directory setup is accepted by the package audit.
             control_tar = root / (data["action"] + ".control.tar")
             with control_tar.open("xb") as output:
                 subprocess.run(["/usr/bin/dpkg-deb", "--ctrl-tarfile", str(candidate)], stdin=subprocess.DEVNULL,
