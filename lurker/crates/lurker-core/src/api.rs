@@ -379,6 +379,10 @@ pub struct SystemProbe {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActiveVolume {
+    #[serde(default)]
+    pub method: String,
+    #[serde(default)]
+    pub suspended: bool,
     /// Session inventory records are observations. Absence is never authority.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backend: Option<String>,
@@ -418,6 +422,8 @@ pub struct NativeVolumeListResponse {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct OperationResponse {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_update: Option<crate::SessionUpdate>,
     pub ok: bool,
     pub logs: Vec<OutputEntry>,
     pub error: Option<String>,

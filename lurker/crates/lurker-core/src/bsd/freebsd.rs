@@ -400,14 +400,24 @@ pub(super) fn reconcile_detach(registry: &Registry, session: &mut Session) -> Ap
     registry.save(session)
 }
 
+pub(super) fn suspended(mapped: &str, backing: &str) -> AppResult<bool> {
+    let unit = mapping_unit(mapped, backing)?;
+    let listing = exec(GELI, &args(&["list", &format!("{unit}.eli")]), None)?;
+    Ok(mapping_state(&listing, unit, "State: SUSPENDED"))
+}
+
 fn mapping_matches(listing: &str, unit: &str) -> bool {
+    mapping_state(listing, unit, "State: ACTIVE")
+}
+
+fn mapping_state(listing: &str, unit: &str, state: &str) -> bool {
     let geom = format!("Geom name: {unit}.eli");
     let consumer = format!("1. Name: {unit}");
     let Some((header, consumers)) = listing.split_once("Consumers:\n") else {
         return false;
     };
     header.lines().any(|line| line == geom)
-        && header.lines().any(|line| line == "State: ACTIVE")
+        && header.lines().any(|line| line == state)
         && consumers
             .lines()
             .next()

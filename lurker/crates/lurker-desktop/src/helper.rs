@@ -934,6 +934,7 @@ fi
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         fn row(name: &str, mode: PrivilegeMode) -> ActiveVolume {
             ActiveVolume {
+                method: String::new(), suspended: false,
                 backend: None,
                 privilege_mode: mode,
                 source_path: Some(format!("/tmp/{name}").into()),

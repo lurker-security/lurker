@@ -1850,6 +1850,8 @@ fn inventory(path: &Path, lock: Option<&Runtime>) -> AppResult<Vec<ActiveVolume>
         let native_retained = false;
         if mounted || running || managed_retained || native_retained || s.fence.as_ref().is_some_and(|journal| journal.armed) {
             result.push(ActiveVolume {
+                method: crate::actions::method_name(s.backend).into(),
+                suspended: false,
                 backend: Some(s.backend.to_string()),
                 privilege_mode: if cfg!(any(target_os = "openbsd", target_os = "dragonfly")) { PrivilegeMode::Privileged } else { PrivilegeMode::Unprivileged },
                 source_path: Some(s.source),

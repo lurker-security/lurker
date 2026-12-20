@@ -203,7 +203,7 @@ pub fn find_mountpoint_for_source(source: &Path) -> AppResult<Option<PathBuf>> {
 
 // Session display only. Native teardown rechecks the mapper and the live
 // loop backing inode independently, including when a pathname is reused.
-pub(crate) fn mapper_session(path: &Path) -> Option<(&'static str, Option<PathBuf>)> {
+pub(crate) fn mapper_session(path: &Path) -> Option<(&'static str, Option<PathBuf>, &'static str, bool)> {
     use std::os::unix::fs::MetadataExt;
     let meta = fs::metadata(path).ok()?;
     if !meta.file_type().is_block_device() {
@@ -238,7 +238,11 @@ pub(crate) fn mapper_session(path: &Path) -> Option<(&'static str, Option<PathBu
         let source = PathBuf::from(OsString::from_vec(bytes));
         (source.is_absolute() && source.is_file()).then_some(source)
     })();
-    Some((backend, source))
+    let method = match uuid.split('-').nth(1)? {
+        "LUKS1" => "luks1", "LUKS2" => "luks2", _ => "veracrypt",
+    };
+    let suspended = backend == "cryptsetup" && fs::read_to_string(sys.join("dm/suspended")).is_ok_and(|s|s.trim()=="1");
+    Some((backend, source, method, suspended))
 }
 
 pub fn mapper_name_from_device_path(device_path: &Path) -> AppResult<String> {

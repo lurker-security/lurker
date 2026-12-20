@@ -29,12 +29,11 @@ impl ActiveVolume {
     }
 
     pub fn state(&self) -> &'static str {
-        if self.mountpoint.is_some() {
-            "Mounted"
-        } else if self.directory_method().is_some() {
-            "Closing"
-        } else {
-            "Opened"
+        match (self.mountpoint.is_some(), self.suspended) {
+            (true, true) => "Mounted (Suspended)",
+            (false, true) => "Opened (Suspended)",
+            (true, false) => "Mounted",
+            (false, false) => "Opened",
         }
     }
 
@@ -163,7 +162,7 @@ fn session_transitions_follow_observed_state_and_authority() {
     cmd.session.mountpoint = None;
     cmd.session.backend = Some("cryfs".into());
     assert_eq!(cmd.session.category(), "Directory");
-    assert_eq!(cmd.session.state(), "Closing");
+    assert!(cmd.session.directory_method().is_some());
     assert!(cmd.validate().is_err());
     cmd.operation = Close;
     cmd.validate().unwrap();

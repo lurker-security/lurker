@@ -35,6 +35,8 @@ mod new_filesystem;
 mod output;
 mod paths;
 mod session;
+mod tracking;
+pub use tracking::{sessions, SessionUpdate};
 pub use session::{SessionCommand, SessionOperation};
 mod sha256;
 pub mod shredder;
@@ -74,6 +76,49 @@ use std::fs;
 use std::path::Path;
 
 pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
+    if let Some(update) = run_observed(command, output)? {
+        update.apply();
+    }
+    Ok(())
+}
+
+pub fn run_observed(command: CommandAction, output: Output) -> AppResult<Option<SessionUpdate>> {
+    let source = match &command {
+        CommandAction::Mount(c) => {
+            if !c.open_only && !c.volume_type.is_directory() && !c.source.is_dir() {
+                if let Some(row) = tracking::source_row(&c.source) {
+                    validate_request(&command)?;
+                    if c.privilege_mode != row.privilege_mode
+                        || (c.volume_type != VolumeType::Auto && actions::method_name(c.volume_type) != row.method)
+                        || !c.peer_sources.is_empty() || c.allow_degraded
+                    {
+                        return Err(AppError::new("The request does not match the open vault."));
+                    }
+                    #[cfg(target_os="linux")]
+                    if let Some(tag) = &c.tag {
+                        if linux::mapper_name_for_tag(tag)? != row.mapper_name {
+                            return Err(AppError::new("Tag does not match the open vault."));
+                        }
+                    }
+                    let point = std::path::absolute(&c.mountpoint).map_err(|e|AppError::io("Resolve mountpoint",e))?;
+                    SessionCommand {session:row, operation: SessionOperation::Mount(point)}.run(output)?;
+                    return Ok(None);
+                }
+            }
+            Some(c.source.clone())
+        }
+        _ => None,
+    };
+    let closing = matches!(command, CommandAction::Unmount(_));
+    run_storage(command, output)?;
+    Ok(match source {
+        Some(source) => tracking::source_row(&source).map(SessionUpdate::Opened),
+        None if closing => tracking::after_close(),
+        None => None,
+    })
+}
+
+fn run_storage(command: CommandAction, output: Output) -> AppResult<()> {
     validate_platform(&command)?;
     credentials::validate_request(&command)?;
     if !native_directory_request(&command) && folder::handles(&command)? {
@@ -305,8 +350,9 @@ pub fn validate_request(command: &CommandAction) -> AppResult<()> {
 
 pub fn run_buffered(command: CommandAction) -> OperationResponse {
     let (output, buffer) = Output::buffered();
-    match run(command, output) {
-        Ok(()) => OperationResponse {
+    match run_observed(command, output) {
+        Ok(session_update) => OperationResponse {
+            session_update: session_update.filter(|u| serde_json::to_value(u).is_ok()),
             ok: true,
             logs: buffer.entries(),
             error: None,
@@ -315,6 +361,7 @@ pub fn run_buffered(command: CommandAction) -> OperationResponse {
             let mut logs = buffer.entries();
             logs.push(OutputEntry::error(err.message.clone()));
             OperationResponse {
+                session_update: None,
                 ok: false,
                 logs,
                 error: Some(err.message),
@@ -441,11 +488,13 @@ fn list_linux_volumes() -> AppResult<Vec<ActiveVolume>> {
             })
         });
 
-        let (backend, source_path) = match linux::mapper_session(&path) {
-            Some((backend, source)) => (Some(backend.to_owned()), source),
-            None => (None, None),
+        let (backend, source_path, method, suspended) = match linux::mapper_session(&path) {
+            Some((backend, source, method, suspended)) => (Some(backend.to_owned()), source, method, suspended),
+            None => (None, None, "unknown", false),
         };
         volumes.push(ActiveVolume {
+            method: method.into(),
+            suspended,
             privilege_mode: if backend.is_some() { PrivilegeMode::Privileged } else { PrivilegeMode::Unknown },
             backend,
             source_path,

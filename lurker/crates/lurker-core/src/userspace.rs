@@ -1614,6 +1614,10 @@ pub(crate) fn change_session(row: &ActiveVolume, destination: Option<&Path>) -> 
     }
     let tools = Tools::for_operation(None, destination.is_some())?;
     if let Some(path) = destination {
+        if session.filesystem_mount_id.is_some() && mount_at(&session.mountpoint)?.is_none() {
+            drain_filesystem(&tools, &dir, &session)?;
+            reset_view(&runtime, &dir, &mut session)?;
+        }
         if session.filesystem_mount_id.is_some() || session.process.is_some() || needs_recovery(&dir)? {
             return Err(AppError::new("Close the previous filesystem session before mounting again."));
         }
@@ -2025,6 +2029,8 @@ fn inventory(path: &Path, lock: Option<&Runtime>, mounts: &[MountInfo]) -> AppRe
             continue;
         }
         result.push(ActiveVolume {
+            method: crate::actions::method_name(session.provider.method()).into(),
+            suspended: false,
             backend: Some(match session.provider {
                 Provider::Veracrypt4 => "lurker-veracrypt",
                 Provider::Luks1V1 | Provider::Luks2V1 => "lurker-luks",

@@ -223,6 +223,7 @@ fn handle_payload(payload: &[u8], as_root: bool) -> OperationResponse {
         }
         return match req.run_native(kind, &message.secrets) {
             Ok(message) => OperationResponse {
+                session_update: None,
                 ok: true,
                 logs: vec![OutputEntry { level: lurker_core::OutputLevel::Success, message }],
                 error: None,
@@ -453,6 +454,7 @@ fn has_terminal_for_sudo() -> bool {
 fn operation_error(message: impl Into<String>) -> OperationResponse {
     let message = message.into();
     OperationResponse {
+        session_update: None,
         ok: false,
         logs: vec![OutputEntry::error(message.clone())],
         error: Some(message),

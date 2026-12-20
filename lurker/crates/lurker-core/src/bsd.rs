@@ -1609,14 +1609,23 @@ pub(crate) fn change_session(row: &ActiveVolume, target: Option<&Path>) -> AppRe
             && s.mapped.as_deref().map(Path::new) == Some(&row.mapper_path)
     }).ok_or_else(|| AppError::new("Vault mapping changed. Refresh sessions."))?;
     verify_session(&session)?;
-    if session.create_target.is_some() || session.initialization_directory.is_some()
-        || session.mounted.as_ref().map(|m| &m.target) != row.mountpoint.as_ref()
-    {
+    if session.create_target.is_some() || session.initialization_directory.is_some() {
         return Err(AppError::new("Incomplete native operation. Close the vault first."));
     }
     #[cfg(target_os = "freebsd")]
     if session.freebsd_guardian.is_some() {
         return Err(AppError::new("This filesystem requires a full close to release its guardian."));
+    }
+    if session.mounted.as_ref().map(|m| &m.target) != row.mountpoint.as_ref() {
+        let current = mounts()?;
+        let mut views = current.iter().filter(|m| matches_session_filesystem(&session, m));
+        let view = views.next().cloned();
+        if views.next().is_some() || view.as_ref().map(|m| &m.target) != row.mountpoint.as_ref() {
+            return Err(AppError::new("Native mount changed. Refresh sessions."));
+        }
+        session.mounted = view;
+        session.intended_mountpoint = row.mountpoint.clone();
+        registry.save(&session)?;
     }
     let Some(path) = target else {
         return unmount_view(&registry, &mut session, false);
@@ -1959,12 +1968,26 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
         // A partially acquired backing provider is recovery state, not an open vault.
         .filter(|s| s.mapped.is_some() || s.mounted.is_some())
         .map(|s| {
-            verify_session(&s)?;
-            let mounted = s
-                .mounted
-                .as_ref()
-                .filter(|m| current.iter().any(|now| now == *m));
+            #[cfg(target_os = "freebsd")]
+            let suspended = if s.backend == VolumeType::Geli {
+                let backing = s.backing.as_deref().or_else(||s.source.to_str())
+                    .ok_or_else(|| AppError::new("Missing GELI provider."))?;
+                freebsd::suspended(s.mapped.as_deref().unwrap_or_default(), backing)?
+            } else { false };
+            #[cfg(not(target_os = "freebsd"))]
+            let suspended = false;
+            if suspended {
+                let mut identity = s.clone();
+                identity.mapped = None;
+                verify_session(&identity)?;
+            } else {
+                verify_session(&s)?;
+            }
+            let mounted = current.iter().find(|m| s.mounted.as_ref()==Some(*m)
+                || (s.backend!=VolumeType::Pefs && matches_session_filesystem(&s,m)));
             Ok(ActiveVolume {
+                method: crate::actions::method_name(s.backend).into(),
+                suspended,
                 backend: Some(match (std::env::consts::OS, s.backend) {
                     ("dragonfly", VolumeType::Veracrypt) => "tcplay",
                     ("dragonfly", VolumeType::Luks1) => "cryptsetup",

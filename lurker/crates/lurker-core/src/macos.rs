@@ -471,6 +471,8 @@ pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     Ok(volumes()?
         .into_iter()
         .map(|v| ActiveVolume {
+            method: crate::actions::method_name(v.kind).into(),
+            suspended: false,
             backend: match v.kind {
                 VolumeType::Veracrypt => Some("veracrypt-macfuse".into()),
                 VolumeType::Apple => Some("hdiutil".into()),
