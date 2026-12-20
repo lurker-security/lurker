@@ -1,22 +1,25 @@
 ---
-- name: Install NetBSD packages
-  community.general.pkgin:
-    name: "{{ install_packages }}"
-    state: present
-    update_cache: "{{ upgrade_packages }}"
-  environment:
-    PATH: /usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/usr/sbin:/sbin
-
-- name: Upgrade only the requested pkgin packages
+# The collection's pkgin search parser mistakes the 3 in fuse-ntfs-3g for a version.
+- name: Install the selected NetBSD packages with pkgin
   ansible.builtin.shell: |
     set -eu
+    upgrade={{ 'yes' if upgrade_packages else 'no' }}
+    if [ "$upgrade" = yes ]; then /usr/pkg/bin/pkgin -y update; fi
+    set --
+    for package in {{ install_packages | map('quote') | join(' ') }}; do
+      if [ "$upgrade" = yes ] || ! /usr/pkg/sbin/pkg_info -q -e "$package-[0-9]*"; then
+        set -- "$@" "$package"
+      fi
+    done
+    test "$#" -gt 0 || exit 0
     before=$(/usr/pkg/sbin/pkg_info -e '*')
-    /usr/pkg/bin/pkgin -y install {{ install_packages | map('quote') | join(' ') }}
+    /usr/pkg/bin/pkgin -y install "$@"
     after=$(/usr/pkg/sbin/pkg_info -e '*')
-    if [ "$before" != "$after" ]; then echo upgraded; fi
+    if [ "$before" != "$after" ]; then echo changed; fi
+  environment:
+    PATH: /usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/usr/sbin:/bin:/sbin
   register: pkgin
-  changed_when: "'upgraded' in pkgin.stdout_lines"
-  when: upgrade_packages
+  changed_when: "'changed' in pkgin.stdout_lines"
 
 - name: Check installed NetBSD package minimums
   ansible.builtin.command:
