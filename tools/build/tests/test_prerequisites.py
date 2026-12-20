@@ -163,7 +163,7 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         self.assertNotIn("bsd-build-libraries", rows)
 
     def test_packagers_do_not_depend_on_installer_package_inventory(self):
-        with (patch("lurker_lab.environment.packages.package_adapter", side_effect=AssertionError("no package pins")),
+        with (patch("lurker_lab.environment.packages.inventory", side_effect=AssertionError("no package pins")),
               patch("lurker_lab.environment.arch_packages.inventory", side_effect=AssertionError("no global lock"))):
             for target in ("archlinux", "openbsd"):
                 with self.subTest(target=target):
