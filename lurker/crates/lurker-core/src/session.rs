@@ -113,7 +113,7 @@ impl SessionCommand {
         }
         let close = row.close_command();
         if matches!(self.operation, SessionOperation::Close) || row.directory_method().is_some() {
-            return crate::run(CommandAction::Unmount(close), output);
+            return crate::run_storage(CommandAction::Unmount(close), output);
         }
         let destination = match &self.operation {
             SessionOperation::Mount(path) => Some(path.as_path()),

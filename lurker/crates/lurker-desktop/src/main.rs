@@ -5,6 +5,7 @@ mod helper;
 mod logic;
 mod modes;
 mod shredder;
+mod sessions;
 
 use helper::{resolve_helper_path, run_helper};
 use logic::{model, select, switch};
@@ -90,13 +91,7 @@ fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
         Route::Native(kind) => req.run_native(kind, &secrets),
         Route::File(backend) => req.run_file(backend, &secrets),
         Route::Shredder => Err(AppError::new("Shredder requires a confirmed file selection.")),
-        Route::Sessions => {
-            let helper = resolve_helper_path().ok();
-            let sessions =
-                helper::list_desktop_volumes(helper.as_deref()).map_err(AppError::new)?;
-            req.sessions(sessions)
-        }
-        Route::Shutdown(_) => Err(AppError::new("Select a row in Sessions.")),
+        Route::Sessions | Route::Shutdown(_) => Err(AppError::new("Select a row in Sessions.")),
         Route::Generate => req.generate(),
         Route::Benchmark => req.benchmark(|cmd| storage(cmd).map(|_| ())),
     }
@@ -248,6 +243,7 @@ fn picker(kind: &str) -> Result<Option<String>, String> {
     Ok(Some(path.strip_suffix('\n').unwrap_or(&path).to_owned()))
 }
 fn bind(window: &MainWindow) {
+    sessions::bind(window);
     let w = window.as_weak();
     window.window().on_close_requested(move || {
         if let Some(w) = w.upgrade() {
@@ -303,7 +299,11 @@ fn bind(window: &MainWindow) {
     let w = window.as_weak();
     window.on_choose_action(move |name| {
         if let Some(w) = w.upgrade() {
-            select(&w, &name, None)
+            select(&w, &name, None);
+            if name == "session" {
+                w.set_session_rows(Default::default());
+                w.invoke_session_action("refresh".into());
+            }
         }
     });
     let w = window.as_weak();
@@ -684,6 +684,8 @@ mod tests {
         let w = MainWindow::new().unwrap();
         super::bind(&w);
         w.show().unwrap();
+        // The renderer has no event loop for live storage queries.
+        w.on_session_action(|action| assert_eq!(action, "refresh"));
         for (tab, name) in [(0, "vault"), (1, "directory"), (2, "file"), (3, "shredder")] {
             w.invoke_change_tab(tab);
             render(&surface);

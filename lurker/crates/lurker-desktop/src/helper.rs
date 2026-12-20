@@ -350,6 +350,18 @@ fn run_helper_checked(
     submit(helper_path, payload)
 }
 
+pub fn change_session(command: &lurker_core::SessionCommand) -> Result<OperationResponse, String> {
+    command.validate().map_err(|e| e.message)?;
+    let helper = resolve_helper_path()?;
+    let probe = probe_output(Command::new(&helper).arg("capabilities"), PROBE_TIMEOUT)?;
+    let caps: serde_json::Value = serde_json::from_slice(&probe.stdout).unwrap_or_default();
+    if !probe.status.success() || caps["protocol_version"] != 3 || caps["session_protocol"] != 1
+        || caps["trusted_privileged_tools"] != true {
+        return Err("Update lurker-helper to manage sessions.".into());
+    }
+    submit(&helper, encode_request(command)?)
+}
+
 pub fn maintenance(helper_path:&Path, request: lurker_core::actions::Maintenance) -> Result<OperationResponse,String>{
     request.validate().map_err(|e|e.message)?;
     let out = probe_output(Command::new(helper_path).arg("capabilities"), PROBE_TIMEOUT)?;

@@ -187,6 +187,26 @@ component Editor inherits Rectangle {
     }
 }
 
+export struct SessionRow {
+    state: string, kind: string, method: string, source: string, point: string,
+    details: string, mounted: bool, vault: bool
+}
+
+component SessionCell inherits Text {
+    color: Style.ink; vertical-alignment: center; overflow: elide;
+    font-size: 13px * Style.z; horizontal-stretch: 1;
+}
+component SessionLine inherits HorizontalLayout {
+    in property <SessionRow> entry;
+    in property <bool> heading;
+    padding-left: 10px * Style.z; padding-right: 10px * Style.z; spacing: 8px * Style.z;
+    SessionCell { width: 145px * Style.z; text: root.heading ? "State" : root.entry.state; }
+    SessionCell { width: 68px * Style.z; text: root.heading ? "Kind" : root.entry.kind; }
+    SessionCell { width: 90px * Style.z; text: root.heading ? "Method" : root.entry.method; }
+    SessionCell { text: root.heading ? "Source" : root.entry.source; }
+    SessionCell { text: root.heading ? "Mountpoint" : root.entry.point; }
+}
+
 export component MainWindow inherits Window {
     title: "Lurker";
     in-out property <Appearance> appearance <=> Style.appearance;
@@ -197,6 +217,10 @@ export component MainWindow inherits Window {
     in-out property <int> tab;
     in-out property <[Entry]> actions;
     in-out property <string> action;
+    in-out property <[SessionRow]> session-rows;
+    in-out property <int> session-index;
+    property <SessionRow> selected-session: session-rows[session-index];
+    callback session-action(string);
     in-out property <bool> advanced;
     in-out property <int> basic-count;
     callback more;
@@ -359,6 +383,30 @@ export component MainWindow inherits Window {
                                 Text { text: root.description; font-size: 15px * Style.z; color: Style.secondary; wrap: word-wrap; }
                             }
                         }
+                        if root.action == "session": VerticalLayout {
+                            if root.session-rows.length == 0: Text {
+                                text: root.busy ? "Loading…" : "No tracked sessions.";
+                                color: Style.secondary; font-size: 15px * Style.z;
+                            }
+                            if root.session-rows.length > 0: VerticalLayout {
+                                SessionLine { height: 36px * Style.z; heading: true; }
+                                Rule {}
+                                for row[i] in root.session-rows: Rectangle {
+                                    height: 42px * Style.z; border-radius: 6px * Style.z;
+                                    background: i == root.session-index ? Style.option-selected : session-hit.has-hover ? Style.option-hover : transparent;
+                                    SessionLine { entry: row; }
+                                    session-hit := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.session-index = i; } }
+                                }
+                                Rectangle { height: 20px * Style.z; }
+                                Rectangle {
+                                    background: Style.panel; border-radius: 10px * Style.z;
+                                    VerticalLayout { padding: 16px * Style.z; spacing: 12px * Style.z;
+                                        Small { text: "SESSION DETAILS"; }
+                                        Text { text: root.selected-session.details; color: Style.ink; font-size: 14px * Style.z; wrap: char-wrap; }
+                                    }
+                                }
+                            }
+                        }
                         if root.can-drop: Rectangle { height: 86px * Style.z;
                             Rectangle { y: 0; height: 68px * Style.z; background: root.dragging ? Style.drop-active : Style.drop; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : Style.drop-edge; border-width: 1px;
                                 HorizontalLayout { alignment: center; spacing: 12px * Style.z;
@@ -450,8 +498,17 @@ export component MainWindow inherits Window {
                 Rectangle { height: 78px * Style.z; background: Style.bar;
                     HorizontalLayout { padding-left: root.gutter; padding-right: root.gutter; spacing: 12px * Style.z;
                         Text { text: "lurker " + root.action; color: Style.secondary; font-size: 13px * Style.z; font-family: Style.mono; vertical-alignment: center; overflow: elide; }
-                        Press { y: 17px * Style.z; label: "Reset"; width: 95px * Style.z; enabled: !root.busy; clicked => { root.reset(); } }
-                        Press { y: 17px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.heading; width: 205px * Style.z; clicked => { root.submit(false); } }
+                        if root.action == "session" && root.session-rows.length > 0: HorizontalLayout {
+                            spacing: 10px * Style.z;
+                            if root.selected-session.vault: Press { width: 110px * Style.z; enabled: !root.busy;
+                                label: root.selected-session.mounted ? "Unmount" : "Mount";
+                                clicked => { root.session-action(root.selected-session.mounted ? "unmount" : "mount"); }
+                            }
+                            Press { width: 94px * Style.z; enabled: !root.busy; label: "Close"; clicked => { root.session-action("close"); } }
+                        }
+                        if root.action == "session": Press { width: 110px * Style.z; enabled: !root.busy; primary: true; label: "Refresh"; clicked => { root.session-action("refresh"); } }
+                        if root.action != "session": Press { y: 17px * Style.z; label: "Reset"; width: 95px * Style.z; enabled: !root.busy; clicked => { root.reset(); } }
+                        if root.action != "session": Press { y: 17px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.heading; width: 205px * Style.z; clicked => { root.submit(false); } }
                     }
                 }
             }

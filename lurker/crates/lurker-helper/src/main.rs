@@ -48,6 +48,7 @@ fn run() -> i32 {
                     "vault_mode_protocol": lurker_core::vault_modes::PROTOCOL,
                     "unlock_protocol": 1,
                     "maintenance_protocol": 1,
+                    "session_protocol": 1,
                     "directory_backends": true,
                     "native_volume_listing": if native_listing_supported() { Some(1) } else { None },
                     "folder_supervision_protocol": 1,
@@ -212,6 +213,24 @@ fn handle_run(as_root: bool) -> OperationResponse {
 }
 
 fn handle_payload(payload: &[u8], as_root: bool) -> OperationResponse {
+    if let Ok(command) = serde_json::from_slice::<lurker_core::SessionCommand>(payload) {
+        if let Err(e) = command.validate() {
+            return operation_error(e.message);
+        }
+        if as_root && (!is_root() || !command.requires_authorization()) {
+            return operation_error("Invalid session authority.");
+        }
+        if command.requires_authorization() && !is_root() {
+            return rerun_with_elevation(payload);
+        }
+        let (output, buffer) = lurker_core::Output::buffered();
+        return match command.run(output) {
+            Ok(()) => OperationResponse {
+                ok: true, logs: buffer.entries(), error: None, session_update: None,
+            },
+            Err(e) => operation_error(e.message),
+        };
+    }
     if let Ok(message) = serde_json::from_slice::<lurker_core::actions::Maintenance>(payload) {
         let (req, kind) = match message.validate() {
             Ok(value) => value,
