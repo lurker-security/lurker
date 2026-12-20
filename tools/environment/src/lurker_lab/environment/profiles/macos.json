@@ -19,5 +19,13 @@
     "git", "uv", "rustup", "go", "cmake", "ninja", "pkgconf", "maven", "openjdk",
     "autoconf", "automake", "libtool", "gettext", "llvm@19", "libomp", "gnupg", "openssl@4",
     "pinentry", "fontconfig", "xz", "zstd", "curl", "gpatch"
+  ],
+  "external_packages": [
+    {"source": "PyPI", "names": ["pip", "setuptools", "Jinja2", "MarkupSafe", "ds-store", "mac-alias"]},
+    {"source": "rustup", "names": ["rustc", "cargo", "rustfmt", "clippy"]},
+    {"source": "vendor installer", "names": ["macFUSE", "FUSE-T FSKit"]},
+    {"source": "uv", "names": ["CPython"], "fallback": true},
+    {"source": "PyPI", "names": ["uv"], "fallback": true},
+    {"source": "upstream releases", "names": ["go", "age"], "fallback": true}
   ]
 }

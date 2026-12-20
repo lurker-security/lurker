@@ -79,5 +79,13 @@
     "sway",
     "wtype",
     "fonts-dejavu-core"
+  ],
+  "external_packages": [
+    {"source": "PyPI", "names": ["pip", "setuptools", "Jinja2", "MarkupSafe"]},
+    {"source": "rustup", "names": ["rustc", "cargo", "rustfmt", "clippy"]},
+    {"source": "uv", "names": ["CPython"], "fallback": true},
+    {"source": "PyPI", "names": ["uv"], "fallback": true},
+    {"source": "Rust", "names": ["rustup-init"], "fallback": true},
+    {"source": "upstream releases", "names": ["go", "age"], "fallback": true}
   ]
 }

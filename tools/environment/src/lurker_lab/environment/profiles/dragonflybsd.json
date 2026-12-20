@@ -18,5 +18,9 @@
     "libXcursor", "libXrandr", "libXi", "wayland", "dejavu", "xorg-vfbserver", "xauth",
     "xdotool", "gnupg",
     "openssl", "pinentry-curses", "curl", "zstd", "autoconf", "automake", "libtool"
+  ],
+  "external_packages": [
+    {"source": "PyPI", "names": ["pip", "setuptools", "Jinja2", "MarkupSafe"]},
+    {"source": "go install", "names": ["age", "age-keygen", "direnv"], "fallback": true}
   ]
 }

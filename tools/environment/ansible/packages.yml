@@ -12,12 +12,14 @@
     # Ansible already has a Python interpreter. Include Git and bootstrap support packages.
     packages: "{{ (profile.packages + profile.bootstrap[:1] + profile.bootstrap[2:]) | unique(case_sensitive=true) }}"
   tasks:
-    - name: Show the requested packages offline
+    - name: List repository, optional and external packages offline
       ansible.builtin.debug:
         msg:
           manager: "{{ profile.manager }}"
           packages: "{{ packages }}"
           minimums: "{{ profile.package_minimums | default({}) }}"
+          optional_packages: "{{ profile.optional_packages | default([]) }}"
+          external_packages: "{{ profile.external_packages }}"
       tags: [never, list]
 
     - name: Identify the OS and system Python

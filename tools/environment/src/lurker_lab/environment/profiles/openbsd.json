@@ -18,5 +18,8 @@
     "spdlog", "jsoncpp", "libxkbcommon", "epoll-shim", "wayland", "e2fsprogs", "ntfs_3g",
     "exfat-fuse", "gnupg", "openssl", "pinentry", "curl", "zstd", "bzip2", "xz",
     "libiconv", "pcsc-lite", "yasm", "xdotool"
+  ],
+  "external_packages": [
+    {"source": "PyPI", "names": ["pip", "setuptools", "Jinja2", "MarkupSafe"]}
   ]
 }

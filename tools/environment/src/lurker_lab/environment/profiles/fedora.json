@@ -23,5 +23,12 @@
     "gnupg2", "openssl", "pinentry", "fuse", "fuse3", "xorg-x11-server-Xvfb",
     "xorg-x11-xauth", "xdotool", "sway", "wtype", "dejavu-sans-fonts", "autoconf", "automake", "libtool",
     "bison", "flex", "patch", "binutils", "unzip", "zip"
+  ],
+  "external_packages": [
+    {"source": "PyPI", "names": ["pip", "setuptools", "Jinja2", "MarkupSafe"]},
+    {"source": "rustup", "names": ["rustc", "cargo", "rustfmt", "clippy"]},
+    {"source": "uv", "names": ["CPython"], "fallback": true},
+    {"source": "PyPI", "names": ["uv"], "fallback": true},
+    {"source": "upstream releases", "names": ["go", "age"], "fallback": true}
   ]
 }

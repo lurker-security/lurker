@@ -19,5 +19,10 @@
     "xorg-vfbserver", "xauth", "xdotool", "pefs-kmod", "e2fsprogs", "libiconv",
     "fusefs-ntfs", "fusefs-exfat", "exfat-utils", "ntfs2btrfs", "xfsprogs", "gnupg",
     "openssl36", "pinentry-curses", "curl", "zstd", "lzo2"
+  ],
+  "external_packages": [
+    {"source": "PyPI", "names": ["pip", "setuptools", "Jinja2", "MarkupSafe"]},
+    {"source": "rustup", "names": ["rustc", "cargo", "rustfmt", "clippy"]},
+    {"source": "upstream releases", "names": ["go", "age"], "fallback": true}
   ]
 }
