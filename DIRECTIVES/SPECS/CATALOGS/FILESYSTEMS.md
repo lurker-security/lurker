@@ -104,9 +104,10 @@ to extensions for these operations. Use disposable data for experiments.
 - **Linux APFS.** No creation or writes. The writer warns of corruption.
   Only a separately qualified read-only import could enter stable scope.
   https://raw.githubusercontent.com/linux-apfs/linux-apfs-rw/80f5db04ecd3b240fee4c67829a5b5465f11f63f/README.rst
-- **Linux HAMMER2.** Use a module and formatter for the stable kernel.
-  Where packages lack them, bundle the upstream source, patches and
-  binaries. Limit writes to disposable images. See [open work](../../PLAN/OPTIONAL_STORAGE.md#release-delivery).
+- **Linux HAMMER2.** Stable builds disable creation and writes.
+  The [optional bundle](../../BUILD_AND_PACKAGING/packaging/linux-native-packaging.md#optional-hammer2-bundle)
+  supplies a matching module and formatter where distribution packages
+  lack them. Limit experimental writes to disposable images.
   https://raw.githubusercontent.com/jdmanring/linux_hammer2/84b431b67b26e8f0f56f23455ac063be52e31757/README.md
 - **FreeBSD HAMMER2.** Use the platform package for experimental writes
   on disposable images.

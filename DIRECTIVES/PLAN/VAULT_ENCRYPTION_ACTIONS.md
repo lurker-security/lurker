@@ -26,7 +26,7 @@
 ## Remove the public Method List action
 
 - [ ] Remove `methodList` from the CLI and desktop. Keep `--help` for supported methods, actions and syntax.
-- [ ] Keep runtime compatibility and dependency checks internal, including [capabilities for each vault mode](BACKEND_REGISTRY.md#work).
+- [ ] Keep runtime compatibility and dependency checks internal, including capabilities for each [vault mode](../../docs/usage.md#luks-and-veracrypt-file-modes).
 - [ ] Show unavailable methods and reasons in desktop selectors. Report missing dependencies when an affected CLI command runs.
 
 ## Rename Method Benchmark

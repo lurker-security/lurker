@@ -119,7 +119,7 @@ filesystem **inside** an encrypted volume.
 | FAT32 | Unprivileged RW | — | — | — |
 
 See [NetBSD access limits](FILESYSTEMS.md#netbsd) and
-[remaining checks](../../PLAN/NOTES.md#remaining-netbsd-qualification).
+[NetBSD test cases](../../TEST_SUITES/platforms/NETBSD.md).
 
 ### Experimental support
 

@@ -30,9 +30,8 @@ separate from working routes and retained experiments.
   gocryptfs via cppcryptfs, CryFS, Cryptomator and securefs. Windows
   filesystem support is also planned.
 
-Follow the [integration plan](../../PLAN/BACKEND_INTEGRATIONS.md) for order
-and outstanding work. Other method and OS pairs require an explicit scope
-change. Exclusions include EncFS, fscrypt, native OpenZFS encryption,
+Other method and OS pairs require an explicit scope change.
+Exclusions include EncFS, fscrypt, native OpenZFS encryption,
 plain dm-crypt, Loop-AES, TCG Opal, commercial-only backends, encrypted
 archives, backups and rclone crypt. ZFS remains an eligible inner filesystem.
 
