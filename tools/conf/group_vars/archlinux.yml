@@ -36,14 +36,19 @@ os_packages:
     - zstd
   additional:
     - age
+    - argon2
     - bc
     - boost
     - btrfs-progs
+    - device-mapper
     - dosfstools
     - exfatprogs
     - fontconfig
     - fuse2
     - fuse3
+    - json-c
+    - libgcrypt
+    - libgpg-error
     - libx11
     - libxcursor
     - libxi
@@ -54,6 +59,7 @@ os_packages:
     - ntfs-3g
     - ntfsprogs
     - pcsclite
+    - popt
     - sway
     - ttf-dejavu
     - unzip

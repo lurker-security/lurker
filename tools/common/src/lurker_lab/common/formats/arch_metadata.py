@@ -5,7 +5,9 @@ import re
 from lurker_lab.common.validation import digest
 
 
-DEPENDENCIES = {'cryptsetup', 'btrfs-progs', 'util-linux', 'fuse2', 'fuse3', 'gcc-libs', 'fontconfig', 'ttf-dejavu',
+DEPENDENCIES = {'argon2', 'device-mapper', 'json-c', 'libgcrypt', 'util-linux-libs',
+                'e2fsprogs', 'xfsprogs', 'ntfs-3g', 'ntfsprogs', 'exfatprogs', 'dosfstools',
+                'cryptsetup', 'btrfs-progs', 'util-linux', 'fuse2', 'fuse3', 'gcc-libs', 'fontconfig', 'ttf-dejavu',
                 'libx11', 'libxcursor', 'libxi', 'libxcb', 'libxkbcommon', 'libxkbcommon-x11', 'wayland', 'sudo'}
 PKG_FIELDS = {'pkgname', 'pkgbase', 'xdata', 'pkgver', 'pkgdesc', 'url', 'builddate', 'packager', 'size', 'arch', 'license', 'depend'}
 BUILD_FIELDS = {'format', 'pkgname', 'pkgbase', 'pkgver', 'pkgarch', 'pkgbuild_sha256sum', 'packager', 'builddate',

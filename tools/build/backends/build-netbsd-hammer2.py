@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 
 
@@ -123,6 +124,13 @@ def package(work, source):
                     "-d", f"-HAMMER2 tools and writable GENERIC module. Load with /sbin/modload /usr/pkg/{MODULE}",
                     "-B", info, "-f", plist, "-p", stage, "-I", "/usr/pkg",
                     "-u", "root", "-g", "wheel", artifact], check=True)
+    with tarfile.open(artifact, "r:gz") as archive:
+        for name in files:
+            entry = archive.getmember(name)
+            original = stage / name
+            if (not entry.isfile() or entry.size != original.stat().st_size
+                    or archive.extractfile(entry).read() != original.read_bytes()):
+                raise ValueError("HAMMER2 package differs from staging: " + name)
     return artifact
 
 

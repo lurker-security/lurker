@@ -14,6 +14,7 @@ from lurker_lab.common.records import sha256_file, sync_directory
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.ssh import RemoteError, ssh_options
 from lurker_lab.common.validation import digest, integer
+from .netbsd_build import HAMMER2_ARTIFACT
 from .pipeline import package_name, recipes
 from .stage import BuildStopped
 
@@ -21,6 +22,16 @@ from .stage import BuildStopped
 def matches(path, size, sha):
     return (not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1
             and path.stat().st_size == size and sha256_file(path) == sha)
+
+
+def packages_match(directory, plan, name, result):
+    if (directory / name).is_symlink():
+        return False
+    files = {package_name(name): result["package"]}
+    if name == "netbsd" and "hammer2" in plan:
+        files[plan["hammer2"]] = result.get("hammer2")
+    return all(record and record["path"] == path and matches(directory / path, record["bytes"], record["sha256"])
+               for path, record in files.items())
 
 
 def fetch(host, remote, destination, record, timeout):
@@ -106,7 +117,11 @@ def collect(root, plan, host, remote, result, timeout):
         return
     verify_release(plan, name, result)
     package = result["package"]
-    fetch(host, remote / result["artifact"], Path(plan["output"]) / package["path"], package, timeout())
+    output = Path(plan["output"])
+    files = [(remote / result["artifact"], output / package["path"], package)]
+    if name == "netbsd" and "hammer2" in plan:
+        files.append((remote / HAMMER2_ARTIFACT, output / plan["hammer2"], result["hammer2"]))
+    fetch_files(host, files, timeout())
 
 
 def verify_checks(expected, result):
@@ -127,6 +142,12 @@ def verify_checks(expected, result):
 
 def verify_release(plan, name, result):
     verify_checks(recipes(name, plan["version"]), result)
+    if name == "netbsd" and "hammer2" in plan:
+        companion = result["hammer2"]
+        exits = [cmd["exit"] for cmd in result["stages"][-1]["commands"] if cmd["label"] == "hammer2-package-exit"]
+        if exits != [0] or companion["path"] != plan["hammer2"] or integer(companion["bytes"], 1) > 8 * 1024**3:
+            raise ValueError("unexpected NetBSD HAMMER2 package")
+        digest(companion["sha256"])
     package = result["package"]
     filename = "b04-staged.dmg" if name == "macos" else "b05-candidate" + SUFFIX[name]
     validate_manifest({"schema": 1, "packages": {name: package}})

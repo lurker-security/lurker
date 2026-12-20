@@ -244,7 +244,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         # Stable Setup observes vendor modules only. Optional ZFS is checked
         # on demand. No host kernel build, patched drivers or UFS formatter.
         required = {"kernel.module." + name for name in
-                    ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "fuse", "ntfs3")}
+                    ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "vfat", "fuse", "ntfs3")}
         for row in linux_kernel.probe(identity, job, required=required):
             if row["id"] == "kernel.module.ntfs3" and row["status"] != "ready":
                 row = ntfs_fallback(row)

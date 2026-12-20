@@ -77,4 +77,6 @@ def produce(job, inputs, identity, cache, assets, runtimes, version, deadline, r
         raise ValueError("native distribution differs from the verified output")
     record = dict(target(host), path=package_name(host), bytes=path.stat().st_size,
                   sha256=candidate["sha256"], version=version, product_commit=inputs.product["commit"])
+    if "hammer2" in state:
+        report["hammer2"] = state["hammer2"]
     return path, record

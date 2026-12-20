@@ -24,6 +24,7 @@ from lurker_lab.common.transport.ssh import IDENTITY_PROBE, Identity, parse_iden
 from lurker_lab.common.validation import digest, fields, integer, timestamp
 from lurker_lab.common.version import tools_identity
 from .deb_build import ASSETS as LINUX_ASSETS
+from .netbsd_build import HAMMER2_ARTIFACT
 from .pipeline import package_name, produce
 from .prerequisites import ProbeTimeout
 from .stage import BuildStopped, redact
@@ -124,6 +125,9 @@ def execute(request, job):
             release.mkdir(mode=0o700)
             private_directory(release / host.id)
             publish_artifact(path, release / package_name(host.id), record["sha256"])
+            if host.id == "netbsd":
+                companion = report["hammer2"]
+                publish_artifact(job / "output" / HAMMER2_ARTIFACT, release / companion["path"], companion["sha256"])
             atomic_json(release / "manifest.json", {"schema": 1, "packages": {host.id: record}})
             report.update(status="PASS", package=record, artifact=str(path.relative_to(job / "output")))
     except BuildStopped as error:

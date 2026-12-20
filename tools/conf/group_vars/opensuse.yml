@@ -40,10 +40,12 @@ os_packages:
     - xz
     - zlib-ng-compat-devel
   additional:
+    - argon2-devel
     - bc
     - boost-devel
     - btrfsprogs
     - dejavu-fonts
+    - device-mapper-devel
     - exfatprogs
     - fontconfig-devel
     - fuse-devel
@@ -53,6 +55,8 @@ os_packages:
     - libboost_filesystem-devel
     - libbz2-devel
     - libcurl-devel
+    - libgcrypt-devel
+    - libgpg-error-devel
     - libjson-c-devel
     - libopenssl-devel
     - libtirpc-devel
@@ -68,6 +72,7 @@ os_packages:
     - Mesa-libGL-devel
     - pam-devel
     - pcsc-lite-devel
+    - popt-devel
     - rpm-build
     - sway
     - sway-branding-upstream

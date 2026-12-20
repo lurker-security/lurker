@@ -7,6 +7,8 @@ import re
 import tarfile
 from collections import deque
 
+from lurker_lab.common.dependencies import inputs
+from lurker_lab.common.recipes.release_profile import BACKENDS, BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
 from lurker_lab.common.recipes.filesystem_delivery import FREEBSD_BINARY, HELPERS, LINUX_BINARY, LINUX_CONTRACT
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.records import load_json
@@ -29,12 +31,12 @@ def check_sources(files, role, sources):
     expected = {root + evidence_path(name): {"sha256": digest(sha), "executable": False}
                 for name, sha in sources.items()}
     if not expected or expected != {name: meta for name, meta in files.items() if name.startswith(root)}:
-        raise ValueError("filesystem sources differ from their build record: " + role)
+        raise ValueError("packaged sources differ from their build record: " + role)
 
 
 def check_filesystem_helper(manifest, metadata):
     files = manifest["files"]
-    if manifest["os"] == "Linux" and "veracrypt-userspace" in manifest.get("bundled_artifacts", []):
+    if manifest["os"] == "Linux" and {"veracrypt-userspace", "luks-userspace"}.intersection(manifest["bundled_artifacts"]):
         role, binary = "linux-filesystem", LINUX_BINARY
         proof = metadata("share/lurker/provenance/linux-filesystem.json")
         if (manifest.get("userspace_filesystem") != LINUX_CONTRACT or proof["role"] != role
@@ -62,6 +64,33 @@ def check_filesystem_helper(manifest, metadata):
             raise ValueError("filesystem license differs from its build record: " + name)
     if files.get(binary) != {"sha256": digest(checksum), "executable": True}:
         raise ValueError("filesystem helper differs from its build record")
+    return binary
+
+
+def check_linux_luks(manifest, metadata, source_root=None):
+    binary = "libexec/lurker/backends/lurker-luks"
+    proof = "share/lurker/provenance/luks-userspace.json"
+    files = manifest["files"]
+    if "luks-userspace" not in manifest["bundled_artifacts"] or binary not in files or proof not in files:
+        raise ValueError("missing private Linux LUKS worker or provenance")
+    pin = inputs("linux-luks", source_root)
+    record = metadata(proof)
+    if (any(record.get(key) != value for key, value in pin.items())
+            or files[binary] != {"sha256": digest(record["binary_sha256"]), "executable": True}):
+        raise ValueError("Linux LUKS worker differs from the pinned build")
+    check_sources(files, "linux-luks", record["inputs"] | {
+        "cryptsetup.patch": pin["patch_sha256"], "cryptsetup-release.gpg": pin["signing_key_sha256"],
+        Path(pin["source"]).name: pin["source_archive_sha256"], Path(pin["signature"]).name: pin["signature_sha256"],
+    })
+    for name, checksum in pin["license_files"].items():
+        path = "share/lurker/licenses/luks-userspace/" + name.removeprefix("licenses/")
+        if files.get(path) != {"sha256": checksum, "executable": False}:
+            raise ValueError("Linux LUKS notice differs from the pinned build")
+    native = [item for item in manifest["native_dependencies"] if item["file"] == binary]
+    if (len(native) != 1 or not native[0]["bundled"]
+            or any(dep["bundled"] or dep["name"].startswith("libcryptsetup") for dep in native[0]["dependencies"])
+            or sorted(dep["name"] for dep in native[0]["dependencies"] if not dep["name"].startswith("/")) != record["needed"]):
+        raise ValueError("Linux LUKS worker library inventory differs")
     return binary
 
 
@@ -154,7 +183,7 @@ def resolve_bundled_dependency(path, members, directories):
     raise ValueError("bundled dependency does not name a regular file")
 
 
-def inspect_archive(archive, expected_sha256, commit, system, architecture):
+def inspect_archive(archive, expected_sha256, commit, system, architecture, source_root=None):
     if sha256_file(archive) != digest(expected_sha256):
         raise ValueError("staged archive digest differs from its build receipt")
     digest(commit, git=True)
@@ -232,6 +261,10 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         backend_evidence = {}
         selected = manifest["selected_backends"]
         sequence(selected, text, unique=True)
+        if {"geli", "veracrypt", "cgd", "softraid", "raid1c"}.intersection(selected):
+            for path in BSD_FILESYSTEM_TOOLS.get(system, ()):
+                if manifest["host_tools"].get(Path(path).name) != path:
+                    raise ValueError("missing native filesystem tool: " + path)
         for backend in ("gocryptfs", "cryfs"):
             if backend in selected:
                 executable = "libexec/lurker/backends/" + backend
@@ -245,11 +278,16 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         if "cryptomator" in selected:
             required_private.extend("libexec/lurker/backends/cryptomator/" + name for name in ("lurker-cryptomator", "runtime/bin/java"))
             metadata("libexec/lurker/backends/cryptomator/manifest.json")
+        if system == "Linux" and ("luks-userspace" in manifest["bundled_artifacts"] or set(selected) == set(BACKENDS["linux"])):
+            required_private.append(check_linux_luks(manifest, metadata, source_root))
         if "veracrypt" in selected:
             engines = {"Linux": ("lurker-veracrypt", "lurker-veracrypt-create"), "FreeBSD": ("lurker-veracrypt-bsd",),
                        "OpenBSD": ("lurker-veracrypt-bsd",), "DragonFly": ()}
-            if system == "DragonFly" and manifest["host_tools"].get("tcplay") != "/sbin/tcplay":
-                raise ValueError("DragonFly VeraCrypt requires system tcplay")
+            if system == "DragonFly":
+                if manifest["host_tools"].get("tcplay") != "/sbin/tcplay":
+                    raise ValueError("DragonFly VeraCrypt requires system tcplay")
+                if manifest["host_libraries"].get("tcplay") != {"path": TCPLAY_LIBRARY, "sha256": sha256_file(TCPLAY_LIBRARY)}:
+                    raise ValueError("DragonFly VeraCrypt requires matching system libtcplay")
             required_private.extend("libexec/lurker/backends/" + name for name in engines[system])
         for name in required_private:
             if name not in members or not members[name].isfile() or inventory[name].get("executable") is not True:
@@ -311,9 +349,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     for name in ("archive", "sha256", "commit", "system", "architecture", "output"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--source-root", type=Path)
     args = parser.parse_args(argv)
     try:
-        result = inspect_archive(Path(args.archive), args.sha256, args.commit, args.system, args.architecture)
+        result = inspect_archive(Path(args.archive), args.sha256, args.commit, args.system, args.architecture, args.source_root)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError) as error:
         result = {"schema": 1, "valid": False, "error": str(error)}
     atomic_json(Path(args.output), result)

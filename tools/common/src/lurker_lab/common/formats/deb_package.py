@@ -20,6 +20,8 @@ from .linux_payload import DIRECTORIES, PUBLIC, validate_files
 DPKG_DEB = "/usr/bin/dpkg-deb"
 CONTROL_FIELDS = {"package", "version", "architecture", "section", "priority", "maintainer", "depends", "description", "installed-size"}
 DEPENDENCIES = {"libc6", "cryptsetup-bin", "btrfs-progs", "util-linux", "mount", "fuse3", "libfuse2t64", "libfuse3-4",
+                "e2fsprogs", "xfsprogs", "ntfs-3g", "exfatprogs", "dosfstools",
+                "libargon2-1", "libdevmapper1.02.1", "libgcrypt20", "libjson-c5", "libuuid1",
                 "libgcc-s1", "libgomp1", "libstdc++6", "fontconfig", "fonts-dejavu-core", "libx11-6", "libxcursor1",
                 "libx11-xcb1", "libxi6", "libxcb1", "libxkbcommon0", "libxkbcommon-x11-0", "libwayland-client0"}
 _retained = []

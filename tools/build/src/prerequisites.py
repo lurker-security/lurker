@@ -21,7 +21,8 @@ PACKAGERS = {
     "freebsd": "pkg", "dragonflybsd": "pkg", "netbsd": "pkg_create",
     "openbsd": "pkg_create", "macos": "hdiutil",
 }
-LINUX_HEADERS = ("fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig")
+LINUX_HEADERS = ("fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig",
+                 "libgcrypt", "libargon2", "json-c", "uuid", "devmapper", "popt", "gpg-error")
 COMMANDS = {"python": "python3", "maven": "mvn"}
 VERSION_ARGS = {
     "go": ["version"], "java": ["-version"],
@@ -51,7 +52,7 @@ def required_tools(target):
         names.update({"uv", "clang", "xcrun", "otool", "lipo", "install_name_tool", "codesign", "diskutil", "iconutil",
                       "ninja", "autoreconf", "clang-scan-deps", "gpg", "gpgv"})
     else:
-        names.update({"gcc", "g++", "strip", "uv"})
+        names.update({"gcc", "g++", "strip", "uv", "gpgv", "gpgrt-config"})
         if target == "archlinux":
             names.add("zstd")
     if PACKAGERS[target]:

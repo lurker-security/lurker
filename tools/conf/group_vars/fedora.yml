@@ -50,14 +50,18 @@ os_packages:
     - bzip2-devel
     - cryptsetup
     - dejavu-sans-fonts
+    - device-mapper-devel
     - fontconfig-devel
     - fuse
     - fuse-devel
     - fuse3-devel
     - java-25-openjdk-jmods
     - json-c-devel
+    - libargon2-devel
     - libblkid-devel
     - libcurl-devel
+    - libgcrypt-devel
+    - libgpg-error-devel
     - libtirpc-devel
     - libuuid-devel
     - libX11-devel
@@ -71,6 +75,7 @@ os_packages:
     - pam-devel
     - pcsc-lite-devel
     - perl
+    - popt-devel
     - rpm-build
     - sway
     - systemd-devel

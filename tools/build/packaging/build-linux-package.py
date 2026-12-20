@@ -17,11 +17,8 @@ from desktop_icons import install_unix, unix_paths
 from unix_package import STAGE, unpack_archive
 
 PRIVATE = Path("usr/lib/lurker")
-REQUIRED_BACKENDS = {
-    "luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator",
-}
-REQUIRED_ARTIFACTS = {"gocryptfs", "cryfs", "cryptomator"}
-VERACRYPT_ARTIFACTS = {"veracrypt-create", "veracrypt-userspace"}
+REQUIRED_BACKENDS = set(STAGE.BACKENDS["linux"])
+REQUIRED_ARTIFACTS = {"gocryptfs", "cryfs", "cryptomator", "luks-userspace", "veracrypt-userspace"}
 PRODUCTS = ("lurker", "lurker-desktop", "lurker-helper")
 RPM_DISTROS = {"fedora", "opensuse-leap"}
 
@@ -29,19 +26,20 @@ RPM_DISTROS = {"fedora", "opensuse-leap"}
 def require_full_package(prefix, manifest):
     artifacts = set(manifest["bundled_artifacts"])
     if (set(manifest["selected_backends"]) != REQUIRED_BACKENDS
-            or artifacts - VERACRYPT_ARTIFACTS != REQUIRED_ARTIFACTS
-            or len(artifacts & VERACRYPT_ARTIFACTS) != 1):
+            or artifacts != REQUIRED_ARTIFACTS):
         raise ValueError("A full Linux package with all locked routes is required")
     helper = prefix / STAGE.filesystem_delivery.LINUX_BINARY
     for path in prefix.rglob("*"):
-        if path == helper and "veracrypt-userspace" in artifacts:
+        if path == helper:
             continue
         if path.name in {"lurker-fs", "lklfuse"} or STAGE.HOST_FUSE_LIBRARY.fullmatch(path.name):
             raise ValueError("Linux packages must not bundle other filesystem drivers or FUSE libraries")
-    if "veracrypt-userspace" in artifacts:
-        if manifest.get("userspace_filesystem") != STAGE.filesystem_delivery.LINUX_CONTRACT:
-            raise ValueError("Unprivileged crypto package requires the bundled filesystem contract")
-        STAGE.require_executable(helper)
+    if manifest.get("userspace_filesystem") != STAGE.filesystem_delivery.LINUX_CONTRACT:
+        raise ValueError("Unprivileged crypto package requires the bundled filesystem contract")
+    STAGE.require_executable(helper)
+    for kind in ("luks-userspace", "veracrypt-userspace"):
+        for name in STAGE.ENTRY[kind]:
+            STAGE.require_executable(prefix / "libexec/lurker/backends" / name)
     for product in PRODUCTS:
         STAGE.require_executable(prefix / "bin" / product)
     if not manifest["desktop_runtime"]:
@@ -74,6 +72,8 @@ def glibc_floor(manifest):
 def debian_dependencies(manifest):
     return [
         f"libc6 (>= {glibc_floor(manifest)})", "cryptsetup-bin", "btrfs-progs", "util-linux", "mount",
+        "e2fsprogs", "xfsprogs", "ntfs-3g", "exfatprogs", "dosfstools",
+        "libargon2-1", "libdevmapper1.02.1", "libgcrypt20", "libjson-c5", "libuuid1",
         "fuse3", "libfuse2t64", "libfuse3-4", "libgcc-s1", "libgomp1", "libstdc++6",
         "fontconfig", "fonts-dejavu-core", "libx11-6", "libxcursor1", "libx11-xcb1",
         "libxi6", "libxcb1", "libxkbcommon0", "libxkbcommon-x11-0", "libwayland-client0",
@@ -105,14 +105,17 @@ def build_deb(image, output, version, manifest):
 
 def build_rpm(image, output, version, manifest, distro):
     native_dependencies = ["cryptsetup", "util-linux", "fuse", "fuse3", "fontconfig", "sudo"]
+    native_dependencies += ["e2fsprogs", "xfsprogs", "ntfs-3g", "ntfsprogs", "exfatprogs", "dosfstools"]
     if distro == "fedora":
         native_dependencies += [
+            "libargon2", "device-mapper-libs", "libgcrypt", "json-c", "libuuid",
             "btrfs-progs", "fuse-libs", "fuse3-libs", "libgcc", "libgomp", "libstdc++",
             "dejavu-sans-fonts", "libX11", "libX11-xcb", "libXcursor", "libXi", "libxcb",
             "libxkbcommon", "libxkbcommon-x11", "libwayland-client",
         ]
     else:
         native_dependencies += [
+            "libargon2-1", "libdevmapper1_03", "libgcrypt20", "libjson-c5", "libuuid1",
             "btrfsprogs", "libfuse2", "libgcc_s1", "libgomp1", "libstdc++6",
             "dejavu-fonts", "libX11-6", "libX11-xcb1", "libXcursor1", "libXi6", "libxcb1",
             "libxkbcommon0", "libxkbcommon-x11-0", "libwayland-client0", "libfuse3-3",
@@ -163,6 +166,8 @@ pkgdesc='Create and mount encrypted volumes and directories'
 arch=('{platform.machine()}')
 license=('GPL-3.0-only')
 depends=('glibc>={glibc_floor(manifest)}' 'cryptsetup' 'btrfs-progs' 'util-linux'
+         'e2fsprogs' 'xfsprogs' 'ntfs-3g' 'ntfsprogs' 'exfatprogs' 'dosfstools'
+         'argon2' 'device-mapper' 'json-c' 'libgcrypt' 'util-linux-libs'
          'fuse2' 'fuse3' 'gcc-libs' 'fontconfig' 'ttf-dejavu' 'libx11' 'libxcursor'
          'libxi' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11' 'wayland' 'sudo')
 options=('!strip' '!debug' '!zipman' '!purge' 'docs' 'libtool' 'staticlibs' 'emptydirs' '!lto')
@@ -215,7 +220,16 @@ RESTRICT="fetch mirror strip"
 RDEPEND="
     >=sys-libs/glibc-{glibc_floor(manifest)}
     sys-fs/cryptsetup
+    app-crypt/argon2
+    dev-libs/libgcrypt
+    dev-libs/json-c
+    sys-fs/lvm2
     sys-fs/btrfs-progs
+    sys-fs/e2fsprogs
+    sys-fs/xfsprogs
+    sys-fs/ntfs3g
+    sys-fs/exfatprogs
+    sys-fs/dosfstools
     sys-apps/util-linux
     sys-fs/fuse:0
     sys-fs/fuse:3
