@@ -77,6 +77,11 @@ fn requested(filesystem: Option<CreateFilesystem>) -> Option<Kind> {
 }
 // Menu checks never invoke sudo or enumerate pools or attached volumes.
 pub(crate) fn missing_prerequisite(method: VolumeType, target: SourceKind, fs: CreateFilesystem) -> Option<String> {
+    if method == VolumeType::Veracrypt {
+        if let Err(error) = require_fuse(method) {
+            return Some(error.message);
+        }
+    }
     if target == SourceKind::File {
         if let Some(formatter) = native_format::select(method, Some(fs)) {
             return formatter.program().err().map(|e| e.message);

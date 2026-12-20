@@ -273,6 +273,12 @@ Open the DMG for your Mac, drag **Lurker.app** to **Applications** and
 eject the image. The app includes the desktop, helper and CLI. Run the
 CLI at `/Applications/Lurker.app/Contents/MacOS/lurker`.
 
+The same app works with either FUSE provider or both. Apple disk images
+and APFS use built-in tools. Install macFUSE for VeraCrypt and enable its
+kernel extension. For gocryptfs, CryFS and Cryptomator mounts, install
+FUSE-T and enable its FSKit extension on macOS 26 or later. Run
+`lurker methodList` to check for missing prerequisites.
+
 ## macOS Containers
 
 | Method | What it encrypts | Requirements |

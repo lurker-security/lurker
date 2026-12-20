@@ -221,6 +221,10 @@ fn tool(method: &str) -> &str {
         "luks1" | "luks2" => "cryptsetup",
         "veracrypt" if cfg!(target_os = "dragonfly") => "tcplay",
         "veracrypt" if cfg!(target_os = "linux") => "cryptsetup or Lurker userspace helpers",
+        "veracrypt" if cfg!(target_os = "macos") => "private VeraCrypt backend and macFUSE",
+        "gocryptfs" | "cryfs" | "cryptomator" if cfg!(target_os = "macos") => {
+            "bundled directory engine and FUSE-T with FSKit"
+        }
         "veracrypt" => "private VeraCrypt backend",
         "apple" => "hdiutil",
         "apfs" => "diskutil",
@@ -238,7 +242,7 @@ pub fn availability(method: &str) -> Result<(), String> {
         "age" => return Ok(()),
         "gnupg" | "openssl" => return crate::file_crypto::available(method).map_err(|e| e.message),
         "gocryptfs" | "cryfs" | "cryptomator" => {
-            return crate::folder::find_program(super::volume_type(method).unwrap())
+            return crate::folder::mount_program(super::volume_type(method).unwrap())
                 .map(|_| ())
                 .map_err(|e| e.message)
         }

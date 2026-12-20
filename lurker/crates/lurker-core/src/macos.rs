@@ -30,6 +30,12 @@ pub(super) fn run_filesystem_supervisor_if_requested() -> Option<i32> {
 
 const HDIUTIL: &str = "/usr/bin/hdiutil";
 const DISKUTIL: &str = "/usr/sbin/diskutil";
+const MACFUSE: &str = "/usr/local/lib/libfuse.2.dylib";
+const MACFUSE_HELPER: &str = "/Library/Filesystems/macfuse.fs/Contents/Resources/mount_macfuse";
+const FUSE_T: &str = "/usr/local/lib/libfuse-t.dylib";
+const FUSE_T_HELPER: &str = "/Library/Application Support/fuse-t/bin/go-nfsv4";
+const MACFUSE_HELP: &str = "VeraCrypt requires macFUSE. Install macFUSE and approve its kernel extension.";
+const FUSE_T_HELP: &str = "Directory mounts require FUSE-T on macOS 26 or later. Install FUSE-T and enable its FSKit extension in System Settings.";
 
 fn args(values: &[&str]) -> Vec<OsString> {
     values.iter().map(OsString::from).collect()
@@ -136,7 +142,28 @@ fn executable(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+fn check_fuse(kind: VolumeType, has: impl Fn(&str) -> bool) -> AppResult<()> {
+    match kind {
+        VolumeType::Veracrypt if !has(MACFUSE) || !has(MACFUSE_HELPER) => {
+            Err(AppError::new(MACFUSE_HELP))
+        }
+        VolumeType::Gocryptfs if !has(FUSE_T_HELPER) => Err(AppError::new(FUSE_T_HELP)),
+        VolumeType::Cryfs | VolumeType::Cryptomator if !has(FUSE_T_HELPER) || !has(FUSE_T) => {
+            Err(AppError::new(FUSE_T_HELP))
+        }
+        _ => Ok(()),
+    }
+}
+
+pub(crate) fn require_fuse(kind: VolumeType) -> AppResult<()> {
+    check_fuse(kind, |path| match path {
+        MACFUSE_HELPER | FUSE_T_HELPER => executable(Path::new(path)),
+        _ => Path::new(path).is_file(),
+    })
+}
+
 pub(crate) fn require_veracrypt() -> AppResult<PathBuf> {
+    require_fuse(VolumeType::Veracrypt)?;
     veracrypt().ok_or_else(|| AppError::new("The private VeraCrypt backend is missing. Install a complete Lurker package or build tools/build/packaging/build-macos-backends.py, with its matching FUSE runtime installed separately."))
 }
 
@@ -156,7 +183,7 @@ pub fn probe_system() -> AppResult<SystemProbe> {
             },
             ToolStatus {
                 name: "veracrypt".into(),
-                path: veracrypt(),
+                path: require_veracrypt().ok(),
                 required: false,
             },
         ],
@@ -385,6 +412,13 @@ fn read_veracrypt_volumes(allow_missing_fuse: bool) -> AppResult<Vec<Volume>> {
     let Some(program) = veracrypt() else {
         return Ok(Vec::new());
     };
+    // Avoid launching a helper that dyld cannot load on a FUSE-T-only Mac.
+    if !Path::new(MACFUSE).is_file() {
+        if allow_missing_fuse {
+            return Ok(Vec::new());
+        }
+        return Err(AppError::new(MACFUSE_HELP));
+    }
     let result = execute(
         &program,
         &args(&["-t", "--list", "--verbose", "--non-interactive"]),
@@ -394,9 +428,7 @@ fn read_veracrypt_volumes(allow_missing_fuse: bool) -> AppResult<Vec<Volume>> {
         if allow_missing_fuse {
             return Ok(Vec::new());
         }
-        return Err(AppError::new(
-            "The private VeraCrypt engine could not load its FUSE runtime. Install macFUSE and approve its kernel extension; use a complete native Lurker package.",
-        ));
+        return Err(AppError::new(MACFUSE_HELP));
     }
     let text = format!(
         "{}{}",
@@ -1170,6 +1202,27 @@ mod tests {
         assert!(v[0].readonly);
         assert!(v[1].mountpoint.is_none());
         assert!(parse_veracrypt_list("unexpected output").is_err());
+    }
+
+    #[test]
+    fn fuse_providers_are_independent() {
+        for native in [false, true] {
+            for fuset in [false, true] {
+                let has = |path: &str| match path {
+                    MACFUSE | MACFUSE_HELPER => native,
+                    FUSE_T | FUSE_T_HELPER => fuset,
+                    _ => panic!("unexpected FUSE prerequisite {path}"),
+                };
+                assert!(check_fuse(VolumeType::Apple, has).is_ok());
+                assert_eq!(check_fuse(VolumeType::Veracrypt, has).is_ok(), native);
+                for kind in [VolumeType::Gocryptfs, VolumeType::Cryfs, VolumeType::Cryptomator] {
+                    assert_eq!(check_fuse(kind, has).is_ok(), fuset);
+                }
+            }
+        }
+        assert!(check_fuse(VolumeType::Gocryptfs, |p| p == FUSE_T_HELPER).is_ok());
+        assert!(check_fuse(VolumeType::Cryfs, |p| p == FUSE_T_HELPER).is_err());
+        assert!(check_fuse(VolumeType::Veracrypt, |p| p == MACFUSE).is_err());
     }
 
     #[test]

@@ -166,6 +166,12 @@ pub(crate) fn find_program(kind: VolumeType) -> AppResult<PathBuf> {
     private_program(program_name(kind)?)
 }
 
+pub(crate) fn mount_program(kind: VolumeType) -> AppResult<PathBuf> {
+    #[cfg(target_os = "macos")]
+    crate::macos::require_fuse(kind)?;
+    find_program(kind)
+}
+
 fn private_program(name: &str) -> AppResult<PathBuf> {
     let exe = std::env::current_exe().ok();
     let executable_dir = exe.as_deref().and_then(Path::parent);
@@ -217,7 +223,7 @@ pub(crate) fn tool_statuses() -> Vec<ToolStatus> {
     .filter(|k| supported(*k))
     .map(|kind| ToolStatus {
         name: program_name(kind).unwrap().into(),
-        path: find_program(kind).ok(),
+        path: mount_program(kind).ok(),
         required: false,
     })
     .collect()
@@ -958,7 +964,12 @@ fn create_common(runtime: &Runtime, c: CreateCommand, output: Output) -> AppResu
             "Directory create takes no size, force, keyfile or alternate cipher; each backend uses its fixed authenticated format.",
         ));
     }
-    let executable = find_program(c.volume_type)?;
+    // Only CryFS creates a temporary mount during initialization.
+    let executable = if c.volume_type == VolumeType::Cryfs {
+        mount_program(c.volume_type)?
+    } else {
+        find_program(c.volume_type)?
+    };
     #[cfg(target_os = "dragonfly")]
     if c.volume_type == VolumeType::Cryfs { dragonfly::validate_backend(&executable)?; }
     #[cfg(target_os = "openbsd")]
@@ -1331,7 +1342,7 @@ fn mount_inner(
             "Directory mounts do not accept keyfiles or mapper tags.",
         ));
     }
-    let executable = find_program(c.volume_type)?;
+    let executable = mount_program(c.volume_type)?;
     #[cfg(target_os = "openbsd")]
     let executable = openbsd::validate_backend(&executable)?;
     #[cfg(target_os = "dragonfly")]
