@@ -53,9 +53,8 @@ def observe(job, host, identity, roots, python, temporary, report, *, profile, s
     search = [path for path in search if path not in ("/usr/bin", "/bin")]
     for pattern in ("go/*/bin", "jdk/*/bin"):
         search.extend(str(path) for path in sorted((cache / "sdks").glob(pattern), reverse=True) if path.is_dir())
-    managed = tool_environment_paths(roots)
-    if managed:
-        search.append(str(Path(managed["CARGO_HOME"]) / "bin"))
+    if os.environ.get("CARGO_HOME"):
+        search.append(str(Path(os.environ["CARGO_HOME"]) / "bin"))
     search.extend([str(home / ".local/bin"), str(home / ".cargo/bin")])
     search.extend(str(home / path[2:]) if path.startswith("~/") else path for path in profile.get("tool_search", []))
     search.extend(["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin",
@@ -66,13 +65,12 @@ def observe(job, host, identity, roots, python, temporary, report, *, profile, s
             native = shutil.which("g" + name, path=search_path)
             if native:
                 configured.setdefault(name, native)
-    env = {"HOME": str(home), "PATH": search_path, "CARGO_HOME": str(home / ".cargo"),
-           "CARGO_TARGET_DIR": str(job / "cargo-target"), "TMPDIR": str(temporary), "PYTHONDONTWRITEBYTECODE": "1"}
-    for name in ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "LURKER_GO_LICENSE_DIR"):
+    env = tool_environment_paths(roots)
+    env.update(HOME=str(home), PATH=search_path, CARGO_HOME=str(cache / "cargo"),
+               CARGO_TARGET_DIR=str(job / "cargo-target"), TMPDIR=str(temporary), PYTHONDONTWRITEBYTECODE="1")
+    for name in ("RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "LURKER_GO_LICENSE_DIR"):
         if os.environ.get(name):
             env[name] = os.environ[name]
-    env.update(managed)
-    env["TMPDIR"] = str(temporary)
     rows = check(host, identity, configured, env, minimums=profile["minimums"], source=source, deadline=deadline)
     atomic_json(job / "prerequisites.json", rows)
     report["tools"] = {item["id"]: {key: item["observed"][key] for key in ("version", "sha256", "minimum")

@@ -1,8 +1,6 @@
-import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS, LAYOUT, load_site
 from lurker_lab.common.layout import build_directory, prepare_layout, qa_directory, setup_directory, tool_environment_paths
@@ -75,35 +73,14 @@ class LayoutTests(unittest.TestCase):
     def test_worker_environment_uses_resolved_private_paths(self):
         from lurker_lab.common.commands import BUILD_ENVIRONMENT
         paths = self.load(self.text).hosts["debian"].resolved_roots(str(self.base))
-        with patch.dict(os.environ, HOME=str(self.base), RUSTUP_HOME=""):
-            environment = tool_environment_paths(paths)
+        environment = tool_environment_paths(paths)
+        self.assertTrue({"RUSTUP_HOME", "CARGO_HOME", "UV_PYTHON_INSTALL_DIR"}.isdisjoint(environment))
         self.assertFalse(set(environment) - BUILD_ENVIRONMENT)
         self.assertEqual(environment.pop("TMPDIR"), paths["temp_root"])
         self.assertEqual(environment.pop("PYTHONDONTWRITEBYTECODE"), "1")
         for path in environment.values():
             self.assertTrue(Path(path).is_relative_to(self.base / "lab/objects"))
         self.assertEqual(tool_environment_paths({"cache_root": "/old"}), {})
-
-    def test_existing_rustup_toolchain_is_visible_with_an_empty_workspace(self):
-        paths = self.load(self.text).hosts["debian"].resolved_roots(str(self.base))
-        cache = Path(paths["cache_root"])
-        managed = cache / "rustup"
-        for custom in ("", str(self.base / "custom-rustup")):
-            login = Path(custom or self.base / ".rustup")
-            compiler = login / "toolchains/stable/bin/rustc"
-            compiler.parent.mkdir(parents=True)
-            compiler.touch()
-            with patch.dict(os.environ, HOME=str(self.base), RUSTUP_HOME=custom):
-                env = tool_environment_paths(paths)
-            self.assertEqual(env["RUSTUP_HOME"], str(login))
-            self.assertEqual(env["CARGO_HOME"], str(cache / "cargo"))
-            self.assertFalse(cache.exists())
-
-        compiler = managed / "toolchains/stable/bin/rustc"
-        compiler.parent.mkdir(parents=True)
-        compiler.touch()
-        with patch.dict(os.environ, HOME=str(self.base), RUSTUP_HOME=""):
-            self.assertEqual(tool_environment_paths(paths)["RUSTUP_HOME"], str(managed))
 
     def test_linked_subdirectory_is_rejected(self):
         site = self.load(self.text)

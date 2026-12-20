@@ -45,7 +45,7 @@ The coordinator uses `environment/`, `build/`, `packages/` and `test/`. It can a
 | `build_root` | `build/build-…/` | Build plan, source bundle, tools, worker files, staging, checks, logs and report. |
 | `package_root` | `packages/build-…/` | Finished installers under the host IDs and a manifest. Each worker publishes its own package. The mother collects the verified set. QA reads both in place. |
 | `test_root` | `test/` | `rounds/`, `pilots/`, `campaigns/`, and the mother's `full-report/`. Each run keeps its frozen inputs and evidence. |
-| `cache_root` | `cache/` | Downloads, SDKs, managed Rust and Python installations, Cargo, Go, uv and XDG caches. |
+| `cache_root` | `cache/` | Downloads, private SDKs and Cargo, Go, uv and XDG caches. |
 | `fixture_cache` | `fixtures/` | Verified reusable test inputs. |
 | `work_root` | `work/` | Transfers, bootstrap jobs and staging for collection. |
 | `result_root` | `results/` | Worker setup receipts, host facts and test bundles for collection. |
@@ -169,7 +169,7 @@ Record the Setup revision, profile digest and resolved installation inputs.
 5. Acquire the host lock before setup changes.
 6. Install missing bootstrap tools with fixed package-manager arguments.
 7. Resolve each configured tool path before a search of the profile's default paths.
-8. Use the project's managed Python and Rust where available. Use the official BSD package exceptions.
+8. Use the login account's uv and rustup toolchains where supported. Follow the BSD package exceptions.
 9. Install missing dependencies from the selected profile. Verify their versions and capabilities.
 10. Record each change and its owner. Repeat setup to verify that it makes no further changes.
 

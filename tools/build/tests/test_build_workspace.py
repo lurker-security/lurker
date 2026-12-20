@@ -1,20 +1,34 @@
+import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from lurker_lab.build.stage import BuildStopped, Stage
 from lurker_lab.build.source_check import BuildInputs, source_clean
 from lurker_lab.common.records import atomic_json
-from lurker_lab.build.workspace import check_space, checkout
+from lurker_lab.build.workspace import check_space, checkout, observe
 from lurker_lab.common.capacity import GIB, RESERVE
 
 
 class WorkspaceControls(unittest.TestCase):
-    def test_build_can_find_alternate_native_sdks_without_a_setup_receipt(self):
-        from types import SimpleNamespace
-        from lurker_lab.build.workspace import observe
+    def test_build_uses_login_toolchains_and_workspace_dependency_caches(self):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        roots = {"cache_root": home / "cache", "temp_root": home / "tmp"}
+        login = {"CARGO_HOME": str(home / "cargo"), "RUSTUP_HOME": str(home / "rustup"),
+                 "UV_PYTHON_INSTALL_DIR": str(home / "python")}
+        with patch.dict(os.environ, login), patch("lurker_lab.build.workspace.check", return_value=[]):
+            _, env, _ = observe(home, SimpleNamespace(tools={}), SimpleNamespace(system="Linux", home=home),
+                                roots, "/bin/python", home, {}, profile={"minimums": {}})
+        self.assertEqual(env["RUSTUP_HOME"], login["RUSTUP_HOME"])
+        self.assertEqual(env["UV_PYTHON_INSTALL_DIR"], login["UV_PYTHON_INSTALL_DIR"])
+        self.assertIn(str(home / "cargo/bin"), env["PATH"].split(os.pathsep))
+        self.assertNotIn(str(home / "cache/cargo/bin"), env["PATH"].split(os.pathsep))
+        self.assertEqual(env["CARGO_HOME"], str(home / "cache/cargo"))
+        self.assertEqual(env["UV_CACHE_DIR"], str(home / "cache/uv"))
 
+    def test_build_can_find_alternate_native_sdks_without_a_setup_receipt(self):
         for target, system in (("dragonflybsd", "DragonFly"), ("freebsd", "FreeBSD"),
                                ("archlinux", "Linux"), ("gentoo", "Linux")):
             path = "/native/" + target + "/bin"
