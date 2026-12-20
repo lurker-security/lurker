@@ -47,10 +47,11 @@ VERACRYPT_ARTIFACTS = {
     "Linux": {"veracrypt-create", "veracrypt-userspace"},
     "FreeBSD": {"veracrypt-bsd"}, "OpenBSD": {"veracrypt-bsd"},
 }
+LINUX_FORMATTERS = ["mkfs.btrfs", "mkfs.ext4", "mkfs.xfs", "mkntfs", "mkfs.exfat", "mkfs.fat"]
 TOOLS = {
-    "Linux": {"luks": ["cryptsetup", "mkfs.btrfs", "mount", "umount", "lsblk", "losetup"],
-              "luks1": ["cryptsetup", "mkfs.btrfs", "mount", "umount", "lsblk", "losetup"],
-              "veracrypt": ["cryptsetup", "mkfs.btrfs", "mount", "umount", "losetup"],
+    "Linux": {"luks": ["cryptsetup", *LINUX_FORMATTERS, "mount", "umount", "lsblk", "losetup"],
+              "luks1": ["cryptsetup", *LINUX_FORMATTERS, "mount", "umount", "lsblk", "losetup"],
+              "veracrypt": ["cryptsetup", *LINUX_FORMATTERS, "mount", "umount", "losetup"],
               "gocryptfs": [["fusermount3", "fusermount"]], "cryfs": ["fusermount"], "cryptomator": ["fusermount3"]},
     "FreeBSD": {"geli": ["geli", "mdconfig", "newfs", "mount", "umount"],
                 "pefs": ["pefs", "mount", "umount"], "gocryptfs": ["mount_fusefs"],

@@ -17,7 +17,8 @@ HEADER_QUERY = ''.join('%{' + tag + ':json}\\n' for tag in IDENTITY)
 HEADER_QUERY += ''.join('%|' + tag + '?{true}:{false}|\\n' for tag in HOOKS)
 HEADER_QUERY += '[' + '\\t'.join('%{' + tag + ':json}' for tag in FILE_TAGS) + '\\n]'
 REQUIRES_QUERY = '[%{REQUIRENAME:json}\\t%{REQUIREVERSION:json}\\t%{REQUIREFLAGS:json}\\n]'
-COMMON = {'cryptsetup', 'util-linux', 'fuse', 'fuse3', 'fontconfig', 'sudo'}
+COMMON = {'cryptsetup', 'util-linux', 'fuse', 'fuse3', 'fontconfig', 'sudo',
+          'e2fsprogs', 'xfsprogs', 'ntfs-3g', 'ntfsprogs', 'exfatprogs', 'dosfstools'}
 DEPENDENCIES = {
     'fedora': COMMON | {'libargon2', 'device-mapper-libs', 'libgcrypt', 'json-c', 'libuuid',
                         'btrfs-progs', 'fuse-libs', 'fuse3-libs', 'libgcc', 'libgomp', 'libstdc++', 'dejavu-sans-fonts',

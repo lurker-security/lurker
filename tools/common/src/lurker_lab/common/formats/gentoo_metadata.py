@@ -10,7 +10,8 @@ REPOSITORY = {'repository/profiles/repo_name': b'lurker-local\n',
               'repository/profiles/categories': b'app-crypt\n',
               'repository/metadata/layout.conf': b'masters = gentoo\nthin-manifests = true\n'}
 DEPENDENCIES = ('sys-fs/cryptsetup', 'app-crypt/argon2', 'dev-libs/libgcrypt', 'dev-libs/json-c', 'sys-fs/lvm2',
-                'sys-fs/btrfs-progs', 'sys-apps/util-linux', 'sys-fs/fuse:0',
+                'sys-fs/btrfs-progs', 'sys-fs/e2fsprogs', 'sys-fs/xfsprogs', 'sys-fs/ntfs3g',
+                'sys-fs/exfatprogs', 'sys-fs/dosfstools', 'sys-apps/util-linux', 'sys-fs/fuse:0',
                 'sys-fs/fuse:3', 'app-admin/sudo', 'media-libs/fontconfig', 'media-fonts/dejavu',
                 'x11-libs/libX11', 'x11-libs/libXcursor', 'x11-libs/libXi', 'x11-libs/libxcb',
                 'x11-libs/libxkbcommon[X,wayland]', 'dev-libs/wayland')

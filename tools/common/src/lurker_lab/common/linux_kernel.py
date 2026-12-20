@@ -10,7 +10,7 @@ from lurker_lab.common.checks.probes import capability
 from lurker_lab.common.recipes.component_proof import trusted_path
 
 
-MODULES = ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "fuse", "ufs", "ntfs3", "hammer2", "zfs", "apfs")
+MODULES = ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "vfat", "fuse", "ufs", "ntfs3", "hammer2", "zfs", "apfs")
 EXPERIMENTAL = {"ufs", "hammer2", "apfs"}
 
 

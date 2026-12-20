@@ -74,6 +74,7 @@ def glibc_floor(manifest):
 def debian_dependencies(manifest):
     return [
         f"libc6 (>= {glibc_floor(manifest)})", "cryptsetup-bin", "btrfs-progs", "util-linux", "mount",
+        "e2fsprogs", "xfsprogs", "ntfs-3g", "exfatprogs", "dosfstools",
         "libargon2-1", "libdevmapper1.02.1", "libgcrypt20", "libjson-c5", "libuuid1",
         "fuse3", "libfuse2t64", "libfuse3-4", "libgcc-s1", "libgomp1", "libstdc++6",
         "fontconfig", "fonts-dejavu-core", "libx11-6", "libxcursor1", "libx11-xcb1",
@@ -106,6 +107,7 @@ def build_deb(image, output, version, manifest):
 
 def build_rpm(image, output, version, manifest, distro):
     native_dependencies = ["cryptsetup", "util-linux", "fuse", "fuse3", "fontconfig", "sudo"]
+    native_dependencies += ["e2fsprogs", "xfsprogs", "ntfs-3g", "ntfsprogs", "exfatprogs", "dosfstools"]
     if distro == "fedora":
         native_dependencies += [
             "libargon2", "device-mapper-libs", "libgcrypt", "json-c", "libuuid",
@@ -166,6 +168,7 @@ pkgdesc='Create and mount encrypted volumes and directories'
 arch=('{platform.machine()}')
 license=('GPL-3.0-only')
 depends=('glibc>={glibc_floor(manifest)}' 'cryptsetup' 'btrfs-progs' 'util-linux'
+         'e2fsprogs' 'xfsprogs' 'ntfs-3g' 'ntfsprogs' 'exfatprogs' 'dosfstools'
          'argon2' 'device-mapper' 'json-c' 'libgcrypt' 'util-linux-libs'
          'fuse2' 'fuse3' 'gcc-libs' 'fontconfig' 'ttf-dejavu' 'libx11' 'libxcursor'
          'libxi' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11' 'wayland' 'sudo')
@@ -224,6 +227,11 @@ RDEPEND="
     dev-libs/json-c
     sys-fs/lvm2
     sys-fs/btrfs-progs
+    sys-fs/e2fsprogs
+    sys-fs/xfsprogs
+    sys-fs/ntfs3g
+    sys-fs/exfatprogs
+    sys-fs/dosfstools
     sys-apps/util-linux
     sys-fs/fuse:0
     sys-fs/fuse:3
