@@ -130,21 +130,13 @@ impl SessionCommand {
         #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         crate::bsd::change_session(row, destination)?;
         #[cfg(target_os = "macos")]
-        {
-            let _ = destination;
-            return Err(AppError::new(
-                "Filesystem-only changes are unavailable on this host.",
-            ));
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            output.success(if destination.is_some() {
-                "Vault mounted."
-            } else {
-                "Filesystem unmounted. Vault remains open."
-            });
-            Ok(())
-        }
+        crate::macos::change_session(row, destination)?;
+        output.success(if destination.is_some() {
+            "Vault mounted."
+        } else {
+            "Filesystem unmounted. Vault remains open."
+        });
+        Ok(())
     }
 }
 

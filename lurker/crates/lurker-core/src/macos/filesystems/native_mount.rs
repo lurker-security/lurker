@@ -104,6 +104,16 @@ pub(super) fn mount(image: &OpenImage, target: &Path, readonly: bool) -> AppResu
         return Ok(false);
     };
     prepare_target(target)?;
+    validate_native_device(&image.path, &image.device)?;
+    if is_apfs && apfs::veracrypt_volume(&image.device)?.as_ref() != Some(&selected.device) {
+        return Err(AppError::new("The APFS store changed before mount."));
+    }
+    mount_selected(&selected, target, readonly)?;
+    Ok(true)
+}
+
+fn mount_selected(selected: &Info, target: &Path, readonly: bool) -> AppResult<()> {
+    let is_apfs = selected.filesystem.as_deref() == Some("apfs");
     let mut arguments = args(&["mount"]);
     if readonly {
         arguments.push("readOnly".into());
@@ -116,12 +126,67 @@ pub(super) fn mount(image: &OpenImage, target: &Path, readonly: bool) -> AppResu
     arguments.extend(args(&["nobrowse", "-mountOptions", options, "-mountPoint"]));
     arguments.push(target.into());
     arguments.push(selected.device.clone().into_os_string());
-    validate_native_device(&image.path, &image.device)?;
-    if is_apfs && apfs::veracrypt_volume(&image.device)?.as_ref() != Some(&selected.device) {
-        return Err(AppError::new("The APFS store changed before mount."));
-    }
     checked(Path::new(DISKUTIL), &arguments, None)?;
-    validate_mount(target, &selected, readonly)?;
+    validate_mount(target, selected, readonly)
+}
+
+// A manually mounted VeraCrypt device can have no mount directory in the
+// engine listing. Inspect its native filesystem, including an inner APFS volume.
+pub(super) fn observe(volume: &mut Volume) -> AppResult<()> {
+    let [device] = volume.devices.as_slice() else { return Ok(()) };
+    if !device.starts_with("/dev") || !device.exists() {
+        return Ok(());
+    }
+    let Ok(mut disk) = info(device) else { return Ok(()) };
+    if disk.filesystem.is_none() {
+        if let Some(inner) = apfs::veracrypt_volume(device)? {
+            disk = info(&inner)?;
+        }
+    }
+    if disk.filesystem.is_some() {
+        volume.mountpoint = disk.mountpoint.filter(|p| !p.as_os_str().is_empty());
+        volume.filesystem = disk.filesystem;
+    }
+    Ok(())
+}
+
+pub(super) fn change(volume: &Volume, target: Option<&Path>) -> AppResult<bool> {
+    let mut devices = volume.devices.clone();
+    if volume.kind == VolumeType::Apfs {
+        // The first entry is the unlocked APFS volume. Never mount its physical stores.
+        devices.truncate(1);
+    } else {
+        for device in &volume.devices {
+            if let Some(inner) = apfs::veracrypt_volume(device)? {
+                if !devices.contains(&inner) { devices.push(inner); }
+            }
+        }
+    }
+    let mut candidates = Vec::new();
+    for device in &devices {
+        let disk = info(device)?;
+        if matches!(disk.filesystem.as_deref(), Some("apfs" | "exfat" | "msdos")) {
+            candidates.push(disk);
+        }
+    }
+    if candidates.is_empty() { return Ok(false); }
+    let [disk] = candidates.as_slice() else {
+        return Err(AppError::new("Expected one native filesystem on this attachment."));
+    };
+    let current = disk.mountpoint.as_deref().filter(|p| !p.as_os_str().is_empty());
+    if current != volume.mountpoint.as_deref() {
+        return Err(AppError::new("Native mount changed. Refresh sessions."));
+    }
+    match (target, current) {
+        (Some(path), None) => {
+            prepare_target(path)?;
+            mount_selected(disk, path, volume.readonly)?;
+        }
+        (None, Some(_)) => {
+            checked(Path::new(DISKUTIL), &["unmount".into(), disk.device.clone().into()], None)?;
+        }
+        _ => return Err(AppError::new("Native session changed. Refresh sessions.")),
+    }
     Ok(true)
 }
 

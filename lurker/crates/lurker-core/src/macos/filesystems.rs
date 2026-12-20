@@ -14,6 +14,48 @@ mod guardian;
 mod native_format;
 mod native_mount;
 
+pub(super) fn observe_native_view(volume: &mut Volume) -> AppResult<()> {
+    native_mount::observe(volume)
+}
+
+pub(crate) fn change_session(row: &ActiveVolume, destination: Option<&Path>) -> AppResult<()> {
+    let mut matches = volumes()?.into_iter().filter(|v| {
+        v.source == row.source() && v.devices.first() == Some(&row.mapper_path)
+    });
+    let volume = matches.next().filter(|v| matches.next().is_none()
+        && v.mountpoint == row.mountpoint && authority::mode(v) == row.privilege_mode)
+        .ok_or_else(|| AppError::new("Attachment changed. Refresh sessions."))?;
+    let registry = Registry::lock()?;
+    let mut records = registry.sessions()?.into_iter().filter(|(_, s)| same_path(&s.source, &volume.source));
+    if let Some((dir, mut session)) = records.next() {
+        if destination.is_some() || records.next().is_some()
+            || row.mountpoint.as_ref() != Some(&session.mountpoint)
+            || !matches!(session.kind, Kind::Ntfs | Kind::Zfs)
+        {
+            return Err(AppError::new("This filesystem requires a full close."));
+        }
+        return finish_session(&dir, &mut session, true);
+    }
+    let target = destination.map(target_path).transpose()?;
+    if native_mount::change(&volume, target.as_deref())? {
+        return Ok(());
+    }
+    if let Some(point) = target {
+        let image = match volume.kind {
+            VolumeType::Apple => identified_apple_image(&volume.source)?,
+            VolumeType::Veracrypt if volume.source.is_file() => identified_image(&volume.source)?,
+            _ => return Err(AppError::new("No supported filesystem on the open device.")),
+        };
+        native_mount::prepare_target(&point)?;
+        match opened_image_kind(&image) {
+            Some(Kind::Ntfs) => return start_native_ntfs(&registry, &volume.source, &point, &image, volume.readonly).map(|_| ()),
+            None if try_mount_zfs(&registry, &volume.source, &point, &image, volume.readonly)? => return Ok(()),
+            _ => (),
+        }
+    }
+    Err(AppError::new("Close the vault and use mount for this filesystem."))
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 enum Kind {
     Btrfs,
@@ -1435,6 +1477,10 @@ fn try_mount_zfs(
 }
 
 fn close_session(path: &Path, session: &mut Session) -> AppResult<()> {
+    finish_session(path, session, false)
+}
+
+fn finish_session(path: &Path, session: &mut Session, keep_open: bool) -> AppResult<()> {
     if session.kind.native_guardian() {
         return guardian::close(path, session);
     }
@@ -1521,7 +1567,7 @@ fn close_session(path: &Path, session: &mut Session) -> AppResult<()> {
         session.mount_identity = None;
         session.mount_dev = None;
         save(path, session)?;
-        close_session_crypto(session)?;
+        if !keep_open { close_session_crypto(session)?; }
         return fs::remove_dir_all(path)
             .map_err(|error| AppError::io("Cannot remove closed ZFS session", error));
     }
@@ -1574,7 +1620,7 @@ fn close_session(path: &Path, session: &mut Session) -> AppResult<()> {
             ));
         }
     }
-    close_session_crypto(session)?;
+    if !keep_open { close_session_crypto(session)?; }
     fs::remove_dir_all(path).map_err(|e| AppError::io("Cannot remove closed filesystem session", e))
 }
 fn reserve_session(

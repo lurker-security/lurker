@@ -19,6 +19,7 @@ use zeroize::Zeroizing;
 mod apfs;
 mod authority;
 mod filesystems;
+pub(crate) use filesystems::change_session;
 pub(crate) use filesystems::missing_prerequisite;
 mod veracrypt_device;
 mod vm_filesystem;
@@ -444,7 +445,11 @@ fn read_veracrypt_volumes(allow_missing_fuse: bool) -> AppResult<Vec<Volume>> {
             text.trim()
         )));
     }
-    parse_veracrypt_list(&String::from_utf8_lossy(&result.stdout))
+    let mut volumes = parse_veracrypt_list(&String::from_utf8_lossy(&result.stdout))?;
+    for volume in &mut volumes {
+        filesystems::observe_native_view(volume)?;
+    }
+    Ok(volumes)
 }
 
 fn vera_volumes() -> AppResult<Vec<Volume>> {
