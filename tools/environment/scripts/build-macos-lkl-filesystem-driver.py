@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import inputs
-    from lurker_lab.common.macos_fuse import MACFUSE3 as MACFUSE_LIBRARY, require_build_library
+    from lurker_lab.common.macos_fuse import (
+        MACFUSE3 as MACFUSE_LIBRARY, macfuse_sdk_package, require_build_library,
+    )
 finally:
     sys.path.pop(0)
 
@@ -41,6 +43,25 @@ def sha256(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def macfuse_prefix(output: Path, run) -> Path:
+    """Use matching native headers and library without installing the cask."""
+    package = macfuse_sdk_package()
+    if package is None:
+        return MACFUSE_LIBRARY.parent.parent
+    sdk = RELEASE["macfuse_sdk"]
+    copy = output / "macfuse.pkg"
+    shutil.copyfile(package, copy)
+    if sha256(copy) != sdk["pkg_sha256"]:
+        raise ValueError(f"Unexpected macFUSE installer digest for {package}")
+    expanded = output / "macfuse-sdk"
+    run(["/usr/sbin/pkgutil", "--expand-full", str(copy), str(expanded)], "macfuse-sdk")
+    prefix = expanded / "Core.pkg/Payload/usr/local"
+    library = prefix / "lib" / MACFUSE_LIBRARY.name
+    if library.is_symlink() or sha256(library) != sdk["library_sha256"]:
+        raise ValueError(f"Unexpected native macFUSE library in {package}")
+    return prefix
 
 
 def kernel_exports(symbols: str) -> set[str]:
@@ -148,9 +169,6 @@ def main() -> int:
         "source_provenance_sha256": args.source_provenance_sha256,
         "archive": {"path": str(library), "sha256": sha256(library)},
         "patches": {str(p): sha256(p) for p in (patch, flush_patch, symbols_patch)},
-        "macfuse_headers_sha256": {
-            str(p): sha256(p) for p in sorted(Path("/usr/local/include/fuse3").glob("*.h"))
-        },
         "headers_sha256": {
             str(p.relative_to(include)): sha256(p) for p in sorted(include.rglob("*.h"))
         },
@@ -164,13 +182,13 @@ def main() -> int:
         temporary.write_text(json.dumps(manifest, indent=2) + "\n")
         temporary.replace(receipt)
 
-    def run(command: list[str], label: str, *, cwd: Path = work) -> str:
+    def run(command: list[str], label: str, *, cwd: Path = work, env=None) -> str:
         path = logs / f"{label}.log"
         started = time.time()
         with path.open("w") as stream:
             result = subprocess.run(
                 command, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT,
-                timeout=180, check=False,
+                timeout=180, check=False, env=env,
             )
         manifest["commands"].append({
             "argv": command, "cwd": str(cwd), "exit": result.returncode,
@@ -219,22 +237,31 @@ def main() -> int:
         save()
         driver_source = work / "tools/lkl/lklfuse-darwin.c"
         manifest["driver_source_sha256"] = sha256(driver_source)
+        prefix = macfuse_prefix(output, run)
+        native = prefix / "lib" / MACFUSE_LIBRARY.name
+        manifest["macfuse_headers_sha256"] = {
+            str(p): sha256(p) for p in sorted((prefix / "include/fuse3").glob("*.h"))
+        }
+        version_env = None
+        if native != MACFUSE_LIBRARY:
+            manifest["macfuse_sdk"] = RELEASE["macfuse_sdk"]
+            version_env = os.environ | {"DYLD_LIBRARY_PATH": str(native.parent)}
         binary = output / "lklfuse-macfuse"
         run([
             "/usr/bin/xcrun", "clang", "-arch", "arm64", "-mmacosx-version-min=" + LKL["deployment_target"],
             "-O2", "-Wall", "-Wextra", "-Wno-unused-parameter",
             "-Werror=implicit-function-declaration", "-Werror=incompatible-function-pointer-types",
-            "-DLKL_HOST_CONFIG_POSIX", "-I" + str(include), "-I/usr/local/include",
-            str(driver_source), str(library), str(MACFUSE_LIBRARY), "-o", str(binary),
+            "-DLKL_HOST_CONFIG_POSIX", "-I" + str(include), "-I" + str(prefix / "include"),
+            str(driver_source), str(library), str(native), "-o", str(binary),
         ], "compile")
         manifest["binary"] = {"path": str(binary), "sha256": sha256(binary)}
         manifest["file"] = run(["/usr/bin/file", str(binary)], "file")
         manifest["linkage"] = run(["/usr/bin/otool", "-L", str(binary)], "linkage")
         manifest["undefined_symbols"] = run(["/usr/bin/nm", "-u", str(binary)], "symbols")
-        manifest["version"] = run([str(binary), "--version"], "version")
+        manifest["version"] = run([str(binary), "--version"], "version", env=version_env)
         manifest["macfuse_library"] = {
-            "path": str(MACFUSE_LIBRARY), "sha256": sha256(MACFUSE_LIBRARY),
-            "linkage": run(["/usr/bin/otool", "-L", str(MACFUSE_LIBRARY)], "macfuse-linkage"),
+            "path": str(native), "sha256": sha256(native),
+            "linkage": run(["/usr/bin/otool", "-L", str(native)], "macfuse-linkage"),
         }
         manifest["toolchain"] = run(["/usr/bin/xcrun", "clang", "--version"], "clang")
         manifest["sdk"] = run(["/usr/bin/xcrun", "--show-sdk-path"], "sdk")

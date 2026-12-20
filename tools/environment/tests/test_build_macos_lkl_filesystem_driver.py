@@ -5,6 +5,7 @@ import importlib.util
 import json
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 SPEC = importlib.util.spec_from_file_location(
     "macos_lkl_builder", (Path(__file__).parents[1] / "scripts/build-macos-lkl-filesystem-driver.py"))
@@ -52,6 +53,30 @@ class ReleasedInputs(unittest.TestCase):
     def test_exact_archive_source_inputs_without_git(self):
         self.assertFalse((self.source / ".git").exists())
         self.assertEqual(self.verify(), self.value)
+
+    def test_native_installation_needs_no_expansion(self):
+        with patch.object(builder, "macfuse_sdk_package", return_value=None):
+            self.assertEqual(builder.macfuse_prefix(self.root, self.fail), Path("/usr/local"))
+
+    def test_recheck_copied_installer_and_extracted_library(self):
+        pkg = self.root / "test.pkg"
+        pkg.write_bytes(b"fixture")
+        prefix = self.root / "macfuse-sdk/Core.pkg/Payload/usr/local"
+        library = prefix / "lib" / builder.MACFUSE_LIBRARY.name
+        library.parent.mkdir(parents=True)
+        library.write_bytes(b"native")
+        run = Mock()
+        sdk = {"pkg_sha256": builder.sha256(pkg), "library_sha256": builder.sha256(library)}
+        with patch.object(builder, "macfuse_sdk_package", return_value=pkg), \
+                patch.dict(builder.RELEASE, macfuse_sdk=sdk):
+            self.assertEqual(builder.macfuse_prefix(self.root, run), prefix)
+            self.assertEqual(run.call_args.args[0][:2], ["/usr/sbin/pkgutil", "--expand-full"])
+            library.write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "native macFUSE library"):
+                builder.macfuse_prefix(self.root, run)
+            pkg.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "installer digest"):
+                builder.macfuse_prefix(self.root, self.fail)
 
     def test_wrong_explicit_provenance_hash(self):
         self.provenance.write_text(json.dumps(self.value))

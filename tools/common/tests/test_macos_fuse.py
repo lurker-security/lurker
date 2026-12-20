@@ -20,6 +20,21 @@ class MacFuseBuildInputs(unittest.TestCase):
         self.enterContext(patch.object(Path, "readlink", autospec=True, side_effect=lambda path: self.target))
         self.enterContext(patch.object(fuse.os, "getuid", return_value=703))
         self.euid = self.enterContext(patch.object(fuse.os, "geteuid", return_value=703))
+        self.isfile = self.enterContext(patch.object(Path, "is_file", return_value=False))
+
+    def test_only_a_fuse_t_collision_requires_the_pinned_native_installer(self):
+        self.isfile.return_value = True
+        sdk = fuse.inputs("macos-filesystems")["macfuse_sdk"]
+        with patch.object(Path, "is_symlink", return_value=False), patch.object(fuse, "sha256_file") as digest:
+            digest.side_effect = ["fuse-t", "native"]
+            self.assertIsNone(fuse.macfuse_sdk_package())
+            digest.side_effect = ["fuse-t", "fuse-t", "wrong"]
+            row = fuse.build_capability()
+            self.assertEqual(row["status"], "blocked")
+            self.assertIn(str(fuse.MACFUSE3), row["action"])
+            self.assertIn(sdk["pkg_sha256"], row["action"])
+            digest.side_effect = ["fuse-t", "fuse-t", sdk["pkg_sha256"]]
+            self.assertEqual(fuse.macfuse_sdk_package().name, f"macFUSE {sdk['version']}.pkg")
 
     def entry(self, path, uid, mode):
         self.entries[path] = SimpleNamespace(st_uid=uid, st_gid=20, st_mode=mode)

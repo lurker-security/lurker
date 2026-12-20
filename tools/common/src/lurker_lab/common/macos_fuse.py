@@ -6,6 +6,8 @@ import re
 import stat
 
 from .checks.probes import capability
+from .dependencies import inputs
+from .records import sha256_file
 
 
 LIB = Path("/usr/local/lib")
@@ -13,6 +15,7 @@ INCLUDE = Path("/usr/local/include")
 MACFUSE = LIB / "libfuse.2.dylib"
 MACFUSE3 = LIB / "libfuse3.4.dylib"
 FUSE_T = LIB / "libfuse-t.dylib"
+FUSE_T3 = Path("/Library/Application Support/fuse-t/lib") / MACFUSE3.name
 
 
 def _check(path, *, directory=False, alias=False):
@@ -53,12 +56,28 @@ def require_build_library(path):
         _check(target)
 
 
+def macfuse_sdk_package():
+    """FUSE-T can overwrite the native macFUSE 3 library during installation."""
+    if not FUSE_T3.is_file() or sha256_file(FUSE_T3) != sha256_file(MACFUSE3):
+        return None
+    sdk = inputs("macos-filesystems")["macfuse_sdk"]
+    version = sdk["version"]
+    package = Path("/opt/homebrew/Caskroom/macfuse") / version / "Extras" / f"macFUSE {version}.pkg"
+    if package.is_symlink() or not package.is_file() or sha256_file(package) != sdk["pkg_sha256"]:
+        raise RuntimeError(f"FUSE-T occupies {MACFUSE3}. Expected native macFUSE or {package} "
+                           f"with SHA256 {sdk['pkg_sha256']}")
+    return package
+
+
 def build_capability():
     libraries = [str(path) for path in (MACFUSE, MACFUSE3, FUSE_T)]
     observed = {"libraries": libraries, "build_uid": os.geteuid()}
     try:
         for library in libraries:
             require_build_library(library)
+        package = macfuse_sdk_package()
+        if package:
+            observed["macfuse_sdk_package"] = str(package)
     except (OSError, RuntimeError) as error:
         observed["error"] = str(error)
     return capability("macos.fuse-build-inputs", {"libraries": libraries}, observed,

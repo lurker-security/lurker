@@ -1,5 +1,10 @@
 {
   "schema": 1,
+  "macfuse_sdk": {
+    "version": "5.5.0",
+    "pkg_sha256": "5acf9e30bab227707de8d15eb28472a0cc9ed45709846b3e067d283294dc7f9e",
+    "library_sha256": "44bcecb9bfb4a4c6eeea3eceb873177d65b5071f0263eee4e208dad21b0de39f"
+  },
   "lkl": {
     "repository": "https://github.com/HuanchuanTech/lkl.git",
     "commit": "2cdd0e976095d14a63bbb1e9462b0e20cda9ea5b",
