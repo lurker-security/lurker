@@ -46,6 +46,8 @@ def render(results):
             if item.get(label):
                 parts.append(f"<details><summary>{label.title()}</summary>{detail(item[label])}</details>")
         package = detail(item["package"]) if item.get("package") else "—"
+        if item.get("hammer2"):
+            package += detail(item["hammer2"])
         rows.append(f'<tr><th>{name}</th><td class="{text(status)}">{text(status)}</td>'
                     f'<td>{"<br>".join(filter(None, parts))}</td><td>{package}</td></tr>')
     return ("""<!doctype html><html lang="en"><meta charset="utf-8"><title>Lurker Build</title>
@@ -82,6 +84,11 @@ def publish(root, plan, records):
             if (package["path"] != package_name(name) or (output / name).is_symlink()
                     or not matches(output / package["path"], package["bytes"], package["sha256"])):
                 problems.append("missing or damaged package")
+            elif name == "netbsd" and "hammer2" in plan:
+                companion = item.get("hammer2")
+                if (not companion or companion["path"] != plan["hammer2"]
+                        or not matches(output / plan["hammer2"], companion["bytes"], companion["sha256"])):
+                    problems.append("missing or damaged HAMMER2 package")
             if not problems:
                 packages[name] = package
         if problems:

@@ -21,20 +21,22 @@ from lurker_lab.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_lab.common.records import atomic_json, json_bytes, load_json, read_json, sha256_file
 from lurker_lab.common.source import bundle_source, package_tools, private_directory, worker_tools
 from lurker_lab.common.version import tools_identity
+from .netbsd_build import hammer2_path
 from .verify import verify
 from .validation import CONTROLS
 from .stage import RELEASE_SECONDS
 from .deb_build import ASSETS as LINUX_ASSETS
 
 
-def reuse_packages(previous, work, output, version):
+def reuse_packages(previous, work, output, version, hammer2):
     """Carry verified packages and their original receipts into a separate retry."""
     old = read_plan(previous)
     if old["controls"] or old["version"] != version:
         raise ValueError("retry requires a release operation with the same package version")
     directory = Path(old["output"])
     audit = verify(previous, directory)
-    required = sum(item["package"]["bytes"] for item in read_json(previous / "results.json")["hosts"].values()
+    required = sum(item["package"]["bytes"] + item.get("hammer2", {}).get("bytes", 0)
+                   for item in read_json(previous / "results.json")["hosts"].values()
                    if item["status"] == "PASS")
     if not allocation_capacity({"reuse": (output, required)})["ready"]:
         raise ValueError(f"Insufficient storage at {output} for {required} bytes of verified packages")
@@ -54,6 +56,8 @@ def reuse_packages(previous, work, output, version):
                 raise ValueError(f"{name}: collect the successful release before retrying")
             continue
         receipt = read_json(terminal)
+        if name == "netbsd" and old.get("hammer2") != hammer2:
+            continue
         package = receipt["package"]
         origins[name] = old.get("reused", {}).get(name) or {
             "operation": old["operation"], "product": old["product"], "tools": old["tools"]}
@@ -66,6 +70,8 @@ def reuse_packages(previous, work, output, version):
                 shutil.copyfile(folder / log["path"], target / log["path"])
         private_directory(output / name)
         shutil.copyfile(directory / package["path"], output / package["path"])
+        if name == "netbsd":
+            shutil.copyfile(directory / hammer2, output / hammer2)
     return origins
 
 
@@ -153,6 +159,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
                  "controls": list(CONTROLS) if output is None else [],
                  "output": None if output is None else str(output.resolve())}
         if output is not None:
+            value["hammer2"] = hammer2_path(load_json(content(f"{DIRECTORY}/netbsd-hammer2.json"))["version"])
             private_directory(output)
             if output.is_symlink() or any(output.iterdir()):
                 raise ValueError("package destination changed during preparation")
@@ -162,7 +169,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
                 stream.flush()
                 os.fsync(stream.fileno())
             if previous is not None:
-                value["reused"] = reuse_packages(previous, work, output, release)
+                value["reused"] = reuse_packages(previous, work, output, release, value["hammer2"])
         atomic_json(work / "plan.json", value)
         atomic_json(work / "plan-sha256.json", {"sha256": sha256_file(work / "plan.json")})
         os.rename(work, root / identifier)

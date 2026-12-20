@@ -14,6 +14,7 @@ from lurker_lab.common.records import sha256_file, sync_directory
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.ssh import RemoteError, ssh_options
 from lurker_lab.common.validation import digest, integer
+from .netbsd_build import HAMMER2_ARTIFACT
 from .pipeline import package_name, recipes
 from .stage import BuildStopped
 
@@ -107,6 +108,8 @@ def collect(root, plan, host, remote, result, timeout):
     verify_release(plan, name, result)
     package = result["package"]
     fetch(host, remote / result["artifact"], Path(plan["output"]) / package["path"], package, timeout())
+    if name == "netbsd" and "hammer2" in plan:
+        fetch(host, remote / HAMMER2_ARTIFACT, Path(plan["output"]) / plan["hammer2"], result["hammer2"], timeout())
 
 
 def verify_checks(expected, result):
@@ -126,7 +129,12 @@ def verify_checks(expected, result):
 
 
 def verify_release(plan, name, result):
-    verify_checks(recipes(name, plan["version"]), result)
+    verify_checks(recipes(name, plan["version"], hammer2="hammer2" in plan), result)
+    if name == "netbsd" and "hammer2" in plan:
+        companion = result["hammer2"]
+        if companion["path"] != plan["hammer2"] or integer(companion["bytes"], 1) > 8 * 1024**3:
+            raise ValueError("unexpected NetBSD HAMMER2 package")
+        digest(companion["sha256"])
     package = result["package"]
     filename = "b04-staged.dmg" if name == "macos" else "b05-candidate" + SUFFIX[name]
     validate_manifest({"schema": 1, "packages": {name: package}})

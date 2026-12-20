@@ -43,6 +43,11 @@ def verify_host(root, name, plan, item, packages, directory, *, collected=False)
         if (package != item["package"] or (directory / name).is_symlink()
                 or not matches(directory / package["path"], package["bytes"], package["sha256"])):
             raise ValueError("relocated package differs from recorded release")
+        if name == "netbsd" and "hammer2" in plan:
+            companion = item["hammer2"]
+            if (counts["hammer2-package-exit"] != 1
+                    or not matches(directory / plan["hammer2"], companion["bytes"], companion["sha256"])):
+                raise ValueError("relocated HAMMER2 package differs from recorded release")
     elif name in packages:
         raise ValueError("nonpassing target contributed a package")
     return {"status": item["status"], "verification": "PASS", "problem": item.get("problem"), "release_commands": counts["native-build-exit"],
