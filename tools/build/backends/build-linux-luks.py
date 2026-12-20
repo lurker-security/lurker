@@ -123,7 +123,11 @@ def compile_provider(work, tree, run, jobs):
             not all(any(lib.startswith(dep) for lib in needed)
                     for dep in ("libgcrypt.so.", "libargon2.so.", "libfuse3.so."))):
         raise RuntimeError("Invalid private provider dependencies or hardening")
-    if read([binary, "--lurker-userspace-version"]) != PIN["protocol"] + "\n":
+    # Match the login-user runtime when a desktop session passes inheritable capabilities.
+    probe = [binary, "--lurker-userspace-version"]
+    if re.search(r"^CapInh:\s*0*[1-9a-fA-F]", Path("/proc/thread-self/status").read_text(), re.M):
+        probe = ["setpriv", "--inh-caps=-all", "--", *probe]
+    if read(probe) != PIN["protocol"] + "\n":
         raise RuntimeError("Unexpected LUKS provider protocol")
     return binary.read_bytes(), {
         "needed": needed,
