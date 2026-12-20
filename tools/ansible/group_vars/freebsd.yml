@@ -73,5 +73,3 @@ rustup_packages:
 
 upstream_downloads:
   - pip  # PyPI bootstrap wheel
-  - go  # Go SDK if the compiler is missing or too old
-  - age  # If age-keygen is missing or lacks post-quantum support

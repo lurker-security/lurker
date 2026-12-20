@@ -2,7 +2,6 @@
 package_manager: apt
 
 os_packages:
-  - age
   - autoconf
   - automake
   - bc
@@ -14,7 +13,6 @@ os_packages:
   - cmake
   - cryptsetup-bin
   - curl
-  - direnv
   - dosfstools
   - e2fsprogs
   - exfatprogs
@@ -25,7 +23,6 @@ os_packages:
   - gettext
   - git
   - gnupg
-  - golang-go
   - gpgv
   - libblkid-dev
   - libboost-filesystem-dev
@@ -63,6 +60,7 @@ os_packages:
   - pinentry-curses
   - pkg-config
   - python3-venv
+  - rustup
   - sway
   - unzip
   - uuid-dev
@@ -91,12 +89,11 @@ rustup_packages:
   - clippy
 
 uv_packages:
-  - CPython  # Fallback if a suitable Python is missing
+  - CPython
 
 upstream_downloads:
   - pip  # PyPI bootstrap wheel
-  - uv  # PyPI wheel if uv is unavailable
-  - rustup-init  # Rust installer if rustup is missing
-  - go  # Go SDK if the compiler is missing or too old
-  - age  # If age-keygen is missing or lacks post-quantum support
-  - direnv  # If direnv is missing or too old
+  - age
+  - direnv
+  - go
+  - uv

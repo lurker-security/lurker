@@ -19,10 +19,7 @@ os_packages:
   - dev-build/meson
   - dev-build/ninja
   - dev-java/maven-bin
-  - dev-java/openjdk-bin
-  - dev-lang/go
   - dev-lang/perl
-  - dev-lang/python
   - dev-libs/boost
   - dev-libs/json-c
   - dev-libs/libgcrypt
@@ -80,17 +77,15 @@ rustup_packages:
   - clippy
 
 uv_packages:
-  - CPython  # Fallback if a suitable Python is missing
+  - CPython
 
 upstream_downloads:
   - pip  # PyPI bootstrap wheel
-  - uv  # PyPI wheel if uv is unavailable
-  - rustup-init  # Rust installer if rustup is missing
-  - go  # Go SDK if the compiler is missing, too old or lacks its license
-  - age  # If age-keygen is missing or lacks post-quantum support
-  - direnv  # If direnv is missing or too old
-  - Temurin JDK  # If the native JDK cannot build the runtime with jlink
-  - wtype  # Build from source if wtype is missing
+  - direnv
+  - go
+  - rustup-init
+  - Temurin JDK
+  - wtype
 
 portage_use: |
   # Managed by lurker-lab. Keep unrelated package.use files.

@@ -3,10 +3,9 @@
 Each platform has one YAML file in [group_vars](group_vars/). The playbook installs
 `os_packages` on Linux and BSD and `brew_packages` on macOS.
 
-The other lists are for reference. `optional_packages` contains optional repository
-packages. Each additional package manager has its own list, such as `pip_packages`
-or `rustup_packages`. Direct downloads go in `upstream_downloads`. Comments explain
-when a fallback is needed.
+The other lists are for reference. Each tool has one source. Direct downloads
+go in `upstream_downloads`. On Linux and macOS, uv supplies the build account's
+Python. Ansible uses the interpreter configured in the inventory.
 
 Run from this directory with Ansible and `community.general`. List packages offline with
 

@@ -46,7 +46,6 @@ os_packages:
   - perl
   - pinentry
   - pkgconf
-  - python
   - rustup
   - sway
   - ttf-dejavu
@@ -76,10 +75,7 @@ rustup_packages:
   - clippy
 
 uv_packages:
-  - CPython  # Fallback if a suitable Python is missing
+  - CPython
 
 upstream_downloads:
   - pip  # PyPI bootstrap wheel
-  - uv  # PyPI wheel if uv is unavailable
-  - go  # Go SDK if the compiler is missing or too old
-  - age  # If age-keygen is missing or lacks post-quantum support

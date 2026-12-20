@@ -47,7 +47,7 @@ rustup_packages:
 
 upstream_downloads:
   - pip  # PyPI bootstrap wheel
-  - rustup-init  # Rust installer if rustup is missing
+  - rustup-init
 
 package_minimums:
   bash: "5"

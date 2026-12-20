@@ -43,9 +43,9 @@ pip_packages:
   - MarkupSafe
 
 go_packages:
-  - filippo.io/age/cmd/age  # Fallback for the age interoperability check
-  - filippo.io/age/cmd/age-keygen  # Paired with age
-  - github.com/direnv/direnv/v2  # Fallback if direnv is missing
+  - filippo.io/age/cmd/age
+  - filippo.io/age/cmd/age-keygen
+  - github.com/direnv/direnv/v2
 
 upstream_downloads:
   - pip  # PyPI bootstrap wheel
