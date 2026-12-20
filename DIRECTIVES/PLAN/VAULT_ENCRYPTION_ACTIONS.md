@@ -10,7 +10,7 @@
 ## Remove Convert
 
 - [ ] Remove `convert` from the core, CLI and desktop. Delete LUKS and Apple disk image conversion and the CryFS and Cryptomator `--upgrade` paths.
-- [ ] Create gocryptfs, CryFS and Cryptomator directories only in the latest stable format supported by each bundled backend. Never upgrade existing directories on mount.
+- [ ] For each Lurker build, create new gocryptfs, CryFS and Cryptomator directories in the newest stable format that the backend bundled with that build can create. Never upgrade existing directories on mount.
 - [ ] Update help, docs, action counts and QA. Test that `convert` is rejected and verify the format of newly created directories for all three methods.
 
 ## Remove the public Method List action
