@@ -2,90 +2,102 @@
 package_manager: emerge
 
 os_packages:
-  - app-arch/bzip2
-  - app-arch/unzip
-  - app-arch/xz-utils
-  - app-arch/zip
-  - app-arch/zstd
-  - app-crypt/age
-  - app-crypt/gnupg
-  - app-crypt/pinentry
-  - app-misc/ca-certificates
-  - dev-build/autoconf
-  - dev-build/automake
-  - dev-build/cmake
-  - dev-build/libtool
-  - dev-build/make
-  - dev-build/meson
-  - dev-build/ninja
-  - dev-java/maven-bin
-  - dev-lang/perl
-  - dev-libs/boost
-  - dev-libs/json-c
-  - dev-libs/libgcrypt
-  - dev-libs/openssl
-  - dev-libs/wayland
-  - dev-python/uv
-  - dev-util/pkgconf
-  - dev-util/wayland-scanner
-  - dev-vcs/git
-  - gui-wm/sway
-  - media-fonts/dejavu
-  - media-libs/fontconfig
-  - net-misc/curl
-  - sys-apps/pcsc-lite
-  - sys-apps/util-linux
-  - sys-devel/bc
-  - sys-devel/binutils
-  - sys-devel/bison
-  - sys-devel/flex
-  - sys-devel/gcc
-  - sys-devel/patch
-  - sys-fs/btrfs-progs
-  - sys-fs/cryptsetup
-  - sys-fs/dosfstools
-  - sys-fs/e2fsprogs
-  - sys-fs/exfatprogs
-  - sys-fs/fuse:0
-  - sys-fs/fuse:3
-  - sys-fs/ntfs3g
-  - sys-fs/xfsprogs
-  - sys-libs/pam
-  - sys-libs/zlib
-  - x11-apps/xauth
-  - x11-base/xorg-server
-  - x11-libs/libX11
-  - x11-libs/libXcursor
-  - x11-libs/libXi
-  - x11-libs/libxkbcommon
-  - x11-libs/libXrandr
-  - x11-misc/xdotool
+  argo:
+    - app-arch/bzip2
+    - app-arch/unzip
+    - app-arch/xz-utils
+    - app-arch/zstd
+    - app-crypt/gnupg
+    - app-crypt/pinentry
+    - app-misc/ca-certificates
+    - dev-build/autoconf
+    - dev-build/automake
+    - dev-build/cmake
+    - dev-build/libtool
+    - dev-build/make
+    - dev-build/meson
+    - dev-build/ninja
+    - dev-java/maven-bin
+    - dev-lang/perl
+    - dev-libs/json-c
+    - dev-libs/libgcrypt
+    - dev-libs/openssl
+    - dev-python/uv
+    - dev-util/pkgconf
+    - dev-vcs/git
+    - media-libs/fontconfig
+    - net-misc/curl
+    - sys-apps/util-linux
+    - sys-devel/bc
+    - sys-devel/binutils
+    - sys-devel/bison
+    - sys-devel/flex
+    - sys-devel/gcc
+    - sys-devel/patch
+    - sys-fs/e2fsprogs
+    - sys-libs/pam
+    - sys-libs/zlib
+    - x11-libs/libX11
+    - x11-libs/libXi
+  additional:
+    - app-arch/zip
+    - app-crypt/age
+    - dev-libs/boost
+    - dev-libs/wayland
+    - dev-util/wayland-scanner
+    - gui-wm/sway
+    - media-fonts/dejavu
+    - sys-apps/pcsc-lite
+    - sys-fs/btrfs-progs
+    - sys-fs/cryptsetup
+    - sys-fs/dosfstools
+    - sys-fs/exfatprogs
+    - sys-fs/fuse:0
+    - sys-fs/fuse:3
+    - sys-fs/ntfs3g
+    - sys-fs/xfsprogs
+    - x11-apps/xauth
+    - x11-base/xorg-server
+    - x11-libs/libXcursor
+    - x11-libs/libxkbcommon
+    - x11-libs/libXrandr
+    - x11-misc/xdotool
 
 optional_packages:
-  - sys-fs/zfs
-  - sys-fs/zfs-kmod
+  argo: []
+  additional:
+    - sys-fs/zfs
+    - sys-fs/zfs-kmod
 
 pip_packages:
-  - setuptools
-  - Jinja2
-  - MarkupSafe
+  argo: []
+  additional:
+    - setuptools
+    - Jinja2
+    - MarkupSafe
 
 rustup_packages:
-  - rustc
-  - cargo
-  - rustfmt
-  - clippy
+  argo:
+    - rustc
+    - cargo
+    - rustfmt
+    - clippy
+  additional: []
 
 uv_packages:
-  - CPython
+  argo:
+    - CPython
+  additional: []
 
 upstream_downloads:
-  - pip  # PyPI bootstrap wheel
-  - direnv
-  - go
-  - rustup-init
-  - Temurin JDK
-  - wtype
+  argo:
+    - rustup-init
+  additional:
+    - pip  # PyPI bootstrap wheel
+    - direnv
+    - go
+    - Temurin JDK
+    - wtype
 
 portage_use: |
   # Managed by lurker-lab. Keep unrelated package.use files.

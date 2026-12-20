@@ -2,99 +2,109 @@
 package_manager: zypper
 
 os_packages:
-  - autoconf
-  - automake
-  - bc
-  - binutils
-  - bison
-  - boost-devel
-  - btrfsprogs
-  - ca-certificates
-  - cmake
-  - cryptsetup
-  - curl
-  - dejavu-fonts
-  - direnv
-  - dosfstools
-  - e2fsprogs
-  - exfatprogs
-  - flex
-  - fontconfig-devel
-  - fuse-devel
-  - fuse3
-  - fuse3-devel
-  - gcc
-  - gcc-c++
-  - gcc13
-  - git
-  - go
-  - gpg2
-  - java-25-openjdk-devel
-  - java-25-openjdk-jmods
-  - libblkid-devel
-  - libboost_filesystem-devel
-  - libbz2-devel
-  - libcurl-devel
-  - libfuse2
-  - libjson-c-devel
-  - libopenssl-devel
-  - libtirpc-devel
-  - libtool
-  - libuuid-devel
-  - libX11-devel
-  - libXcursor-devel
-  - libXi-devel
-  - libxkbcommon-devel
-  - libxkbcommon-x11-devel
-  - libXrandr-devel
-  - libzstd-devel
-  - lzo-devel
-  - make
-  - maven
-  - Mesa-libGL-devel
-  - ninja
-  - ntfs-3g
-  - ntfsprogs
-  - openssl
-  - pam-devel
-  - patch
-  - pcsc-lite-devel
-  - perl
-  - pinentry
-  - pkgconf-pkg-config
-  - python3-devel
-  - python313-uv
-  - rpm-build
-  - rustup
-  - sway
-  - sway-branding-upstream
-  - systemd-devel
-  - unzip
-  - wayland-devel
-  - wtype
-  - xauth
-  - xdotool
-  - xfsprogs
-  - xorg-x11-server-Xvfb
-  - xz
-  - xz-devel
-  - zip
-  - zlib-ng-compat-devel
+  argo:
+    - autoconf
+    - automake
+    - binutils
+    - bison
+    - ca-certificates
+    - cmake
+    - cryptsetup
+    - curl
+    - direnv
+    - dosfstools
+    - e2fsprogs
+    - flex
+    - fuse3
+    - gcc
+    - gcc-c++
+    - git
+    - go
+    - gpg2
+    - java-25-openjdk-devel
+    - libfuse2
+    - libtool
+    - make
+    - maven
+    - ninja
+    - ntfs-3g
+    - ntfsprogs
+    - openssl
+    - patch
+    - perl
+    - pinentry
+    - pkgconf-pkg-config
+    - python313-uv
+    - rustup
+    - xfsprogs
+    - xz
+    - zlib-ng-compat-devel
+  additional:
+    - bc
+    - boost-devel
+    - btrfsprogs
+    - dejavu-fonts
+    - exfatprogs
+    - fontconfig-devel
+    - fuse-devel
+    - fuse3-devel
+    - gcc13
+    - java-25-openjdk-jmods
+    - libblkid-devel
+    - libboost_filesystem-devel
+    - libbz2-devel
+    - libcurl-devel
+    - libjson-c-devel
+    - libopenssl-devel
+    - libtirpc-devel
+    - libuuid-devel
+    - libX11-devel
+    - libXcursor-devel
+    - libXi-devel
+    - libxkbcommon-devel
+    - libxkbcommon-x11-devel
+    - libXrandr-devel
+    - libzstd-devel
+    - lzo-devel
+    - Mesa-libGL-devel
+    - pam-devel
+    - pcsc-lite-devel
+    - python3-devel
+    - rpm-build
+    - sway
+    - sway-branding-upstream
+    - systemd-devel
+    - unzip
+    - wayland-devel
+    - wtype
+    - xauth
+    - xdotool
+    - xorg-x11-server-Xvfb
+    - xz-devel
+    - zip
 
 pip_packages:
-  - setuptools
-  - Jinja2
-  - MarkupSafe
+  argo: []
+  additional:
+    - setuptools
+    - Jinja2
+    - MarkupSafe
 
 rustup_packages:
-  - rustc
-  - cargo
-  - rustfmt
-  - clippy
+  argo:
+    - rustc
+    - cargo
+    - rustfmt
+    - clippy
+  additional: []
 
 uv_packages:
-  - CPython
+  argo:
+    - CPython
+  additional: []
 
 upstream_downloads:
-  - pip  # PyPI bootstrap wheel
-  - age
+  argo: []
+  additional:
+    - pip  # PyPI bootstrap wheel
+    - age

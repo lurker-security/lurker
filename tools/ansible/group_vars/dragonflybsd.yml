@@ -2,53 +2,61 @@
 package_manager: pkg
 
 os_packages:
-  - autoconf
-  - automake
-  - bash
-  - binutils
-  - ca_root_nss
-  - cmake-core
-  - curl
-  - dejavu
-  - expat
-  - fontconfig
-  - git
-  - gmake
-  - gnupg
-  - go127
-  - libtool
-  - libuuid
-  - libX11
-  - libXcursor
-  - libXi
-  - libxkbcommon
-  - libXrandr
-  - ninja
-  - openssl
-  - patch
-  - pinentry-curses
-  - pkgconf
-  - py314-sqlite3
-  - python314
-  - rust
-  - wayland
-  - xauth
-  - xdotool
-  - xorg-vfbserver
-  - zstd
+  argo:
+    - bash
+    - binutils
+    - ca_root_nss
+    - cmake-core
+    - curl
+    - dejavu
+    - fontconfig
+    - git
+    - gmake
+    - gnupg
+    - go127
+    - libX11
+    - libXi
+    - libXrandr
+    - ninja
+    - openssl
+    - pinentry-curses
+    - pkgconf
+    - py314-sqlite3
+    - python314
+    - rust
+    - zstd
+  additional:
+    - autoconf
+    - automake
+    - expat
+    - libtool
+    - libuuid
+    - libXcursor
+    - libxkbcommon
+    - patch
+    - wayland
+    - xauth
+    - xdotool
+    - xorg-vfbserver
 
 pip_packages:
-  - setuptools
-  - Jinja2
-  - MarkupSafe
+  argo: []
+  additional:
+    - setuptools
+    - Jinja2
+    - MarkupSafe
 
 go_packages:
-  - filippo.io/age/cmd/age
-  - filippo.io/age/cmd/age-keygen
-  - github.com/direnv/direnv/v2
+  argo: []
+  additional:
+    - filippo.io/age/cmd/age
+    - filippo.io/age/cmd/age-keygen
+    - github.com/direnv/direnv/v2
 
 upstream_downloads:
-  - pip  # PyPI bootstrap wheel
+  argo: []
+  additional:
+    - pip  # PyPI bootstrap wheel
 
 package_minimums:
   expat: "2.7.2"

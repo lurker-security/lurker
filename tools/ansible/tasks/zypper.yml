@@ -1,6 +1,6 @@
 ---
 - name: Install openSUSE packages
   community.general.zypper:
-    name: "{{ os_packages }}"
+    name: "{{ install_packages }}"
     state: present
     disable_recommends: true

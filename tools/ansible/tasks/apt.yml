@@ -1,7 +1,7 @@
 ---
 - name: Install Debian or Ubuntu packages
   ansible.builtin.apt:
-    name: "{{ os_packages }}"
+    name: "{{ install_packages }}"
     state: present
     install_recommends: false
     fail_on_autoremove: true

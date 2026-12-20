@@ -33,6 +33,9 @@
         quiet: true
 
     - name: Install repository packages
+      vars:
+        repository_packages: "{{ brew_packages if package_manager == 'brew' else os_packages }}"
+        install_packages: "{{ repository_packages.argo + repository_packages.additional }}"
       ansible.builtin.include_tasks:
         file: "tasks/{{ package_manager }}.yml"
         apply:

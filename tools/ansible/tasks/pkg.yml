@@ -21,7 +21,7 @@
   vars:
     installed: "{{ dict(pkg_query.stdout_lines | map('split')) }}"
     outdated: "{{ comparisons.results | selectattr('stdout', 'defined') | selectattr('stdout', 'eq', '<') | map(attribute='item.key') }}"
-    needed: "{{ os_packages | difference(installed.keys() | list) + outdated }}"
+    needed: "{{ install_packages | difference(installed.keys() | list) + outdated }}"
   ansible.builtin.command:
     argv: "{{ ['/usr/local/sbin/pkg', 'install'] + (['-n', '-U'] if ansible_check_mode else ['-y']) + needed }}"
   when: needed | length > 0

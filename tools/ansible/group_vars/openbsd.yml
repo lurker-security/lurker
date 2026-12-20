@@ -2,51 +2,57 @@
 package_manager: pkg_add
 
 os_packages:
-  - age
-  - bash
-  - binutils
-  - boost
-  - bzip2
-  - cmake-core
-  - coreutils
-  - curl
-  - direnv
-  - e2fsprogs
-  - epoll-shim
-  - exfat-fuse
-  - fmt
-  - gcc
-  - git
-  - gmake
-  - gnupg
-  - gpatch
-  - gsed
-  - jsoncpp
-  - libiconv
-  - libxkbcommon
-  - ninja
-  - ntfs_3g
-  - openssl
-  - pcsc-lite
-  - pinentry
-  - python
-  - range-v3
-  - rust
-  - spdlog
-  - uv
-  - wayland
-  - xdotool
-  - xz
-  - yasm
-  - zstd
+  argo:
+    - bash
+    - bzip2
+    - cmake-core
+    - curl
+    - direnv
+    - epoll-shim
+    - git
+    - gmake
+    - gnupg
+    - jsoncpp
+    - libiconv
+    - libxkbcommon
+    - ninja
+    - openssl
+    - pinentry
+    - python
+    - rust
+    - uv
+    - wayland
+    - xz
+    - zstd
+  additional:
+    - age
+    - binutils
+    - boost
+    - coreutils
+    - e2fsprogs
+    - exfat-fuse
+    - fmt
+    - gcc
+    - gpatch
+    - gsed
+    - ntfs_3g
+    - pcsc-lite
+    - range-v3
+    - spdlog
+    - xdotool
+    - yasm
 
 pip_packages:
-  - setuptools
-  - Jinja2
-  - MarkupSafe
+  argo: []
+  additional:
+    - setuptools
+    - Jinja2
+    - MarkupSafe
 
 upstream_downloads:
-  - pip  # PyPI bootstrap wheel
+  argo: []
+  additional:
+    - pip  # PyPI bootstrap wheel
 
 package_minimums:
   openssl: "3.0"

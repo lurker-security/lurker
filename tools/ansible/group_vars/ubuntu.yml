@@ -2,94 +2,106 @@
 package_manager: apt
 
 os_packages:
-  - autoconf
-  - automake
-  - bc
-  - binutils
-  - bison
-  - btrfs-progs
-  - build-essential
-  - ca-certificates
-  - cmake
-  - cryptsetup-bin
-  - curl
-  - direnv
-  - dosfstools
-  - e2fsprogs
-  - exfatprogs
-  - flex
-  - fontconfig
-  - fonts-dejavu-core
-  - fuse3
-  - gettext
-  - git
-  - gnupg
-  - golang-go
-  - libboost-filesystem-dev
-  - libbz2-dev
-  - libcurl4-openssl-dev
-  - libfontconfig1-dev
-  - libfuse-dev
-  - libfuse3-dev
-  - libgl1-mesa-dev
-  - libjson-c-dev
-  - liblzma-dev
-  - liblzo2-dev
-  - libpam0g-dev
-  - libpcsclite-dev
-  - libssl-dev
-  - libtool
-  - libudev-dev
-  - libwayland-dev
-  - libx11-dev
-  - libxcursor-dev
-  - libxi-dev
-  - libxkbcommon-dev
-  - libxkbcommon-x11-dev
-  - libxrandr-dev
-  - libzstd-dev
-  - make
-  - maven
-  - ninja-build
-  - ntfs-3g
-  - openjdk-25-jdk-headless
-  - openssl
-  - patch
-  - perl
-  - pinentry-curses
-  - pkg-config
-  - python3-venv
-  - rustup
-  - sway
-  - unzip
-  - uuid-dev
-  - wtype
-  - xauth
-  - xdotool
-  - xfsprogs
-  - xvfb
-  - xz-utils
-  - zip
-  - zlib1g-dev
+  argo:
+    - bc
+    - binutils
+    - btrfs-progs
+    - build-essential
+    - ca-certificates
+    - cmake
+    - cryptsetup-bin
+    - curl
+    - direnv
+    - dosfstools
+    - e2fsprogs
+    - exfatprogs
+    - fontconfig
+    - fonts-dejavu-core
+    - fuse3
+    - git
+    - gnupg
+    - golang-go
+    - libx11-dev
+    - make
+    - maven
+    - ninja-build
+    - ntfs-3g
+    - openjdk-25-jdk-headless
+    - openssl
+    - patch
+    - perl
+    - pinentry-curses
+    - pkg-config
+    - rustup
+    - uuid-dev
+    - xauth
+    - xfsprogs
+    - xz-utils
+  additional:
+    - autoconf
+    - automake
+    - bison
+    - flex
+    - gettext
+    - libboost-filesystem-dev
+    - libbz2-dev
+    - libcurl4-openssl-dev
+    - libfontconfig1-dev
+    - libfuse-dev
+    - libfuse3-dev
+    - libgl1-mesa-dev
+    - libjson-c-dev
+    - liblzma-dev
+    - liblzo2-dev
+    - libpam0g-dev
+    - libpcsclite-dev
+    - libssl-dev
+    - libtool
+    - libudev-dev
+    - libwayland-dev
+    - libxcursor-dev
+    - libxi-dev
+    - libxkbcommon-dev
+    - libxkbcommon-x11-dev
+    - libxrandr-dev
+    - libzstd-dev
+    - python3-venv
+    - sway
+    - unzip
+    - wtype
+    - xdotool
+    - xvfb
+    - zip
+    - zlib1g-dev
 
 optional_packages:
-  - zfsutils-linux
+  argo: []
+  additional:
+    - zfsutils-linux
 
 pip_packages:
-  - setuptools
-  - Jinja2
-  - MarkupSafe
+  argo: []
+  additional:
+    - setuptools
+    - Jinja2
+    - MarkupSafe
 
 rustup_packages:
-  - rustc
-  - cargo
-  - rustfmt
-  - clippy
+  argo:
+    - rustc
+    - cargo
+    - rustfmt
+    - clippy
+  additional: []
 
 uv_packages:
-  - CPython
+  argo:
+    - CPython
+  additional: []
 
 upstream_downloads:
-  - pip  # PyPI bootstrap wheel
-  - age
-  - uv
+  argo:
+    - uv
+  additional:
+    - pip  # PyPI bootstrap wheel
+    - age

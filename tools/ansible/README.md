@@ -1,7 +1,11 @@
 # Development packages
 
-Each platform has one YAML file in [group_vars](group_vars/). The playbook installs
-`os_packages` on Linux and BSD and `brew_packages` on macOS.
+Each platform has one YAML file in [group_vars](group_vars/). Each list separates
+what Argo already provides on that platform (`argo`) from what Lurker adds
+(`additional`). Argo doesn't provision macOS.
+
+The playbook installs both groups of `os_packages` on Linux and BSD or
+`brew_packages` on macOS. It runs independently of Argo.
 
 The other lists are for reference. Each tool has one source. Direct downloads
 go in `upstream_downloads`. On Linux and macOS, uv supplies the build account's

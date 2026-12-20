@@ -2,52 +2,60 @@
 package_manager: pkgin
 
 os_packages:
-  - age
-  - bash
-  - bison
-  - boost-headers
-  - boost-libs
-  - cmake
-  - curl
-  - dejavu-ttf
-  - direnv
-  - fmtlib
-  - fuse
-  - fuse-exfat
-  - fuse-ntfs-3g
-  - gettext-tools
-  - git-base
-  - gmake
-  - gnupg2
-  - libuuid
-  - libxkbcommon
-  - mozilla-rootcerts
-  - ninja-build
-  - ntfsprogs
-  - openssl
-  - patch
-  - pinentry
-  - pkgconf
-  - python314
-  - range-v3
-  - spdlog
-  - xdotool
-  - zstd
+  argo:
+    - bash
+    - cmake
+    - curl
+    - dejavu-ttf
+    - direnv
+    - git-base
+    - gmake
+    - gnupg2
+    - libuuid
+    - mozilla-rootcerts
+    - ninja-build
+    - pinentry
+    - pkgconf
+    - python314
+    - zstd
+  additional:
+    - age
+    - bison
+    - boost-headers
+    - boost-libs
+    - fmtlib
+    - fuse
+    - fuse-exfat
+    - fuse-ntfs-3g
+    - gettext-tools
+    - libxkbcommon
+    - ntfsprogs
+    - openssl
+    - patch
+    - range-v3
+    - spdlog
+    - xdotool
 
 pip_packages:
-  - setuptools
-  - Jinja2
-  - MarkupSafe
+  argo: []
+  additional:
+    - setuptools
+    - Jinja2
+    - MarkupSafe
 
 rustup_packages:
-  - rustc
-  - cargo
-  - rustfmt
-  - clippy
+  argo:
+    - rustc
+    - cargo
+    - rustfmt
+    - clippy
+  additional: []
 
 upstream_downloads:
-  - pip  # PyPI bootstrap wheel
-  - rustup-init
+  argo:
+    - rustup-init
+  additional:
+    - pip  # PyPI bootstrap wheel
 
 package_minimums:
   bash: "5"

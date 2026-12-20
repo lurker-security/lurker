@@ -1,7 +1,7 @@
 ---
 - name: Preview the transaction with the existing Arch sync database
   community.general.pacman: &arch_packages
-    name: "{{ os_packages }}"
+    name: "{{ install_packages }}"
     state: present
   check_mode: true
   diff: true

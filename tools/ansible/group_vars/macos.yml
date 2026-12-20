@@ -2,49 +2,59 @@
 package_manager: brew
 
 brew_packages:
-  - age
-  - autoconf
-  - automake
-  - cmake
-  - curl
-  - direnv
-  - fontconfig
-  - gettext
-  - git
-  - gnupg
-  - go
-  - gpatch
-  - libomp
-  - libtool
-  - llvm@19
-  - maven
-  - ninja
-  - openjdk
-  - openssl@4
-  - pinentry
-  - pkgconf
-  - rustup
-  - uv
-  - xz
-  - zstd
+  argo: []
+  additional:
+    - age
+    - autoconf
+    - automake
+    - cmake
+    - curl
+    - direnv
+    - fontconfig
+    - gettext
+    - git
+    - gnupg
+    - go
+    - gpatch
+    - libomp
+    - libtool
+    - llvm@19
+    - maven
+    - ninja
+    - openjdk
+    - openssl@4
+    - pinentry
+    - pkgconf
+    - rustup
+    - uv
+    - xz
+    - zstd
 
 pip_packages:
-  - setuptools
-  - Jinja2
-  - MarkupSafe
-  - ds-store
-  - mac-alias
+  argo: []
+  additional:
+    - setuptools
+    - Jinja2
+    - MarkupSafe
+    - ds-store
+    - mac-alias
 
 rustup_packages:
-  - rustc
-  - cargo
-  - rustfmt
-  - clippy
+  argo: []
+  additional:
+    - rustc
+    - cargo
+    - rustfmt
+    - clippy
 
 uv_packages:
-  - CPython
+  argo: []
+  additional:
+    - CPython
 
 upstream_downloads:
-  - pip  # PyPI bootstrap wheel
-  - macFUSE  # VeraCrypt
-  - FUSE-T FSKit  # Directory encryption
+  argo: []
+  additional:
+    - pip  # PyPI bootstrap wheel
+    - macFUSE  # VeraCrypt
+    - FUSE-T FSKit  # Directory encryption

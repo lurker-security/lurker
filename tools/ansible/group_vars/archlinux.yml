@@ -2,80 +2,90 @@
 package_manager: pacman
 
 os_packages:
-  - age
-  - autoconf
-  - automake
-  - base-devel
-  - bc
-  - binutils
-  - bison
-  - boost
-  - boost-libs
-  - btrfs-progs
-  - ca-certificates
-  - cmake
-  - cryptsetup
-  - curl
-  - direnv
-  - dosfstools
-  - e2fsprogs
-  - exfatprogs
-  - flex
-  - fontconfig
-  - fuse2
-  - fuse3
-  - git
-  - gnupg
-  - go
-  - jdk25-openjdk
-  - libtirpc
-  - libtool
-  - libx11
-  - libxcursor
-  - libxi
-  - libxkbcommon
-  - libxkbcommon-x11
-  - libxrandr
-  - lzo
-  - maven
-  - ninja
-  - ntfs-3g
-  - ntfsprogs
-  - openssl
-  - pcsclite
-  - perl
-  - pinentry
-  - pkgconf
-  - rustup
-  - sway
-  - ttf-dejavu
-  - unzip
-  - util-linux
-  - uv
-  - wayland
-  - wtype
-  - xdotool
-  - xfsprogs
-  - xorg-server-xvfb
-  - xorg-xauth
-  - xz
-  - zip
-  - zlib
-  - zstd
+  argo:
+    - autoconf
+    - automake
+    - base-devel
+    - binutils
+    - bison
+    - boost-libs
+    - ca-certificates
+    - cmake
+    - cryptsetup
+    - curl
+    - direnv
+    - e2fsprogs
+    - flex
+    - git
+    - gnupg
+    - go
+    - jdk25-openjdk
+    - libtirpc
+    - libtool
+    - maven
+    - ninja
+    - openssl
+    - perl
+    - pinentry
+    - pkgconf
+    - rustup
+    - util-linux
+    - uv
+    - xz
+    - zlib
+    - zstd
+  additional:
+    - age
+    - bc
+    - boost
+    - btrfs-progs
+    - dosfstools
+    - exfatprogs
+    - fontconfig
+    - fuse2
+    - fuse3
+    - libx11
+    - libxcursor
+    - libxi
+    - libxkbcommon
+    - libxkbcommon-x11
+    - libxrandr
+    - lzo
+    - ntfs-3g
+    - ntfsprogs
+    - pcsclite
+    - sway
+    - ttf-dejavu
+    - unzip
+    - wayland
+    - wtype
+    - xdotool
+    - xfsprogs
+    - xorg-server-xvfb
+    - xorg-xauth
+    - zip
 
 pip_packages:
-  - setuptools
-  - Jinja2
-  - MarkupSafe
+  argo: []
+  additional:
+    - setuptools
+    - Jinja2
+    - MarkupSafe
 
 rustup_packages:
-  - rustc
-  - cargo
-  - rustfmt
-  - clippy
+  argo:
+    - rustc
+    - cargo
+    - rustfmt
+    - clippy
+  additional: []
 
 uv_packages:
-  - CPython
+  argo:
+    - CPython
+  additional: []
 
 upstream_downloads:
-  - pip  # PyPI bootstrap wheel
+  argo: []
+  additional:
+    - pip  # PyPI bootstrap wheel

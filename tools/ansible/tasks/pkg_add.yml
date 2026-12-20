@@ -1,7 +1,7 @@
 ---
 - name: Install OpenBSD packages
   community.general.openbsd_pkg:
-    name: "{{ os_packages }}"
+    name: "{{ install_packages }}"
     state: present
 
 - name: Check installed OpenBSD package minimums
