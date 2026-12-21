@@ -23,7 +23,7 @@ class NativeX11InputControls(unittest.TestCase):
         controls.NativeX11ProbeTests.setUpClass.__func__(cls)
         cls.input_window=cls.root/'input-window'
         argv=[controls.tool('cc'),'-std=c99','-O2','-Wall','-Wextra','-Werror',
-              str(Path(__file__).parents[2]/'fixtures/x11-input-window.c'),'-o',str(cls.input_window)]
+              str(Path(__file__).parents[1]/'fixtures/x11-input-window.c'),'-o',str(cls.input_window)]
         for prefix in ('/usr/X11R7','/usr/X11R6','/usr/local','/usr/pkg'):
             if (Path(prefix)/'include/X11/Xlib.h').is_file():
                 argv+=['-I'+prefix+'/include','-L'+prefix+'/lib','-Wl,-rpath,'+prefix+'/lib']

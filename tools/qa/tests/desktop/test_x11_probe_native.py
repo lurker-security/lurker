@@ -6,11 +6,14 @@ from pathlib import Path
 import platform
 import secrets
 import shutil
+import struct
 import subprocess
 import tempfile
 import time
 import unittest
+import zlib
 
+from lurker_lab.suites.desktop.x11_capture import capture_window
 from lurker_lab.suites.desktop.x11_probe import compile_x11_probe
 
 
@@ -36,10 +39,12 @@ class NativeX11ProbeTests(unittest.TestCase):
                 raise AssertionError(result.stderr.decode(errors="replace"))
             return {"exit": result.returncode}
 
-        cls.observer = compile_x11_probe(cls.root / "observer", tool("cc"), query)["path"]
+        built = compile_x11_probe(cls.root / "observer", tool("cc"), query)
+        cls.observer = built["path"]
+        cls.capture_observer = {key: built[key] for key in ("path", "sha256")}
         cls.fixture = cls.root / "window-fixture"
         argv = commands[0].copy()
-        argv[argv.index(str(cls.root / "observer/x11-probe.c"))] = str(Path(__file__).parents[2] / "fixtures/x11-window.c")
+        argv[argv.index(str(cls.root / "observer/x11-probe.c"))] = str(Path(__file__).parents[1] / "fixtures/x11-window.c")
         argv[argv.index("-o") + 1] = str(cls.fixture)
         query(argv)
         number = next(n for n in range(187, 287) if not Path(f"/tmp/.X{n}-lock").exists()
@@ -145,7 +150,70 @@ class NativeX11ProbeTests(unittest.TestCase):
         self.assertIsNone(process.poll())
         self.assertFalse(self.marker.exists())
 
-    def test_probe_refuses_frame_capture(self):
+    def test_capture_returns_only_the_verified_window_as_rgb_png(self):
+        process = self.launch("form")
+        code, window = self.observe(process, "ping")
+        self.assertEqual(code, 0)
+        before = set(self.root.rglob("*"))
+        png = capture_window(self.capture_observer, self.environment, window, self.root)
+        self.assertEqual(png, capture_window(self.capture_observer, self.environment, window, self.root))
+        self.assertEqual(set(self.root.rglob("*")), before)
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+        offset = 8
+        chunks = {}
+        for name in (b"IHDR", b"IDAT", b"IEND"):
+            size, kind = struct.unpack_from(">I4s", png, offset)
+            self.assertEqual(kind, name)
+            offset += 8
+            chunks[name] = png[offset:offset + size]
+            offset += size
+            self.assertEqual(struct.unpack_from(">I", png, offset)[0], zlib.crc32(name + chunks[name]))
+            offset += 4
+        self.assertEqual((offset, chunks[b"IEND"]), (len(png), b""))
+        self.assertEqual(struct.unpack(">IIBBBBB", chunks[b"IHDR"]), (1160, 820, 8, 2, 0, 0, 0))
+        top = b"\0" + b"\x12\x34\xab" * 580 + bytes(580 * 3)
+        expected = top * 410 + bytes((1 + 1160 * 3) * 410)
+        self.assertTrue(zlib.decompress(chunks[b"IDAT"]) == expected)
+        self.assertEqual(self.observe(process, "close")[0], 0)
+        self.assertEqual(process.wait(timeout=5), 0)
+
+    def test_capture_refuses_wrong_owner_window_or_dimensions_and_a_second_window(self):
+        process = self.launch("form")
+        code, window = self.observe(process, "ping")
+        self.assertEqual(code, 0)
+        for other in ({"window": "0xffffffff"}, {"pid": os.getpid()}):
+            with self.assertRaises(ValueError):
+                capture_window(self.capture_observer, self.environment, window | other, self.root)
+        overlay = self.launch()
+        code, overlay_window = self.observe(overlay, "ping")
+        self.assertEqual(code, 0)
+        with self.assertRaises(ValueError):
+            capture_window(self.capture_observer, self.environment, window, self.root)
+        self.assertEqual(self.observe(process, "close")[0], 0)
+        process.wait(timeout=5)
+        with self.assertRaises(ValueError):
+            capture_window(self.capture_observer, self.environment, overlay_window | {"width": 1160, "height": 820}, self.root)
+
+    def test_capture_rejects_a_blank_form(self):
+        process = self.launch("blank-form")
+        code, window = self.observe(process, "ping")
+        self.assertEqual(code, 0)
+        with self.assertRaisesRegex(ValueError, "blank"):
+            capture_window(self.capture_observer, self.environment, window, self.root)
+
+    def test_capture_requires_private_authority_and_never_accepts_a_filename(self):
+        process = self.launch("form")
+        code, window = self.observe(process, "ping")
+        self.assertEqual(code, 0)
+        command = [self.observer, "capture-window", str(process.pid), window["window"]]
+        destination = self.directory / "refused.png"
+        for directory, extra in ((self.directory, []), (self.root, [str(destination)])):
+            result = subprocess.run(command + extra, cwd=directory, env=self.environment,
+                                    capture_output=True, timeout=5)
+            self.assertEqual((result.returncode, result.stdout), (64, b""))
+        self.assertFalse(destination.exists())
+
+    def test_probe_refuses_arbitrary_capture_destinations(self):
         result = subprocess.run([self.observer, "snapshot", "2", str(self.directory / "refused.ppm")],
                                 env=self.environment, capture_output=True, timeout=3)
         self.assertEqual(result.returncode, 64)
