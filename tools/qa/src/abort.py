@@ -139,8 +139,10 @@ def abort_round(root, site):
             # The collector checks the original worker and retries unconfirmed requests.
             print(name + " stop request awaits confirmation", flush=True)
 
-    with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
-        list(pool.map(send, plan["hosts"]))
+    version = load_json(frozen["files"]["tools.json"])
+    if "suites/abort.py" in version["files"]:
+        with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
+            list(pool.map(send, plan["hosts"]))
     with collection_lock(launch, wait=True):
         prior = revisions(root)
         if prior and read_json(root / "reports" / str(prior[-1]) / "snapshot.json").get("interrupted"):

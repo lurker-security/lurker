@@ -102,6 +102,44 @@ class AbortTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different round"):
             stopping(self.launch, plan)
 
+    def test_older_worker_preserves_the_verified_prefix_and_marks_the_missing_case(self):
+        from lurker_lab.suites.bundles import publish_manifest
+        from lurker_lab.suites.cases import Case
+        from lurker_lab.suites.interrupted import finish_interrupted, interrupted_rows
+        from lurker_lab.suites.planning.execution_order import execution_order
+        from lurker_lab.suites.reports.native_report import publish_host_report
+        from lurker_lab.common.commands import utc_now, utc_text
+
+        plan, stamp = self.frozen["plan"], self.frozen["plan_sha256"]
+        recipes = self.frozen["catalog"]["recipes"]
+        rows = execution_order(plan["plan"], recipes)
+        first, active = rows[:2]
+        work = self.root / "control"
+        facts = work / "facts"
+        identity = dict(system="Linux", release="native", uid=1001, arch="x86_64", boot="test-boot")
+        package = read_json(self.root / "packages.json")["debian"]
+        recipe = recipes[first["recipe_sha256"]]
+        case = Case(plan, first, recipe, stamp, facts, work / "work", package["sha256"])
+        case.run(lambda c: [c.check(step["id"], step["expected"]) for step in recipe["assertions"]])
+        atomic_json(facts / "evidence/preflight.json", dict(identity=identity, tools=[]))
+        current = dict(key=active["key"], recipe_sha256=active["recipe_sha256"], plan_sha256=stamp)
+        progress = dict(round=plan["round"], host="debian", planned=len(rows), completed=1,
+                        last_key=first["key"], current_key=active["key"], updated=utc_text(utc_now()))
+        marker = facts / "evidence/interruption.json"
+        atomic_json(marker, dict(progress=progress, current=current | {"plan_sha256": "0" * 64}))
+        with self.assertRaisesRegex(ValueError, "position"):
+            interrupted_rows(self.frozen, "debian", publish_manifest(facts, self.root.name, "debian", stamp))
+        atomic_json(marker, dict(progress=progress, current=current))
+        bundle = publish_manifest(facts, self.root.name, "debian", stamp)
+        finish_interrupted(self.frozen, "debian", dict(identity=identity), bundle, work)
+        report = publish_host_report(self.root, "debian", facts, work / "bundle", utc_text(utc_now()))["results"]
+        self.assertEqual(report["counts"]["ERROR"], 1)
+        self.assertTrue(report["interrupted"])
+        self.assertEqual([op["status"] for op in report["operations"]], ["PASS", "NOT RUN"])
+        interrupted = next(row for row in report["cases"] if row["key"] == active["key"])
+        self.assertEqual(interrupted["reason"], "RESULT_ABSENT")
+        self.assertIsNone(interrupted["receipt_sha256"])
+
     def test_prepared_lock_requires_the_matching_owner_and_no_launch_intent(self):
         plan = self.frozen["plan"]
         identity = Identity("debian", "Linux", "x86_64", "6", "debian", "13", 101, "/tmp", "e" * 64,
