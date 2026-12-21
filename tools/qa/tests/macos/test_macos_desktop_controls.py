@@ -87,7 +87,8 @@ class MacDesktopControlsTests(unittest.TestCase):
                    assertions=[item['id'] for item in recipe['assertions']])
         self.case = Case(plan(), plan_row(row), recipe, 'a' * 64, self.root / 'files', self.root / 'file-work')
         self.capture.approved.return_value = False
-        self.owner.delivery.counts = {'keyboard': 24, 'mouse_down': 11, 'mouse_up': 11}
+        self.owner.delivery.counts = {'keyboard': 24, 'mouse_down': 13, 'mouse_up': 13}
+        self.enterContext(patch.object(mac, 'appearance', side_effect=[False, True, False, True]))
 
         def private_files(ui, name, folder, steps):
             folder.mkdir(mode=0o700)
@@ -109,6 +110,16 @@ class MacDesktopControlsTests(unittest.TestCase):
         self.assertEqual(result['status'], 'FAIL')
         path = self.case.result_root / 'evidence' / (self.case.prefix + '-mac-input-delivery.json')
         self.assertEqual(json.loads(path.read_bytes()), dict(counts=self.owner.delivery.counts, error_type='TimeoutError'))
+
+    def test_no_private_input_after_an_unobserved_click(self):
+        ui = Mock()
+        confirmed = []
+        with patch.object(mac, 'appearance', return_value=False), patch.object(mac.time, 'monotonic', side_effect=[1, 7]):
+            with self.assertRaises(TimeoutError):
+                mac.confirm_file_input(ui, 'private', confirmed)
+        self.assertEqual(confirmed, [])
+        ui.click.assert_called_once_with(190, 36)
+        ui.field.assert_not_called()
 
     def test_other_host_or_modified_archive_fails_before_launch(self):
         with self.assertRaises(ValueError):

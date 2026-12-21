@@ -3,6 +3,7 @@
 import os
 import platform
 import subprocess
+import time
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.packages.installed import private_environment
@@ -10,7 +11,7 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from ..desktop.desktop_files import WORKFLOWS, exercise_files
 from ..interfaces.private_cleanup import cleanup_private_trees
-from .macos_desktop_forms import MacDesktopForms, SCREENSHOTS, STEPS
+from .macos_desktop_forms import MacDesktopForms, SCREENSHOTS, STEPS, appearance
 from .macos_desktop_smoke import installed_desktop, owned_window
 from .macos_storage_controls import MacStorageControls, admit_input
 from .macos_window_capture import CAPTURE, MacWindowCapture
@@ -25,6 +26,21 @@ OPERATION = 'macos-desktop-controls'
 DELIVERY = {'keyboard': 18, 'mouse_down': len(STEPS) - 2, 'mouse_up': len(STEPS) - 2}
 
 
+def confirm_file_input(ui, home, confirmed):
+    # A tagged event confirms delivery to the process only. Require a change
+    # in the app's private preference file before entering any file data.
+    for choice in ('light', 'dark'):
+        if appearance(home, choice):
+            raise ValueError('The original appearance changed before input')
+        ui.click(190, 36)
+        deadline = time.monotonic() + 5
+        while not appearance(home, choice):
+            if time.monotonic() >= deadline:
+                raise TimeoutError('The desktop did not save the requested appearance')
+            time.sleep(0.1)
+        confirmed.append(choice)
+
+
 def macos_controls_recipe(host, *, workflow=None):
     if host != 'macos':
         raise ValueError('Mac desktop controls require a Mac host')
@@ -35,7 +51,7 @@ def macos_controls_recipe(host, *, workflow=None):
         parts[5] = 'file'
         if workflow == 'file-round-trip':
             parts[2], parts[8] = 'age', 'passphrase'
-    steps = WORKFLOWS[workflow] if workflow else STEPS
+    steps = ('light-setting-saved', 'dark-setting-saved', *WORKFLOWS[workflow]) if workflow else STEPS
     names = ['installed-artifact-match', 'installed-desktop-admitted', 'display-input-approved']
     if not workflow:
         names.append('window-capture-approved')
@@ -76,7 +92,7 @@ def macos_controls(case, inputs, identity, state):
         case.check('window-capture-approved', True)
     root = case.work / 'desktop'
     root.mkdir(mode=0o700)
-    completed, images, counts = [], {}, {}
+    completed, images, counts, confirmed = [], {}, {}, []
     error = None
 
     def read_window(ui):
@@ -93,6 +109,7 @@ def macos_controls(case, inputs, identity, state):
             with owner.delivery.watch(owner):
                 counts = owner.delivery.counts
                 if files:
+                    confirm_file_input(ui, environment['HOME'], confirmed)
                     ui.click(724, 36)
                     exercise_files(ui, files, case.work / 'payload', completed)
                 else:
@@ -124,13 +141,17 @@ def macos_controls(case, inputs, identity, state):
         closed = clean and observed['normal_close_sent'] and observed['desktop_exit'] == 0
         if closed and error == 'PermissionError':
             case.block('display', {'capability': 'macos-window-input-or-capture'})
+        if files:
+            for index, choice in enumerate(('light', 'dark')):
+                case.check(choice + '-setting-saved', confirmed[index:index + 1] == [choice],
+                           failure_reason='timeout' if error == 'TimeoutError' else 'assertion')
         for index, name in enumerate(WORKFLOWS[files] if files else STEPS):
             case.check(name, completed[index:index + 1] == [name],
                        failure_reason='timeout' if error in {'TimeoutError', 'TimeoutExpired'} else 'assertion')
             if name in SCREENSHOTS and name in images:
                 case.add_screenshot(name, images[name])
         if files:
-            clicks = 11 if files == 'file-round-trip' else 7
+            clicks = 13 if files == 'file-round-trip' else 9
             case.check('native-input-delivered', counts.get('mouse_down') == counts.get('mouse_up') == clicks
                        and counts.get('keyboard', 0) > 0)
             case.check('private-files-removed', cleanup['clean'])
