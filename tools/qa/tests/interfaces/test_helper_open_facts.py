@@ -48,6 +48,13 @@ class HelperOpenFactControls(unittest.TestCase):
             context,opening,ready,completed=open_observer_facts(phase=phase)
             self.assertTrue(helper_open_completed_valid(completed,context,opening,ready))
 
+    def test_root_lease_may_use_the_private_temporary_runtime(self):
+        endpoint = self.completed['observation']['proof']['lease']['endpoint']
+        endpoint['path'] = endpoint['path'].replace('/run/lurker-run/0', '/tmp/lurker/0/lurker-run')
+        self.assertTrue(self.valid(self.completed))
+        endpoint['path'] = endpoint['path'].replace('/0/', '/1000/')
+        self.assertFalse(self.valid(self.completed))
+
     def test_context_is_fixed_and_cannot_change_source_paths_or_order(self):
         frozen=validate_helper_open_context(self.opening);self.assertEqual(frozen,self.opening)
         self.opening['source']['inode']=99;self.assertNotEqual(frozen,self.opening)

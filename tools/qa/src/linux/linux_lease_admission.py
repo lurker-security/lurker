@@ -58,7 +58,20 @@ def linux_helper_lease_role(pid,uid):
             or fields[1]!=b'loop-lease'):return None
     try:endpoint=fields[2].decode('ascii','strict')
     except UnicodeError:return None
-    if re.fullmatch('/run/lurker-run/'+str(uid)+r'/loop-[a-f0-9]{32}/control\.sock',endpoint) is None:return None
+    # The test environment has no XDG_RUNTIME_DIR. Match the installed runtime selection.
+    base = Path('/run/lurker-run')
+    fallback = not os.path.lexists(base)
+    root = Path('/tmp/lurker') / str(uid) / 'lurker-run' if fallback else base / str(uid)
+    if re.fullmatch(str(root) + r'/loop-[a-f0-9]{32}/control\.sock', endpoint) is None:
+        return None
+    if fallback:
+        shared = root.parent.parent.lstat()
+        if not stat.S_ISDIR(shared.st_mode) or not shared.st_mode & stat.S_ISVTX or shared.st_uid not in (0, uid):
+            raise ValueError('The temporary Lurker directory changed.')
+        for directory in (root.parent, root):
+            private = directory.lstat()
+            if private.st_uid != uid or private.st_mode != 0o40700:
+                raise ValueError('The temporary loop directory is not private.')
     parent=open_mount_directory(str(Path(endpoint).parent))
     try:
         info=os.fstat(parent);node=os.stat('control.sock',dir_fd=parent,follow_symlinks=False)

@@ -4,14 +4,38 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux.linux_lease_admission import (administrator_cli_lease_source,observe_cli_loop_lease,
+from lurker_lab.suites.linux.linux_lease_admission import (administrator_cli_lease_source,linux_helper_lease_role,observe_cli_loop_lease,
                                                     trusted_process_executable)
+
+
+class LeaseEndpointControls(unittest.TestCase):
+    def observe(self, root, *, system=False, owner=1000):
+        endpoint = root + '/loop-' + 'b'*32 + '/control.sock'
+        packet = b'/usr/lib/lurker/bin/lurker-helper\0loop-lease\0' + endpoint.encode() + b'\0'
+        shared = SimpleNamespace(st_mode=0o41777, st_uid=0)
+        private = SimpleNamespace(st_mode=0o40700, st_uid=owner, st_dev=7, st_ino=12)
+        sock = SimpleNamespace(st_mode=0o140600, st_uid=1000, st_nlink=1, st_dev=7, st_ino=13)
+        with (patch('os.open', return_value=7), patch('os.read', return_value=packet), patch('os.close'),
+              patch('os.path.lexists', return_value=system), patch.object(Path, 'lstat', side_effect=[shared, private, private]),
+              patch('lurker_lab.suites.linux.linux_lease_admission.open_mount_directory', return_value=8),
+              patch('os.fstat', return_value=private), patch('os.stat', return_value=sock)):
+            return linux_helper_lease_role(19, 1000)
+
+    def test_only_the_private_root_selected_by_the_installed_cli_is_accepted(self):
+        fallback = '/tmp/lurker/1000/lurker-run'
+        self.assertEqual(self.observe(fallback)['uid'], 1000)
+        self.assertEqual(self.observe('/run/lurker-run/1000', system=True)['uid'], 1000)
+        self.assertIsNone(self.observe('/tmp/lurker/1001/lurker-run'))
+        self.assertIsNone(self.observe(fallback, system=True))
+        with self.assertRaisesRegex(ValueError, 'not private'):
+            self.observe(fallback, owner=1001)
 
 
 class TrustedLeaseExecutableControls(unittest.TestCase):
