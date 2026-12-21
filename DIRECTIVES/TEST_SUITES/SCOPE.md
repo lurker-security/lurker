@@ -38,15 +38,16 @@ package during QA. A test can compile its own observer. Ship the test
 scripts, probes and fixed inputs with the suite. Use a private workspace
 for each round.
 
-## Host selection for this phase
+## Host selection
 
-Require all eleven host entries in `site.toml`, including for a development
-pilot. Full qualification covers all eleven hosts. A pilot can run cases on
-one host from that inventory. If a host is unreachable, continue independent
-work on the other selected hosts.
+Use all eleven host entries in `site.toml`. A full run selects all hosts.
+Use a [pilot](ROUND.md#development-runs) for one host or all hosts. If one
+host is unavailable, continue independent work on the other hosts.
 
-Defer support for smaller inventories and new filters by host, encryption
-method, filesystem or OS to a later phase.
+Test the installed CLI and desktop. Use [case selection](CASE_SELECTION.md)
+for all supported vault, directory and file methods. Use the stable
+[filesystem matrix](FILESYSTEMS.md) for file vaults. Keep physical disk
+encryption and experimental filesystems in their separate disabled modules.
 
 ## Upstream test machines
 
@@ -111,13 +112,9 @@ allow_physical_device_tests = false
   separate external power-loss campaign. Mark new stress recipes with
   `parameters.hardware_stress = true`. Never target the hypervisor, its
   storage or the real system disk. Use an isolated disposable target for C06.
-- `allow_physical_device_tests` permits use of an explicitly assigned
-  `physical-sample` device. Never search for a replacement device.
-  A guest disk and a private disk image are separate fixture types.
-
-Exclude BSD cases that need an assigned disk if the host has no permitted
-disk assignment. Keep tests on private images. If the operator assigns a disk
-but the worker cannot verify it, record BLOCKED and leave the disk intact.
+- `allow_physical_device_tests` is a site permission only. Keep it false.
+  The suite excludes physical disk tests even if a host has this permission.
+  A private image file is an allowed fixture.
 
 Keep ordinary refusals and worker recovery tests. Full storage and I/O errors
 on bounded private fixtures do not require hardware stress permission.
@@ -169,11 +166,10 @@ product failure. Leave prerequisite installation to Setup or the administrator.
   explicitly assigned resources. Apply the [host permission](#host-permissions).
 - From launch through final exit, scripts alone select cases, execute them,
   evaluate assertions, collect logs and generate the consolidated report.
-  No AI agent or manual interpretation may supply a result. Keep OCR and
-  optional physical USB tests deferred.
+  Do not use an agent, a manual result or OCR for a test decision.
 - Account for every planned host and case. Distinguish product failures,
   automation errors and missing prerequisites. Preserve failures and original
-  expectations. Link the available logs and evidence from the offline report.
+  expectations. Include the available logs and screenshots in the [report package](REPORT.md).
   Identical saved inputs and the same suite version must produce identical
   report bytes.
 
