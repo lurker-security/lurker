@@ -85,6 +85,8 @@ from lurker_lab.common.recipes.native_inputs import NativeInputs
 
 
 def required_capabilities(recipe):
+    if recipe["operation"] == "cli-actions":
+        return {"file.cms-shared"} if recipe["parameters"]["backend"] == "openssl" else set()
     if (recipe['operation'] in {'dragonfly-preferences', 'openbsd-preferences'}
             and recipe['id'] == 'V09' and recipe['parameters']['backend'] == 'cryfs'):
         return {'file.cms-shared'} | ({'setting.openbsd.memory-maps'} if recipe['host'] == 'openbsd'
@@ -237,6 +239,9 @@ def native_identity(host):
 
 
 def required_tools(recipe):
+    if recipe["operation"] == "cli-actions":
+        tool = {"gnupg": "gpg", "openssl": "openssl"}.get(recipe["parameters"]["backend"])
+        return {"python", tool} if tool else {"python"}
     operation = recipe["operation"]
     if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT,
                      OPENBSD_RAID1C_REBOOT, DRAGONFLY_REBOOT, DRAGONFLY_DIRECTORY_REBOOT,

@@ -237,3 +237,17 @@ class PackageOnlyCatalog(unittest.TestCase):
                       "netbsd/V01/cgd/hammer2", "freebsd/V02/pefs", "openbsd/V03/veracrypt/ext4"):
             with self.subTest(route=route), self.assertRaisesRegex(ValueError, "coverage"):
                 verify_coverage([key for key in keys if not key.startswith(route)], HOST_IDS)
+
+    def test_functional_cli_variants_request_their_own_tools(self):
+        from lurker_lab.suites.worker import required_capabilities, required_tools
+
+        catalog, rows = qa_catalog(reboot_hosts=set(), cases=["A02"])
+        for host in HOST_IDS:
+            actions = [catalog["recipes"][r["recipe_sha256"]] for r in rows
+                       if r["host"] == host and r["id"] == "A02"]
+            self.assertEqual(len(actions), 11)
+            for action in actions:
+                backend = action["parameters"]["backend"]
+                expected = {"openssl": {"openssl"}, "gnupg": {"gpg"}}.get(backend, set())
+                self.assertEqual(required_tools(action), {"python"} | expected)
+                self.assertEqual(required_capabilities(action), {"file.cms-shared"} if backend == "openssl" else set())

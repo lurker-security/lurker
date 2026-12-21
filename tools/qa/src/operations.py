@@ -48,6 +48,7 @@ from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from lurker_lab.suites.linux.linux_smoke import cli_smoke
 from lurker_lab.suites.interfaces.cli_contract import cli_contract
+from lurker_lab.suites.interfaces.cli_actions import cli_actions
 from lurker_lab.suites.macos.macos_install import cycle_macos, install_macos
 from lurker_lab.suites.macos.macos_smoke import cli_smoke as macos_cli_smoke
 from lurker_lab.suites.macos.macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
@@ -163,7 +164,7 @@ def supported_operations(host_id):
                        DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_PREFERENCES, DRAGONFLY_FOLDER_LIFECYCLE, DRAGONFLY_REBOOT,
                        DRAGONFLY_DIRECTORY_REBOOT, DRAGONFLY_COMBINED_REBOOT,
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
-    result.update({"package-install", "package-cycle", "cli-contract", "cli-smoke", "helper-smoke", "credential-smoke"})
+    result.update({"package-install", "package-cycle", "cli-actions", "cli-contract", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id in STORAGE_OPTION_HOSTS:
         result.add(STORAGE_OPTION_REFUSAL)
@@ -445,6 +446,8 @@ def execute_case(case, context):
         if identity.host_id == "gentoo":
             return cycle_gentoo(case, inputs, identity, state)
         return cycle_deb(case, inputs, identity, state)
+    if operation == "cli-actions":
+        return cli_actions(case, inputs, identity, state)
     if operation == "cli-contract":
         return cli_contract(case, inputs, identity, state)
     if operation == "cli-smoke":

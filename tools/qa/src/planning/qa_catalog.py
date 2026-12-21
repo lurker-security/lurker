@@ -73,8 +73,10 @@ def assigned_catalog(assignments, selection):
 
 def additional_recipes(host):
     from lurker_lab.suites.interfaces.cli_contract import cli_contract_recipes
+    from lurker_lab.suites.interfaces.cli_actions import cli_action_recipes
 
     yield from cli_contract_recipes(host)
+    yield from cli_action_recipes(host)
 
 
 def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
