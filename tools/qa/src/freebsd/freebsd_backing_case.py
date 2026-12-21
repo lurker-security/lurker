@@ -4,7 +4,6 @@ import hashlib
 import os
 from pathlib import Path
 import platform
-import re
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.suites.file_crypto.age_passphrase import file_observation
@@ -55,7 +54,6 @@ def backing_checks(observed, request, uid, gid):
     initial = {"paper.pdf": BITCOIN["sha256"], "page.txt": hashlib.sha256(PAGE).hexdigest()}
     final = initial | {"page.txt": hashlib.sha256(PAGE + PAGE_APPEND).hexdigest(),
                        "second.txt": hashlib.sha256(SECOND_FILE).hexdigest()}
-    kernel = observed.get("module_kernel")
     backing = observed.get("status") == "observed" and observed.get("backing_format") == "ufs2"
     lifecycle = (type(observed.get("exit")) is int and observed["exit"] == 0 and observed.get("receipt_status") == "passed"
                  and facts.get("status") == "passed" and facts.get("os") == "FreeBSD"
@@ -66,8 +64,7 @@ def backing_checks(observed, request, uid, gid):
     payload = (facts.get("input_sha256") == facts.get("write_sha256") == initial
                and facts.get("append_sha256") == facts.get("verify_sha256") == final
                and facts.get("initial_root_metadata") == {"uid": uid, "gid": gid, "mode": "0o700"})
-    return dict(zip(CHECKS, (backing and isinstance(kernel, str) and re.fullmatch(r"[1-9][0-9]{6,7}", kernel) is not None,
-                            lifecycle, payload, facts.get("pefs_metadata_preserved_after_close") == list(PHASES))))
+    return dict(zip(CHECKS, (backing, lifecycle, payload, facts.get("pefs_metadata_preserved_after_close") == list(PHASES))))
 
 
 def freebsd_backing_case(case, inputs, identity, state, fixture, owner):

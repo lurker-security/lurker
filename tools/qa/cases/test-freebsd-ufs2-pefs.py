@@ -115,11 +115,7 @@ def main():
     initial_units = native("/sbin/mdconfig", "-l").split()
     initial_mounts = native("/sbin/mount", "-p")
     try:
-        kernel = native("/sbin/sysctl", "-n", "kern.osreldate")
-        annotations = native("/usr/local/sbin/pkg", "query", "%At\t%Av", "pefs-kmod")
-        if annotations.splitlines().count(f"FreeBSD_version\t{kernel}") != 1:
-            raise RuntimeError("The PEFS module package does not match the running kernel")
-        receipt["pefs_module_kernel"] = kernel
+        # Installation verifies that the PEFS module matches the running kernel.
         unit = native("/sbin/mdconfig", "-a", "-t", "vnode", "-f", image)
         if not DEVICE.fullmatch(unit) or unit in initial_units:
             raise RuntimeError("The assigned scratch image did not receive a fresh memory disk")

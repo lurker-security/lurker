@@ -48,9 +48,16 @@ class FreeBSDPEFSCaseTests(unittest.TestCase):
                  "commands": [{"action": name, "exit_code": 0, "timed_out": False, "prompts": count}
                               for name, count in zip(command_names, (2, 1, 0, 1, 0, 1, 0))]}
         observed = {"status": "observed", "exit": 0, "receipt_status": "passed", "backing_format": "ufs2",
-                    "module_kernel": "1501000", "facts": facts}
+                    "facts": facts}
         self.assertEqual(backing_checks(observed, request, 1001, 1001), dict.fromkeys(CHECKS, True))
         self.assertFalse(backing_checks(observed, request | {"credential": "keyfile"}, 1001, 1001)[CHECKS[1]])
+        keyfile = deepcopy(observed)
+        keyfile["facts"]["credential"] = "keyfile"
+        for command in keyfile["facts"]["commands"]:
+            command["prompts"] = 0
+        self.assertEqual(backing_checks(keyfile, request | {"credential": "keyfile"}, 1001, 1001),
+                         dict.fromkeys(CHECKS, True))
+        self.assertFalse(backing_checks(observed | {"backing_format": "ufs1"}, request, 1001, 1001)[CHECKS[0]])
         for name, check in (("mount_remaining", CHECKS[1]), ("verify_sha256", CHECKS[2]),
                             ("pefs_metadata_preserved_after_close", CHECKS[3])):
             altered = deepcopy(observed)

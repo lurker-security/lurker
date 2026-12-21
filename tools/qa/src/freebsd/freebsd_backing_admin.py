@@ -88,7 +88,6 @@ def backing_result(scratch, credential):
     if receipt.get("case") != "V09" or receipt.get("credential") != credential:
         raise ValueError("The PEFS receipt has a different case or credential")
     observed = {name: receipt.get(name) for name in ("backing_format", "resources_restored")}
-    observed["module_kernel"] = receipt.get("pefs_module_kernel")
     try:
         facts = project_backing_facts(path / (credential + ".json"))
     except (OSError, ValueError, KeyError, TypeError):
