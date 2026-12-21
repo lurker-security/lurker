@@ -7,7 +7,7 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 
 ## Work
 
-- [ ] Check the catalog and the installed product interface. Identify gaps and obsolete cases.
+- [x] Check the catalog and the installed product interface. Identify gaps and obsolete cases.
 - [ ] Isolate physical disk cases and experimental filesystem cases. Disable both modules for all commands.
 - [ ] Select installed product tests only. Remove obsolete cases. Separate CLI and desktop groups.
 - [ ] Verify the stable vault matrix, reference filesystems, directories, files and platform cases.
@@ -19,6 +19,15 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [ ] Update the specifications, inventory and shell instructions. Check the suite and report tools.
 - [ ] Run the command on all 11 hosts with the supplied release. Wait for collection and report generation.
 - [ ] Check the reports and final status. Fix suite defects. Repeat the command as necessary.
+
+## Initial checks
+
+- The 11 release records identify the same product source for the CLI and desktop.
+- The catalog includes device cases, experimental formats and old DragonFly folder cases.
+- Linux needs login-user LUKS1 and LUKS2 cases. The desktop needs control checks and screenshots.
+- The CLI has 30 actions. Check their options against fixed expected values.
+- FreeBSD V02 and V09 cover the old F03 and F04 cases. The selection check passed after removal.
+- The worker must restore the original installation without a package test cycle.
 
 ## Acceptance
 
