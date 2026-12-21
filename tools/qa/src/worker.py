@@ -586,6 +586,13 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             "completed": len(outcomes), "planned": planned_count, "current_key": current,
             "last_key": next(reversed(outcomes), None)})
 
+    def dispatch(current, arguments):
+        if qa and identity.system in {"Darwin", "FreeBSD"}:
+            from .interfaces.private_temporary import private_temporary
+            with private_temporary(current, identity, resume="reboot_result" in arguments):
+                return execute_case(current, arguments)
+        return execute_case(current, arguments)
+
     for row in rows:
         recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
         artifact = source["sha256"] if recipe["artifact_kind"] == "source" else None
@@ -605,8 +612,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                     if "boot" not in resume["result"] and resume["result"]["status"] != "BLOCKED":
                         raise ValueError("power-loss continuation lacks a new boot")
                     return run_power(current, context, checkpoint=checkpoint, result=resume["result"])
-                execute_case(current, context | {"reboot_result": resume["result"],
-                                                 "reboot_checkpoint": checkpoint["request"]})
+                dispatch(current, context | {"reboot_result": resume["result"],
+                                             "reboot_checkpoint": checkpoint["request"]})
                 return
             if qa and "problem" in assignment:
                 current.block("setup", {"capability": "assigned-package", **assignment})
@@ -672,7 +679,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                     return run_conformance(current, context)
                 from lurker_lab.suites.campaigns.campaign_worker import run_campaign
                 return run_campaign(current, context)
-            execute_case(current, context)
+            dispatch(current, context)
             if recipe["operation"] == "package-install":
                 record_installed_package(current, identity, profile["sha256"], state)
 
