@@ -79,7 +79,9 @@ class LinuxCreatePolicyControls(unittest.TestCase):
                 "duration_ms": 1, "published_log": "logs/withheld.txt", "diagnostics": {"policy": self.diagnostic}}
 
     def run_case(self, case):
-        return linux_create_policy(case, self.inputs, self.identity, {})
+        with patch("lurker_lab.suites.linux.linux_create_policy.userspace_directory",
+                   return_value=case.work / "tmp/lurker-run/userspace"):
+            return linux_create_policy(case, self.inputs, self.identity, {})
 
     def test_all_four_frozen_filesystem_requests_require_specific_refusal_and_verified_cleanup(self):
         for filesystem in FILESYSTEMS:
@@ -134,9 +136,11 @@ class LinuxCreatePolicyControls(unittest.TestCase):
         runtime = self.root / "lurker-run/userspace"
         runtime.mkdir(mode=0o700, parents=True)
         lock = runtime / "operation.lock"
+        self.enterContext(patch("lurker_lab.suites.linux.linux_create_policy.userspace_directory",
+                                return_value=runtime))
         lock.symlink_to(self.root / "unrelated")
-        self.assertFalse(no_private_sessions(self.root))
+        self.assertFalse(no_private_sessions())
         lock.unlink()
         with socket.socket(socket.AF_UNIX) as server:
             server.bind(str(lock))
-            self.assertFalse(no_private_sessions(self.root))
+            self.assertFalse(no_private_sessions())

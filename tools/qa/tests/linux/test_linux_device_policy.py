@@ -71,7 +71,10 @@ class LinuxDevicePolicyControls(unittest.TestCase):
         return {'status':'timeout' if self.mutation=='process' else 'completed','protocol_valid':self.mutation!='process',
                 'exit':1,'argv':argv,'duration_ms':1,'published_log':'logs/withheld.txt','diagnostics':{'policy':self.diagnostic}}
 
-    def run_case(self,case):return linux_device_policy(case,self.inputs,self.identity,{}, {'token':'fixed-control'})
+    def run_case(self, case):
+        with patch("lurker_lab.suites.linux.linux_create_policy.userspace_directory",
+                   return_value=case.work / "tmp/lurker-run/userspace"):
+            return linux_device_policy(case,self.inputs,self.identity,{}, {'token':'fixed-control'})
 
     def test_forced_owned_device_request_needs_the_exact_diagnostic_and_complete_ordinary_cleanup(self):
         case=self.make_case();self.run_case(case)

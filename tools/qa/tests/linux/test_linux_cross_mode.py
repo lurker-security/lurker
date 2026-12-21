@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites.planning.capacity import GIB, case_capacity
 from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.linux.linux_cross_mode import cross_mode_recipe
-from lurker_lab.suites.linux.linux_cross_mode_control import CrossMode, prove_kernel_backing
+from lurker_lab.suites.linux.linux_cross_mode_control import CrossMode, prove_kernel_backing, userspace_directory
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.worker import required_capabilities
 
@@ -23,6 +23,12 @@ class CrossModeTests(unittest.TestCase):
         self.assertEqual(measure.call_args.args[0]["work"], ("/assigned/work", GIB))
         self.assertTrue(record["admission_enforced"])
         self.assertFalse(record["ready"])
+
+    def test_session_root_matches_the_installed_cli_in_both_layouts(self):
+        with patch.object(Path, "exists", return_value=True):
+            self.assertEqual(userspace_directory(), Path("/run/lurker-run") / str(os.getuid()) / "userspace")
+        with patch.object(Path, "exists", return_value=False):
+            self.assertEqual(userspace_directory(), Path("/tmp/lurker") / str(os.getuid()) / "lurker-run/userspace")
 
     def test_login_mode_binds_a_nested_native_raw_mount_inside_its_session(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -41,6 +47,8 @@ class CrossModeTests(unittest.TestCase):
             }))
             mounted = (287, "0:74", "fuse.lurker-fs", "lurker-fs", ["rw"])
             raw = (245, "0:64", "fuse.veracrypt", "veracrypt", ["rw"])
+            self.enterContext(patch("lurker_lab.suites.linux.linux_cross_mode_control.userspace_directory",
+                                    return_value=session.parent))
             with patch.object(case, "loop_records", return_value=[]), \
                  patch("lurker_lab.suites.linux.linux_cross_mode_control.mount_at", return_value=mounted), \
                  patch("lurker_lab.suites.linux.linux_cross_mode_control.mounts") as mounts:

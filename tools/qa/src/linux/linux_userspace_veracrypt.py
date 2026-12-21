@@ -2,7 +2,6 @@
 
 import hashlib
 import os
-from pathlib import Path
 import platform
 import secrets
 import shutil
@@ -10,8 +9,8 @@ import shutil
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from .linux_create_policy import no_private_sessions, userspace_directory
-from .linux_cross_mode_control import mount_at
+from .linux_create_policy import no_private_sessions
+from .linux_cross_mode_control import mount_at, userspace_directory
 from .linux_loop_identity import storage_source_record
 from .linux_userspace_mount import IMAGE_BYTES, PROVIDERS, login_session, worker_alive
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
@@ -72,10 +71,7 @@ class UserspaceVault:
         self.session = None
         self.binary = installed_candidate(case, state)
         self.environment = private_environment(case, inputs)
-        # The private CLI environment has no XDG_RUNTIME_DIR. The portable
-        # runtime uses the login UID under /tmp/lurker, independent of TMPDIR.
-        self.runtime_base = Path('/tmp/lurker') / str(identity.uid)
-        self.runtime = userspace_directory(self.runtime_base)
+        self.runtime = userspace_directory()
         self.source = case.work / 'payload/image'
         self.target = self.source.with_name('mount')
         self.source.parent.mkdir(mode=0o700)
@@ -86,7 +82,7 @@ class UserspaceVault:
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
 
     def released(self, label, *, cleanup=False):
-        if self.inventory(label, cleanup=cleanup) != self.before or not no_private_sessions(self.runtime_base):
+        if self.inventory(label, cleanup=cleanup) != self.before or not no_private_sessions():
             return False
         if self.session and any(worker_alive(worker) for worker in self.session['workers']):
             return False
@@ -285,7 +281,7 @@ def run_user_vault(lifecycle):
     lifecycle.before = lifecycle.inventory('before')
     if lifecycle.before.get('valid') is not True:
         case.block('setup', {'capability': 'native-storage-inventory'})
-    if not no_private_sessions(lifecycle.runtime_base):
+    if not no_private_sessions():
         case.block('setup', {'capability': 'idle-login-user-runtime'})
     case.check('native-inventory-readable', True)
     available, required = shutil.disk_usage(lifecycle.source.parent).free, IMAGE_BYTES + 64 * 1024**2

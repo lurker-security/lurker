@@ -21,6 +21,14 @@ STEPS = (
 PAYLOAD = b"Lurker cross-mode regular-file fixture\n"
 
 
+def userspace_directory():
+    """The private CLI environment has no XDG_RUNTIME_DIR. Lurker ignores TMPDIR here."""
+    base = Path("/run/lurker-run")
+    uid = str(os.getuid())
+    root = base / uid if base.exists() else Path("/tmp/lurker") / uid / "lurker-run"
+    return root / "userspace"
+
+
 def mounts():
     for line in Path("/proc/self/mountinfo").read_text().splitlines():
         fields = line.split()
@@ -129,9 +137,7 @@ class CrossMode:
         return json.loads(result.stdout)["loopdevices"]
 
     def login_sessions(self):
-        base = Path("/run/lurker-run")
-        root = base / str(os.getuid()) if base.exists() else self.runtime / "lurker-run"
-        return list(root.glob("userspace/volume-*/session.json"))
+        return list(userspace_directory().glob("volume-*/session.json"))
 
     def identify(self, mode):
         mount = self.mounts[mode]

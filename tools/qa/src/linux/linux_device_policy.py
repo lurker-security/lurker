@@ -40,7 +40,7 @@ def linux_device_policy(case,inputs,identity,state,owner):
     def preserved():
         try:
             return (set(os.listdir(payload))=={'key.bin','sentinel.bin'} and object_snapshot(key)==original_key
-                    and object_snapshot(sentinel)==original_sentinel and no_private_sessions(environment['TMPDIR']))
+                    and object_snapshot(sentinel)==original_sentinel and no_private_sessions())
         except (OSError,ValueError):return False
 
     try:
@@ -62,7 +62,7 @@ def linux_device_policy(case,inputs,identity,state,owner):
         case.check('device-writes-unchanged',verified is not None)
         case.check('keyfile-unchanged',object_snapshot(key)==original_key)
         case.check('sentinel-unchanged',object_snapshot(sentinel)==original_sentinel)
-        case.check('sessions-absent',no_private_sessions(environment['TMPDIR']))
+        case.check('sessions-absent',no_private_sessions())
         try:observed=installed_package_unchanged(state)
         except (OSError,ValueError,KeyError,TypeError):observed={'bytes_match':False,'admin_owned':False}
         case.add_evidence('installed-source-final',observed)

@@ -10,6 +10,7 @@ from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.file_crypto.file_objects import object_snapshot
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
+from .linux_cross_mode_control import userspace_directory
 from .linux_create_policy_recipe import linux_create_policy_recipe
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.storage.storage_inventory import capture_storage
@@ -18,19 +19,11 @@ from lurker_lab.suites.storage.storage_inventory import capture_storage
 SENTINEL = b"Preserve this unrelated policy-test file.\n"
 
 
-def userspace_directory(temporary):
-    from pathlib import Path
-    base = Path("/run/lurker-run")
-    if base.exists():
-        return base / str(os.getuid()) / "userspace"
-    return Path(temporary) / "lurker-run/userspace"
-
-
-def no_private_sessions(temporary):
+def no_private_sessions():
     """Permit only the ordinary empty operation lock, never a session or socket."""
     runtime = None
     try:
-        path = userspace_directory(temporary)
+        path = userspace_directory()
         if not os.path.lexists(path):
             return True
         runtime = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -79,7 +72,7 @@ def linux_create_policy(case, inputs, identity, state):
         try:
             return (not os.path.lexists(target) and set(os.listdir(payload)) == {"key.bin", "sentinel.bin"}
                     and object_snapshot(key) == original_key and object_snapshot(sentinel) == original_sentinel
-                    and no_private_sessions(environment["TMPDIR"]))
+                    and no_private_sessions())
         except (OSError, ValueError):
             return False
 
@@ -96,7 +89,7 @@ def linux_create_policy(case, inputs, identity, state):
         case.check("target-absent", not os.path.lexists(target))
         case.check("sentinel-unchanged", object_snapshot(sentinel) == original_sentinel)
         case.check("keyfile-unchanged", object_snapshot(key) == original_key)
-        case.check("sessions-absent", no_private_sessions(environment["TMPDIR"]))
+        case.check("sessions-absent", no_private_sessions())
         try:
             observed = installed_package_unchanged(state)
         except (OSError, ValueError, KeyError, TypeError):

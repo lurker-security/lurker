@@ -72,7 +72,7 @@ def linux_destination_refusal(case, inputs, identity, state):
         _, after = capture_storage(case, inputs, identity, environment, "storage-after")
         case.check("native-inventory-restored", before == after)
         case.check("no-active-create-lease",
-                   original_lease_released(target, original) and no_private_sessions(environment["TMPDIR"]))
+                   original_lease_released(target, original) and no_private_sessions())
         installed = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", installed)
         case.check("installed-source-unchanged", installed.get("bytes_match") is True and installed.get("admin_owned") is True)
@@ -81,7 +81,7 @@ def linux_destination_refusal(case, inputs, identity, state):
             try:
                 _, final = capture_storage(case, inputs, identity, environment, "storage-at-cleanup", cleanup=True)
                 if (before == final and os.listdir(payload) == [target.name]
-                        and original_lease_released(target, original) and no_private_sessions(environment["TMPDIR"])):
+                        and original_lease_released(target, original) and no_private_sessions()):
                     clean = cleanup_private_trees(case)
             except (OSError, ValueError):
                 pass

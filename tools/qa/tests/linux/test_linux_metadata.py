@@ -141,7 +141,7 @@ class LinuxMetadataControls(unittest.TestCase):
         with (patch(namespace + 'closed_ciphertext_digest', return_value='a'*64),
               patch(namespace + 'no_private_sessions', return_value=True) as empty):
             self.exercise('passphrase', case, fixture)
-        empty.assert_called_once_with(fixture.environment['TMPDIR'])
+        empty.assert_called_once_with()
         create, read = case.private_terminal_operation.call_args_list
         self.assertEqual(create.args[1], [self.binary, 'create', '--method', 'veracrypt',
                                           '--mode', 'unprivileged', '--cipher', 'twofish', self.image, '--size=512MiB'])
