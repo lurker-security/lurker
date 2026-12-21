@@ -1,3 +1,4 @@
+from hashlib import sha256
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -5,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes, read_json
-from lurker_lab.common.transport.ssh import RemoteError
+from lurker_lab.common.transport.ssh import RemoteCommandError, RemoteError
 from lurker_lab.suites.coordinator import receive_archive
 
 
@@ -20,9 +21,22 @@ class EvidenceRecoveryTests(unittest.TestCase):
         self.sleep = self.enterContext(patch("lurker_lab.suites.coordinator.time.sleep"))
         self.run = self.enterContext(patch("lurker_lab.suites.coordinator.subprocess.run"))
 
+        self.plan = {"schema": 3, "round": "round-test", "deadline": "2099-01-01T00:00:00Z"}
+        self.launch = self.folder / "launch"
+
     def receive(self):
         return receive_archive(self.transport, "python", ["tools", "digest", "bundle", "archive", "manifest"],
-                               self.folder, {"deadline": "2099-01-01T00:00:00Z"}, True)
+                               self.folder, self.plan, True, launch=self.launch)
+
+    def test_stop_during_transfer_keeps_the_partial_copy_for_later_collection(self):
+        self.launch.mkdir()
+        marker = dict(schema=1, round=self.plan["round"], plan_sha256=sha256(json_bytes(self.plan)).hexdigest())
+        (self.launch / "abort.json").write_bytes(json_bytes(marker))
+        self.run.return_value.returncode = 255
+        with self.assertRaisesRegex(RemoteCommandError, "collected again"):
+            self.receive()
+        self.assertTrue((self.folder / "partial-1.tar.gz").is_file())
+        self.sleep.assert_not_called()
 
     def test_recover_metadata_and_copy_without_worker_launch(self):
         self.transport.python.side_effect = [RemoteError("offline"), self.response, self.response]

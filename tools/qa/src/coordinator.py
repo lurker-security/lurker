@@ -376,7 +376,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
         return state
 
 
-def receive_archive(transport, python, arguments, incoming, plan, wait):
+def receive_archive(transport, python, arguments, incoming, plan, wait, *, launch):
     """Retry only transport failures against the original sealed bundle."""
     deadline = time.monotonic() + (timestamp(plan["deadline"]) - utc_now()).total_seconds()
     retry = wait and deadline > time.monotonic()
@@ -414,7 +414,7 @@ def receive_archive(transport, python, arguments, incoming, plan, wait):
         except (RemoteError, subprocess.TimeoutExpired) as error:
             if raw.exists():
                 raw.rename(incoming / f"partial-{progress['attempts']}.tar.gz")
-            if stopping(incoming.parents[2] / "launch", plan):
+            if stopping(launch, plan):
                 raise RemoteCommandError("The interrupted transfer can be collected again.", 1) from error
             if isinstance(error, subprocess.TimeoutExpired):
                 raise RemoteError("evidence transfer timed out") from error
@@ -482,7 +482,7 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
     try:
         arguments = [request["tools_path"], request["tools_sha256"], remote_bundle, remote_archive,
                      plan["round"], host.id, plan_sha, expected_manifest]
-        packed = receive_archive(transport, envelope["bootstrap"], arguments, incoming, plan, wait)
+        packed = receive_archive(transport, envelope["bootstrap"], arguments, incoming, plan, wait, launch=root / "launch")
         bundle = unpack_bundle(raw, packed["sha256"], incoming / "bundle", plan["round"], host.id, plan_sha, expected_manifest)
         with publication_lock if publication_lock is not None else nullcontext():
             accepted = ingest(root, plan, plan_sha, host.id, bundle.root)
