@@ -82,7 +82,11 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Remove R05 and Y03 from QA. Keep source checks with Build. All 83 planner and 36 operation controls passed.
 - [x] Start the product plan with B05. Use B06 only for restoration. All 182 local controls passed.
   All 1,935 keys and procedure digests match. The planner can read earlier source archives separately.
-- [ ] Add a desktop Shredder case. Use one private sample file on the private X11 display.
+- [x] Add a desktop Shredder case. Use one private sample file on the private X11 display.
+  The 21 X11 checks and 72 driver, planner and report checks passed. Check the installed application next.
+  The new plan has 1,923 product cases, 60 common variants, 174 shared variants and 238 single-host variants.
+  The 1,935 earlier entries still match. The ten new entries use the private file. The 22 host operations stay separate.
+- [x] Check inventory selection at widths of 390 and 1,330 pixels. The Shredder filter gives ten assignments.
 - [ ] Check V05 again. Keep the FAT32 sync and busy mount failures in the report.
 - [x] Resolve the Mac system path for the job. The 27 controls passed. R06 verified the fixtures and CLI write.
 - [x] Verify release after an incomplete Mac desktop open. The recovery command checked the original inventory.
