@@ -10,6 +10,7 @@ import "fonts/JetBrainsMono-Regular.ttf";
 import "fonts/JetBrainsMono-Medium.ttf";
 
 export struct Entry { group: string, name: string, title: string, icon: image }
+import { ConsoleDialog } from "console.slint";
 import { Expander } from "expander.slint";
 import { Alternative, Field, Tick, Small, Rule, ChoiceRow, ModeChoice, Press, Selector, Editor } from "controls.slint";
 export { Field, Alternative }
@@ -70,6 +71,11 @@ export component MainWindow inherits Window {
     in-out property <[string]> method-reasons;
     in-out property <[Field]> fields;
     in-out property <bool> busy;
+    in-out property <bool> console-active;
+    in-out property <string> console-output;
+    in-out property <bool> console-current;
+    in-out property <bool> console-new;
+    callback console-reply(string, string);
     in-out property <bool> dragging;
     in-out property <string> message;
     in-out property <bool> short-message;
@@ -417,6 +423,11 @@ export component MainWindow inherits Window {
         }
     }
     if root.busy: Rectangle { background: Style.busy-overlay; TouchArea { } }
+    if root.console-active: ConsoleDialog {
+        output: root.console-output;
+        current: root.console-current; new-password: root.console-new;
+        reply(choice, text) => { root.console-reply(choice, text); }
+    }
     if root.message != "" || root.device-names.length > 0: Rectangle {
         background: Style.overlay; TouchArea { }
         Rectangle {

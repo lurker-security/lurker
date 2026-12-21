@@ -8,6 +8,7 @@ mod modes;
 mod navigation;
 mod sessions;
 mod shredder;
+mod veracrypt;
 
 use helper::{resolve_helper_path, run_helper};
 use logic::{model, select};
@@ -27,6 +28,9 @@ use std::{
 slint::include_modules!();
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(result) = veracrypt::worker() {
+        return result.map_err(Into::into);
+    }
     let backend = BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("software".into());
@@ -140,6 +144,10 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
         }
     }
     window.set_upgrade(false);
+    if veracrypt::interactive(&req) {
+        veracrypt::start(window, args, secrets);
+        return Ok(());
+    }
     let weak = window.as_weak();
     thread::spawn(move || {
         let result = execute(args, secrets).map_err(|e| e.message);
@@ -289,6 +297,9 @@ fn bind(window: &MainWindow) {
     let w = window.as_weak();
     window.window().on_close_requested(move || {
         if let Some(w) = w.upgrade() {
+            if w.get_console_active() {
+                w.invoke_console_reply("cancel".into(), "".into());
+            }
             w.invoke_dismiss();
         }
         slint::CloseRequestResponse::HideWindow

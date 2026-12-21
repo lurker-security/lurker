@@ -128,8 +128,8 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (Open, _) => "Unlock the vault and optionally mount its filesystem.",
         (Close, _) => "Unmount to keep a vault unlocked, or close it to lock it.",
         (Mount, _) => "Unlock the source and expose its contents at a mountpoint.",
-        (ChangeKey | MetadataBackup | MetadataRestore, 0) if os != "netbsd" => {
-            "For VeraCrypt, run this action in a terminal to answer its native prompts."
+        (ChangeKey, 0) if method == "veracrypt" => {
+            "Answer VeraCrypt’s prompts in the next dialog. Send each credential only when requested."
         }
         (Session, _) => "View open vaults and mounted directories.",
         (GeneratePassphrase, _) => "Choose a length and the characters to include.",
@@ -494,12 +494,14 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     } else {
         matches!(a, Create | ChangeKey | AddKey)
     };
-    let keyfile = a.spec().accepts("key-file")
-        && (a != Check || file || m == "veracrypt")
-        && (cms
-            || luks
-            || matches!(m, "veracrypt" | "pefs" | "geli")
-            || m == "Automatic" && (!directory || cfg!(target_os = "freebsd")));
+    let keyfile =
+        !(m == "veracrypt" && cfg!(target_os = "dragonfly") && matches!(a, ChangeKey | TestKey))
+            && a.spec().accepts("key-file")
+            && (a != Check || file || m == "veracrypt")
+            && (cms
+                || luks
+                || matches!(m, "veracrypt" | "pefs" | "geli")
+                || m == "Automatic" && (!directory || cfg!(target_os = "freebsd")));
     if file {
         if current {
             fields.push(field(
@@ -813,5 +815,10 @@ mod tests {
         assert!(has(Check, 0, "veracrypt", "$current"));
         assert!(!methods(MetadataRestore.spec(), 0, "linux").contains(&"veracrypt"));
         assert!(methods(TestKey.spec(), 0, "linux").contains(&"veracrypt"));
+        assert_eq!(
+            navigation::variants("Keys", 0, "linux", "veracrypt"),
+            [ChangeKey, TestKey]
+        );
+        assert!(methods(ChangeKey.spec(), 0, "macos").contains(&"veracrypt"));
     }
 }

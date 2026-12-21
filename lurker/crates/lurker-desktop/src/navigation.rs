@@ -20,9 +20,9 @@ pub fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
         .split_whitespace()
         .filter(|m| category(m) == tab && on_platform(m, os))
         .filter(|&m| match (m, spec.action) {
-            // Native console prompts cannot safely be filled by a GUI worker.
-            ("veracrypt", ChangeKey | MetadataBackup | MetadataRestore) => false,
-            ("veracrypt", TestKey | Check) => os == "linux",
+            ("veracrypt", MetadataBackup | MetadataRestore) => false,
+            ("veracrypt", TestKey) => matches!(os, "linux" | "dragonfly"),
+            ("veracrypt", Check) => os == "linux",
             ("veracrypt", MetadataDump) => os != "dragonfly",
             ("luks1", _) if os == "dragonfly" => matches!(
                 spec.action,
