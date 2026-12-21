@@ -14,7 +14,6 @@ from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycl
 from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
-from lurker_lab.suites.dragonfly.dragonfly_preferences import dragonfly_preferences_recipe
 from lurker_lab.suites.freebsd.freebsd_preferences import freebsd_preferences_recipe
 from lurker_lab.suites.netbsd.netbsd_preferences import netbsd_preferences_recipe
 from lurker_lab.suites.netbsd.netbsd_partition_case import netbsd_partition_recipe
@@ -105,7 +104,7 @@ class StorageCaseInputControls(unittest.TestCase):
         self.assertEqual(case.cleanup,'not-needed')
 
     def test_default_bsd_lifecycles_admit_the_pinned_inputs_before_backing_creation(self):
-        preferences = (freebsd_preferences_recipe('cryfs'), dragonfly_preferences_recipe('cryfs'),
+        preferences = (freebsd_preferences_recipe('cryfs'),
                        netbsd_preferences_recipe(), openbsd_preferences_recipe())
         for base in preferences:
             host = base['host']

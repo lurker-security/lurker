@@ -16,7 +16,7 @@ NEGATIVE_CASES = {
 REBOOT_OPERATIONS = {"freebsd-geli-reboot", "linux-storage-reboot", "linux-directory-reboot",
                      "netbsd-storage-reboot", "netbsd-directory-reboot", "openbsd-storage-reboot",
                      "openbsd-directory-reboot", "openbsd-raid1c-reboot",
-                     "dragonfly-storage-reboot", "dragonfly-directory-reboot", "dragonfly-combined-reboot",
+                     "dragonfly-storage-reboot",
                      "freebsd-directory-reboot", "bsd-veracrypt-reboot"}
 
 
@@ -27,9 +27,9 @@ def _execution_phase(row, recipe):
         return PHASES[recipe["phase"]]
     identifier = row.get("id", recipe.get("id"))
     variant = row["key"].rsplit("/", 1)[-1]
-    if identifier in {"V10", "F06", "N06", "Y07"} or recipe.get("operation") in REBOOT_OPERATIONS:
+    if identifier in {"V10", "F06", "N06"} or recipe.get("operation") in REBOOT_OPERATIONS:
         return PHASES["reboot"]
-    if identifier in {"R03", "N01", "O02"} or (identifier == "Y06" and variant in {"worker-loss", "monitor-loss"}):
+    if identifier in {"R03", "N01", "O02"}:
         return PHASES["recovery"]
     if ((identifier in NEGATIVE_CASES and variant != "happy-only")
             or (identifier in {"M02", "M04"} and recipe["parameters"]["negative"])):

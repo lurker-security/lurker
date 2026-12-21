@@ -175,7 +175,7 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
         supported = reboot_scope_keys(host.id)
     if host.id == 'freebsd':
         supported = (*supported, *REBOOT_KEYS.values())
-    if per_case and host.id in {'netbsd', 'dragonflybsd'}:
+    if per_case and host.id == 'netbsd':
         supported = (*supported, PLATFORM_REBOOT_KEYS[host.id])
     if per_case and plan.get('schema') == 3 and plan['round'].startswith('campaign-') and host.id in WORKER_REBOOT_HOSTS:
         supported = (power_recipe(host.id)['key'],)

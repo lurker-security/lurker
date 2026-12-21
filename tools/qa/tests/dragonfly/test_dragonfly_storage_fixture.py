@@ -6,8 +6,6 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.suites.dragonfly import dragonfly_mount
 from lurker_lab.suites.linux import linux_reboot_case
-from lurker_lab.suites.dragonfly.dragonfly_plain_hammer2 import (administrator_dragonfly_plain_backing_source, dragonfly_data_fsid,
-                                                      same_reopened_hammer2)
 from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import DRAGONFLY_FIXTURE_BASE, administrator_dragonfly_fixture_source
 from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import dragonfly_fixture_operation
 
@@ -55,35 +53,6 @@ class DragonFlyStorageFixtureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'mounted directory changed'):
                 dragonfly_mount.read_dragonfly_mount('/assigned')
             self.assertEqual([call.args for call in close.call_args_list], [(21,), (20,)])
-
-    def test_hammer2_formatter_selects_the_data_id(self):
-        filesystem = 'dcb3c2f1-f444-11f1-8467-010000000000'
-        data = 'PFS "DATA"\n    clid dcb3c2ab-f444-11f1-8467-010000000000\n    fsid ' + filesystem + '\n'
-        local = data.replace('DATA', 'LOCAL').replace(filesystem, 'dcb3c17d-f444-11f1-8467-010000000000')
-        self.assertEqual(dragonfly_data_fsid(local + data), filesystem)
-        for invalid in (local, data + data, data.replace(filesystem, '00000000-0000-0000-0000-000000000000')):
-            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
-                dragonfly_data_fsid(invalid)
-
-    def test_reopened_hammer2_preserves_the_original_image_and_filesystem(self):
-        previous = {
-            'boot': 'old',
-            'backing': {'vnode': {'inode': 10, 'rdev': 20}, 'root': {'device': 20, 'inode': 1},
-                        'superblock': {'pfs_fsid': 'old-pfs', 'cluster_uuid': 'old-cluster'}},
-            'directory': {'device': 20, 'inode': 11},
-        }
-        old = previous['backing']
-        reopened = previous | {
-            'boot': 'new',
-            'backing': old | {'vnode': old['vnode'] | {'rdev': 21}, 'root': old['root'] | {'device': 21}},
-            'directory': {'device': 21, 'inode': 11},
-        }
-        self.assertTrue(same_reopened_hammer2(previous, reopened))
-        self.assertFalse(same_reopened_hammer2(previous, reopened | {'directory': {'device': 21, 'inode': 12}}))
-        for key in ('pfs_fsid', 'cluster_uuid'):
-            backing = reopened['backing'] | {'superblock': old['superblock'] | {key: 'replacement'}}
-            self.assertFalse(same_reopened_hammer2(previous, reopened | {'backing': backing}))
-        compile(administrator_dragonfly_plain_backing_source(allow_reboot=True), 'DragonFly HAMMER2 reboot', 'exec')
 
     def test_native_authority_enforces_the_fixture_path_cap_and_fixed_actions(self):
         transaction = 'f' * 32

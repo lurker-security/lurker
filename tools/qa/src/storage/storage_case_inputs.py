@@ -60,16 +60,12 @@ def prepare_storage_case_inputs(case,archive):
     case.guard();pins=storage_sources()
     operation = case.recipe.get('operation')
     host, identifier = case.recipe.get('host'), case.recipe.get('id')
-    bsd_lifecycle = (host == 'dragonflybsd' and (identifier, operation) in {
-                         ('Y07', 'dragonfly-combined-reboot'),
-                         ('Y04', 'dragonfly-preferences'), ('Y06', 'dragonfly-folder-lifecycle'), ('R03', 'dragonfly-folder-lifecycle'),
-                     }
-                     or identifier == 'R03' and (host, operation) in {
+    bsd_lifecycle = (identifier == 'R03' and (host, operation) in {
                          ('freebsd', 'freebsd-preferences'), ('netbsd', 'netbsd-preferences'),
                          ('openbsd', 'openbsd-preferences'),
                      }
                      or identifier == 'V02' and operation in {
-                         'freebsd-preferences', 'netbsd-preferences', 'openbsd-preferences', 'dragonfly-preferences',
+                         'freebsd-preferences', 'netbsd-preferences', 'openbsd-preferences',
                      })
     bsd_veracrypt = (operation == 'bsd-veracrypt-profile'
                     and (identifier == 'V01' and host in {'freebsd', 'openbsd', 'dragonflybsd'}
@@ -93,7 +89,7 @@ def prepare_storage_case_inputs(case,archive):
                                                         'netbsd-storage-reboot','netbsd-directory-reboot',
                                                         'openbsd-storage-reboot','openbsd-directory-reboot',
                                                         'dragonfly-storage-reboot',
-                                                        'dragonfly-directory-reboot','freebsd-directory-reboot',
+                                                        'freebsd-directory-reboot',
                                                         'bsd-veracrypt-reboot'})
             or json_bytes(case.recipe['parameters'].get('inputs'))!=json_bytes(pins)
             or case.recipe['assertions'][len(case.steps)]['id']!='pinned-inputs-match'):

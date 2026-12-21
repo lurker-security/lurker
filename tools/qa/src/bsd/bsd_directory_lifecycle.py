@@ -19,11 +19,10 @@ def bsd_directory_lifecycle_recipe(preferences):
 
 
 def run_bsd_directory_case(lifecycle, archive):
-    if lifecycle.case.recipe['id'] in {'R03', 'V02', 'Y04'}:
+    if lifecycle.case.recipe['id'] in {'R03', 'V02'}:
         prepare_storage_case_inputs(lifecycle.case, archive)
     return lifecycle.run()
 
 
 def exercise_bsd_directory_lifecycle(lifecycle, secret):
-    observe = lifecycle.observe_go_mount if lifecycle.case.recipe['id'] == 'Y04' else None
-    return exercise_directory_lifecycle(lifecycle, secret, bsd_directory_access_and_features, mount_observations=observe)
+    return exercise_directory_lifecycle(lifecycle, secret, bsd_directory_access_and_features)

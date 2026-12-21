@@ -61,7 +61,7 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertFalse(any(r["phase"] in {"source", "build"} for r in frozen["catalog"]["recipes"].values()))
             self.assertTrue(read_json(archive / "fixtures.json")["reader_seeds"]["available"])
             self.assertEqual({row["host"] for row in frozen["plan"]["plan"]}, set(HOST_IDS))
-            self.assertFalse(any(row["id"] in {"V10", "F06", "N06", "Y07"} for row in frozen["plan"]["plan"]))
+            self.assertFalse(any(row["id"] in {"V10", "F06", "N06"} for row in frozen["plan"]["plan"]))
             presentation = frozen["presentation"]
             self.assertEqual(presentation["schema"], 2)
             self.assertEqual(set(presentation["labels"]), {r["id"] for r in frozen["plan"]["plan"]})

@@ -68,8 +68,6 @@ from lurker_lab.suites.netbsd.netbsd_reboot_recipe import OPERATION as NETBSD_RE
 from lurker_lab.suites.openbsd.openbsd_directory_reboot import OPERATION as OPENBSD_DIRECTORY_REBOOT
 from lurker_lab.suites.openbsd.openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
 from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
-from lurker_lab.suites.dragonfly.dragonfly_combined_reboot import OPERATION as DRAGONFLY_COMBINED_REBOOT
-from lurker_lab.suites.dragonfly.dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT
 from lurker_lab.suites.freebsd.freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT
 from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
 from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
@@ -88,10 +86,9 @@ from lurker_lab.common.recipes.native_inputs import NativeInputs
 def required_capabilities(recipe):
     if recipe["operation"] == "cli-actions":
         return {"file.cms-shared"} if recipe["parameters"]["backend"] == "openssl" else set()
-    if (recipe['operation'] in {'dragonfly-preferences', 'openbsd-preferences'}
+    if (recipe['operation'] == 'openbsd-preferences'
             and recipe['id'] == 'V09' and recipe['parameters']['backend'] == 'cryfs'):
-        return {'file.cms-shared'} | ({'setting.openbsd.memory-maps'} if recipe['host'] == 'openbsd'
-                                       else {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
+        return {'file.cms-shared', 'setting.openbsd.memory-maps'}
     if recipe['operation'] in {'linux-userspace-veracrypt-refusal', 'linux-userspace-veracrypt-file'}:
         return {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse'}
     if recipe['operation'] == 'release-build':
@@ -122,10 +119,6 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'openbsd-preferences', OPENBSD_DIRECTORY_REBOOT, OPENBSD_SOFTRAID_METADATA,
                                OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL, OPENBSD_RAID1C_REBOOT}:
         return {'setting.openbsd.memory-maps'}
-    if recipe['operation'] == DRAGONFLY_COMBINED_REBOOT:
-        return {'fuse.device-access', 'setting.dragonfly.stock-fuse', 'setting.dragonfly.device-mapper'}
-    if recipe['operation'] in {'dragonfly-preferences', 'dragonfly-folder-lifecycle', DRAGONFLY_DIRECTORY_REBOOT}:
-        return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
     if recipe['operation'] == 'freebsd-pefs-ufs2':
         return set()
     if recipe["operation"] == "firefox" and recipe["host"] in LINUX:
@@ -243,8 +236,7 @@ def required_tools(recipe):
         return {"python", tool} if tool else {"python"}
     operation = recipe["operation"]
     if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT,
-                     OPENBSD_RAID1C_REBOOT, DRAGONFLY_REBOOT, DRAGONFLY_DIRECTORY_REBOOT,
-                     DRAGONFLY_COMBINED_REBOOT, FREEBSD_DIRECTORY_REBOOT, BSD_VERACRYPT_REBOOT}:
+                     OPENBSD_RAID1C_REBOOT, DRAGONFLY_REBOOT, FREEBSD_DIRECTORY_REBOOT, BSD_VERACRYPT_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}
@@ -288,7 +280,7 @@ def required_tools(recipe):
                      "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
                      "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "netbsd-cgd-partition", "openbsd-preferences",
-                     "dragonfly-preferences", "dragonfly-folder-lifecycle", DRAGONFLY_LUKS1_PROFILE,
+                     DRAGONFLY_LUKS1_PROFILE,
                      DRAGONFLY_LUKS1_PARTITION, OPENBSD_SOFTRAID_METADATA}:
         return {"python", "cc"}
     if operation in {'file-output', 'file-truncated'}:

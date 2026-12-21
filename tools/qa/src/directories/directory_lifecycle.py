@@ -29,8 +29,7 @@ def directory_lifecycle_assertions(filesystem, names, *, mount_checks=()):
     return checks
 
 
-def exercise_directory_lifecycle(lifecycle, secret, access_observations, *, mount_observations=None,
-                                 reboot=False, resumed=False):
+def exercise_directory_lifecycle(lifecycle, secret, access_observations, *, reboot=False, resumed=False):
     case = lifecycle.case
     if not resumed:
         lifecycle.create_vault(secret)
@@ -45,8 +44,6 @@ def exercise_directory_lifecycle(lifecycle, secret, access_observations, *, moun
             case.add_evidence(phase + '-mount-error', {'problem': str(error)})
             matches = False
         case.check(phase + '-mount-identified', matches)
-        if mount_observations is not None:
-            mount_observations(phase, native)
         execute_directory_payload(lifecycle, phase, native)
         if phase == 'write' and not reboot:
             execute_directory_payload(lifecycle, 'namespace', native)

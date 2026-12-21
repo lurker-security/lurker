@@ -73,7 +73,7 @@ class DirectoryPayloadTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'terminal state'):
             directory_payload_receipt(envelope, observed | {'exit': 0}, mount, 'namespace', 1024, 1025)
 
-    def test_confirmed_boot_is_only_admitted_for_dragonfly_and_openbsd_readback(self):
+    def test_confirmed_boot_is_only_admitted_for_openbsd_readback(self):
         with tempfile.TemporaryDirectory() as root:
             request = {'schema': 1, 'work': str(Path(root).resolve()), 'phase': 'verify', 'mount': {},
                        'compiled': {}, 'transaction': 'a' * 32, 'lock': {}, 'confirmed_reboot': True}
@@ -84,6 +84,11 @@ class DirectoryPayloadTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'assigned native caller'):
                         directory_payload(request | {'phase': 'append'})
                     guard.assert_not_called()
+                    if system == 'DragonFly':
+                        with self.assertRaisesRegex(ValueError, 'assigned native caller'):
+                            directory_payload(request)
+                        guard.assert_not_called()
+                        continue
                     with self.assertRaisesRegex(ValueError, 'native guard'):
                         directory_payload(request)
                     guard.assert_called_once_with(request, system, allow_confirmed_reboot=True)

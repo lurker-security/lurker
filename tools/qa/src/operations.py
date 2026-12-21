@@ -78,13 +78,9 @@ from lurker_lab.suites.linux.linux_userspace_veracrypt import OPERATION as USERS
 from lurker_lab.suites.freebsd.freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
 from lurker_lab.suites.freebsd.freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, freebsd_reboot_case
 from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
-from lurker_lab.suites.dragonfly.dragonfly_combined_reboot import OPERATION as DRAGONFLY_COMBINED_REBOOT, dragonfly_combined_reboot_case
-from lurker_lab.suites.dragonfly.dragonfly_directory_reboot import OPERATION as DRAGONFLY_DIRECTORY_REBOOT, dragonfly_directory_reboot_case
 from lurker_lab.suites.freebsd.freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT, freebsd_directory_reboot_case
 from lurker_lab.suites.linux.linux_reboot_case import dragonfly_reboot_case, linux_reboot_case, netbsd_reboot_case, openbsd_reboot_case
 from lurker_lab.suites.linux.linux_reboot_recipe import OPERATION as LINUX_REBOOT
-from lurker_lab.suites.dragonfly.dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
-from lurker_lab.suites.dragonfly.dragonfly_folder_lifecycle import OPERATION as DRAGONFLY_FOLDER_LIFECYCLE, dragonfly_folder_lifecycle_case
 from lurker_lab.suites.macos.macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from lurker_lab.suites.macos.macos_image_storage import OPERATION as MACOS_IMAGE_STORAGE, macos_image_storage_case
 from lurker_lab.suites.macos.macos_ext4_storage import OPERATION as MACOS_EXT4_STORAGE, macos_ext4_storage_case
@@ -160,8 +156,7 @@ def supported_operations(host_id):
         result.add(BSD_VERACRYPT_PROFILE)
     if host_id == "dragonflybsd":
         result.update({DRAGONFLY_GO_ABI, DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE,
-                       DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_PREFERENCES, DRAGONFLY_FOLDER_LIFECYCLE, DRAGONFLY_REBOOT,
-                       DRAGONFLY_DIRECTORY_REBOOT, DRAGONFLY_COMBINED_REBOOT,
+                       DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_REBOOT,
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
     result.update({"package-install", "package-cycle", "cli-actions", "cli-contract", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.update({"macos-desktop-smoke", "macos-desktop-controls"} if host_id == "macos"
@@ -237,10 +232,6 @@ def execute_case(case, context):
         return openbsd_directory_reboot_case(case, context)
     if operation == DRAGONFLY_REBOOT:
         return dragonfly_reboot_case(case, context)
-    if operation == DRAGONFLY_COMBINED_REBOOT:
-        return dragonfly_combined_reboot_case(case, context)
-    if operation == DRAGONFLY_DIRECTORY_REBOOT:
-        return dragonfly_directory_reboot_case(case, context)
     if operation == FREEBSD_DIRECTORY_REBOOT:
         return freebsd_directory_reboot_case(case, context)
     if operation == LINUX_DIRECTORY_REBOOT:
@@ -252,11 +243,6 @@ def execute_case(case, context):
     if operation == DRAGONFLY_LUKS1_PARTITION:
         return dragonfly_luks1_partition_case(case, inputs, identity, state, context['archive'], context['lock'],
                                               context.get('assigned_devices', ()))
-    if operation == DRAGONFLY_PREFERENCES:
-        return dragonfly_preferences_case(case, inputs, identity, state, context['lock'], context.get('archive'),
-                                          assignments=context.get('assigned_devices', ()))
-    if operation == DRAGONFLY_FOLDER_LIFECYCLE:
-        return dragonfly_folder_lifecycle_case(case, inputs, identity, state, context['lock'], context['archive'])
     if operation == "gentoo-ufs1-device":
         return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == LINUX_LUKS_DEVICE:

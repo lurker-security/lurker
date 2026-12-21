@@ -13,7 +13,7 @@ class PermissionSelection(unittest.TestCase):
         hosts = {name: dict(allow_reboot=name in enabled, allow_hardware_stress_tests=name not in enabled)
                  for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
-        reboots = [row for row in rows if row["id"] in {"V10", "F06", "N06", "Y07"}]
+        reboots = [row for row in rows if row["id"] in {"V10", "F06", "N06"}]
         self.assertEqual({row["host"] for row in reboots}, enabled)
         self.assertEqual(len(reboots), 13)
         self.assertEqual({row["host"] for row in rows if row["id"] == "V04"}, set(HOST_IDS))
@@ -57,11 +57,9 @@ class PermissionSelection(unittest.TestCase):
 
     def test_private_virtual_disk_exempts_only_the_external_disk_requirement(self):
         from lurker_lab.suites.planning.permissions import missing_permission
-        recipe = {"operation": "dragonfly-combined-reboot", "host": "dragonflybsd",
+        recipe = {"operation": "freebsd-guardian-device", "host": "freebsd",
                   "fixture": "assigned-gpt-partition", "parameters": {"native_virtual_disk": True}}
         host = {"devices": [], "allow_physical_device_tests": False}
-        self.assertEqual(missing_permission(recipe, host), "allow_reboot = true")
-        host["allow_reboot"] = True
         self.assertIsNone(missing_permission(recipe, host))
         self.assertEqual(missing_permission(recipe | {"parameters": {}}, host), "an assigned disposable disk")
         self.assertEqual(missing_permission(recipe | {"fixture": "physical-sample"}, host),
@@ -184,7 +182,7 @@ class PackageOnlyCatalog(unittest.TestCase):
             with self.subTest(identifier=identifier), self.assertRaisesRegex(ValueError, "unavailable QA"):
                 qa_catalog(reboot_hosts=set(), cases=[identifier])
         for host, token in (("macos", "/device/"), ("openbsd", "/device/"), ("netbsd", "/device/"),
-                            ("freebsd", "/device/"), ("dragonflybsd", "/device-backed-dir/"),
+                            ("freebsd", "/device/"),
                             ("debian", "/ufs1/"), ("macos", "/ext4/"), ("freebsd", "/hammer2/")):
             item = next(r for r in self.original[0]["recipes"].values() if r["host"] == host and token in r["key"])
             with self.subTest(key=item["key"]), self.assertRaisesRegex(ValueError, "disabled"):

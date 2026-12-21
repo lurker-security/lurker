@@ -55,11 +55,10 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                        "bsd-veracrypt-refusal", "bsd-veracrypt-profile",
                                                        "freebsd-directory-reboot"} - freebsd_storage - veracrypt_reboot
         self.assertEqual(supported_operations("dragonflybsd"),
-                         bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile", "dragonfly-preferences",
+                         bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile",
                                      "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "storage-option-refusal",
                                      "dragonfly-luks1-profile", "dragonfly-luks1-partition", "dragonfly-fat32-exchange",
-                                     "dragonfly-folder-lifecycle", "dragonfly-storage-reboot",
-                                     "dragonfly-directory-reboot", "dragonfly-combined-reboot"} | veracrypt_reboot)
+                                     "dragonfly-storage-reboot"} | veracrypt_reboot)
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common)

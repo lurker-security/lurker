@@ -55,11 +55,11 @@ class RoundRebootTests(unittest.TestCase):
         self.assertEqual([call.args[0] for call in sleep.call_args_list], [30, 60])
         self.assertEqual([(c.args[4], c.args[6]) for c in job.call_args_list], [('observe-claim', digest)] * 4)
 
-    def test_dragonfly_combined_reboot_requires_the_original_per_case_checkpoint(self):
+    def test_netbsd_shutdown_requires_the_original_per_case_checkpoint(self):
         from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
         from lurker_lab.suites.round_reboot import continue_reboot_case
 
-        host = SimpleNamespace(id='dragonflybsd', allow_reboot=True, allow_hardware_stress_tests=False)
+        host = SimpleNamespace(id='netbsd', allow_reboot=True, allow_hardware_stress_tests=False)
         key = PLATFORM_REBOOT_KEYS[host.id]
         plan = {'round': 'round', 'plan': [{'key': key}]}
         state = {'result': {'case_key': key, 'host': host.id, 'round': plan['round']}}
@@ -71,22 +71,36 @@ class RoundRebootTests(unittest.TestCase):
             self.assertEqual(continue_reboot_case(*args, wait=False), state)
             self.assertEqual(observe.call_args.args[-2:], ('observe', str(self.job / reboot_stage_name(key))))
 
+    def test_dragonfly_v10_continues_from_the_file_checkpoint(self):
+        from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
+        from lurker_lab.suites.round_reboot import continue_reboot_case
+
+        host = SimpleNamespace(id='dragonflybsd', allow_reboot=True, allow_hardware_stress_tests=False)
+        key = next(key for key in reboot_scope_keys(host.id) if '/veracrypt/' in key)
+        plan = {'round': 'round', 'plan': [{'key': key}]}
+        state = {'result': {'case_key': key, 'host': host.id, 'round': plan['round']}}
+        args = (self.root, None, host, {'job_root': str(self.job), 'bootstrap': 'python'}, self.request, state, plan)
+        state['result']['checkpoint_schema'] = 2
+        with patch('lurker_lab.suites.round_reboot.remote_job', return_value={'status': 'absent'}) as observe:
+            self.assertEqual(continue_reboot_case(*args, wait=False), state)
+            self.assertEqual(observe.call_args.args[-2:], ('observe', str(self.job / reboot_stage_name(key))))
+
     @patch('lurker_lab.suites.round_reboot.capture')
     @patch('lurker_lab.suites.round_reboot.HostLock')
     @patch('lurker_lab.suites.round_reboot.observe_new_boot')
     @patch('lurker_lab.suites.round_reboot.launch_locked_reboot')
-    def test_y07_resume_after_v10_preserves_the_original_lock_and_never_relaunches(self, launch, boot, lock, capture):
-        from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
+    def test_veracrypt_resume_after_luks1_preserves_the_original_lock_and_never_relaunches(self, launch, boot, lock, capture):
+        from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
 
         host = SimpleNamespace(id='dragonflybsd', allow_reboot=True, allow_hardware_stress_tests=False)
-        key = PLATFORM_REBOOT_KEYS[host.id]
+        key = next(key for key in reboot_scope_keys(host.id) if '/veracrypt/' in key)
         original = self.request['identity'] | {'host_id': host.id, 'system': 'DragonFly', 'release': '6.5-DEVELOPMENT'}
         request = self.request | {'identity': original}
-        before = original | {'boot': 'after V10'}
+        before = original | {'boot': 'after LUKS1'}
         checkpoint = {'case_key': key, 'before': before}
-        capture.return_value = 'original Y07 probe'
+        capture.return_value = 'original VeraCrypt probe'
         launch.side_effect = [{'status': 'running'}, {'status': 'stopped'}]
-        confirmed = {'status': 'verified', 'after': before | {'boot': 'after Y07'}}
+        confirmed = {'status': 'verified', 'after': before | {'boot': 'after VeraCrypt'}}
         boot.side_effect = [OSError('interruption'), confirmed]
         args = self.root, None, host, request, self.job, checkpoint
         with self.assertRaisesRegex(OSError, 'interruption'):

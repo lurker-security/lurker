@@ -17,7 +17,6 @@ from .directory_busy import exercise_busy_close
 from .directory_credential_recipe import REFUSALS, credential_entry_secret
 from .directory_duplicate import exercise_duplicate_opens
 from .directory_profile import read_directory_profile
-from lurker_lab.suites.dragonfly.dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from lurker_lab.suites.file_crypto.file_objects import object_snapshot, same_protected_object
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.common.mount_paths import mount_root_metadata
@@ -96,8 +95,6 @@ def writable_freebsd_preferences_mount(mount, backend):
 
 
 def registered_native_mount_matches(identity, mount, system):
-    if system == 'dragonfly':
-        return isinstance(identity, str) and mount['mount_id'] == 'fsid:' + identity
     prefix = f'{system}-fsid:'
     if not isinstance(identity, str) or not identity.startswith(prefix):
         return False
@@ -113,7 +110,7 @@ def registered_native_mount_matches(identity, mount, system):
 
 def directory_request_fields(system):
     native = {'Linux': (), 'FreeBSD': ('backend', 'compiled'), 'NetBSD': ('compiled', 'vault'),
-              'OpenBSD': ('compiled', 'transaction', 'lock'), 'DragonFly': ('compiled', 'transaction', 'lock')}
+              'OpenBSD': ('compiled', 'transaction', 'lock')}
     return {'schema', 'phase', 'mount', 'work', *native[system]}
 
 
@@ -126,30 +123,29 @@ def directory_workload_guard(request, system, *, allow_confirmed_reboot=False):
         writable = writable_freebsd_preferences_mount(mount, request['backend'])
     elif system == 'NetBSD':
         writable = cryfs_mount_matches(mount, request['vault'])
-    else:
-        paths, observer = ((openbsd_preferences_paths, openbsd_preferences_observer) if system == 'OpenBSD'
-                           else (dragonfly_preferences_paths, dragonfly_preferences_observer))
-        _, target = paths(request['transaction'])
+    elif system == 'OpenBSD':
+        _, target = openbsd_preferences_paths(request['transaction'])
         if not isinstance(request['lock'], dict) or request['lock'].get('uid') != os.getuid():
             raise ValueError('Native preferences require the assigned lock login')
         writable = mount['filesystem'] == 'fuse' and mount['readonly'] is False
+    else:
+        raise ValueError('This host has no directory adapter.')
     if (work != work.resolve(strict=True) or mount['mountpoint'] != str(target)
             or mount['system'] != system or not writable):
         raise ValueError('Preferences require the exact writable mount in the case directory')
     options = {}
     if system in {'FreeBSD', 'NetBSD'}:
         options['probe'] = NativeMountProbe(request['compiled'])
-    if system in {'OpenBSD', 'DragonFly'}:
+    if system == 'OpenBSD':
         boot_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
-        read = observer(request['lock'], request['transaction'], **boot_options)
-        authority = 'openbsd_authority' if system == 'OpenBSD' else 'dragonfly_authority'
-        options['probe'] = NativeMountProbe(request['compiled'], **{authority: lambda path: read('mount')})
+        read = openbsd_preferences_observer(request['lock'], request['transaction'], **boot_options)
+        options['probe'] = NativeMountProbe(request['compiled'], openbsd_authority=lambda path: read('mount'))
     return MountGuard(mount['mountpoint'], mount, os.getuid(), **options)
 
 
 def login_preferences(request):
     system = platform.system()
-    if (system not in {'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD', 'DragonFly'} or not 0 < os.getuid() == os.geteuid()
+    if (system not in {'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD'} or not 0 < os.getuid() == os.geteuid()
             or not isinstance(request, dict) or set(request) != directory_request_fields(system)
             or type(request['schema']) is not int or request['schema'] != 1 or request['phase'] not in PHASES):
         raise ValueError('Preferences require the assigned login and fixed phase request')
@@ -480,9 +476,6 @@ class DirectoryPreferences:
             case.check(f'plain-{self.filesystem}-backing', False)
         if self.backing['status'] == 'blocked':
             case.cleanup = 'not-needed'
-            if (case.recipe['fixture'] == 'assigned-gpt-partition'
-                    and self.backing.get('capability') == 'verified-idle-dragonfly-gpt-partition'):
-                case.block('device', self.backing)
             case.block('setup', {'capability': 'case-storage-capacity', **self.backing})
         case.check(f'plain-{self.filesystem}-backing', self.backing['status'] == 'ready')
 
@@ -517,7 +510,7 @@ class DirectoryPreferences:
             elif case.recipe['id'] == 'V06':
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'),
                               after_first_payload=lambda _secret, native: exercise_busy_close(self, native))
-            elif case.recipe['id'] in {'V02', 'Y04'} and self.identity.system != 'Linux':
+            elif case.recipe['id'] == 'V02' and self.identity.system != 'Linux':
                 from lurker_lab.suites.bsd.bsd_directory_lifecycle import exercise_bsd_directory_lifecycle
                 exercise_bsd_directory_lifecycle(self, secrets.token_urlsafe(24).encode('ascii'))
             else:
