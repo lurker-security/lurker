@@ -92,15 +92,19 @@ class StoragePayloadManifestControls(unittest.TestCase):
         self.value['profile'] = 'installed-netbsd-storage-v1'
         self.assertEqual(self.load(), self.value)
 
+        source['bytes'] = 512 * 1024**2
+        slice_bytes = 511 * 1024**2
         self.value['profile'] = 'installed-netbsd-ntfs-v1'
         native['verification'] = 'disklabel'
         mount.update(source='/dev/cgd0a', filesystem='puffs|perfuse|fuseblk')
         chain.pop('ffs')
         chain.pop('wapbl')
         chain['ntfs'] = {'filesystem': 'ntfs', 'type': 'ntfs', 'filesystem_id': '1234567890abcdef',
-                         'raw_partition': '/dev/rcgd0a', 'within_slice': True}
+                         'raw_partition': '/dev/rcgd0a', 'within_slice': True,
+                         'slice_bytes': slice_bytes, 'filesystem_bytes': slice_bytes - 512}
         self.assertEqual(self.load(), self.value)
-        for key, invalid in (('raw_partition', '/dev/rcgd1a'), ('filesystem_id', '0' * 16), ('within_slice', False)):
+        for key, invalid in (('raw_partition', '/dev/rcgd1a'), ('filesystem_id', '0' * 16), ('within_slice', False),
+                             ('slice_bytes', source['bytes']), ('filesystem_bytes', slice_bytes + 512)):
             original = chain['ntfs'][key]
             chain['ntfs'][key] = invalid
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'original NetBSD CGD/NTFS'):
@@ -114,7 +118,8 @@ class StoragePayloadManifestControls(unittest.TestCase):
         native['verification'] = 'disklabel'
         chain.pop('ntfs')
         chain['fat32'] = {'filesystem': 'fat32', 'type': 'fat32', 'filesystem_id': '1234abcd',
-                          'raw_partition': '/dev/rcgd0a'}
+                          'raw_partition': '/dev/rcgd0a', 'slice_bytes': slice_bytes,
+                          'filesystem_bytes': slice_bytes}
         with self.assertRaisesRegex(ValueError, 'original NetBSD CGD/FAT32'):
             self.load()
         mount['filesystem'] = 'msdos'
