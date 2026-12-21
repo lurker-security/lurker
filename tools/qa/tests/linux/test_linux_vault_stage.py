@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux.linux_vault_stage import vault_stage
+from lurker_lab.suites.linux.linux_vault_stage import vault_stage, vault_target
 
 
 @unittest.skipUnless(Path('/proc/self/fd').is_dir(), 'Linux process descriptors required')
@@ -63,3 +63,29 @@ class VaultStage(unittest.TestCase):
             self.read(descriptor=None)
         with self.assertRaises(ValueError):
             self.read()
+
+
+    def test_native_format_binds_the_original_descriptor(self):
+        stage, source = self.read()
+        args = [b'cryptsetup', b'luksFormat', os.fsencode(self.fd)]
+        params = (args, {'pid': self.pid}, stage, source, 'format', {'uid': os.getuid()})
+        self.assertEqual(vault_target(*params, prompt=self.fd), self.fd)
+        with self.assertRaises(ValueError):
+            vault_target(*params, prompt='/proc/15/fd/5')
+        with self.assertRaises(ValueError):
+            vault_target(args[:-1], *params[1:])
+
+    def test_only_the_original_writable_autoclear_loop_can_initialize(self):
+        stage, source = self.read()
+        args = [b'cryptsetup', b'open', b'/dev/loop42', b'lurker_name']
+        params = (args, {'pid': self.pid}, stage, source, 'initialize', {'uid': os.getuid()})
+        with patch('lurker_lab.suites.linux.linux_vault_stage.observe_linux_loop') as loop:
+            loop.return_value = dict(readonly=False, autoclear=True)
+            self.assertEqual(vault_target(*params, prompt=stage), '/dev/loop42')
+            self.assertEqual(loop.call_args.args[0]['expected_image'], source)
+            with self.assertRaises(ValueError):
+                vault_target(*params, prompt='/dev/loop9')
+            for change in (dict(readonly=True), dict(autoclear=False)):
+                loop.return_value = dict(readonly=False, autoclear=True) | change
+                with self.assertRaises(ValueError):
+                    vault_target(*params, prompt='/dev/loop42')

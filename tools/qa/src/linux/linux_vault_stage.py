@@ -1,7 +1,7 @@
 """Identify the private container held by the installed Linux workflow."""
 
 from lurker_lab.common.mount_paths import open_mount_directory
-from .linux_loop_identity import storage_source_record
+from .linux_loop_identity import observe_linux_loop, storage_source_record
 
 
 def vault_stage(image, uid, *, descriptor=None, pid=None, stage=None):
@@ -55,3 +55,38 @@ def vault_stage(image, uid, *, descriptor=None, pid=None, stage=None):
         return stage, source
     finally:
         os.close(directory)
+
+
+def vault_target(arguments, process, stage, source, phase, owner, *, prompt=None,
+                 allow_confirmed_reboot=False, helper=False):
+    """Check the file descriptor for format and its kernel loop for initial open."""
+    import os
+    from pathlib import Path
+    import re
+
+    image = Path(stage).parent.parent / 'image'
+    uid = 0 if helper else owner['uid']
+    if phase == 'initialize':
+        if len(arguments) < 3:
+            raise ValueError('Missing initial loop device.')
+        target = os.fsdecode(arguments[-2])
+        if not re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})', target):
+            raise ValueError('Initialization requires a whole loop device.')
+        descriptor = None
+    else:
+        index = arguments.index(b'luksFormat')
+        if index + 1 >= len(arguments):
+            raise ValueError('Missing format descriptor.')
+        target = descriptor = os.fsdecode(arguments[index + 1])
+    if prompt is not None and prompt not in (target, stage):
+        raise ValueError('The prompt and native command have different targets.')
+    _, actual = vault_stage(image, uid, descriptor=descriptor, pid=process['pid'], stage=stage)
+    if actual != source:
+        raise ValueError('The original private file changed.')
+    if phase == 'initialize':
+        request = dict(schema=1, lock=owner, image=stage, loop=target, expected_image=source)
+        observed = observe_linux_loop(request, allow_confirmed_reboot=allow_confirmed_reboot,
+                                      helper_stage=helper)
+        if observed['readonly'] or not observed['autoclear']:
+            raise ValueError('The initialization loop has different access or ownership.')
+    return target

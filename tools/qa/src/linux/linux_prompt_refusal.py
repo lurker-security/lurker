@@ -122,7 +122,7 @@ def cancel_refusal(request):
 
 
 def refusal_program():
-    functions = (vault_stage, refused_format, check_formatter, cancel_refusal)
+    functions = (refused_format, check_formatter, cancel_refusal)
     return (cryptsetup_policy_primitives_source() + '\n'
             + '\n'.join(inspect.getsource(f) for f in functions)
             + '\nprint(json.dumps(cancel_refusal(json.load(sys.stdin))))\n')

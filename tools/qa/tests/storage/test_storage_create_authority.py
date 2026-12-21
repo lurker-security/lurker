@@ -57,7 +57,7 @@ class CreateAuthorityControls(unittest.TestCase):
         phase=request['phase'];initialize=phase=='initialize'
         crypto=self.client|{'pid':4002 if initialize else 4001,'ppid':3001,'start_ticks':75 if initialize else 74,
                             'uids':[0 if initialize else os.getuid()]*4}
-        policy=({'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks','readonly':False,
+        policy=({'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks2','readonly':False,
                  'credential_transport':'native-tty','mapper':'lurker_test'} if initialize else
                 {'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks2','cipher':'aes-xts-plain64',
                  'key_bits':512,'kdf':'argon2id','memory_limit_kib':1048576,'calibration_target_ms':5000,

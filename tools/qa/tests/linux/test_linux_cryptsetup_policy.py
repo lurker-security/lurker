@@ -14,7 +14,7 @@ from lurker_lab.suites.linux.linux_cryptsetup_policy import (administrator_creat
 
 class CryptsetupOptionPolicyControls(unittest.TestCase):
     def setUp(self):
-        self.stage='/owned/.image.lurker-tmp-73-1-0'
+        self.stage='/owned/.lurker-vault-X23Abc/container'
         self.arguments=[b'/usr/sbin/cryptsetup',b'-v',b'--type',b'luks2',b'-c',b'aes-xts-plain64',b'-s',b'512',
                         b'--pbkdf',b'argon2id',b'--pbkdf-memory',b'1048576',b'-i',b'5000',b'--use-urandom',
                         b'--batch-mode',b'--verify-passphrase',b'luksFormat',self.stage.encode()]
@@ -45,7 +45,7 @@ class CryptsetupOptionPolicyControls(unittest.TestCase):
             cryptsetup_create_policy(valid, self.stage, "format")
 
     def test_initialization_accepts_only_writable_interactive_open_of_the_original_stage(self):
-        arguments=[b'/usr/bin/cryptsetup',b'open',b'--type',b'luks',self.stage.encode(),b'lurker_image_123']
+        arguments=[b'/usr/bin/cryptsetup',b'open',b'--type',b'luks2',b'--disable-external-tokens',self.stage.encode(),b'lurker_image_123']
         value=cryptsetup_create_policy(arguments,self.stage,'initialize')
         self.assertEqual((value['readonly'],value['credential_transport']),(False,'native-tty'))
         for changed in (arguments+[b'--readonly'],arguments[:4]+[b'/foreign/source',arguments[-1]],
@@ -81,7 +81,7 @@ class CryptsetupOptionPolicyControls(unittest.TestCase):
 
     def test_initialize_performance_flags_are_exactly_the_luks2_twofish_flags(self):
         profile = {'backend': 'luks', 'cipher': 'twofish'}
-        argv = [self.arguments[0], b'open', b'--type', b'luks', b'--perf-no_read_workqueue',
+        argv = [self.arguments[0], b'open', b'--type', b'luks2', b'--disable-external-tokens', b'--perf-no_read_workqueue',
                 b'--perf-no_write_workqueue', b'--perf-submit_from_crypt_cpus', self.stage.encode(), b'lurker_image']
         self.assertTrue(cryptsetup_create_policy(argv, self.stage, 'initialize', profile=profile)['twofish_performance_flags'])
         for command, selected in ((argv[:5] + argv[6:], profile), (argv, profile | {'backend': 'luks1'})):
@@ -94,7 +94,7 @@ class InstalledCreateSelectionControls(unittest.TestCase):
         module='lurker_lab.suites.linux.linux_cryptsetup_policy.'
         self.owner={'uid':1000,'boot':'original'};self.client={'pid':73,'ppid':72,'uids':[1000]*4,'boot':'original','namespaces':{}}
         self.crypto={'pid':74,'uids':[1000]*4,'boot':'original'}
-        self.request={'schema':1,'lock':self.owner,'image':'/owned/image','stage':'/owned/.image.lurker-tmp-73-1-0',
+        self.request={'schema':1,'lock':self.owner,'image':'/owned/image','stage':'/owned/.lurker-vault-X23Abc/container',
                       'source':{'inode':17},'client':self.client,'cli_sha256':'b'*64,'phase':'format','watcher':None,'previous_format':None}
         self.enterContext(patch(module+'guard_owner',return_value=self.owner))
         self.enterContext(patch(module+'native_cryptsetup_tool',return_value={'path':'/usr/sbin/cryptsetup','sha256':'a'*64}))
@@ -109,7 +109,8 @@ class InstalledCreateSelectionControls(unittest.TestCase):
         value=observe_cli_create_invocation(self.request)
         self.assertTrue(value['invocation_policy_proven'])
         self.assertEqual(value['client_executable']['path'],'/usr/lib/lurker/bin/lurker')
-        self.invocation.assert_called_once_with(self.client,self.crypto,self.request['stage'],self.request['source'],'format')
+        self.invocation.assert_called_once_with(self.client,self.crypto,self.request['stage'],self.request['source'],'format',
+                                                owner=self.owner,prompt=None,allow_confirmed_reboot=False)
 
     def test_different_ancestry_or_options_cannot_supply_native_policy(self):
         self.ancestry.side_effect=ValueError('foreign original parent')

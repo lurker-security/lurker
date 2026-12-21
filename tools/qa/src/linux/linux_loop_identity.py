@@ -28,7 +28,7 @@ def decode_loop_status(packet):
             'readonly':bool(flags&1),'autoclear':bool(flags&4),'direct_io':bool(flags&16)}
 
 
-def observe_linux_loop(request, *, live_payload=False, allow_confirmed_reboot=False):
+def observe_linux_loop(request, *, live_payload=False, allow_confirmed_reboot=False, helper_stage=False):
     import fcntl
     import os
     from pathlib import Path
@@ -47,7 +47,7 @@ def observe_linux_loop(request, *, live_payload=False, allow_confirmed_reboot=Fa
     expected=request['expected_image']
     if (not isinstance(expected,dict) or set(expected)!={'device','inode','mode','uid','gid','links','bytes'}
             or any(type(value) is not int or value<0 for value in expected.values())
-            or expected['uid']!=owner['uid'] or expected['mode']!=stat.S_IFREG|0o600
+            or expected['uid']!=(0 if helper_stage else owner['uid']) or expected['mode']!=stat.S_IFREG|0o600
             or expected['links']!=1 or expected['bytes']!=536870912 or not expected['device'] or not expected['inode']):
         raise ValueError('native loop observation requires its private smoke image identity')
     image=request['image']

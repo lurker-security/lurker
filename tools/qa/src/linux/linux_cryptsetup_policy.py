@@ -2,6 +2,7 @@
 
 import inspect
 
+from .linux_vault_stage import vault_stage, vault_target
 from .linux_guard import guard_owner,root_path
 from .linux_lease_admission import trusted_process_executable
 from .linux_lease_identity import lease_primitives_source
@@ -25,7 +26,8 @@ def expected_cryptsetup_create(phase, *, profile=None, sector_bytes=None, mapper
     if phase == 'initialize':
         performance = ({b'--perf-no_read_workqueue', b'--perf-no_write_workqueue', b'--perf-submit_from_crypt_cpus'}
                        if (backend, cipher) == ('luks', 'twofish') else set())
-        return {'type': b'luks'}, performance, proof | {'type': 'luks', 'readonly': False,
+        version = 'luks1' if backend == 'luks1' else 'luks2'
+        return {'type': version.encode()}, performance | {b'--disable-external-tokens'}, proof | {'type': version, 'readonly': False,
                     'credential_transport': 'native-tty', 'mapper': mapper,
                     **({'twofish_performance_flags': True} if performance else {})}
     if phase not in ('format', 'verify'):
@@ -120,7 +122,8 @@ def native_cryptsetup_tool():
     finally:os.close(fd)
 
 
-def linux_cryptsetup_invocation(client,crypto,stage,source,phase,*,sector_bytes=None,profile=None):
+def linux_cryptsetup_invocation(client,crypto,stage,source,phase,*,owner,prompt=None,
+                                sector_bytes=None,profile=None,allow_confirmed_reboot=False):
     import os
     from pathlib import Path
     if (os.geteuid()!=0 or not isinstance(source,dict) or set(source)!={'device','inode','mode','uid','gid','links','bytes'}
@@ -143,13 +146,18 @@ def linux_cryptsetup_invocation(client,crypto,stage,source,phase,*,sector_bytes=
             finally:os.close(descriptor)
             if len(raw)>16384 or not raw.endswith(b'\0'):raise ValueError('native crypto argument metadata is incomplete or oversized')
             return raw[:-1].split(b'\0')
-        policy=cryptsetup_create_policy(arguments(),stage,phase,sector_bytes=sector_bytes,profile=profile)
+        def observe_policy():
+            argv = arguments()
+            target = vault_target(argv, client, stage, source, phase, owner, prompt=prompt,
+                                  allow_confirmed_reboot=allow_confirmed_reboot)
+            return target, cryptsetup_create_policy(argv,target,phase,sector_bytes=sector_bytes,profile=profile)
+        target, policy = observe_policy()
         descriptors=linux_process_descriptors(crypto['pid'])
         source_fds=[entry['fd'] for entry in descriptors if entry['kind']=='regular'
                     and {key:entry[key] for key in source}==source and not entry['flags']&0x200000]
         stable=lambda value:(storage_source_record(value),value.st_mtime_ns,value.st_ctime_ns)
         identity=lambda value:{key:item for key,item in value.items() if key!='state'}
-        if (cryptsetup_create_policy(arguments(),stage,phase,sector_bytes=sector_bytes,profile=profile)!=policy
+        if (observe_policy() != (target, policy)
                 or [identity(p) for p in linux_original_ancestry(crypto,client,source['uid'])]!=[identity(p) for p in ancestry]
                 or trusted_process_executable(crypto['pid'],tool['path'],tool['sha256'])!=executable
                 or stable(original)!=stable(os.fstat(fd))
@@ -168,7 +176,7 @@ def observe_cli_create_invocation(request, *, allow_confirmed_reboot=False):
     from pathlib import Path
     import re
     required = {'schema','lock','image','stage','source','client','cli_sha256','phase','watcher','previous_format'}
-    if (not isinstance(request,dict) or not required <= set(request) <= required | {'sector_bytes', 'profile'}
+    if (not isinstance(request,dict) or not required <= set(request) <= required | {'sector_bytes', 'profile', 'prompt'}
             or type(request['schema']) is not int or request['schema']!=1 or request['phase'] not in {'format','verify','initialize'}
             or any(request[key] is None for key in ('profile', 'sector_bytes') if key in request)):
         raise ValueError('CLI create invocation differs from its fixed request')
@@ -176,9 +184,9 @@ def observe_cli_create_invocation(request, *, allow_confirmed_reboot=False):
     expected_cryptsetup_create(request['phase'], **options)
     owner=guard_owner(request['lock'], allow_confirmed_reboot=allow_confirmed_reboot)
     client=request['client'];image=Path(request['image']);stage=Path(request['stage'])
-    if (client.get('uids')!=[owner['uid']]*4 or client.get('boot')!=owner['boot'] or stage.parent!=image.parent
-            or re.fullmatch(re.escape('.'+image.name+'.lurker-tmp-'+str(client['pid'])+'-')+r'[1-9][0-9]{0,29}-(?:0|[1-9][0-9]{0,3})',stage.name) is None
-            or int(stage.name.rsplit('-',1)[1])>=1024):
+    if (client.get('uids')!=[owner['uid']]*4 or client.get('boot')!=owner['boot']
+            or stage.parent.parent != image.parent or stage.name != 'container'
+            or re.fullmatch(r'\.lurker-vault-[A-Za-z0-9]{6}', stage.parent.name) is None):
         raise ValueError('CLI create invocation has a foreign caller or publication stage')
     previous=request['previous_format'];absence=None
     if request['phase']=='initialize':
@@ -199,7 +207,9 @@ def observe_cli_create_invocation(request, *, allow_confirmed_reboot=False):
             if crypto['uids']!=[0 if request['phase']=='initialize' else owner['uid']]*4:continue
             try:linux_original_ancestry(crypto,client,owner['uid'])
             except ValueError:continue
-            try:value=linux_cryptsetup_invocation(client,crypto,str(stage),request['source'],request['phase'],**options)
+            try:value=linux_cryptsetup_invocation(client,crypto,str(stage),request['source'],request['phase'],
+                                                  owner=owner, prompt=request.get('prompt'),
+                                                  allow_confirmed_reboot=allow_confirmed_reboot, **options)
             except ValueError:continue
             matches.append((value,crypto))
         except (FileNotFoundError,ProcessLookupError):continue
@@ -219,7 +229,7 @@ def observe_cli_create_invocation(request, *, allow_confirmed_reboot=False):
 def cryptsetup_policy_primitives_source(*, allow_confirmed_reboot=False):
     source=lease_primitives_source(allow_confirmed_reboot=allow_confirmed_reboot)+'\n'+'\n'.join(inspect.getsource(function) for function in
               (trusted_process_executable,linux_original_ancestry,linux_process_pidfd_witness,linux_create_cipher,
-               expected_cryptsetup_create,cryptsetup_create_policy,native_cryptsetup_tool,
+               vault_stage, vault_target, expected_cryptsetup_create,cryptsetup_create_policy,native_cryptsetup_tool,
                linux_cryptsetup_invocation,observe_cli_create_invocation))
     if len(source.encode())>=128*1024:raise ValueError('native invocation library exceeds its bound')
     return source
