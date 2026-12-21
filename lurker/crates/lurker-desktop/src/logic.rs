@@ -1,10 +1,12 @@
-use crate::{shredder, Entry, Field, MainWindow};
-use lurker_core::actions::{
-    on_platform, volume_type,
-    Action::{self, *},
-    Request, Secrets, Spec, ACTIONS,
+use crate::{
+    navigation::{self, methods, title},
+    shredder, Field, MainWindow,
 };
-use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
+use lurker_core::actions::{
+    Action::{self, *},
+    Request, Secrets,
+};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
@@ -17,145 +19,6 @@ pub fn model<T: Clone + 'static>(values: Vec<T>) -> ModelRc<T> {
 pub fn strings<'a>(values: impl IntoIterator<Item = &'a str>) -> ModelRc<SharedString> {
     model(values.into_iter().map(Into::into).collect())
 }
-fn category(method: &str) -> i32 {
-    match volume_type(method) {
-        None => 2,
-        Some(v) if v.is_directory() => 1,
-        _ => 0,
-    }
-}
-fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
-    let mut result = spec
-        .methods
-        .split_whitespace()
-        .filter(|m| category(m) == tab && on_platform(m, os))
-        .filter(|&m| match (m, spec.action) {
-            // Native console prompts cannot safely be filled by a GUI worker.
-            ("veracrypt", ChangeKey | MetadataBackup | MetadataRestore) => false,
-            ("veracrypt", TestKey | Check) => os == "linux",
-            ("veracrypt", MetadataDump) => os != "dragonfly",
-            ("luks1", _) if os == "dragonfly" => matches!(
-                spec.action,
-                Create
-                    | Open
-                    | Mount
-                    | Close
-                    | Unmount
-                    | Session
-                    | GenerateKeyFile
-                    | GeneratePassphrase
-                    | Benchmark
-            ),
-            _ => true,
-        })
-        .collect::<Vec<_>>();
-    let preferred = lurker_core::VolumeType::default_create_for(os);
-    if let Some(i) = result
-        .iter()
-        .position(|m| volume_type(m) == Some(preferred))
-    {
-        result.swap(0, i)
-    }
-    result
-}
-pub const UTILITIES: i32 = 3;
-
-pub fn actions(tab: i32, os: &str) -> Vec<&'static Spec> {
-    if tab == UTILITIES {
-        return [Scramble, Shred, GeneratePassphrase, Benchmark, Check]
-            .into_iter()
-            .map(Action::spec)
-            .collect();
-    }
-    ACTIONS
-        .iter()
-        .filter(|s| {
-            if matches!(
-                s.action,
-                GeneratePassphrase | GenerateKeyFile | GenerateKeyPair | Benchmark | Check
-            ) {
-                return false;
-            }
-            !(tab != 2 && matches!(s.action, Encrypt | Decrypt) || methods(s, tab, os).is_empty())
-        })
-        .collect()
-}
-fn title(a: Action) -> String {
-    if a == Session {
-        return "Sessions".into();
-    }
-    let mut label = String::new();
-    for (i, c) in a.spec().name.chars().enumerate() {
-        if i == 0 {
-            label.push(c.to_ascii_uppercase())
-        } else {
-            if c.is_uppercase() {
-                label.push(' ')
-            }
-            label.push(c.to_ascii_lowercase())
-        }
-    }
-    label
-}
-fn icon(a: Action) -> Image {
-    macro_rules! svg {
-        ($name:literal) => {
-            include_bytes!(concat!("../ui/icons/", $name, ".svg")).as_slice()
-        };
-    }
-    Image::load_from_svg_data(match a {
-        Scramble => svg!("dice"),
-        Shred => svg!("shredder"),
-        Create | AddKey => svg!("plus"),
-        Open | Decrypt => svg!("lock-open"),
-        Close | Encrypt => svg!("lock"),
-        Mount => svg!("drive"),
-        Unmount | RemoveKey => svg!("eject"),
-        Session => svg!("terminal"),
-        MetadataDump => svg!("info"),
-        MetadataRestore | Resume | ChangeKey => svg!("refresh"),
-        Check | SignatureVerify | TestKey => svg!("check"),
-        GeneratePassphrase | GenerateKeyFile | GenerateKeyPair => svg!("dice"),
-        SignatureCreate => {
-            svg!("shield")
-        }
-        MetadataBackup | RecipientExport => svg!("copy"),
-        _ => svg!("key"),
-    })
-    .unwrap_or_default()
-}
-pub fn switch(window: &MainWindow, tab: i32) {
-    shredder::clear(window);
-    window.set_tab(tab);
-    let mut group = "";
-    let entries = actions(tab, std::env::consts::OS)
-        .into_iter()
-        .map(|s| {
-            let label = if tab == UTILITIES || s.group == group {
-                String::new()
-            } else {
-                group = s.group;
-                group.to_owned()
-            };
-            Entry {
-                group: label.into(),
-                name: s.name.into(),
-                title: match s.action {
-                    GeneratePassphrase => "Generate".into(),
-                    Shred => "Shredder".into(),
-                    _ => title(s.action).into(),
-                },
-                icon: icon(s.action),
-            }
-        })
-        .collect::<Vec<_>>();
-    let first = entries.first().map(|s| s.name.clone());
-    window.set_actions(model(entries));
-    if let Some(name) = first {
-        select(window, &name, None)
-    }
-}
-
 pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     let Some(action) = Action::parse(name) else {
         return;
@@ -182,7 +45,31 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         })));
     }
     let selected_tab = window.get_tab();
-    let mut options = methods(spec, tab, os);
+    let (mut options, action) = if spec.group == "Keys" && tab == 0 {
+        let mut choices = Vec::new();
+        for variant in navigation::variants("Keys", tab, os, "") {
+            for m in methods(variant.spec(), tab, os) {
+                if !choices.contains(&m) {
+                    choices.push(m);
+                }
+            }
+        }
+        let selected = choice
+            .filter(|m| choices.contains(m))
+            .or_else(|| methods(spec, tab, os).first().copied())
+            .unwrap_or("");
+        let variants = navigation::variants("Keys", tab, os, selected);
+        let action = if variants.contains(&action) {
+            action
+        } else {
+            variants.first().copied().unwrap_or(action)
+        };
+        (choices, action)
+    } else {
+        (methods(spec, tab, os), action)
+    };
+    let spec = action.spec();
+    let name = spec.name;
     if action == Session || !spec.accepts("method") {
         options.clear()
     } else if matches!(
@@ -192,12 +79,45 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     {
         options.insert(0, "Automatic")
     }
-    let method = choice.or_else(|| options.first().copied()).unwrap_or("");
+    let method = choice
+        .filter(|m| options.contains(m))
+        .or_else(|| options.first().copied())
+        .unwrap_or("");
+    let unified = matches!(spec.group, "Keys" | "Metadata");
+    if unified {
+        let filter = if spec.group == "Keys" { method } else { "" };
+        let variants = navigation::variants(spec.group, tab, os, filter);
+        window.set_variants(strings(variants.iter().map(|a| a.spec().name)));
+        window.set_variant_labels(strings(
+            variants.iter().map(|a| navigation::variant_title(*a, tab)),
+        ));
+        window.set_variant_index(variants.iter().position(|a| *a == action).unwrap_or(0) as i32);
+        window.set_page(
+            navigation::actions(tab, os)
+                .iter()
+                .find(|s| s.group == spec.group)
+                .map_or(name, |s| s.name)
+                .into(),
+        );
+    } else {
+        window.set_variants(Default::default());
+        window.set_page(
+            if spec.group == "Generation" {
+                GeneratePassphrase.spec().name
+            } else {
+                name
+            }
+            .into(),
+        );
+    }
+    window.set_method_index(options.iter().position(|m| *m == method).unwrap_or(0) as i32);
+    window.set_method_labels(strings(options.iter().map(|m| navigation::method_label(m))));
     let noun = ["vault", "directory", "file", "file"][tab as usize];
     let heading = match action {
         Create | Mount | Unmount | Open | Close | Encrypt | Decrypt => {
             format!("{} {noun}", title(action))
         }
+        _ if unified => navigation::variant_title(action, tab).to_owned(),
         _ => title(action),
     };
     let description = match (action, tab) {
@@ -213,17 +133,23 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (GeneratePassphrase, _) => "Choose a length and the characters to include.",
         _ => spec.purpose,
     };
-    window.set_heading(heading.into());
+    window.set_button_label(heading.as_str().into());
+    window.set_heading(if unified {
+        spec.group.into()
+    } else {
+        heading.into()
+    });
     window.set_group(spec.group.to_owned().into());
     window.set_description(description.into());
     if choice.is_none() || window.get_action() != name {
         window.set_requested_mode("".into());
     }
+    let probe = window.get_action() != name || choice.is_none();
     window.set_action(name.into());
-    if choice.is_none() {
+    if probe {
         window.set_method_reasons(Default::default());
     }
-    if !options.is_empty() && choice.is_none() {
+    if !options.is_empty() && probe {
         let methods = options.clone();
         let action = name.to_owned();
         let weak = window.as_weak();

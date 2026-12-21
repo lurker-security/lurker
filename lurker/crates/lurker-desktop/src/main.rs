@@ -4,15 +4,17 @@ mod filesystems;
 mod helper;
 mod logic;
 mod modes;
+mod navigation;
 mod sessions;
 mod shredder;
 
 use helper::{resolve_helper_path, run_helper};
-use logic::{model, select, switch};
+use logic::{model, select};
 use lurker_core::{
     actions::{Maintenance, Request, Route, Secrets},
     AppError, AppResult, CommandAction, OperationResponse,
 };
+use navigation::switch;
 use slint::{
     winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor},
     BackendSelector, ComponentHandle, Model, Timer, TimerMode,
@@ -325,6 +327,14 @@ fn bind(window: &MainWindow) {
         }
     });
     let w = window.as_weak();
+    window.on_choose_variant(move |index| {
+        if let Some(w) = w.upgrade() {
+            if let Some(name) = w.get_variants().row_data(index as usize) {
+                select(&w, &name, Some(&w.get_method()));
+            }
+        }
+    });
+    let w = window.as_weak();
     window.on_choose_scope(move |index| {
         if let Some(w) = w.upgrade() {
             w.set_scope(index);
@@ -479,6 +489,12 @@ mod tests {
         }
     }
 
+    // A component test never asks for access to the user's tracked sessions.
+    fn bind(window: &MainWindow) {
+        super::bind(window);
+        window.on_session_action(|action| assert_eq!(action, "refresh"));
+    }
+
     fn setup_test_window() -> Rc<MinimalSoftwareWindow> {
         setup_test_window_with_proxy(false)
     }
@@ -581,51 +597,42 @@ mod tests {
     }
 
     #[test]
-    fn dropdown_clicks_apply_method_and_credential() {
+    fn method_buttons_and_unified_pages_follow_the_catalog() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let surface = setup_test_window();
         let w = MainWindow::new().unwrap();
         bind(&w);
         w.show().unwrap();
-        // Exercise real popup rows. Calling the Rust callbacks directly
-        // would skip the popup teardown that used to lose the selection.
-        w.invoke_change_tab(0);
-        for action in ["create", "open"] {
-            w.invoke_choose_action(action.into());
-            render(&surface);
-            let Some(index) = w.get_methods().iter().position(|m| m == "veracrypt") else {
-                continue;
-            };
-            click(&w, 1060., 216.);
-            render(&surface);
-            click(&w, 1060., 255. + index as f32 * 38.);
-            render(&surface);
-            assert_eq!(w.get_method(), "veracrypt");
-            assert_eq!(w.get_auth(), "Passphrase");
-            let offset = if w.get_mode_visible() { 110. } else { 0. };
-            click(&w, 1060., 273. + offset);
-            render(&surface);
-            click(&w, 1060., 351. + offset);
-            render(&surface);
-            assert_eq!(w.get_auth(), "Key file");
-            assert!(w.get_fields().iter().any(|f| f.key == "key-file"));
-            assert!(!w.get_fields().iter().any(|f| f.kind == "secret"));
+        for tab in [0, 1] {
+            w.invoke_change_tab(tab);
+            assert_eq!(w.get_action(), "session");
+            assert!(w.get_actions().iter().all(|item| item.group.is_empty()));
+            for item in w
+                .get_actions()
+                .iter()
+                .filter(|i| i.title == "Keys" || i.title == "Metadata")
+            {
+                w.invoke_choose_action(item.name.clone());
+                assert_eq!(w.get_heading(), item.title);
+                update(&w, 0, "target");
+                for (i, variant) in w.get_variants().iter().enumerate() {
+                    w.invoke_choose_variant(i as i32);
+                    assert_eq!(w.get_action(), variant);
+                    assert_eq!(w.get_fields().row_data(0).unwrap().value, "target");
+                    assert_eq!(
+                        w.get_button_label(),
+                        w.get_variant_labels().row_data(i).unwrap()
+                    );
+                }
+            }
         }
         w.invoke_change_tab(2);
         render(&surface);
         assert_eq!(w.get_method(), "age");
-        click(&w, 1060., 304.);
-        render(&surface);
-        click(&w, 1060., 380.);
+        click(&w, 860., 302.);
         render(&surface);
         assert_eq!(w.get_method(), "gnupg");
-        assert_eq!(w.get_auth(), "Recipient");
-        click(&w, 1060., 362.);
-        render(&surface);
-        click(&w, 1060., 440.);
-        render(&surface);
-        assert_eq!(w.get_auth(), "Passphrase");
-        assert!(w.get_fields().iter().any(|f| f.kind == "secret"));
+        assert!(w.get_actions().iter().all(|item| item.name != "session"));
         w.hide().unwrap();
     }
 
@@ -695,7 +702,7 @@ mod tests {
             assert_eq!(w.get_tab(), tab);
             assert_eq!(w.get_method(), method);
             assert_eq!(w.get_action(), action);
-            if tab != logic::UTILITIES {
+            if tab == 2 {
                 assert_eq!(w.get_fields().row_data(0).unwrap().value, "draft");
             }
         }
@@ -707,10 +714,8 @@ mod tests {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let surface = setup_test_window();
         let w = MainWindow::new().unwrap();
-        super::bind(&w);
+        bind(&w);
         w.show().unwrap();
-        // The renderer has no event loop for live storage queries.
-        w.on_session_action(|action| assert_eq!(action, "refresh"));
         for (tab, name) in [
             (0, "vault"),
             (1, "directory"),
@@ -730,6 +735,13 @@ mod tests {
                 let methods = w.get_methods();
                 for m in methods.iter() {
                     w.invoke_choose_method(m.clone());
+                    let spec = if spec.group == "Keys" {
+                        lurker_core::actions::Action::parse(&w.get_action())
+                            .unwrap()
+                            .spec()
+                    } else {
+                        spec
+                    };
                     assert!(m == "Automatic" || spec.supports(&m));
                     for field in w.get_fields().iter() {
                         assert!(
@@ -785,7 +797,7 @@ mod tests {
         let w = MainWindow::new().unwrap();
         bind(&w);
         w.show().unwrap();
-        w.invoke_change_tab(logic::UTILITIES);
+        w.invoke_change_tab(navigation::UTILITIES);
         w.invoke_choose_action("generatePassphrase".into());
         render(&surface);
         snapshot(&surface, "generate");
@@ -843,7 +855,7 @@ mod tests {
             TEST_CLOCK.set(TEST_CLOCK.get() + Duration::from_secs(1));
             slint::platform::update_timers_and_animations();
         };
-        w.invoke_change_tab(logic::UTILITIES);
+        w.invoke_change_tab(navigation::UTILITIES);
         assert!(w.get_can_drop());
         dropped(&w, std::slice::from_ref(&file));
         settle(&w, &surface);
@@ -912,12 +924,17 @@ mod tests {
             "dragonfly",
         ] {
             for tab in 0..4 {
-                for entry in logic::actions(tab, os) {
-                    visible.insert((tab, entry.name));
+                for entry in navigation::actions(tab, os) {
+                    let page = if matches!(entry.group, "Keys" | "Metadata") {
+                        entry.group
+                    } else {
+                        entry.name
+                    };
+                    visible.insert((tab, page));
                 }
             }
         }
-        for (tab, count) in [(0, 16), (1, 9), (2, 8), (3, 5)] {
+        for (tab, count) in [(0, 10), (1, 6), (2, 8), (3, 5)] {
             assert_eq!(visible.iter().filter(|(t, _)| *t == tab).count(), count);
         }
     }

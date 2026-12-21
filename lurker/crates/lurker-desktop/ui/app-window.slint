@@ -122,7 +122,14 @@ export component MainWindow inherits Window {
     callback choose-scope(int);
     property <bool> generating: group == "Generation";
     property <[string]> generators: ["generatePassphrase", "generateKeyFile", "generateKeyPair"];
-    property <string> page: generating ? "generatePassphrase" : action;
+    in-out property <string> page;
+    in-out property <string> button-label;
+    in-out property <[string]> variants;
+    in-out property <[string]> variant-labels;
+    in-out property <int> variant-index;
+    in-out property <[string]> method-labels;
+    in-out property <int> method-index;
+    callback choose-variant(int);
     // Move focus off the form while a result or confirmation covers it.
     changed message => { if root.message != "" { dialog-keys.focus(); } }
     changed device-names => { if root.device-names.length > 0 { dialog-keys.focus(); } }
@@ -241,6 +248,11 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
+                        if root.group == "Metadata": ChoiceRow {
+                            label: "Metadata"; options: root.variant-labels;
+                            selected: root.variant-index; busy: root.busy;
+                            choose(i) => { root.choose-variant(i); }
+                        }
                         if root.generating: ChoiceRow {
                             label: "Generate"; options: ["Secure Passphrase", "Secure Key File", "Secure Key Pair"];
                             selected: root.action == "generatePassphrase" ? 0 : root.action == "generateKeyFile" ? 1 : 2;
@@ -272,10 +284,16 @@ export component MainWindow inherits Window {
                             background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
                             height: ((root.credentials.length > 0 ? 114px : 58px) + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
-                        HorizontalLayout { height: 57px * Style.z;
+                        if root.group == "Recipients" || root.group == "Signatures": HorizontalLayout { height: 57px * Style.z;
                             Text { text: "Method"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                             Rectangle { horizontal-stretch: 1; }
                             Selector { width: 241px * Style.z; y: 10px * Style.z; items: root.methods; reasons: root.method-reasons; value: root.method; choose(v) => { root.choose-method(v); } }
+                        }
+                        if root.group != "Recipients" && root.group != "Signatures": ChoiceRow {
+                            padding-left: 0; padding-right: 0;
+                            label: "Method"; options: root.method-labels; reasons: root.method-reasons;
+                            selected: root.method-index; busy: root.busy;
+                            choose(i) => { root.choose-method(root.methods[i]); }
                         }
                         if root.mode-visible: Rule { background: Style.divider; }
                         if root.mode-visible: HorizontalLayout {
@@ -312,6 +330,13 @@ export component MainWindow inherits Window {
                             background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z; padding-top: 5px * Style.z; padding-bottom: 5px * Style.z;
                         for f[i] in root.fields: VerticalLayout {
+                            if i == 1 && root.group == "Keys": Rule { background: Style.divider; }
+                            if i == 1 && root.group == "Keys": ChoiceRow {
+                                padding-left: 0; padding-right: 0;
+                                label: "Action"; options: root.variant-labels;
+                                selected: root.variant-index; busy: root.busy;
+                                choose(index) => { root.choose-variant(index); }
+                            }
                             if i > 0 && (i <= root.basic-count || root.advanced): Rule { background: Style.divider; }
                             if i == root.basic-count: Rectangle { height: 54px * Style.z;
                                 HorizontalLayout { spacing: 10px * Style.z;
@@ -377,7 +402,7 @@ export component MainWindow inherits Window {
                         }
                         if root.action == "session": Press { width: 110px * Style.z; enabled: !root.busy; primary: true; label: "Refresh"; clicked => { root.session-action("refresh"); } }
                         if root.action != "session": Press { y: 17px * Style.z; label: "Reset"; width: 95px * Style.z; enabled: !root.busy; clicked => { root.reset(); } }
-                        if root.action != "session": Press { y: 17px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.heading; width: 205px * Style.z; clicked => { root.submit(false); } }
+                        if root.action != "session": Press { y: 17px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; width: 205px * Style.z; clicked => { root.submit(false); } }
                     }
                 }
             }
