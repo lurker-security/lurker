@@ -106,6 +106,11 @@ class MacFormsTests(unittest.TestCase):
                 paint(image, 505, 579, 37, 10)
             if name == 'apfs-default':
                 self.assertEqual(self.ui.click.call_args.args, (800, 391))
+            if name.startswith(('show-', 'hide-')):
+                y = 412 if name.endswith('-new') else 470
+                self.assertEqual(self.ui.click.call_args.args, (1068, y))
+                if name.startswith('show-'):
+                    paint(image, 1064, y - 2, 8, 5)
             if name == 'size-edited':
                 paint(image, 507, 348, 61, 16)
             if name in {'empty-source-refused', 'empty-source-repeated'}:
@@ -129,6 +134,7 @@ class MacFormsTests(unittest.TestCase):
         self.assertEqual(tuple(driver.images), forms.SCREENSHOTS)
         self.assertTrue(all(data.startswith(b'\x89PNG') for data in driver.images.values()))
         self.ui.field.assert_called_once_with(355, '512MiB')
+        self.assertEqual(self.ui.click.call_count, 73)
         self.ui.dismiss.assert_called_once_with()
         self.ui.submit.assert_not_called()
         self.assertEqual(self.ui.click.call_args.args, (1090, 32))

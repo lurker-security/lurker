@@ -46,7 +46,7 @@ class MacDesktopControlsTests(unittest.TestCase):
         self.capture.approved.return_value = True
         self.owner = self.enterContext(patch.object(mac, 'MacWindowInput')).return_value
         self.owner.delivery.watch.return_value = nullcontext()
-        self.owner.delivery.counts = {'keyboard': 18, 'mouse_down': 70, 'mouse_up': 70}
+        self.owner.delivery.counts = {'keyboard': 18, 'mouse_down': 74, 'mouse_up': 74}
         self.enterContext(patch.object(mac, 'MacStorageControls'))
         self.forms = self.enterContext(patch.object(mac, 'MacDesktopForms')).return_value
         self.forms.completed = list(mac.STEPS)

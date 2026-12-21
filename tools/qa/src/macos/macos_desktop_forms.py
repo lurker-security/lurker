@@ -28,7 +28,8 @@ STEPS = (
     'vault-create', 'vault-light', 'vault-dark', 'appearance-menu', 'system-selected',
     'appearance-reopened', 'dark-selected', 'vault-advanced', 'override-on', 'override-off',
     'filesystem-menu', 'exfat-selected', 'filesystem-reopened', 'apfs-default',
-    'advanced-closed', 'size-edited', 'size-reset', 'empty-source-refused', 'escape-dismissed',
+    'advanced-closed', 'show-new', 'hide-new', 'show-confirm', 'hide-confirm',
+    'size-edited', 'size-reset', 'empty-source-refused', 'escape-dismissed',
     'empty-source-repeated', 'done-dismissed',
     'method-menu', 'apfs-selected', 'method-reset', 'directory-create', 'file-encrypt',
     'credential-menu', 'file-recipient', 'credential-reset', 'shredder-scramble', 'empty-shredder-disabled',
@@ -57,9 +58,9 @@ def bright(data):
     return sum(value > 185 for value in data[1::3])
 
 
-def changed(frame, before, *box):
+def changed(frame, before, *box, minimum=50):
     current, original = region(frame, *box), region(before, *box)
-    return sum(abs(a - b) > 35 for a, b in zip(current[1::3], original[1::3])) > 50
+    return sum(abs(a - b) > 35 for a, b in zip(current[1::3], original[1::3])) > minimum
 
 
 def tab_x(tab, zoom):
@@ -138,6 +139,11 @@ class MacDesktopForms:
         self.observe('apfs-default', lambda f: not filesystem_menu(f)
                      and not changed(f, defaults, *format_name), (800, 391))
         self.observe('advanced-closed', lambda f: region(f, *advanced) == region(start, *advanced), (360, 525))
+        # Both passphrase fields stay empty. Check each icon in both positions.
+        for field, y in (('new', 412), ('confirm', 470)):
+            icon = (1040, y - 12, 54, 24)
+            shown = self.observe('show-' + field, lambda f: changed(f, start, *icon, minimum=18), (1068, y))
+            self.observe('hide-' + field, lambda f: changed(f, shown, *icon, minimum=18), (1068, y))
         self.ui.field(355, '512MiB')
         size = (502, 343, 165, 24)
         self.observe('size-edited', lambda f: bright(region(f, *size)) > 30)
