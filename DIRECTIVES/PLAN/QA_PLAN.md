@@ -17,7 +17,9 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Save safe screenshots and test logs. Check the evidence and reject invalid files.
 - [x] Generate a separate report package on each host. Use a fixed template.
 - [x] Collect each package in its own directory. Generate one report on the coordinator.
-- [ ] Update the specifications, inventory and shell instructions. Check the suite and report tools.
+- [x] Generate the case inventory from the product plan. Check each key, group and ordered result.
+  All three checks passed. Check the filters at desktop and phone widths after a template change.
+- [ ] Update the specifications and shell instructions. Check the suite and report tools.
 - [ ] Run the command on all 11 hosts with the supplied release. Wait for collection and report generation.
 - [ ] Check the reports and final status. Fix suite defects. Repeat the command as necessary.
 
@@ -85,7 +87,9 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
   Both recorded L02 failures match the two original FUSE mounts.
 - [x] Resolve the Mac cache path. The 43 case checks and 15 recovery checks passed.
   The original V08 failure occurred before the first product command.
-- [ ] Verify the retained FreeBSD, NetBSD, Mac and Linux resources. Run recovery after collection.
+- [x] Verify the initial BSD V07 failure against the saved records. All six local checks passed.
+- [ ] Verify the retained FreeBSD, NetBSD, OpenBSD, Mac and Linux resources. Run recovery after collection.
+- [ ] Check the last S06 open and desktop close on OpenBSD.
 - [ ] Check the NetBSD FUSE probe, Linux L02 and Mac OpenSSL against the installed release.
 - [ ] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
   Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
