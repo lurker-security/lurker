@@ -132,16 +132,52 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 
 ### Desktop App
 
-Choose **Vault**, **Directory** or **File**, then an action and method. The sidebar follows the [CLI groups](actions.md). The File tab accepts one dropped regular file or a file picked in the form. Choose an output path and credential. Credentials are cleared after submission. Use the zoom controls for text sizing.
+Lurker opens on **Sessions**. **Vault** and **Directory** share the same
+rows. In an empty row, pick a kind and a source, then choose **Action**.
+Enter a mount point in the row or in the dialog. A fresh row appears as
+you fill in the last one. **Add Row** adds another blank row.
 
-The **Privileged** and **Unprivileged** buttons appear beside the method
-only when the OS supports both modes for that file vault. Choose either
-compatible mode. Lurker checks permissions and required tools when you
-submit the action. Select a row in **Sessions** to see the owning mode.
+Use **Action**, **Metadata** or **Key** in a row to work on that target.
+Menus depend on the method and session state. The circled **i** shows
+details, including the mode that owns the session. Closing a session
+removes its row.
 
-In **Shredder**, drop or choose one regular file. **Scramble** overwrites its contents with random bytes and keeps the file. **Shred** also deletes it after verification, bypassing Trash. Once you click either action, **it starts automatically in 10 seconds**. Click the action in the dialog to start immediately, or cancel with **Cancel**, Escape or by closing the window. Earlier copies may survive on SSDs, in snapshots or in backups.
+- **Close All** waits five seconds and requests a normal close for each
+  tracked session. Busy sessions can stay open.
+- **FORCE Close All** starts a five-second countdown without a confirmation
+  dialog. Press Escape or click **Cancel** to stop it. Click the force
+  button again to start immediately. **A double-click skips the wait.**
+  A forced close can lose unsaved changes. Support depends on the backend.
 
-For **Vault → Create** and **Migrate encryption**, open **Advanced options → Filesystem**. The menu marks the default for the destination and shows which filesystems the platform and encryption method support. Greyed-out entries explain what is missing. After installing a prerequisite, close and reopen Advanced options to refresh the list. The backend checks the actual target and size before formatting.
+In **Vault → Open**, leave **Mount** checked to open and mount together.
+Clear it to unlock without mounting. In **Vault → Close**, use **Unmount
+Only** to keep a tracked vault unlocked or **Close Vault** to lock it.
+Unmounting an encrypted directory also closes it.
+
+Choose a method and target in the sidebar forms. **Privileged** and
+**Unprivileged** appear when the OS supports both modes for the file
+vault. **Vault → Create** shows the filesystem choices and default for
+the target. Enter a size in MiB, GiB or TiB. Fractional values must
+resolve to whole MiB.
+
+Select a credential to expand it. Switching choices keeps the values in
+the form. Only the expanded choice is used. **Generate** can fill a new
+passphrase or save a new key file. Save the credential before submitting.
+There is no repeat-passphrase field. Submission clears the credentials.
+For **Keys → VeraCrypt → Replace Key**, follow the native prompts in the dialog
+and send the current or new passphrase when requested.
+
+**File** accepts one dropped regular file or a file picked in the form.
+Choose an output path and a credential. **Utilities** holds **Generate**,
+**Benchmark** and **Check**. The passphrase generator displays the result
+in the form and offers **Copy**.
+
+In **Utilities**, **Scramble** overwrites one regular file with random
+bytes and keeps the file. **Shredder** also deletes it after verification,
+bypassing Trash. Once you click either action, **it starts automatically
+in 10 seconds**. Click the action in the dialog to start immediately, or
+cancel with **Cancel**, Escape or by closing the window. Earlier copies
+may survive on SSDs, in snapshots or in backups.
 
 Use the sun or moon beside **Lurker** to switch between light and dark. Open the adjacent menu and choose **System** to follow the desktop theme. Lurker starts in dark mode and remembers your choice across launches. Switching themes leaves the current form intact.
 
@@ -163,7 +199,7 @@ release. Enable FUSE for your login account.
 Device operations request authorization as needed. A wrong password
 never triggers an elevated retry.
 
-The native VeraCrypt console owns the entropy and confirmation prompts for `changeKey`, `metadataBackup` and `metadataRestore`. Run those actions in a terminal with `--method veracrypt` and follow the file prompt exactly. Linux `testKey` uses cryptsetup. The backup check authenticates a temporary header copy on Linux without proving a match to the original. Other platforms can check backup length only. Available actions depend on the VeraCrypt console or DragonFly BSD's native `tcplay`.
+The native VeraCrypt console owns the entropy and confirmation prompts for `changeKey`, `metadataBackup` and `metadataRestore`. In the CLI, run those actions in a terminal with `--method veracrypt` and follow the file prompt exactly. The desktop provides a private console for **Replace Key**. Linux `testKey` uses cryptsetup. The backup check authenticates a temporary header copy on Linux without proving a match to the original. Other platforms can check backup length only. Available actions depend on the VeraCrypt console or DragonFly BSD's native `tcplay`.
 
 ## Directory and native BSD CLI backends
 
@@ -241,7 +277,7 @@ after deleting files from a full HAMMER2 vault, run `hammer2 bulkfree` twice as
 an administrator with the mounted vault as the path.
 
 For exchange with VeraCrypt on another OS, select `--filesystem fat32` or
-choose **FAT32 for exchange** in the desktop create form. Use a normal file container with
+choose **FAT32** in the desktop create form. Use a normal file container with
 AES, Serpent, or Twofish, SHA-512, PIM 0, and FAT32 with clusters of at least
 4 KiB and a 4 KiB-aligned data region. The minimum create size is 260 MiB. Use either a password of up to 64 UTF-8 bytes or `--key-file FILE`.
 FAT32 allows files up to 4 GiB minus one byte. Its ownership and permissions

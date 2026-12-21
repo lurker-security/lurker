@@ -329,10 +329,11 @@ FreeBSD GELI and VeraCrypt XFS/Btrfs containers and guarded data partitions requ
 
 ## Generate unlock credentials
 
-Use `lurker generatePassphrase` or the desktop **Generate passphrase** action to create a
-passphrase from 32 random bytes. Use `lurker generateKeyFile FILE` to save 32
-random bytes in a private file. Supply these credentials when creating a vault
-or adding a LUKS keyslot.
+Open **Utilities → Generate** in the desktop app to choose the passphrase
+length and character sets, save a key file or generate a key pair.
+`lurker generatePassphrase` uses 32 random bytes by default and supports
+[length and character options](docs/usage.md#credentials-and-luks-keyslots).
+`lurker generateKeyFile FILE` saves 32 random bytes in a private file.
 
 ## Encrypt and decrypt a file
 

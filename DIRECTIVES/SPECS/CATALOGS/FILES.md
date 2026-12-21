@@ -91,7 +91,8 @@ interoperability, credential refusal and output preservation.
 
 ## Shredder
 
-The desktop Shredder tab and `lurker scramble FILE` or `lurker shred FILE`
+The desktop Utilities tab's Scramble and Shredder actions and the commands
+`lurker scramble FILE` and `lurker shred FILE`
 run as the current user. They accept one regular file with one hard link.
 They reject symbolic links, directories and devices. The core keeps the
 selected file open and checks its identity, size and link count before
