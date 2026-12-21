@@ -2,7 +2,7 @@
 
 import hashlib
 
-from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.inventory import HOST_IDS, recipient_rule
 from lurker_lab.common.records import json_bytes
 from .catalog import key_for, qualification_catalog
 from .permissions import missing_permission
@@ -44,7 +44,7 @@ def pilot_catalog(hosts, suites, reboot_hosts):
     return catalog, [row for row in assigned if row["key"] in rows]
 
 
-def assigned_catalog(assignments, selection):
+def assigned_catalog(assignments, selection, gnupg_add_recipients=None):
     """Apply the same frozen host permissions at planning and worker validation."""
     hosts = sorted(assignments)
     reboot = {name for name, host in assignments.items() if host.get("allow_reboot") is True and name != "macos"}
@@ -54,7 +54,8 @@ def assigned_catalog(assignments, selection):
         return campaign_catalog(hosts, selection["campaign"], stress_hosts=stress)
     if any((key.split("/")[1] if "/" in key else key) in {"B05", "B06"} for key in selection.get("cases", ())):
         raise ValueError("Installation and restoration are automatic. Select a product case.")
-    return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, **selection)
+    rule = recipient_rule(gnupg_add_recipients) if gnupg_add_recipients is not None else None
+    return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, recipient_exclusion=rule, **selection)
 
 
 def additional_recipes(host):
@@ -78,7 +79,7 @@ def additional_recipes(host):
 
 
 def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
-               historical=False):
+               historical=False, recipient_exclusion=None):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
     hosts = set(hosts)
     if not hosts or not hosts.issubset(HOST_IDS):
@@ -102,6 +103,11 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
             excluded[row["key"]] = excluded[row["id"]] = reason
             continue
         recipe = qa_recipe(original)
+        if (recipient_exclusion and row["host"] in recipient_exclusion["exclude"]
+                and row["id"] == recipient_exclusion["case"]
+                and recipe["parameters"]["variant"] == recipient_exclusion["variant"]):
+            parameters = recipe["parameters"] | {"not_applicable": recipient_exclusion["reason"]}
+            recipe = recipe | {"parameters": parameters}
         if permissions is not None:
             missing = missing_permission(recipe, permissions[row["host"]])
             if missing:

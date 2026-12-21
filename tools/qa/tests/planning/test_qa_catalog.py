@@ -16,6 +16,21 @@ class PermissionSelection(unittest.TestCase):
                 self.assertFalse({"package-install", "package-cycle"} &
                                  {r["operation"] for r in catalog["recipes"].values()})
 
+    def test_only_the_selected_add_action_changes_in_a_pilot(self):
+        hosts = {name: {} for name in ("gentoo", "debian")}
+        selection = {"cases": ["A02", "E04"], "suites": ["all"]}
+        rule = dict(case="A02", variant="gnupg-add", exclude=["gentoo"], reason="Option unavailable.")
+        _, original = assigned_catalog(hosts, selection)
+        catalog, updated = assigned_catalog(hosts, selection, rule)
+        self.assertEqual([r["key"] for r in original], [r["key"] for r in updated])
+        changes = [b for a, b in zip(original, updated) if a != b]
+        self.assertEqual(len(changes), 1)
+        recipe = catalog["recipes"][changes[0]["recipe_sha256"]]
+        self.assertEqual((recipe["host"], recipe["id"], recipe["parameters"]["variant"]),
+                         ("gentoo", "A02", "gnupg-add"))
+        with self.assertRaises(ValueError):
+            assigned_catalog(hosts, selection, rule | {"case": "E04"})
+
     def test_only_assigned_hosts_include_reboots(self):
         enabled = {"debian", "freebsd"}
         hosts = {name: dict(allow_reboot=name in enabled, allow_hardware_stress_tests=name not in enabled)

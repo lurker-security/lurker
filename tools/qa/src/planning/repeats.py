@@ -90,7 +90,7 @@ def read_repeat(root):
     inventory = load_json(frozen["files"]["inventory.json"])
     hosts = inventory["hosts"]
     if any("allow_hardware_stress_tests" in entry for entry in hosts.values()):
-        catalog, rows = assigned_catalog(hosts, {})
+        catalog, rows = assigned_catalog(hosts, {}, inventory.get("gnupg_add_recipients"))
     else:
         # Offline comparison only. Old site keys never grant permission to launch.
         reboot = {name for name, row in hosts.items() if row.get("allow_reboot", row.get("reboot_guest"))}

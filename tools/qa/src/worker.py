@@ -459,7 +459,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         elif (frozen["presentation"]["kind"] != "pilot" or set(selection) != {"suites", "cases"}
               or any(not isinstance(items, list) for items in selection.values())):
             raise ValueError("invalid package QA pilot selection")
-        expected_catalog, expected_rows = assigned_catalog(inventory["hosts"], selection)
+        expected_catalog, expected_rows = assigned_catalog(inventory["hosts"], selection, inventory.get("gnupg_add_recipients"))
         lockfile_sha256 = None
         scope = report_matrix if frozen["presentation"]["schema"] == 2 else filesystem_scope
         if frozen["presentation"]["matrix"] != {name: scope(name) for name in plan["hosts"]}:

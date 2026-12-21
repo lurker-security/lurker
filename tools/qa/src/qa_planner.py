@@ -56,7 +56,9 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
             raise ValueError("campaigns cannot include pilot cases")
         inventory["selection"] = {"campaign": campaign, "disposable": True}
         kind = "campaign"
-    catalog, rows = assigned_catalog(host_records, inventory.get("selection", {}))
+    if campaign is None and site.gnupg_add_recipients is not None:
+        inventory["gnupg_add_recipients"] = site.gnupg_add_recipients
+    catalog, rows = assigned_catalog(host_records, inventory.get("selection", {}), inventory.get("gnupg_add_recipients"))
     version = qa_tools(version or tools_identity("qa"))
     prepare_layout(site.roots)
     root = private_directory(qa_base(site))

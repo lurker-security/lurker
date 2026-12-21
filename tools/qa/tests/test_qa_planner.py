@@ -20,7 +20,9 @@ class PackagePlannerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             site = load_site(Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml")
-            site = replace(site, output_root=root / "output", fixture_cache=root / "output/fixtures")
+            example = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example")
+            site = replace(site, output_root=root / "output", fixture_cache=root / "output/fixtures",
+                           gnupg_add_recipients=example.gnupg_add_recipients)
             # Development tools may be configured. QA must not invoke them to rebuild a package.
             debian = site.hosts["debian"]
             self.assertIn("source_root", debian.roots)
@@ -57,6 +59,14 @@ class PackagePlannerTests(unittest.TestCase):
             transfer = pack_inputs(archive, root / "inputs.tar.gz")
             frozen = unpack_inputs(root / "inputs.tar.gz", transfer["sha256"], root / "worker")
             self.assertEqual(frozen["catalog"]["kind"], "qa")
+            rule = read_json(archive / "inventory.json")["gnupg_add_recipients"]
+            self.assertEqual(rule, site.gnupg_add_recipients)
+            excluded = [r for r in frozen["catalog"]["recipes"].values() if "not_applicable" in r["parameters"]]
+            self.assertCountEqual([r["host"] for r in excluded], rule["exclude"])
+            for recipe in excluded:
+                self.assertEqual(recipe["id"], "A02")
+                self.assertEqual(recipe["parameters"]["variant"], "gnupg-add")
+                self.assertEqual(recipe["parameters"]["not_applicable"], rule["reason"])
             self.assertNotIn("source.bundle", frozen["files"])
             self.assertFalse(any(r["phase"] in {"source", "build"} for r in frozen["catalog"]["recipes"].values()))
             self.assertTrue(read_json(archive / "fixtures.json")["reader_seeds"]["available"])
