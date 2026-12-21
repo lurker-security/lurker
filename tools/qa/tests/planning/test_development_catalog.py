@@ -13,15 +13,15 @@ from test_schema import plan
 
 
 class DevelopmentCatalogTests(unittest.TestCase):
-    def test_directory_metadata_includes_the_assigned_cryfs_profiles_on_both_bsd_hosts(self):
+    def test_directory_metadata_includes_the_openbsd_cryfs_profile(self):
         from lurker_lab.suites.planning.qualification_scope import metadata_scope_keys
 
-        hosts = ['dragonflybsd', 'openbsd']
+        hosts = ['openbsd']
         registry = {host: supported_operations(host) for host in hosts}
         catalog, rows = development_catalog(hosts, '1' * 64, registry, suite='directory-metadata')
         profiles = [row for row in rows if row['id'] == 'V09' and '/cryfs/' in row['key']]
         self.assertEqual({row['host'] for row in profiles}, set(hosts))
-        self.assertEqual(len(profiles), 2)
+        self.assertEqual(len(profiles), 1)
         for row in profiles:
             self.assertIn(row['key'], metadata_scope_keys(row['host']))
             self.assertIn('file.cms-shared', required_capabilities(catalog['recipes'][row['recipe_sha256']]))
@@ -132,7 +132,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual(recipe['parameters']['exact_test'], 'session_close::tests::timeout_leaves_worker_alive_to_complete')
         recovery = [row for row in rows if row['id'] == 'R03']
         bsd_operations = {'freebsd': 'freebsd-preferences', 'netbsd': 'netbsd-preferences',
-                          'openbsd': 'openbsd-preferences', 'dragonflybsd': 'dragonfly-folder-lifecycle'}
+                          'openbsd': 'openbsd-preferences'}
         expected_linux = {linux_worker_loss_key(host, backend): 'linux-folder-recovery'
                           for host in LINUX for backend in ('gocryptfs', 'cryfs', 'cryptomator')}
         expected_bsd = {key: operation for host, operation in bsd_operations.items()
@@ -177,25 +177,18 @@ class DevelopmentCatalogTests(unittest.TestCase):
                 capabilities = {'setting.openbsd.memory-maps'}
             self.assertEqual(required_capabilities(recipe), capabilities)
         preferences = [row for row in rows if row['id'] == 'R02']
-        self.assertEqual(len(preferences), 9)
-        self.assertEqual({row['host'] for row in preferences}, {'dragonflybsd', 'freebsd', 'netbsd', 'openbsd'})
+        self.assertEqual(len(preferences), 6)
+        self.assertEqual({row['host'] for row in preferences}, {'freebsd', 'netbsd', 'openbsd'})
         [netbsd] = [row for row in preferences if row['host'] == 'netbsd']
         self.assertEqual(netbsd['key'], 'netbsd/R02/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default')
         self.assertEqual(required_capabilities(catalog['recipes'][netbsd['recipe_sha256']]), {'host.netbsd-fuse'})
         [openbsd] = [row for row in preferences if row['host'] == 'openbsd']
         self.assertEqual(openbsd['key'], 'openbsd/R02/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default')
         self.assertEqual(required_capabilities(catalog['recipes'][openbsd['recipe_sha256']]), {'setting.openbsd.memory-maps'})
-        dragonfly = [row for row in preferences if row['host'] == 'dragonflybsd']
-        self.assertEqual({row['key'] for row in dragonfly},
-                         {f'dragonflybsd/R02/{engine}/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
-                          for engine in ('gocryptfs', 'cryfs', 'cryptomator')})
-        for row in dragonfly:
-            self.assertEqual(required_capabilities(catalog['recipes'][row['recipe_sha256']]),
-                             {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
         credentials = [row for row in rows if row['id'] == 'R07']
         self.assertEqual([row['host'] for row in credentials], hosts)
         for row in credentials:
-            self.assertEqual(row['key'].split('/')[2], 'cryfs')
+            self.assertEqual(row['key'].split('/')[2], 'luks1' if row['host'] == 'dragonflybsd' else 'cryfs')
             self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['parameters']['terminal_input'], 'passphrase-entry')

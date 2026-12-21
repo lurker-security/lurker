@@ -24,8 +24,6 @@ from lurker_lab.suites.freebsd.freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from lurker_lab.suites.freebsd.freebsd_reboot_case import freebsd_reboot_recipe
 from lurker_lab.suites.freebsd.freebsd_directory_reboot import freebsd_directory_reboot_recipe
 from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import dragonfly_reboot_recipe
-from lurker_lab.suites.dragonfly.dragonfly_directory_reboot import dragonfly_directory_reboot_recipe
-from lurker_lab.suites.dragonfly.dragonfly_combined_reboot import dragonfly_combined_reboot_recipe
 from lurker_lab.suites.linux.linux_reboot_recipe import BACKENDS as LINUX_REBOOT_BACKENDS, linux_reboot_recipe
 from lurker_lab.suites.netbsd.netbsd_directory_reboot import netbsd_directory_reboot_recipe
 from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
@@ -33,12 +31,8 @@ from lurker_lab.suites.openbsd.openbsd_directory_reboot import openbsd_directory
 from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
 from lurker_lab.suites.freebsd.freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe, freebsd_worker_loss_recipe)
-from lurker_lab.suites.dragonfly.dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from lurker_lab.suites.dragonfly.dragonfly_credential import dragonfly_credential_recipe
-from lurker_lab.suites.dragonfly.dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe, dragonfly_worker_loss_recipe
-from lurker_lab.suites.dragonfly.dragonfly_preferences import (dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe,
-                                    dragonfly_go_backing_recipe, dragonfly_preferences_recipe)
 from lurker_lab.suites.directories.directory_busy import directory_busy_recipe
 from lurker_lab.suites.directories.directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
 from lurker_lab.suites.directories.directory_duplicate import directory_duplicate_recipe
@@ -186,7 +180,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 STORAGE_HOSTS = LINUX | BSD_STORAGE_HOSTS
-DIRECTORY_METADATA_HOSTS = LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd', 'macos'}
+DIRECTORY_METADATA_HOSTS = LINUX | {'freebsd', 'netbsd', 'openbsd', 'macos'}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -196,7 +190,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('V08 selection requires a supported native file fixture')
     if suite in {'bsd-file-refusals', 'bsd-file-storage'} and not set(hosts) <= BSD_STORAGE_HOSTS:
         raise ValueError('BSD file selection requires native BSD hosts')
-    if suite == 'bsd-directory-storage' and not set(hosts) <= BSD_STORAGE_HOSTS:
+    if suite == 'bsd-directory-storage' and not set(hosts) <= BSD_STORAGE_HOSTS - {'dragonflybsd'}:
         raise ValueError('BSD directory selection requires native BSD hosts')
     if suite in {"linux-btrfs", "linux-reboot"} and not set(hosts) <= LINUX:
         raise ValueError("Btrfs development selection requires Linux hosts")
@@ -286,8 +280,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'openbsd-reboot':
             additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe(), openbsd_raid1c_reboot_recipe()))
         if suite == 'dragonfly-reboot':
-            additions.extend((dragonfly_reboot_recipe(), dragonfly_combined_reboot_recipe()))
-            additions.extend(dragonfly_directory_reboot_recipe(backend) for backend in DIRECTORY_ENGINES)
+            additions.append(dragonfly_reboot_recipe())
         if suite == "dragonfly-abi":
             additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite == "regression":
@@ -312,8 +305,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 preferences = openbsd_preferences_recipe()
                 additions.extend((preferences, openbsd_worker_loss_recipe(), directory_credential_recipe(preferences)))
             if host == 'dragonflybsd':
-                additions.extend(dragonfly_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
-                additions.extend(dragonfly_worker_loss_recipe(backend) for backend in DIRECTORY_ENGINES)
                 additions.append(dragonfly_credential_recipe())
                 additions.append(dragonfly_keyfile_regression_recipe())
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
@@ -457,9 +448,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                                  for backend in FREEBSD_PREFERENCES_BACKENDS)
                 additions.extend(freebsd_directory_lifecycle_recipe(backend, filesystem)
                                  for filesystem in FREEBSD_FUSE_BACKINGS for backend in DIRECTORY_ENGINES)
-            elif host == 'dragonflybsd':
-                additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)
-                                 for filesystem in DRAGONFLY_PLAIN_BACKINGS for backend in DIRECTORY_ENGINES)
             elif host == 'netbsd':
                 additions.extend(netbsd_directory_lifecycle_recipe(filesystem) for filesystem in NETBSD_PLAIN_BACKINGS)
             else:
@@ -467,10 +455,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'dragonfly-platform':
             additions.extend((bsd_veracrypt_lifecycle_recipe(host, 'Y02'),
                               dragonfly_fat32_recipe()))
-            additions.extend(dragonfly_go_backing_recipe(filesystem) for filesystem in DRAGONFLY_PLAIN_BACKINGS)
-            additions.extend(dragonfly_folder_lifecycle_recipe(backend, variant)
-                             for backend in DIRECTORY_ENGINES for variant in FOLDER_VARIANTS)
-            additions.extend(dragonfly_worker_loss_recipe(backend) for backend in DIRECTORY_ENGINES)
         if suite == 'dragonfly-device':
             additions.append(bsd_file_lifecycle_recipe(host))
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, identifier, assigned=assigned)
@@ -481,9 +465,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for filesystem in ('hammer2', *DRAGONFLY_ENCRYPTED_FUSE))
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem=filesystem, assigned=assigned)
                              for filesystem in ('ufs1', *DRAGONFLY_ENCRYPTED_FUSE) for assigned in (False, True))
-            additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)
-                             for filesystem in DRAGONFLY_PLAIN_BACKINGS for backend in DIRECTORY_ENGINES)
-            additions.extend(dragonfly_directory_lifecycle_recipe(backend, assigned=True) for backend in DIRECTORY_ENGINES)
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
             additions.append(linux_device_policy_recipe(host))
@@ -522,8 +503,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(freebsd_pefs_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))
             elif host == 'openbsd':
                 additions.append(openbsd_cryfs_profile_recipe())
-            elif host == 'dragonflybsd':
-                additions.extend(dragonfly_directory_profile_recipe(backend) for backend in DIRECTORY_PROFILE_READERS)
         if suite in {'storage-options', 'bsd-file-refusals'}:
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))
@@ -547,8 +526,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 directory_fixtures = [netbsd_preferences_recipe()]
             elif host == 'openbsd':
                 directory_fixtures = [openbsd_preferences_recipe()]
-            elif host == 'dragonflybsd':
-                directory_fixtures = [dragonfly_preferences_recipe(backend) for backend in DIRECTORY_ENGINES]
             for fixture in directory_fixtures:
                 additions.extend((directory_wrong_credential_recipe(fixture), directory_duplicate_recipe(fixture),
                                   directory_busy_recipe(fixture), directory_destination_recipe(fixture)))

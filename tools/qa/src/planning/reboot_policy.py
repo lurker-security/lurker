@@ -12,7 +12,6 @@ OPERATION = 'guest-reboot-policy'
 PLATFORM_REBOOT_KEYS = {
     'freebsd': 'freebsd/F06/geli/xfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown',
     'netbsd': 'netbsd/N06/cgd/zfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown',
-    'dragonflybsd': 'dragonflybsd/Y07/none/hammer2/backing/device-backed-dir/mixed/cli/passphrase/none/normal-shutdown',
 }
 
 

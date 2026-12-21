@@ -47,10 +47,7 @@ DIRECTORY_SCOPE = {
     ),
     "netbsd": ((("cryfs",), FILE_BACKING, ("ext4", "ufs1", "ufs2", "hammer2", "ntfs", "zfs")),),
     "openbsd": ((("cryfs",), FILE_BACKING, ("ufs1", "ufs2", "ntfs")),),
-    "dragonflybsd": (
-        (DIRECTORY_ENGINES, FILE_BACKING, ("ext4", "ufs1", "hammer2", "ntfs", "exfat")),
-        (DIRECTORY_ENGINES, ("device-backed-dir",), ("hammer2",)),
-    ),
+    "dragonflybsd": (),
     "macos": ((DIRECTORY_ENGINES, FILE_BACKING, ("apfs", "exfat", "ext4", "ntfs", "ufs2", "zfs")),),
 }
 READER_SCOPE = {"freebsd": ("apfs",), "openbsd": ("ext4", "xfs", "apfs")}
@@ -67,7 +64,6 @@ DEFAULT_BACKING = {
     "freebsd": "ufs2",
     "netbsd": "ufs2",
     "openbsd": "ufs2",
-    "dragonflybsd": "hammer2",
     "macos": "apfs",
 }
 SELECTABLE_CIPHERS = {"luks", "luks1", "veracrypt"}

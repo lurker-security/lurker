@@ -4,9 +4,6 @@ from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
 from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
-from lurker_lab.suites.dragonfly.dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe
-from lurker_lab.suites.dragonfly.dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
-from lurker_lab.suites.dragonfly.dragonfly_preferences import dragonfly_go_backing_recipe
 from lurker_lab.suites.freebsd.freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
 from lurker_lab.suites.linux.linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS
 from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import SURVIVOR_SLOTS, openbsd_raid1c_survivor_recipe
@@ -19,7 +16,6 @@ PLATFORM_RANGES = {
     "freebsd": ("F", 6),
     "netbsd": ("N", 6),
     "openbsd": ("O", 5),
-    "dragonflybsd": ("Y", 8),
     "macos": ("M", 6),
 }
 
@@ -63,15 +59,13 @@ def other_qualification_gaps(rows):
     platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9) if i != 4)
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
                      for i in range(1, count + 1))
-    platforms.difference_update({"netbsd/N04", "freebsd/F02", "freebsd/F03", "freebsd/F04", "openbsd/O02", "dragonflybsd/Y01", "dragonflybsd/Y02", "dragonflybsd/Y04", "dragonflybsd/Y05", "dragonflybsd/Y06"})
+    platforms.difference_update({"netbsd/N04", "freebsd/F02", "freebsd/F03", "freebsd/F04", "openbsd/O02"})
+    platforms.update({"dragonflybsd/Y03", "dragonflybsd/Y08"})
     guardian = {guardian_case_key(backend, filesystem, source) for backend in GUARDIAN_BACKENDS
                 for filesystem in GUARDIAN_FILESYSTEMS for source in ("file", "device")}
     survivors = {openbsd_raid1c_survivor_recipe(route)['key'] for route in SURVIVOR_SLOTS}
     dragonfly_hammer2_file = bsd_veracrypt_lifecycle_recipe('dragonflybsd', 'Y02')['key']
     dragonfly_hammer2 = {dragonfly_hammer2_file, dragonfly_hammer2_file.replace('/inner/file/', '/inner/device/')}
-    dragonfly_go_backings = {dragonfly_go_backing_recipe(filesystem)['key'] for filesystem in DRAGONFLY_PLAIN_BACKINGS}
-    dragonfly_folder_routes = {dragonfly_folder_lifecycle_recipe(backend, variant)['key']
-                               for backend in DIRECTORY_ENGINES for variant in FOLDER_VARIANTS}
     linux_ufs2 = {f"{host}/L05/luks/ufs2/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}
     linux_ufs2.update(f"{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
                       for host in LINUX for backend in DIRECTORY_ENGINES)
@@ -93,8 +87,6 @@ def other_qualification_gaps(rows):
         ("R04 configured-close routes", configured_close - admitted),
         ("platform procedures", platforms - procedures),
         ("DragonFly Y02 HAMMER2 routes", dragonfly_hammer2 - admitted),
-        ("DragonFly Y04 gocryptfs backing routes", dragonfly_go_backings - admitted),
-        ("DragonFly Y06 helper and process-loss routes", dragonfly_folder_routes - admitted),
         ("OpenBSD O02 survivor routes", survivors - admitted),
         ("Linux L03 force-create routes", linux_force - admitted),
         ("Linux L05 UFS2 routes", linux_ufs2 - admitted),

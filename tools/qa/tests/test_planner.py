@@ -166,13 +166,12 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'requires the DragonFly host'):
                 self.prepare(host='debian', suite='dragonfly-abi')
 
-    def test_dragonfly_reboot_freezes_one_y07_and_all_five_independent_v10_routes(self):
+    def test_dragonfly_reboot_freezes_both_file_vaults(self):
         frozen = verify_archive(self.prepare(host='dragonflybsd', suite='dragonfly-reboot'))
         self.assertEqual(frozen['catalog']['kind'], 'dragonfly-reboot-pilot')
         rows = frozen['plan']['plan']
-        for identifier, count in (('B04', 1), ('B05', 1), ('Y07', 1), ('V10', 5)):
+        for identifier, count in (('B04', 1), ('B05', 1), ('V10', 2)):
             self.assertEqual(sum(row['id'] == identifier for row in rows), count)
-        self.assertIn('Y07', frozen['presentation']['limits'][0])
         self.assertIn('V10', frozen['presentation']['limits'][0])
 
     def test_dragonfly_platform_freezes_the_hammer2_file(self):
@@ -180,10 +179,8 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen['catalog']['kind'], 'dragonfly-platform-pilot')
         rows = frozen['plan']['plan']
         self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')],
-                         ['Y02', *(['Y04'] * 5), *(['Y06'] * 9), 'Y08'])
-        self.assertIn('five Y04 gocryptfs backings', frozen['presentation']['limits'][0])
-        self.assertIn('nine Y06 helper and process-loss cases', frozen['presentation']['limits'][0])
-        self.assertEqual(sum(row['id'] == 'R03' for row in rows), 3)
+                         ['Y02', 'Y08'])
+        self.assertFalse(any(row['id'] == 'R03' for row in rows))
         self.assertEqual([row['id'] for row in rows if row['id'] in {'B04', 'B05', 'B06'}], ['B04', 'B05', 'B06'])
 
     def test_frontend_selection_freezes_only_the_implemented_frontend_cases(self):

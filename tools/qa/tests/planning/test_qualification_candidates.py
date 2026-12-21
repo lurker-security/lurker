@@ -170,72 +170,6 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('verify-detached'), checks.index(retired))
 
 
-    def test_dragonfly_y04_requires_capacity_and_caller_engine_on_all_five_backings(self):
-        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
-        y04 = [row for row in rows if row['id'] == 'Y04']
-        self.assertEqual(len(y04), 5)
-        self.assertEqual({row['key'].split('/')[3] for row in y04}, {'hammer2', 'ufs1', 'ext4', 'exfat', 'ntfs'})
-        for row in y04:
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['parameters']['backend'], 'gocryptfs')
-            self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
-            checks = row['assertions']
-            for phase in ('write', 'append', 'verify'):
-                offset = checks.index(phase + '-mount-identified') + 1
-                self.assertEqual(checks[offset:offset + 2], [phase + '-capacity-page-rounded', phase + '-engine-caller-uid'])
-            self.assertIn('verify-detached', checks)
-            self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
-        absent = y04[0]['key']
-        self.assertIn('1 DragonFly Y04 gocryptfs backing routes, starting with ' + absent,
-                      other_qualification_gaps([row for row in rows if row['key'] != absent]))
-
-    def test_dragonfly_y06_uses_a_separate_case_for_each_engine_and_fault(self):
-        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
-        y06 = [row for row in rows if row['id'] == 'Y06']
-        self.assertEqual(len(y06), 9)
-        routes = {(parts[2], parts[-1]) for row in y06 if (parts := row['key'].split('/'))[6] == 'mixed'}
-        self.assertEqual(routes, {(backend, variant) for backend in ('gocryptfs', 'cryfs', 'cryptomator')
-                                  for variant in ('helper-lifecycle', 'worker-loss', 'monitor-loss')})
-        for row in y06:
-            backend, variant = row['key'].split('/')[2], row['key'].split('/')[-1]
-            self.assertIn('/helper/passphrase/none/', row['key'])
-            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(required_tools(recipe), {'python', 'cc'})
-            self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
-            checks = row['assertions']
-            self.assertEqual('cryfs-upstream-allocator-provenance' in checks, backend == 'cryfs')
-            if variant == 'helper-lifecycle':
-                self.assertLess(checks.index('write-native-roles-match'), checks.index('write-close-helper-ok'))
-            else:
-                self.assertLess(checks.index('write-payload-phase-complete'), checks.index('fault-target-exited'))
-                self.assertLess(checks.index('fault-session-removed'), checks.index('append-helper-ok'))
-            self.assertLess(checks.index('verify-payload-verify-second-txt'), checks.index('verify-close-helper-ok'))
-        missing = next(row['key'] for row in y06 if '/cryfs/' in row['key'] and row['key'].endswith('/monitor-loss'))
-        without_monitor = [row for row in rows if row['key'] != missing]
-        self.assertIn('1 DragonFly Y06 helper and process-loss routes, starting with ' + missing,
-                      other_qualification_gaps(without_monitor))
-
-    def test_dragonfly_r03_uses_the_installed_cli_and_original_payload_for_each_worker(self):
-        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='regression')
-        _, platform_rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
-        r03 = [row for row in rows if row['id'] == 'R03']
-        self.assertEqual(len(r03), 3)
-        self.assertEqual(r03, [row for row in platform_rows if row['id'] == 'R03'])
-        self.assertEqual({row['key'] for row in r03}, set(bsd_macos_worker_loss_keys('dragonflybsd')))
-        for row in r03:
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['parameters']['fault_role'], 'worker')
-            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
-            checks = row['assertions']
-            self.assertIn('create-terminal-protocol', checks)
-            self.assertNotIn('installed-helper-admitted', checks)
-            self.assertLess(checks.index('write-payload-sync-mount-root'), checks.index('fault-target-exited'))
-            self.assertLess(checks.index('fault-close-reported'), checks.index('fault-session-removed'))
-            self.assertLess(checks.index('fault-session-removed'), checks.index('append-terminal-protocol'))
-            self.assertLess(checks.index('verify-payload-verify-second-txt'), checks.index('verify-close-exit'))
-            self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
-
     def test_freebsd_and_netbsd_r03_freeze_the_exact_cli_worker_loss_routes(self):
         hosts = ('freebsd', 'netbsd')
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='regression')
@@ -511,7 +445,7 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_dragonfly_platform_selection_uses_one_package_cycle_for_its_native_storage_cases(self):
         _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
         self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')],
-                         ['Y02', *(['Y04'] * 5), *(['Y06'] * 9), 'Y08'])
+                         ['Y02', 'Y08'])
         self.assertEqual(sum(row['id'] == 'B04' for row in rows), 1)
         self.assertEqual(sum(row['id'] == 'B05' for row in rows), 1)
         self.assertEqual(sum(row['id'] == 'B06' for row in rows), 1)
@@ -561,20 +495,9 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('assigned-partition-admitted'), checks.index('create-exit'))
             self.assertLess(checks.index('write-hammer2-data-cluster-stable'), checks.index('namespace-create-file'))
             self.assertIn('original-headers-preserved', checks)
-        directories = [row for row in partitions if row['id'] == 'V02' and '/device-backed-dir/' in row['key']]
-        self.assertEqual({row['key'] for row in directories}, {
-            key for key in storage_scope_keys('dragonflybsd') if '/V02/' in key and '/device-backed-dir/' in key
-        })
-        _, file_directories = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-directory-storage')
-        self.assertEqual([row for row in partitions if row['id'] == 'V02' and '/file-backed-dir/' in row['key']],
-                         [row for row in file_directories if row['id'] == 'V02'])
-        for row in directories:
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
-            self.assertTrue(recipe['parameters']['assigned_partition'])
-            checks = row['assertions']
-            self.assertLess(checks.index('plain-hammer2-backing'), checks.index('create-exit'))
-            self.assertLess(checks.index('verify-detached'), checks.index('plain-hammer2-retired'))
+        self.assertFalse(any(row['id'] == 'V02' for row in partitions))
+        with self.assertRaises(ValueError):
+            development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-directory-storage')
 
     def test_dragonfly_luks1_partition_requires_the_assignment_and_original_mappings(self):
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
@@ -748,7 +671,7 @@ class QualificationCandidateTests(unittest.TestCase):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
         routes = [row for row in rows if row['id'] == 'V04' and '/file-backed-dir/' in row['key']]
-        self.assertEqual(len(routes), 9)
+        self.assertEqual(len(routes), 6)
         for host in hosts:
             expected = {key for key in refusal_scope_keys(host) if '/V04/' in key and '/file-backed-dir/' in key}
             self.assertEqual({row['key'] for row in routes if row['host'] == host}, expected)
@@ -999,19 +922,15 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(steps.index('bsd-filesystem-features-recorded'), steps.index(close))
 
     def test_bsd_directory_lifecycle_uses_the_assigned_native_backings_and_ordered_payload(self):
-        hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
+        hosts = ['freebsd', 'netbsd', 'openbsd']
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-directory-storage')
         self.assertEqual(catalog['kind'], 'bsd-directory-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V02']
         self.assertEqual({host: sum(row['host'] == host for row in routes) for host in hosts},
-                         {'dragonflybsd': 15, 'freebsd': 26, 'netbsd': 6, 'openbsd': 3})
+                         {'freebsd': 26, 'netbsd': 6, 'openbsd': 3})
         self.assertEqual({row['key'] for row in routes if row['host'] == 'freebsd'}, {
             key for key in storage_scope_keys('freebsd') if '/V02/' in key
             and key.split('/')[3] in {'ufs1', 'ufs2', 'ext4', 'hammer2', 'zfs', 'exfat', 'ntfs'}
-        })
-        self.assertEqual({row['key'] for row in routes if row['host'] == 'dragonflybsd'}, {
-            key for key in storage_scope_keys('dragonflybsd') if '/V02/' in key and '/file-backed-dir/' in key
-            and key.split('/')[3] in {'ufs1', 'hammer2', 'exfat', 'ext4', 'ntfs'}
         })
         [netbsd_ntfs] = [row for row in routes if row['host'] == 'netbsd' and '/ntfs/' in row['key']]
         ntfs_recipe = catalog['recipes'][netbsd_ntfs['recipe_sha256']]
@@ -1047,16 +966,10 @@ class QualificationCandidateTests(unittest.TestCase):
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
-            if row['host'] in {'dragonflybsd', 'openbsd'} and '/ufs1/' in row['key']:
+            if row['host'] == 'openbsd' and '/ufs1/' in row['key']:
                 self.assertEqual(catalog['recipes'][row['recipe_sha256']]['parameters']['filesystem'], 'ufs1')
                 self.assertIn('plain-ufs1-backing', steps)
                 self.assertIn('plain-ufs1-retired', steps)
-            if row['host'] == 'dragonflybsd' and (filesystem := row['key'].split('/')[3]) in {'exfat', 'ext4', 'ntfs'}:
-                recipe = catalog['recipes'][row['recipe_sha256']]
-                self.assertEqual(recipe['parameters']['filesystem'], filesystem)
-                self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
-                self.assertIn(f'plain-{filesystem}-backing', steps)
-                self.assertIn(f'plain-{filesystem}-retired', steps)
             if row['host'] == 'freebsd' and (filesystem := row['key'].split('/')[3]) in {'exfat', 'ntfs'}:
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 self.assertEqual(recipe['parameters']['filesystem'], filesystem)
@@ -1110,7 +1023,7 @@ class QualificationCandidateTests(unittest.TestCase):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
         routes = [row for row in rows if row['id'] == 'V05' and '/file-backed-dir/' in row['key']]
-        self.assertEqual(len(routes), 9)
+        self.assertEqual(len(routes), 6)
         for host in hosts:
             expected = {key for key in refusal_scope_keys(host) if '/V05/' in key and '/file-backed-dir/' in key}
             self.assertEqual({row['key'] for row in routes if row['host'] == host}, expected)
@@ -1125,7 +1038,7 @@ class QualificationCandidateTests(unittest.TestCase):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
         routes = [row for row in rows if row['id'] == 'V06' and '/file-backed-dir/' in row['key']]
-        self.assertEqual(len(routes), 9)
+        self.assertEqual(len(routes), 6)
         for host in hosts:
             expected = {key for key in refusal_scope_keys(host) if '/V06/' in key and '/file-backed-dir/' in key}
             self.assertEqual({row['key'] for row in routes if row['host'] == host}, expected)
@@ -1253,10 +1166,10 @@ class QualificationCandidateTests(unittest.TestCase):
                         self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.exfat'})
         self.assertEqual({row['host'] for row in rows if row['id'] == 'L07'}, LINUX)
         self.assertNotIn("R02 default directory routes", gaps)
-        default_hammer2 = "dragonflybsd/R02/cryfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
-        wrong_hammer2 = [row | {"key": default_hammer2.replace("/hammer2/", "/ufs2/")} if row["key"] == default_hammer2 else row
+        netbsd_default = "netbsd/R02/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
+        wrong_hammer2 = [row | {"key": netbsd_default.replace("/ufs2/", "/hammer2/")} if row["key"] == netbsd_default else row
                          for row in rows]
-        self.assertIn("1 R02 default directory routes, starting with " + default_hammer2, other_qualification_gaps(wrong_hammer2))
+        self.assertIn("1 R02 default directory routes, starting with " + netbsd_default, other_qualification_gaps(wrong_hammer2))
         self.assertNotIn("R07 credential entry routes", gaps)
         mac_refusal_key = "macos/R07/cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/credential-refusals"
         only_happy_mac = [row for row in rows if row["key"] != mac_refusal_key]
@@ -1276,7 +1189,6 @@ class QualificationCandidateTests(unittest.TestCase):
         alternate = [row | {"key": dragonfly_key.replace("/ufs1/", "/hammer2/")} if row["key"] == dragonfly_key else row
                      for row in rows]
         self.assertIn(f"1 R04 configured-close routes, starting with {dragonfly_key}", other_qualification_gaps(alternate))
-        self.assertNotIn("DragonFly Y06 helper and process-loss routes", gaps)
         self.assertNotIn("DragonFly Y02 HAMMER2 routes", gaps)
         self.assertNotIn('Linux L05 UFS2 routes', gaps)
         missing_ufs2_directory = 'archlinux/L05/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
@@ -1354,21 +1266,14 @@ class QualificationCandidateTests(unittest.TestCase):
 
         candidates = qualification_candidates('1' * 64, self.registered)
         catalog, rows = apply_reboot_assignments(*candidates, {'dragonflybsd'})
-        platform = {row['key']: row for row in rows if row['id'] in {'F06', 'N06', 'Y07'}}
+        platform = {row['key']: row for row in rows if row['id'] in {'F06', 'N06'}}
         self.assertEqual(set(platform), set(PLATFORM_REBOOT_KEYS.values()))
-        combined = platform.pop(PLATFORM_REBOOT_KEYS['dragonflybsd'])
-        self.assertEqual(catalog['recipes'][combined['recipe_sha256']]['operation'], 'dragonfly-combined-reboot')
-        self.assertEqual([dependency.split('/')[1] for dependency in combined['requires']], ['B05'])
         for row in platform.values():
             self.assertEqual(row['requires'], [])
             self.assertEqual(row['suite'], 'platform')
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertIs(recipe['parameters']['site_reboot_assignment'], False)
         catalog, rows = apply_reboot_assignments(*candidates, {'freebsd'})
-        [blocked] = [row for row in rows if row['id'] == 'Y07']
-        self.assertEqual(blocked['key'], combined['key'])
-        self.assertEqual(blocked['requires'], [])
-        self.assertEqual(catalog['recipes'][blocked['recipe_sha256']]['operation'], 'guest-reboot-policy')
         [row] = [row for row in rows if row['key'] == PLATFORM_REBOOT_KEYS['freebsd']]
         self.assertEqual(catalog['recipes'][row['recipe_sha256']], freebsd_reboot_recipe('F06'))
         self.assertEqual([dependency.split('/')[1] for dependency in row['requires']], ['B05'])
@@ -1440,31 +1345,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(required_tools(cryfs), {'cc', 'python'})
         self.assertEqual(required_capabilities(cryfs), {'setting.openbsd.memory-maps'})
 
-    def test_dragonfly_y07_selects_all_three_engines_under_one_reboot(self):
-        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
-        from lurker_lab.suites.planning.execution_order import REBOOT_OPERATIONS
-        from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
-
-        catalog, [row] = candidate_catalog(
-            ['dragonflybsd'], '1' * 64, self.registered, suites=['dragonfly-reboot'], cases=['Y07'],
-            reboot_hosts={'dragonflybsd'})
-        recipe = catalog['recipes'][row['recipe_sha256']]
-        self.assertEqual(row['key'], PLATFORM_REBOOT_KEYS['dragonflybsd'])
-        self.assertEqual(row['requires'], [])
-        self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
-        self.assertIn(recipe['operation'], REBOOT_OPERATIONS)
-        self.assertEqual(required_tools(recipe), {'python', 'cc'})
-        self.assertEqual(required_capabilities(recipe),
-                         {'fuse.device-access', 'setting.dragonfly.stock-fuse', 'setting.dragonfly.device-mapper'})
-        checks = row['assertions']
-        self.assertEqual(checks.count('normal-reboot-confirmed'), 1)
-        for engine in ('cryfs', 'cryptomator', 'gocryptfs'):
-            self.assertLess(checks.index(engine + '-append-volume-before-reboot'), checks.index('open-fixture-ready-for-reboot'))
-            self.assertLess(checks.index('reboot-installed-artifact-match'), checks.index(engine + '-original-ciphertext-directory'))
-            for name in ('bitcoin-pdf', 'ethereum-pdf', 'transformer-pdf', 'page-txt', 'second-txt'):
-                self.assertIn(engine + '-verify-payload-verify-' + name, checks)
-
-    def test_dragonfly_candidate_reboot_selects_file_and_directory_engines_without_build_steps(self):
+    def test_dragonfly_candidate_reboot_selects_both_file_methods(self):
         from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
 
         catalog, rows = candidate_catalog(
@@ -1472,16 +1353,13 @@ class QualificationCandidateTests(unittest.TestCase):
             reboot_hosts={'dragonflybsd'})
         luks1 = 'dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default'
         veracrypt = 'dragonflybsd/V10/veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default'
-        directories = {f'dragonflybsd/V10/{engine}/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
-                       for engine in ('cryfs', 'cryptomator', 'gocryptfs')}
-        self.assertEqual({row['key'] for row in rows}, directories | {luks1, veracrypt})
+        self.assertEqual({row['key'] for row in rows}, {luks1, veracrypt})
         for row in rows:
             self.assertEqual(row['requires'], [])
             key = row['key']
-            operation = {luks1: 'dragonfly-storage-reboot', veracrypt: 'bsd-veracrypt-reboot'}.get(key, 'dragonfly-directory-reboot')
+            operation = {luks1: 'dragonfly-storage-reboot', veracrypt: 'bsd-veracrypt-reboot'}[key]
             self.assertEqual(catalog['recipes'][row['recipe_sha256']]['operation'], operation)
-            readback = 'verify-payload-verify-second-txt' if key in directories else 'payload-verify-verify-second-txt'
-            self.assertIn(readback, row['assertions'])
+            self.assertIn('payload-verify-verify-second-txt', row['assertions'])
 
     def test_freebsd_candidate_reboot_selects_geli_veracrypt_and_all_four_directory_engines(self):
         from lurker_lab.suites.planning.candidate_catalog import candidate_catalog

@@ -92,16 +92,15 @@ class NativeExecutionOrderTests(unittest.TestCase):
                     self.assertLess(ids.index("B03"), ids.index("B04"))
                     self.assertLess(ids.index("B04"), ids.index("B05"))
                     self.assertLess(ids.index("B05"), ids.index("S03"))
-                    self.assertLess(ids.index("S03"), ids.index("R03"))
                     self.assertLess(ids.index("V09"), ids.index("E10"))
-                    self.assertLess(ids.index("V08"), ids.index("R03"))
-                    reboot = {"V10", "F06", "N06", "Y07"}
+                    if host == "dragonflybsd":
+                        self.assertNotIn("R03", ids)
+                    else:
+                        self.assertLess(ids.index("S03"), ids.index("R03"))
+                        self.assertLess(ids.index("V08"), ids.index("R03"))
+                    reboot = {"V10", "F06", "N06"}
                     tail = [row["key"] for row in native if row["id"] in reboot]
                     self.assertEqual([row["key"] for row in ordered[-len(tail)-1:-1]], sorted(tail))
-                    if host == "dragonflybsd":
-                        position = {row["key"].split("/")[-1]: i for i, row in enumerate(ordered)
-                                    if row["id"] == "Y06"}
-                        self.assertLess(position["helper-lifecycle"], ids.index("E10"))
                     if host == "macos":
                         variants = [row["key"].split("/")[-1] for row in ordered if row["id"] == "M04"]
                         self.assertEqual(variants, ["same-parent", "cross-parent-refusal"])
