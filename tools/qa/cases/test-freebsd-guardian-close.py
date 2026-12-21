@@ -34,6 +34,9 @@ def protected(path, directory=False):
         raise ValueError("guardian test requires a canonical administrator path")
     for entry in (path, *path.parents):
         info = entry.lstat()
+        if (entry == Path("/var/run/lurker-run") and path.is_relative_to(entry / "0")
+                and info.st_uid == 0 and info.st_mode == stat.S_IFDIR | 0o1777):
+            continue
         if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
             raise ValueError("guardian test path is writable outside the administrator account")
     if not (path.is_dir() if directory else path.is_file()):
