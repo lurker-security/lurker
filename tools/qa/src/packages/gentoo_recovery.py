@@ -1,4 +1,4 @@
-"""Recover verified Gentoo preparation or pre-input observer failures."""
+"""Recover a verified Gentoo preparation, installation or pre-input failure."""
 
 from dataclasses import asdict
 import hashlib
@@ -17,7 +17,7 @@ from lurker_lab.suites.coordinator import round_host
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.linux.linux_program import BASE_SOURCE
 from lurker_lab.suites.schema import digest
-from .gentoo_desktop_recovery import refused_desktop, restore_desktop
+from .gentoo_desktop_recovery import refused_desktop, restore_desktop, restore_transaction
 
 
 # No package commands or deletion. In particular, an inaccessible journal
@@ -70,6 +70,61 @@ def failed_preparation(bundle, plan, plan_sha):
     return prefix, transaction, pid, python
 
 
+def failed_installation(bundle, plan, plan_sha):
+    """Allow only a completed install with a failed Portage registration check."""
+    row, = (row for row in plan['plan'] if row['host'] == 'gentoo' and row['id'] == 'B05')
+    key = row['key']
+    prefix = Path(case_path(key)).stem
+    transaction = hashlib.sha256((plan_sha + '/' + key).encode()).hexdigest()[:32]
+    case = bundle.json(case_path(key))
+    artifact = digest(case['artifact_sha256'])
+
+    def evidence(label):
+        return bundle.json('evidence/' + prefix + '-' + label + '.json')
+
+    command = evidence('package-install-command')
+    python = command['argv'][2]
+    prepared = evidence('package-prepare-observation')
+    initial = prepared['initial']
+    commands = {'evidence/' + prefix + '-' + name + '-command.json' for name in
+                ('initial-package-query', 'initial-package-audit', 'package-prepare', 'package-install')}
+    retained = {'kind': 'native-package-state', 'action': 'install', 'transaction': transaction, 'reason': 'protocol'}
+    problem = 'Portage installed identity, ebuild or executable phase set differs from the audited recipe'
+    if (case['key'] != key or case['plan_sha256'] != plan_sha or case['status'] != 'FAIL'
+            or [item['id'] for item in case['steps'] if item['status'] != 'PASS'] != ['candidate-ready']
+            or evidence('initial-installation') != dict(query='', query_exit=0, audit='', audit_exit=0, conflicts=[])
+            or evidence('installation-mode') != dict(mode='install-supplied-package', sha256=artifact)
+            or prepared['ready'] is not True or prepared['transaction'] != transaction or prepared['sha256'] != artifact
+            or initial['package_absent'] is not True or initial['conflicts'] or initial['registrations']
+            or not re.fullmatch(r'/usr/bin/python3\.[0-9]+', python)
+            or command['argv'][:7] != ['/usr/bin/sudo', '-n', python, '-I', '-S', '-B', '-c']
+            or command['status'] != 'completed' or command['exit'] != 1 or command['retained'] is not False
+            or evidence('package-install-observation') != dict(schema=1, uncertain=True, error=problem)
+            or evidence('retained-resources') != {'resources': [retained]}
+            or bundle.json('host.json')['retained'] != [prefix, 'package-' + transaction, 'native-process-ownership']
+            or commands != {name for name in bundle.files if name.startswith('evidence/') and name.endswith('-command.json')}):
+        raise ValueError('Gentoo recovery requires a single failed installation observer and no other activity')
+    return transaction, python, artifact
+
+
+def restore_installation(transport, owner, sudo, python, transaction, artifact):
+    from .gentoo_reconcile import ROOT_RECONCILE
+
+    reconciliation = hashlib.sha256((transaction + '/B05/reconcile').encode()).hexdigest()[:32]
+    request = dict(schema=1, action='reconcile-installed', transaction=transaction,
+                   reconciliation=reconciliation, lock=owner)
+    result = transport.run([sudo, '-n', python, '-I', '-S', '-B', '-c', ROOT_RECONCILE],
+                           data=json_bytes(request), timeout=300, check=False)
+    proof = load_json(result.stdout)
+    if (result.returncode or result.stderr or proof.get('status') != 'PASS' or proof.get('original_action') != 'install'
+            or proof['transaction'] != transaction or proof['reconciliation'] != reconciliation
+            or proof['terminal_record_saved'] is not True or proof['native_command_repeated'] is not False
+            or proof['original_observer_failure_preserved'] is not True):
+        raise ValueError('Gentoo native installation is unresolved. ' + str(proof.get('error', '')))
+    restore_transaction(transport, owner, sudo, python, transaction, artifact, 'B05')
+    return proof | {'restored': True, 'sha256': artifact}
+
+
 def recover_gentoo(root, site):
     with collection_lock(root / 'launch'):
         frozen = verify_archive(root)
@@ -99,9 +154,11 @@ def recover_gentoo(root, site):
                 or inventory['cleanup'] != 'retained'
                 or dispatch['job_root'] != state['root'] or Path(state['root']) != job):
             raise ValueError('original Gentoo identity, job or retention changed')
-        workspace = None
+        workspace = artifact = None
         if any(name.endswith('-desktop-mismatch.json') for name in bundle.files):
             transaction, python, artifact, workspace = refused_desktop(bundle, plan, sha, job)
+        elif any(name.endswith('-package-install-observation.json') for name in bundle.files):
+            transaction, python, artifact = failed_installation(bundle, plan, sha)
         else:
             prefix, transaction, pid, python = failed_preparation(bundle, plan, sha)
             if inventory['retained'] != [prefix, 'native-process-ownership']:
@@ -120,6 +177,9 @@ def recover_gentoo(root, site):
                 raise ValueError('machine lock belongs to another operation')
             if workspace is not None:
                 proof = restore_desktop(transport, owner, identity.sudo, python, transaction, artifact, workspace)
+                atomic_json(output / 'restoration.json', proof)
+            elif artifact is not None:
+                proof = restore_installation(transport, owner, identity.sudo, python, transaction, artifact)
                 atomic_json(output / 'restoration.json', proof)
             else:
                 probe = transport.run([identity.sudo, '-n', python, '-I', '-S', '-B', '-c', PROBE],

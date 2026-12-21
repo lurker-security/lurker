@@ -162,7 +162,12 @@ def restore_desktop(transport, owner, sudo, python, transaction, artifact, works
             or not isinstance(error, str) or not error.isidentifier() or set(location) != {'function', 'line'}
             or not isinstance(location['function'], str) or not location['function'].isidentifier() or type(location['line']) is not int):
         raise ValueError('invalid Gentoo observer failure location')
-    attempt = hashlib.sha256((transaction + '/S07/recovery').encode()).hexdigest()[:32]
+    attempt = restore_transaction(transport, owner, sudo, python, transaction, artifact, 'S07')
+    return dict(error=error, location=location, font_cache_links=links, restored=True, attempt=attempt, sha256=artifact)
+
+
+def restore_transaction(transport, owner, sudo, python, transaction, artifact, case):
+    attempt = hashlib.sha256((transaction + '/' + case + '/recovery').encode()).hexdigest()[:32]
     command = dict(schema=1, lock=owner, transaction=transaction, action='restore', attempt=attempt)
     result = transport.run([sudo, '-n', python, '-I', '-S', '-B', '-c', ROOT_MUTATE],
                            data=json_bytes(command), timeout=3900)
@@ -171,4 +176,4 @@ def restore_desktop(transport, owner, sudo, python, transaction, artifact, works
             or proof['action'] != 'restore' or proof['attempt'] != attempt or proof['stage'] != 'restored'
             or proof['candidate_processes'] != [] or proof['exit'] != 0 or proof['initial_restored'] is not True):
         raise ValueError('Gentoo initial package state could not be verified')
-    return dict(error=error, location=location, font_cache_links=links, restored=True, attempt=attempt, sha256=artifact)
+    return attempt

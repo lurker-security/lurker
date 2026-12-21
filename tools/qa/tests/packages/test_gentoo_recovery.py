@@ -42,6 +42,36 @@ class PreparationRecovery(unittest.TestCase):
             failed_preparation(bundle, plan, sha)
 
 
+class InstallationRecovery(unittest.TestCase):
+    def test_installer_must_have_finished_once_before_restore(self):
+        from lurker_lab.common.records import json_bytes
+        from lurker_lab.suites.packages.gentoo_recovery import restore_installation
+        from lurker_lab.suites.packages.gentoo_reconcile import ROOT_RECONCILE
+
+        compile(ROOT_RECONCILE, "gentoo-install-reconciliation", "exec")
+        transport = Mock()
+        tx, artifact = "a" * 32, "1" * 64
+        proof = dict(status="PASS", transaction=tx, original_action="install",
+                     reconciliation=hashlib.sha256((tx + "/B05/reconcile").encode()).hexdigest()[:32],
+                     native_command_repeated=False, original_observer_failure_preserved=True, terminal_record_saved=True)
+        restored = dict(action="restore", transaction=tx, attempt=hashlib.sha256((tx + "/B05/recovery").encode()).hexdigest()[:32],
+                        stage="restored", sha256=artifact, initial_restored=True, candidate_processes=[], exit=0)
+        for change in ({"native_command_repeated": True}, {"original_action": "reinstall"}, {"transaction": "0" * 32},
+                       {"terminal_record_saved": False}, {"status": "FAIL"}, {}):
+            with self.subTest(change=change):
+                transport.reset_mock()
+                transport.run.side_effect = [subprocess.CompletedProcess([], 0, json_bytes(item), b"")
+                                             for item in (proof | change, restored)]
+                inputs = (transport, {}, "/usr/bin/sudo", "/usr/bin/python3.14", tx, artifact)
+                if change:
+                    with self.assertRaises(ValueError):
+                        restore_installation(*inputs)
+                    transport.run.assert_called_once()
+                else:
+                    self.assertTrue(restore_installation(*inputs)["restored"])
+                    self.assertEqual([c.args[0][-1] for c in transport.run.call_args_list], [ROOT_RECONCILE, ROOT_MUTATE])
+
+
 class DesktopRecovery(unittest.TestCase):
     def test_workspace_probe_requires_absent_target_and_closed_observer(self):
         with tempfile.TemporaryDirectory() as tmp:

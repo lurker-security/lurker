@@ -87,7 +87,7 @@ def main(argv=None):
     add_site_argument(collect)
     collect.add_argument("--round", required=True)
     collect.add_argument("--no-wait", action="store_true")
-    recover = commands.add_parser("recover", help="recover a verified Mac prelaunch or Gentoo preparation or observer failure")
+    recover = commands.add_parser("recover", help="recover a verified Mac prelaunch or Gentoo preparation, installation or observer failure")
     add_site_argument(recover)
     recover.add_argument("--round", required=True)
     recover.add_argument("--host", choices=("macos", "gentoo"), required=True)
