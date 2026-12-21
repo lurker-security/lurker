@@ -58,12 +58,14 @@ export component Expander inherits Rectangle {
     callback edit(string);
     callback browse;
     callback generate;
-    height: 39px * Style.z;
+    in property <bool> stacked;
+    height: (stacked && field.active >= 0 && field.kind != "none" ? 85px : 39px) * Style.z;
     horizontal-stretch: 1;
     property <int> count: field.alternatives.length;
     property <length> gap: 7px * Style.z;
     property <length> available: self.width - (count - 1) * gap;
-    property <length> compact: min(110px * Style.z, available / (count + 1));
+    property <length> compact: stacked ? available / (count + 0.25)
+        : min(110px * Style.z, available / (count + 1));
     property <length> spare: available - compact * count;
     property <string> content;
     init => { root.content = field.value; }
@@ -79,69 +81,81 @@ export component Expander inherits Rectangle {
         property <bool> empty: root.field.value == "";
         changed empty => { if empty { reveal = false; } }
         property <bool> idle: root.field.active < 0 || root.field.kind == "none";
-        x: i * (root.gap + (idle ? root.available / root.count : root.compact))
+        property <length> start-x: i * (root.gap + (idle ? root.available / root.count : root.compact))
             + (!idle && i > root.field.active ? root.spare : 0px);
-        width: idle ? root.available / root.count : root.compact + (active ? root.spare : 0px);
-        animate x, width { duration: 200ms; easing: ease-in-out; }
-        clip: true;
-        border-radius: 8px * Style.z;
-        border-width: keys.has-focus ? 2px : 1px;
-        border-color: keys.has-focus ? Style.ink : active ? Style.highlight : Style.button-edge;
-        background: active ? Style.field : hit.has-hover ? Style.button-hover : Style.button;
-        accessible-role: button; accessible-label: option.label;
-        accessible-action-default => { root.expand(i); }
-        keys := FocusScope {
-            key-pressed(event) => {
-                if event.text == Key.Return || event.text == Key.Space {
-                    root.expand(i); return accept;
-                }
-                return reject;
-            }
-        }
-        hit := TouchArea {
-            mouse-cursor: pointer;
-            clicked => { keys.focus(); root.expand(i); }
-        }
-        Text {
-            x: 0; width: segment.active && !segment.idle ? root.compact : parent.width;
-            horizontal-alignment: center; vertical-alignment: center;
-            text: option.label; font-weight: 600; font-size: 14px * Style.z;
-            color: segment.active ? Style.highlight : Style.ink;
-        }
-        if segment.active && !segment.idle: HorizontalLayout {
-            x: root.compact; width: root.spare;
-            padding-top: 4px * Style.z; padding-bottom: 4px * Style.z; padding-right: 4px * Style.z;
-            spacing: 4px * Style.z;
-            Rectangle {
-                clip: true;
-                if input.text == "": Text {
-                    x: 0; width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: Style.hint;
-                    font-size: 14px * Style.z; overflow: elide;
-                }
-                input := TextInput {
-                    width: parent.width; height: parent.height;
-                    single-line: true; text <=> root.content; font-size: 15px * Style.z;
-                    input-type: segment.secret && !segment.reveal ? InputType.password : InputType.text;
-                    init => { if segment.secret && root.count > 1 { self.focus(); } }
-                    color: Style.ink; vertical-alignment: center; horizontal-alignment: left;
-                    selection-background-color: Style.accent; selection-foreground-color: white;
-                    accessible-label: root.field.label + " " + option.label;
-                    edited => { root.edit(self.text); }
+        property <length> span: idle ? root.available / root.count : root.compact + (active ? root.spare : 0px);
+        animate start-x, span { duration: 200ms; easing: ease-in-out; }
+        Rectangle {
+            x: segment.start-x; y: 0; width: segment.span; height: 39px * Style.z;
+            clip: true;
+            border-radius: 8px * Style.z;
+            border-width: keys.has-focus ? 2px : 1px;
+            border-color: keys.has-focus ? Style.ink : segment.active ? Style.highlight : Style.button-edge;
+            background: active ? Style.field : hit.has-hover ? Style.button-hover : Style.button;
+            accessible-role: button; accessible-label: option.label;
+            accessible-action-default => { root.expand(i); }
+            keys := FocusScope {
+                key-pressed(event) => {
+                    if event.text == Key.Return || event.text == Key.Space {
+                        root.expand(i); return accept;
+                    }
+                    return reject;
                 }
             }
-            if option.generate: GeneratePill { clicked => { root.generate(); } }
-            if segment.secret: ToolIcon {
-                icon: segment.reveal ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg");
-                label: segment.reveal ? "Hide passphrase" : "Show passphrase";
-                clicked => { segment.reveal = !segment.reveal; }
+            hit := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { keys.focus(); root.expand(i); }
             }
-            if !segment.secret && option.kind != "text": ToolIcon {
-                icon: option.kind == "device" ? @image-url("icons/drive.svg") : @image-url("icons/folder.svg");
-                label: "Choose " + option.label; clicked => { root.browse(); }
+            Text {
+                x: 0; width: segment.active && !segment.idle && !root.stacked ? root.compact : parent.width;
+                horizontal-alignment: center; vertical-alignment: center;
+                text: option.label; font-weight: 600;
+                font-size: root.count >= 4 && root.compact < 104px * Style.z ? 12px * Style.z : 14px * Style.z;
+                color: segment.active ? Style.highlight : Style.ink;
             }
-            ToolIcon {
-                icon: @image-url("icons/x.svg"); label: "Clear " + option.label;
-                clicked => { root.expand(-1); }
+        }
+        if segment.active && !segment.idle: Rectangle {
+            x: root.stacked ? 0px : segment.start-x + root.compact;
+            y: root.stacked ? 46px * Style.z : 0px;
+            width: root.stacked ? root.width : max(0px, segment.span - root.compact);
+            height: 39px * Style.z; clip: true;
+            border-radius: 8px * Style.z; border-width: root.stacked ? 1px : 0px;
+            border-color: Style.highlight; background: root.stacked ? Style.field : transparent;
+            HorizontalLayout {
+                padding-left: root.stacked ? 12px * Style.z : 0px;
+                padding-top: 4px * Style.z; padding-bottom: 4px * Style.z; padding-right: 4px * Style.z;
+                spacing: 4px * Style.z;
+                Rectangle {
+                    clip: true;
+                    if input.text == "": Text {
+                        x: 0; width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: Style.hint;
+                        font-size: 14px * Style.z; overflow: elide;
+                    }
+                    input := TextInput {
+                        width: parent.width; height: parent.height;
+                        single-line: true; text <=> root.content; font-size: 15px * Style.z;
+                        input-type: segment.secret && !segment.reveal ? InputType.password : InputType.text;
+                        init => { if segment.secret && root.count > 1 { self.focus(); } }
+                        color: Style.ink; vertical-alignment: center; horizontal-alignment: left;
+                        selection-background-color: Style.accent; selection-foreground-color: white;
+                        accessible-label: root.field.label + " " + option.label;
+                        edited => { root.edit(self.text); }
+                    }
+                }
+                if option.generate: GeneratePill { clicked => { root.generate(); } }
+                if segment.secret: ToolIcon {
+                    icon: segment.reveal ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg");
+                    label: segment.reveal ? "Hide passphrase" : "Show passphrase";
+                    clicked => { segment.reveal = !segment.reveal; }
+                }
+                if !segment.secret && option.kind != "text": ToolIcon {
+                    icon: option.kind == "device" ? @image-url("icons/drive.svg") : @image-url("icons/folder.svg");
+                    label: "Choose " + option.label; clicked => { root.browse(); }
+                }
+                ToolIcon {
+                    icon: @image-url("icons/x.svg"); label: "Clear " + option.label;
+                    clicked => { root.expand(-1); }
+                }
             }
         }
     }

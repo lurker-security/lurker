@@ -1112,6 +1112,34 @@ mod tests {
     }
 
     #[test]
+    fn compact_file_editor_keeps_the_selected_secret_editable() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(2);
+        w.on_browse(|_| {});
+        surface.set_size(PhysicalSize::new(920, 620));
+        for method in ["gnupg", "openssl"] {
+            w.invoke_choose_method(method.into());
+            w.invoke_expand(2, 1);
+            animate(&surface);
+            key(&w, "sample");
+            render(&surface);
+            assert_eq!(w.get_fields().row_data(2).unwrap().value, "sample");
+            snapshot(&surface, method);
+            w.invoke_expand(2, 0);
+            animate(&surface);
+            w.invoke_expand(2, 1);
+            animate(&surface);
+            assert_eq!(w.get_fields().row_data(2).unwrap().value, "sample");
+        }
+        surface.set_size(PhysicalSize::new(1280, 900));
+        w.hide().unwrap();
+    }
+
+    #[test]
     fn desktop_file_round_trip_uses_only_the_active_credential() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let surface = setup_test_window_with_proxy(true);

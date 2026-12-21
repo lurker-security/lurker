@@ -119,7 +119,7 @@ export component MainWindow inherits Window {
     callback choose-device(int);
     in-out property <[string]> device-names;
     property <length> rail: 248px * Style.z;
-    property <length> gutter: 46px * Style.z;
+    property <length> gutter: clamp((root.width - 900px * Style.z) * 0.18, 20px * Style.z, 46px * Style.z);
     property <bool> shredder: action == "scramble" || action == "shred";
     in-out property <string> generated;
     in-out property <int> scope;
@@ -240,7 +240,7 @@ export component MainWindow inherits Window {
     }
     if root.bulk-mode != 0: TouchArea { y: 0; height: root.height - 78px * Style.z; }
     if root.session-dialog: Rectangle { background: Style.overlay; TouchArea {} }
-    property <length> form-height: (240px + root.fields.length * 58px
+    property <length> form-height: (258px + root.fields.length * 58px
         + (root.dialog-live ? 0px : 76px)
         + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
     form-keys := FocusScope {
@@ -359,8 +359,11 @@ export component MainWindow inherits Window {
                                 && !(f.kind == "size" && root.device-target) && !(f.key == "$new" && root.upgrade);
                             if i > 0 && show-field: Rule { background: Style.divider; }
                             if show-field: HorizontalLayout {
-                                height: (f.kind == "flag" ? 46px : 57px) * Style.z;
-                                Text { text: f.label; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
+                                property <bool> stacked: f.alternatives.length >= 3
+                                    && self.width < (435px + f.alternatives.length * 117px) * Style.z;
+                                height: (f.kind == "flag" ? 46px
+                                    : stacked && f.active >= 0 && f.kind != "none" ? 103px : 57px) * Style.z;
+                                Text { text: f.label; y: 0; height: min(parent.height, 57px * Style.z); width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                                 if f.kind == "mount": Tick {
                                     y: 17px * Style.z; label: "Mount"; checked: f.checked;
                                     toggle => { f.checked = !f.checked; root.destination-edited(); }
@@ -372,7 +375,7 @@ export component MainWindow inherits Window {
                                     vertical-alignment: center; overflow: elide;
                                 }
                                 if !locked && f.alternatives.length > 0: Expander {
-                                    y: 9px * Style.z; field: f;
+                                    y: 9px * Style.z; field: f; stacked: parent.stacked;
                                     expand(index) => { root.expand(i, index); }
                                     edit(v) => {
                                         f.value = v; f.pending = false;
@@ -420,7 +423,7 @@ export component MainWindow inherits Window {
                     }
                 }
                 Rule {}
-                Rectangle { height: 78px * Style.z; background: root.session-dialog ? Style.paper : Style.bar;
+                Rectangle { height: 78px * Style.z; background: root.session-dialog ? transparent : Style.bar;
                     HorizontalLayout { padding-left: root.gutter; padding-right: root.gutter; spacing: 12px * Style.z;
                         Rectangle { horizontal-stretch: 1; }
                         Press {
