@@ -10,8 +10,9 @@ import "fonts/JetBrainsMono-Regular.ttf";
 import "fonts/JetBrainsMono-Medium.ttf";
 
 export struct Entry { group: string, name: string, title: string, icon: image }
-import { Field, Tick, Small, Rule, ChoiceRow, ModeChoice, Press, Selector, Editor } from "controls.slint";
-export { Field }
+import { Expander } from "expander.slint";
+import { Alternative, Field, Tick, Small, Rule, ChoiceRow, ModeChoice, Press, Selector, Editor } from "controls.slint";
+export { Field, Alternative }
 
 export struct SessionRow {
     state: string, kind: string, method: string, source: string, point: string,
@@ -100,7 +101,9 @@ export component MainWindow inherits Window {
     }
 
     in-out property <bool> can-drop;
-    in-out property <bool> device-picker;
+    in-out property <bool> device-target;
+    in-out property <bool> mount-target;
+    callback expand(int, int);
     callback change-tab(int);
     callback choose-action(string);
     callback choose-method(string);
@@ -336,8 +339,8 @@ export component MainWindow inherits Window {
                                 selected: root.variant-index; busy: root.busy;
                                 choose(index) => { root.choose-variant(index); }
                             }
-                            if i > 0: Rule { background: Style.divider; }
-                            HorizontalLayout {
+                            if i > 0 && !(f.kind == "size" && root.device-target): Rule { background: Style.divider; }
+                            if !(f.kind == "size" && root.device-target): HorizontalLayout {
                                 height: (f.kind == "flag" ? 46px : 57px) * Style.z;
                                 Text { text: f.label; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                                 if f.kind == "mount": Tick {
@@ -345,7 +348,13 @@ export component MainWindow inherits Window {
                                     toggle => { f.checked = !f.checked; root.destination-edited(); }
                                 }
                                 if f.kind == "mount": Rectangle { width: 12px * Style.z; }
-                                Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f;
+                                if f.alternatives.length > 0: Expander {
+                                    y: 9px * Style.z; field: f;
+                                    expand(index) => { root.expand(i, index); }
+                                    edit(v) => { f.value = v; f.pending = false; root.destination-edited(); }
+                                    browse => { root.browse(i); }
+                                }
+                                if f.alternatives.length == 0: Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f;
                                     valid-decimal(v) => { return root.valid-decimal(v); }
                                     unit(v) => { f.unit = v; }
                                     edit(v) => {
@@ -380,11 +389,6 @@ export component MainWindow inherits Window {
                                 clicked => { result.select-all(); result.copy(); }
                             }
                         }
-                        if root.device-picker: HorizontalLayout { height: 56px * Style.z;
-                            Rectangle { width: 175px * Style.z; }
-                            Press { label: "Choose a device"; icon: @image-url("icons/drive.svg"); has-icon: true; width: 190px * Style.z; clicked => { root.devices(); } }
-                            Rectangle { horizontal-stretch: 1; }
-                        }
                     }
                 }
                 Rule {}
@@ -405,7 +409,7 @@ export component MainWindow inherits Window {
                             y: 17px * Style.z; label: "Unmount Only"; soft: true;
                             width: 158px * Style.z; enabled: !root.busy; clicked => { root.unmount-only(); }
                         }
-                        if root.action != "session": Press { y: 17px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; width: 205px * Style.z; clicked => { root.submit(false); } }
+                        if root.action != "session": Press { y: 17px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && !root.mount-target && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; width: 205px * Style.z; clicked => { root.submit(false); } }
                     }
                 }
             }

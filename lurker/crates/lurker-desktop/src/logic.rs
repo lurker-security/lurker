@@ -210,9 +210,13 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         {
             if let Some(v) = old.iter().find(|f| f.key == field.key) {
                 if field.key != "filesystem" || field.choices.iter().any(|name| name == v.value) {
-                    field.value = v.value;
-                    field.unit = v.unit;
-                    field.checked = v.checked;
+                    if field.alternatives.row_count() > 0 && v.alternatives.row_count() > 0 {
+                        *field = v;
+                    } else {
+                        field.value = v.value;
+                        field.unit = v.unit;
+                        field.checked = v.checked;
+                    }
                 }
             }
         }
@@ -224,7 +228,6 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
                     .iter()
                     .any(|f| f.key == "@source" && f.kind == "file"),
     );
-    window.set_device_picker(os == "linux" && tab == 0 && matches!(action, Create | Mount | Open));
     apply_fields(window, fields, auth);
 }
 
@@ -263,6 +266,12 @@ fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
     });
     window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
     window.set_filesystem_device(false);
+    window.set_mount_target(
+        fields
+            .iter()
+            .any(|f| f.key == "@source" && f.alternatives.row_count() > 0 && f.kind == "folder"),
+    );
+    window.set_device_target(fields.iter().any(|f| f.kind == "device"));
     window.set_fields(model(fields));
     crate::filesystems::refresh(window, true);
     crate::modes::refresh(window);
@@ -577,6 +586,9 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             },
         ))
     }
+    if tab == 0 && fields.first().is_some_and(|f| f.key == "@source") {
+        fields[0] = crate::choices::target(a);
+    }
     if a == Open {
         fields.push(Field {
             checked: true,
@@ -597,6 +609,7 @@ pub fn prepare(
     } else {
         action
     };
+    let device = fields.iter().any(|f| f.kind == "device");
     let mut args = vec![action.to_owned()];
     let mut paths = vec![];
     if !matches!(method, "Automatic" | "") {
@@ -629,6 +642,20 @@ pub fn prepare(
         args.push("--passphrase".into())
     }
     for f in fields {
+        if f.kind == "size" && device {
+            continue;
+        }
+        if f.kind == "device" && !Path::new(f.value.as_str()).starts_with("/dev") {
+            return Err("Select a device path under /dev.".into());
+        }
+        if f.key == "@source" && f.alternatives.row_count() > 0 {
+            if f.kind == "folder" && action == "close" {
+                return Err("Select Unmount Only for a mount point.".into());
+            }
+            if f.kind != "device" && Path::new(f.value.as_str()).starts_with("/dev") {
+                return Err("Choose Device to use a device path.".into());
+            }
+        }
         if f.kind == "mount" {
             if !f.checked {
                 continue;

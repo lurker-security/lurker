@@ -49,10 +49,10 @@ pub fn initial(method: &str) -> Option<Field> {
 // path, read a header or enumerate devices while editing the form.
 fn destination(window: &MainWindow) -> SourceKind {
     if window.get_action() == "create"
-        && window
-            .get_fields()
-            .iter()
-            .any(|f| f.key == "@source" && Path::new(f.value.as_str()).starts_with("/dev"))
+        && window.get_fields().iter().any(|f| {
+            f.key == "@source"
+                && (f.kind == "device" || Path::new(f.value.as_str()).starts_with("/dev"))
+        })
     {
         SourceKind::Block
     } else {

@@ -1,0 +1,114 @@
+import { Style } from "theme.slint";
+import { Field } from "controls.slint";
+
+export component ToolIcon inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: 31px * Style.z;
+    accessible-role: button; accessible-label: label; accessible-enabled: enabled;
+    accessible-action-default => { if enabled { root.clicked(); } }
+    border-radius: 6px * Style.z;
+    background: touch.has-hover || keys.has-focus ? Style.button-hover : transparent;
+    Image {
+        width: 17px * Style.z; height: self.width;
+        x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+        source: root.icon; image-fit: contain;
+        colorize: touch.has-hover ? Style.highlight : Style.secondary;
+    }
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if !event.repeat && (event.text == Key.Space || event.text == Key.Return) {
+                root.clicked(); return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled; mouse-cursor: pointer;
+        clicked => { keys.focus(); root.clicked(); }
+    }
+}
+
+export component Expander inherits Rectangle {
+    in property <Field> field;
+    callback expand(int);
+    callback edit(string);
+    callback browse;
+    height: 39px * Style.z;
+    horizontal-stretch: 1;
+    property <int> count: field.alternatives.length;
+    property <length> gap: 7px * Style.z;
+    property <length> available: self.width - (count - 1) * gap;
+    property <length> compact: min(110px * Style.z, available / (count + 1));
+    property <length> spare: available - compact * count;
+    property <string> content;
+    init => { root.content = field.value; }
+    changed field => {
+        if root.content != field.value { root.content = field.value; }
+    }
+
+    for option[i] in field.alternatives: segment := Rectangle {
+        property <bool> active: root.field.active == i;
+        property <bool> idle: root.field.active < 0;
+        x: i * (root.gap + (idle ? root.available / root.count : root.compact))
+            + (!idle && i > root.field.active ? root.spare : 0px);
+        width: idle ? root.available / root.count : root.compact + (active ? root.spare : 0px);
+        animate x, width { duration: 200ms; easing: ease-in-out; }
+        clip: true;
+        border-radius: 8px * Style.z;
+        border-width: keys.has-focus ? 2px : 1px;
+        border-color: keys.has-focus ? Style.ink : active ? Style.highlight : Style.button-edge;
+        background: active ? Style.field : hit.has-hover ? Style.button-hover : Style.button;
+        accessible-role: button; accessible-label: option.label;
+        accessible-action-default => { root.expand(i); }
+        keys := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Return || event.text == Key.Space {
+                    root.expand(i); return accept;
+                }
+                return reject;
+            }
+        }
+        hit := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { keys.focus(); root.expand(i); }
+        }
+        Text {
+            width: segment.active ? root.compact : parent.width;
+            horizontal-alignment: center; vertical-alignment: center;
+            text: option.label; font-weight: 600; font-size: 14px * Style.z;
+            color: segment.active ? Style.highlight : Style.ink;
+        }
+        if segment.active: HorizontalLayout {
+            x: root.compact; width: root.spare;
+            padding-top: 4px * Style.z; padding-bottom: 4px * Style.z; padding-right: 4px * Style.z;
+            spacing: 4px * Style.z;
+            Rectangle {
+                clip: true;
+                if input.text == "": Text {
+                    text: root.field.hint; vertical-alignment: center; color: Style.hint;
+                    font-size: 14px * Style.z; overflow: elide;
+                }
+                input := TextInput {
+                    width: parent.width; height: parent.height;
+                    single-line: true; text <=> root.content; font-size: 15px * Style.z;
+                    color: Style.ink; vertical-alignment: center; horizontal-alignment: left;
+                    selection-background-color: Style.accent; selection-foreground-color: white;
+                    accessible-label: root.field.label + " " + option.label;
+                    edited => { root.edit(self.text); }
+                }
+            }
+            ToolIcon {
+                icon: option.kind == "device" ? @image-url("icons/drive.svg") : @image-url("icons/folder.svg");
+                label: "Choose " + option.label; clicked => { root.browse(); }
+            }
+            ToolIcon {
+                icon: @image-url("icons/x.svg"); label: "Clear " + option.label;
+                clicked => { root.expand(-1); }
+            }
+        }
+    }
+}

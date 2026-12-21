@@ -1,4 +1,5 @@
 mod appearance;
+mod choices;
 mod devices;
 mod filesystems;
 mod helper;
@@ -156,7 +157,12 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
 fn update(window: &MainWindow, index: usize, path: &str) {
     let fields = window.get_fields();
     if let Some(mut field) = fields.row_data(index) {
-        field.value = path.into();
+        if field.key == "@source" && field.alternatives.row_count() > 0 && field.active < 0 {
+            choices::set_target(&mut field, path);
+        } else {
+            field.value = path.into();
+        }
+        field.pending = false;
         fields.set_row_data(index, field);
         if index == 0 {
             modes::refresh(window);
@@ -188,6 +194,18 @@ fn install_drop(window: &MainWindow) {
         };
         if w.get_busy() || !w.get_message().is_empty() {
             return EventResult::Propagate;
+        }
+        if matches!(
+            event,
+            WindowEvent::MouseInput {
+                state: slint::winit_030::winit::event::ElementState::Released,
+                ..
+            }
+        ) && w.get_fields().iter().any(|f| f.pending)
+        {
+            let _ = w
+                .as_weak()
+                .upgrade_in_event_loop(|w| choices::finish_clear(&w));
         }
         if matches!(event, WindowEvent::Focused(true)) {
             modes::refresh(&w);
@@ -264,6 +282,7 @@ fn picker(kind: &str) -> Result<Option<String>, String> {
 }
 fn bind(window: &MainWindow) {
     sessions::bind(window);
+    choices::bind(window);
     let w = window.as_weak();
     window.window().on_close_requested(move || {
         if let Some(w) = w.upgrade() {
@@ -373,6 +392,9 @@ fn bind(window: &MainWindow) {
         } else {
             return;
         };
+        if kind == "device" {
+            return w.invoke_devices();
+        }
         w.set_busy(true);
         let weak = w.as_weak();
         thread::spawn(move || {

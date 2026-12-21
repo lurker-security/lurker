@@ -1,0 +1,178 @@
+//! Expanding path and credential choices. Only the active value is projected
+//! into a request. Inactive drafts belong to this form, never the session.
+use crate::{logic, Alternative, Field, MainWindow};
+use lurker_core::actions::Action;
+use slint::{ComponentHandle, Model};
+
+pub fn alternative(label: &str, kind: &str, hint: &str) -> Alternative {
+    Alternative {
+        label: label.into(),
+        kind: kind.into(),
+        hint: hint.into(),
+        ..Default::default()
+    }
+}
+
+pub fn target(action: Action) -> Field {
+    let mut options = vec![
+        alternative("Device", "device", "Device path"),
+        if action == Action::Create {
+            alternative("Vault File", "save", "New vault path")
+        } else {
+            alternative("Vault File", "file", "Select a vault file")
+        },
+    ];
+    if matches!(action, Action::Close | Action::Unmount) {
+        options.push(alternative("Mount Point", "folder", "Unmount only"));
+    }
+    Field {
+        key: "@source".into(),
+        label: "Target".into(),
+        alternatives: logic::model(options),
+        active: -1,
+        ..Default::default()
+    }
+}
+
+pub fn activate(field: &mut Field, index: i32) {
+    field.pending = false;
+    if field.active == index {
+        return;
+    }
+    if let Some(mut old) = field.alternatives.row_data(field.active as usize) {
+        old.draft = std::mem::take(&mut field.value);
+        field.alternatives.set_row_data(field.active as usize, old);
+    }
+    field.active = index;
+    if let Some(mut option) = field.alternatives.row_data(index as usize) {
+        field.kind = option.kind.clone();
+        field.hint = option.hint.clone();
+        field.value = std::mem::take(&mut option.draft);
+        field.alternatives.set_row_data(index as usize, option);
+    } else {
+        field.value = Default::default();
+        field.kind = Default::default();
+    }
+}
+
+pub fn set_target(field: &mut Field, value: &str) {
+    if field.alternatives.row_count() > 0 {
+        let index = if std::path::Path::new(value).starts_with("/dev") {
+            0
+        } else {
+            1
+        };
+        activate(field, index);
+    }
+    field.value = value.into();
+}
+
+fn refresh(w: &MainWindow) {
+    let fields = w.get_fields();
+    let target = fields.iter().find(|field| field.key == "@source");
+    w.set_mount_target(
+        target
+            .as_ref()
+            .is_some_and(|f| f.kind == "folder" && f.alternatives.row_count() > 0),
+    );
+    w.set_device_target(target.as_ref().is_some_and(|f| f.kind == "device"));
+    w.invoke_destination_edited();
+}
+
+// A clear button leaves its editor in place until the next interaction.
+// Defer until after dispatch so the next click still hits its original button.
+pub fn finish_clear(w: &MainWindow) {
+    let fields = w.get_fields();
+    for (i, mut field) in fields.iter().enumerate() {
+        if field.pending {
+            activate(&mut field, -1);
+            fields.set_row_data(i, field);
+            refresh(w);
+        }
+    }
+}
+
+pub fn bind(window: &MainWindow) {
+    let weak = window.as_weak();
+    window.on_expand(move |row, index| {
+        let Some(w) = weak.upgrade() else { return };
+        if w.get_busy() {
+            return;
+        }
+        let fields = w.get_fields();
+        let Some(mut field) = fields.row_data(row as usize) else {
+            return;
+        };
+        if index < 0 {
+            field.value = Default::default();
+            field.pending = true;
+        } else {
+            activate(&mut field, index);
+        }
+        let browse = !field.pending
+            && field.value.is_empty()
+            && matches!(field.kind.as_str(), "file" | "save" | "folder" | "device");
+        fields.set_row_data(row as usize, field);
+        refresh(&w);
+        if browse {
+            w.invoke_browse(row);
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn mounted_targets_never_close_and_devices_omit_size() {
+        let mut field = target(Action::Close);
+        activate(&mut field, 2);
+        field.value = "/point".into();
+        assert!(logic::prepare("close", "Automatic", vec![field.clone()], false).is_err());
+        let (args, _) = logic::prepare("unmount", "Automatic", vec![field], false).unwrap();
+        assert_eq!(args, ["unmount", "--", "/point"]);
+
+        let mut field = target(Action::Create);
+        set_target(&mut field, "/dev/example");
+        let size = Field {
+            key: "size".into(),
+            value: "1.5".into(),
+            unit: "GiB".into(),
+            kind: "size".into(),
+            ..Default::default()
+        };
+        let key = Field {
+            key: "key-file".into(),
+            value: "/key".into(),
+            ..Default::default()
+        };
+        let (args, _) = logic::prepare(
+            "create",
+            "luks2",
+            vec![field.clone(), size.clone(), key.clone()],
+            false,
+        )
+        .unwrap();
+        assert!(!args.iter().any(|s| s == "--size"));
+        set_target(&mut field, "/vault");
+        let (args, _) = logic::prepare("create", "luks2", vec![field, size, key], false).unwrap();
+        assert!(args.windows(2).any(|w| w == ["--size", "1.5GiB"]));
+    }
+
+    #[test]
+    fn switching_targets_restores_only_the_chosen_path() {
+        let mut f = target(Action::Close);
+        set_target(&mut f, "/vault");
+        activate(&mut f, 0);
+        f.value = "/dev/example".into();
+        activate(&mut f, 1);
+        assert_eq!(f.value, "/vault");
+        activate(&mut f, 0);
+        assert_eq!(f.value, "/dev/example");
+        assert_eq!(f.kind, "device");
+        activate(&mut f, 2);
+        assert_eq!(f.kind, "folder");
+        assert!(f.value.is_empty());
+        assert_eq!(target(Action::Open).alternatives.row_count(), 2);
+    }
+}
