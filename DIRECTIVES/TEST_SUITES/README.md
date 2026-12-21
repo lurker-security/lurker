@@ -1,106 +1,95 @@
-# Lurker test suites
+# Lurker Test Suites
 
-Follow the [independent tools decision](SCOPE.md#independent-tools). QA takes
-[existing packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs) and checks the prepared
-hosts directly. [Setup](../ENVIRONMENT_SETUP/README.md) and
-[Build](../BUILD_AND_PACKAGING/README.md) have separate commands, outputs and reports.
-See the [package qualification criteria](ACCEPTANCE.md).
+Run this command in Bash on the coordinator. Use the ID of a published release.
 
-Open the [HTML test case inventory](../../docs/qa/TEST_CASES.html) to search procedures by host, inspect each variant’s checks, and find planned cases and separate campaigns.
+```bash
+lurker-test all --build BUILD_ID
+```
 
-The inventory uses the executable catalog, [case descriptions](../../tools/qa/cases/inventory.json),
-[report labels](../../tools/qa/templates/report-labels.json) and the [inventory template](../../tools/qa/templates/test-cases.html.j2).
-Update the QA descriptions when a procedure or expected result changes.
-From `tools/qa`, run `python generate_inventory.py` after a change to these
-inputs or the selection rules. Use `python generate_inventory.py --check`
-to compare the committed example with the planner. The public page always uses
-`tools/conf/site.toml.example`. For a private page, run
-`python generate_inventory.py --output /path/to/index.html`. This reads the
-permissions and disk assignments from `tools/conf/site.toml`. Use `--config`
-to override the private path. It does not
-contact the hosts or read test results. The page shows the selected tests before
-runtime checks. Build checks, duplicate names and unavailable variants have
-separate filters.
+The command selects the applicable product cases on 11 hosts. It waits for
+the workers, collects their reports and prints `qualification_report`.
+Open that file. Copy its parent directory to keep the report and all its
+evidence together. Use `lurker-test verify-report DIRECTORY` to check the copy.
 
-Open `OUTPUT_ROOT/test/full-report/index.html` for the [all-host report](ROUND.md#read-the-all-host-report). The coordinator updates it after collection. Before the first run, use `lurker-test full-report --destination ./preview` and open `preview/index.html`. The same template shows every case in both reports.
+Use the [tool guide](../../tools/README.md) for installation and
+[site settings](../ENVIRONMENT_SETUP/INVENTORY.md). See the
+[round procedure](ROUND.md) for a pilot, recovery or offline replay.
 
-Use the [package console](ROUND.md#package-console) for full runs and
-[selected pilots](ROUND.md#test-an-existing-candidate) for development.
-Both commands require `--build BUILD_ID`.
+## Scope
 
-This directory specifies the full test runner. The case definitions, expected results and report rules are fixed.
-The runner uses no LLM or AI agent for preflight, execution, analysis or reporting.
-Random test credentials and native encryption randomness are permitted. Compare operations, identities and restored bytes.
+The suite tests the installed CLI and desktop. B05 checks the supplied release
+and uses or installs it. B06 restores the initial installation. These two
+host operations do not increase product case counts. [Setup](../ENVIRONMENT_SETUP/README.md)
+and [Build](../BUILD_AND_PACKAGING/README.md) have their own commands.
 
-Set [host permissions](SCOPE.md#host-permissions) separately for normal reboots, hardware stress and physical devices. Each defaults to false.
-Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac) for all macOS tests.
-The Mac selection includes the refusal and recovery cases on private fixtures.
+The planner fixes the procedures, data requirements, comparisons and
+report template before dispatch. Scripts control every action. A model
+or an operator cannot select a response during a case. The suite uses
+private credentials and compares results such as file identity and restored bytes.
 
-## Using the specifications
+Physical disk encryption and experimental filesystems are disabled.
+A site permission cannot enable them. See [scope](SCOPE.md) and
+[case selection](CASE_SELECTION.md).
 
-Use the [round procedure](ROUND.md) for dispatch and collection. A full QA
-pass requires verified results for all applicable cases and cleanup on eleven hosts.
-The two report views summarize the round and show individual assertions.
+## Case inventory
 
-## Coordinator specifications
+Open the [case list](../../docs/qa/TEST_CASES.html). It groups the
+variants that apply to all hosts, to some hosts and to one host.
+Use the platform and group filters to see individual procedures.
+The list gives planned coverage. The [report](REPORT.md) gives actual results.
 
-| Specification | Use |
+The [generator](../../tools/qa/generate_inventory.py) uses the product plan,
+[case descriptions](../../tools/qa/cases/inventory.json),
+[labels](../../tools/qa/templates/report-labels.json) and
+[inventory template](../../tools/qa/templates/test-cases.html.j2).
+After a change, run the first two commands from the repository root.
+Use the third command for a separate list with private site permissions.
+
+```bash
+python tools/qa/generate_inventory.py
+python tools/qa/generate_inventory.py --check
+python tools/qa/generate_inventory.py --output /path/to/private/inventory.html
+```
+
+## CLI and storage
+
+| Specification | Coverage |
 | --- | --- |
-| [Acceptance](ACCEPTANCE.md) | Verify independent execution, package reuse, recovery and report replay. |
-| [Host inventory](../ENVIRONMENT_SETUP/INVENTORY.md) | Configure SSH aliases, remote paths, tool locations, fixtures and assigned devices. |
-| [Round procedure](ROUND.md) | Test supplied packages, resume collection or replay reports. |
-| [Test recipes](RECIPES.md) | Define prerequisite checks, commands, comparisons and native package dispatch. |
-| [OS test scripts](ADAPTERS.md) | Select the worker adapter and native observers for each OS. |
-| [Case plan](CASE_SELECTION.md) | Expand case keys, dependencies, scope and deadlines before dispatch. |
+| [Encryption](ENCRYPTION.md) and [filesystems](FILESYSTEMS.md) | Supported methods and stable formats |
+| [Storage](STORAGE.md) and [storage actions](STORAGE_FRONTENDS.md) | Vault and directory cases, refusals, metadata and restart |
+| [Fixtures](FIXTURES.md), [file content](MOUNTED_PAYLOAD.md) and [namespace](MOUNTED_NAMESPACE.md) | Private input, writes, reads, names and access |
+| [File actions](FILE_CRYPTO.md) and [dependency isolation](FILE_ISOLATION.md) | E01 to E11 with age, GnuPG and OpenSSL |
+| [Interfaces](FRONTENDS.md) | CLI actions, options, help and credentials |
+| [Regression](REGRESSION.md) | Persistence, recovery, credentials and CLI and desktop exchange |
+| [Guardian](GUARDIAN.md) and [FreeBSD storage](FREEBSD_STORAGE.md) | Native lifetime and close checks |
+| [Linux create policy](LINUX_CREATE_POLICY.md) | Excluded create profiles |
 
-## Support matrices
+## Desktop
 
-- [Filesystem cases by OS and distribution](FILESYSTEMS.md)
-- [Encryption methods by OS and distribution](ENCRYPTION.md)
-
-## Shared cases
-
-| Specification | Cases |
+| Specification | Coverage |
 | --- | --- |
-| [Targeted workspace checks](WORKSPACE.md) | Run native developer checks for the affected component. |
-| [Package installation](PACKAGE_INSTALLATION.md) | B05 and B06. Verify the supplied package, reuse or install it, then restore the host. See [Build checks](../BUILD_AND_PACKAGING/CHECKS.md) for separate source and release checks. |
-| [Frontend smoke tests](FRONTENDS.md) | S01–S08. Check the installed CLI, helper, desktop and credential generators. |
-| [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory and Mac safeguards. |
-| [Installed desktop window](DESKTOP_WINDOW.md) | S05 window identity, software renderer, native response, normal close, and cleanup. |
-| [Scripted desktop input](DESKTOP_INPUT.md) | Fixed native X11 input commands, private typed stdin, and S06/S07 acceptance boundaries. |
-| [Create-form mismatch control](DESKTOP_CREATE_MISMATCH.md) | Linux and BSD S07 input, field checks, helper execution observation, normal cancellation, and cleanup. |
-| [X11 Manage controls](DESKTOP_MANAGE.md) | Input order, volume identity and native storage transitions on Linux and BSD. |
-| [X11 desktop storage](DESKTOP_STORAGE.md) | Installed S06 create, unlock, mounted payload, lock, helper, and final release checks on Linux and BSD. |
-| [Individual file encryption](FILE_CRYPTO.md) | E01–E11. Check age, GnuPG and OpenSSL CMS. |
-| [File dependency isolation](FILE_ISOLATION.md) | E11 discovery paths, native runtime inputs, isolated copies, and required execution boundary. |
-| [Storage fixtures](FIXTURES.md) | Prepare the pinned payload, reader seeds and identified devices. |
-| [Mounted payload contract](MOUNTED_PAYLOAD.md) | Fixed storage input lock and native descriptor identity before mounted payload I/O. |
-| [Mounted namespace contract](MOUNTED_NAMESPACE.md) | Ordered namespace actions, protected payload snapshots, and unrelated-account access controls. |
-| [Installed storage frontends](STORAGE_FRONTENDS.md) | S03/S04 command recipes, private helper JSON, package admission, and lifecycle gates. |
-| [FreeBSD storage observations](FREEBSD_STORAGE.md) | GELI profile, native source chain, and installed S03/S04 lifecycle admission. |
-| [Linux create policy](LINUX_CREATE_POLICY.md) | L08 file and owned-device refusals, expected diagnostics, unchanged bytes, session absence, and cleanup. |
-| [Storage lifecycle](STORAGE.md) | V01–V10. Check inner filesystems, directory backings, readers, credentials and persistence. |
-| [Application and recovery](REGRESSION.md) | R01–R08. Check application data, close, worker loss and frontend interchange. |
+| [Window](DESKTOP_WINDOW.md) and [input](DESKTOP_INPUT.md) | Window identity, controls, rendering, screenshots and file actions |
+| [Storage](DESKTOP_STORAGE.md) and [Manage controls](DESKTOP_MANAGE.md) | Create, open, write, close and read back |
+| [Password mismatch](DESKTOP_CREATE_MISMATCH.md) | Refusal before creation and normal cancellation |
+| [Helper](HELPER_SMOKE.md) | Capabilities, protocol and invalid requests |
 
 ## Native profiles
 
-| Profile | Build hosts | Additional cases |
+| Profile | Hosts | Examples |
 | --- | ---: | --- |
-| [Linux](platforms/LINUX.md) | 6 | L01–L08 and D01–D06. Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo each have a distribution case. |
-| [macOS](platforms/MACOS.md) | 1 | M01–M06. Apple images, encrypted APFS, FSKit and the native guardian. |
-| [FreeBSD](platforms/FREEBSD.md) | 1 | F01–F06. GELI, PEFS, guardian close and vanilla CryFS. |
-| [NetBSD](platforms/NETBSD.md) | 1 | N01–N06. CGD parameters, FFS journaling, CryFS and graceful ZFS export. |
-| [OpenBSD](platforms/OPENBSD.md) | 1 | O01–O05. CRYPTO, two-member RAID1C, confined CryFS and automatic readers. |
-| [DragonFly BSD](platforms/DRAGONFLYBSD.md) | 1 | Y01, Y02 and Y08 cover native vaults. Y03–Y07 remain inactive. |
+| [Linux](platforms/LINUX.md) | 6 | Arch Linux, Debian, Fedora, Gentoo, openSUSE Leap and Ubuntu. Check privilege modes, key slots, replacement and Wayland. |
+| [macOS](platforms/MACOS.md) | 1 | Apple images, encrypted APFS and normal reopen |
+| [FreeBSD](platforms/FREEBSD.md) | 1 | GELI geometry, guardian close and busy Cryptomator |
+| [NetBSD](platforms/NETBSD.md) | 1 | CGD, NTFS access, CryFS and ZFS shutdown |
+| [OpenBSD](platforms/OPENBSD.md) | 1 | CRYPTO, RAID1C, CryFS and read-only import |
+| [DragonFly BSD](platforms/DRAGONFLYBSD.md) | 1 | LUKS1, VeraCrypt, HAMMER2 and FAT32 exchange |
 
-## Evidence and verification
+## Execution and evidence
 
-| Specification | Use |
-| --- | --- |
-| [Evidence format](EVIDENCE.md) | Write host records, validate assertions and transfer immutable bundles. |
-| [Report contract](REPORT.md) | Classify outcomes and count results by host, suite and case. |
-| [All-host template](../../tools/qa/templates/full-report.html.j2) and [labels](../../tools/qa/templates/report-labels.json) | Show the full catalog, campaign records, controls and run history. |
-| [Round template](../../tools/qa/templates/report.html.j2) | Render the summary and detail views for each frozen snapshot. |
-| [Coordinator acceptance](CONTROL_TESTS.md) | Check restart, duplicate dispatch, bad evidence, scale and operation without a model. |
-| [Script mapping](SCRIPT_MAPPING.md) | Reuse assertions from the existing scripts with the correct evidence class. |
-| [Separate campaigns](CAMPAIGNS.md) | Select application, fault, release and platform recovery checks. |
+- Use the [installation rules](PACKAGE_INSTALLATION.md), [recipes](RECIPES.md)
+  and [native adapters](ADAPTERS.md) to run a case.
+- Use the [evidence rules](EVIDENCE.md), [report format](REPORT.md)
+  and [product template](../../tools/qa/templates/product-report.html.j2) to check a package.
+- See [acceptance](ACCEPTANCE.md), [controls](CONTROL_TESTS.md),
+  [script mapping](SCRIPT_MAPPING.md) and [support criteria](SUPPORT.md) for verification.
+- [Campaigns](CAMPAIGNS.md) and [component checks](WORKSPACE.md) are separate.

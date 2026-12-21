@@ -91,35 +91,43 @@ For source checks alone, run `lurker-build validate --repo . --commit HEAD`.
 
 ## 3. lurker-test
 
-Replace `BUILD_ID` with the operation ID printed by Build. QA reads the manifest and verifies each
-host’s existing package in place. It never checks out, rebuilds or transfers Lurker.
+Use the operation ID from Build. Start one command on the coordinator.
+It tests the installed CLI and desktop on all 11 hosts and waits for their reports.
 
-```sh
-# File encryption on Debian
-lurker-test pilot --build BUILD_ID --host debian --suite file
-
-# All applicable package tests across the 11 hosts
+```bash
 lurker-test all --build BUILD_ID
 ```
 
-The site settings `keep_builds = 5` and `keep_test_rounds = 5` control automatic cleanup
-on the coordinator and all workers. Each command expires older completed operations after
-collection. Repeating QA consumes another round slot. It does not consume a build slot.
-Reports can be replayed after the package expires. Unfinished work keeps its inputs.
-The limits exclude Setup, source validation, explicit Build exports, pilots, campaigns and shared caches.
+The last `qualification_report` line gives the path to `report/index.html`.
+Open the file in a browser. Copy the complete `report/` directory to keep
+the host reports, screenshots, test logs, results and manifests together.
+The coordinator also keeps the private run records outside this directory.
 
-Reboots, hardware stress and physical-device tests each require explicit permission in the
-[host settings](../DIRECTIVES/TEST_SUITES/SCOPE.md#host-permissions). All three permissions default to false.
-[Fault campaigns](../DIRECTIVES/TEST_SUITES/CAMPAIGNS.md) run separately.
+Use these commands for a selected run, to continue collection, or to check
+a copy of a report. A pilot has its own report. It cannot complete an earlier run.
 
-Open `/srv/build/lurker/test/full-report/index.html` on the coordinator for results and logs.
-If collection stops, use the original round ID to collect the results without starting a new round.
-
-```sh
+```bash
+lurker-test pilot --build BUILD_ID --host debian --suite cli-file
+lurker-test pilot --build BUILD_ID --host all --suite desktop
 lurker-test collect --round ROUND_ID
+lurker-test verify-report /path/to/report
 ```
 
-[Test inventory](../docs/qa/TEST_CASES.html) · [QA guide](../DIRECTIVES/TEST_SUITES/ROUND.md) · [Report format](../DIRECTIVES/TEST_SUITES/REPORT.md)
+A test command returns 0 for a pass, 1 for a failure and 2 for an incomplete
+run. A command error returns 64. The verification command returns 0 if the
+copy passes its integrity checks. Read the verdict separately.
+
+The suite uses the published release on each host and restores the initial
+installation. It does not run Setup or Build. Physical disk tests and experimental
+filesystem tests are disabled. [Host permissions](../DIRECTIVES/TEST_SUITES/SCOPE.md#host-permissions)
+control reboots and hardware stress. [Campaigns](../DIRECTIVES/TEST_SUITES/CAMPAIGNS.md) run separately.
+
+The site settings `keep_builds` and `keep_test_rounds` control automatic
+cleanup. Each defaults to five. A repeated full run uses one test slot.
+A pilot, a campaign and an incomplete collection have separate retention rules.
+Copy reports that you want to keep before the next cleanup.
+
+[Test inventory](../docs/qa/TEST_CASES.html) · [QA guide](../DIRECTIVES/TEST_SUITES/README.md) · [Report format](../DIRECTIVES/TEST_SUITES/REPORT.md)
 
 ## Other files in tools/
 
