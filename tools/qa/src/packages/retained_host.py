@@ -32,7 +32,7 @@ def run(target, python, program, request, *, admin=False, timeout=120):
 class RetainedHost:
     """Use under the round collection lock."""
 
-    def __init__(self, root, site, host_id):
+    def __init__(self, root, site, host_id, *, after_boot=False):
         frozen = verify_archive(root)
         plan, sha = frozen['plan'], frozen['plan_sha256']
         identifier = plan['round']
@@ -41,12 +41,16 @@ class RetainedHost:
         request = load_json(raw)
         state = load_json(regular_bytes(root, f'launch/{host_id}/state.json'))
         dispatch = load_json(regular_bytes(root, f'launch/{host_id}/dispatch.json'))
-        result = state['result']
-        manifest = digest(result['manifest_sha256'])
         collection = load_json(regular_bytes(root, f'collection/{host_id}.json'))
-        if (state['status'] != 'terminal' or result['status'] != 'FAIL' or result['lock_retained'] is not True
-                or request['round'] != identifier or request['plan_sha256'] != sha
-                or result['round'] != identifier or result['host'] != host_id
+        manifest = digest(collection['manifest_sha256'])
+        stopped = after_boot and state['status'] == 'stopped' and state['lock_retained'] is True
+        if not stopped:
+            result = state['result']
+            if (state['status'] != 'terminal' or result['status'] != 'FAIL' or result['lock_retained'] is not True
+                    or result['round'] != identifier or result['host'] != host_id or result['manifest_sha256'] != manifest
+                    or dispatch['job_root'] != state['root']):
+                raise ValueError('The terminal result differs from the collection.')
+        if (request['round'] != identifier or request['plan_sha256'] != sha
                 or hashlib.sha256(raw).hexdigest() != dispatch['request_sha256']
                 or json_bytes(request['host']) != json_bytes(asdict(host))
                 or collection != dict(host=host_id, manifest_sha256=manifest, reason='ok', transfer='verified')):
@@ -56,19 +60,27 @@ class RetainedHost:
         transport = SSH(site.hosts[host_id])
         identity = identify(transport)
         job = qa_directory(host.resolved_roots(identity.home), identifier)
-        if (identity.record() != request['identity'] or inventory['boot_ids'] != [identity.boot]
-                or inventory['cleanup'] != 'retained'
-                or dispatch['job_root'] != state['root'] or Path(state['root']) != job):
+        original = request['identity']
+        if after_boot:
+            from ..abort import stopping
+            if (not stopping(root / 'launch', plan) or original['boot'] == identity.boot
+                    or stopped and bundle.json('evidence/interruption.json')['request_sha256'] != dispatch['request_sha256']):
+                raise ValueError('A stopped round and a later boot are required.')
+        if (identity.record() != original | {'boot': identity.boot if after_boot else original['boot']}
+                or inventory['boot_ids'] != [original['boot']] or inventory['cleanup'] != 'retained'
+                or Path(dispatch['job_root']) != job):
             raise ValueError('original host identity, job or retention changed')
         lock = HostLock(transport, identity, request['token'], identifier)
         owner = dict(schema=1, token=request['token'], operation=identifier, machine=identity.machine,
-                     boot=identity.boot, uid=identity.uid, host_id=host_id)
+                     boot=original['boot'], uid=identity.uid, host_id=host_id)
         output = private_directory(root / f'recovery/{host_id}')
         self.plan, self.sha, self.bundle = plan, sha, bundle
         self.transport, self.identity, self.job = transport, identity, job
         self.lock, self.owner, self.output = lock, owner, output
-        self.expected = request['identity']
+        self.expected = identity.record()
         self.binding = dict(schema=1, round=identifier, host=host_id, manifest_sha256=manifest)
+        if after_boot:
+            self.binding['recovery_boot'] = identity.boot
 
     @contextmanager
     def restore(self, transaction):

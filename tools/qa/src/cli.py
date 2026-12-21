@@ -171,7 +171,10 @@ def main(argv=None):
             if len(available) != 1:
                 raise ValueError("round archive is missing or ambiguous")
             if args.action == "recover":
-                if interrupted_reboot(available[0], args.host):
+                from .packages.interrupted_recovery import recover_interrupted, needs_boot_recovery
+                if needs_boot_recovery(available[0], args.host):
+                    result = recover_interrupted(available[0], site, args.host)
+                elif interrupted_reboot(available[0], args.host):
                     result = recover_reboot(available[0], site, args.host)
                 elif args.host in PROMPT_HOSTS:
                     result = recover_linux(available[0], site, args.host)
