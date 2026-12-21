@@ -29,8 +29,7 @@ def bsd_destination_recipe(host, backend):
     if backend not in ROUTES.get(host, {}):
         raise ValueError('V07 requires an admitted BSD file destination')
     filesystem = ROUTES[host][backend]
-    diagnostic = ('RAID1C never replaces existing member files or descriptors; choose new paths.' if backend == 'raid1c'
-                  else 'Container target exists; use --force to replace it.')
+    diagnostic = 'File exists. Use --force only for an intentional replacement.'
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-state-readable', 'fixture-ready',
                                               'refuse-terminal-protocol')]
     checks.append(assertion('refuse-exit', 1))
@@ -91,7 +90,7 @@ def bsd_destination_refusal(case, inputs, identity, state):
                    and original.get('bytes') == len(SENTINEL))
         parameters = recipe['parameters']
         peer = ['--member', str(payload / 'second-member')] if parameters['backend'] == 'raid1c' else []
-        argv = [sudo, '-n', '--', binary, 'create', '--method', parameters['backend'], '--cipher', 'aes',
+        argv = [sudo, '-n', '--', binary, 'create', '--method', parameters['backend'],
                 '--filesystem', parameters['filesystem'], *peer, str(target), '--size=512MiB']
         result = case.private_terminal_operation('refuse', argv, case.work, environment, inputs, [], [], timeout_seconds=60)
         terminal_check(case, 'refuse-terminal-protocol', result)

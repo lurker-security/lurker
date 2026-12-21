@@ -74,7 +74,7 @@ class StorageOptionControls(unittest.TestCase):
             self.assertFalse(recipe['parameters']['force'])
             self.assertIn('no-active-create-lease', row['assertions'])
             if '/raid1c/' in row['key']:
-                self.assertIn('RAID1C never replaces existing member files',
+                self.assertIn('File exists. Use --force only for an intentional replacement.',
                               recipe['parameters']['private_diagnostics']['refuse']['existing-destination'])
 
     @unittest.skipIf(os.getuid() == 0, 'native case requires a login user')

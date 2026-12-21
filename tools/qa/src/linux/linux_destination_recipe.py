@@ -15,12 +15,11 @@ OPERATION = "linux-create-refusal"
 def linux_destination_recipe(host, backend, privilege):
     if host not in LINUX or (backend, privilege) not in LINUX_DESTINATION_ROUTES:
         raise ValueError("V07 requires an admitted Linux disk-file create route")
-    login = privilege == "login-user"
     key = f"{host}/V07/{backend}/btrfs/inner/file/{privilege}/cli/passphrase/aes/default"
-    diagnostic = "Target file already exists. Re-run with " + ("--force" if login else "-F") + " to overwrite it."
+    diagnostic = "File exists. Use --force only for an intentional replacement."
     assertions = [assertion(name) for name in ("installed-artifact-match", "storage-inventory-readable",
                                               "fixture-ready", "refuse-terminal-protocol")]
-    assertions.append(assertion("refuse-exit", {"min": 1, "max": 255}, "integer-range"))
+    assertions.append(assertion("refuse-exit", 1))
     assertions.extend(assertion(name) for name in ("refuse-diagnostic", "destination-unchanged",
                       "native-inventory-restored", "no-active-create-lease", "installed-source-unchanged",
                       "cleanup-complete"))

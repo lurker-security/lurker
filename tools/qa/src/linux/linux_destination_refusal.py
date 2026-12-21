@@ -3,7 +3,6 @@
 import fcntl
 import os
 import platform
-import secrets
 from operator import eq
 
 from lurker_lab.common.records import atomic_bytes
@@ -61,14 +60,9 @@ def linux_destination_refusal(case, inputs, identity, state):
         login = recipe["privilege"] == "login-user"
         from lurker_lab.suites.storage.storage_commands import method_options
         argv = [binary, "create", *method_options(recipe["parameters"]["backend"]),
-                "--filesystem", recipe["parameters"]["filesystem"], str(target), "--size=512MiB"]
-        prompts = ["Passphrase: ", "Confirm passphrase: "] if login else []
-        secret = secrets.token_urlsafe(24).encode("ascii") if login else None
-        try:
-            result = case.private_terminal_operation("refuse", argv, case.work, environment, inputs,
-                                                     prompts, [secret] * len(prompts), timeout_seconds=60)
-        finally:
-            secret = None
+                "--filesystem", recipe["parameters"]["filesystem"], "--mode", "unprivileged" if login else "privileged",
+                str(target), "--size=512MiB"]
+        result = case.private_terminal_operation("refuse", argv, case.work, environment, inputs, [], [], timeout_seconds=60)
         terminal_check(case, "refuse-terminal-protocol", result)
         case.check("refuse-exit", result["exit"])
         case.check("refuse-diagnostic", result["diagnostics"].get("existing-destination") is True)

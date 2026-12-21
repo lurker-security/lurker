@@ -78,7 +78,7 @@ def macos_storage_refusal_recipe(key):
         checks.extend((assertion('fixture-ready'), assertion('refuse-terminal-protocol'), assertion('refuse-exit', 1),
                        assertion('refuse-diagnostic'), assertion('destination-unchanged'), assertion('no-active-create-session')))
         diagnostic = ('Vault target must not already exist.' if directory else
-                      'Target file already exists. Re-run with --force to overwrite it.')
+                      'File exists. Use --force only for an intentional replacement.')
         diagnostics = {'refuse': {'existing-destination': diagnostic}}
     else:
         checks.extend(mac_vault_checks(identifier, backend, directory))

@@ -268,7 +268,7 @@ class MacStorageRefusalControls(unittest.TestCase):
                 request = case.private_terminal_operation.call_args.args
                 self.assertEqual(request[1][:5], [fixture.binary, 'create', '--method', backend, str(fixture.source)])
                 self.assertNotIn('--force', request[1])
-                self.assertEqual(request[6], [SECRET, SECRET] if backend == 'apfs' else [])
+                self.assertEqual(request[5:7], ([], []))
                 self.assertEqual(fixture.closed_fixture.call_count, 2)
 
     def test_existing_directory_refusal_detects_mutation_even_if_exit_and_diagnostic_match(self):

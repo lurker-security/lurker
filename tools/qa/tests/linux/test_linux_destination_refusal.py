@@ -92,9 +92,8 @@ class DestinationRefusalControls(unittest.TestCase):
         linux_destination_refusal(case, self.inputs, self.identity, {})
         _, argv, _, _, _, prompts, credentials = case.private_terminal_operation.call_args.args
         self.assertEqual(argv[:6], [self.binary, "create", "--method", "veracrypt", "--filesystem", "btrfs"])
-        self.assertEqual(prompts, ["Passphrase: ", "Confirm passphrase: "])
-        self.assertEqual(len(set(credentials)), 1)
-        self.assertTrue(all(secret.decode() not in argv for secret in credentials))
+        self.assertEqual(argv[6:8], ["--mode", "unprivileged"])
+        self.assertEqual((prompts, credentials), ([], []))
         self.assertEqual(case.cleanup, "clean")
         self.assertEqual(case.retained, [])
         self.assertFalse((self.work / "payload").exists())
@@ -106,6 +105,7 @@ class DestinationRefusalControls(unittest.TestCase):
             _, argv, _, _, _, prompts, credentials = args
             self.assertEqual(argv[2], "--method")
             self.assertEqual((prompts, credentials), ([], []))
+            self.assertEqual(Path(argv[-2]), self.work / "payload/existing-container")
             Path(argv[-2]).write_bytes(b"replacement")
             return result
         case.private_terminal_operation.side_effect = mutate

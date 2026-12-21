@@ -47,10 +47,8 @@ def protect_destination(lifecycle, passphrase):
                and all(item.get('uid') == os.getuid() and item['valid'] for item in before.values())
                and (not directory or before['directory']['mode'] == 0o40700 and before['directory']['entries'] == 1))
     operands = [str(source)] if directory else [str(source), cli_size(case.recipe['parameters']['size_gb'])]
-    prompts = ['Passphrase: ', 'Confirm passphrase: '] if lifecycle.backend == 'apfs' else []
     result = case.private_terminal_operation('refuse', [lifecycle.binary, 'create', '--method', lifecycle.backend, *operands],
-                                             case.work, lifecycle.environment, lifecycle.inputs, prompts,
-                                             [passphrase] * len(prompts), timeout_seconds=120)
+                                             case.work, lifecycle.environment, lifecycle.inputs, [], [], timeout_seconds=120)
     terminal_check(case, 'refuse-terminal-protocol', result)
     case.check('refuse-exit', result['exit'])
     case.check('refuse-diagnostic', result['diagnostics'].get('existing-destination') is True)
