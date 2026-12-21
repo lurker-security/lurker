@@ -34,12 +34,19 @@ def audit_closed(request):
     return False
 
 
+def failed_install(summary, host):
+    return (summary["scope"] == host and summary["verdict"] == "INCOMPLETE"
+            and [(row["id"], row["status"]) for row in summary["operations"]] == [("B05", "FAIL"), ("B06", "BLOCKED")]
+            and all(row["status"] in {"BLOCKED", "NOT APPLICABLE"} for row in summary["cases"]))
+
+
 def release_audit(target):
     host, bundle = target.identity.host_id, target.bundle
     keys = {row["id"]: row["key"] for row in target.plan["plan"]
             if row["host"] == host and row["id"] in {"B05", "B06"}}
     prefix = Path(case_path(keys["B05"])).stem
-    if set(bundle.json("host.json")["retained"]) != {prefix, "native-process-ownership"}:
+    if (not failed_install(bundle.json("report/results.json"), host)
+            or set(bundle.json("host.json")["retained"]) != {prefix, "native-process-ownership"}):
         return False
     case = bundle.json(case_path(keys["B05"]))
     final = bundle.json(case_path(keys["B06"]))

@@ -193,11 +193,12 @@ def inventory_program():
 
 def recover_linux(root, site, host):
     with collection_lock(root / 'launch'):
-        target = RetainedHost(root, site, host)
-        if HOSTS[host] == 'rpm':
+        target = RetainedHost(root, site, host, allow_failed_install=HOSTS[host] == 'rpm')
+        if target.failed_install:
             from .linux_audit_recovery import release_audit
-            if release_audit(target):
-                return target.result
+            if not release_audit(target):
+                raise ValueError('The incomplete RPM job is not a retained initial audit.')
+            return target.result
         python, installed, package, expected, result, before = recovery_inputs(target)
         if expected is None and result['action'] == 'check-folder':
             from ..directories.session_program import session_program

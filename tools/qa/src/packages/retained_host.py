@@ -32,7 +32,7 @@ def run(target, python, program, request, *, admin=False, timeout=120):
 class RetainedHost:
     """Use under the round collection lock."""
 
-    def __init__(self, root, site, host_id, *, after_boot=False):
+    def __init__(self, root, site, host_id, *, after_boot=False, allow_failed_install=False):
         frozen = verify_archive(root)
         plan, sha = frozen['plan'], frozen['plan_sha256']
         identifier = plan['round']
@@ -44,9 +44,11 @@ class RetainedHost:
         collection = load_json(regular_bytes(root, f'collection/{host_id}.json'))
         manifest = digest(collection['manifest_sha256'])
         stopped = after_boot and state['status'] == 'stopped' and state['lock_retained'] is True
+        self.failed_install = (allow_failed_install and not after_boot and state['result']['status'] == 'INCOMPLETE')
         if not stopped:
             result = state['result']
-            if (state['status'] != 'terminal' or result['status'] != 'FAIL' or result['lock_retained'] is not True
+            if (state['status'] != 'terminal' or result['lock_retained'] is not True
+                    or (result['status'] != 'FAIL' and not self.failed_install)
                     or result['round'] != identifier or result['host'] != host_id or result['manifest_sha256'] != manifest
                     or dispatch['job_root'] != state['root']):
                 raise ValueError('The terminal result differs from the collection.')
