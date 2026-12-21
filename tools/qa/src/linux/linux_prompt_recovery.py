@@ -20,12 +20,34 @@ from .linux_storage_fixture import administrator_storage_fixture_source, STORAGE
 HOSTS = {'archlinux': 'arch', 'fedora': 'rpm', 'opensuse': 'rpm', 'debian': 'deb', 'ubuntu': 'deb'}
 
 
+def backing_inputs(owner, case, evidence):
+    """Admit only a failed V02 path check before any directory action."""
+    host = owner['host_id']
+    transaction = hashlib.sha256((owner['token'] + case['key']).encode()).hexdigest()[:32]
+    refused = dict(schema=1, status='refused', problem='The OpenZFS pool has a different vdev path')
+    resource = dict(kind=host + '-preferences-backing', transaction=transaction, reason='protocol')
+    command = evidence('V02', 'preferences-prepare-backing-command')
+    python = command['argv'][3]
+    before = evidence('V02', 'preferences-storage-before')
+    if (case['key'] != f'{host}/V02/cryfs/zfs/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+            or not re.fullmatch(r'/usr/bin/python3\.[0-9]+', python) or before.get('valid') is not True
+            or command['status'] != 'completed' or command['exit'] != 1
+            or [(s['id'], s['status']) for s in case['steps']] != [
+                ('installed-artifact-match', 'PASS'), ('native-openzfs-tools-ready', 'PASS'),
+                ('pinned-inputs-match', 'PASS'), ('native-inventory-readable', 'PASS'), ('plain-zfs-backing', 'FAIL')]
+            or evidence('V02', 'preferences-prepare-backing-observation') != refused
+            or evidence('V02', 'preferences-retire-backing-observation') != refused
+            or evidence('V02', 'retained-resources')['resources'] != [resource]):
+        raise ValueError('The retained OpenZFS backing differs from the failed path check.')
+    return python, dict(schema=1, action='retire', lock=owner, transaction=transaction), before
+
+
 def recovery_inputs(target):
     host = target.owner['host_id']
     bundle = target.bundle
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
-            or (r['id'] in {'L02', 'R06', 'S04', 'S06'}
+            or (r['id'] in {'L02', 'R06', 'S04', 'S06', 'V02'}
                 or r['key'] == f'{host}/L03/luks/btrfs/inner/file/mixed/cli/keyfile/aes/default'
                 or r['key'] == f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default')
             and Path(case_path(r['key'])).stem in retained)]
@@ -55,6 +77,9 @@ def recovery_inputs(target):
             or set(retained) != {prefix[selected], prefix['B06'], 'package-' + installed,
                                                            'native-process-ownership'}):
         raise ValueError('The retained installation and case records differ.')
+    if selected == 'V02':
+        python, request, before = backing_inputs(target.owner, cases[selected], evidence)
+        return python, installed, package, None, request, before
     if selected == 'L02':
         from .linux_cross_mode_recovery import cross_mode_inputs
         python, request = cross_mode_inputs(target, cases[selected], job, evidence, package)
@@ -152,6 +177,19 @@ def recover_linux(root, site, host):
     with collection_lock(root / 'launch'):
         target = RetainedHost(root, site, host)
         python, installed, package, expected, result, before = recovery_inputs(target)
+        if expected is None and result['action'] == 'retire':
+            from .linux_plain_btrfs import administrator_plain_btrfs_source
+            with target.restore(installed) as pending:
+                if pending:
+                    proof = run(target, python, administrator_plain_btrfs_source('zfs'), result, admin=True)
+                    if (proof['transaction'] != result['transaction'] or proof['status'] != 'retired'
+                            or proof['release']['kernel_loops'] != 0 or proof['release']['process_references'] != 0
+                            or run(target, python, inventory_program(), dict(action='inventory', before=before)) is not True):
+                        raise ValueError('The original OpenZFS backing is unresolved.')
+                    atomic_json(target.output / 'retired-backing.json', target.binding | proof)
+                    restore_package(target, python, installed, package)
+                    atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=package['sha256']))
+            return target.result
         if expected is None:
             from .linux_cross_mode_recovery import recovery_program
             with target.restore(installed) as pending:

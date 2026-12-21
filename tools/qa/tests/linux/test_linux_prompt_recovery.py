@@ -75,3 +75,43 @@ class RejectedFormat(unittest.TestCase):
         for function in ('check_formatter', 'linux_process_identity', 'native_cryptsetup_tool',
                          'vault_stage', 'cryptsetup_create_policy', 'root_path'):
             self.assertIn(function, scope)
+
+
+class PlainZfsRecovery(unittest.TestCase):
+    def test_only_the_original_failed_backing_can_retire(self):
+        import hashlib
+        from lurker_lab.suites.linux.linux_prompt_recovery import backing_inputs
+
+        key = 'ubuntu/V02/cryfs/zfs/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+        owner = dict(host_id='ubuntu', token='a' * 64)
+        transaction = hashlib.sha256((owner['token'] + key).encode()).hexdigest()[:32]
+        checks = ('installed-artifact-match', 'native-openzfs-tools-ready', 'pinned-inputs-match',
+                  'native-inventory-readable')
+        case = dict(key=key, steps=[dict(id=name, status='PASS') for name in checks]
+                    + [dict(id='plain-zfs-backing', status='FAIL')])
+        refusal = dict(schema=1, status='refused', problem='The OpenZFS pool has a different vdev path')
+        command = dict(status='completed', exit=1, argv=['sudo', '-n', '--', '/usr/bin/python3.14'])
+        resource = dict(kind='ubuntu-preferences-backing', reason='protocol', transaction=transaction)
+        records = {'preferences-prepare-backing-command': command,
+                   'preferences-storage-before': dict(valid=True),
+                   'preferences-prepare-backing-observation': refusal,
+                   'preferences-retire-backing-observation': refusal,
+                   'retained-resources': dict(resources=[resource])}
+
+        def evidence(identifier, name):
+            self.assertEqual(identifier, 'V02')
+            return records[name]
+
+        self.assertEqual(backing_inputs(owner, case, evidence)[1],
+                         dict(schema=1, action='retire', lock=owner, transaction=transaction))
+        for wrong in (owner | dict(token='b' * 64), owner | dict(host_id='debian')):
+            with self.assertRaises(ValueError):
+                backing_inputs(wrong, case, evidence)
+        for field, value in (('preferences-storage-before', dict(valid=False)),
+                             ('preferences-retire-backing-observation', dict(status='retired')),
+                             ('retained-resources', dict(resources=[resource, resource]))):
+            with patch.dict(records, {field: value}), self.assertRaises(ValueError):
+                backing_inputs(owner, case, evidence)
+        case['steps'].append(dict(id='create', status='PASS'))
+        with self.assertRaises(ValueError):
+            backing_inputs(owner, case, evidence)
