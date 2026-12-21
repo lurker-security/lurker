@@ -19,7 +19,7 @@ class OpenBSDStoragePayloadTests(unittest.TestCase):
                  'root': {'device': 1042, 'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o40700}}
         container = {'device': 5, 'inode': 31, 'bytes': 536870912}
         self.chain = {'boot': '123', 'system': 'OpenBSD', 'image': root + '/source/image', 'source': container,
-                      'mount': mount, 'block_identity': [1, 2, 3, 4, 1042],
+                      'mount': mount, 'mount_flags': ['local', 'synchronous'], 'block_identity': [1, 2, 3, 4, 1042],
                       'vnode': {'unit': 'vnd0', 'authority': 'VNDIOCGET', 'source_device': 5, 'source_inode': 31},
                       'crypto': {'disk': 'sd2', 'member': 'vnd0', 'volume_bytes': 536718336, 'member_bytes': 536870912},
                       'ffs': {'filesystem': 'ufs2', 'id': '00000001:00000002', 'filesystem_bytes': 536600576}}
@@ -55,6 +55,15 @@ class OpenBSDStoragePayloadTests(unittest.TestCase):
             path.write_text(json.dumps(self.manifest))
             with self.assertRaisesRegex(ValueError, 'OpenBSD CRYPTO/FFS'):
                 worker.storage_payload_manifest(path)
+
+    def test_crypto_ffs_requires_synchronous_writes(self):
+        path = self.directory / 'manifest.json'
+        for flags in (['local'], 'asynchronous', ['read-only', 'synchronous']):
+            with self.subTest(flags=flags), patch('platform.system', return_value='OpenBSD'):
+                self.chain['mount_flags'] = flags
+                path.write_text(json.dumps(self.manifest))
+                with self.assertRaisesRegex(ValueError, 'OpenBSD CRYPTO/FFS'):
+                    worker.storage_payload_manifest(path)
 
     def test_worker_uses_only_the_original_openbsd_fixture_and_mount_authorities(self):
         requests = []

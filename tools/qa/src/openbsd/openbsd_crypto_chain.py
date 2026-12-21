@@ -66,7 +66,7 @@ def native_mount_record(expected, lock, query, *, allow_confirmed_reboot=False):
     if (len(selected) != 1 or selected[0]["target"] != path or selected[0]["source"] != expected["source"]
             or selected[0]["type"] != expected['filesystem'] or "read-only" in selected[0]["flags"]):
         raise ValueError("OpenBSD kernel mount table does not identify the original writable CRYPTO mount")
-    return observation
+    return observation | {"flags": selected[0]["flags"]}
 
 
 def observe_openbsd_crypto_chain(claim, expected_mount, query, *, boot=None):
@@ -143,7 +143,7 @@ def observe_openbsd_crypto_chain(claim, expected_mount, query, *, boot=None):
         os.close(parent)
     guard_owner(lock, **reboot)
     return {"system": "OpenBSD", "boot": boot or lock["boot"], "image": str(path), "source": source,
-            "mount": expected_mount, **chain}
+            "mount": expected_mount, "mount_flags": before["flags"], **chain}
 
 
 def openbsd_chain_matches(chain, claim, boot):
@@ -164,7 +164,9 @@ def openbsd_chain_matches(chain, claim, boot):
         else:
             source_name = '/dev/' + crypto['disk'] + 'a'
             mount_type = 'ffs'
-            matches = (mount['root']['device'] == chain['block_identity'][4]
+            flags = chain['mount_flags']
+            matches = (isinstance(flags, list) and 'synchronous' in flags and 'read-only' not in flags
+                       and mount['root']['device'] == chain['block_identity'][4]
                        and (version != 'ufs1' or filesystem['superblock_offset'] == FFS1_OFFSET)
                        and re.fullmatch('[a-f0-9]{8}:[a-f0-9]{8}', filesystem['id']) is not None)
         return (version in ('ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS) and chain['system'] == mount['system'] == 'OpenBSD' and chain['boot'] == boot

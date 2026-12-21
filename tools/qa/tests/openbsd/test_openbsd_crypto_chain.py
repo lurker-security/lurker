@@ -54,7 +54,7 @@ class ChainObservationTests(unittest.TestCase):
         with mock.patch.object(chain, "observe_openbsd_mount", return_value=native) as observe, \
              mock.patch.object(chain, "root_path", side_effect=Path):
             query = mock.Mock(return_value=MOUNT)
-            self.assertEqual(chain.native_mount_record(expected, lock, query), native)
+            self.assertEqual(chain.native_mount_record(expected, lock, query), native | {"flags": ["local", "synchronous"]})
             observe.assert_called_once_with({"schema": 1, "lock": lock, "path": "/fixture/mnt"})
             query.assert_called_once_with(["/sbin/mount"])
             for table in (MOUNT.replace("synchronous", "read-only"), MOUNT.replace("sd2a", "sd3a"),
@@ -85,13 +85,14 @@ class ChainObservationTests(unittest.TestCase):
             query = mock.Mock(return_value={'exit': 0, 'stdout': BIOCTL, 'stderr': ''})
             with mock.patch.object(Path, "lstat", lstat), \
                  mock.patch.object(chain, "root_path", side_effect=lambda value, *_args: Path(value)), \
-                 mock.patch.object(chain, "native_mount_record", return_value={"mount_id": FSID}) as mount, \
+                 mock.patch.object(chain, "native_mount_record", return_value={"mount_id": FSID, "flags": ["synchronous"]}) as mount, \
                  mock.patch.object(chain, "guard_owner"), \
                  mock.patch.object(chain, "raw_ffs2_identity", return_value={"filesystem_bytes": 536723456}), \
                  mock.patch.object(chain, "vnode_backing_identity", return_value=vnode) as backing:
                 result = chain.observe_openbsd_crypto_chain(claim, expected, query)
                 self.assertEqual(result["vnode"], vnode)
                 self.assertEqual(result["mount"], expected)
+                self.assertEqual(result["mount_flags"], ["synchronous"])
                 self.assertEqual(backing.call_args_list, [mock.call("vnd3")] * 2)
                 self.assertEqual(mount.call_count, 2)
                 backing.side_effect = [vnode, vnode | {"source_inode": source["inode"] + 1}]
