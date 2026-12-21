@@ -24,6 +24,8 @@ def file_output_recipe(host, backend):
                        assertion(label + '-exit', 0), assertion(label + '-distinct-private-inode'),
                        assertion(label + '-original-inode-preserved'), assertion(label + '-bytes-match'),
                        assertion(label + '-source-unchanged'), assertion(label + '-staging-absent')]
+    if backend == 'age':
+        assertions += [assertion('refusal-key-pair'), assertion('refusal-recipient')]
     for action in ('encrypt', 'decrypt'):
         for kind in REFUSALS:
             label = action + '-refuse-' + kind
@@ -35,8 +37,14 @@ def file_output_recipe(host, backend):
             diagnostics[label] = {'refusal': SAME_INPUT if kind in {'same', 'hardlink', 'symlink-input'} else EXISTS,
                                   'prompt': 'Cannot read passphrase from terminal',
                                   'signal': 'Refusal command stopped by signal'}
+    for action in ('encrypt', 'decrypt'):
+        label = action + '-prompt-order'
+        diagnostics[label] = diagnostics[action + '-refuse-existing'].copy()
+        assertions += [assertion(label + '-protocol'), assertion(label + '-objects-unchanged')]
     assertions += [assertion('backend-invocations-bound'), assertion('source-unchanged'),
-                   assertion('private-services-absent'), assertion('cleanup-complete')]
+                   assertion('private-services-absent'),
+                   assertion('refuse-before-prompt', {'encrypt': True, 'decrypt': True}),
+                   assertion('cleanup-complete')]
     return {'schema': 1, 'key': key_for(host, 'E09', backend=backend), 'id': 'E09', 'host': host, 'suite': 'file',
             'operation': 'file-output', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',

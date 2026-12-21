@@ -20,6 +20,9 @@ CLI = r'''
 import os,pathlib,shutil,subprocess,sys,tempfile,termios
 args=sys.argv[1:];action=args[0];backend=args[args.index('--method')+1];source,destination=map(pathlib.Path,args[-2:])
 os.umask(0o077)
+if action in ('generateKeyPair', 'recipientExport'):
+ destination.write_bytes(b'inert-' + action.encode())
+ raise SystemExit(0)
 def native():
  if backend=='gnupg':subprocess.run([shutil.which('gpg'),'--batch'],check=True,stdout=subprocess.DEVNULL)
  if backend=='openssl':
@@ -181,13 +184,16 @@ class FileOutputCaseTests(unittest.TestCase):
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'encrypt-refuse-existing-backend-unused'))
 
     def test_early_prompt_fails_after_both_force_checks_without_a_waiting_child(self):
-        self.control.change('# REFUSAL_SUCCESS', """try:
-  with open('/dev/tty', 'rb') as tty:raise SystemExit(6)
- except OSError:
-  print('Cannot read passphrase from terminal',file=sys.stderr)
-  raise SystemExit(1)""")
+        self.control.change('# REFUSAL_SUCCESS', """if '--passphrase' in args:
+  try:
+   with open('/dev/tty', 'rb') as tty:raise SystemExit(6)
+  except OSError:
+   print('Cannot read passphrase from terminal',file=sys.stderr)
+   raise SystemExit(1)""")
         result = self.control.execute(host='gentoo')
-        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'encrypt-refuse-existing-no-prompt'))
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'refuse-before-prompt'))
+        self.assertEqual(result['steps'][-1]['observed'], {'encrypt': False, 'decrypt': False})
+        self.assertIn('decrypt-refuse-fifo-staging-absent', [step['id'] for step in result['steps']])
         self.assertIn('decrypt-force-bytes-match', [step['id'] for step in result['steps']])
         self.assertFalse(self.control.case.retained)
 

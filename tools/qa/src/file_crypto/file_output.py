@@ -88,6 +88,28 @@ def refusal_fixture(payload, label, kind, data):
     return source, destination, paths
 
 
+def refusal_credentials(case, inputs, binary, environment, payload, backend, credential):
+    """Give each refusal a valid file option. Test interactive prompt order separately."""
+    key = payload / 'refusal.key'
+    if backend != 'age':
+        atomic_bytes(key, credential if backend == 'gnupg' else secrets.token_bytes(32))
+        option = '--passphrase-file' if backend == 'gnupg' else '--key-file'
+        return {action: [option, str(key)] for action in ('encrypt', 'decrypt')}
+    public = payload / 'refusal.pub'
+    for label, output, args in (
+        ('refusal-key-pair', key, ['generateKeyPair', '--method', 'age']),
+        ('refusal-recipient', public, ['recipientExport', '--method', 'age', '--private-key', str(key)]),
+    ):
+        result = case.private_operation(label, [binary, *args, '--output', str(output)], case.work, environment, inputs)
+        info = object_snapshot(output)
+        case.check(label, result['protocol_valid'] and result['status'] == 'completed' and result['exit'] == 0
+                   and info.get('kind') == 'regular' and info['uid'] == os.getuid()
+                   and info['mode'] == 0o100600 and info['links'] == 1 and info['bytes'] > 0,
+                   argv=result['argv'], exit_value=result['exit'], log=result['published_log'],
+                   duration_ms=result['duration_ms'])
+    return {'encrypt': ['--recipient', str(public)], 'decrypt': ['--private-key', str(key)]}
+
+
 def file_output(case, inputs, identity, state, fixture):
     parameters = case.recipe['parameters']
     backend = parameters['backend']
@@ -154,12 +176,18 @@ def file_output(case, inputs, identity, state, fixture):
                 matching = (current.get('bytes', 0) > 0 and current.get('sha256') != expected['sha256']) if action == 'encrypt' else (
                     current.get('bytes') == len(data) and current.get('sha256') == expected['sha256'] and destination.read_bytes() == data)
                 case.check(label + '-bytes-match', matching and current.get('sha256') != hashlib.sha256(previous).hexdigest())
-                case.check(label + '-source-unchanged', object_snapshot(incoming) == input_before)
+                current_input = object_snapshot(incoming)
+                if current_input != input_before:
+                    case.add_evidence(label + '-source-changes',
+                                      {'changed': sorted(k for k in input_before if input_before[k] != current_input.get(k))})
+                case.check(label + '-source-unchanged', current_input == input_before)
                 staging = staging_observation(case)
                 case.add_evidence(label + '-staging', staging)
                 case.check(label + '-staging-absent', staging['valid'] and staging['count'] == 0)
             finally:
                 os.close(descriptor)
+        options = refusal_credentials(case, inputs, binary, environment, payload, backend, credential)
+        command = [inputs.tools['python'], '-I', '-S', '-B', '-c', NO_TERMINAL, binary]
         for action, incoming in (('encrypt', source), ('decrypt', cipher)):
             for kind in parameters['refusals']:
                 label = action + '-refuse-' + kind
@@ -169,8 +197,7 @@ def file_output(case, inputs, identity, state, fixture):
                 native_before = native_observation()
                 flags = [] if kind == 'existing' else ['--force']
                 result = case.private_operation(label,
-                    [inputs.tools['python'], '-I', '-S', '-B', '-c', NO_TERMINAL, binary, action, '--method', backend,
-                     '--passphrase', *flags, str(private_input), str(refused)],
+                    [*command, action, '--method', backend, *options[action], *flags, str(private_input), str(refused)],
                     case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
                 terminal_check(case, label + '-terminal-protocol', result)
                 case.check(label + '-exit', result['exit'])
@@ -186,6 +213,19 @@ def file_output(case, inputs, identity, state, fixture):
                 staging = staging_observation(case)
                 case.add_evidence(label + '-staging', staging)
                 case.check(label + '-staging-absent', staging['valid'] and staging['count'] == 0)
+        order = {}
+        for action, incoming in (('encrypt', source), ('decrypt', cipher)):
+            label = action + '-prompt-order'
+            private_input, refused, paths = refusal_fixture(payload, label, 'existing', incoming.read_bytes())
+            before = {name: object_snapshot(path) for name, path in paths.items()}
+            result = case.private_operation(label,
+                [*command, action, '--method', backend, '--passphrase', str(private_input), str(refused)],
+                case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
+            terminal_check(case, label + '-protocol', result)
+            after = {name: object_snapshot(path) for name, path in paths.items()}
+            case.check(label + '-objects-unchanged', after == before and all(v.get('valid') is True for v in after.values()))
+            order[action] = (1 <= result['exit'] <= 255 and result['diagnostics'] == {
+                'refusal': True, 'prompt': False, 'signal': False})
         native = native_observation()
         case.add_evidence('backend-invocations', native)
         bound = True
@@ -199,6 +239,7 @@ def file_output(case, inputs, identity, state, fixture):
         trees = {name: observe_tree(case.work / name) for name in ('payload', 'home', 'tmp')}
         case.add_evidence('private-services', trees)
         case.check('private-services-absent', all(item['private'] and not item['sockets'] and not item['errors'] for item in trees.values()))
+        case.check('refuse-before-prompt', order)
     finally:
         cleanup = cleanup_private_trees(case)
         case.add_evidence('private-file-cleanup', cleanup)
