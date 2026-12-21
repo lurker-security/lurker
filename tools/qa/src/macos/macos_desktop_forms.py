@@ -1,9 +1,11 @@
 """Check the installed Mac forms with native input and fixed regions of the window."""
 
-from hashlib import sha256
+import os
+from pathlib import Path
+import stat
 import time
 
-from lurker_lab.suites.desktop.desktop_mismatch_driver import private_home_state
+from lurker_lab.common.records import bounded_regular_file
 from .macos_window_capture import HEIGHT, WIDTH, encode_png
 
 
@@ -80,10 +82,22 @@ def selected(frame, tab, y, zoom=1, previous=None):
 
 
 def appearance(home, name):
-    state = private_home_state(home)
-    record = state.get('.config/lurker/appearance')
-    return bool(record and record[0] & 0o777 == 0o600
-                and record[-1] == sha256((name + '\n').encode('ascii')).hexdigest())
+    # Lurker publishes the preference by renaming a temporary file. Observe
+    # only the final name. A directory scan can race the rename.
+    root = Path(home)
+    path = root / '.config/lurker/appearance'
+    try:
+        for directory in (root, root / '.config', path.parent):
+            info = directory.lstat()
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+                raise ValueError('The Mac preference directory is unsafe')
+        info = path.lstat()
+        if info.st_mode != 0o100600 or info.st_uid != os.getuid() or info.st_nlink != 1:
+            return False
+        data = bounded_regular_file(path, 8)
+        return data == (name + '\n').encode('ascii') and os.path.samestat(info, path.lstat())
+    except FileNotFoundError:
+        return False
 
 
 class MacDesktopForms:

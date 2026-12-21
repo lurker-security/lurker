@@ -58,6 +58,18 @@ class MacFormsTests(unittest.TestCase):
         pref.chmod(0o644)
         self.assertFalse(forms.appearance(self.home, 'dark'))
 
+    def test_appearance_waits_for_the_published_file_and_rejects_a_link(self):
+        path = self.home / '.config/lurker/appearance'
+        path.parent.mkdir(parents=True)
+        stage = path.with_name('temporary')
+        stage.write_bytes(b'light\n')
+        stage.chmod(0o600)
+        self.assertFalse(forms.appearance(self.home, 'light'))
+        path.symlink_to(stage)
+        self.assertFalse(forms.appearance(self.home, 'light'))
+        stage.replace(path)
+        self.assertTrue(forms.appearance(self.home, 'light'))
+
     def test_all_forms_use_empty_inputs_and_only_approved_views_are_saved(self):
         # Each synthetic response describes one visible state after the previous input.
         def view(ui):
