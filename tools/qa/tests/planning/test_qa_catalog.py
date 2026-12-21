@@ -31,6 +31,24 @@ class PermissionSelection(unittest.TestCase):
         with self.assertRaises(ValueError):
             assigned_catalog(hosts, selection, rule | {"case": "E04"})
 
+    def test_site_exclusions_match_exact_key_fields_and_reject_mistakes(self):
+        from lurker_lab.suites.planning.exclusions import exclusions_by_case, match_exclusion
+
+        rule = dict(hosts=["archlinux"], cases=["V01"], filesystem="zfs", reason="Driver unavailable.")
+        key = "archlinux/V01/luks/zfs/inner/file/mixed/cli/passphrase/aes/default"
+        for wrong in ({"hosts": ["other"]}, {"cases": ["B05"]}, {"cases": ["V01", "V01"]},
+                      {"hosts": []}, {"filesystem": "*"}, {"reason": " "}, {"typo": "zfs"}):
+            with self.subTest(change=wrong), self.assertRaises(ValueError):
+                exclusions_by_case([rule | wrong])
+        index = exclusions_by_case([rule])
+        self.assertEqual(match_exclusion(key, index), (0, rule["reason"]))
+        for changed in (key.replace("/zfs/", "/xfs/"), key.replace("archlinux", "ubuntu"), key.replace("V01", "V09")):
+            self.assertIsNone(match_exclusion(changed, index))
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            match_exclusion(key, exclusions_by_case([rule, rule]))
+        with self.assertRaisesRegex(ValueError, "No applicable case"):
+            assigned_catalog({"archlinux": {}}, {}, [rule | {"filesystem": "typo"}])
+
     def test_only_assigned_hosts_include_reboots(self):
         enabled = {"debian", "freebsd"}
         hosts = {name: dict(allow_reboot=name in enabled, allow_hardware_stress_tests=name not in enabled)

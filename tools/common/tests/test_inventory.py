@@ -15,15 +15,21 @@ EXAMPLE = Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-sit
 class InventoryTests(unittest.TestCase):
     def test_gnupg_exclusion_is_optional_and_limited_to_one_action(self):
         self.assertIsNone(load_site(EXAMPLE).gnupg_add_recipients)
-        example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
-        rule = load_site(example).gnupg_add_recipients
+        example = EXAMPLE.read_text() + """
+[gnupg.add_recipients]
+case = "A02"
+variant = "gnupg-add"
+exclude = ["archlinux", "debian", "ubuntu", "fedora"]
+reason = "Installed GnuPG lacks --add-recipients."
+"""
+        rule = self.parse(example).gnupg_add_recipients
         self.assertEqual(rule["exclude"], ["archlinux", "debian", "ubuntu", "fedora"])
         self.assertEqual(rule["reason"], "Installed GnuPG lacks --add-recipients.")
         for field, bad in (("case", "E03"), ("variant", "gnupg-recipients"), ("exclude", ["other"]),
                            ("exclude", ["ubuntu", "ubuntu"]), ("exclude", "archlinux"), ("reason", " ")):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "gnupg.add_recipients"):
-                self.parse(example.read_text().replace(f"{field} = {json.dumps(rule[field])}",
-                                                       f"{field} = {json.dumps(bad)}"))
+                self.parse(example.replace(f"{field} = {json.dumps(rule[field])}",
+                                           f"{field} = {json.dumps(bad)}"))
 
     def test_setup_owner(self):
         self.assertEqual(load_site(EXAMPLE).setup_owner, "")

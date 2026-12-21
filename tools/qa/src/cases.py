@@ -56,7 +56,10 @@ class Case:
         self.status, self.reason, self.cleanup = "PASS", "ok", "not-needed"
         self.artifact_sha256 = digest(artifact_sha256) if artifact_sha256 is not None else None
         claim = {"key": planned["key"], "plan_sha256": plan_sha256, "recipe_sha256": planned["recipe_sha256"]}
-        if checkpoint is None:
+        if "not_applicable" in recipe.get("parameters", {}):
+            if checkpoint is not None:
+                raise ValueError("An excluded case cannot have a checkpoint.")
+        elif checkpoint is None:
             self.work.mkdir(mode=0o700)
             atomic_json(self.work / "claim.json", claim | {"started": self.started})
         else:

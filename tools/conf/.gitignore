@@ -2,6 +2,7 @@
 *
 !/.gitignore
 !/*.example
+!/test-exclusions.toml
 !/*.example.yml
 !/group_vars/
 !/group_vars/*.yml

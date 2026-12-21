@@ -46,8 +46,8 @@ def receipt(value, planned, round_record, plan_sha256, assertions, *, exclusion=
     if value["artifact_sha256"] is not None:
         digest(value["artifact_sha256"])
     if exclusion is not None:
-        parts = planned["key"].split("/")
-        if (round_record.get("schema") != 3 or parts[1] != "A02" or parts[-1] != "gnupg-add"
+        from .planning.groups import case_group
+        if (round_record.get("schema") != 3 or not case_group(planned["key"]).startswith("cli-")
                 or not text(exclusion).strip() or value["status"] != "NOT APPLICABLE"
                 or value["reason"] != "configured" or value["started"] is not None
                 or integer(value["duration_ms"]) != 0 or value["steps"] != [] or value["evidence"] != []

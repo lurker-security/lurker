@@ -42,7 +42,9 @@ class CaseExecutionTests(unittest.TestCase):
         self.recipe = recipe
         self.row.update(key=recipe["key"], id="A02", assertions=[item["id"] for item in recipe["assertions"]],
                         recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest())
-        value = self.case().run(lambda _: self.fail("fixture preparation started"))
+        case = self.case()
+        value = case.run(lambda _: self.fail("fixture preparation started"))
+        self.assertFalse(case.work.exists())
         self.assertEqual((value["status"], value["started"], value["steps"]), ("NOT APPLICABLE", None, []))
         args = self.row, self.plan, "1" * 64, recipe["assertions"]
         with self.assertRaises(ValueError):

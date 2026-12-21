@@ -190,7 +190,6 @@ else:
 
 
 class PrivateKeyrings:
-    options = b"--add-recipients\n"
 
     def __init__(self, case, inputs):
         self.profiles = {"alice": {"fingerprint": "A" * 40}, "bob": {"fingerprint": "B" * 40}}
@@ -212,11 +211,8 @@ class PrivateKeyrings:
 
     def command(self, label, argv, environment, *, output=None):
         assert environment == self.realms["alice"].environment
-        if label == "add-options":
-            assert argv == ["synthetic", "alice", "--dump-options"]
-            actions.atomic_bytes(output, self.options)
-        else:
-            assert argv == ["synthetic", "alice", "--import", self.public["bob"]]
+        assert label == "import-bob"
+        assert argv == ["synthetic", "alice", "--import", self.public["bob"]]
 
     def close(self):
         return {"clean": True}
@@ -400,11 +396,6 @@ class ActionTests(unittest.TestCase):
         changed = FILES.replace("added + Path(args[-2]).read_bytes()", "added + Path(args[-2]).read_bytes() + b'!'")
         result = self.execute("gnupg-add", changed)
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "same-encrypted-payload"))
-
-    def test_missing_add_option_blocks_addition(self):
-        with patch.object(PrivateKeyrings, "options", b"--other\n"):
-            result = self.execute("gnupg-add", FILES)
-        self.assertEqual(result["status"], "BLOCKED")
 
     def test_benchmark_reports_one_verified_age_workload(self):
         self.assertEqual(self.execute("age-benchmark", FILES)["status"], "PASS")

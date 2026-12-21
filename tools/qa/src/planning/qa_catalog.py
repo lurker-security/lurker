@@ -2,10 +2,11 @@
 
 import hashlib
 
-from lurker_lab.common.inventory import HOST_IDS, recipient_rule
+from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from .catalog import key_for, qualification_catalog
 from .permissions import missing_permission
+from .exclusions import exclusions_by_case, match_exclusion
 from .groups import SELECTIONS, matches_group
 from .execution_order import execution_order
 from .product_scope import DISABLED_SUITES, exclusion, verify_coverage
@@ -44,7 +45,7 @@ def pilot_catalog(hosts, suites, reboot_hosts):
     return catalog, [row for row in assigned if row["key"] in rows]
 
 
-def assigned_catalog(assignments, selection, gnupg_add_recipients=None):
+def assigned_catalog(assignments, selection, exclusions=None):
     """Apply the same frozen host permissions at planning and worker validation."""
     hosts = sorted(assignments)
     reboot = {name for name, host in assignments.items() if host.get("allow_reboot") is True and name != "macos"}
@@ -54,8 +55,7 @@ def assigned_catalog(assignments, selection, gnupg_add_recipients=None):
         return campaign_catalog(hosts, selection["campaign"], stress_hosts=stress)
     if any((key.split("/")[1] if "/" in key else key) in {"B05", "B06"} for key in selection.get("cases", ())):
         raise ValueError("Installation and restoration are automatic. Select a product case.")
-    rule = recipient_rule(gnupg_add_recipients) if gnupg_add_recipients is not None else None
-    return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, recipient_exclusion=rule, **selection)
+    return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, exclusions=exclusions, **selection)
 
 
 def additional_recipes(host):
@@ -79,7 +79,7 @@ def additional_recipes(host):
 
 
 def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
-               historical=False, recipient_exclusion=None):
+               historical=False, exclusions=None):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
     hosts = set(hosts)
     if not hosts or not hosts.issubset(HOST_IDS):
@@ -95,6 +95,8 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
                  if row["host"] in hosts]
     if tuple(suites) == ("all",) or groups:
         originals.extend(recipe for host in sorted(hosts) for recipe in additional_recipes(host))
+    rules = exclusions_by_case([] if exclusions is None else exclusions)
+    unmatched = {(h, case, n) for (h, case), items in rules.items() if h in hosts for n in items}
     available = {}
     excluded = {}
     for original in originals:
@@ -103,10 +105,10 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
             excluded[row["key"]] = excluded[row["id"]] = reason
             continue
         recipe = qa_recipe(original)
-        if (recipient_exclusion and row["host"] in recipient_exclusion["exclude"]
-                and row["id"] == recipient_exclusion["case"]
-                and recipe["parameters"]["variant"] == recipient_exclusion["variant"]):
-            parameters = recipe["parameters"] | {"not_applicable": recipient_exclusion["reason"]}
+        if match := match_exclusion(row["key"], rules):
+            number, reason = match
+            unmatched.discard((row["host"], row["id"], number))
+            parameters = recipe["parameters"] | {"not_applicable": reason}
             recipe = recipe | {"parameters": parameters}
         if permissions is not None:
             missing = missing_permission(recipe, permissions[row["host"]])
@@ -122,6 +124,9 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
         available[row["key"]] = updated, recipe
 
     if tuple(suites) == ("all",) or groups:
+        if unmatched:
+            host, case, _ = min(unmatched)
+            raise ValueError(f"No applicable case matches the exclusion for {host}/{case}.")
         verify_coverage(available, hosts)
     choices = [key for key in available if not groups or matches_group(key, groups)]
     pending = []

@@ -7,12 +7,7 @@ keep_test_rounds = 5
 # Optional remote output_root owner. Defaults to each SSH login. Group ownership is unchanged.
 # setup_owner = "developer"
 
-# Review this list after a GnuPG update. Omit the table to run the action on all hosts.
-[gnupg.add_recipients]
-case = "A02"
-variant = "gnupg-add"
-exclude = ["archlinux", "debian", "ubuntu", "fedora"]
-reason = "Installed GnuPG lacks --add-recipients."
+# Keep QA rules in test-exclusions.toml beside this file.
 
 # Directory names relative to each machine's output_root.
 [paths]

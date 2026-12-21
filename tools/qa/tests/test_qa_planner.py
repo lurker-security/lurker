@@ -20,9 +20,8 @@ class PackagePlannerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             site = load_site(Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml")
-            example = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example")
             site = replace(site, output_root=root / "output", fixture_cache=root / "output/fixtures",
-                           gnupg_add_recipients=example.gnupg_add_recipients)
+                           path=Path(__file__).resolve().parents[2] / "conf/site.toml.example")
             # Development tools may be configured. QA must not invoke them to rebuild a package.
             debian = site.hosts["debian"]
             self.assertIn("source_root", debian.roots)
@@ -59,14 +58,25 @@ class PackagePlannerTests(unittest.TestCase):
             transfer = pack_inputs(archive, root / "inputs.tar.gz")
             frozen = unpack_inputs(root / "inputs.tar.gz", transfer["sha256"], root / "worker")
             self.assertEqual(frozen["catalog"]["kind"], "qa")
-            rule = read_json(archive / "inventory.json")["gnupg_add_recipients"]
-            self.assertEqual(rule, site.gnupg_add_recipients)
-            excluded = [r for r in frozen["catalog"]["recipes"].values() if "not_applicable" in r["parameters"]]
-            self.assertCountEqual([r["host"] for r in excluded], rule["exclude"])
-            for recipe in excluded:
-                self.assertEqual(recipe["id"], "A02")
-                self.assertEqual(recipe["parameters"]["variant"], "gnupg-add")
-                self.assertEqual(recipe["parameters"]["not_applicable"], rule["reason"])
+            from lurker_lab.suites.planning.qa_catalog import assigned_catalog
+            inventory = read_json(archive / "inventory.json")
+            rules = inventory["exclusions"]
+            self.assertEqual(len(rules), 4)
+            rebuilt, rows = assigned_catalog(inventory["hosts"], {}, rules)
+            self.assertEqual((rebuilt, rows), (frozen["catalog"], frozen["plan"]["plan"]))
+            excluded = [r for r in rebuilt["recipes"].values() if "not_applicable" in r["parameters"]]
+            self.assertEqual(len(excluded), 29)
+            for rule, count in zip(rules, [4, 18, 5, 2]):
+                matched = [r for r in excluded if r["parameters"]["not_applicable"] == rule["reason"]]
+                self.assertEqual(len(matched), count)
+                self.assertEqual({r["host"] for r in matched}, set(rule["hosts"]))
+                self.assertEqual({r["id"] for r in matched}, set(rule["cases"]))
+                for r in matched:
+                    key = r["key"].split("/")
+                    if "variant" in rule:
+                        self.assertEqual(key[-1], rule["variant"])
+                    else:
+                        self.assertEqual(key[3], rule["filesystem"])
             self.assertNotIn("source.bundle", frozen["files"])
             self.assertFalse(any(r["phase"] in {"source", "build"} for r in frozen["catalog"]["recipes"].values()))
             self.assertTrue(read_json(archive / "fixtures.json")["reader_seeds"]["available"])

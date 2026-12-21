@@ -376,11 +376,7 @@ class _Files:
             proof = keys.prepare()
             self.environment = keys.realms["alice"].environment
             if variant == "gnupg-add":
-                options = root / "available"
                 native = keys.native("alice")
-                keys.command("add-options", [*native, "--dump-options"], self.environment, output=options)
-                if b"--add-recipients" not in _private(options).splitlines():
-                    self.case.block("setup", {"capability": "gpg-add-recipients", "available": False})
                 keys.command("import-bob", [*native, "--import", keys.public["bob"]], self.environment)
             self.case.check("recipient-fixtures-ready", all(proof[name] for name in
                             ("root_private", "agents_live", "private_keys", "distinct")))

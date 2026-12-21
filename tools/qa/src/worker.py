@@ -310,6 +310,7 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
         raise ValueError("native host facts already exist; observe the original worker instead of restarting")
     private_directory(facts)
     private_directory(facts / "evidence")
+    recipes = [r for r in recipes if "not_applicable" not in r.get("parameters", {})]
     tools = set().union(*(required_tools(recipe) for recipe in recipes))
     required = set().union(*(required_capabilities(recipe) for recipe in recipes))
     # Private providers are available only after the candidate is installed.
@@ -459,7 +460,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         elif (frozen["presentation"]["kind"] != "pilot" or set(selection) != {"suites", "cases"}
               or any(not isinstance(items, list) for items in selection.values())):
             raise ValueError("invalid package QA pilot selection")
-        expected_catalog, expected_rows = assigned_catalog(inventory["hosts"], selection, inventory.get("gnupg_add_recipients"))
+        rules = inventory.get("exclusions", inventory.get("gnupg_add_recipients"))
+        expected_catalog, expected_rows = assigned_catalog(inventory["hosts"], selection, rules)
         lockfile_sha256 = None
         scope = report_matrix if frozen["presentation"]["schema"] == 2 else filesystem_scope
         if frozen["presentation"]["matrix"] != {name: scope(name) for name in plan["hosts"]}:

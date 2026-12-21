@@ -21,6 +21,7 @@ from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
 from lurker_lab.suites.planning.experimental_filesystems import report_matrix
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
+from .planning.exclusions import load_exclusions
 from lurker_lab.suites.storage.reader_seeds import BUNDLE_NAME
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
 from .worker_dependencies import include_renderer
@@ -56,9 +57,9 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
             raise ValueError("campaigns cannot include pilot cases")
         inventory["selection"] = {"campaign": campaign, "disposable": True}
         kind = "campaign"
-    if campaign is None and site.gnupg_add_recipients is not None:
-        inventory["gnupg_add_recipients"] = site.gnupg_add_recipients
-    catalog, rows = assigned_catalog(host_records, inventory.get("selection", {}), inventory.get("gnupg_add_recipients"))
+    if campaign is None and (rules := load_exclusions(site)):
+        inventory["exclusions"] = rules
+    catalog, rows = assigned_catalog(host_records, inventory.get("selection", {}), inventory.get("exclusions"))
     version = qa_tools(version or tools_identity("qa"))
     prepare_layout(site.roots)
     root = private_directory(qa_base(site))

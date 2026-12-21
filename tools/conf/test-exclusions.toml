@@ -1,0 +1,26 @@
+# Review these assignments after changes to the host packages or kernel.
+# Each rule matches the host, case and all supplied key fields.
+
+[[exclusions]]
+hosts = ["archlinux", "debian", "ubuntu", "fedora"]
+cases = ["A02"]
+variant = "gnupg-add"
+reason = "Installed GnuPG lacks --add-recipients."
+
+[[exclusions]]
+hosts = ["archlinux", "fedora", "opensuse"]
+cases = ["V01", "V02"]
+filesystem = "zfs"
+reason = "OpenZFS is unavailable for the installed kernel."
+
+[[exclusions]]
+hosts = ["macos"]
+cases = ["V01", "V02"]
+filesystem = "ntfs"
+reason = "The host lacks the mkntfs formatter."
+
+[[exclusions]]
+hosts = ["netbsd"]
+cases = ["V01", "V02"]
+filesystem = "hammer2"
+reason = "The optional HAMMER2 package is unavailable."
