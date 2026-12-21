@@ -1,0 +1,56 @@
+"""Check the installed RAID1C commands with synthetic observations."""
+
+from pathlib import Path
+import unittest
+from unittest.mock import Mock, call
+
+from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.openbsd.openbsd_raid1c_case import OpenBSDRaid1c
+from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (
+    openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_passphrase_recipe, openbsd_raid1c_survivor_recipe,
+)
+
+
+class OpenBSDRaid1cCaseTests(unittest.TestCase):
+    def setUp(self):
+        mirror = self.mirror = object.__new__(OpenBSDRaid1c)
+        mirror.image, mirror.target = Path('/case/image'), Path('/case/mnt')
+        mirror.binary, mirror.sudo = '/usr/local/bin/lurker', ['/usr/local/bin/sudo', '-n', '--']
+        mirror.native = Mock()
+        self.snapshot = {'mount': {'source': '/dev/sd2a'}}
+        self.row = {'kind': 'Vault', 'method': 'raid1c', 'backend': 'raid1c', 'state': 'Mounted',
+                    'source_path': '/case/image', 'mountpoint': '/case/mnt', 'mapper_path': '/dev/sd2a',
+                    'filesystem_type': 'ffs', 'privilege_mode': 'privileged', 'effective_mode': 'privileged',
+                    'suspended': False, 'readonly': False}
+
+    def test_source_and_mount_status_refer_to_one_native_pair(self):
+        mirror = self.mirror
+        mirror.native.return_value = json_bytes(self.row)
+        self.assertTrue(mirror.session_status_matches(self.snapshot))
+        self.assertEqual(mirror.native.call_args_list, [
+            call('status-source', [mirror.binary, 'session', 'status', '/case/image', '--json', '--color=never']),
+            call('status-mount', [mirror.binary, 'session', 'status', '/case/mnt', '--json', '--color=never']),
+        ])
+        for row in ([self.row], {}, self.row | {'method': 'softraid'}, self.row | {'readonly': 0},
+                    self.row | {'mapper_path': '/dev/sd3a'}, self.row | {'state': 'Opened'}):
+            with self.subTest(row=row):
+                mirror.native.return_value = json_bytes(row)
+                self.assertFalse(mirror.session_status_matches(self.snapshot))
+        mirror.native.side_effect = [json_bytes(self.row), json_bytes(self.row | {'mapper_name': 'other'})]
+        self.assertFalse(mirror.session_status_matches(self.snapshot))
+
+    def test_only_o01_checks_status_then_closes_by_source(self):
+        recipe = openbsd_raid1c_lifecycle_recipe()
+        checks = [step['id'] for step in recipe['assertions']]
+        offset = checks.index('session-status-matches')
+        self.assertEqual(checks[offset-1:offset+2], ['reopened-payload-match', 'session-status-matches', 'reopen-close-exit'])
+        for other in (openbsd_raid1c_passphrase_recipe(), openbsd_raid1c_survivor_recipe('primary-survives')):
+            self.assertNotIn('session-status-matches', [step['id'] for step in other['assertions']])
+        mirror = self.mirror
+        mirror.case, mirror.environment, mirror.released = Mock(), {}, Mock(return_value=True)
+        mirror.close('closed', 'reopen-close-exit', 'reopen-resources-released', by_source=True)
+        mirror.case.command.assert_called_once_with(
+            'reopen-close-exit', [*mirror.sudo, mirror.binary, 'close', '--method', 'raid1c', '/case/image'],
+            mirror.case.work, {})
+        mirror.released.assert_called_once_with('closed')
+        self.assertEqual(mirror.close_argv(), [*mirror.sudo, mirror.binary, 'unmount', '--method', 'raid1c', '/case/mnt'])
