@@ -20,6 +20,7 @@ class LoginUserLuksTests(unittest.TestCase):
         case = Mock(work=work, recipe=recipe, retained=[])
         identity = SimpleNamespace(uid=os.getuid(), sudo=str(work))
         with (patch.object(vault, 'installed_candidate', return_value='/installed/lurker'),
+              patch.object(vault, 'userspace_directory', return_value=work / 'userspace'),
               patch.object(files, 'missing_luks_capability', return_value=None),
               patch.object(files, 'plain_tool'), patch.object(files, 'unrelated_account'),
               patch.object(files, 'root_path'), patch.object(files, 'administrator_python')):

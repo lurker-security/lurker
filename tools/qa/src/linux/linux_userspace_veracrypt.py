@@ -72,10 +72,10 @@ class UserspaceVault:
         self.session = None
         self.binary = installed_candidate(case, state)
         self.environment = private_environment(case, inputs)
-        # The CLI uses this private directory when the system runtime is absent.
-        self.environment['XDG_RUNTIME_DIR'] = self.environment['TMPDIR']
-        self.temporary = Path(self.environment['TMPDIR'])
-        self.runtime = userspace_directory(self.temporary)
+        # The private CLI environment has no XDG_RUNTIME_DIR. The portable
+        # runtime uses the login UID under /tmp/lurker, independent of TMPDIR.
+        self.runtime_base = Path('/tmp/lurker') / str(identity.uid)
+        self.runtime = userspace_directory(self.runtime_base)
         self.source = case.work / 'payload/image'
         self.target = self.source.with_name('mount')
         self.source.parent.mkdir(mode=0o700)
@@ -86,7 +86,7 @@ class UserspaceVault:
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
 
     def released(self, label, *, cleanup=False):
-        if self.inventory(label, cleanup=cleanup) != self.before or not no_private_sessions(self.temporary):
+        if self.inventory(label, cleanup=cleanup) != self.before or not no_private_sessions(self.runtime_base):
             return False
         if self.session and any(worker_alive(worker) for worker in self.session['workers']):
             return False
@@ -285,7 +285,7 @@ def run_user_vault(lifecycle):
     lifecycle.before = lifecycle.inventory('before')
     if lifecycle.before.get('valid') is not True:
         case.block('setup', {'capability': 'native-storage-inventory'})
-    if not no_private_sessions(lifecycle.temporary):
+    if not no_private_sessions(lifecycle.runtime_base):
         case.block('setup', {'capability': 'idle-login-user-runtime'})
     case.check('native-inventory-readable', True)
     available, required = shutil.disk_usage(lifecycle.source.parent).free, IMAGE_BYTES + 64 * 1024**2

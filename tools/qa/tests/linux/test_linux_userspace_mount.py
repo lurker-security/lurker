@@ -90,7 +90,7 @@ class PrivateMountTests(unittest.TestCase):
 
     def test_release_requires_original_workers_to_exit(self):
         self.fixture()
-        state = Mock(before={'valid': True}, session=self.observe(), temporary=self.vault.runtime)
+        state = Mock(before={'valid': True}, session=self.observe(), runtime_base=self.vault.runtime)
         state.inventory.return_value = state.before
         with patch.object(vault, 'no_private_sessions', return_value=True):
             self.assertFalse(vault.UserspaceVault.released(state, 'open'))

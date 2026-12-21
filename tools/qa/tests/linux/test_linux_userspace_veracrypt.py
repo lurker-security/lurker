@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
+from lurker_lab.common.commands import BUILD_ENVIRONMENT
 from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics
 from lurker_lab.suites.linux import linux_userspace_veracrypt as vault
 
@@ -13,12 +14,15 @@ class LoginUserRefusals(unittest.TestCase):
     def setUp(self):
         work = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.case = Mock(work=work, retained=[], recipe=vault.linux_userspace_veracrypt_recipe('archlinux', 'V05'))
-        with patch.object(vault, 'installed_candidate', return_value='/installed/lurker'):
+        with (patch.object(vault, 'installed_candidate', return_value='/installed/lurker'),
+              patch.object(Path, 'exists', return_value=False)):
             self.session = vault.UserspaceVault(self.case, SimpleNamespace(environment={}),
                                                 SimpleNamespace(uid=os.getuid()), {})
 
     def test_private_runtime_and_explicit_mode_for_all_operations(self):
-        self.assertEqual(self.session.environment['XDG_RUNTIME_DIR'], str(self.case.work / 'tmp'))
+        self.assertLessEqual(set(self.session.environment), BUILD_ENVIRONMENT)
+        self.assertEqual(self.session.environment['TMPDIR'], str(self.case.work / 'tmp'))
+        self.assertEqual(self.session.runtime, Path('/tmp/lurker') / str(os.getuid()) / 'lurker-run/userspace')
         for action in ('create', 'mount', 'unmount'):
             self.assertEqual(self.session.argv(action, ['entry']),
                              ['/installed/lurker', action, '--method', 'veracrypt', '--mode', 'unprivileged', 'entry'])
