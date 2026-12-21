@@ -33,6 +33,18 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - The 103 driver and planning checks passed. There are 1,871 product cases and 22 host operations.
 - These checks validate the suite. The installed product run remains open.
 
+## First pilot
+
+- [x] Start one pilot on all 11 hosts from the coordinator. Select 67 product cases per host.
+- [x] Check the file cases and screenshots with local controls. Keep the native result check open.
+- [x] Correct the BSD tool lists, Mac engine records and Gentoo installation observation. Local controls passed.
+- [ ] Verify those changes in the next pilot.
+- [x] Identify the first Linux prompt failure. The CLI now pins the private vault with a file descriptor.
+- [x] Check the descriptor, directory and source identity with four local controls.
+- [ ] Recover the incomplete Linux preparations from verified records. Keep the pilot failures.
+- [ ] Check Linux create and open prompts against the current CLI and helper.
+- [ ] Check the GnuPG fixture and the installed desktop results.
+
 ## Initial checks
 
 - The 11 release records identify the same product source for the CLI and desktop.
