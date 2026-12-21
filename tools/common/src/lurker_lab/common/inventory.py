@@ -64,6 +64,7 @@ class Site:
     keep_builds: int = 5
     keep_test_rounds: int = 5
     setup_owner: str = ""
+    gnupg_add_recipients: dict | None = None
 
     @property
     def roots(self):
@@ -100,6 +101,20 @@ def positive_integer(value, label, maximum=None):
 def clean_text(value, label):
     if not isinstance(value, str) or not value or any(ord(char) < 32 for char in value):
         raise ValueError(f"{label} must be nonempty text without control characters")
+    return value
+
+
+def recipient_rule(value):
+    label = "gnupg.add_recipients"
+    if (table(value, label).keys() != {"case", "variant", "exclude", "reason"}
+            or value["case"] != "A02" or value["variant"] != "gnupg-add"):
+        raise ValueError(f"{label} applies only to A02 gnupg-add")
+    hosts = value["exclude"]
+    if (not isinstance(hosts, list) or any(host not in HOST_IDS for host in hosts)
+            or len(set(hosts)) != len(hosts)):
+        raise ValueError(f"{label}.exclude must list distinct host IDs")
+    if not clean_text(value["reason"], label + ".reason").strip():
+        raise ValueError(f"{label} requires a reason")
     return value
 
 
@@ -193,7 +208,10 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise ValueError(f"invalid site file {path}: {error}") from error
     known_fields(data, {"output_root", "parallel_hosts", "defaults", "hosts", "paths", "baseline_snapshot",
-                        "keep_builds", "keep_test_rounds", "setup_owner"}, "site")
+                        "keep_builds", "keep_test_rounds", "setup_owner", "gnupg"}, "site")
+    gnupg = data.get("gnupg", {})
+    known_fields(gnupg, {"add_recipients"}, "gnupg")
+    rule = recipient_rule(gnupg["add_recipients"]) if "add_recipients" in gnupg else None
     owner = data.get("setup_owner", "")
     if "setup_owner" in data and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", clean_text(owner, "setup_owner")):
         raise ValueError("setup_owner must be a login name")
@@ -244,4 +262,4 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     return Site(path, hosts, output, fixture, baseline, parallel, digest, paths,
                 positive_integer(data.get("keep_builds", 5), "keep_builds"),
-                positive_integer(data.get("keep_test_rounds", 5), "keep_test_rounds"), owner)
+                positive_integer(data.get("keep_test_rounds", 5), "keep_test_rounds"), owner, rule)
