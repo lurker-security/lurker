@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
     } else marker_path = argv[2];
     Display *display = XOpenDisplay(NULL);
     if (!display) return 2;
-    int form = !strcmp(mode, "form");
+    int form = !strcmp(mode, "form") || !strcmp(mode, "blank-form");
     Window window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0,
                                        form ? 1160 : 640, form ? 820 : 480, 0, 0, 0);
     XStoreName(display, window, "Lurker");
@@ -32,6 +32,12 @@ int main(int argc, char **argv) {
     XSetWMProtocols(display, window, protocols, !strcmp(mode, "no-close") ? 1 : 2);
     XSelectInput(display, window, StructureNotifyMask | KeyPressMask);
     XMapWindow(display, window);
+    if (!strcmp(mode, "form")) {
+        GC brush = XCreateGC(display, window, 0, NULL);
+        XSetForeground(display, brush, 0x1234ab);
+        XFillRectangle(display, window, brush, 0, 0, 580, 410);
+        XFreeGC(display, brush);
+    }
     Atom clipboard = XInternAtom(display, "CLIPBOARD", False);
     Atom utf8 = XInternAtom(display, "UTF8_STRING", False);
     int selected = 0;

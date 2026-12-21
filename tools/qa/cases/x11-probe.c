@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #ifndef LURKER_TEST_TITLE
@@ -136,13 +137,60 @@ static int selection_matches(Display *display, Window window) {
     return 0;
 }
 
+/* S09 uses a private Xvfb without a window manager. Reject overlays and
+   child windows before reading the pixels of the original form. */
+static int only_visible_child(Display *display, Window parent, Window expected) {
+    Window root, ancestor, *children = NULL;
+    unsigned int count = 0;
+    int valid = XQueryTree(display, parent, &root, &ancestor, &children, &count) && count <= 4096;
+    int found = 0;
+    for (unsigned int i = 0; valid && i < count; i++) {
+        XWindowAttributes attributes;
+        valid = XGetWindowAttributes(display, children[i], &attributes);
+        if (valid && attributes.class == InputOutput && attributes.map_state == IsViewable) {
+            valid = children[i] == expected;
+            found = 1;
+        }
+    }
+    if (children) XFree(children);
+    return valid && found == (expected != None);
+}
+
+static int write_form(Display *display, Window window, const XWindowAttributes *attributes, const char *expected) {
+    enum { WIDTH = 1160, HEIGHT = 820 };
+    char id[32];
+    snprintf(id, sizeof(id), "0x%lx", window);
+    XImage *image = NULL;
+    if (attributes && !strcmp(expected, id) && attributes->width == WIDTH && attributes->height == HEIGHT
+            && (attributes->depth == 24 || attributes->depth == 32) && attributes->visual->class == TrueColor
+            && only_visible_child(display, DefaultRootWindow(display), window)
+            && only_visible_child(display, window, None) && !xerror)
+        image = XGetImage(display, window, 0, 0, WIDTH, HEIGHT, AllPlanes, ZPixmap);
+    XUngrabServer(display);
+    XSync(display, False);
+    if (!image) return 0;
+    int valid = !xerror && image->red_mask == 0xff0000 && image->green_mask == 0xff00 && image->blue_mask == 0xff;
+    for (int y = 0; valid && y < HEIGHT; y++) {
+        unsigned char row[WIDTH * 3];
+        for (int x = 0; x < WIDTH; x++) {
+            unsigned long pixel = XGetPixel(image, x, y);
+            row[x * 3] = (unsigned char)(pixel >> 16);
+            row[x * 3 + 1] = (unsigned char)(pixel >> 8);
+            row[x * 3 + 2] = (unsigned char)pixel;
+        }
+        valid = fwrite(row, 1, sizeof(row), stdout) == sizeof(row);
+    }
+    XDestroyImage(image);
+    return valid && fflush(stdout) == 0;
+}
+
 int main(int argc, char **argv) {
-    if (argc != 2 && argc != 3) return 64;
+    if (argc < 2 || argc > 4) return 64;
     int ready = !strcmp(argv[1], "ready"), close_window = !strcmp(argv[1], "close");
     int identity = !strcmp(argv[1], "identity"), ping = !strcmp(argv[1], "ping");
-    int selection = !strcmp(argv[1], "selection-matches");
-    if ((!ready && !close_window && !identity && !ping && !selection)
-            || argc != (ready ? 2 : 3)) return 64;
+    int selection = !strcmp(argv[1], "selection-matches"), capture = !strcmp(argv[1], "capture-window");
+    if ((!ready && !close_window && !identity && !ping && !selection && !capture)
+            || argc != (ready ? 2 : capture ? 4 : 3)) return 64;
     unsigned long pid = 0;
     if (!ready) {
         char *end = NULL;
@@ -150,16 +198,31 @@ int main(int argc, char **argv) {
         pid = strtoul(argv[2], &end, 10);
         if (errno || !*argv[2] || *end || pid <= 1 || pid > 2147483647UL) return 64;
     }
+    if (capture) {
+        const char *name = getenv("DISPLAY"), *authority = getenv("XAUTHORITY");
+        struct stat local, supplied;
+        if (!name || name[0] != ':' || strlen(name) != 4 || strspn(name + 1, "0123456789") != 3
+                || !authority || lstat("Xauthority", &local) || lstat(authority, &supplied)
+                || !S_ISREG(local.st_mode) || local.st_uid != getuid() || (local.st_mode & 077)
+                || local.st_dev != supplied.st_dev || local.st_ino != supplied.st_ino) return 64;
+    }
     Display *display = XOpenDisplay(NULL);
-    if (!display) { puts("{\"ready\":false}"); return 2; }
+    if (!display) { if (!capture) puts("{\"ready\":false}"); return 2; }
     XSetErrorHandler(on_error);
     if (ready) { puts("{\"ready\":true}"); XCloseDisplay(display); return 0; }
     Window window = None;
     unsigned int matches = 0, visited = 0;
+    /* Do not let another X client change the window between checks and capture. */
+    if (capture) XGrabServer(display);
     find_window(display, DefaultRootWindow(display), pid, &window, &matches, &visited, 0);
     XWindowAttributes attributes;
     int valid = matches == 1 && visited <= 4096 && !xerror
         && XGetWindowAttributes(display, window, &attributes) && attributes.map_state == IsViewable;
+    if (capture) {
+        int ok = write_form(display, window, valid ? &attributes : NULL, argv[3]);
+        XCloseDisplay(display);
+        return ok ? 0 : 2;
+    }
     if (!valid) { puts("{\"found\":false}"); XCloseDisplay(display); return 2; }
     int completed = selection ? selection_matches(display, window)
         : identity ? 1 : protocol(display, window, ping);
