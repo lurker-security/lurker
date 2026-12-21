@@ -4,9 +4,12 @@ from copy import deepcopy
 from dataclasses import dataclass
 import os
 from pathlib import Path
+import secrets
 import stat
 
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json
+from lurker_lab.suites.file_crypto.cms_certificates import native_command
+from lurker_lab.suites.file_crypto.cms_selection import select_provider, verified_selection
 from lurker_lab.suites.file_crypto.gpg_recipients_fixture import PRIVATE_STDOUT
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
@@ -20,6 +23,7 @@ PROMPT = "Type the action name to continue:"
 LINK_ERROR = "Choose one regular file without symbolic or additional hard links."
 KEY_WRITTEN = "Key material written."
 SAMPLE = b"A02\x00Private file.\xff\n" * 33
+CMS_FIXTURES = ("cms-provider-match", ("fixture-old", 0), ("fixture-new", 0), "credentials-private")
 
 
 def _recipient_steps(exported, mismatch, refused):
@@ -34,6 +38,15 @@ def _recipient_steps(exported, mismatch, refused):
         "both-restore-input", "source-preserved",
     )
 
+
+def _signature_steps(wrong_signer):
+    return (
+        ("sign", 0, "Signature created."), "signature-private",
+        ("verify", 0, "Signature verified."), ("reject-signer", 1, wrong_signer),
+        ("reject-change", 1, "failed ("), "source-preserved",
+    )
+
+
 # A command has a label, an exit code and the required text. A separate
 # label checks a file or a resource. Only comparisons enter the report.
 PROFILES = {
@@ -47,6 +60,16 @@ PROFILES = {
         ("refuse-overwrite", 1, "Choose a new output file."), "key-preserved",
         *_recipient_steps(KEY_WRITTEN, "Age identity does not match recipient.", "Decrypting age file:"),
     )),
+    "openssl-key-pair": ("openssl", (
+        "cms-provider-match", ("generate-key", 0, KEY_WRITTEN), "private-key-encrypted",
+        ("check-generated", 0, "Key validation passed."), ("reject-passphrase", 1, "openssl failed ("),
+        ("refuse-overwrite", 1, "Choose a new output file."), "key-preserved", "provider-bound",
+    )),
+    "openssl-recipients": ("openssl", (
+        *CMS_FIXTURES, *_recipient_steps(KEY_WRITTEN, "Private key does not match certificate.",
+                                        "OpenSSL CMS failed ("), "provider-bound",
+    )),
+    "openssl-signatures": ("openssl", (*CMS_FIXTURES, *_signature_steps("openssl failed ("), "provider-bound")),
 }
 for action, message in (("scramble", "File overwritten and verified."),
                         ("shred", "File overwritten, verified and deleted.")):
@@ -191,9 +214,14 @@ def _metadata(path, method, size):
         record = load_json(_private(path))
     except (ValueError, RecursionError):
         return False
-    return (isinstance(record, dict) and set(record) == {"bytes", "method", "verified", "header"}
-            and record["method"] == method and record["bytes"] == size and record["verified"] is False
-            and record["header"] == {"armor": False, "passphrase": False})
+    if (not isinstance(record, dict) or set(record) != {"bytes", "method", "verified", "header"}
+            or record["method"] != method or record["bytes"] != size or record["verified"] is not False
+            or not isinstance(record["header"], dict)):
+        return False
+    header = record["header"]
+    if method == "openssl":
+        return set(header) == {"aes256gcm", "encoding"} and header["aes256gcm"] is True and header["encoding"] == "DER"
+    return set(header) == {"armor", "passphrase"} and header["armor"] is False and header["passphrase"] is False
 
 
 @dataclass
@@ -207,11 +235,16 @@ class _Files:
     def method(self):
         return self.case.recipe["parameters"]["backend"]
 
-    def run(self, label, action, *args, capture=None):
+    def run(self, label, action, *args, capture=None, passphrase=None):
         argv = [self.binary, action, "--method", self.method, *map(str, args)]
         if capture:
             argv = [self.inputs.tools["python"], "-c", PRIVATE_STDOUT, str(capture), *argv]
-        result = self.case.private_operation(label, argv, self.case.work, self.environment, self.inputs)
+        if passphrase is not None:
+            prompts = ["New passphrase: ", "Confirm new passphrase: "] if action == "generateKeyPair" else ["Passphrase: "]
+            result = self.case.private_terminal_operation(label, argv, self.case.work, self.environment,
+                                                          self.inputs, prompts, [passphrase] * len(prompts))
+        else:
+            result = self.case.private_operation(label, argv, self.case.work, self.environment, self.inputs)
         _check_result(self.case, label, result)
 
     def age(self, root):
@@ -224,16 +257,64 @@ class _Files:
         self.case.check("key-preserved", _private(old) == original)
         self.replace(root, old, new)
 
+    def openssl(self, root, variant):
+        selected = select_provider(self.inputs)
+        if not selected:
+            self.case.block("setup", {"capability": "file.cms-shared", "available": False})
+        provider = verified_selection(self.case, self.inputs, self.environment, selected)
+        self.environment = provider.environment
+        if variant == "openssl-key-pair":
+            key, secret = root / "generated.key", secrets.token_urlsafe(32).encode("ascii")
+            self.run("generate-key", "generateKeyPair", "--output", key, passphrase=secret)
+            original = _private(key)
+            self.case.check("private-key-encrypted", original.startswith(b"-----BEGIN ENCRYPTED PRIVATE KEY-----"))
+            self.run("check-generated", "check", "--private-key", key, passphrase=secret)
+            self.run("reject-passphrase", "check", "--private-key", key, passphrase=b"wrong-" + secret)
+            self.run("refuse-overwrite", "generateKeyPair", "--output", key)
+            self.case.check("key-preserved", _private(key) == original)
+        else:
+            old, new = root / "old.key", root / "new.key"
+            for key in (old, new):
+                label = "fixture-" + key.stem
+                args = ["req", "-new", "-x509", "-newkey", "rsa:3072", "-noenc", "-days", "1",
+                        "-subj", "/CN=Lurker-" + key.stem, "-keyout", key, "-out", key.with_suffix(".crt")]
+                result = native_command(self.case, self.inputs, self.environment, selected, label, args)
+                _check_result(self.case, label, result)
+            credentials = [_private(p) for key in (old, new) for p in (key, key.with_suffix(".crt"))]
+            self.case.check("credentials-private", all(credentials) and len(set(credentials)) == 4)
+            if variant == "openssl-signatures":
+                self.sign(root, old.with_suffix(".crt"), new.with_suffix(".crt"), key=old)
+            else:
+                self.replace(root, old, new)
+        proof = provider.observation()
+        self.case.add_evidence("cms-invocations", proof)
+        self.case.check("provider-bound", proof["valid"] and proof["all_match"])
+
+    def sign(self, root, signer, other, *, key=None):
+        source, changed, signature = root / "plain", root / "changed", root / "detached"
+        atomic_bytes(source, SAMPLE)
+        atomic_bytes(changed, SAMPLE[:-1] + b"!")
+        private = ["--private-key", key] if key else []
+        roots = ["--ca-file", signer] if key else []
+        self.run("sign", "signatureCreate", "--signer", signer, *private, source, signature)
+        signed = _private(signature)
+        self.case.check("signature-private", bool(signed) and signed != SAMPLE)
+        self.run("verify", "signatureVerify", "--signer", signer, *roots, source, signature)
+        self.run("reject-signer", "signatureVerify", "--signer", other, *roots, source, signature)
+        self.run("reject-change", "signatureVerify", "--signer", signer, *roots, changed, signature)
+        self.case.check("source-preserved", _private(source) == SAMPLE and _private(signature) == signed)
+
     def replace(self, root, old, new):
         source, encrypted, copy = root / "plain", root / "original", root / "copy"
         first, second, metadata = root / "old.pub", root / "new.pub", root / "metadata"
         original, restored = root / "original.out", root / "copy.out"
         atomic_bytes(source, SAMPLE)
-        self.run("export-old", "recipientExport", "--private-key", old, "--output", first)
-        self.run("export-new", "recipientExport", "--private-key", new, "--output", second)
+        for label, key, output in (("export-old", old, first), ("export-new", new, second)):
+            option = ["--certificate", key.with_suffix(".crt")] if self.method == "openssl" else ["--private-key", key]
+            self.run(label, "recipientExport", *option, "--output", output)
         left, right = _private(first), _private(second)
-        self.case.check("public-keys-distinct", left != right and all(
-            public.startswith(b"age1pq1") for public in (left, right)))
+        header = b"-----BEGIN CERTIFICATE-----" if self.method == "openssl" else b"age1pq1"
+        self.case.check("public-keys-distinct", left != right and all(public.startswith(header) for public in (left, right)))
         self.run("check-pair", "check", "--private-key", old, "--recipient", first)
         self.run("reject-mismatch", "check", "--private-key", old, "--recipient", second)
         self.run("encrypt-original", "encrypt", "--recipient", first, source, encrypted)
@@ -241,12 +322,16 @@ class _Files:
         self.case.check("private-cipher", bool(cipher) and cipher != SAMPLE)
         self.run("read-metadata", "metadataDump", "--json", encrypted, capture=metadata)
         self.case.check("unverified-metadata", _metadata(metadata, self.method, len(cipher)))
-        self.run("replace-recipient", "recipientSet", "--private-key", old, "--recipient", second, encrypted, copy)
+        before, after = ["--private-key", old], ["--private-key", new]
+        if self.method == "openssl":
+            before += ["--certificate", first]
+            after += ["--certificate", second]
+        self.run("replace-recipient", "recipientSet", *before, "--recipient", second, encrypted, copy)
         self.case.check("distinct-copy", _private(copy) not in (b"", SAMPLE, cipher))
-        self.run("check-new", "check", "--private-key", new, copy)
-        self.run("reject-old", "check", "--private-key", old, copy)
-        self.run("decrypt-copy", "decrypt", "--private-key", new, copy, restored)
-        self.run("decrypt-original", "decrypt", "--private-key", old, encrypted, original)
+        self.run("check-new", "check", *after, copy)
+        self.run("reject-old", "check", *before, copy)
+        self.run("decrypt-copy", "decrypt", *after, copy, restored)
+        self.run("decrypt-original", "decrypt", *before, encrypted, original)
         self.case.check("both-restore-input", _private(original) == SAMPLE == _private(restored))
         self.case.check("source-preserved", _private(encrypted) == cipher and _private(source) == SAMPLE)
 
@@ -271,6 +356,8 @@ def cli_actions(case, inputs, identity, state):
                 _check_result(case, label, result)
         elif variant == "age-recipients":
             _Files(case, inputs, binary, environment).age(payload)
+        elif case.recipe["parameters"]["backend"] == "openssl":
+            _Files(case, inputs, binary, environment).openssl(payload, variant)
         else:
             _shredder(case, inputs, binary, environment, variant)
         observed = installed_package_unchanged(state)

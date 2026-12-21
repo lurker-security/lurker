@@ -54,10 +54,28 @@ else:
 '''
 
 
-AGE = r'''import json,sys
+OPENSSL = r'''import sys
+from pathlib import Path
+command, *args = sys.argv[1:]
+if command == 'version':
+    print('OpenSSL 3.5.0 synthetic')
+elif command == 'req':
+    key = Path(args[args.index('-keyout') + 1])
+    key.write_bytes(b'private-test-content' + key.stem.encode())
+    Path(args[args.index('-out') + 1]).write_bytes(b'-----BEGIN CERTIFICATE-----' + key.stem.encode())
+else:
+    sys.exit(99)
+'''
+
+
+FILES = r'''import getpass,json,subprocess,sys
 from pathlib import Path
 action, method_flag, method, *args = sys.argv[1:]
-assert method_flag == '--method' and method == 'age'
+assert method_flag == '--method' and method in ('age', 'openssl')
+cms = method == 'openssl'
+if cms:
+    provider = Path.cwd() / 'cms-tools' / 'openssl'
+    subprocess.run([provider, 'version'], check=True, stdout=subprocess.DEVNULL)
 def option(name):
     return Path(args[args.index('--' + name) + 1])
 def key():
@@ -69,37 +87,61 @@ if action in ('generateKeyPair', 'recipientExport'):
     out = option('output')
     if out.exists():
         reject('Choose a new output file.')
-    if action == 'generateKeyPair':
+    if action == 'generateKeyPair' and cms:
+        value = getpass.getpass('New passphrase: ')
+        assert getpass.getpass('Confirm new passphrase: ') == value
+        out.write_bytes(b'-----BEGIN ENCRYPTED PRIVATE KEY-----' + value.encode())
+    elif action == 'generateKeyPair':
         out.write_bytes(b'private-test-content' + out.stem.encode())
+    elif cms:
+        out.write_bytes(option('certificate').read_bytes())
     else:
         out.write_bytes(b'age1pq1' + key())
     print('Key material written.')
 elif action == 'check' and '--recipient' in args:
     if not option('recipient').read_bytes().endswith(key()):
-        reject('Age identity does not match recipient.')
+        reject('Private key does not match certificate.' if cms else 'Age identity does not match recipient.')
+    print('Key validation passed.')
+elif action == 'check' and len(args) == 2:
+    if not option('private-key').read_bytes().endswith(getpass.getpass('Passphrase: ').encode()):
+        reject('openssl failed (1)')
     print('Key validation passed.')
 elif action == 'metadataDump':
     assert '--json' in args
+    header = {'encoding': 'DER', 'aes256gcm': True} if cms else {'armor': False, 'passphrase': False}
     print(json.dumps(dict(bytes=Path(args[-1]).stat().st_size, method=method, verified=False,
-                          header={'armor': False, 'passphrase': False})))
+                          header=header)))
 elif action in ('encrypt', 'recipientSet'):
     source, dest = map(Path, args[-2:])
     data = source.read_bytes()
     if action == 'recipientSet':
         assert data.startswith(key())
         data = data.split(b':', 1)[1]
-    dest.write_bytes(option('recipient').read_bytes()[7:] + b':' + data)
+    dest.write_bytes(option('recipient').read_bytes()[-3:] + b':' + data)
     print(action + ' complete.')
 elif action in ('check', 'decrypt'):
     cipher = Path(args[-1 if action == 'check' else -2])
     recipient, data = cipher.read_bytes().split(b':', 1)
     if recipient != key():
-        reject('Decrypting age file: wrong identity')
+        reject('OpenSSL CMS failed (1)' if cms else 'Decrypting age file: wrong identity')
     if action == 'decrypt':
         Path(args[-1]).write_bytes(data)
         print('decrypt complete.')
     else:
         print('File authenticated.')
+elif action in ('signatureCreate', 'signatureVerify'):
+    source, sig = map(Path, args[-2:])
+    signer = option('signer').stem.encode()
+    data = source.read_bytes()
+    if action == 'signatureCreate':
+        assert key() == signer
+        sig.write_bytes(signer + data)
+        print('Signature created.')
+    else:
+        assert option('ca-file').is_file()
+        if sig.read_bytes() != signer + data:
+            reject('openssl failed (1)')
+        print('Signature verified.')
 else:
     sys.exit(99)
 '''
@@ -119,7 +161,7 @@ class ActionTests(unittest.TestCase):
         cls.archive = Path(temporary.name) / "tools.zip"
         cls.archive_sha256 = package_tools(cls.archive)["sha256"]
 
-    def execute(self, variant, script=CLI, *, idle=True):
+    def execute(self, variant, script=CLI, *, idle=True, provider=True):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -127,7 +169,16 @@ class ActionTests(unittest.TestCase):
         program.write_text("#!" + sys.executable + "\n" + script)
         program.chmod(0o700)
         inputs = SimpleNamespace(tools={"python": sys.executable}, tools_archive=self.archive,
-                                 tools_sha256=self.archive_sha256, environment={"PATH": "/usr/bin:/bin"})
+                                 tools_sha256=self.archive_sha256, environment={"PATH": "/usr/bin:/bin"},
+                                 native_providers={})
+        if variant.startswith("openssl-") and provider:
+            executable = root / "openssl"
+            executable.write_text("#!" + sys.executable + "\n" + OPENSSL)
+            executable.chmod(0o700)
+            inputs.tools["openssl"] = str(executable)
+            inputs.native_providers["file.cms-shared"] = {
+                "executable": str(executable), "library": {"path": str(executable), "version": "3.5.0",
+                "sha256": hashlib.sha256(executable.read_bytes()).hexdigest()}}
         recipe = next(item for item in actions.cli_action_recipes("opensuse") if item["parameters"]["variant"] == variant)
         plan = {"round": "synthetic", "deadline": utc_text(utc_now() + timedelta(minutes=1))}
         case = Case(plan, row(recipe), recipe, "1" * 64, root / "results", root / "work", "2" * 64)
@@ -139,6 +190,7 @@ class ActionTests(unittest.TestCase):
 
         with patch.object(actions, "installed_candidate", side_effect=installed), \
                 patch.object(actions, "installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}), \
+                patch.object(actions, "secrets", SimpleNamespace(token_urlsafe=lambda _: "private-test-content")), \
                 patch.object(actions, "_idle_sessions", return_value=idle):
             result = case.run(lambda current: actions.cli_actions(current, inputs, identity, {}))
         self.assertEqual(result["cleanup"], "clean")
@@ -188,15 +240,31 @@ class ActionTests(unittest.TestCase):
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "file-kept"))
 
     def test_recipient_replacement_preserves_original_message(self):
-        self.assertEqual(self.execute("age-recipients", AGE)["status"], "PASS")
+        for method in ("age", "openssl"):
+            with self.subTest(method=method):
+                self.assertEqual(self.execute(method + "-recipients", FILES)["status"], "PASS")
 
     def test_old_recipient_must_lose_access_to_the_copy(self):
-        result = self.execute("age-recipients", AGE.replace("if recipient != key():", "if False:"))
+        result = self.execute("age-recipients", FILES.replace("if recipient != key():", "if False:"))
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "reject-old"))
 
     def test_broken_metadata_claim_fails(self):
-        result = self.execute("age-recipients", AGE.replace("verified=False", "verified=True"))
+        result = self.execute("age-recipients", FILES.replace("verified=False", "verified=True"))
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "unverified-metadata"))
+
+    def test_signatures_reject_a_different_signer_and_changed_input(self):
+        self.assertEqual(self.execute("openssl-signatures", FILES)["status"], "PASS")
+
+    def test_verifying_with_the_wrong_signer_fails(self):
+        broken = FILES.replace("if sig.read_bytes() != signer + data:", "if False:")
+        result = self.execute("openssl-signatures", broken)
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "reject-signer"))
+
+    def test_protected_key_uses_private_prompts(self):
+        self.assertEqual(self.execute("openssl-key-pair", FILES)["status"], "PASS")
+
+    def test_missing_cms_tool_blocks_only_its_recipe(self):
+        self.assertEqual(self.execute("openssl-key-pair", FILES, provider=False)["status"], "BLOCKED")
 
 
 if __name__ == "__main__":
