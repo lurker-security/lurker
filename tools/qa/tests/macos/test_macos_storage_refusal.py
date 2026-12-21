@@ -184,7 +184,11 @@ class MacStorageRefusalControls(unittest.TestCase):
                     self.assertTrue(path.samefile(fixture.source))
                     self.assertNotEqual(str(other), fixture.mountpoint)
                     self.assertTrue(other.is_dir())
-                    self.assertEqual(credentials, [SECRET] if directory or backend == 'apfs' else [])
+                    expected = directory or (backend == 'apfs' and label == 'alias-source')
+                    self.assertEqual(credentials, [SECRET] if expected else [])
+                    diagnostics = case.recipe['parameters']['private_diagnostics'][label]
+                    tracked = terminal_diagnostics(b'lurker: Session is already mounted.', diagnostics)
+                    self.assertEqual(any(tracked.values()), not directory and label == 'same-source')
                     if label == 'same-source':
                         self.assertEqual(path, fixture.source)
                     else:

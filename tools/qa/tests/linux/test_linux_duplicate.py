@@ -82,6 +82,19 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.assertEqual(storage_source_record(self.image.stat()), self.original)
         self.assertFalse(self.fixture.uncertain)
 
+    def test_tracked_session_diagnostic_matches_only_the_original_file(self):
+        from lurker_lab.suites.bsd.bsd_veracrypt_refusal import bsd_veracrypt_refusal_recipe
+        from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics
+        from lurker_lab.suites.storage.storage_duplicate_recipe import bsd_duplicate_recipe
+        for recipe in (linux_duplicate_recipe('debian'), bsd_duplicate_recipe('dragonflybsd'),
+                       bsd_veracrypt_refusal_recipe('dragonflybsd', 'V05')):
+            messages = recipe['parameters']['private_diagnostics']
+            for label, expected in (('duplicate-original', True), ('duplicate-hardlink', False)):
+                with self.subTest(key=recipe['key'], label=label):
+                    check = terminal_diagnostics(b'lurker: Session is already mounted.', messages[label])
+                    self.assertEqual(any(check.values()), expected)
+                    self.assertFalse(any(terminal_diagnostics(b'lurker: mount failed', messages[label]).values()))
+
     def test_generic_error_fails_and_leaves_original_safe_for_normal_close(self):
         self.case.private_operation.return_value = self.terminal | {'diagnostics': {}}
         with self.assertRaisesRegex(CaseFailed, 'duplicate-original-refused'):

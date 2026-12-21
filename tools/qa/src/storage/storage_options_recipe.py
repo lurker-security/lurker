@@ -91,6 +91,9 @@ def macos_storage_refusal_recipe(key):
                          'Disk image is already attached. Close it before opening again.' if backend == 'apfs' else
                          'Container or mount point is already in use.')
             diagnostics = {label: {'duplicate-vault': duplicate} for label in PATHS}
+            if not directory:
+                from .storage_duplicate_recipe import TRACKED_SESSION
+                diagnostics['same-source']['tracked-session'] = TRACKED_SESSION
     if directory:
         checks.append(assertion('apfs-backing-retired'))
     checks.extend((assertion('installed-source-unchanged'), assertion('native-negative-procedure-completed'),

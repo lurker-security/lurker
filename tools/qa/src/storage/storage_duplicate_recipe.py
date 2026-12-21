@@ -5,6 +5,8 @@ from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_lifecycle_rec
 
 
 DUPLICATE_INPUTS = ('original', 'hardlink')
+# A tracked file path is checked before the backend. An alias reaches the native check.
+TRACKED_SESSION = 'Session is already mounted.'
 DUPLICATE_DIAGNOSTICS = {
     'source-lock-held': 'Container is already in use or another operation is starting.',
     'loop-already-attached': 'Container is already attached to a kernel loop device.',
@@ -39,6 +41,7 @@ def duplicate_recipe(recipe, diagnostics):
     recipe['parameters']['private_diagnostics'] = {
         f'duplicate-{label}': dict(diagnostics) for label in DUPLICATE_INPUTS
     }
+    recipe['parameters']['private_diagnostics']['duplicate-original']['tracked-session'] = TRACKED_SESSION
     offset = next(index for index, item in enumerate(recipe['assertions'])
                   if item['id'] == 'namespace-source-chain-stable') + 1
     recipe['assertions'][offset:offset] = [assertion(name) for name in DUPLICATE_ASSERTIONS]

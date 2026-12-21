@@ -46,8 +46,10 @@ def bsd_veracrypt_refusal_recipe(host, identifier='V04'):
     if identifier == 'V04':
         private_diagnostics = {'wrong': diagnostics}
     elif identifier == 'V05':
+        from ..storage.storage_duplicate_recipe import TRACKED_SESSION
         held = 'Container has an active or recoverable BSD session; close it first.'
         private_diagnostics = {label: {'native-session-held': held} for label in DUPLICATES}
+        private_diagnostics['duplicate-original']['tracked-session'] = TRACKED_SESSION
     else:
         private_diagnostics = {'busy': {'device-busy': 'Device busy', 'resource-busy': 'Device or resource busy'}}
     return {'schema': 1, 'key': f'{host}/{identifier}/veracrypt/{filesystem}/inner/file/mixed/cli/passphrase/aes/default',
@@ -129,7 +131,8 @@ class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
                 result = case.private_operation(label, argv, case.work, self.environment, self.inputs, timeout_seconds=90)
                 terminal_check(case, label + '-terminal-protocol', result)
                 case.check(label + '-refused', type(result['exit']) is int and result['exit'] > 0
-                           and result['diagnostics'].get('native-session-held') is True)
+                           and any(result['diagnostics'].get(key) is True
+                                   for key in case.recipe['parameters']['private_diagnostics'][label]))
                 after = self.inventory(label + '-preserved')
                 case.check(label + '-source-stable', after == current and not os.path.ismount(other)
                            and self.observe(label + '-after', alias=alias) == self.volume
