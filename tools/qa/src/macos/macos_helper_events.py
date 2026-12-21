@@ -62,18 +62,11 @@ def project_event(line, desktop, helper, controller=None):
     return None
 
 
-def helper_phase_evidence(events, desktop_pid, phases, *, refresh=False):
-    """Match exact process births and report successful exec/exit pairs by phase."""
-    names = set()
-    previous_end = 0
-    for name, start, end in phases:
-        if not name or name in names or not previous_end <= start < end:
-            raise ValueError('invalid Mac helper phase order')
-        previous_end = end
-        names.add(name)
+def closed_helpers(events, desktop_pid, *, after=0):
+    """Check process release independently of a completed form action."""
     exits = [event for event in events if event.desktop_exit]
-    if (not phases or len(exits) != 1 or exits[0].process[0] != desktop_pid
-            or exits[0].status != 0 or exits[0].time < previous_end):
+    if (len(exits) != 1 or exits[0].process[0] != desktop_pid
+            or exits[0].status != 0 or exits[0].time < after):
         raise ValueError('missing original Mac desktop exit')
     desktop = exits[0]
     starts, finishes = {}, {}
@@ -92,6 +85,21 @@ def helper_phase_evidence(events, desktop_pid, phases, *, refresh=False):
         finish = finishes[process]
         if finish.status != 0 or not event.time <= finish.time <= desktop.time:
             raise ValueError('Mac helper did not exit successfully before the desktop')
+    return desktop, starts, finishes
+
+
+def helper_phase_evidence(events, desktop_pid, phases, *, refresh=False):
+    """Match exact process births and report successful exec/exit pairs by phase."""
+    names = set()
+    previous_end = 0
+    for name, start, end in phases:
+        if not name or name in names or not previous_end <= start < end:
+            raise ValueError('invalid Mac helper phase order')
+        previous_end = end
+        names.add(name)
+    if not phases:
+        raise ValueError('Missing original Mac desktop action.')
+    desktop, starts, finishes = closed_helpers(events, desktop_pid, after=previous_end)
     if refresh and not any(e.refresh and e.parent == desktop.process and e.time < phases[0][1] for e in events):
         raise ValueError('Mac desktop startup volume query missing')
     results = []

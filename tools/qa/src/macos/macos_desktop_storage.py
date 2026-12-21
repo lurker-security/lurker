@@ -16,6 +16,7 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from .macos_desktop_smoke import installed_desktop, owned_window
 from .macos_guard import trusted_path
 from .macos_helper_observer import MacHelperObserver
+from .macos_helper_events import closed_helpers
 from .macos_keyfile_case import ENGINE
 from .macos_veracrypt_evidence import veracrypt_listing
 from .macos_storage_controls import MacStorageControls, admit_input
@@ -88,9 +89,12 @@ class MacDesktopStorage(MacStorageLifecycle):
                 or case.retained or self.pending):
             raise ValueError('Mac storage input lost its ordered helper observation')
         self.pending = True
+        self.input_step = name + '-submit'
         start = self.observer.mark()
         dispatch()
+        self.input_step = name + '-helper'
         self.observer.wait_action(self.desktop_pid, start)
+        self.input_step = name + '-dismiss'
         self.ui.dismiss()
         self.ui.verify()
         self.phases.append((name, start, self.observer.mark()))
@@ -144,13 +148,17 @@ class MacDesktopStorage(MacStorageLifecycle):
         error = None
         case = self.case
         self.pending = False
+        self.input_step = 'admit-window'
+        counts = None
 
         def workflow(child, window):
-            nonlocal error
+            nonlocal error, counts
             try:
                 owner = MacWindowInput(self.server, child, self.desktop['binary'], window)
                 self.desktop_pid = child.pid
                 self.ui = MacStorageControls(owner, self.desktop['sha256'])
+                counts = owner.delivery.counts
+                self.input_step = 'before-submit'
                 with owner.delivery.watch(owner):
                     self.workflow(secret.decode('ascii'))
                 counts = owner.delivery.counts
@@ -180,9 +188,24 @@ class MacDesktopStorage(MacStorageLifecycle):
         case.add_evidence('helper-execution', proof or {'valid': False})
         self.released = closed and proof is not None and not self.pending
         if error is not None:
+            if self.observer.finished is True and closed and not self.released:
+                try:
+                    _, _, exits = closed_helpers(self.observer.events, observed['process']['pid'])
+                    case.add_evidence('mac-release', {'helper_exits': len(exits), 'desktop_exit': 0})
+                    self.released = True
+                except ValueError:
+                    pass
             if case.status == 'FAIL':
                 raise error
-            case.add_evidence('mac-desktop-error', {'error_type': type(error).__name__})
+            details = {'error_type': type(error).__name__, 'step': self.input_step}
+            if isinstance(counts, dict):
+                details['input'] = {k: counts[k] for k in ('keyboard', 'mouse_down', 'mouse_up') if k in counts}
+            if isinstance(self.observer.events, list):
+                events = self.observer.events
+                details.update(observer_valid=self.observer.finished is True, events=len(events),
+                               helper_starts=sum(1 for e in events if e.parent and not e.refresh),
+                               helper_exits=[e.status for e in events if not e.parent and not e.desktop_exit])
+            case.add_evidence('mac-desktop-error', details)
             case.check(case.planned['assertions'][len(case.steps)], False)
         if result['status'] != 'passed':
             case.check(case.planned['assertions'][len(case.steps)], False)

@@ -14,6 +14,16 @@ def process(path, pid, version):
 
 
 class MacHelperEventTests(unittest.TestCase):
+    def test_cleanup_accepts_no_action_only_after_the_original_desktop_exits(self):
+        from lurker_lab.suites.macos.macos_helper_events import closed_helpers
+        end = HelperEvent(30, (42, 2), status=0, desktop_exit=True)
+        self.assertEqual(closed_helpers([end], 42), (end, {}, {}))
+        with self.assertRaises(ValueError):
+            helper_phase_evidence([end], 42, [])
+        for events in ([], [HelperEvent(10, (43, 1), (42, 2)), end]):
+            with self.assertRaises(ValueError):
+                closed_helpers(events, 42)
+
     def test_projection_keeps_process_facts_only(self):
         desktop = process(DESKTOP, 42, 7)
         target = process(HELPER, 43, 9) | {'parent_audit_token': desktop['audit_token']}

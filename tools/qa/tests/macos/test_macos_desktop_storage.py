@@ -187,6 +187,17 @@ class MacDesktopStorageTest(unittest.TestCase):
         self.ui.create.assert_not_called()
         self.ui.close_row.assert_not_called()
 
+    def test_missing_action_with_a_complete_exit_trace_fails_and_releases_a_detached_image(self):
+        from lurker_lab.suites.macos.macos_helper_events import HelperEvent
+        self.observer.wait_action.side_effect = ValueError('no action')
+        self.observer.finish.side_effect = ValueError('no phases')
+        self.observer.finished = True
+        self.observer.events = [HelperEvent(30, (51, 2), status=0, desktop_exit=True)]
+        result = self.exercise('R06')
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
+        self.assertEqual(result['steps'][-1]['id'], 'open-append-input-completed')
+        self.assertEqual(self.cli.command.call_count, 3)
+
     def test_unverified_helper_stops_before_next_action(self):
         self.observer.wait_action.side_effect = ValueError('lost helper')
         result = self.exercise()

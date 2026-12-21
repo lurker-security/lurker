@@ -29,6 +29,7 @@ class MacHelperObserver:
         self.events = []
         self.terminal = Event()
         self.invalid = False
+        self.finished = False
         self.process = None
         self.control_child = None
 
@@ -113,6 +114,7 @@ class MacHelperObserver:
         self.close()
         if self.invalid or self.process.returncode != -signal.SIGTERM:
             raise ValueError('Mac helper observer did not complete normally')
+        self.finished = True
         if controls is not None:
             return refusal_evidence(self.events, desktop_pid, os.getpid(), controls)
         return helper_phase_evidence(self.events, desktop_pid, phases, refresh=refresh)
