@@ -78,6 +78,8 @@ def additional_recipes(host):
     from ..desktop.desktop_recipe import desktop_controls_recipe
 
     yield desktop_controls_recipe(host)
+    if host != "macos":
+        yield desktop_controls_recipe(host, appearance=True)
     yield from cli_contract_recipes(host)
     yield from cli_action_recipes(host)
 

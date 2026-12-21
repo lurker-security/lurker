@@ -292,18 +292,20 @@ def read_json_bytes(data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--request", type=Path, required=True)
-    parser.add_argument("--controls", action="store_true")
+    parser.add_argument("--controls", choices=("forms", "appearance"))
     args = parser.parse_args()
     request = read_json(args.request)
 
     def controls(owner):
         from lurker_lab.common.records import atomic_bytes
-        from .desktop_controls import SCREENSHOTS, exercise_controls
+        from .desktop_controls import APPEARANCE, SCREENSHOTS, exercise_controls
 
         def save(label, image):
             atomic_bytes(Path(request["root"]) / "frames" / (label + ".png"), image)
 
-        return tuple(exercise_controls(owner, save=save)) == SCREENSHOTS
+        appearance = args.controls == "appearance"
+        images = exercise_controls(owner, save=save, appearance=appearance)
+        return tuple(images) == (APPEARANCE if appearance else SCREENSHOTS)
 
     result = run_desktop(request, workflow=controls if args.controls else None)
     print(result["status"])

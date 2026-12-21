@@ -75,11 +75,6 @@ def screens(system):
     for color in ("101012", "bd2030", "101012"):
         yield image("file", markers=[(950, 716, "2b2b2e"), (500, 716, color)])
     yield image("file")
-    yield image("file", light=True)
-    yield image("file", light=True, markers=[(172, 119, "3c3c41")])
-    yield image("file", markers=[(172, 82, "3c3c41")])
-    yield image("file", markers=[(172, 157, "3c3c41")])
-    yield image("file")
     yield image("file", markers=[(1030, 438, "101012")])
     yield image("file", markers=[(900, 360, "f7f6f5")])
     yield image("file")
@@ -95,6 +90,16 @@ def screens(system):
     yield image("shredder")
     yield image("shredder", 171)
     yield image("shredder", 171)
+
+
+def appearance_screens():
+    yield image()
+    yield image("file")
+    yield image("file", light=True)
+    yield image("file", light=True, markers=[(172, 119, "3c3c41")])
+    yield image("file", markers=[(172, 82, "3c3c41")])
+    yield image("file", markers=[(172, 157, "3c3c41")])
+    yield image("file")
 
 
 class ControlChecks(unittest.TestCase):
@@ -129,6 +134,23 @@ class ControlChecks(unittest.TestCase):
                 session = 353 if system in {"Linux", "FreeBSD"} else 292
                 self.assertTrue(all(abs(y - session) > 15 for y in sidebar))
                 self.assertEqual(owner.checkpoint.call_count, capture.call_count + len(selections))
+
+    def test_appearance_has_a_separate_window_and_evidence(self):
+        owner, saved = Mock(), {}
+        images = controls.exercise_controls(owner, Mock(side_effect=appearance_screens()),
+                                            save=saved.__setitem__, appearance=True)
+        self.assertEqual(saved, images)
+        self.assertEqual(tuple(images), controls.APPEARANCE)
+        self.assertEqual(len(set(images.values())), len(images))
+        self.assertNotIn("text", [c.args[0]["action"] for c in owner.dispatch.call_args_list])
+
+    def test_early_exit_identifies_the_last_verified_frame(self):
+        owner, saved = Mock(), {}
+        owner.checkpoint.side_effect = [{}, {}, {}, DesktopInputUnavailable("desktop-input-original-process-changed")]
+        with self.assertRaisesRegex(DesktopInputUnavailable, "desktop-process-changed-after-light"):
+            controls.exercise_controls(owner, Mock(side_effect=appearance_screens()),
+                                       save=saved.__setitem__, appearance=True)
+        self.assertEqual(list(saved), ["light"])
 
     def test_wrong_window_image_and_metadata_never_reach_input(self):
         raw = b"\0" * (820 * 3481)
@@ -176,10 +198,7 @@ class ControlChecks(unittest.TestCase):
     @patch.object(controls.time, "sleep")
     def test_form_must_reset_before_a_refusal_check(self, sleep):
         owner = Mock()
-        frames = [image("file", light=True), image("file", light=True, markers=[(172, 119, "3c3c41")]),
-                  image("file", markers=[(172, 82, "3c3c41")]), image("file", markers=[(172, 157, "3c3c41")]),
-                  image("file"),
-                  image("file", markers=[(1030, 438, "101012")]), image("file", markers=[(900, 360, "f7f6f5")])]
+        frames = [image("file", markers=[(1030, 438, "101012")]), image("file", markers=[(900, 360, "f7f6f5")])]
         retained = image("file", markers=[(580, 440, "f7f6f5")])
         ui = controls._Controls(owner, Mock(side_effect=frames + [retained] * 10))
         with self.assertRaisesRegex(DesktopInputUnavailable, "desktop-controls-reset"):

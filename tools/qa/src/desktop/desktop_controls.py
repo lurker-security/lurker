@@ -7,8 +7,9 @@ from .screenshots import STRIDE, read_rows
 from .x11_input_owner import DesktopInputUnavailable
 
 
-SCREENSHOTS = ("vault", "vault-options", "directory", "file", "light", "file-recipient",
+SCREENSHOTS = ("vault", "vault-options", "directory", "file", "file-options", "file-recipient",
                "file-refusal", "file-zoom", "shredder")
+APPEARANCE = ("light", "light-choice", "system-choice", "dark")
 TABS = {"vault": 474, "directory": 600, "file": 724, "shredder": 850}
 # The Mode and Credential rows change the height of the Create form.
 # Each pair gives the center of Advanced options and the Filesystem selector at 100%.
@@ -70,6 +71,7 @@ class _Controls:
         self.owner = owner
         self.capture = capture
         self.images = {}
+        self.last_frame = "start"
 
     def click(self, x, y):
         self.owner.dispatch({"action": "click", "x": x, "y": y})
@@ -90,7 +92,8 @@ class _Controls:
             png = self.capture() if self.capture else self.owner.capture(state["window"])
             rows = _pixels(png)
             if ready(rows):
-                if label in SCREENSHOTS:
+                self.last_frame = label
+                if label in SCREENSHOTS or label in APPEARANCE:
                     self.images[label] = png
                     if self.save:
                         self.save(label, png)
@@ -136,6 +139,9 @@ class _Controls:
         self.observe("normal", lambda r: _paint(r, 240, 35, "151517"))
 
     def appearance(self):
+        self.observe("theme-start", lambda r: _page(r, "vault"))
+        self.click(TABS["file"], 36)
+        self.observe("theme-file", lambda r: _page(r, "file"))
         self.click(189, 36)
         self.observe("light", lambda r: _paint(r, 270, 125, "f2f3f5") and _paint(r, 22, 90, "171719"))
         self.click(220, 36)
@@ -148,6 +154,7 @@ class _Controls:
         self.observe("dark-choice", lambda r: _paint(r, 172, 157, "3c3c41"))
         self.key("return")
         self.observe("dark", lambda r: _page(r, "file") and not _paint(r, 172, 157, "3c3c41"))
+        return self.images
 
     def file_options(self):
         self.click(950, 302)
@@ -171,7 +178,6 @@ class _Controls:
             self.click(600, y)
             self.owner.dispatch({"action": "text", "text": value})
         self.read_back(620, 439, source)
-        self.appearance()
         self.read_back(620, 497, output)
         self.click(960, 360)
         self.observe("credential-menu", lambda r: _paint(r, 1030, 438, "101012"))
@@ -232,12 +238,17 @@ class _Controls:
         return self.images
 
 
-def exercise_controls(owner, capture=None, *, save=None):
+def exercise_controls(owner, capture=None, *, save=None, appearance=False):
     """Require a live form, control changes and safe window images for S09."""
     system = platform.system()
     if system not in VAULT_ROWS:
         raise DesktopInputUnavailable("desktop-controls-platform")
+    ui = _Controls(owner, capture, save)
     try:
-        return _Controls(owner, capture, save).run(system)
+        return ui.appearance() if appearance else ui.run(system)
+    except DesktopInputUnavailable as error:
+        if str(error) == "desktop-input-original-process-changed":
+            raise DesktopInputUnavailable("desktop-process-changed-after-" + ui.last_frame) from None
+        raise
     except (OSError, ValueError):
         raise DesktopInputUnavailable("desktop-controls-observation") from None

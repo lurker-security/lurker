@@ -11,12 +11,14 @@ def desktop_smoke_recipe(host):
     return _x11_recipe(host, system, "S05", "x11-window-lifecycle", "desktop-smoke")
 
 
-def desktop_controls_recipe(host):
+def desktop_controls_recipe(host, *, appearance=False):
     system = helper_system(host)
     if system == "Darwin":
+        if appearance:
+            raise ValueError("The Mac uses its own appearance checks.")
         from ..macos.macos_desktop_controls import macos_controls_recipe
         return macos_controls_recipe(host)
-    return _x11_recipe(host, system, "S09", "x11-controls", "desktop-controls")
+    return _x11_recipe(host, system, "S09", "x11-appearance" if appearance else "x11-controls", "desktop-controls")
 
 
 def _x11_recipe(host, system, identifier, variant, operation):
@@ -30,9 +32,10 @@ def _x11_recipe(host, system, identifier, variant, operation):
                   "coverage": "window-lifecycle", "response_protocol": "_NET_WM_PING",
                   "close_protocol": "WM_DELETE_WINDOW", "application_signals": "forbidden"}
     if identifier == "S09":
-        from .desktop_controls import SCREENSHOTS
-        parameters.update(coverage="scripted-input", screenshots=list(SCREENSHOTS))
-        names += tuple("control-" + label for label in SCREENSHOTS)
+        from .desktop_controls import APPEARANCE, SCREENSHOTS
+        labels = APPEARANCE if variant == "x11-appearance" else SCREENSHOTS
+        parameters.update(coverage="scripted-input", screenshots=list(labels))
+        names += tuple("control-" + label for label in labels)
     assertions = [assertion(name) for name in (*names, "normal-close-sent")]
     assertions.extend([assertion("desktop-exit", 0), assertion("display-clean"), assertion("desktop-run-passed"),
                        assertion("installed-source-unchanged"), assertion("storage-unchanged")])

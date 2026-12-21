@@ -65,7 +65,10 @@ def prepare_linux_inventory(case, inputs, environment):
 
 def desktop_smoke(case, inputs, identity, state):
     controls = case.recipe["id"] == "S09"
-    expected = (desktop_controls_recipe if controls else desktop_smoke_recipe)(identity.host_id)
+    appearance = case.planned["key"].endswith("/x11-appearance")
+    expected = (desktop_controls_recipe(identity.host_id, appearance=appearance) if controls
+                else desktop_smoke_recipe(identity.host_id))
+    options = ["--controls", "appearance" if appearance else "forms"] if controls else []
     labels = expected["parameters"].get("screenshots", [])
     if (identity.system != platform.system() or identity.system != expected["parameters"]["system"]
             or identity.uid != os.getuid() or os.geteuid() == 0
@@ -108,7 +111,7 @@ def desktop_smoke(case, inputs, identity, state):
     ready = False
     try:
         result = case.operation("desktop-run", [inputs.tools["python"], "-c", code, str(inputs.tools_archive),
-                                                "--request", str(request_path), *(["--controls"] if controls else [])],
+                                                "--request", str(request_path), *options],
                                 case.work, environment, timeout_seconds=request["timeout_seconds"] + 60)
         case.check("display-run-completed", result["status"] == "completed" and not case.retained,
                    exit_value=result["exit"], argv=result["argv"], duration_ms=result["duration_ms"], log=result["published_log"])
