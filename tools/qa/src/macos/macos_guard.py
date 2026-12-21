@@ -30,6 +30,27 @@ def boot_fields(value):
     return seconds, microseconds
 
 
+def case_directory(job):
+    """Resolve one system link at the filesystem root. Reject links in the job tree."""
+    import os
+    from pathlib import Path
+    import stat
+
+    path = Path(job)
+    if not path.is_absolute() or len(path.parts) < 3 or '..' in path.parts:
+        raise ValueError('Invalid Mac job directory.')
+    root = Path(*path.parts[:2])
+    info = root.lstat()
+    if stat.S_ISLNK(info.st_mode):
+        if info.st_uid != 0 or info.st_gid != 0:
+            raise ValueError('The Mac system link must belong to root.')
+        root = root.resolve(strict=True)
+    physical = root.joinpath(*path.parts[2:])
+    if physical != path.resolve(strict=True) or not os.path.samestat(physical.lstat(), path.lstat()):
+        raise ValueError('The Mac job path contains another link.')
+    return physical
+
+
 def trusted_path(value, directory=False):
     import os
     from pathlib import Path

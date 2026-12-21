@@ -3,11 +3,33 @@ import inspect
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+import os
+import stat
 
 from lurker_lab.suites.macos import macos_guard
 
 
 class MacTransactionGuardControls(unittest.TestCase):
+    def test_system_link_is_resolved_only_at_the_root(self):
+        physical = Path('/opt/srv/build/job')
+        link = os.stat_result((stat.S_IFLNK, 4, 1, 1, 0, 0, 7, 0, 0, 0))
+        directory = os.stat_result((stat.S_IFDIR, 17, 1, 1, 502, 20, 0, 0, 0, 0))
+        with patch.object(Path, 'lstat', side_effect=[link, directory, directory]), \
+             patch.object(Path, 'resolve', side_effect=[Path('/opt/srv'), physical]):
+            self.assertEqual(macos_guard.case_directory('/srv/build/job'), physical)
+        user_link = os.stat_result((stat.S_IFLNK, 4, 1, 1, 502, 20, 7, 0, 0, 0))
+        with patch.object(Path, 'lstat', return_value=user_link), self.assertRaises(ValueError):
+            macos_guard.case_directory('/srv/build/job')
+
+    def test_no_link_in_the_job_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            self.assertEqual(macos_guard.case_directory(root), root)
+            (root/'alias').symlink_to(root)
+            with self.assertRaises(ValueError):
+                macos_guard.case_directory(root/'alias')
+
     def test_numeric_boot_identity_is_independent_of_local_display_timezone(self):
         first = '{ sec = 1796559743, usec = 853208 } Sun Dec  6 19:22:23 2026'
         second = '{ sec = 1796559743, usec = 853208 } Sun Dec  6 12:22:23 2026\n'

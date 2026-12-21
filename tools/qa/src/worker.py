@@ -548,12 +548,16 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         if assets["commit"] != source["commit"]:
             raise ValueError("native integration assets differ from the selected product")
         selected_assets = MACOS_ASSETS if host.id == "macos" else LINUX_ASSETS
+    case_root = job
+    if qa and host.id == "macos":
+        from .macos.macos_guard import case_directory
+        case_root = case_directory(job)
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
                "confirmed_boot_history": tuple(boot_ids),
                "assigned_devices": (), "allow_reboot": host.allow_reboot,
                "allow_hardware_stress_tests": host.allow_hardware_stress_tests,
                "assets": {name: assets["files"][name] for name in selected_assets},
-               "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
+               "archive": str(case_root / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     if qa:
         context.update(assignment=assignment, packages=package_dir)
     admission, restoration = None, None
@@ -588,7 +592,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         if qa and recipe["artifact_kind"] == "package":
             artifact = assignment.get("sha256")
         continuing = checkpoint is not None and row["key"] == checkpoint["case_key"]
-        case = Case(plan, row, recipe, plan_sha, facts, job / "cases", artifact,
+        case = Case(plan, row, recipe, plan_sha, facts, case_root / "cases", artifact,
                     checkpoint=checkpoint["case"] if continuing else None)
 
         def run(current):
