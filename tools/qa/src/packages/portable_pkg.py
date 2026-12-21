@@ -8,7 +8,8 @@ import tarfile
 
 from .desktop_assets import verify_desktop
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.recipes.release_profile import BACKENDS as RELEASE_BACKENDS
+from lurker_lab.common.recipes.filesystem_delivery import FREEBSD_BINARY
+from lurker_lab.common.recipes.release_profile import BACKENDS as RELEASE_BACKENDS, BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
 from lurker_lab.common.recipes.pkg_inputs import PKG, administrator_file, dependency_paths
 from lurker_lab.common.formats.pkg_package import inspect_pkg
 from .portable_pkg_archive import BACKENDS, CRYPTO, LICENSES, METADATA, PROVENANCE, read_payload
@@ -20,7 +21,7 @@ TARGETS = {"freebsd": ("FreeBSD", "amd64"), "dragonflybsd": ("DragonFly", "x86_6
 HOST_TOOLS = {
     "FreeBSD": {"geli", "mdconfig", "mount", "mount_fusefs", "newfs", "pefs", "umount"},
     "DragonFly": {"cryptsetup", "dmsetup", "fstyp", "kldload", "mount", "mount_msdos", "newfs",
-                  "newfs_hammer2", "newfs_msdos", "umount", "vnconfig"},
+                  "newfs_hammer2", "newfs_msdos", "tcplay", "umount", "vnconfig"},
 }
 
 
@@ -53,6 +54,9 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
     for product in PRODUCTS:
         if rust["files"][product]["sha256"] != inventory["bin/" + product]["sha256"]:
             raise ValueError("PKG product differs from Rust provenance: " + product)
+    executables = {"bin/" + name for name in PRODUCTS}
+    scripts, libraries = set(), set()
+    license_roots = (LICENSES + "rust/",)
     if freebsd:
         crypto = metadata[CRYPTO + "manifest.json"]
         if (crypto["os"], crypto["architecture"]) != (identity.system, identity.arch):
@@ -79,22 +83,24 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
                 or not {"README.md", "lurker_shutdown"} <= subtree("share/lurker/host-setup/freebsd/").keys()):
             raise ValueError("PKG lacks verified FreeBSD VeraCrypt or shutdown materials")
         license_root = LICENSES + "veracrypt-bsd/"
-    else:
-        engine = "lurker-tcplay"
-        proof = metadata[PROVENANCE + "veracrypt-dragonfly.json"]
-        required = {"licenses/DragonFly-tcplay.txt"}
-        license_root = LICENSES + "veracrypt-dragonfly/"
-    if not (required | {engine}) <= proof["files"].keys():
-        raise ValueError("PKG lacks private VeraCrypt files or notices")
-    for name, expected in proof["files"].items():
-        path = license_root + name[len("licenses/"):] if name.startswith("licenses/") else BACKENDS + name
-        if inventory[path]["sha256"] != expected:
-            raise ValueError("PKG private VeraCrypt file differs from provenance: " + name)
-    executables = {"bin/" + name for name in PRODUCTS} | {BACKENDS + engine}
-    scripts = set()
-    if freebsd:
-        executables.update({BACKENDS + "cryfs", BACKENDS + "gocryptfs", CRYPTO + "runtime/bin/java"})
+        if not (required | {engine}) <= proof["files"].keys():
+            raise ValueError("PKG lacks private VeraCrypt files or notices")
+        for name, expected in proof["files"].items():
+            path = license_root + name[len("licenses/"):] if name.startswith("licenses/") else BACKENDS + name
+            if inventory[path]["sha256"] != expected:
+                raise ValueError("PKG private VeraCrypt file differs from provenance: " + name)
+        libraries = {BACKENDS + name for name in proof["files"] if name.startswith("lib/")}
+        license_roots += (license_root, LICENSES + "cryfs/", LICENSES + "gocryptfs/",
+                          LICENSES + "freebsd-guardian/", "share/lurker/sources/freebsd-guardian/")
+        guardian = metadata[PROVENANCE + "freebsd-guardian.json"]
+        if (guardian["guardian_protocol"] != "freebsd-lkl-guardian-5"
+                or inventory[FREEBSD_BINARY]["sha256"] != guardian["binary_sha256"]):
+            raise ValueError("The FreeBSD filesystem guardian does not match its record")
+        executables.update({FREEBSD_BINARY, BACKENDS + engine, BACKENDS + "cryfs",
+                            BACKENDS + "gocryptfs", CRYPTO + "runtime/bin/java"})
         scripts.add(CRYPTO + "lurker-cryptomator")
+    elif manifest["host_tools"].get("tcplay") != "/sbin/tcplay" or manifest.get("bundled_artifacts"):
+        raise ValueError("DragonFly requires the system tcplay program")
     if not executables <= needed.keys() or any(
             inventory[name].get("executable") is not True for name in executables | scripts):
         raise ValueError("PKG lacks native products, engines or private Java runtime")
@@ -106,15 +112,13 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
     allowed.update(verify_desktop(inventory))
     if "share/lurker/lurker_runtime" in inventory:
         allowed.add("share/lurker/lurker_runtime")
-    libraries = {BACKENDS + name for name in proof["files"] if name.startswith("lib/")}
     if not libraries <= needed.keys():
         raise ValueError("PKG private libraries must be native ELF files")
-    license_roots = (LICENSES + "rust/", license_root)
     if freebsd:
-        license_roots += (LICENSES + "cryfs/", LICENSES + "gocryptfs/")
         allowed.update({"share/lurker/host-setup/freebsd/README.md", "share/lurker/host-setup/freebsd/lurker_shutdown"})
     else:
-        allowed -= {PROVENANCE + "cryfs.json", PROVENANCE + "gocryptfs.json", CRYPTO + "manifest.json"}
+        allowed -= {PROVENANCE + "cryfs.json", PROVENANCE + "gocryptfs.json", CRYPTO + "manifest.json",
+                    PROVENANCE + "freebsd-guardian.json", PROVENANCE + "veracrypt-bsd/bsd-veracrypt-source.json"}
     for path, file in inventory.items():
         if (freebsd and path.startswith(CRYPTO)) or path in executables or path in libraries:
             continue
@@ -165,7 +169,10 @@ def _check_dependencies(manifest, needed, resolve):
             raise ValueError("invalid PKG binary ownership flag")
     if observed != needed.keys():
         raise ValueError("PKG dependency inventory omits an ELF file")
-    tools = manifest["host_tools"]
+    tools = dict(manifest["host_tools"])
+    for path in BSD_FILESYSTEM_TOOLS.get(system, ()):
+        if tools.pop(Path(path).name, None) != path:
+            raise ValueError("Missing native filesystem tool " + path)
     if set(tools) != HOST_TOOLS[system] or any(
             path not in {"/sbin/" + name, "/usr/sbin/" + name, "/usr/local/sbin/" + name}
             for name, path in tools.items()):
@@ -195,6 +202,11 @@ def _check_host(manifest, native):
                 raise ValueError("PKG external library path is not canonical: " + dep["path"])
     # This checks the external library digests and ownership, desktop libraries,
     # sudo, the FreeBSD FUSE3 library and PEFS module before any installation.
+    if native["system"] == "DragonFly":
+        library = manifest["host_libraries"]["tcplay"]
+        if library["path"] != TCPLAY_LIBRARY:
+            raise ValueError("DragonFly requires the system tcplay library")
+        administrator_file(TCPLAY_LIBRARY, digest(library["sha256"]))
     paths = dependency_paths(manifest, native["system"])
     owners, dependencies = {}, {}
     for path in sorted(paths):

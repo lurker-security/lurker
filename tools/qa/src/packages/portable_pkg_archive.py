@@ -21,7 +21,7 @@ CRYPTO = BACKENDS + "cryptomator/"
 METADATA = {
     "+COMPACT_MANIFEST", MANIFEST, CRYPTO + "manifest.json", LICENSES + "rust/packages.json",
     PROVENANCE + "rust-binaries.json", PROVENANCE + "cryfs.json", PROVENANCE + "gocryptfs.json",
-    PROVENANCE + "veracrypt-bsd/bsd-veracrypt-source.json", PROVENANCE + "veracrypt-dragonfly.json",
+    PROVENANCE + "veracrypt-bsd/bsd-veracrypt-source.json", PROVENANCE + "freebsd-guardian.json",
 }
 
 

@@ -123,6 +123,8 @@ class PortablePkgTests(unittest.TestCase):
             "native_dependencies": [],
         }
         self.manifest["host_tools"]["pefs"] = "/usr/local/sbin/pefs"
+        for path in pkg.BSD_FILESYSTEM_TOOLS["FreeBSD"]:
+            self.manifest["host_tools"][Path(path).name] = path
         self.payload = {path: (data, 0o644) for path, data in artwork().items()}
         self.binary = elf_fixture((), None)
         self.sha = hashlib.sha256(self.binary).hexdigest()
@@ -147,6 +149,9 @@ class PortablePkgTests(unittest.TestCase):
         crypto = target | {"backend": "cryptomator", "files": {
             "runtime/bin/java": self.sha, "lurker-cryptomator": hashlib.sha256(b"launch").hexdigest()}}
         self.payload[pkg.CRYPTO + "manifest.json"] = (encode(crypto), 0o644)
+        self.add_native(pkg.FREEBSD_BINARY)
+        self.payload[pkg.PROVENANCE + "freebsd-guardian.json"] = (encode({
+            "guardian_protocol": "freebsd-lkl-guardian-5", "binary_sha256": self.sha}), 0o644)
         self.add_native(pkg.BACKENDS + "lurker-veracrypt-bsd")
         veracrypt = {"binary_sha256": self.sha, "files": {"lurker-veracrypt-bsd": self.sha}}
         for name in ("VeraCrypt.txt", "wxWidgets.txt", "wxWidgets-LGPL.txt"):
