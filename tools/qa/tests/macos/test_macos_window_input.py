@@ -2,7 +2,7 @@ from contextlib import nullcontext
 import unittest
 from unittest.mock import Mock, call, patch
 
-from lurker_lab.suites.macos.macos_window_input import AppKitMouse, MacWindowInput
+from lurker_lab.suites.macos.macos_window_input import AppKitMouse, CGPoint, MacWindowInput
 
 
 class MacWindowInputTests(unittest.TestCase):
@@ -30,15 +30,16 @@ class MacWindowInputTests(unittest.TestCase):
         self.assertEqual(self.controls.post.call_args_list, [call(123, 10), call(123, 11)])
         self.assertEqual([(kind, number, point.x, point.y)
                           for (kind, number, point), _ in self.controls.mouse.call_args_list],
-                         [(1, 321, 300, 200), (2, 321, 300, 200)])
-        self.assertEqual([(args[1].x, args[1].y) for args, _ in self.controls.location.call_args_list],
-                         [(300, 400), (300, 400)])
+                         [(1, 321, 300, 400), (2, 321, 300, 400)])
 
     def test_missing_quartz_event_is_not_copied_or_posted(self):
         factory = Mock()
         factory.get.side_effect = [17, None]
-        self.assertIsNone(AppKitMouse.__call__(factory, 1, 321, 'local'))
-        factory.copy.assert_not_called()
+        factory.bounds.return_value.size.height = 1440
+        self.assertIsNone(AppKitMouse.__call__(factory, 1, 321, CGPoint(190, 68)))
+        point = factory.make.call_args.args[3]
+        self.assertEqual((point.x, point.y), (190, 1372))
+        factory.retain.assert_not_called()
         factory.finish.assert_called_once_with(17, factory.drain)
         self.controls.mouse.return_value = None
         with self.assertRaises(ValueError):
