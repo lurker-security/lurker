@@ -26,6 +26,7 @@ def recovery_inputs(target):
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
             or (r['id'] in {'R06', 'S04', 'S06'}
+                or r['key'] == f'{host}/L03/luks/btrfs/inner/file/mixed/cli/keyfile/aes/default'
                 or r['key'] == f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default')
             and Path(case_path(r['key'])).stem in retained)]
     ids = sorted(r['id'] for r in rows)
@@ -87,6 +88,16 @@ def recovery_inputs(target):
     result = evidence(selected, 'create-terminal')
     if result['log'] != str(job / 'create/observed.log'):
         raise ValueError('The original terminal directory changed.')
+    if selected == 'L03':
+        from .linux_force_recovery import replacement_source
+        if (step != 'force-closed-atomic-publication' or any(s['status'] != 'PASS' for s in cases[selected]['steps'][:-1])
+                or resources != [dict(kind='installed-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]
+                or evidence(selected, 'keyfile-private-cleanup') != {'clean': True}
+                or before != evidence(selected, 'force-closed-before') or before != evidence(selected, 'force-closed-after')):
+            raise ValueError('The failed publication records differ.')
+        source = replacement_source(claim, job, result, evidence(selected, 'force-closed-terminal'),
+                                    evidence(selected, 'force-closed-publication'))
+        return python, installed, package, expected, {'replacement': source}, before
     if step == 'native-inventory-restored':
         retired = evidence('R06', 'storage-fixture-12-retire-observation')
         if (resources != [dict(kind='desktop-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]
@@ -162,7 +173,13 @@ def recover_linux(root, site, host):
 
                 observed = fixture('inspect')
                 helper_failure = isinstance(result, dict) and set(result) == {'failed_source'}
-                if result == 'preserve-stage' or helper_failure:
+                if isinstance(result, dict) and set(result) == {'replacement'}:
+                    from .linux_force_recovery import retire_replacement
+                    if run(target, python, inventory_program(), dict(action='inventory', before=before)) is not True:
+                        raise ValueError('The original inventory differs before retirement.')
+                    observed = retire_replacement(fixture, expected, observed, result['replacement'])
+                    atomic_json(target.output / 'replacement.json', observed)
+                elif result == 'preserve-stage' or helper_failure:
                     if observed == expected:
                         observed = fixture('preserve-stage', **(result if helper_failure else {}))
                     if (observed['claim'] != claim or observed['state']['status'] != 'retired'
