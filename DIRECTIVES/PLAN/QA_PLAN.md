@@ -19,7 +19,10 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Collect each package in its own directory. Generate one report on the coordinator.
 - [x] Generate the case inventory from the product plan. Check each key, group and ordered result.
   All three checks passed. Check the filters at desktop and phone widths after a template change.
-- [ ] Update the specifications and shell instructions. Check the suite and report tools.
+- [x] Update the Bash instructions and the suite index. Check links in 42 Markdown files.
+- [x] Verify a report copy without the test archive. All 36 checks and the eight available host reports passed.
+- [ ] Update the detailed specifications. Check the suite and report tools.
+- [ ] Install the current tool in the coordinator virtual environment. Check the installed command.
 - [ ] Run the command on all 11 hosts with the supplied release. Wait for collection and report generation.
 - [ ] Check the reports and final status. Fix suite defects. Repeat the command as necessary.
 
