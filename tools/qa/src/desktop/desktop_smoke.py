@@ -65,10 +65,10 @@ def prepare_linux_inventory(case, inputs, environment):
 
 def desktop_smoke(case, inputs, identity, state):
     controls = case.recipe["id"] == "S09"
-    appearance = case.planned["key"].endswith("/x11-appearance")
-    expected = (desktop_controls_recipe(identity.host_id, appearance=appearance) if controls
+    workflow = case.planned["key"].split("/")[-1]
+    expected = (desktop_controls_recipe(identity.host_id, workflow=workflow) if controls
                 else desktop_smoke_recipe(identity.host_id))
-    options = ["--controls", "appearance" if appearance else "forms"] if controls else []
+    options = ["--controls", workflow] if controls else []
     labels = expected["parameters"].get("screenshots", [])
     if (identity.system != platform.system() or identity.system != expected["parameters"]["system"]
             or identity.uid != os.getuid() or os.geteuid() == 0

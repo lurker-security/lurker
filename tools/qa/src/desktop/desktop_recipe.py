@@ -11,14 +11,14 @@ def desktop_smoke_recipe(host):
     return _x11_recipe(host, system, "S05", "x11-window-lifecycle", "desktop-smoke")
 
 
-def desktop_controls_recipe(host, *, appearance=False):
+def desktop_controls_recipe(host, *, workflow=None):
     system = helper_system(host)
     if system == "Darwin":
-        if appearance:
-            raise ValueError("The Mac uses its own appearance checks.")
+        if workflow is not None:
+            raise ValueError("The Mac uses its own control checks.")
         from ..macos.macos_desktop_controls import macos_controls_recipe
         return macos_controls_recipe(host)
-    return _x11_recipe(host, system, "S09", "x11-appearance" if appearance else "x11-controls", "desktop-controls")
+    return _x11_recipe(host, system, "S09", workflow or "x11-controls", "desktop-controls")
 
 
 def _x11_recipe(host, system, identifier, variant, operation):
@@ -32,8 +32,10 @@ def _x11_recipe(host, system, identifier, variant, operation):
                   "coverage": "window-lifecycle", "response_protocol": "_NET_WM_PING",
                   "close_protocol": "WM_DELETE_WINDOW", "application_signals": "forbidden"}
     if identifier == "S09":
-        from .desktop_controls import APPEARANCE, SCREENSHOTS
-        labels = APPEARANCE if variant == "x11-appearance" else SCREENSHOTS
+        from .desktop_controls import WORKFLOWS
+        if variant not in WORKFLOWS:
+            raise ValueError("Unknown desktop workflow")
+        labels = WORKFLOWS[variant]
         parameters.update(coverage="scripted-input", screenshots=list(labels))
         names += tuple("control-" + label for label in labels)
     assertions = [assertion(name) for name in (*names, "normal-close-sent")]

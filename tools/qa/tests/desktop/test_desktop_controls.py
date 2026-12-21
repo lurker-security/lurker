@@ -75,8 +75,6 @@ def screens(system):
     for color in ("101012", "bd2030", "101012"):
         yield image("file", markers=[(950, 716, "2b2b2e"), (500, 716, color)])
     yield image("file")
-    yield image("file", markers=[(1030, 438, "101012")])
-    yield image("file", markers=[(900, 360, "f7f6f5")])
     yield image("file")
     yield image("file", markers=[(310, 254, "ff796b")])
     yield image("file")
@@ -122,7 +120,7 @@ class ControlChecks(unittest.TestCase):
                 commands = [x11_input_command("/usr/bin/xdotool", window, req) for req in requests]
                 self.assertEqual([c.stdin for c in commands if c.stdin], [b"qa-sample.txt", b"qa-copy.age"])
                 selections = [c.kwargs["expected_selection"] for c in owner.checkpoint.call_args_list if c.kwargs]
-                self.assertEqual(selections, [b"qa-sample.txt", b"qa-copy.age", b"qa-sample.txt",
+                self.assertEqual(selections, [b"qa-sample.txt", b"qa-copy.age",
                                                b"Invalid arguments for encrypt. Run lurker encrypt --help."])
                 clicks = [(req["x"], req["y"]) for req in requests if req["action"] == "click"]
                 self.assertEqual([x for x, y in clicks if y == 780], [850, 1004, 1004])
@@ -135,10 +133,19 @@ class ControlChecks(unittest.TestCase):
                 self.assertTrue(all(abs(y - session) > 15 for y in sidebar))
                 self.assertEqual(owner.checkpoint.call_count, capture.call_count + len(selections))
 
+    def test_recipient_selection_preserves_the_source_until_reset(self):
+        frames = [image(), image("file"), image("file", markers=[(1030, 438, "101012")]),
+                  image("file", markers=[(900, 360, "f7f6f5")]), image("file")]
+        owner = Mock()
+        images = controls.exercise_controls(owner, Mock(side_effect=frames), workflow="x11-recipient")
+        self.assertEqual(tuple(images), controls.RECIPIENT)
+        self.assertEqual([c.kwargs["expected_selection"] for c in owner.checkpoint.call_args_list if c.kwargs],
+                         [b"qa-sample.txt", b"qa-copy.age", b"qa-sample.txt"])
+
     def test_appearance_has_a_separate_window_and_evidence(self):
         owner, saved = Mock(), {}
         images = controls.exercise_controls(owner, Mock(side_effect=appearance_screens()),
-                                            save=saved.__setitem__, appearance=True)
+                                            save=saved.__setitem__, workflow="x11-appearance")
         self.assertEqual(saved, images)
         self.assertEqual(tuple(images), controls.APPEARANCE)
         self.assertEqual(len(set(images.values())), len(images))
@@ -149,7 +156,7 @@ class ControlChecks(unittest.TestCase):
         owner.checkpoint.side_effect = [{}, {}, {}, DesktopInputUnavailable("desktop-input-original-process-changed")]
         with self.assertRaisesRegex(DesktopInputUnavailable, "desktop-process-changed-after-light"):
             controls.exercise_controls(owner, Mock(side_effect=appearance_screens()),
-                                       save=saved.__setitem__, appearance=True)
+                                       save=saved.__setitem__, workflow="x11-appearance")
         self.assertEqual(list(saved), ["light"])
 
     def test_wrong_window_image_and_metadata_never_reach_input(self):
@@ -202,7 +209,7 @@ class ControlChecks(unittest.TestCase):
         retained = image("file", markers=[(580, 440, "f7f6f5")])
         ui = controls._Controls(owner, Mock(side_effect=frames + [retained] * 10))
         with self.assertRaisesRegex(DesktopInputUnavailable, "desktop-controls-reset"):
-            ui.fields(controls._pixels(image("file")))
+            ui.fields(controls._pixels(image("file")), recipient=True)
         self.assertEqual(owner.dispatch.call_args.args[0], {"action": "click", "x": 850, "y": 780})
 
     def test_lost_ownership_stops_before_capture_or_input(self):

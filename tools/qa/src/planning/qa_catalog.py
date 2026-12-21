@@ -77,9 +77,12 @@ def additional_recipes(host):
 
     from ..desktop.desktop_recipe import desktop_controls_recipe
 
-    yield desktop_controls_recipe(host)
-    if host != "macos":
-        yield desktop_controls_recipe(host, appearance=True)
+    if host == "macos":
+        yield desktop_controls_recipe(host)
+    else:
+        from ..desktop.desktop_controls import WORKFLOWS
+        for workflow in WORKFLOWS:
+            yield desktop_controls_recipe(host, workflow=workflow)
     yield from cli_contract_recipes(host)
     yield from cli_action_recipes(host)
 

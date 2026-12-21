@@ -7,9 +7,11 @@ from .screenshots import STRIDE, read_rows
 from .x11_input_owner import DesktopInputUnavailable
 
 
-SCREENSHOTS = ("vault", "vault-options", "directory", "file", "file-options", "file-recipient",
+SCREENSHOTS = ("vault", "vault-options", "directory", "file", "file-options",
                "file-refusal", "file-zoom", "shredder")
 APPEARANCE = ("light", "light-choice", "system-choice", "dark")
+RECIPIENT = ("credential-menu", "file-recipient")
+WORKFLOWS = {"x11-controls": SCREENSHOTS, "x11-appearance": APPEARANCE, "x11-recipient": RECIPIENT}
 TABS = {"vault": 474, "directory": 600, "file": 724, "shredder": 850}
 # The Mode and Credential rows change the height of the Create form.
 # Each pair gives the center of Advanced options and the Filesystem selector at 100%.
@@ -66,7 +68,8 @@ def _vault_actions(system):
 
 
 class _Controls:
-    def __init__(self, owner, capture, save=None):
+    def __init__(self, owner, capture, save=None, labels=SCREENSHOTS):
+        self.labels = labels
         self.save = save
         self.owner = owner
         self.capture = capture
@@ -93,7 +96,7 @@ class _Controls:
             rows = _pixels(png)
             if ready(rows):
                 self.last_frame = label
-                if label in SCREENSHOTS or label in APPEARANCE:
+                if label in self.labels:
                     self.images[label] = png
                     if self.save:
                         self.save(label, png)
@@ -171,7 +174,7 @@ class _Controls:
         self.click(355, 670)
         self.observe("basic", lambda r: _paint(r, 950, 716, "1d1d1f"))
 
-    def fields(self, initial):
+    def fields(self, initial, *, recipient=False):
         # Use synthetic names only. Never open a picker or enter a credential.
         source, output = b"qa-sample.txt", b"qa-copy.age"
         for y, value in ((439, source), (497, output)):
@@ -179,19 +182,27 @@ class _Controls:
             self.owner.dispatch({"action": "text", "text": value})
         self.read_back(620, 439, source)
         self.read_back(620, 497, output)
-        self.click(960, 360)
-        self.observe("credential-menu", lambda r: _paint(r, 1030, 438, "101012"))
-        self.click(950, 438)
 
         def auth(rows):
             return _area(rows, 857, 347, 130, 25)
 
-        self.observe("file-recipient", lambda r: auth(r) != auth(initial)
-                     and not _paint(r, 1030, 438, "101012"))
-        self.read_back(620, 439, source)
+        if recipient:
+            self.click(960, 360)
+            self.observe("credential-menu", lambda r: _paint(r, 1030, 438, "101012"))
+            self.click(950, 438)
+            self.observe("file-recipient", lambda r: auth(r) != auth(initial)
+                         and not _paint(r, 1030, 438, "101012"))
+            self.read_back(620, 439, source)
         self.click(850, 780)
         self.observe("reset", lambda r: auth(r) == auth(initial)
                      and _area(r, 523, 429, 200, 82) == _area(initial, 523, 429, 200, 82))
+
+    def recipient(self):
+        self.observe("start", lambda r: _page(r, "vault"))
+        self.click(TABS["file"], 36)
+        initial = self.observe("file", lambda r: _page(r, "file") and _paint(r, 350, 220, "321d21"))
+        self.fields(initial, recipient=True)
+        return self.images
 
     def refusal(self):
         # Both empty File forms must fail before the application can start work.
@@ -238,14 +249,18 @@ class _Controls:
         return self.images
 
 
-def exercise_controls(owner, capture=None, *, save=None, appearance=False):
+def exercise_controls(owner, capture=None, *, save=None, workflow="x11-controls"):
     """Require a live form, control changes and safe window images for S09."""
     system = platform.system()
-    if system not in VAULT_ROWS:
+    if system not in VAULT_ROWS or workflow not in WORKFLOWS:
         raise DesktopInputUnavailable("desktop-controls-platform")
-    ui = _Controls(owner, capture, save)
+    ui = _Controls(owner, capture, save, WORKFLOWS[workflow])
     try:
-        return ui.appearance() if appearance else ui.run(system)
+        if workflow == "x11-appearance":
+            return ui.appearance()
+        if workflow == "x11-recipient":
+            return ui.recipient()
+        return ui.run(system)
     except DesktopInputUnavailable as error:
         if str(error) == "desktop-input-original-process-changed":
             raise DesktopInputUnavailable("desktop-process-changed-after-" + ui.last_frame) from None
