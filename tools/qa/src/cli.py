@@ -15,6 +15,7 @@ from lurker_lab.suites.planning.product_scope import DISABLED_SUITES
 from lurker_lab.suites.planning.groups import SELECTIONS
 from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa
+from lurker_lab.suites.bsd.bsd_destination_recovery import HOSTS as DESTINATION_HOSTS, recover_destination
 from lurker_lab.suites.freebsd.freebsd_guardian_recovery import recover_freebsd
 from lurker_lab.suites.freebsd.freebsd_shutdown import resume_shutdown, run_shutdown
 from lurker_lab.suites.freebsd.freebsd_shutdown_payload import SHUTDOWN_CASES
@@ -92,7 +93,7 @@ def main(argv=None):
     recover = commands.add_parser("recover", help="restore a verified installation or a refused test prompt")
     add_site_argument(recover)
     recover.add_argument("--round", required=True)
-    recover.add_argument("--host", choices=("macos", "gentoo", "freebsd", *PROMPT_HOSTS), required=True)
+    recover.add_argument("--host", choices=("macos", "gentoo", "freebsd", *DESTINATION_HOSTS, *PROMPT_HOSTS), required=True)
     args = parser.parse_args(argv)
     try:
         if args.action == "compare":
@@ -160,6 +161,8 @@ def main(argv=None):
             if args.action == "recover":
                 if args.host in PROMPT_HOSTS:
                     result = recover_linux(available[0], site, args.host)
+                elif args.host in DESTINATION_HOSTS:
+                    result = recover_destination(available[0], site, args.host)
                 else:
                     result = {"macos": recover_macos, "gentoo": recover_gentoo, "freebsd": recover_freebsd}[args.host](available[0], site)
                 sys.stdout.write(json_bytes(result).decode())
