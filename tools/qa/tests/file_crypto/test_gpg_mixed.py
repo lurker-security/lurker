@@ -61,7 +61,7 @@ CRYPTO = r'''else:
    if not hmac.compare_digest(expected,hmac.digest(credential,payload,'sha256')):raise SystemExit(7)
   elif not (home/'private-keys-v1.d/primary.key').is_file():raise SystemExit(8)
   data=payload[::-1]
-  if '--status-fd' in args:print('[GNUPG:] DECRYPTION_INFO 2 9 0')
+  if '--status-fd' in args:print('[GNUPG:] DECRYPTION_INFO 2 9 0\n[GNUPG:] DECRYPTION_OKAY')
  with os.fdopen(os.open(destination,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as output:output.write(data)
 '''
 

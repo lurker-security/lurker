@@ -2,7 +2,7 @@
 
 from .age_passphrase import terminal_check
 from .age_recipients import reference
-from .gpg_passphrase import restored_file
+from .gpg_passphrase import check_gpg_reference, restored_file
 
 
 def restore_recipient(case, inputs, binary, recipients, person, prefix, cipher, payload, expected, data):
@@ -16,8 +16,4 @@ def restore_recipient(case, inputs, binary, recipients, person, prefix, cipher, 
                   prefix + '-restored-byte-match', prefix + '-restored-private')
     result = reference(case, inputs, environment, prefix + '-reference', [*recipients.native(person),
                        '--pinentry-mode', 'cancel', '--status-fd', '1', '--output', str(upstream), '--decrypt', str(cipher)])
-    terminal_check(case, prefix + '-reference-terminal-protocol', result)
-    case.check(prefix + '-reference-exit', result['exit'])
-    restored_file(case, prefix + '-reference-file', upstream, expected, data,
-                  prefix + '-reference-byte-match', prefix + '-reference-private')
-    case.check(prefix + '-reference-cipher-profile', any(value is True for value in result['diagnostics'].values()))
+    check_gpg_reference(case, prefix, result, upstream, expected, data)

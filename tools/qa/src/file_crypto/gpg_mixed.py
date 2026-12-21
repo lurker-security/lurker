@@ -8,7 +8,7 @@ import secrets
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
 from .file_catalog import require_file_recipe
-from .gpg_passphrase import PRIVATE_STDIN, restored_file
+from .gpg_passphrase import PRIVATE_STDIN, check_gpg_reference, restored_file
 from .gpg_recipient_metadata import ecdh_recipients, recipient_profile
 from .gpg_recipient_restore import restore_recipient
 from .gpg_recipients_fixture import GnuPGRecipients
@@ -91,10 +91,7 @@ def gpg_mixed(case, inputs, identity, state, fixture):
                                         *recipients.native('empty'), '--no-tty', '--no-symkey-cache', '--pinentry-mode', 'loopback',
                                         '--passphrase-fd', '0', '--status-fd', '1', '--output', str(upstream), '--decrypt', str(cipher)],
                                         case.work, empty, inputs)
-        terminal_check(case, 'shared-reference-terminal-protocol', result)
-        case.check('shared-reference-exit', result['exit'])
-        restored_file(case, 'shared-reference-file', upstream, expected, data, 'shared-reference-byte-match', 'shared-reference-private')
-        case.check('shared-reference-cipher-profile', any(value is True for value in result['diagnostics'].values()))
+        check_gpg_reference(case, 'shared', result, upstream, expected, data)
         destination = payload / 'wrong-passphrase.pdf'
         result = case.private_terminal_operation('wrong-decrypt', [binary, 'decrypt', '--method', 'gnupg', '--passphrase',
                                                  str(cipher), str(destination)], case.work, empty, inputs,

@@ -174,7 +174,8 @@ class FileCatalogTests(unittest.TestCase):
             self.assertEqual(recipe['parameters']['gpg_profile'], GPG_PROFILE)
             self.assertEqual(recipe['parameters']['gpg_invocations'], 5)
             for name in ('passphrase', 'keyfile'):
-                for suffix in ('encrypt-exit', 'restored-byte-match', 'reference-byte-match', 'reference-cipher-profile'):
+                for suffix in ('encrypt-exit', 'restored-byte-match', 'reference-byte-match',
+                               'reference-authenticated', 'reference-cipher-profile'):
                     self.assertIn(name + '-' + suffix, identifiers)
             self.assertIn('keyfile-decrypt-file-byte-match', identifiers)
             self.assertEqual(identifiers[-4:], ['gpg-invocations-confined', 'source-unchanged', 'private-services-absent', 'cleanup-complete'])
@@ -189,6 +190,7 @@ class FileCatalogTests(unittest.TestCase):
         self.assertEqual(gpg_passphrase_recipe('debian')['parameters']['gpg_profile']['cipher'], 9)
         self.assertIn('2 9 0', gpg_passphrase_recipe('debian')['parameters']['private_diagnostics']['passphrase-reference']['mdc']['line'])
         patterns = gpg_passphrase_recipe('debian')['parameters']['private_diagnostics']['passphrase-reference']
+        self.assertEqual(patterns['authenticated'], {'line': '[GNUPG:] DECRYPTION_OKAY'})
         self.assertEqual(patterns['mdc-compliance'], {'line': '[GNUPG:] DECRYPTION_INFO 2 9 0 0'})
         with self.assertRaisesRegex(ValueError, 'unknown native'):
             gpg_passphrase_recipe('unknown')

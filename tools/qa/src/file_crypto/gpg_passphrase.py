@@ -7,7 +7,7 @@ import secrets
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
-from .file_catalog import require_file_recipe
+from .file_catalog import GPG_AES_STATUSES, require_file_recipe
 from .gpg_isolation import GnuPGIsolation
 from .gpg_metadata import symmetric_profile
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
@@ -23,6 +23,16 @@ def restored_file(case, label, path, expected, data, match, privacy):
     same = observed.get('regular') is True and observed.get('sha256') == expected['sha256'] and observed.get('bytes') == len(data)
     case.check(match, same and path.read_bytes() == data)
     case.check(privacy, observed['private'])
+
+
+def check_gpg_reference(case, name, result, path, expected, data):
+    prefix = name + '-reference-'
+    terminal_check(case, prefix + 'terminal-protocol', result)
+    case.check(prefix + 'exit', result['exit'])
+    statuses = result['diagnostics']
+    case.check(prefix + 'authenticated', statuses.get('authenticated') is True)
+    case.check(prefix + 'cipher-profile', sum(statuses.get(key) is True for key in GPG_AES_STATUSES) == 1)
+    restored_file(case, prefix + 'file', path, expected, data, prefix + 'byte-match', prefix + 'private')
 
 
 def gpg_passphrase(case, inputs, identity, state, fixture):
@@ -90,11 +100,7 @@ def gpg_passphrase(case, inputs, identity, state, fixture):
                     '--batch', '--no-tty', '--no-symkey-cache', '--pinentry-mode', 'loopback', '--passphrase-fd', '0',
                     '--status-fd', '1', '--output', str(reference), '--decrypt', str(cipher)]
             result = case.private_operation(name + '-reference', argv, case.work, environment, inputs)
-            terminal_check(case, name + '-reference-terminal-protocol', result)
-            case.check(name + '-reference-exit', result['exit'])
-            restored_file(case, name + '-reference-file', reference, expected, data,
-                          name + '-reference-byte-match', name + '-reference-private')
-            case.check(name + '-reference-cipher-profile', any(value is True for value in result['diagnostics'].values()))
+            check_gpg_reference(case, name, result, reference, expected, data)
         destination = payload / 'keyfile-restored-with-file.pdf'
         result = case.private_operation('keyfile-decrypt-file',
             [binary, 'decrypt', '--method', 'gnupg', '--passphrase-file', str(keyfile), str(ciphers['keyfile']), str(destination)],

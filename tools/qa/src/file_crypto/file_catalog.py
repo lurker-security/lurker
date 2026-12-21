@@ -18,6 +18,7 @@ CMS_CERTIFICATE_LABELS = ('fixture-alice-certificate', 'fixture-bob-certificate'
 GPG_AES_STATUSES = {name: {'line': '[GNUPG:] DECRYPTION_INFO ' + fields} for name, fields in (
     ('mdc', '2 9 0'), ('mdc-legacy', '2 9'), ('eax', '0 9 1'), ('ocb', '0 9 2'), ('gcm', '0 9 3'),
     ('mdc-compliance', '2 9 0 0'), ('eax-compliance', '0 9 1 0'), ('ocb-compliance', '0 9 2 0'), ('gcm-compliance', '0 9 3 0'))}
+GPG_REFERENCE_STATUSES = GPG_AES_STATUSES | {'authenticated': {'line': '[GNUPG:] DECRYPTION_OKAY'}}
 
 
 def require_file_recipe(recipe, identity, identifier, *, backend=None):
@@ -51,6 +52,13 @@ def age_recipient_recipe(host):
             "phase": "exercise", "cleanup": "private-files-removed", "parameters": parameters, "assertions": assertions}
 
 
+def gpg_reference_assertions(name):
+    prefix = name + '-reference-'
+    return [assertion(prefix + 'terminal-protocol'), assertion(prefix + 'exit', 0),
+            assertion(prefix + 'authenticated'), assertion(prefix + 'cipher-profile'),
+            assertion(prefix + 'byte-match'), assertion(prefix + 'private')]
+
+
 def gpg_passphrase_recipe(host):
     if host not in HOST_IDS:
         raise ValueError('unknown native file case profile')
@@ -59,15 +67,14 @@ def gpg_passphrase_recipe(host):
         assertions += [assertion(name + '-encrypt-terminal-protocol'), assertion(name + '-encrypt-exit', 0),
                        assertion(name + '-cipher-private'), assertion(name + '-cipher-distinct'), assertion(name + '-packet-profile'),
                        assertion(name + '-decrypt-terminal-protocol'), assertion(name + '-decrypt-exit', 0),
-                       assertion(name + '-restored-byte-match'), assertion(name + '-restored-private'),
-                       assertion(name + '-reference-terminal-protocol'), assertion(name + '-reference-exit', 0),
-                       assertion(name + '-reference-byte-match'), assertion(name + '-reference-private'), assertion(name + '-reference-cipher-profile')]
+                       assertion(name + '-restored-byte-match'), assertion(name + '-restored-private')]
+        assertions += gpg_reference_assertions(name)
     assertions += [assertion('keyfile-decrypt-file-terminal-protocol'), assertion('keyfile-decrypt-file-exit', 0),
                    assertion('keyfile-decrypt-file-byte-match'), assertion('keyfile-decrypt-file-private'),
                    assertion('gpg-invocations-confined'), assertion('source-unchanged'), assertion('private-services-absent'), assertion('cleanup-complete')]
     parameters = {'input': copy.deepcopy(BITCOIN), 'gpg_profile': copy.deepcopy(GPG_PROFILE),
                   'gpg_invocations': 5, 'private_diagnostics': {
-                      name + '-reference': copy.deepcopy(GPG_AES_STATUSES) for name in ('passphrase', 'keyfile')}}
+                      name + '-reference': copy.deepcopy(GPG_REFERENCE_STATUSES) for name in ('passphrase', 'keyfile')}}
     return {'schema': 1, 'key': key_for(host, 'E03'), 'id': 'E03', 'host': host, 'suite': 'file',
             'operation': 'gpg-passphrase', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
@@ -87,11 +94,9 @@ def gpg_recipient_recipe(host):
         for person in recipients:
             prefix = run + '-' + person
             assertions += [assertion(prefix + '-decrypt-terminal-protocol'), assertion(prefix + '-decrypt-exit', 0),
-                           assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private'),
-                           assertion(prefix + '-reference-terminal-protocol'), assertion(prefix + '-reference-exit', 0),
-                           assertion(prefix + '-reference-byte-match'), assertion(prefix + '-reference-private'),
-                           assertion(prefix + '-reference-cipher-profile')]
-            diagnostics[prefix + '-reference'] = copy.deepcopy(GPG_AES_STATUSES)
+                           assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private')]
+            assertions += gpg_reference_assertions(prefix)
+            diagnostics[prefix + '-reference'] = copy.deepcopy(GPG_REFERENCE_STATUSES)
     assertions += [assertion(name) for name in ('gpg-invocations-confined', 'source-unchanged', 'agents-closed', 'cleanup-complete')]
     return {'schema': 1, 'key': key_for(host, 'E04'), 'id': 'E04', 'host': host, 'suite': 'file',
             'operation': 'gpg-recipients', 'artifact_kind': 'installed', 'timeout_seconds': 600,
@@ -113,17 +118,14 @@ def gpg_mixed_recipe(host):
     for person in ('alice', 'bob'):
         prefix = 'mixed-' + person
         assertions += [assertion(prefix + '-decrypt-terminal-protocol'), assertion(prefix + '-decrypt-exit', 0),
-                       assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private'),
-                       assertion(prefix + '-reference-terminal-protocol'), assertion(prefix + '-reference-exit', 0),
-                       assertion(prefix + '-reference-byte-match'), assertion(prefix + '-reference-private'),
-                       assertion(prefix + '-reference-cipher-profile')]
-        diagnostics[prefix + '-reference'] = copy.deepcopy(GPG_AES_STATUSES)
+                       assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private')]
+        assertions += gpg_reference_assertions(prefix)
+        diagnostics[prefix + '-reference'] = copy.deepcopy(GPG_REFERENCE_STATUSES)
     for name in ('shared-file', 'shared-passphrase'):
         assertions += [assertion(name + '-decrypt-terminal-protocol'), assertion(name + '-decrypt-exit', 0),
                        assertion(name + '-restored-byte-match'), assertion(name + '-restored-private')]
-    assertions += [assertion('shared-reference-terminal-protocol'), assertion('shared-reference-exit', 0),
-                   assertion('shared-reference-byte-match'), assertion('shared-reference-private'), assertion('shared-reference-cipher-profile')]
-    diagnostics['shared-reference'] = copy.deepcopy(GPG_AES_STATUSES)
+    assertions += gpg_reference_assertions('shared')
+    diagnostics['shared-reference'] = copy.deepcopy(GPG_REFERENCE_STATUSES)
     assertions += [assertion('wrong-decrypt-terminal-protocol'), assertion('wrong-decrypt-exit', {'min': 1, 'max': 255}, 'integer-range'),
                    assertion('wrong-passphrase-diagnostic'), assertion('wrong-output-absent'), assertion('private-staging-absent')]
     diagnostics['wrong-decrypt'] = {'wrong-passphrase': GPG_WRONG_PASSPHRASE}

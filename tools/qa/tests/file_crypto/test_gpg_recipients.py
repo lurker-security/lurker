@@ -59,7 +59,7 @@ CRYPTO = r'''else:
   data=prefix+marker+source.read_bytes()[::-1]
  else:
   data=source.read_bytes().split(marker,1)[1][::-1]
-  if '--status-fd' in args:print('[GNUPG:] DECRYPTION_INFO 2 9 0')
+  if '--status-fd' in args:print('[GNUPG:] DECRYPTION_INFO 2 9 0\n[GNUPG:] DECRYPTION_OKAY')
  with os.fdopen(os.open(destination,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as output:output.write(data)
 '''
 
