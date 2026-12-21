@@ -106,5 +106,34 @@ abort the test
 ```
 
 The stop request cancels the wait for the second round.
-The L03 change is complete. The test stopped. Work is on hold.
+The L03 change is complete. The test stopped.
 Keep the six verified reports and the open items in the plan.
+
+## Current request
+
+```text
+/goal Read the 3 Markdown files right under DIRECTIVES/PLAN
+
+Get back to work on Test Suites development.
+
+I have already given you substantials rules of working. Follow them. DO NOT MISALIGN with my rules and request.
+
+I'm BEING EXPLICIT AND SPECIFIC. Stay FOCUSED and ALIGNED
+
+Implement the configuration for exclusion per hosts we just discussed.
+
+Leave Desktop app test cases, Physical Disk test cases OUT of the scope for your Test Suites development and running Test Suites.
+
+Implement the notes in USER FEEDBACK as well.
+
+clean up all previous build/test log on all 10 builds hosts. Keep only the latest build you intend to use for testing.
+
+Disk space is limited so don't litter my build hosts with anything not neccessary.
+
+Be aware, another Codex thread is working on a separate worktree/branch ../lurker-desktop, don't clear its works
+```
+
+This request ends the pause. It limits this work to the CLI.
+Read [the feedback](USER_FEEDBACK.md) and [the plan](QA_PLAN.md) after each reset.
+Use the four agreed rules. Keep all other supported CLI cases active.
+Keep the other worktree and its files intact.

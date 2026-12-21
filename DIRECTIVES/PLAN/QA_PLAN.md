@@ -5,7 +5,21 @@ Use scripts for all product tests, decisions, evidence and reports.
 Do not change a host or a test in progress. Correct the suite and run it again.
 Keep product failures in the report. Use Setup only for a critical prerequisite.
 
-## Work
+## Current CLI work
+
+Use [the current request](QA_NOTES.md#current-request) and [the feedback](USER_FEEDBACK.md).
+Defer all desktop work. Keep physical disks and experimental filesystems disabled.
+
+- [ ] Verify the latest release and its package origins. Identify the logs and locks for this work.
+- [ ] Add the four host exclusion rules. Check selection, preflight, reports and replay.
+- [ ] Add the abort command. Check the stop request, worker identity, cleanup and partial reports.
+- [ ] Recover the previous interruption. Preserve unrelated work and the selected release.
+- [ ] Remove old build and test output on the six Linux and four BSD hosts. Verify free space.
+- [ ] Check the installed CLI selection on the coordinator. Exclude all desktop and helper cases.
+- [ ] Run the CLI suite by script. Verify reports and cleanup. Record unresolved results.
+- [ ] Update the operator instructions and check the local controls.
+
+## Earlier work
 
 - [x] Check the catalog and the installed product interface. Identify gaps and obsolete cases.
 - [x] Isolate physical disk cases and experimental filesystem cases. Disable both modules for all commands.
