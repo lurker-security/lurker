@@ -1,22 +1,16 @@
 """Recover a verified Gentoo preparation, installation or pre-input failure."""
 
-from dataclasses import asdict
 import hashlib
 from pathlib import Path
 import re
 
-from lurker_lab.common.layout import qa_directory
-from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes
-from lurker_lab.common.source import private_directory
-from lurker_lab.common.transport.ssh import SSH, identify
-from lurker_lab.suites.bundles import load_json, regular_bytes, verify_bundle
+from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.collection import collection_lock
-from lurker_lab.suites.coordinator import round_host
-from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.linux.linux_program import BASE_SOURCE
 from lurker_lab.suites.schema import digest
+from .retained_host import RetainedHost
 from .gentoo_desktop_recovery import refused_desktop, restore_desktop, restore_transaction
 
 
@@ -127,33 +121,10 @@ def restore_installation(transport, owner, sudo, python, transaction, artifact):
 
 def recover_gentoo(root, site):
     with collection_lock(root / 'launch'):
-        frozen = verify_archive(root)
-        plan, sha = frozen['plan'], frozen['plan_sha256']
-        identifier = plan['round']
-        host = round_host(frozen, 'gentoo')
-        raw = regular_bytes(root, 'launch/gentoo/request.json')
-        request = load_json(raw)
-        state = load_json(regular_bytes(root, 'launch/gentoo/state.json'))
-        dispatch = load_json(regular_bytes(root, 'launch/gentoo/dispatch.json'))
-        result = state['result']
-        manifest = digest(result['manifest_sha256'])
-        collection = load_json(regular_bytes(root, 'collection/gentoo.json'))
-        if (state['status'] != 'terminal' or result['status'] != 'FAIL' or result['lock_retained'] is not True
-                or request['round'] != identifier or request['plan_sha256'] != sha
-                or result['round'] != identifier or result['host'] != 'gentoo'
-                or hashlib.sha256(raw).hexdigest() != dispatch['request_sha256']
-                or json_bytes(request['host']) != json_bytes(asdict(host))
-                or collection != dict(host='gentoo', manifest_sha256=manifest, reason='ok', transfer='verified')):
-            raise ValueError('original terminal Gentoo dispatch and collection required')
-        bundle = verify_bundle(root / 'hosts/gentoo' / manifest, identifier, 'gentoo', sha, manifest)
+        target = RetainedHost(root, site, 'gentoo')
+        plan, sha, bundle, job = target.plan, target.sha, target.bundle, target.job
         inventory = bundle.json('host.json')
-        transport = SSH(site.hosts['gentoo'])
-        identity = identify(transport)
-        job = qa_directory(host.resolved_roots(identity.home), identifier)
-        if (identity.record() != request['identity'] or inventory['boot_ids'] != [identity.boot]
-                or inventory['cleanup'] != 'retained'
-                or dispatch['job_root'] != state['root'] or Path(state['root']) != job):
-            raise ValueError('original Gentoo identity, job or retention changed')
+        transport, identity, owner = target.transport, target.identity, target.owner
         workspace = artifact = None
         if any(name.endswith('-desktop-mismatch.json') for name in bundle.files):
             transaction, python, artifact, workspace = refused_desktop(bundle, plan, sha, job)
@@ -163,34 +134,16 @@ def recover_gentoo(root, site):
             prefix, transaction, pid, python = failed_preparation(bundle, plan, sha)
             if inventory['retained'] != [prefix, 'native-process-ownership']:
                 raise ValueError('additional Gentoo preparation resources remain')
-        lock = HostLock(transport, identity, request['token'], identifier)
-        owner = dict(schema=1, token=request['token'], operation=identifier, machine=identity.machine,
-                     boot=identity.boot, uid=identity.uid, host_id='gentoo')
-        output = private_directory(root / 'recovery/gentoo')
-        receipt = dict(schema=1, round=identifier, host='gentoo', manifest_sha256=manifest, transaction=transaction)
-        current = lock.inspect()
-        if current is None:
-            if load_json(regular_bytes(output, 'proof.json')) != receipt:
-                raise ValueError('missing proof for an already absent lock')
-        else:
-            if current != owner:
-                raise ValueError('machine lock belongs to another operation')
-            if workspace is not None:
+        with target.restore(transaction) as pending:
+            if pending and workspace is not None:
                 proof = restore_desktop(transport, owner, identity.sudo, python, transaction, artifact, workspace)
-                atomic_json(output / 'restoration.json', proof)
-            elif artifact is not None:
+                atomic_json(target.output / 'restoration.json', proof)
+            elif pending and artifact is not None:
                 proof = restore_installation(transport, owner, identity.sudo, python, transaction, artifact)
-                atomic_json(output / 'restoration.json', proof)
-            else:
+                atomic_json(target.output / 'restoration.json', proof)
+            elif pending:
                 probe = transport.run([identity.sudo, '-n', python, '-I', '-S', '-B', '-c', PROBE],
                                       data=json_bytes([owner, transaction, pid]), timeout=30)
                 if probe.stderr or probe.stdout != b'no-transaction\n':
                     raise ValueError('Gentoo transaction absence could not be proven')
-            atomic_json(output / 'proof.json', receipt)
-            if identify(transport).record() != request['identity'] or lock.inspect() != owner:
-                raise ValueError('Gentoo owner changed during recovery')
-            lock.release()
-            if lock.inspect() is not None:
-                raise ValueError('Gentoo lock release could not be verified')
-        atomic_json(output / 'released.json', receipt | {'released': True})
-        return receipt | {'released': True}
+        return target.result
