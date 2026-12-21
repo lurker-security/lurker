@@ -12,7 +12,8 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [ ] Select installed product tests only. Remove obsolete cases. Separate CLI and desktop groups.
 - [x] Verify the stable vault matrix, reference filesystems, directories, files and platform cases.
 - [x] Check CLI help, subcommands, options, arguments and errors against fixed expectations.
-- [ ] Check desktop controls, forms, rendering and actions with native input. Protect private data.
+- [x] Register desktop controls, forms, rendering and actions. Check the drivers with private test data.
+- [ ] Verify the controls on the installed desktop. Check the storage and mismatch forms.
 - [ ] Save safe screenshots and test logs. Check the evidence and reject invalid files.
 - [ ] Generate a separate report package on each host. Use a fixed template.
 - [ ] Collect each package in its own directory. Generate one report on the coordinator.
@@ -26,6 +27,10 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - OpenBSD also checks read-only VeraCrypt ext4 import.
 - All six Linux profiles include 18 login-user combinations each.
 - A01 has 30 action cases per host. Each case checks help, options and arguments.
+- A02 has 11 CLI action cases per host. The cases use private files.
+- S09 requires nine X11 images per host and seven Mac images for a pass.
+- The suite checks each PNG when it saves and reads the image. The 59 evidence checks passed.
+- The 103 driver and planning checks passed. There are 1,871 product cases and 22 host operations.
 - These checks validate the suite. The installed product run remains open.
 
 ## Initial checks
