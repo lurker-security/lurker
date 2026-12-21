@@ -40,7 +40,8 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   A host that cannot start retains the planned exclusions.
 - [x] Resume collection after the coordinator stopped. Four host reports passed verification.
   The other workers continued with the same round ID.
-- [x] Verify the first seven host reports. All 20 exclusions match the saved rules.
+- [x] Verify all 2,055 files in the first seven host reports.
+  All 20 exclusions match the saved rules.
   The excluded cases have no start time, steps or fixture evidence.
 - [x] Check the saved FreeBSD and Mac CryFS failures. The 40 FreeBSD checks
   and 21 Mac checks passed. Use only normal close for the recorded session.
@@ -48,6 +49,8 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   openSUSE mount. All 59 Linux and related directory checks passed.
 - [x] Verify the NetBSD V05 release check. Of 21 checks, 20 passed.
   One check requires a native host. Preserve the first failed check.
+- [x] Check the combined CLI controls. Of 468 checks, 463 passed and five
+  require native hosts. The inventory and all 296 document links passed.
 - [ ] Run the installed recovery command after collection. Verify these five
   hosts against their original records. Check Fedora, FreeBSD, the Mac,
   NetBSD and openSUSE.
@@ -185,7 +188,9 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Check Mac R08 after a change to the system status time. All 24 controls passed.
 - [x] Limit private command errors to fixed terms. All 61 terminal, helper and report controls passed.
 - [ ] Check the NetBSD FUSE probe, Linux L02 and Mac OpenSSL against the installed release.
-- [ ] Check the NetBSD CGD errors, Ubuntu login vault errors, Mac V02 rename and R08 in the next run.
+- [x] Check the Mac V02 rename and R08. Both R08 cases passed. V02 on
+  gocryptfs and exFAT failed at child directory removal.
+- [ ] Check the NetBSD CGD errors and Ubuntu login vault errors in the next run.
 - [x] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
   Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
 
