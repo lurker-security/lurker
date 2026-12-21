@@ -66,13 +66,24 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
   Both key file and passphrase replacement passed on Debian. The suite observed the rename and the final close.
 - [x] Check the retained private Linux replacement before release. The nine controls and the recovery command passed.
 - [x] Verify the file tool records after an early exit. The 75 checks passed. Only the encryption call reached GnuPG.
-- [ ] Verify GnuPG decryption on FreeBSD and Mac. Check restoration of the temporary directory mode.
-  The 43 worker checks passed. The original mode on both hosts is 0700.
+- [x] Verify GnuPG decryption on FreeBSD and Mac. Both hosts passed all five calls.
+  The 43 worker checks passed. Both hosts restored mode 0700.
 - [ ] Check the failed DragonFly BSD cases. The pilot finished all 84 cases and released the host.
 - [x] Resolve the Mac system path for the job. The 27 controls passed. R06 verified the fixtures and CLI write.
 - [x] Verify release after an incomplete Mac desktop open. The recovery command checked the original inventory.
 - [x] Check process exit separately from a successful Mac action. The 34 controls passed.
 - [ ] Verify the Mac desktop input. Check S07 and window capture. The system refused screen capture.
+
+## First complete run in progress
+
+- [x] Start the 1,891 product cases and 22 host operations on all 11 hosts.
+- [x] Check the same ten groups in the planner and the report. The 18 report and two CLI checks passed.
+- [x] Check the FreeBSD observer path and release procedure. The eight path checks and 26 recovery checks passed.
+- [x] Correct the file identity check and group inheritance. The 36 refusal and seven V07 checks passed.
+- [ ] Verify the retained FreeBSD, NetBSD and Linux resources. Use the recovery command after collection.
+- [ ] Check the NetBSD FUSE probe, Linux L02 and Mac OpenSSL against the installed release.
+- [ ] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
+  Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
 
 ## Initial checks
 
