@@ -37,16 +37,22 @@ class PackageCommandTests(unittest.TestCase):
             archive, = (root / "lab/test/rounds").iterdir()
             plan = read_json(archive / "round.json")
             self.assertEqual(datetime.fromisoformat(plan["deadline"]) - datetime.fromisoformat(plan["created"]), timedelta(hours=12))
-            result = read_json(archive / "reports/1/results.json")
-            self.assertEqual(result, replay_snapshot(archive, 1))
-            self.assertEqual(len(result["cases"]), len(plan["plan"]))
+            audit = read_json(archive / "reports/1/results.json")
+            result = replay_snapshot(archive, 1)
+            published = read_json(archive / "reports/1/report/results.json")
+            self.assertEqual(published, {key: result[key] for key in published})
+            self.assertEqual(len(audit["cases"]), len(plan["plan"]))
+            self.assertEqual(len(result["operations"]), 2 * len(HOST_IDS))
+            self.assertEqual({row["id"] for row in result["operations"]}, {"B05", "B06"})
+            self.assertEqual({row["key"] for row in result["cases"] + result["operations"]},
+                             {row["key"] for row in plan["plan"]})
             baseline = freeze_baseline(archive / "reports/1/snapshot.json")
             self.assertEqual(set(baseline["cases"]), {row["key"] for row in result["cases"]})
             self.assertEqual(len(result["hosts"]), 11)
             self.assertEqual(result["counts"]["PASS"], 0)
-            self.assertEqual(result["counts"]["ERROR"], len(plan["plan"]))
+            self.assertEqual(result["counts"]["ERROR"], len(result["cases"]))
             self.assertEqual({case["reason"] for case in result["cases"]}, {"SSH_UNREACHABLE"})
-            self.assertTrue((root / "lab/test/full-report/index.html").is_file())
+            self.assertTrue((archive / "reports/1" / result["report"]).is_file())
 
             from lurker_lab.suites.coordinator import collect_host
             from lurker_lab.suites.frozen import verify_archive
@@ -66,7 +72,7 @@ class PackageCommandTests(unittest.TestCase):
             cases = [case for case in indexed["cases"] if case["key"].startswith("debian/")]
             self.assertTrue(cases)
             self.assertEqual({(case["status"], case["detail"]) for case in cases}, {("BLOCKED", detail)})
-            self.assertIn(detail, (archive / "reports/2/hosts/debian/index.html").read_text())
+            self.assertIn(detail, (archive / "reports/2/report/hosts/debian/index.html").read_text())
             from lurker_lab.suites.planning.repeats import read_repeat
             repeat = read_repeat(archive)
             self.assertEqual(repeat["revisions"], [1, 2])
@@ -93,7 +99,10 @@ class PackageCommandTests(unittest.TestCase):
             output = root / "lab/test"
             archive, = (output / "campaigns").iterdir()
             result = replay_snapshot(archive, 1)
-            self.assertEqual(result["counts"]["ERROR"], 5)
+            self.assertEqual(result["counts"]["ERROR"], 3)
+            self.assertEqual(len(result["operations"]), 2)
+            with redirect_stdout(StringIO()):
+                self.assertEqual(main(["full-report", "--output-root", str(output)]), 0)
             page = (output / "full-report/index.html").read_bytes()
             self.assertEqual(page, full_report([output], private_logs=True))
             ordinary, extra = page.split(b'<section id="supplements">')
