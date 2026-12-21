@@ -14,7 +14,8 @@ from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
 from lurker_lab.build.cargo_observations import MANIFESTS
 from lurker_lab.suites.cases import Case
-from lurker_lab.suites.planning.catalog import CLI_ACTIONS, bounded_close_recipe, pilot_recipes
+from lurker_lab.common.recipes.source_recipes import bounded_close_recipe
+from lurker_lab.suites.planning.catalog import CLI_ACTIONS, pilot_recipes
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.build.source_controls import script_tests, workspace_check, workspace_tests
 from archive_inputs import ArchiveInputs

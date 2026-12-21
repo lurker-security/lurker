@@ -4,7 +4,7 @@ import hashlib
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.assertions import validate_expected
-from .catalog import LINUX, bounded_close_recipe, pilot_catalog
+from .catalog import LINUX, pilot_catalog
 from lurker_lab.suites.bsd.bsd_file_lifecycle import BSD_FILE_HOSTS as BSD_STORAGE_HOSTS, bsd_file_lifecycle_recipe
 from lurker_lab.suites.bsd.bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphrase_refusal_recipe
 from lurker_lab.suites.linux.linux_folder_recovery import linux_folder_recovery_recipe
@@ -41,7 +41,6 @@ from lurker_lab.suites.interfaces.credential_recipe import credential_smoke_reci
 from lurker_lab.suites.desktop.desktop_recipe import desktop_smoke_recipe, macos_desktop_recipe
 from lurker_lab.suites.desktop.desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
 from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
-from lurker_lab.common.dragonfly_recipe import dragonfly_abi_recipe
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import dragonfly_fat32_recipe
 from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
 from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
@@ -137,7 +136,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "freebsd-profile", "freebsd-device-storage", "freebsd-reboot", "linux-keyslots", "linux-cross-mode", "linux-force",
                       "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "openbsd-device-storage", "openbsd-reboot", "netbsd", "netbsd-wedge",
-                      "netbsd-reboot", "dragonfly-abi", "dragonfly-platform", "dragonfly-device", "dragonfly-reboot",
+                      "netbsd-reboot", "dragonfly-platform", "dragonfly-device", "dragonfly-reboot",
                       "macos-images", "macos-reopen", "macos-platform", "macos-storage", "macos-startup",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "linux-veracrypt-metadata", "linux-userspace-veracrypt", "linux-userspace-luks", "directory-metadata", "storage-options", "bsd-file-refusals",
@@ -159,7 +158,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "tagged-mount-pilot": "linux-tagged-mount", "wayland-pilot": "linux-wayland", "netbsd-pilot": "netbsd",
                   "netbsd-wedge-pilot": "netbsd-wedge",
                   "netbsd-reboot-pilot": "netbsd-reboot",
-                  "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
+                  "macos-images-pilot": "macos-images",
                   "dragonfly-platform-pilot": "dragonfly-platform", "dragonfly-device-pilot": "dragonfly-device",
                   "dragonfly-reboot-pilot": "dragonfly-reboot",
                   "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform", "macos-storage-pilot": "macos-storage",
@@ -253,14 +252,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if (suite in {"macos-images", "macos-reopen", "macos-platform", "macos-storage",
                   "macos-directory", "macos-preferences", "macos-startup"} and set(hosts) != {"macos"}):
         raise ValueError("Mac development selection requires the macOS host")
-    if suite == "dragonfly-abi":
-        if list(hosts) != ["dragonflybsd"]:
-            raise ValueError("DragonFly Go ABI selection requires the DragonFly host")
-        selected = ["dragonflybsd"]
-        catalog, rows = {"schema": 1, "recipes": {}}, []
-    else:
-        catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
-        selected = sorted({row["host"] for row in rows})
+    catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
+    selected = sorted({row["host"] for row in rows})
     if suite == "smoke":
         return catalog, rows
     catalog["kind"] = next(kind for kind, selection in CATALOG_SUITES.items() if selection == suite)
@@ -281,11 +274,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe(), openbsd_raid1c_reboot_recipe()))
         if suite == 'dragonfly-reboot':
             additions.append(dragonfly_reboot_recipe())
-        if suite == "dragonfly-abi":
-            additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite == "regression":
-            if host != 'macos':
-                additions.append(bounded_close_recipe(host))
             if host in STORAGE_HOSTS:
                 additions.append(sqlite_profile_recipe(host))
             if host in LINUX:

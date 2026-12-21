@@ -103,13 +103,6 @@ class NativeWorkerControlTests(unittest.TestCase):
     def test_blocked_preflight_produces_all_predefined_receipts_and_an_offline_incomplete_report(self):
         self.check_blocked_preflight(self.request, 8)
 
-    def test_dragonfly_abi_worker_accepts_a_round_without_a_workspace_check(self):
-        self.identity = Identity('dragonflybsd', 'DragonFly', 'x86_64', '6.5-DEVELOPMENT', 'dragonfly', '6.5',
-                                 os.getuid(), str(self.root / 'dragonfly-home'), 'e' * 64, 'native-control-boot',
-                                 '/usr/local/bin/sudo')
-        archive = self.fixture.prepare(identifier='pilot-dragonfly-abi-control', host='dragonflybsd', suite='dragonfly-abi')
-        self.check_blocked_preflight(self.packet(archive), 1)
-
     def test_file_selection_produces_every_receipt_and_both_reports_without_a_model(self):
         archive = self.fixture.prepare(identifier="pilot-file-control", suite="file")
         self.check_blocked_preflight(self.packet(archive), 23)

@@ -42,8 +42,8 @@ def other_qualification_gaps(rows):
     full_windows = {row["host"] for row in rows if row["id"] == "S05" and lifecycle.issubset(row["assertions"])
                     and ("focused-window-confirmed" if row["host"] == "macos" else "owned-window-responsive") in row["assertions"]}
     frontend = {f"{host}/{identifier}" for host in HOST_IDS for identifier in ("S06", "S07")}
-    regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in range(1, 9)
-                  if i not in (2, 3, 7, 8) and (host != "macos" or i not in (4, 5))}
+    regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in (1, 4, 6)
+                  if host != "macos" or i != 4}
     preferences = {key for host in HOST_IDS for key in preferences_scope_keys(host)}
     credentials = {key for host in HOST_IDS for key in credential_scope_keys(host)}
     keyfiles = {key for host in HOST_IDS for key in keyfile_regression_keys(host)}
@@ -60,7 +60,7 @@ def other_qualification_gaps(rows):
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
                      for i in range(1, count + 1))
     platforms.difference_update({"netbsd/N04", "freebsd/F02", "freebsd/F03", "freebsd/F04", "openbsd/O02"})
-    platforms.update({"dragonflybsd/Y03", "dragonflybsd/Y08"})
+    platforms.add("dragonflybsd/Y08")
     guardian = {guardian_case_key(backend, filesystem, source) for backend in GUARDIAN_BACKENDS
                 for filesystem in GUARDIAN_FILESYSTEMS for source in ("file", "device")}
     survivors = {openbsd_raid1c_survivor_recipe(route)['key'] for route in SURVIVOR_SLOTS}
@@ -78,7 +78,7 @@ def other_qualification_gaps(rows):
         ("B01–B06, S01–S04, S08 or E01–E11 recipes", fixed - admitted),
         ("full S05 procedures", {f"{host}/S05" for host in HOST_IDS if host not in full_windows}),
         ("S06–S07 procedures", frontend - procedures),
-        ("R01–R08 procedures", regression - procedures),
+        ("product regression procedures", regression - procedures),
         ("R02 default directory routes", preferences - admitted),
         ("R07 credential entry routes", credentials - admitted),
         ("R08 binary keyfile routes", keyfiles - admitted),

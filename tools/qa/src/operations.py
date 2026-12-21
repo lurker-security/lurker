@@ -38,7 +38,6 @@ from lurker_lab.suites.freebsd.freebsd_guardian_file import DEVICE_OPERATION as 
 from lurker_lab.suites.freebsd.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION,
                                        freebsd_guardian_storage_case)
 from lurker_lab.suites.dragonfly.dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
-from lurker_lab.common.dragonfly_recipe import OPERATION as DRAGONFLY_GO_ABI
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32, dragonfly_fat32_case
 from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_case
 from lurker_lab.suites.dragonfly.dragonfly_partition_case import dragonfly_partition_case
@@ -155,7 +154,7 @@ def supported_operations(host_id):
     if host_id in BSD_VERACRYPT_PROFILE_HOSTS:
         result.add(BSD_VERACRYPT_PROFILE)
     if host_id == "dragonflybsd":
-        result.update({DRAGONFLY_GO_ABI, DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE,
+        result.update({DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE,
                        DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_REBOOT,
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
     result.update({"package-install", "package-cycle", "cli-actions", "cli-contract", "cli-smoke", "helper-smoke", "credential-smoke"})
@@ -208,9 +207,9 @@ def execute_case(case, context):
     inputs, identity, state = context["inputs"], context["identity"], context["state"]
     if operation not in supported_operations(identity.host_id):
         raise ValueError("native case adapter is not implemented for this host")
-    if "assignment" in context and operation in {*SOURCE, DRAGONFLY_GO_ABI, "package-install"}:
+    if "assignment" in context and operation in {*SOURCE, "package-install"}:
         raise ValueError("package QA cannot dispatch a source or package creation operation")
-    if operation in SOURCE or operation == DRAGONFLY_GO_ABI:
+    if operation in SOURCE:
         return inputs.run_source(case, context)
     if operation == GUEST_REBOOT_POLICY:
         return guest_reboot_policy(case, identity, context['allow_reboot'])

@@ -124,12 +124,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         for row in sqlite:
             self.assertEqual(len(row['requires']), 1)
             self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
-        bounded = [row for row in rows if row['id'] == 'R05']
-        self.assertEqual([row['host'] for row in bounded], hosts)
-        for row in bounded:
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual((recipe['artifact_kind'], recipe['phase'], row['requires']), ('source', 'source', []))
-            self.assertEqual(recipe['parameters']['exact_test'], 'session_close::tests::timeout_leaves_worker_alive_to_complete')
+        self.assertNotIn('R05', {row['id'] for row in rows})
         recovery = [row for row in rows if row['id'] == 'R03']
         bsd_operations = {'freebsd': 'freebsd-preferences', 'netbsd': 'netbsd-preferences',
                           'openbsd': 'openbsd-preferences'}
@@ -210,7 +205,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
                                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[row['host']]
             self.assertEqual(required_capabilities(catalog['recipes'][row['recipe_sha256']]),
                              capabilities)
-        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes)
+        self.assertEqual(len(rows), 8 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes)
                          + len(preferences) + len(handoff) + len(credentials) + len(keyfiles))
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):

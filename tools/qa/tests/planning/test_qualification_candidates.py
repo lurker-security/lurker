@@ -1064,7 +1064,8 @@ class QualificationCandidateTests(unittest.TestCase):
         available = set(keys)
         self.assertEqual({row["host"] for row in rows}, set(HOST_IDS))
         counted = {(row["host"], row["id"]) for row in rows}
-        for expected in (("dragonflybsd", "Y03"), ("macos", "M05"), ("archlinux", "L06"), ("gentoo", "D06"),
+        self.assertFalse({"R05", "Y03"} & {row["id"] for row in rows})
+        for expected in (("dragonflybsd", "Y08"), ("macos", "M05"), ("archlinux", "L06"), ("gentoo", "D06"),
                          ("freebsd", "V03"), ("netbsd", "V09"), ("netbsd", "R01"), ("macos", "R01"), ("openbsd", "O05")):
             self.assertIn(expected, counted)
         self.assertIn("debian/V01/luks/ext4/inner/file/mixed/cli/passphrase/aes/default", available)
@@ -1105,7 +1106,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn('1 full S05 procedures, starting with macos/S05',
                       other_qualification_gaps([missing_focus if row == mac_window else row for row in rows]))
         for identifier, label in (('S06', 'S06–S07 procedures'), ('S07', 'S06–S07 procedures'),
-                                  ('R06', 'R01–R08 procedures')):
+                                  ('R06', 'product regression procedures')):
             self.assertNotIn(label, gaps)
             [mac] = [row for row in rows if row['host'] == 'macos' and row['id'] == identifier]
             self.assertIn('1 ' + label + ', starting with macos/' + identifier,

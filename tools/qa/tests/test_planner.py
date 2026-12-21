@@ -67,7 +67,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
 
         with (patch("lurker_lab.suites.planning.qualification_candidates.qualification_candidates", side_effect=missing_handoff),
               patch("archive_plans.bundle_source", side_effect=AssertionError("must reject before source transfer"))):
-            with self.assertRaisesRegex(ValueError, "1 R01–R08 procedures, starting with macos/R06"):
+            with self.assertRaisesRegex(ValueError, "1 product regression procedures, starting with macos/R06"):
                 prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
         self.assertFalse(self.site.output_root.exists())
 
@@ -151,20 +151,6 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             self.assertEqual(record, absent | {"available": True, "path": "fixtures/" + digest, "problem": None})
             self.assertEqual(native["files"][record["path"]], data)
             self.assertEqual(read_json(first / "fixtures.json")["reader_seeds"], absent)
-
-    def test_dragonfly_abi_selection_freezes_only_y03_without_file_fixtures(self):
-        with patch('archive_plans.pilot_fixtures', side_effect=AssertionError('Y03 needs no file fixture')):
-            root = self.prepare(host='dragonflybsd', suite='dragonfly-abi')
-        frozen = verify_archive(root)
-        self.assertEqual(frozen['catalog']['kind'], 'dragonfly-abi-pilot')
-        self.assertEqual([row['id'] for row in frozen['plan']['plan']], ['Y03'])
-        self.assertEqual(read_json(root / 'fixtures.json')['payloads'], {})
-        self.assertIn('Y03', frozen['presentation']['limits'][0])
-
-    def test_dragonfly_abi_rejects_other_hosts_before_bundling(self):
-        with patch('archive_plans.bundle_source', side_effect=AssertionError('must not read source')):
-            with self.assertRaisesRegex(ValueError, 'requires the DragonFly host'):
-                self.prepare(host='debian', suite='dragonfly-abi')
 
     def test_dragonfly_reboot_freezes_both_file_vaults(self):
         frozen = verify_archive(self.prepare(host='dragonflybsd', suite='dragonfly-reboot'))

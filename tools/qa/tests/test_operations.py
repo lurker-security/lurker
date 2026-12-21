@@ -55,7 +55,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                        "bsd-veracrypt-refusal", "bsd-veracrypt-profile",
                                                        "freebsd-directory-reboot"} - freebsd_storage - veracrypt_reboot
         self.assertEqual(supported_operations("dragonflybsd"),
-                         bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile",
+                         bsd_base | {"cli-storage", "helper-storage", "sqlite-profile",
                                      "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "storage-option-refusal",
                                      "dragonfly-luks1-profile", "dragonfly-luks1-partition", "dragonfly-fat32-exchange",
                                      "dragonfly-storage-reboot"} | veracrypt_reboot)

@@ -7,7 +7,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.assertions import validate_expected
 from lurker_lab.common.recipes.release_profile import BACKENDS, LINUX, PRODUCTS
-from lurker_lab.common.recipes.source_recipes import WORKSPACE, allowed_skips, assertion, bounded_close_recipe, source_definitions
+from lurker_lab.common.recipes.source_recipes import WORKSPACE, allowed_skips, assertion, source_definitions
 from lurker_lab.suites.schema import case_key, digest, fields, sequence, slug
 
 

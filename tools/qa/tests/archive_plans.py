@@ -107,7 +107,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                                    for recipe in catalog["recipes"].values())
         fixture_loader = qualification_fixtures if qualification or needs_storage_inputs else pilot_fixtures
         needs_public_payload = any("input" in recipe["parameters"] for recipe in catalog["recipes"].values())
-        if suite == "dragonfly-abi" or (candidate is not None and not needs_storage_inputs and not needs_public_payload):
+        if candidate is not None and not needs_storage_inputs and not needs_public_payload:
             fixtures, payloads = {"schema": 1, "kind": "pilot", "payloads": {}}, {}
         else:
             fixtures, payloads = fixture_loader()
@@ -130,7 +130,6 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                 "inventory_sha256": hashlib.sha256(inventory_data).hexdigest(), "fixtures_sha256": hashlib.sha256(fixture_data).hexdigest(),
                 "hosts": hosts, "plan": rows}
         selection = {"smoke": "build, installed CLI and age passphrase cases",
-                     "dragonfly-abi": "DragonFly Y03 pinned Go and FUSE ABI controls",
                      "dragonfly-platform": "Y02 HAMMER2 file and Y08 FAT32 exchange",
                      "dragonfly-device": "one build, V01 LUKS1 and VeraCrypt on DragonFly files and assigned partitions, Y02 VeraCrypt on the file and assigned partition",
                      "dragonfly-reboot": "one build, two DragonFly V10 file routes",
@@ -165,7 +164,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-preferences": "build, Linux R02 preferences on three installed directory engines, S01 and age passphrase cases",
                      "linux-directory": "build, Linux V02 lifecycle on Btrfs, ext4, XFS, exFAT, NTFS, HAMMER2, OpenZFS, APFS, UFS1 and UFS2, V04–V06 directory refusals, V09 metadata for all three directory engines, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
-                     "regression": "build, Linux and BSD R01, R02, R04, R05, R07 and R08 routes, Linux, FreeBSD, NetBSD and DragonFly R03, R06 on all hosts, S01 and age passphrase cases",
+                     "regression": "build, Linux and BSD R01, R02, R04, R07 and R08 routes, Linux, FreeBSD, NetBSD and OpenBSD R03, R06 on all hosts, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header and mounted payload checks, S01 and age passphrase cases",
                      "linux-luks-metadata": "build, Linux V09 LUKS1 and LUKS2 profiles, S01 and age passphrase cases",
                      "linux-veracrypt-metadata": "build, Linux V09 VeraCrypt kernel-backed and login-user profiles, S01 and age passphrase cases",

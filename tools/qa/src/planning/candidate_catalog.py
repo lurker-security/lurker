@@ -25,8 +25,7 @@ def candidate_catalog(hosts, lockfile_sha256, registered, *, suites, cases, rebo
     install_keys = {key for key, row in rows.items() if row["id"] == "B05"}
     chosen = {key for key, row in rows.items() if recipes[row["recipe_sha256"]]["phase"] == "exercise"}
     if cases:
-        selectable = chosen | {key for key, row in rows.items() if row["id"] == "R05"}
-        matches = {name: {key for key in selectable if name in (key, rows[key]["id"])} for name in cases}
+        matches = {name: {key for key in chosen if name in (key, rows[key]["id"])} for name in cases}
         if missing := sorted(name for name, keys in matches.items() if not keys):
             raise ValueError("requested cases are unavailable in these product selections: " + ", ".join(missing))
         chosen = set().union(*matches.values())

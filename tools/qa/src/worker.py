@@ -36,7 +36,6 @@ from lurker_lab.suites.planning.capacity import case_capacity, checkout_capacity
 from lurker_lab.suites.planning.capacity_settling import capacity_after_retirement
 from lurker_lab.suites.planning.catalog import LINUX, qualification_catalog
 from lurker_lab.suites.planning.development_catalog import CATALOG_SUITES, development_catalog
-from lurker_lab.common.dragonfly_recipe import OPERATION as DRAGONFLY_GO_ABI
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32
 from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
@@ -240,8 +239,6 @@ def required_tools(recipe):
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}
-    if operation == DRAGONFLY_GO_ABI:
-        return {"git", "python", "cc", "go", "patch"}
     if operation == 'file-dependencies':
         return {'python', 'gpg' if recipe['parameters']['retained_backend'] == 'gnupg' else 'openssl'}
     if operation == "workspace-tests" and recipe["host"] == "dragonflybsd":
