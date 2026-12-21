@@ -41,9 +41,15 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [ ] Verify those changes in the next pilot.
 - [x] Identify the first Linux prompt failure. The CLI now pins the private vault with a file descriptor.
 - [x] Check the descriptor, directory and source identity with four local controls.
-- [ ] Recover the incomplete Linux preparations from verified records. Keep the pilot failures.
+- [x] Recover the incomplete Linux preparations from verified records. Keep the pilot failures.
+  The recovery command verified release on all six Linux hosts. Each of the five R06 prompts received no input.
 - [ ] Check Linux create and open prompts against the current CLI and helper.
-- [ ] Check the GnuPG fixture and the installed desktop results.
+- [x] Supply and verify a signing key in the GnuPG fixture. The 34 local checks passed.
+- [x] Verify S05, S06, S07 and R06 on DragonFly BSD. The original kernel settings stayed in use.
+- [x] Verify S09 and the nine images on each Linux host in the second pilot.
+- [ ] Separate desktop cases after an early application exit on BSD. Keep the original exit code in the evidence.
+- [ ] Check the Mac files against the assigned manifest. The 16 local checks passed.
+- [ ] Check the Linux vault changes on the installed CLI. The 95 prompt and terminal controls passed.
 
 ## Initial checks
 
