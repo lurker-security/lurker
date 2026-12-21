@@ -22,7 +22,8 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Update the Bash instructions and the suite index. Check links in 42 Markdown files.
 - [x] Verify a report copy without the test archive. All 36 checks and the eight available host reports passed.
 - [ ] Update the detailed specifications. Check the suite and report tools.
-- [ ] Install the current tool in the coordinator virtual environment. Check the installed command.
+- [x] Install the current tool in the coordinator virtual environment. Check the installed command.
+  The installed command reports the expected tool commit. Use the same check after each update.
 - [ ] Run the command on all 11 hosts with the supplied release. Wait for collection and report generation.
 - [ ] Check the reports and final status. Fix suite defects. Repeat the command as necessary.
 
@@ -98,7 +99,7 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check process exit separately from a successful Mac action. The 34 controls passed.
 - [ ] Verify the Mac desktop input. Check S07 and window capture. The system refused screen capture.
 
-## First complete run in progress
+## First complete run
 
 - [x] Start the 1,891 product cases and 22 host operations on all 11 hosts.
 - [x] Check the same ten groups in the planner and the report. The 18 report and two CLI checks passed.
@@ -114,7 +115,9 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
   The recovery command verified release on all eight. FreeBSD required the installed guardian path.
   All 27 FreeBSD controls passed. Keep the report from the first run.
 - [x] Preserve the execution order in each reboot checkpoint. The 36 worker and reboot controls passed.
-- [ ] Verify the interrupted second reboot on Arch Linux, Debian and Gentoo. Restore each original installation.
+- [x] Verify the interrupted second reboot on Arch Linux, Debian and Gentoo. Restore each original installation.
+  All 81 backing and reboot controls and 32 recovery checks passed. Each release record shows zero active references.
+  All 11 host locks have release records. The first report retains its original results.
 - [ ] Check successive reboots on the next run.
 - [x] Check the last S06 open and desktop close on OpenBSD. The display deadline expired during input.
   Verify the new time limit on the next run. The 49 display checks and eight recovery checks passed.
@@ -133,6 +136,12 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [ ] Check the NetBSD CGD errors, Ubuntu login vault errors, Mac V02 rename and R08 in the next run.
 - [ ] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
   Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
+
+## Second complete run
+
+- [x] Start the A02, S09 and S10 pilot on all hosts from the installed coordinator command.
+- [ ] Check the pilot results and evidence before the complete run.
+- [ ] Run all 1,923 product cases and 22 host operations. Verify each report copy and the final totals.
 
 ## Initial checks
 
