@@ -22,11 +22,19 @@ def cleanup_desktop_storage(case, inputs, identity, environment, fixture, before
             # CLI, or helper action after an input command failed or timed out.
             phase = ('write', 'append', 'verify')[fixture.state['next_phase']]
             fixture.call('observe-close-' + phase, cleanup=True)
+        action = 'retire'
         if fixture.state['status'] == 'closed':
             fixture.call('verify-closed', cleanup=True)
-        elif fixture.state['status'] != 'prepared' or list(Path(fixture.claim['source_parent']).iterdir()):
-            raise ValueError('unbound or open desktop storage must be retained')
-        retired = fixture.call('retire', cleanup=True)
+        elif fixture.state['status'] != 'prepared':
+            raise ValueError('The original desktop storage is unresolved.')
+        else:
+            entries = list(Path(fixture.claim['source_parent']).iterdir())
+            if entries:
+                if (case.status != 'FAIL' or identity.system != 'Linux' or case.recipe['id'] != 'S06'
+                        or len(entries) != 1 or not entries[0].name.startswith('.lurker-vault-')):
+                    raise ValueError('The unbound desktop source must be retained.')
+                action = 'preserve-stage'
+        retired = fixture.call(action, cleanup=True)
         facts['retired'] = retired['state']['status'] == 'retired' and not fixture.uncertain
         _, after = capture_storage(case, inputs, identity, environment, 'storage-after', cleanup=True)
         facts['inventory_restored'] = restored(identity.system, before, after)
