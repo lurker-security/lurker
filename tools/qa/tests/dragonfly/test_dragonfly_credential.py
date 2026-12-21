@@ -13,6 +13,7 @@ from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.suites.directories.directory_credential_recipe import credential_entry_secret
 from lurker_lab.suites.dragonfly import dragonfly_credential as credential
 from lurker_lab.suites.interfaces.terminal_credentials import encode_terminal_credentials
+from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.schema import plan_row
 from lurker_lab.suites.storage.storage_commands import storage_cli_command
@@ -84,6 +85,11 @@ class DragonFlyCredentialTests(unittest.TestCase):
         with self.assertRaisesRegex(CaseFailed, 'trimmed-password-diagnostic'):
             self.check_refusals()
         self.assertEqual(self.case.private_terminal_operation.call_count, 1)
+
+    def test_a_terminal_read_error_cannot_prove_cancellation(self):
+        expected = self.case.recipe['parameters']['private_diagnostics']['cancelled-create']
+        self.assertFalse(terminal_diagnostics(b'Read passphrase: I/O error', expected)['refusal'])
+        self.assertTrue(terminal_diagnostics(b'Read passphrase: Passphrase entry cancelled', expected)['refusal'])
 
     def test_changed_image_stops_further_input_and_prevents_retirement(self):
         def changed(*args, **kwargs):

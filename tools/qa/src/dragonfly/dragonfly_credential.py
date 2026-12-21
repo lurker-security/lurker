@@ -25,8 +25,8 @@ def dragonfly_credential_recipe():
                       assertion(name + '-publication-absent'), assertion(name + '-ciphertext-stable')))
     checks[offset:offset] = extra
     diagnostics = {'trimmed-password': {'refusal': ROUTES['dragonflybsd'][1]},
-                   'empty-password': {'refusal': 'Passphrase must be non-empty'},
-                   'cancelled-create': {'refusal': 'Read passphrase:'}}
+                   'empty-password': {'refusal': 'Passphrase must be non-empty and contain no NUL or newline characters.'},
+                   'cancelled-create': {'refusal': 'Read passphrase: Passphrase entry cancelled'}}
     recipe['parameters'].update(terminal_input=PASSPHRASE_ENTRY, credential_generation='random-utf8-with-spaces',
                                 private_diagnostics=diagnostics)
     return recipe | {'id': 'R07', 'key': key, 'suite': 'regression'}
