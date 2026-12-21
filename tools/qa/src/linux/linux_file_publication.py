@@ -22,7 +22,7 @@ WATCH_MASK = MODIFY | ATTRIB | CLOSE_WRITE | MOVED_FROM | MOVED_TO | CREATE | DE
 INOTIFY_EVENT = struct.Struct('=iIII')
 
 
-def publish_events(data, watch, name):
+def publish_events(data, watch, name, *, observations=None):
     """Observe one rename into the parent of a private staging directory."""
     if len(data) > 32768:
         raise ValueError('replacement publication event data is outside its bound')
@@ -39,18 +39,27 @@ def publish_events(data, watch, name):
         leaf, separator, padding = data[cursor:cursor + length].partition(b'\0')
         if not separator or not leaf or b'/' in leaf or any(padding):
             raise ValueError('replacement publication has an invalid event name')
+        if observations is not None and len(observations) < 64:
+            role = 'destination' if leaf == name else 'stage' if leaf.startswith(b'.lurker-vault-') else 'other'
+            observations.append(dict(role=role, mask=mask, cookie=cookie != 0))
         events.append((leaf, mask, cookie))
         cursor += length
     # The CLI renames container from a child directory. This watch can see
     # only MOVED_TO. Require the directory to appear and disappear in order.
     if len(events) < 3:
         return False
+    # The creator can close the writer after it renames the pinned file.
+    # There must be no write or second rename at the destination.
+    changes = [event for event in events if event[0] == name]
+    if (not changes or changes[0][1] != MOVED_TO or changes[0][2] == 0
+            or changes[1:] not in ([], [(name, CLOSE_WRITE, 0)])):
+        return False
+    events = [event for event in events if event != (name, CLOSE_WRITE, 0)]
     stage = events[0][0]
     if (not re.fullmatch(rb'\.lurker-vault-[A-Za-z0-9]{6}', stage)
             or events[0] != (stage, CREATE | ISDIR, 0) or events[-1] != (stage, DELETE | ISDIR, 0)):
         return False
-    changes = [event for event in events[1:-1] if event != (stage, ATTRIB | ISDIR, 0)]
-    return len(changes) == 1 and changes[0][:2] == (name, MOVED_TO) and changes[0][2] != 0
+    return [event for event in events[1:-1] if event != (stage, ATTRIB | ISDIR, 0)] == changes[:1]
 
 
 class ReplacementWatch:
@@ -59,6 +68,7 @@ class ReplacementWatch:
         descriptor = libc.inotify_init1(os.O_CLOEXEC | os.O_NONBLOCK)
         if descriptor < 0:
             raise OSError(ctypes.get_errno(), 'cannot create the Linux replacement publication watch')
+        self.observations = []
         self.descriptor = descriptor
         self.watch = libc.inotify_add_watch(descriptor, os.fsencode(f'/proc/self/fd/{parent}'), WATCH_MASK)
         if self.watch < 0:
@@ -83,5 +93,5 @@ class ReplacementWatch:
         try:
             os.read(self.descriptor, 32768)
         except BlockingIOError:
-            return publish_events(first, self.watch, os.fsencode(name))
+            return publish_events(first, self.watch, os.fsencode(name), observations=self.observations)
         raise ValueError('replacement publication event data exceeded its bound')

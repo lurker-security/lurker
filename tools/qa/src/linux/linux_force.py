@@ -84,16 +84,19 @@ def replace_closed_image(case, frontend, fixture, passphrase, keyfile, baseline)
             single_image = fresh_source_names(parent) == {'image'}
             case.add_evidence('force-closed-publication', {'original': source, 'replacement': replacement_record,
                                                           'rename_observed': atomic, 'only_image_remains': single_image,
+                                                          'events': watch.observations,
                                                           'original_sha256': prior,
                                                           'original_bytes_unchanged': prior_unchanged})
-            case.check('force-closed-atomic-publication', atomic and source['device'] == new.st_dev
-                       and source['inode'] != new.st_ino and single_image)
-            case.check('force-closed-original-unchanged', prior_unchanged and retired.st_mtime_ns == initial.st_mtime_ns
-                       and storage_source_record(retired) == source | {'links': 0})
-            case.check('force-closed-new-header', replacement_record == storage_source_record(new)
-                       and private_image_record(replacement_record, fixture.identity.uid)
-                       and header['uuid'] != replacement_header['uuid'])
-            case.check('force-closed-native-resources-unchanged', storage_restored(inventory, after))
+            return {
+                'force-closed-atomic-publication': (atomic and source['device'] == new.st_dev
+                                                    and source['inode'] != new.st_ino and single_image),
+                'force-closed-original-unchanged': (prior_unchanged and retired.st_mtime_ns == initial.st_mtime_ns
+                                                    and storage_source_record(retired) == source | {'links': 0}),
+                'force-closed-new-header': (replacement_record == storage_source_record(new)
+                                            and private_image_record(replacement_record, fixture.identity.uid)
+                                            and header['uuid'] != replacement_header['uuid']),
+                'force-closed-native-resources-unchanged': storage_restored(inventory, after),
+            }
     finally:
         os.close(parent)
 

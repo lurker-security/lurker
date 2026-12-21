@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.linux.linux_file_publication import (CREATE, DELETE, INOTIFY_EVENT, ISDIR, MODIFY, MOVED_TO,
+from lurker_lab.suites.linux.linux_file_publication import (CLOSE_WRITE, CREATE, DELETE, INOTIFY_EVENT, ISDIR, MODIFY, MOVED_TO,
                                                       OVERFLOW, ReplacementWatch, publish_events)
 from lurker_lab.suites.linux.linux_force import fresh_source_names
 
@@ -21,7 +21,10 @@ class FilePublicationTests(unittest.TestCase):
         deleted = event(stage, DELETE | ISDIR)
         valid = created + moved + deleted
         self.assertTrue(publish_events(valid, 3, b'image'))
-        for data in (moved, created + moved, moved + deleted, valid + event(b'image', MODIFY),
+        close = event(b'image', CLOSE_WRITE)
+        self.assertTrue(publish_events(created + moved + close + deleted, 3, b'image'))
+        self.assertTrue(publish_events(valid + close, 3, b'image'))
+        for data in (created + close + moved + deleted, valid + close * 2, moved, created + moved, moved + deleted, valid + event(b'image', MODIFY),
                      created + event(b'image', MODIFY) + moved + deleted, created + moved * 2 + deleted,
                      created + event(b'image', MOVED_TO) + deleted, created + moved + event(stage, DELETE),
                      created + moved + event(stage[:-1] + b'A', DELETE | ISDIR),
@@ -44,10 +47,14 @@ class FilePublicationTests(unittest.TestCase):
                     directory = parent / '.lurker-vault-H025yb'
                     directory.mkdir(mode=0o700)
                     stage = directory / 'container'
-                    stage.write_bytes(b'replacement')
-                    os.replace(stage, target)
+                    with stage.open('wb') as output:
+                        output.write(b'replacement')
+                        output.flush()
+                        os.replace(stage, target)
                     directory.rmdir()
                     self.assertTrue(watch.published('image'))
+                    self.assertTrue(any(event['mask'] == CLOSE_WRITE for event in watch.observations))
+                    self.assertNotIn('H025yb', str(watch.observations))
                     self.assertEqual(fresh_source_names(descriptor), {'image'})
             finally:
                 os.close(descriptor)

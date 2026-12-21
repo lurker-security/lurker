@@ -283,9 +283,11 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             secret = credential_entry_secret() if expected['id'] == 'R07' else secrets.token_urlsafe(32).encode('ascii')
             original_key = copied_key = {}
         created=frontend.command('create',claim['image'],claim['mountpoint'],secret,**original_key)
-        if force:
-            replace_closed_image(case, frontend, fixture, secret, original_key.get('keyfile'), before)
+        # Bind the new image before a failed publication check can start cleanup.
+        checks = replace_closed_image(case, frontend, fixture, secret, original_key.get('keyfile'), before) if force else {}
         bound=observe('bind-source','created-source-owned')['claim'];original=bound['source'];profile=bound['profile']
+        for name, value in checks.items():
+            case.check(name, value)
         case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
                    and original['mode']==0o100600 and original['links']==1
                    and original['bytes']==expected['parameters']['profile']['source_bytes']
