@@ -561,8 +561,9 @@ def collect_round(root, site, *, wait, resume_only=False):
         if candidate is not None:
             print("qualification_candidates=" + str(candidate), flush=True)
         attempt(after_collection, root, site, result["revision"])
-        page = publish_full_report([qa_base(site)])
-        print("full_report=" + str(page), flush=True)
+        if "report" not in result:
+            page = publish_full_report([qa_base(site)])
+            print("full_report=" + str(page), flush=True)
         return result
 
 
@@ -574,5 +575,5 @@ def start_round(root, site):
     print("qualification_round=" + root.name, flush=True)
     prepare_transfer(root)
     result = collect_round(root, site, wait=True)
-    print("qualification_report=" + str(root / "reports" / str(result["revision"]) / "index.html"), flush=True)
+    print("qualification_report=" + str(root / "reports" / str(result["revision"]) / result.get("report", "index.html")), flush=True)
     return result

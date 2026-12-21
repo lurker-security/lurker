@@ -41,6 +41,21 @@ UNAVAILABLE = "\u2014"
 
 
 def presentation_record(value, hosts):
+    if isinstance(value, dict) and value.get("schema") == 2:
+        fields(value, "schema kind platforms matrix limits labels product_commit")
+        choice(value["kind"], {"pilot", "qualification", "campaign"})
+        for name in ("platforms", "matrix"):
+            if not isinstance(value[name], dict) or set(value[name]) != set(hosts):
+                raise ValueError("The report host list differs from the plan")
+        for host in hosts:
+            text(value["platforms"][host])
+            for method, formats in value["matrix"][host].items():
+                text(method)
+                sequence(formats, text)
+        sequence(value["limits"], text)
+        for label in value["labels"].values():
+            text(label)
+        return value
     fields(value, "schema kind platforms matrix limits")
     schema(value["schema"])
     choice(value["kind"], {"pilot", "qualification", "campaign"})

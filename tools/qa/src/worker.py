@@ -76,6 +76,7 @@ from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (OPERATION as OPENBS
                                     REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
+from lurker_lab.suites.planning.experimental_filesystems import report_matrix
 from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES, filesystem_scope
 from .receipts import host_record
 from .round_reboot import reboot_stage_name
@@ -460,7 +461,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             raise ValueError("invalid package QA pilot selection")
         expected_catalog, expected_rows = assigned_catalog(inventory["hosts"], selection)
         lockfile_sha256 = None
-        if frozen["presentation"]["matrix"] != {name: filesystem_scope(name) for name in plan["hosts"]}:
+        scope = report_matrix if frozen["presentation"]["schema"] == 2 else filesystem_scope
+        if frozen["presentation"]["matrix"] != {name: scope(name) for name in plan["hosts"]}:
             raise ValueError("QA filesystem scope differs from the fixed catalog")
     else:
         lockfiles = {recipe["parameters"]["lockfile_sha256"] for recipe in frozen["catalog"]["recipes"].values()

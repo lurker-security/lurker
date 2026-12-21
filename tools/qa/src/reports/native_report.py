@@ -4,7 +4,9 @@ from pathlib import Path
 
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.common.source import private_directory
-from lurker_lab.suites.bundles import publish_manifest, verify_bundle
+from lurker_lab.suites.bundles import load_json, publish_manifest, verify_bundle
+from lurker_lab.suites.classification import classify_host
+from .product_packages import host_package
 from lurker_lab.suites.collection import ingest
 from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from .publication import publish_snapshot, replay_snapshot
@@ -21,6 +23,19 @@ def publish_host_report(archive, host, facts, destination, cutoff):
     if destination.exists() or destination.is_symlink():
         raise ValueError("native report publication already exists")
     private_directory(destination)
+    if frozen["presentation"]["schema"] == 2:
+        item = classify_host(plan, plan_sha, host, base, frozen["catalog"]["recipes"],
+                             max(cutoff, plan["created"], key=timestamp),
+                             assignment=load_json(frozen["files"]["packages.json"])[host])
+        result, files = host_package(frozen, item, base)
+        for name in sorted(base.files):
+            if name.startswith("report/"):
+                raise ValueError("The case directory already contains a report")
+            atomic_bytes(destination / name, base.read(name))
+        for name, data in files.items():
+            atomic_bytes(destination / "report" / name, data)
+        published = publish_manifest(destination, plan["round"], host, plan_sha)
+        return {"manifest_sha256": published.manifest_sha256, "results": result, "report": "report/index.html"}
     # The inner snapshot binds the closed case facts. The outer transport manifest
     # also covers its reports. Neither manifest contains its own digest indirectly.
     local = destination / "native" / plan["round"]

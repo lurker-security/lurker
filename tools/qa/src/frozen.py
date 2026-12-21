@@ -163,10 +163,18 @@ def verify_archive(root):
             raise ValueError("frozen tool or product revision differs from the plan")
         if len(data["source.bundle"]) != source["bytes"] or hashlib.sha256(data["source.bundle"]).hexdigest() != source["sha256"]:
             raise ValueError("frozen product bundle differs from its source identity")
-    if hashlib.sha256(data["report.html.j2"]).hexdigest() != tools["files"]["_assets/report.html.j2"]:
+    presentation = load_json(data["presentation.json"])
+    template = "_assets/report.html.j2"
+    if presentation.get("schema") == 2:
+        from .reports.report_data import presentation_record
+        presentation_record(presentation, plan["hosts"])
+        if plan["schema"] != 3 or set(presentation["labels"]) != {row["id"] for row in plan["plan"]}:
+            raise ValueError("Product report labels differ from the plan")
+        template = "_assets/product-report.html.j2"
+    if hashlib.sha256(data["report.html.j2"]).hexdigest() != tools["files"][template]:
         raise ValueError("frozen template differs from the suite asset inventory")
     return {"plan": plan, "plan_sha256": hashlib.sha256(data["round.json"]).hexdigest(),
-            "catalog": catalog, "presentation": load_json(data["presentation.json"]), "files": data}
+            "catalog": catalog, "presentation": presentation, "files": data}
 
 
 def freeze_archive(root, plan, inputs):

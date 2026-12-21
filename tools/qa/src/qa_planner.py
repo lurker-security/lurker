@@ -12,17 +12,17 @@ from lurker_lab.common.assets import asset_path
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.packages import read_release, release_path
 from lurker_lab.common.transport.collection_lock import collection_lock
-from lurker_lab.common.records import json_bytes
+from lurker_lab.common.records import json_bytes, load_json
 from lurker_lab.common.source import package_tools, private_directory
 from lurker_lab.common.version import tools_identity
 from lurker_lab.suites.reports.baseline import freeze_baseline
 from lurker_lab.common.commands import utc_now, utc_text
 from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
-from lurker_lab.suites.planning.permissions import has_assigned_disk
+from lurker_lab.suites.planning.experimental_filesystems import report_matrix
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.storage.reader_seeds import BUNDLE_NAME
-from lurker_lab.suites.planning.qualification_scope import PLATFORMS, filesystem_scope
+from lurker_lab.suites.planning.qualification_scope import PLATFORMS
 from .worker_dependencies import include_renderer
 
 
@@ -70,24 +70,21 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
         fixtures, inputs = qualification_fixtures()
         if any("reader_seed" in recipe["parameters"] for recipe in catalog["recipes"].values()):
             add_reader_bundle(fixtures, inputs, site.fixture_cache)
-        presentation = {"schema": 1, "kind": kind, "platforms": {name: PLATFORMS[name] for name in hosts},
-                        "matrix": {host: filesystem_scope(host) for host in hosts},
-                        "limits": ["FAT32 exchange cases are listed separately in the case results.",
-                                   "Physical Mac USB testing is deferred."]}
-        if campaign is not None:
-            presentation["limits"] = [campaign + " on one disposable host. Separate from ordinary QA."]
-        for flag, label in (("allow_reboot", "Normal reboots"),
-                            ("allow_hardware_stress_tests", "Hardware stress tests"),
-                            ("allow_physical_device_tests", "Physical device tests")):
-            disabled = [name for name in hosts if not host_records[name][flag]]
-            if disabled:
-                presentation["limits"].append(label + " disabled on " + ", ".join(disabled) + ".")
-        unassigned = [name for name in hosts if name.endswith("bsd") and not has_assigned_disk(name, host_records[name])]
-        if unassigned and campaign is None:
-            presentation["limits"].append("No disposable disk assigned on " + ", ".join(unassigned) + ".")
+        text = load_json(asset_path("_assets/report-labels.json").read_bytes())
+        labels = text["procedures"]
+        if campaign:
+            labels.update({row["id"]: text["Campaigns"][campaign] for row in rows if row["id"].startswith("C")})
+        products = {a.get("product_commit") for a in assignments.values()}
+        presentation = {"schema": 2, "kind": kind, "platforms": {name: PLATFORMS[name] for name in hosts},
+                        "labels": {row["id"]: labels[row["id"]] for row in rows},
+                        "product_commit": next(iter(products)) if len(products) == 1 else None,
+                        "matrix": {host: report_matrix(host) for host in hosts},
+                        "limits": ["Physical disk tests and experimental filesystem tests are disabled."]}
+        if kind == "pilot":
+            presentation["limits"].append("This pilot covers only the selected cases.")
         package_tools(work / "tools.zip", version)
         renderer = include_renderer(work / "tools.zip")
-        template = asset_path("_assets/report.html.j2")
+        template = asset_path("_assets/product-report.html.j2")
         inputs.update({"catalog.json": json_bytes(catalog), "fixtures.json": json_bytes(fixtures),
                        "inventory.json": json_bytes(inventory), "packages.json": json_bytes(assignments),
                        "presentation.json": json_bytes(presentation), "report.html.j2": template.read_bytes(),

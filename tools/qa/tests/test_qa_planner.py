@@ -62,10 +62,13 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertTrue(read_json(archive / "fixtures.json")["reader_seeds"]["available"])
             self.assertEqual({row["host"] for row in frozen["plan"]["plan"]}, set(HOST_IDS))
             self.assertFalse(any(row["id"] in {"V10", "F06", "N06", "Y07"} for row in frozen["plan"]["plan"]))
-            self.assertTrue(any(limit.startswith("No disposable disk assigned on ") and "freebsd" in limit
-                                for limit in frozen["presentation"]["limits"]))
-            for name in ("Normal reboots", "Hardware stress tests", "Physical device tests"):
-                self.assertTrue(any(limit.startswith(name + " disabled on") for limit in frozen["presentation"]["limits"]))
+            presentation = frozen["presentation"]
+            self.assertEqual(presentation["schema"], 2)
+            self.assertEqual(set(presentation["labels"]), {r["id"] for r in frozen["plan"]["plan"]})
+            self.assertIn("fat32", presentation["matrix"]["debian"]["luks"])
+            self.assertNotIn("ufs1", presentation["matrix"]["debian"]["luks"])
+            self.assertIn("ext4 (read only)", presentation["matrix"]["openbsd"]["veracrypt"])
+            self.assertEqual(presentation["limits"], ["Physical disk tests and experimental filesystem tests are disabled."])
             self.assertFalse(any(name.startswith(("packages/", "source", "profiles")) for name in frozen["files"]))
 
     def test_campaign_separate_archive_with_explicit_package_and_disposable_target(self):
@@ -94,3 +97,12 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertEqual(read_json(archive / "inventory.json")["selection"], {"campaign": "full-storage", "disposable": True})
             self.assertEqual(len(frozen["plan"]["plan"]), 8)
             self.assertEqual(read_json(archive / "packages.json")["debian"]["sha256"], sha256_file(package))
+            from lurker_lab.suites.reports.publication import publish_snapshot, replay_snapshot
+            missing = [{"host": "debian", "manifest_sha256": None, "transfer": "pending",
+                        "reason": "AWAITING_RECEIPT"}]
+            report = publish_snapshot(archive, missing, frozen["plan"]["created"])
+            self.assertEqual(report, replay_snapshot(archive))
+            self.assertEqual(report["counts"]["planned"], 6)
+            self.assertEqual(report["verdict"], "INCOMPLETE")
+            self.assertEqual(len(report["operations"]), 2)
+            self.assertTrue((archive / "reports/1/report/hosts/debian/index.html").is_file())

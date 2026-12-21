@@ -13,10 +13,11 @@ from lurker_lab.suites.bundles import load_json, regular_bytes, tree_files, veri
 from lurker_lab.suites.classification import classify_host, collection_error, pending_cases, preflight_block, unavailable
 from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.frozen import verify_archive
+from .product_packages import consolidate
 from .rendering import render_views
 from .report_data import report_data
 from lurker_lab.suites.schema import integer
-from lurker_lab.suites.snapshots import snapshot_record
+from lurker_lab.suites.snapshots import results_record, snapshot_record
 
 
 def evidence_for(root, frozen, snapshot):
@@ -48,6 +49,17 @@ def snapshot_files(root, frozen, snapshot):
     evidence, bundles = evidence_for(root, frozen, snapshot)
     destination = root / "reports" / str(snapshot["revision"])
     contents = {"snapshot.json": json_bytes(snapshot)}
+    if frozen["presentation"]["schema"] == 2:
+        accepted, results, files = consolidate(frozen, evidence, bundles)
+        contents.update({"report/" + name: data for name, data in files.items()})
+        for scope, product in results.items():
+            prefix = "" if scope == "round" else "hosts/" + scope + "/"
+            # Keep the complete dispatch record for the archive reader.
+            audit = results_record(frozen["plan"], frozen["plan_sha256"], snapshot, accepted, scope)
+            contents[prefix + "results.json"] = json_bytes(audit)
+            product.update(revision=snapshot["revision"], cutoff=snapshot["cutoff"],
+                           report="report/" + prefix + "index.html")
+        return contents, results
     results = {}
     previous = load_json(frozen["files"]["baseline.json"]) if "baseline.json" in frozen["files"] else None
     profiles = comparison_profiles(frozen) if previous is not None else None

@@ -36,3 +36,11 @@ def contains(recipe):
     if role == "backing":
         return not any(filesystem in formats for formats in supported.values())
     return filesystem not in supported.get(backend, ())
+
+
+def report_matrix(host):
+    matrix = {method: list(formats) for method, formats in methods(host).items()}
+    for platform, method, filesystem in sorted(READ_ONLY):
+        if platform == host:
+            matrix[method].append(filesystem + " (read only)")
+    return matrix
