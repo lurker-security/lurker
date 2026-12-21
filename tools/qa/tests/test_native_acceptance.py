@@ -29,8 +29,8 @@ class NativeSequenceTests(unittest.TestCase):
         path.mkdir(parents=True)
         self.assertEqual(args[3:], ["--build", BUILD])
         self.inputs, _ = read_release(self.packages, SUFFIX)
-        page = self.output / "full-report/index.html"
-        page.parent.mkdir(exist_ok=True)
+        page = path / "reports/2/report/index.html"
+        page.parent.mkdir(parents=True)
         page.write_bytes(b"report")
         return 1
 
@@ -38,11 +38,15 @@ class NativeSequenceTests(unittest.TestCase):
         def replay(path):
             hosts = {name: {"package": item["sha256"], "command_audit": {"absent_receipts": 0, "out_of_scope": []}}
                      for name, item in self.inputs.items()}
-            return dict(round=path.name, verdict="FAIL", hosts=hosts, suite="a"*40)
+            return dict(round=path.name, revisions=[1, 2], verdict="FAIL", hosts=hosts, suite="a"*40)
 
         with (patch.object(acceptance, "invoke", self.simulate), patch.object(acceptance, "read_repeat", replay),
-              patch.object(acceptance, "full_report", return_value=b"report")):
+              patch.object(acceptance, "verify_package",
+                           return_value=dict(scope="round", round="round", verdict="FAIL")) as verify):
             result = acceptance.run(self.config, BUILD)
+            package = self.output / "rounds/round/reports/2/report"
+            verify.assert_called_once_with(package)
+            self.assertEqual(result["report_sha256"], sha256_file(package / "index.html"))
             self.assertEqual(result["exit"], 1)
             self.assertEqual(self.calls, ["round"])
             self.assertEqual(set(result["command_audit"]), set(SUFFIX))
