@@ -1,4 +1,4 @@
-"""Close the first L02 login mount if both native IDs still identify its file."""
+"""Verify the failed L02 operation and close only its original login session."""
 
 import hashlib
 import inspect
@@ -14,6 +14,26 @@ from .linux_cross_mode import cross_mode_recipe
 from lurker_lab.suites.schema import digest
 
 
+def login_failure(steps, record):
+    actions = ['installed-artifact-match', *control.STEPS[:4]]
+    if steps == [(name, 'PASS' if i < 2 else 'FAIL') for i, name in enumerate(actions[:3])]:
+        if record == dict(facts={actions[1]: True, actions[2]: False}, ownership={}, race={}, cleanup_allowed=False):
+            return None
+    elif steps == [(name, 'PASS' if i < 4 else 'FAIL') for i, name in enumerate(actions)]:
+        history = record['ownership']
+        ref = history['payload-3']['identity']
+        if (record['facts'] == {name: name != actions[-1] for name in actions[1:]}
+                and record['race'] == {} and record['cleanup_allowed'] is False
+                and set(history) == {'payload-1', 'payload-2', 'payload-3'}
+                and [history[name]['mode'] for name in sorted(history)] == ['unprivileged', 'privileged', 'unprivileged']
+                and len(ref) == 4 and all(type(n) is int and n > 0 for n in ref)
+                and history['payload-1']['identity'][2:] == ref[2:]
+                and len(history['payload-2']['identity']) == 2
+                and history['payload-2']['identity'][1][-1:] == [ref[3]]):
+            return ref
+    raise ValueError('The login mount observations differ.')
+
+
 def cross_mode_inputs(target, case, job, evidence, package):
     host = target.owner['host_id']
     command = evidence('L02', 'native-cross-mode-command')
@@ -22,12 +42,7 @@ def cross_mode_inputs(target, case, job, evidence, package):
     binary = '/usr/lib/lurker/bin/lurker'
     python = evidence('B05', 'package-prepare-command')['argv'][2]
     if (not re.fullmatch(r'/usr/bin/python3\.[0-9]+', python) or case['key'] != cross_mode_recipe(host)['key']
-            or [(s['id'], s['status']) for s in case['steps']] != [
-                ('installed-artifact-match', 'PASS'), ('fresh-veracrypt-file', 'PASS'),
-                ('login-user-open-and-write', 'FAIL')]
             or case['steps'][-1]['log'] != log
-            or target.bundle.json(log) != dict(facts={'fresh-veracrypt-file': True, 'login-user-open-and-write': False},
-                                                ownership={}, race={}, cleanup_allowed=False)
             or command['exit'] != 0 or command['status'] != 'completed' or command['retained'] is not False
             or command['log'] != str(job / 'native-cross-mode/observed.log')
             or argv[-5:] != [binary, target.identity.sudo, argv[-3], str(job / 'payload'), str(job / 'tmp')]
@@ -36,7 +51,8 @@ def cross_mode_inputs(target, case, job, evidence, package):
                 dict(kind='cross-mode-fixture', operation=str(job), reason='protocol')]
             or evidence('L02', 'cross-mode-cleanup') != dict(clean=False, problem='cross-mode-resources-unverified')):
         raise ValueError('The original login mount failure differs.')
-    return python, dict(action='close-login', job=str(job), uid=target.identity.uid, binary=binary,
+    reference = login_failure([(s['id'], s['status']) for s in case['steps']], target.bundle.json(log))
+    return python, dict(action='close-login', job=str(job), uid=target.identity.uid, binary=binary, reference=reference,
                         sha256=digest(package['files'][binary[1:]]['sha256']), sudo=target.identity.sudo,
                         losetup=argv[-3])
 
@@ -66,6 +82,16 @@ def close_login(request):
             raise ValueError('The original private files changed.')
     info = case.source.lstat()
     case.claim = info.st_dev, info.st_ino
+
+    def release(identity):
+        clean = cleanup_private_trees(SimpleNamespace(work=job, retained=[]), names=('payload',))
+        return dict(clean=clean['clean'], mount_id=identity[0], raw_mount_id=identity[1], inode=identity[3])
+
+    if request.get('reference') is not None:
+        identity = tuple(request['reference'])
+        if not case.finish_login_close(identity):
+            raise ValueError('The remaining raw mount is unresolved.')
+        return release(identity)
     sessions = case.login_sessions()
     if len(sessions) != 1 or sessions[0].resolve(strict=True) != sessions[0]:
         raise ValueError('One native session is required.')
@@ -91,8 +117,7 @@ def close_login(request):
     if (case.identify('unprivileged') != identity or not case.close('unprivileged') or owned_mounts()
             or case.source.lstat()[:7] != info[:7] or not case.closed()):
         raise ValueError('The native session is unresolved.')
-    clean = cleanup_private_trees(SimpleNamespace(work=job, retained=[]), names=('payload',))
-    return dict(clean=clean['clean'], mount_id=identity[0], raw_mount_id=identity[1], inode=identity[3])
+    return release(identity)
 
 
 def recovery_program():

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.linux.linux_cross_mode_recovery import recovery_program
+from lurker_lab.suites.linux.linux_cross_mode_recovery import login_failure, recovery_program
 
 
 class CrossModeRecovery(unittest.TestCase):
@@ -60,6 +60,22 @@ class CrossModeRecovery(unittest.TestCase):
 
     def test_close_only_the_login_session(self):
         self.assertTrue(self.close(self.request)['clean'])
+        self.command.assert_called_once()
+        self.assertFalse(self.payload.exists())
+
+    def test_recovery_uses_the_third_payload_observation_after_partial_close(self):
+        ref = [7, 8, self.source.stat().st_dev, self.source.stat().st_ino]
+        modes = ['unprivileged', 'privileged', 'unprivileged']
+        ids = [[3, 4, *ref[2:]], [5, ['mapper', 'loop', 'dev', ref[3]]], ref]
+        history = {f'payload-{i}': dict(mode=m, identity=r) for i, (m, r) in enumerate(zip(modes, ids), 1)}
+        facts = {'fresh-veracrypt-file': True, 'login-user-open-and-write': True,
+                 'privileged-reopen-and-read': True, 'login-user-reopen-and-read': False}
+        steps = [('installed-artifact-match', 'PASS')] + [(name, 'PASS' if ok else 'FAIL') for name, ok in facts.items()]
+        record = dict(facts=facts, ownership=history, race={}, cleanup_allowed=False)
+        with self.assertRaises(ValueError):
+            login_failure(steps, record | dict(cleanup_allowed=True))
+        self.active.pop(0)
+        self.assertTrue(self.close(self.request | dict(reference=login_failure(steps, record)))['clean'])
         self.command.assert_called_once()
         self.assertFalse(self.payload.exists())
 
