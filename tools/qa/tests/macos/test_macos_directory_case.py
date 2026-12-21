@@ -2,13 +2,39 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+from lurker_lab.common.macos import FUSE_T_HELPER
+from lurker_lab.suites.cases import CaseBlocked
+from lurker_lab.suites.macos import macos_directory_case as directory, macos_image_case
 from lurker_lab.suites.macos.macos_directory_case import MacDirectoryLifecycle, macos_directory_recipe
 from lurker_lab.suites.storage.payload_spec import storage_sources
 
 
 class MacDirectoryCaseControls(unittest.TestCase):
+    def admit_exfat(self, executable):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.case = Mock(work=work, recipe=macos_directory_recipe('cryfs'), retained=[])
+        self.case.block.side_effect = CaseBlocked('missing helper')
+        self.enterContext(patch.object(macos_image_case, 'installed_candidate', return_value='/inert/lurker'))
+        self.enterContext(patch.object(directory, 'prepare_storage_case_inputs'))
+        self.enterContext(patch.object(directory, 'sha256_file', return_value='a' * 64))
+        self.admin = self.enterContext(patch.object(directory, 'administrator_file',
+            side_effect=[('/native/driver', 'b' * 64), ('/native/current-helper', 'c' * 64)]))
+        self.enterContext(patch.object(directory.os, 'access', return_value=executable))
+        MacDirectoryLifecycle(self.case, SimpleNamespace(environment={}), {}, 'cryfs', None)
+
+    def test_fuse_t_records_the_current_installer_link_target(self):
+        self.admit_exfat(True)
+        self.assertEqual(self.admin.call_args.args, (FUSE_T_HELPER,))
+        self.assertEqual(self.case.add_evidence.call_args.args[1]['fuse-t'],
+                         {'path': '/native/current-helper', 'sha256': 'c' * 64})
+
+    def test_unusable_fuse_t_blocks_before_backing_creation(self):
+        with self.assertRaises(CaseBlocked):
+            self.admit_exfat(False)
+        self.case.operation.assert_not_called()
+
     def test_m03_cases_bind_the_distinct_plain_backings_and_verified_inputs(self):
         for backend, filesystem in (('gocryptfs', 'ext4'), ('cryfs', 'exfat')):
             recipe = macos_directory_recipe(backend)
