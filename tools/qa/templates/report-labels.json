@@ -106,7 +106,6 @@
     "io-error": "Injected device I/O error",
     "power-loss": "Abrupt power loss",
     "firefox": "Firefox profile persistence",
-    "signatures": "Release signatures",
     "raid1c-descriptor": "RAID1C descriptor recovery",
     "cryptomator-fence": "Cryptomator mountpoint recovery"
   },

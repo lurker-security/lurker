@@ -31,6 +31,8 @@ def read_supplements(output_roots, labels):
             if not name.endswith(".json") or Path(name).name.startswith("."):
                 continue
             parts = name.split("/")
+            if parts[0] == "signatures":
+                continue
             if len(parts) != 3 or parts[0] not in checks or parts[1] not in (*HOST_IDS, "coordinator"):
                 raise ValueError(f"expected supplemental/CHECK/HOST/RUN.json, found {name}")
             raw = regular_bytes(directory, name)
@@ -41,9 +43,6 @@ def read_supplements(output_roots, labels):
                 if parts[1] != "coordinator":
                     raise ValueError("unexpected control host")
                 source = observation(Path(output), parts[0], Path(name).stem, source)
-            elif "format" in source and parts[:2] == ["signatures", "coordinator"]:
-                from lurker_lab.suites.campaigns.signature_campaign import observation as signature_observation
-                source = signature_observation(Path(output), Path(name).stem, source)
             elif "format" in source:
                 raise ValueError("unsupported supplemental evidence format")
             else:

@@ -656,9 +656,6 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 if selection["campaign"] == "power-loss":
                     from lurker_lab.suites.campaigns.power_worker import run_power
                     return run_power(current, context)
-                if selection["campaign"] == "signatures":
-                    from lurker_lab.suites.openbsd.openbsd_signature_campaign import run_signature
-                    return run_signature(current, context)
                 if selection["campaign"] in {"raid1c-descriptor", "firefox"}:
                     from lurker_lab.suites.campaigns.conformance_worker import run_conformance
                     return run_conformance(current, context)

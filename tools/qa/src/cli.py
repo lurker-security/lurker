@@ -70,10 +70,6 @@ def main(argv=None):
     packages = commands.add_parser("all", help="run all installed-product cases against a published build")
     add_site_argument(packages)
     packages.add_argument("--build", metavar="BUILD_ID", required=True)
-    signatures = commands.add_parser("signatures", help="verify release signatures with a disposable coordinator key")
-    add_site_argument(signatures)
-    signatures.add_argument("--build", metavar="BUILD_ID", required=True)
-    signatures.add_argument("--host", action="append", required=True, help="select at least two hosts, first for single download")
     from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
     campaign = commands.add_parser("campaign", help="run one native campaign on a disposable host")
     add_site_argument(campaign)
@@ -129,21 +125,8 @@ def main(argv=None):
             result = replay_snapshot(directory, args.revision, args.host or "round")
             sys.stdout.write(json_bytes(result).decode())
             return exit_code(result["verdict"])
-        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "campaign", "signatures", "collect", "recover"}
+        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "campaign", "collect", "recover"}
                 else load_site(args.config))
-        if args.action == "signatures":
-            from lurker_lab.suites.campaigns.signature_campaign import run_signatures
-            prepare_layout(site.roots)
-            from lurker_lab.common.packages import release_path
-            from lurker_lab.common.transport.collection_lock import collection_lock
-            release = release_path(site.roots["package_root"], args.build)
-            if not release.is_dir():
-                raise ValueError("unknown build")
-            with collection_lock(release.parent, wait=True):
-                result = run_signatures(qa_base(site), release, args.host)
-            page = publish_full_report([qa_base(site)])
-            sys.stdout.write(json_bytes(result | {"full_report": str(page)}).decode())
-            return {"PASS": 0, "FAIL": 1, "BLOCKED": 2, "ERROR": 2}[result["status"]]
         if args.action == "prepare-reader-seeds":
             prepare_layout(site.roots)
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())

@@ -155,13 +155,23 @@ class ReportCommandTests(unittest.TestCase):
         self.assertIn("not complete", output.getvalue())
         self.assertIn("1 V01–V03 recipes, starting with " + absent, output.getvalue())
 
-    def test_policy_selection_reaches_the_console_runner(self):
-        result = {"round": "pilot-policy", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 13}}
+    def test_disabled_suites_and_signature_checks_stop_before_dispatch(self):
+        pilot = ["pilot", "--build", BUILD, "--host", "debian", "--suite"]
+        with patch("lurker_lab.suites.cli.load_site") as site, redirect_stderr(io.StringIO()):
+            for args in (["signatures"], [*pilot, "policy"], [*pilot, "linux-ufs2-namespace"],
+                         [*pilot, "freebsd-device-storage"]):
+                with self.assertRaises(SystemExit) as stop:
+                    main(args)
+                self.assertEqual(stop.exception.code, 64)
+            site.assert_not_called()
+
+    def test_desktop_selection_reaches_the_console_runner(self):
+        result = {"round": "pilot-desktop", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 13}}
         with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
             self.assertEqual(main(["pilot", "--config", "/site.toml", "--build", BUILD,
-                                   "--host", "debian", "--suite", "policy"]), 2)
-        run.assert_called_once_with("site", BUILD, "debian", suites=["policy"], cases=[])
+                                   "--host", "debian", "--suite", "desktop"]), 2)
+        run.assert_called_once_with("site", BUILD, "debian", suites=["desktop"], cases=[])
 
 
 if __name__ == "__main__":

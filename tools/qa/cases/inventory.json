@@ -393,10 +393,6 @@
       "On supported Linux and BSD fixtures run the installed CLI with tools/qa/cases/test-backends.py --firefox or OpenBSD RAID1C's tools/qa/cases/test-openbsd-raid1c.py --owner-user --firefox, supplying the browser path. As the invoking user write a generated value from a loopback page, close and reopen the vault, then read it in a second Firefox process."
     ],
     [
-      "Release signature",
-      "Use a disposable signing identity. Verify the signed full inventory and a single downloaded artifact. Alter a copy of the inventory and a copy of an artifact independently and require rejection. On OpenBSD verify that an unenrolled signer is rejected, the enrolled intact package is accepted, and a modified copy fails native verification."
-    ],
-    [
       "OpenBSD RAID1C descriptor",
       "Remove only the descriptor on a closed fixture. Auto must refuse without changing either member. Reopen with explicit membership, restore the private descriptor, then verify Auto and both payload reads."
     ],

@@ -12,18 +12,14 @@ from lurker_lab.suites.schema import plan_row
 from lurker_lab.suites.storage.storage_campaign import BACKENDS, FAULTS, campaign_recipe
 
 
-CAMPAIGNS = (*FAULTS, "signatures", DESCRIPTOR, "firefox", "power-loss", "cryptomator-fence")
+CAMPAIGNS = (*FAULTS, DESCRIPTOR, "firefox", "power-loss", "cryptomator-fence")
 
 
 def campaign_catalog(hosts, campaign, *, stress_hosts=()):
     if len(hosts) != 1:
         raise ValueError("select one campaign host")
     host = hosts[0]
-    if host == "openbsd" and campaign == "signatures":
-        from lurker_lab.suites.openbsd.openbsd_signature_campaign import signature_recipe
-        catalog, rows = {"schema": 1, "kind": "qa", "recipes": {}}, []
-        recipes = [signature_recipe()]
-    elif host == "macos" and campaign == "cryptomator-fence":
+    if host == "macos" and campaign == "cryptomator-fence":
         from lurker_lab.suites.macos.macos_fence_campaign import fence_recipe
         catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
         recipes = [fence_recipe()]

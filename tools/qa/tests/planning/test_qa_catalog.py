@@ -74,6 +74,13 @@ class PermissionSelection(unittest.TestCase):
         media["allow_physical_device_tests"] = True
         self.assertEqual({name for name in HOST_IDS if has_assigned_disk(name, media)}, {"freebsd", "netbsd"})
 
+    def test_package_signatures_are_outside_product_qa(self):
+        from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
+
+        self.assertNotIn("signatures", CAMPAIGNS)
+        with self.assertRaisesRegex(ValueError, "unavailable"):
+            assigned_catalog({"openbsd": {}}, {"campaign": "signatures"})
+
     def test_future_stress_case_requires_opt_in(self):
         recipe = {"operation": "stress", "fixture": "none", "parameters": {"hardware_stress": True}}
         self.assertEqual(list(required_permissions(recipe)), ["allow_hardware_stress_tests"])
