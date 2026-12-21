@@ -310,12 +310,6 @@ fn bind(window: &MainWindow) {
         value.bytes().all(|c| c.is_ascii_digit() || c == b'.') && value.matches('.').count() <= 1
     });
     let w = window.as_weak();
-    window.on_credential(move |name| {
-        if let Some(w) = w.upgrade() {
-            logic::set_auth(&w, &name)
-        }
-    });
-    let w = window.as_weak();
     window.on_change_tab(move |i| {
         if let Some(w) = w.upgrade() {
             switch(&w, i)
@@ -781,8 +775,12 @@ mod tests {
             .get_fields()
             .iter()
             .all(|f| f.value != "private test value"));
-        w.invoke_credential("Recipient".into());
-        assert!(!w.get_fields().iter().any(|f| f.kind == "secret"));
+        w.on_browse(|_| {});
+        w.invoke_expand(2, 0);
+        assert_eq!(w.get_auth(), "Recipient");
+        assert!(!choices::project(w.get_fields().iter().collect())
+            .iter()
+            .any(|f| f.kind == "secret"));
         let sample = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
         dropped(&w, std::slice::from_ref(&sample));
         assert_eq!(
@@ -876,6 +874,52 @@ mod tests {
         let mut field = fields.row_data(2).unwrap();
         assert!(choices::clear_credentials(&mut field));
         assert!(field.value.is_empty() && field.alternatives.iter().all(|o| o.draft.is_empty()));
+        w.hide().unwrap();
+    }
+
+    #[test]
+    fn desktop_file_round_trip_uses_only_the_active_credential() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window_with_proxy(true);
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(2);
+        w.on_browse(|_| {});
+        let dir = lurker_core::temporary_fixture().unwrap();
+        let file = dir.path().join("source");
+        let encrypted = dir.path().join("sample.age");
+        let recovered = dir.path().join("restored");
+        let bytes = b"Desktop round trip";
+        std::fs::write(&file, bytes).unwrap();
+        let secret = zeroize::Zeroizing::new(lurker_core::generate_passphrase().unwrap());
+        for (action, source, target) in [
+            ("encrypt", &file, &encrypted),
+            ("decrypt", &encrypted, &recovered),
+        ] {
+            w.invoke_choose_action(action.into());
+            w.invoke_choose_method("age".into());
+            dropped(&w, std::slice::from_ref(source));
+            update(&w, 1, target.to_str().unwrap());
+            w.invoke_expand(2, 0);
+            update(&w, 2, "/not-used");
+            w.invoke_expand(2, 1);
+            animate(&surface);
+            snapshot(&surface, action);
+            update(&w, 2, &secret);
+            w.invoke_submit(false);
+            settle(&w, &surface);
+            assert!(!w.get_error() && target.is_file(), "age {action} failed");
+            let credential = w.get_fields().row_data(2).unwrap();
+            assert!(
+                credential.value.is_empty()
+                    && credential.alternatives.iter().all(|a| a.draft.is_empty())
+            );
+            w.invoke_dismiss();
+        }
+        assert_eq!(std::fs::read(&recovered).unwrap(), bytes);
+        assert_eq!(std::fs::read(&file).unwrap(), bytes);
+        assert_ne!(std::fs::read(&encrypted).unwrap(), bytes);
         w.hide().unwrap();
     }
 

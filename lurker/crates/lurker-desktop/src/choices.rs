@@ -84,22 +84,117 @@ pub fn credential(label: &str, new: bool, file: Option<&str>) -> Field {
     field
 }
 
+/// Keep the backend-specific file combinations. The optional extra
+/// recipient, matching CMS certificate and combined inputs are conditional.
+pub fn file_credentials(fields: &mut Vec<Field>, action: Action, method: &str) {
+    let encrypt = action == Action::Encrypt;
+    let combined = encrypt && method != "age";
+    let mut options = vec![];
+    if encrypt {
+        let gpg = method == "gnupg";
+        options.push(credential_option(
+            "recipient",
+            "Recipient",
+            if gpg { "text" } else { "file" },
+            if gpg {
+                "Fingerprint or public key file"
+            } else {
+                "Choose recipient"
+            },
+            false,
+        ));
+    } else if method == "gnupg" {
+        options.push(credential_option("", "Keyring", "none", "", false));
+    } else {
+        options.push(credential_option(
+            "private-key",
+            "Private Key",
+            "file",
+            "Identity or key path",
+            false,
+        ));
+    }
+    options.push(credential_option(
+        if encrypt { "$new" } else { "$current" },
+        "Passphrase",
+        "secret",
+        "Enter a passphrase",
+        encrypt,
+    ));
+    if method == "gnupg" {
+        options.push(credential_option(
+            "passphrase-file",
+            "Passphrase File",
+            "file",
+            "Passphrase file",
+            false,
+        ));
+    } else if method == "openssl" {
+        options.push(credential_option(
+            "key-file",
+            "Shared Key",
+            "file",
+            "32-byte AES key",
+            encrypt,
+        ));
+    }
+    if combined {
+        options.push(credential_option("", "Combined", "none", "", false));
+    }
+    fields.retain_mut(|f| {
+        match f.key.as_str() {
+            "recipient" if f.label == "More recipients" => f.depends = "Recipient".into(),
+            "certificate" => f.depends = "Private Key".into(),
+            "private-key" | "recipient" | "passphrase-file" | "key-file" | "$current" | "$new" => {
+                if !combined {
+                    return false;
+                }
+                f.depends = "Combined".into();
+            }
+            _ => (),
+        }
+        true
+    });
+    fields.insert(
+        2,
+        Field {
+            key: "$file".into(),
+            label: "Credential".into(),
+            active: -1,
+            alternatives: logic::model(options),
+            ..Default::default()
+        },
+    );
+}
+
 pub fn selected(f: &Field) -> Option<Alternative> {
     f.alternatives.row_data(f.active as usize)
 }
 
 pub fn project(fields: Vec<Field>) -> Vec<Field> {
+    let file_choice = fields
+        .iter()
+        .find(|f| f.key == "$file")
+        .and_then(selected)
+        .map(|a| a.label)
+        .unwrap_or_default();
     let upgrade = fields
         .iter()
         .any(|f| f.key == "upgrade-kdf" && !f.value.is_empty());
     fields
         .into_iter()
         .filter_map(|mut f| {
+            if !f.depends.is_empty() && f.depends != file_choice && file_choice != "Combined" {
+                return None;
+            }
             if upgrade && f.key == "$new" {
                 return None;
             }
             if f.alternatives.row_count() > 0 && f.key != "@source" {
                 let selected = selected(&f)?;
+                if selected.kind == "none" {
+                    return None;
+                }
                 f.key = selected.key;
                 f.kind = selected.kind;
             }
@@ -110,7 +205,7 @@ pub fn project(fields: Vec<Field>) -> Vec<Field> {
 
 // Clear both the visible credential and its collapsed alternatives.
 pub fn clear_credentials(f: &mut Field) -> bool {
-    if !matches!(f.key.as_str(), "$current" | "$new") {
+    if !matches!(f.key.as_str(), "$current" | "$new" | "$file") {
         return false;
     }
     f.value = Default::default();
@@ -165,12 +260,13 @@ fn refresh(w: &MainWindow) {
     w.set_device_target(target.as_ref().is_some_and(|f| f.kind == "device"));
     let auth = fields
         .iter()
-        .find(|f| matches!(f.key.as_str(), "$current" | "$new") && f.alternatives.row_count() > 0)
+        .find(|f| {
+            matches!(f.key.as_str(), "$current" | "$new" | "$file")
+                && f.alternatives.row_count() > 0
+        })
         .and_then(|field| selected(&field))
         .map(|a| a.label);
-    if w.get_tab() != 2 {
-        w.set_auth(auth.unwrap_or_default());
-    }
+    w.set_auth(auth.unwrap_or_default());
     w.invoke_destination_edited();
 }
 

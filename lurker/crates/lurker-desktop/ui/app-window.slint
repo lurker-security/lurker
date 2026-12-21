@@ -61,8 +61,6 @@ export component MainWindow inherits Window {
     in-out property <string> mode-detail;
     in-out property <bool> filesystem-device;
     in-out property <int> filesystem-revision;
-    callback credential(string);
-    in-out property <[string]> credentials;
     in-out property <string> auth;
     in-out property <string> heading;
     in-out property <string> description;
@@ -286,7 +284,7 @@ export component MainWindow inherits Window {
                         }
                         if root.methods.length > 0: Rectangle {
                             background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
-                            height: ((root.credentials.length > 0 ? 114px : 58px) + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
+                            height: (58px + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
                         if root.group == "Recipients" || root.group == "Signatures": HorizontalLayout { height: 57px * Style.z;
                             Text { text: "Method"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
@@ -321,12 +319,6 @@ export component MainWindow inherits Window {
                             text: root.mode-detail; color: Style.secondary; font-size: 13px * Style.z;
                             vertical-alignment: center;
                         }
-                        if root.credentials.length > 0: Rule { background: Style.divider; }
-                        if root.credentials.length > 0: HorizontalLayout { height: 57px * Style.z;
-                            Text { text: "Credential"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
-                            Rectangle { horizontal-stretch: 1; }
-                            Selector { width: 241px * Style.z; y: 10px * Style.z; items: root.credentials; value: root.auth; choose(v) => { root.credential(v); } }
-                        }
                             }
                         }
                         if root.methods.length > 0 && root.fields.length > 0: Rectangle { height: 18px * Style.z; }
@@ -341,8 +333,10 @@ export component MainWindow inherits Window {
                                 selected: root.variant-index; busy: root.busy;
                                 choose(index) => { root.choose-variant(index); }
                             }
-                            if i > 0 && !((f.kind == "size" && root.device-target) || (f.key == "$new" && root.upgrade)): Rule { background: Style.divider; }
-                            if !((f.kind == "size" && root.device-target) || (f.key == "$new" && root.upgrade)): HorizontalLayout {
+                            property <bool> show-field: (f.depends == "" || f.depends == root.auth || root.auth == "Combined")
+                                && !(f.kind == "size" && root.device-target) && !(f.key == "$new" && root.upgrade);
+                            if i > 0 && show-field: Rule { background: Style.divider; }
+                            if show-field: HorizontalLayout {
                                 height: (f.kind == "flag" ? 46px : 57px) * Style.z;
                                 Text { text: f.label; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                                 if f.kind == "mount": Tick {

@@ -185,18 +185,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     window.set_methods(strings(options));
     window.set_method(method.into());
     let mut fields = form(action, tab, method);
-    let choices: &[&str] = match (action, tab, method) {
-        (Encrypt, 2, "age") => &["Passphrase", "Recipient"],
-        (Decrypt, 2, "age") => &["Passphrase", "Private key"],
-        (Encrypt, 2, "gnupg") => &["Recipient", "Passphrase", "Passphrase file", "Combined"],
-        (Decrypt, 2, "gnupg") => &["Keyring", "Passphrase", "Passphrase file"],
-        (Encrypt, 2, "openssl") => &["Recipient", "Passphrase", "Key file", "Combined"],
-        (Decrypt, 2, "openssl") => &["Private key", "Passphrase", "Key file"],
-        _ => &[],
-    };
-    let auth = choices.first().copied().unwrap_or("");
-    window.set_credentials(strings(choices.iter().copied()));
-    window.set_auth(auth.into());
+    window.set_auth("".into());
     if choice.is_some() {
         let old = window.get_fields();
         for field in fields
@@ -223,37 +212,10 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
                     .iter()
                     .any(|f| f.key == "@source" && f.kind == "file"),
     );
-    apply_fields(window, fields, auth);
+    apply_fields(window, fields);
 }
 
-pub fn set_auth(window: &MainWindow, auth: &str) {
-    let a = Action::parse(&window.get_action()).unwrap();
-    let mut fields = form(a, window.get_tab(), &window.get_method());
-    for field in fields.iter_mut().filter(|f| {
-        matches!(
-            f.key.as_str(),
-            "@source" | "@dest" | "size" | "filesystem" | "cipher"
-        )
-    }) {
-        if let Some(old) = window.get_fields().iter().find(|f| f.key == field.key) {
-            *field = old;
-        }
-    }
-    window.set_auth(auth.into());
-    apply_fields(window, fields, auth);
-}
-
-fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
-    if !matches!(auth, "" | "Combined") {
-        fields.retain(|f| match f.key.as_str() {
-            "$current" | "$new" => auth == "Passphrase",
-            "recipient" => auth == "Recipient",
-            "private-key" | "certificate" => auth == "Private key",
-            "key-file" => auth == "Key file",
-            "passphrase-file" => auth == "Passphrase file",
-            _ => true,
-        });
-    }
+fn apply_fields(window: &MainWindow, mut fields: Vec<Field>) {
     fields.sort_by_key(|field| match field.key.as_str() {
         "@dest" if field.kind == "mount" => 3,
         "filesystem" | "cipher" | "force" | "tag" | "degraded" => 2,
@@ -589,6 +551,9 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             ));
         }
     }
+    if file && matches!(a, Encrypt | Decrypt) {
+        crate::choices::file_credentials(&mut fields, a, m);
+    }
     if a.spec().accepts("force") && !directory {
         fields.push(field(
             "force",
@@ -619,6 +584,9 @@ pub fn prepare(
     fields: Vec<Field>,
     confirmed: bool,
 ) -> Result<(Vec<String>, Secrets), String> {
+    if fields.iter().any(|f| f.key == "$file" && f.active < 0) {
+        return Err("Choose a file credential.".into());
+    }
     let fields = crate::choices::project(fields);
     let action = if action == "open" && fields.iter().any(|f| f.kind == "mount" && f.checked) {
         "mount"

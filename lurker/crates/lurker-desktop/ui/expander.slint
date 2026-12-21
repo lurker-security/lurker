@@ -78,7 +78,7 @@ export component Expander inherits Rectangle {
         changed active => { if !active { reveal = false; } }
         property <bool> empty: root.field.value == "";
         changed empty => { if empty { reveal = false; } }
-        property <bool> idle: root.field.active < 0;
+        property <bool> idle: root.field.active < 0 || root.field.kind == "none";
         x: i * (root.gap + (idle ? root.available / root.count : root.compact))
             + (!idle && i > root.field.active ? root.spare : 0px);
         width: idle ? root.available / root.count : root.compact + (active ? root.spare : 0px);
@@ -103,12 +103,12 @@ export component Expander inherits Rectangle {
             clicked => { keys.focus(); root.expand(i); }
         }
         Text {
-            x: 0; width: segment.active ? root.compact : parent.width;
+            x: 0; width: segment.active && !segment.idle ? root.compact : parent.width;
             horizontal-alignment: center; vertical-alignment: center;
             text: option.label; font-weight: 600; font-size: 14px * Style.z;
             color: segment.active ? Style.highlight : Style.ink;
         }
-        if segment.active: HorizontalLayout {
+        if segment.active && !segment.idle: HorizontalLayout {
             x: root.compact; width: root.spare;
             padding-top: 4px * Style.z; padding-bottom: 4px * Style.z; padding-right: 4px * Style.z;
             spacing: 4px * Style.z;
@@ -135,7 +135,7 @@ export component Expander inherits Rectangle {
                 label: segment.reveal ? "Hide passphrase" : "Show passphrase";
                 clicked => { segment.reveal = !segment.reveal; }
             }
-            if !segment.secret: ToolIcon {
+            if !segment.secret && option.kind != "text": ToolIcon {
                 icon: option.kind == "device" ? @image-url("icons/drive.svg") : @image-url("icons/folder.svg");
                 label: "Choose " + option.label; clicked => { root.browse(); }
             }
