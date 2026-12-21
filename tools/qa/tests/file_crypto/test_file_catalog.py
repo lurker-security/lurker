@@ -7,7 +7,7 @@ from lurker_lab.suites.planning.catalog import BITCOIN, key_for
 from lurker_lab.suites.file_crypto.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
 from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.file_crypto.file_catalog import require_file_recipe
-from lurker_lab.suites.file_crypto.file_catalog import CMS_CERTIFICATE_LABELS, CMS_KEY_LENGTH_DIAGNOSTIC, CMS_WRONG_PASSPHRASE, cms_mixed_recipe, cms_recipient_recipe, cms_shared_recipe
+from lurker_lab.suites.file_crypto.file_catalog import CMS_CERTIFICATE_LABELS, CMS_FAILURES, CMS_KEY_LENGTH_DIAGNOSTIC, CMS_WRONG_PASSPHRASE, cms_mixed_recipe, cms_recipient_recipe, cms_shared_recipe
 
 
 class FileCatalogTests(unittest.TestCase):
@@ -108,7 +108,12 @@ class FileCatalogTests(unittest.TestCase):
             self.assertEqual(parts[-1], 'default')
             self.assertIn('invalid-key-exit', identifiers)
             self.assertIn('invalid-key-output-absent', identifiers)
-            self.assertEqual(recipe['parameters']['private_diagnostics'], {'invalid-key': {'key-length': CMS_KEY_LENGTH_DIAGNOSTIC}})
+            self.assertEqual(recipe['parameters']['private_diagnostics'], {
+                'invalid-key': {'key-length': CMS_KEY_LENGTH_DIAGNOSTIC},
+                'passphrase-encrypt': CMS_FAILURES,
+                'raw-key-encrypt': CMS_FAILURES,
+                'hex-key-encrypt': CMS_FAILURES,
+            })
             self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 9, 'modules-directory': 9,
                              'certificate-decrypt': 0, 'private-key-decrypt': 0, 'other': 0})
             for item in recipe['assertions']:
