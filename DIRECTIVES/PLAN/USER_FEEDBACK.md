@@ -11,10 +11,10 @@ Use this rule in the Test Suites configuration. Keep the host list in the
 configuration file. Do not put the list in the test driver.
 
 ```toml
-[gnupg.add_recipients]
-case = "A02"
+[[exclusions]]
+hosts = ["archlinux", "debian", "ubuntu", "fedora"]
+cases = ["A02"]
 variant = "gnupg-add"
-exclude = ["archlinux", "debian", "ubuntu", "fedora"]
 reason = "Installed GnuPG lacks --add-recipients."
 ```
 

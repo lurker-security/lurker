@@ -40,8 +40,18 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   A host that cannot start retains the planned exclusions.
 - [x] Resume collection after the coordinator stopped. Four host reports passed verification.
   The other workers continued with the same round ID.
+- [x] Verify the first seven host reports. All 20 exclusions match the saved rules.
+  The excluded cases have no start time, steps or fixture evidence.
+- [x] Check the saved FreeBSD and Mac CryFS failures. The 40 FreeBSD checks
+  and 21 Mac checks passed. Use only normal close for the recorded session.
+- [x] Use the Linux fallback path for folder sessions. Verify the recorded
+  openSUSE mount. All 59 Linux and related directory checks passed.
+- [x] Verify the NetBSD V05 release check. Of 21 checks, 20 passed.
+  One check requires a native host. Preserve the first failed check.
+- [ ] Run the installed recovery command after collection. Verify these five
+  hosts against their original records. Check Fedora, FreeBSD, the Mac,
+  NetBSD and openSUSE.
 - [ ] Verify the final reports and cleanup. Record unresolved results.
-- [ ] Check the failed CryFS mount on FreeBSD. Keep the lock until normal cleanup is safe.
 - [ ] Check the OpenBSD and RPM changes with the installed suite.
 - [ ] Check the DragonFly BSD terminal after the timeout. Keep its lock while active.
 
