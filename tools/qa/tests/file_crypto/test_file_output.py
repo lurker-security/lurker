@@ -130,7 +130,7 @@ class FileOutputCaseTests(unittest.TestCase):
     def test_cms_output_semantics_bind_exactly_two_query_pairs(self):
         self.require_pass('openssl')
 
-    def test_mac_checks_every_refusal_before_forced_replacement_on_each_backend(self):
+    def test_mac_checks_forced_replacement_then_every_refusal_on_each_backend(self):
         for backend in ('age', 'gnupg', 'openssl'):
             with self.subTest(backend=backend):
                 control = OutputControl(self)
@@ -140,7 +140,8 @@ class FileOutputCaseTests(unittest.TestCase):
                 self.assertEqual([name for name in steps if '-refuse-' in name and name.endswith('-objects-unchanged')],
                                  [f'{action}-refuse-{kind}-objects-unchanged'
                                   for action in ('encrypt', 'decrypt') for kind in REFUSALS])
-                self.assertIn('decrypt-force-original-inode-preserved', steps)
+                self.assertLess(steps.index('decrypt-force-original-inode-preserved'),
+                                steps.index('encrypt-refuse-existing-fixtures-ready'))
                 self.assertEqual(result['cleanup'], 'clean')
 
     def test_mac_detects_a_backend_invocation_during_decryption_refusal(self):
@@ -194,6 +195,14 @@ class FileOutputCaseTests(unittest.TestCase):
         self.control.change('print(reason,file=sys.stderr)', "print('unclassified error',file=sys.stderr)")
         result = self.control.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'encrypt-refuse-existing-diagnostic'))
+
+    def test_refusal_diagnostic_cannot_hide_a_signal_exit(self):
+        self.control.change('# REFUSAL_SUCCESS', """import signal
+ print(reason, file=sys.stderr, flush=True)
+ signal.raise_signal(signal.SIGTERM)""")
+        result = self.control.execute()
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'encrypt-refuse-existing-diagnostic'))
+        self.assertFalse(self.control.case.retained)
 
     def test_refusal_requires_nonzero_exit(self):
         self.control.change('# REFUSAL_SUCCESS', "print(reason,file=sys.stderr);raise SystemExit(0)")
