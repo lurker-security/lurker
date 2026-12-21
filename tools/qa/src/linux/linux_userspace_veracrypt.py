@@ -34,7 +34,8 @@ def linux_userspace_veracrypt_recipe(host, identifier='V04'):
     diagnostic = {'wrong': {'passphrase': 'Incorrect password.',
                             'passphrase-or-format': 'Incorrect password or not a VeraCrypt volume'}}
     if identifier == 'V05':
-        diagnostic = {label: {'active-session': 'Container has an active userspace session.'} for label in DUPLICATES}
+        diagnostic = {'duplicate-original': {'active-session': 'Session is already mounted.'},
+                      'duplicate-hardlink': {'active-session': 'Container has an active userspace session.'}}
     elif identifier == 'V06':
         diagnostic = {'busy': {'fuse-close': 'fusermount3 failed:', 'device-busy': 'Device or resource busy'}}
     checks = [assertion('installed-artifact-match'), assertion('native-inventory-readable'),
@@ -70,6 +71,8 @@ class UserspaceVeraCrypt:
         self.case, self.inputs, self.identity = case, inputs, identity
         self.binary = installed_candidate(case, state)
         self.environment = private_environment(case, inputs)
+        # The CLI uses this private directory when the system runtime is absent.
+        self.environment['XDG_RUNTIME_DIR'] = self.environment['TMPDIR']
         self.temporary = Path(self.environment['TMPDIR'])
         self.runtime = userspace_directory(self.temporary)
         self.source = case.work / 'payload/image'
@@ -85,7 +88,7 @@ class UserspaceVeraCrypt:
         return (self.inventory(label, cleanup=cleanup) == self.before and no_private_sessions(self.temporary))
 
     def argv(self, action, operands):
-        return [self.binary, action, '--method', 'veracrypt', *map(str, operands)]
+        return [self.binary, action, '--method', 'veracrypt', '--mode', 'unprivileged', *map(str, operands)]
 
     def terminal(self, label, action, operands, secret):
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
@@ -160,7 +163,7 @@ class UserspaceVeraCrypt:
                     return hashlib.sha256(PAYLOAD).hexdigest()
                 return hashlib.sha256(stream.read(len(PAYLOAD) + 1)).hexdigest()
 
-    def duplicate(self, secret, mount, digest):
+    def duplicate(self, mount, digest):
         case = self.case
         alias = self.source.with_name('duplicate-source')
         other = self.target.with_name('duplicate-mount')
@@ -171,7 +174,10 @@ class UserspaceVeraCrypt:
         try:
             case.check('duplicate-fixture-ready', mount_at(other) is None and self.observe('duplicate-before', alias=alias) == mount)
             for label, source in zip(DUPLICATES, (self.source, alias), strict=True):
-                result = self.terminal(label, 'mount', [source, other], secret)
+                # The CLI rejects the active path and inode before it asks for a passphrase.
+                result = case.private_operation(label, self.argv('mount', [source, other]), case.work,
+                                                self.environment, self.inputs, timeout_seconds=90)
+                terminal_check(case, label + '-terminal-protocol', result)
                 case.check(label + '-refused', type(result['exit']) is int and result['exit'] > 0
                            and result['diagnostics'].get('active-session') is True)
                 case.check(label + '-source-stable', mount_at(other) is None
@@ -235,7 +241,7 @@ class UserspaceVeraCrypt:
             case.check(phase + '-payload-match', digest == hashlib.sha256(PAYLOAD).hexdigest()
                        and self.observe(phase + '-before-close') == mount)
             if phase == 'write' and case.recipe['id'] == 'V05':
-                self.duplicate(correct, mount, digest)
+                self.duplicate(mount, digest)
             elif phase == 'write' and case.recipe['id'] == 'V06':
                 self.busy(mount, digest)
             case.command(phase + '-close-exit', self.argv('unmount', [self.target]), case.work, self.environment)
