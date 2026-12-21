@@ -1,4 +1,4 @@
-"""Separate native PQ keyrings, owned agents, and private recipient files."""
+"""Separate native OpenPGP keyrings, owned agents, and private recipient files."""
 
 import os
 from pathlib import Path
@@ -21,7 +21,10 @@ PRIVATE_STDOUT = ('import os,sys;os.umask(0o077);fd=os.open(sys.argv[1],os.O_WRO
 
 
 class GnuPGRecipients:
-    def __init__(self, case, inputs, *, accepted_agent_exits=(0,)):
+    def __init__(self, case, inputs, *, accepted_agent_exits=(0,), key_type='cv25519'):
+        if key_type not in {'cv25519', 'pq'}:
+            raise ValueError('Unknown GnuPG recipient profile')
+        self.key_type = key_type
         self.case, self.inputs = case, inputs
         self.accepted_agent_exits = accepted_agent_exits
         self.gpg = Path(inputs.tools['gpg']).resolve()
@@ -48,7 +51,7 @@ class GnuPGRecipients:
         if not result['protocol_valid'] or result['status'] != 'completed' or result['exit'] != 0:
             if self.case.retained:
                 self.case.check('recipient-fixtures-ready', False, failure_reason='timeout' if result['retained'] else 'assertion')
-            self.case.block('setup', {'capability': 'file.gnupg-pq', 'fixture_operation': label,
+            self.case.block('setup', {'capability': 'file.gnupg-' + self.key_type, 'fixture_operation': label,
                                     'protocol_valid': result['protocol_valid'], 'exit': result['exit']})
         return result
 
@@ -83,16 +86,26 @@ class GnuPGRecipients:
                 self.case.add_evidence(name + '-agent-startup', scope.ready)
                 self.case.retained.extend(scope.retained())
                 self.case.check('recipient-fixtures-ready', False)
-            self.command(name + '-recipient-generate', [*self.native(name), '--pinentry-mode', 'loopback',
-                         '--passphrase=', '--quick-generate-key', name + ' <' + name + '@lurker.invalid>',
-                         'pqc', 'default', '0'], environment)
+            generate = [*self.native(name), '--pinentry-mode', 'loopback', '--passphrase=']
+            public_keys = [*self.native(name), '--with-colons', '--with-fingerprint', '--with-fingerprint', '--list-keys']
+            primary = ('pqc', 'default') if self.key_type == 'pq' else ('ed25519', 'cert')
+            self.command(name + '-recipient-generate', [*generate, '--quick-generate-key',
+                         name + ' <' + name + '@lurker.invalid>', *primary, '0'], environment)
+            fingerprint = None
+            if self.key_type == 'cv25519':
+                listing = self.root / (name + '.primary')
+                self.command(name + '-primary-profile', public_keys, environment, output=listing)
+                fingerprint = public_key_profile(listing, profile='primary').get('fingerprint')
+                if not fingerprint:
+                    self.case.block('setup', {'capability': 'file.gnupg-ed25519', 'fixture_operation': name + '-primary-profile'})
+                self.command(name + '-encryption-subkey', [*generate, '--quick-add-key', fingerprint,
+                             'cv25519', 'encr', '0'], environment)
             listing = self.root / (name + '.listing')
-            self.command(name + '-recipient-profile', [*self.native(name), '--with-colons', '--with-fingerprint',
-                         '--with-fingerprint', '--list-keys'], environment, output=listing)
-            profile = public_key_profile(listing)
-            if profile.get('valid') is not True:
-                self.case.block('setup', {'capability': 'file.gnupg-pq', 'fixture_operation': name + '-public-profile',
-                                        'profile': profile})
+            self.command(name + '-recipient-profile', public_keys, environment, output=listing)
+            profile = public_key_profile(listing, profile=self.key_type)
+            if profile.get('valid') is not True or (fingerprint and profile['fingerprint'] != fingerprint):
+                self.case.block('setup', {'capability': 'file.gnupg-' + self.key_type,
+                                         'fixture_operation': name + '-public-profile', 'profile': profile})
             self.profiles[name] = profile
             public = self.root / (name + '.asc')
             self.command(name + '-recipient-export', [*self.native(name), '--armor', '--output', public,

@@ -21,12 +21,12 @@ def recipient_profile_matches(profile, parameters, expected_bytes):
             or any(profile.get(name) != value for name, value in parameters['content_profile'].items())):
         return False
     recipients = profile.get('recipients', [])
-    if len(recipients) != 2 or any(item.get('kind') != 'kem' for item in recipients):
+    expected = parameters['certificate_profiles']
+    if len(recipients) != 2 or {item.get('kind') for item in recipients} != {'rsa', 'ecdh'}:
         return False
-    actual = sorted(recipients, key=lambda item: item.get('kem_algorithm', ''))
-    expected = sorted(parameters['kem_profiles'], key=lambda item: item['kem_algorithm'])
-    return all(item.get('identifier_bytes', 0) > 0 and all(item.get(name) == value for name, value in required.items())
-               for item, required in zip(actual, expected, strict=True))
+    return all(item.get('identifier_bytes', 0) > 0
+               and all(item.get(name) == value for name, value in expected[item['kind']].items())
+               for item in recipients)
 
 
 def cms_recipients(case, inputs, identity, state, fixture):
@@ -72,8 +72,10 @@ def cms_recipients(case, inputs, identity, state, fixture):
         case.check('cms-recipient-profile', recipient_profile_matches(profile, case.recipe['parameters'], len(data)))
         for person, credential in recipients.items():
             destination = payload / (person + '.pdf')
+            # Use the RSA key alone. Supply the matching certificate with the EC key.
+            certificate = [] if person == 'alice' else ['--certificate', str(credential['certificate'])]
             result = case.private_operation(person + '-decrypt', [binary, 'decrypt', '--method', 'openssl', '--private-key', str(credential['key']),
-                '--certificate', str(credential['certificate']), str(cipher), str(destination)], case.work, environment, inputs)
+                *certificate, str(cipher), str(destination)], case.work, environment, inputs)
             terminal_check(case, person + '-decrypt-terminal-protocol', result)
             case.check(person + '-decrypt-exit', result['exit'])
             restored_file(case, person + '-restored-file', destination, expected, data, person + '-restored-byte-match', person + '-restored-private')

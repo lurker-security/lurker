@@ -36,6 +36,10 @@ class NativeCMS:
         self.bio_free = bind('BIO_free_all', None, pointer)
         self.cms_new = bind('CMS_encrypt', pointer, pointer, pointer, pointer, unsigned)
         self.add_certificate = bind('CMS_add1_recipient_cert', pointer, pointer, pointer, unsigned)
+        self.certificate_key = bind('X509_get0_pubkey', pointer, pointer)
+        self.key_type = bind('EVP_PKEY_is_a', integer, pointer, c.c_char_p)
+        self.key_context = bind('CMS_RecipientInfo_get0_pkey_ctx', pointer, pointer)
+        self.key_option = bind('EVP_PKEY_CTX_ctrl_str', integer, pointer, c.c_char_p, c.c_char_p)
         self.add_key = bind('CMS_add0_recipient_key', pointer, pointer, integer, pointer, size, pointer, size, pointer, pointer, pointer)
         self.add_password = bind('CMS_add0_recipient_password', pointer, pointer, integer, integer, integer, pointer, c.c_ssize_t, pointer)
         self.cms_write = bind('i2d_CMS_bio_stream', integer, pointer, pointer, pointer, integer)
@@ -138,6 +142,17 @@ class NativeCMS:
         owned.append(value)
         return value
 
+    def add_recipient(self, envelope, certificate):
+        key = self.required(self.certificate_key(certificate))
+        rsa = self.key_type(key, b'RSA') == 1
+        # CMS_KEY_PARAM gives the caller the RSA recipient context.
+        recipient = self.required(self.add_certificate(envelope, certificate, 0x40000 if rsa else 0))
+        if rsa:
+            context = self.required(self.key_context(recipient))
+            for name, value in ((b'rsa_padding_mode', b'oaep'), (b'rsa_oaep_md', b'sha256')):
+                if self.key_option(context, name, value) <= 0:
+                    raise ValueError('Cannot select RSA-OAEP with SHA-256 for the CMS fixture')
+
     def encrypt_envelope(self, data, *, certificates=(), key=None, passphrase=None):
         self.validate_envelope(data, certificates, key, passphrase)
         self.clear_errors()
@@ -146,7 +161,7 @@ class NativeCMS:
         self.envelopes.append(envelope)
         for encoded in certificates:
             certificate = self.read_pem(self.read_certificate, encoded, self.certificates)
-            self.required(self.add_certificate(envelope, certificate, 0))
+            self.add_recipient(envelope, certificate)
         for mode, secret in (('key', key), ('passphrase', passphrase)):
             if secret is not None:
                 self.add_shared(envelope, mode, secret)

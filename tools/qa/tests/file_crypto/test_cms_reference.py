@@ -3,13 +3,35 @@ from pathlib import Path
 import tempfile
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, sha256_file
 from lurker_lab.suites.file_crypto.cms_reference import NativeCMS, private_bytes, run
 
 
 class CMSReferenceInputTests(unittest.TestCase):
+    def test_only_rsa_certificates_select_oaep_with_sha256(self):
+        reference = Mock(required=NativeCMS.required)
+        reference.key_type.return_value = 1
+        reference.key_option.return_value = 1
+        NativeCMS.add_recipient(reference, 12, 13)
+        reference.add_certificate.assert_called_once_with(12, 13, 0x40000)
+        context = reference.key_context.return_value
+        self.assertEqual(reference.key_option.call_args_list,
+                         [call(context, b'rsa_padding_mode', b'oaep'), call(context, b'rsa_oaep_md', b'sha256')])
+        reference.reset_mock()
+        reference.key_type.return_value = 0
+        NativeCMS.add_recipient(reference, 12, 14)
+        reference.add_certificate.assert_called_once_with(12, 14, 0)
+        reference.key_option.assert_not_called()
+
+    def test_reject_failed_rsa_option_selection(self):
+        reference = Mock(required=NativeCMS.required)
+        reference.key_type.return_value = 1
+        reference.key_option.side_effect = [1, -2]
+        with self.assertRaisesRegex(ValueError, 'RSA-OAEP'):
+            NativeCMS.add_recipient(reference, 12, 13)
+
     def test_changed_library_is_refused_before_loading_any_native_code(self):
         with tempfile.TemporaryDirectory() as name:
             path = Path(name) / 'not-a-library'

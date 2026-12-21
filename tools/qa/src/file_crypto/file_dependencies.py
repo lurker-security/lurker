@@ -10,7 +10,7 @@ from lurker_lab.common.records import sha256_file
 from .age_passphrase import file_observation
 from lurker_lab.suites.packages.elf_runtime import SYSTEMS
 from .file_dependencies_recipe import FILE_DEPENDENCY_FACTS, file_dependencies_recipe
-from .file_discovery import discovery_candidates
+from .file_discovery import runtime_candidates
 from lurker_lab.suites.packages.installed import installed_candidate, installed_under_lock
 from lurker_lab.suites.packages.installed_files import observe_files
 from .isolation_authority import administrator_python
@@ -120,11 +120,12 @@ def file_dependencies(case, inputs, identity, state, fixture, lock):
                    and public.get('uid') == identity.uid and public.get('mode') == 0o600)
         absent, present = prepared.get('missing', {}), prepared.get('present', {})
         absent, present = (value if isinstance(value, dict) else {} for value in (absent, present))
+        paths = [record['path'] for record in specification['files']]
         case.check('missing-backend-absent', absent.get('backend') == missing and absent.get('absent') is True
                    and absent.get('present') == [] and absent.get('search_path') == specification['search_path']
-                   and absent.get('candidates') == discovery_candidates(missing, specification['search_path']))
-        candidates = discovery_candidates(retained, specification['search_path'])
-        copied_retained = sorted(record['path'] for record in specification['files'] if record['path'] in candidates)
+                   and absent.get('candidates') == runtime_candidates(missing, specification['search_path'], paths))
+        candidates = runtime_candidates(retained, specification['search_path'], paths)
+        copied_retained = sorted(set(paths).intersection(candidates))
         present_paths = present.get('present', [])
         case.check('retained-backend-present', present.get('backend') == retained and present.get('absent') is False
                    and bool(copied_retained) and isinstance(present_paths, list) and all(isinstance(path, str) for path in present_paths)

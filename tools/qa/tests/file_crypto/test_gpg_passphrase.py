@@ -56,6 +56,7 @@ else:
  data=payload[::-1]
  if '--status-fd' in args:
   print('[GNUPG:] DECRYPTION_INFO 2 9 0')
+  print('[GNUPG:] DECRYPTION_OKAY')
   # WRONG_REFERENCE
 with os.fdopen(os.open(destination,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),'wb') as output:output.write(data)
 # WRONG_MODE
@@ -143,6 +144,16 @@ class GnuPGPassphraseCaseTests(unittest.TestCase):
 
     def test_embedded_status_text_cannot_prove_the_payload_cipher(self):
         self.gpg.write_text(self.gpg.read_text().replace("print('[GNUPG:] DECRYPTION_INFO 2 9 0')", "print('prefix [GNUPG:] DECRYPTION_INFO 2 9 0 suffix')"))
+        result = self.execute()
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'passphrase-reference-cipher-profile'))
+
+    def test_reference_requires_completion_before_plaintext_comparison(self):
+        self.gpg.write_text(self.gpg.read_text().replace("print('[GNUPG:] DECRYPTION_OKAY')", "data=b'wrong'"))
+        result = self.execute()
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'passphrase-reference-authenticated'))
+
+    def test_conflicting_cipher_profiles_cannot_pass(self):
+        self.gpg.write_text(self.gpg.read_text().replace('# WRONG_REFERENCE', "print('[GNUPG:] DECRYPTION_INFO 0 9 2')"))
         result = self.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'passphrase-reference-cipher-profile'))
 

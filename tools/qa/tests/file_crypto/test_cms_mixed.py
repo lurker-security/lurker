@@ -25,7 +25,7 @@ def crypt(data,secret,mode,action):
   shared_recipient=key_recipient();shared_recipient=shared_recipient[:-40]+hmac.digest(shared_key,payload,'sha256')+bytes(8)
   password=password_recipient();password=password[:-48]+hmac.digest(secret,payload,'sha256')+bytes(16)
   # WRONG_PASSWORD_PROFILE
-  recipients=[kem_recipient(),kem_recipient(kem=ML_KEM_1024),shared_recipient,password]
+  recipients=[rsa_recipient(),ecdh_recipient(),shared_recipient,password]
   # WRONG_RECIPIENTS
   return envelope(b''.join(recipients),payload=payload)
  auth=decode(data).children[1].children[0];payload=bytes(auth.children[2].children[2].value)
@@ -152,8 +152,8 @@ class CMSMixedCaseTests(unittest.TestCase):
         result = self.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'cms-mixed-profile'))
 
-    def test_missing_second_kem_type_cannot_be_hidden_by_shared_credentials(self):
-        self.binary.write_text(self.binary.read_text().replace('# WRONG_RECIPIENTS', 'recipients[1]=kem_recipient()'))
+    def test_missing_ec_certificate_cannot_be_hidden_by_shared_credentials(self):
+        self.binary.write_text(self.binary.read_text().replace('# WRONG_RECIPIENTS', 'recipients[1]=rsa_recipient()'))
         result = self.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'cms-mixed-profile'))
 

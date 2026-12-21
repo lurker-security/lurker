@@ -1,4 +1,4 @@
-"""Installed CMS envelope with two KEM recipients, a shared key and a passphrase."""
+"""Installed CMS envelope with RSA and EC recipients, a shared key and a passphrase."""
 
 from collections import Counter
 import hashlib
@@ -23,13 +23,15 @@ def mixed_profile_matches(profile, parameters, expected_bytes):
     if profile.get('valid') is not True:
         return False
     recipients = profile.get('recipients', [])
-    if Counter(item.get('kind') for item in recipients) != {'kem': 2, 'key': 1, 'password': 1}:
+    if Counter(item.get('kind') for item in recipients) != {'rsa': 1, 'ecdh': 1, 'key': 1, 'password': 1}:
         return False
-    groups = {kind: profile | {'recipients': [item for item in recipients if item['kind'] == kind]}
-              for kind in ('kem', 'key', 'password')}
-    return (recipient_profile_matches(groups['kem'], parameters, expected_bytes)
-            and shared_profile_matches(groups['key'], parameters, 'key', expected_bytes)
-            and shared_profile_matches(groups['password'], parameters, 'passphrase', expected_bytes))
+
+    def group(*kinds):
+        return profile | {'recipients': [item for item in recipients if item['kind'] in kinds]}
+
+    return (recipient_profile_matches(group('rsa', 'ecdh'), parameters, expected_bytes)
+            and shared_profile_matches(group('key'), parameters, 'key', expected_bytes)
+            and shared_profile_matches(group('password'), parameters, 'passphrase', expected_bytes))
 
 
 def cms_mixed(case, inputs, identity, state, fixture):

@@ -6,7 +6,7 @@ from lurker_lab.common.records import reject_constant, unique_object
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.planning.catalog import BITCOIN
 from lurker_lab.suites.packages.elf_runtime import MAX_FILE, MAX_TOTAL, SYSTEMS, elf_header, file_identity
-from .file_discovery import GPG_DIRECTORIES, OPENSSL_FALLBACKS, absolute_path, absent_candidates, discovery_candidates
+from .file_discovery import GPG_DIRECTORIES, OPENSSL_FALLBACKS, absolute_path, absent_candidates, discovery_candidates, runtime_candidates
 from .isolation_authority import native_guards
 from .isolation_files import copy_runtime_file, owned_directory, validate_runtime_file
 from .isolation_input import public_input_bytes, public_input_packet, seed_public_input
@@ -36,7 +36,7 @@ def administrator_source(system, profile='lifecycle'):
     if profile not in ('lifecycle', 'file-case'):
         raise ValueError('unknown isolated administrator source profile')
     guards = native_guards(system)
-    functions = [unique_object, reject_constant, load_json, absolute_path, discovery_candidates, absent_candidates,
+    functions = [unique_object, reject_constant, load_json, absolute_path, discovery_candidates, runtime_candidates, absent_candidates,
                  file_identity, elf_header, validate_runtime_file, owned_directory, copy_runtime_file,
                  public_input_packet, public_input_bytes, seed_public_input, validate_isolation_spec,
                  native_file_devices, device_tree_records, create_file_devices, device_query, device_mounts, device_rulesets,

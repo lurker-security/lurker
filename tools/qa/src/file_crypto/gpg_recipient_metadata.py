@@ -3,7 +3,7 @@
 import os
 import stat
 
-from .gpg_keyring import PQ_ALGORITHMS
+from .gpg_keyring import ECDH_ALGORITHMS, PQ_ALGORITHMS
 from .gpg_metadata import symmetric_key_fields
 
 
@@ -89,6 +89,13 @@ def observe_recipient_prefix(stream):
                 'encrypted_data_aead': aead}
     except (OSError, ValueError):
         return {'schema': 1, 'valid': False, 'problem': 'malformed-openpgp-recipient-prefix'}
+
+
+def ecdh_recipients(profile, count):
+    recipients = profile.get('recipients', [])
+    return (profile.get('valid') is True and len(recipients) == count
+            and all(item['algorithm'] in ECDH_ALGORITHMS for item in recipients)
+            and profile.get('encrypted_data_cipher') in (None, 9))
 
 
 def recipient_profile(path):

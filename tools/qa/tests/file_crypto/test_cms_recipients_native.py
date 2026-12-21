@@ -20,20 +20,22 @@ def crypt(data,secret,mode,action):
   with open(path,'rb') as incoming:
    if hashlib.file_digest(incoming,'sha256').hexdigest()!=expected:raise SystemExit(126)
  assert action=='encrypt'
- args=['cms','-encrypt','-binary','-aes-256-gcm','-stream','-in',str(source),'-outform','DER',*map(str,certificates)]
+ args=['cms','-encrypt','-binary','-aes-256-gcm','-stream','-in',str(source),'-outform','DER',
+       '-recip',str(certificates[0]),'-keyopt','rsa_padding_mode:oaep','-keyopt','rsa_oaep_md:sha256',
+       '-recip',str(certificates[1])]
  result=subprocess.run([NATIVE_OPENSSL,*args],capture_output=True)
  if result.returncode:raise SystemExit(2)
  return result.stdout
 '''
 
 
-@unittest.skipUnless(os.environ.get('LURKER_LAB_CMS_KEM_TOOLS'), 'native CMS KEM tools were not explicitly assigned')
+@unittest.skipUnless(os.environ.get('LURKER_LAB_CMS_TOOLS'), 'native CMS tools were not explicitly assigned')
 class NativeCMSRecipientControls(unittest.TestCase):
     def setUp(self):
         self.control = controls.CMSRecipientCaseTests()
         self.control.setUp()
         self.addCleanup(self.control.doCleanups)
-        tools = json.loads(Path(os.environ['LURKER_LAB_CMS_KEM_TOOLS']).read_text())
+        tools = json.loads(Path(os.environ['LURKER_LAB_CMS_TOOLS']).read_text())
         self.assertEqual(set(tools), {'openssl', 'library'})
         self.assertTrue(Path(tools['openssl']).is_absolute() and os.access(tools['openssl'], os.X_OK))
         archive = self.control.fixture.root / 'native-tools.zip'
@@ -52,7 +54,7 @@ class NativeCMSRecipientControls(unittest.TestCase):
         self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'),
                          result['steps'][-1]['id'] if result['steps'] else 'no-executed-assertion')
 
-    def test_native_two_kem_recipients_and_four_independent_restorations(self):
+    def test_native_rsa_and_ec_recipients_and_four_independent_restorations(self):
         self.verify('debian')
 
     def test_mac_recipe_with_native_crypto(self):

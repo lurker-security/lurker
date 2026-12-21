@@ -41,6 +41,15 @@ class IsolationSpecControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'missing dependency'):
                 self.verify(changed)
 
+    def test_a_new_versioned_executable_cannot_bypass_dependency_isolation(self):
+        for path in ('/usr/local/bin/eopenssl42', '/opt/homebrew/opt/openssl@4.2/bin/openssl'):
+            changed = copy.deepcopy(self.specification)
+            changed.update(missing='openssl', search_path='')
+            changed['files'][1]['path'] = '/usr/bin/gpg'
+            changed['files'].append(self.record | {'path': path})
+            with self.assertRaisesRegex(ValueError, 'missing dependency'):
+                self.verify(changed)
+
     def test_both_optional_backends_cannot_be_omitted_or_silently_collapsed(self):
         changed = copy.deepcopy(self.specification)
         changed['files'].pop()

@@ -1,4 +1,4 @@
-"""Observe CMS shared and KEM recipient metadata without publishing key bytes."""
+"""Observe CMS recipient metadata without publishing key bytes."""
 
 import os
 import stat
@@ -14,6 +14,9 @@ AES256_CBC = '2.16.840.1.101.3.4.1.42'
 PBKDF2 = '1.2.840.113549.1.5.12'
 HMAC_SHA1 = '1.2.840.113549.2.7'
 PWRI_KEK = '1.2.840.113549.1.9.16.3.9'
+RSA_OAEP = '1.2.840.113549.1.1.7'
+SHA256 = '2.16.840.1.101.3.4.2.1'
+EC_PUBLIC_KEY = '1.2.840.10045.2.1'
 KEM_OTHER_RECIPIENT = '1.2.840.113549.1.9.16.13.3'
 ML_KEM_768 = '2.16.840.1.101.3.4.4.2'
 ML_KEM_1024 = '2.16.840.1.101.3.4.4.3'
@@ -37,14 +40,14 @@ def octets(node, tag=4):
     return len(node.value)
 
 
-def kem_identifier(node):
+def recipient_identifier(node):
     if node.tag == 128 and 1 <= len(node.value) <= 64:
         return 'subject-key-identifier', len(node.value)
     issuer, serial = children(node, 48, 2)
     # RFC 5280 bounds positive certificate serial numbers to 20 octets.
     if (issuer.tag != 48 or serial.tag != 2 or not 1 <= len(serial.value) <= 20
             or serial.value[0] & 128 or not any(serial.value)):
-        raise ValueError('invalid CMS KEM issuer and serial identifier')
+        raise ValueError('invalid CMS issuer and serial identifier')
     for rdn in issuer.children:
         for attribute in children(rdn, 49, 1, 128):
             pair = children(attribute, 48, 2)
@@ -65,7 +68,7 @@ def kem_recipient(node):
     fields = children(outer[1], 48, 8, 9)
     if integer(fields[0]) != 0:
         raise ValueError('unsupported CMS KEM recipient version')
-    kind, identifier_bytes = kem_identifier(fields[1])
+    kind, identifier_bytes = recipient_identifier(fields[1])
     kem, kem_params = profiled_algorithm(fields[2])
     kdf, kdf_params = profiled_algorithm(fields[4])
     kek_bytes, ukm_bytes = integer(fields[5]), None
@@ -82,7 +85,45 @@ def kem_recipient(node):
             'wrap_algorithm': wrap, 'wrap_parameters': wrap_params, 'wrapped_key_bytes': wrapped_bytes}
 
 
+def rsa_recipient(node):
+    version, identifier, transport, wrapped = children(node, 48, 4)
+    kind, size = recipient_identifier(identifier)
+    name, parameters = algorithm(transport)
+    if integer(version) != 0 or kind != 'issuer-and-serial' or name != RSA_OAEP or parameters is None:
+        raise ValueError('Expected an RSA-OAEP certificate recipient')
+    fields = children(parameters, 48, 1, 3)
+    if [field.tag for field in fields] not in ([160], [160, 161], [160, 162], [160, 161, 162]):
+        raise ValueError('Missing or ambiguous RSA-OAEP hash')
+    digest, _ = algorithm(children(fields[0], 160, 1)[0])
+    return {'kind': 'rsa', 'identifier_bytes': size, 'wrap_algorithm': name, 'hash': digest,
+            'wrapped_key_bytes': octets(wrapped)}
+
+
+def ecdh_recipient(node):
+    fields = children(node, 161, 4, 5)
+    originator = children(children(fields[1], 160, 1)[0], 161, 2)
+    name, _ = algorithm(originator[0])
+    if integer(fields[0]) != 3 or name != EC_PUBLIC_KEY or originator[1].tag != 3 or len(originator[1].value) < 2:
+        raise ValueError('Expected a CMS EC originator key')
+    if len(fields) == 5:
+        octets(children(fields[2], 161, 1)[0])
+    agreement, parameters = algorithm(fields[-2])
+    if parameters is None:
+        raise ValueError('Missing CMS key wrap algorithm')
+    wrap, _ = algorithm(parameters)
+    identifier, wrapped = children(children(fields[-1], 48, 1)[0], 48, 2)
+    kind, size = recipient_identifier(identifier)
+    if kind != 'issuer-and-serial':
+        raise ValueError('Expected an EC certificate recipient')
+    return {'kind': 'ecdh', 'identifier_bytes': size, 'agreement': agreement,
+            'wrap_algorithm': wrap, 'wrapped_key_bytes': octets(wrapped)}
+
+
 def recipient(node):
+    if node.tag == 48:
+        return rsa_recipient(node)
+    if node.tag == 161:
+        return ecdh_recipient(node)
     if node.tag == 164:
         return kem_recipient(node)
     fields = children(node, node.tag, 4)

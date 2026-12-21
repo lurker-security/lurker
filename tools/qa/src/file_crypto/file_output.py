@@ -17,6 +17,16 @@ from lurker_lab.suites.packages.installed import installed_candidate, private_en
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, observe_tree
 
 
+# A refusal must work without a passphrase. Give the CLI no controlling
+# terminal. An early prompt then fails without leaving a waiting child.
+NO_TERMINAL = """import subprocess,sys
+status = subprocess.run(sys.argv[1:], stdin=subprocess.DEVNULL, start_new_session=True).returncode
+if status < 0:
+    print('Refusal command stopped by signal', file=sys.stderr)
+raise SystemExit(status)
+"""
+
+
 def staging_observation(case):
     count, entries, valid = 0, 0, True
     for name in ('payload', 'home', 'tmp'):
@@ -120,28 +130,6 @@ def file_output(case, inputs, identity, state, fixture):
         original_source = object_snapshot(source)
         credential = secrets.token_urlsafe(32).encode('ascii')
         for action, incoming, destination in (('encrypt', source, cipher), ('decrypt', cipher, restored)):
-            for kind in parameters['refusals']:
-                label = action + '-refuse-' + kind
-                private_input, refused, paths = refusal_fixture(payload, label, kind, incoming.read_bytes())
-                before = {name: object_snapshot(path) for name, path in paths.items()}
-                case.check(label + '-fixtures-ready', all(item.get('valid') is True for item in before.values()))
-                native_before = native_observation()
-                flags = [] if kind == 'existing' else ['--force']
-                result = case.private_operation(label,
-                    [binary, action, '--method', backend, '--passphrase', *flags, str(private_input), str(refused)],
-                    case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
-                terminal_check(case, label + '-terminal-protocol', result)
-                case.check(label + '-exit', result['exit'])
-                case.check(label + '-diagnostic', result['diagnostics'].get('refusal') is True)
-                after = {name: object_snapshot(path) for name, path in paths.items()}
-                case.add_evidence(label + '-objects', {'before': before, 'after': after})
-                case.check(label + '-objects-unchanged', after == before and all(item.get('valid') is True for item in after.values()))
-                native_after = native_observation()
-                case.add_evidence(label + '-backend', {'before': native_before, 'after': native_after})
-                case.check(label + '-backend-unused', native_after == native_before)
-                staging = staging_observation(case)
-                case.add_evidence(label + '-staging', staging)
-                case.check(label + '-staging-absent', staging['valid'] and staging['count'] == 0)
             label = action + '-force'
             previous = b'Existing output publication fixture.\n' + secrets.token_bytes(32)
             atomic_bytes(destination, previous)
@@ -172,6 +160,32 @@ def file_output(case, inputs, identity, state, fixture):
                 case.check(label + '-staging-absent', staging['valid'] and staging['count'] == 0)
             finally:
                 os.close(descriptor)
+        for action, incoming in (('encrypt', source), ('decrypt', cipher)):
+            for kind in parameters['refusals']:
+                label = action + '-refuse-' + kind
+                private_input, refused, paths = refusal_fixture(payload, label, kind, incoming.read_bytes())
+                before = {name: object_snapshot(path) for name, path in paths.items()}
+                case.check(label + '-fixtures-ready', all(item.get('valid') is True for item in before.values()))
+                native_before = native_observation()
+                flags = [] if kind == 'existing' else ['--force']
+                result = case.private_operation(label,
+                    [inputs.tools['python'], '-I', '-S', '-B', '-c', NO_TERMINAL, binary, action, '--method', backend,
+                     '--passphrase', *flags, str(private_input), str(refused)],
+                    case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
+                terminal_check(case, label + '-terminal-protocol', result)
+                case.check(label + '-exit', result['exit'])
+                diagnostics = result['diagnostics']
+                case.check(label + '-no-prompt', diagnostics.get('prompt') is False)
+                case.check(label + '-diagnostic', diagnostics.get('refusal') is True and diagnostics.get('signal') is False)
+                after = {name: object_snapshot(path) for name, path in paths.items()}
+                case.add_evidence(label + '-objects', {'before': before, 'after': after})
+                case.check(label + '-objects-unchanged', after == before and all(item.get('valid') is True for item in after.values()))
+                native_after = native_observation()
+                case.add_evidence(label + '-backend', {'before': native_before, 'after': native_after})
+                case.check(label + '-backend-unused', native_after == native_before)
+                staging = staging_observation(case)
+                case.add_evidence(label + '-staging', staging)
+                case.check(label + '-staging-absent', staging['valid'] and staging['count'] == 0)
         native = native_observation()
         case.add_evidence('backend-invocations', native)
         bound = True

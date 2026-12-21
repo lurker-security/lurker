@@ -28,7 +28,7 @@ command=[gpg,'--no-options','--batch','--no-tty','--no-symkey-cache','--no-auto-
 if credential is not None:command+=['--pinentry-mode','loopback','--passphrase-fd','0']
 else:command+=['--pinentry-mode','cancel']
 if args[0]=='encrypt':
- command+=['--trust-model','always','--require-pqc-encryption','--compress-algo','none','--set-filename','',
+ command+=['--cipher-algo','AES256','--compress-algo','none','--set-filename','',
            '--symmetric','--s2k-mode','3','--s2k-digest-algo','SHA512','--s2k-cipher-algo','AES256','--s2k-count','65011712']
  for index,value in enumerate(args):
   if value=='--recipient':command+=['--recipient-file',args[index+1]]
@@ -50,7 +50,7 @@ CRYPTO = r'''else:
  credential=sys.stdin.buffer.readline().rstrip(b'\n') if '--passphrase-fd' in args else None
  if credential is not None:print(credential.hex(),flush=True)
  if '--encrypt' in args:
-  body=b'\x03KeyID123\x08wrapped-key';count=args.count('--recipient-file')
+  body=b'\x03KeyID123\x12wrapped-key';count=args.count('--recipient-file')
   symmetric=bytes([4,9,3,10])+b'Salt1234'+bytes([255])+bytes(33)
   # WRONG_PROFILE
   prefix=bytes([0xc3,len(symmetric)])+symmetric+(bytes([0xc1,len(body)])+body)*count+b'\xd2\xff'+(4096).to_bytes(4,'big')+b'\x01'
@@ -61,7 +61,7 @@ CRYPTO = r'''else:
    if not hmac.compare_digest(expected,hmac.digest(credential,payload,'sha256')):raise SystemExit(7)
   elif not (home/'private-keys-v1.d/primary.key').is_file():raise SystemExit(8)
   data=payload[::-1]
-  if '--status-fd' in args:print('[GNUPG:] DECRYPTION_INFO 2 9 0')
+  if '--status-fd' in args:print('[GNUPG:] DECRYPTION_INFO 2 9 0\n[GNUPG:] DECRYPTION_OKAY')
  with os.fdopen(os.open(destination,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as output:output.write(data)
 '''
 

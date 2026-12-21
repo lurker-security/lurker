@@ -46,7 +46,7 @@ class NativeGnuPGRecipientFixtures(unittest.TestCase):
             frozen = plan()
             frozen.update(created=utc_text(utc_now()), deadline=utc_text(utc_now() + timedelta(seconds=150)), plan=[row])
             case = Case(frozen, row, recipe, '1' * 64, root / 'results', root / 'work')
-            recipients = GnuPGRecipients(case, inputs)
+            recipients = GnuPGRecipients(case, inputs, key_type='pq')
             observation = recipients.prepare()
             case.add_evidence('upstream-recipient-fixtures', observation)
             case.check('recipient-fixtures-ready', all(observation[name] for name in ('private_keys', 'distinct', 'agents_live', 'root_private')))
@@ -102,7 +102,7 @@ class NativeGnuPGRecipientCLIControls(unittest.TestCase):
         self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'),
                          result['steps'][-1]['id'] if result['steps'] else 'no-executed-assertion')
 
-    def test_e04_with_native_pq_crypto_and_an_inert_cli_boundary(self):
+    def test_e04_with_native_ecdh_and_an_inert_cli_boundary(self):
         self.verify('debian')
 
     def test_e04_mac_recipe_with_native_crypto(self):

@@ -1,11 +1,12 @@
-"""File qualification recipes. These do not enlarge the fixed development pilot."""
+"""Test cases for the installed file encryption commands."""
 
 import copy
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.planning.catalog import BITCOIN, assertion, key_for
 from lurker_lab.suites.interfaces.helper_recipe import helper_system
-from .cms_metadata import AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, DATA, HKDF_SHA256, HMAC_SHA1, ML_KEM_768, ML_KEM_1024, PBKDF2, PWRI_KEK
+from .cms_metadata import (AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, DATA, HMAC_SHA1, PBKDF2,
+                           PWRI_KEK, RSA_OAEP, SHA256)
 
 
 CLASSICAL_DIAGNOSTIC = "Expected a post-quantum age recipient (age1pq1 or age1tagpq1)"
@@ -13,11 +14,11 @@ GPG_PROFILE = {'cipher': 9, 's2k_type': 3, 'hash': 10, 'count': 65011712}
 GPG_WRONG_PASSPHRASE = 'GnuPG could not decrypt the file with the supplied passphrase.'
 CMS_KEY_LENGTH_DIAGNOSTIC = 'A CMS AES keyfile must contain 32 raw bytes or 64 hex digits.'
 CMS_WRONG_PASSPHRASE = {'unlock': 'Unlock CMS file with passphrase failed', 'authentication': 'Decrypt CMS file failed'}
-CMS_CERTIFICATE_LABELS = ('fixture-ca', 'fixture-alice-key', 'fixture-alice-public', 'fixture-alice-certificate',
-                          'fixture-bob-key', 'fixture-bob-public', 'fixture-bob-certificate')
+CMS_CERTIFICATE_LABELS = ('fixture-alice-certificate', 'fixture-bob-certificate')
 GPG_AES_STATUSES = {name: {'line': '[GNUPG:] DECRYPTION_INFO ' + fields} for name, fields in (
     ('mdc', '2 9 0'), ('mdc-legacy', '2 9'), ('eax', '0 9 1'), ('ocb', '0 9 2'), ('gcm', '0 9 3'),
     ('mdc-compliance', '2 9 0 0'), ('eax-compliance', '0 9 1 0'), ('ocb-compliance', '0 9 2 0'), ('gcm-compliance', '0 9 3 0'))}
+GPG_REFERENCE_STATUSES = GPG_AES_STATUSES | {'authenticated': {'line': '[GNUPG:] DECRYPTION_OKAY'}}
 
 
 def require_file_recipe(recipe, identity, identifier, *, backend=None):
@@ -51,6 +52,13 @@ def age_recipient_recipe(host):
             "phase": "exercise", "cleanup": "private-files-removed", "parameters": parameters, "assertions": assertions}
 
 
+def gpg_reference_assertions(name):
+    prefix = name + '-reference-'
+    return [assertion(prefix + 'terminal-protocol'), assertion(prefix + 'exit', 0),
+            assertion(prefix + 'authenticated'), assertion(prefix + 'cipher-profile'),
+            assertion(prefix + 'byte-match'), assertion(prefix + 'private')]
+
+
 def gpg_passphrase_recipe(host):
     if host not in HOST_IDS:
         raise ValueError('unknown native file case profile')
@@ -59,15 +67,14 @@ def gpg_passphrase_recipe(host):
         assertions += [assertion(name + '-encrypt-terminal-protocol'), assertion(name + '-encrypt-exit', 0),
                        assertion(name + '-cipher-private'), assertion(name + '-cipher-distinct'), assertion(name + '-packet-profile'),
                        assertion(name + '-decrypt-terminal-protocol'), assertion(name + '-decrypt-exit', 0),
-                       assertion(name + '-restored-byte-match'), assertion(name + '-restored-private'),
-                       assertion(name + '-reference-terminal-protocol'), assertion(name + '-reference-exit', 0),
-                       assertion(name + '-reference-byte-match'), assertion(name + '-reference-private'), assertion(name + '-reference-cipher-profile')]
+                       assertion(name + '-restored-byte-match'), assertion(name + '-restored-private')]
+        assertions += gpg_reference_assertions(name)
     assertions += [assertion('keyfile-decrypt-file-terminal-protocol'), assertion('keyfile-decrypt-file-exit', 0),
                    assertion('keyfile-decrypt-file-byte-match'), assertion('keyfile-decrypt-file-private'),
                    assertion('gpg-invocations-confined'), assertion('source-unchanged'), assertion('private-services-absent'), assertion('cleanup-complete')]
     parameters = {'input': copy.deepcopy(BITCOIN), 'gpg_profile': copy.deepcopy(GPG_PROFILE),
                   'gpg_invocations': 5, 'private_diagnostics': {
-                      name + '-reference': copy.deepcopy(GPG_AES_STATUSES) for name in ('passphrase', 'keyfile')}}
+                      name + '-reference': copy.deepcopy(GPG_REFERENCE_STATUSES) for name in ('passphrase', 'keyfile')}}
     return {'schema': 1, 'key': key_for(host, 'E03'), 'id': 'E03', 'host': host, 'suite': 'file',
             'operation': 'gpg-passphrase', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
@@ -87,18 +94,16 @@ def gpg_recipient_recipe(host):
         for person in recipients:
             prefix = run + '-' + person
             assertions += [assertion(prefix + '-decrypt-terminal-protocol'), assertion(prefix + '-decrypt-exit', 0),
-                           assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private'),
-                           assertion(prefix + '-reference-terminal-protocol'), assertion(prefix + '-reference-exit', 0),
-                           assertion(prefix + '-reference-byte-match'), assertion(prefix + '-reference-private'),
-                           assertion(prefix + '-reference-cipher-profile')]
-            diagnostics[prefix + '-reference'] = copy.deepcopy(GPG_AES_STATUSES)
+                           assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private')]
+            assertions += gpg_reference_assertions(prefix)
+            diagnostics[prefix + '-reference'] = copy.deepcopy(GPG_REFERENCE_STATUSES)
     assertions += [assertion(name) for name in ('gpg-invocations-confined', 'source-unchanged', 'agents-closed', 'cleanup-complete')]
     return {'schema': 1, 'key': key_for(host, 'E04'), 'id': 'E04', 'host': host, 'suite': 'file',
             'operation': 'gpg-recipients', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
             'parameters': {'input': copy.deepcopy(BITCOIN),
-                           'gpg_invocations': {'alice': 4, 'bob': 1, 'empty': 1}, 'private_diagnostics': diagnostics},
+                           'recipient_key': 'cv25519', 'gpg_invocations': {'alice': 4, 'bob': 1, 'empty': 1}, 'private_diagnostics': diagnostics},
             'assertions': assertions}
 
 
@@ -113,17 +118,14 @@ def gpg_mixed_recipe(host):
     for person in ('alice', 'bob'):
         prefix = 'mixed-' + person
         assertions += [assertion(prefix + '-decrypt-terminal-protocol'), assertion(prefix + '-decrypt-exit', 0),
-                       assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private'),
-                       assertion(prefix + '-reference-terminal-protocol'), assertion(prefix + '-reference-exit', 0),
-                       assertion(prefix + '-reference-byte-match'), assertion(prefix + '-reference-private'),
-                       assertion(prefix + '-reference-cipher-profile')]
-        diagnostics[prefix + '-reference'] = copy.deepcopy(GPG_AES_STATUSES)
+                       assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private')]
+        assertions += gpg_reference_assertions(prefix)
+        diagnostics[prefix + '-reference'] = copy.deepcopy(GPG_REFERENCE_STATUSES)
     for name in ('shared-file', 'shared-passphrase'):
         assertions += [assertion(name + '-decrypt-terminal-protocol'), assertion(name + '-decrypt-exit', 0),
                        assertion(name + '-restored-byte-match'), assertion(name + '-restored-private')]
-    assertions += [assertion('shared-reference-terminal-protocol'), assertion('shared-reference-exit', 0),
-                   assertion('shared-reference-byte-match'), assertion('shared-reference-private'), assertion('shared-reference-cipher-profile')]
-    diagnostics['shared-reference'] = copy.deepcopy(GPG_AES_STATUSES)
+    assertions += gpg_reference_assertions('shared')
+    diagnostics['shared-reference'] = copy.deepcopy(GPG_REFERENCE_STATUSES)
     assertions += [assertion('wrong-decrypt-terminal-protocol'), assertion('wrong-decrypt-exit', {'min': 1, 'max': 255}, 'integer-range'),
                    assertion('wrong-passphrase-diagnostic'), assertion('wrong-output-absent'), assertion('private-staging-absent')]
     diagnostics['wrong-decrypt'] = {'wrong-passphrase': GPG_WRONG_PASSPHRASE}
@@ -133,7 +135,7 @@ def gpg_mixed_recipe(host):
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
             'parameters': {'input': copy.deepcopy(BITCOIN), 'gpg_profile': copy.deepcopy(GPG_PROFILE),
-                           'gpg_agent_exit_codes': [0, 2],
+                           'recipient_key': 'cv25519', 'gpg_agent_exit_codes': [0, 2],
                            'gpg_invocations': {'alice': 1, 'bob': 1, 'empty': 4},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}
 
@@ -166,7 +168,7 @@ def cms_shared_recipe(host):
                                                 'prf': HMAC_SHA1, 'wrap_algorithm': PWRI_KEK, 'wrap_cipher': AES256_CBC, 'wrap_iv_bytes': 16},
                            'key_profile': {'kind': 'key', 'wrap_algorithm': AES256_WRAP, 'wrapped_key_bytes': 40},
                            'openssl_queries': {'version': 9, 'modules-directory': 9,
-                                               'certificate-decrypt': 0, 'other': 0},
+                                               'certificate-decrypt': 0, 'private-key-decrypt': 0, 'other': 0},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}
 
 
@@ -185,11 +187,8 @@ def cms_recipient_recipe(host):
                        assertion(person + '-reference-proof'),
                        assertion(person + '-reference-byte-match'), assertion(person + '-reference-private')]
     assertions += [assertion(name) for name in ('cms-invocations-bound', 'reference-tools-bound', 'source-unchanged', 'cleanup-complete')]
-    kem_profiles = []
-    for kem, length in ((ML_KEM_768, 1088), (ML_KEM_1024, 1568)):
-        kem_profiles.append({'kind': 'kem', 'identifier_kind': 'issuer-and-serial', 'kem_algorithm': kem, 'kem_parameters': 'absent',
-                             'encapsulation_bytes': length, 'kdf': HKDF_SHA256, 'kdf_parameters': 'absent', 'kek_bytes': 32,
-                             'ukm_bytes': None, 'wrap_algorithm': AES256_WRAP, 'wrap_parameters': 'absent', 'wrapped_key_bytes': 40})
+    certificates = {'rsa': {'wrap_algorithm': RSA_OAEP, 'hash': SHA256, 'wrapped_key_bytes': 256},
+                    'ecdh': {'wrap_algorithm': AES256_WRAP, 'wrapped_key_bytes': 40}}
     return {'schema': 1, 'key': key_for(host, 'E07'), 'id': 'E07', 'host': host, 'suite': 'file',
             'operation': 'cms-recipients', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
@@ -197,8 +196,9 @@ def cms_recipient_recipe(host):
             'parameters': {'input': copy.deepcopy(BITCOIN),
                            'content_profile': {'content_type': AUTH_ENVELOPE, 'encrypted_content_type': DATA,
                                                'cipher': AES256_GCM, 'nonce_bytes': 12, 'tag_bytes': 16},
-                           'kem_profiles': kem_profiles,
-                           'openssl_queries': {'version': 3, 'modules-directory': 1, 'certificate-decrypt': 2, 'other': 0},
+                           'certificate_profiles': certificates,
+                           'openssl_queries': {'version': 3, 'modules-directory': 1,
+                                               'certificate-decrypt': 1, 'private-key-decrypt': 1, 'other': 0},
                            'private_diagnostics': {}}, 'assertions': assertions}
 
 
@@ -210,7 +210,7 @@ def cms_mixed_recipe(host):
     shared = cms_shared_recipe(host)['parameters']
     parameters.update(password_profile=shared['password_profile'], key_profile=shared['key_profile'],
                       openssl_queries={'version': 6, 'modules-directory': 4,
-                                       'certificate-decrypt': 2, 'other': 0})
+                                       'certificate-decrypt': 2, 'private-key-decrypt': 0, 'other': 0})
     assertions = copy.deepcopy(recipient['assertions'][:3 + 2 * len(CMS_CERTIFICATE_LABELS) + 2])
     assertions += [assertion('shared-credentials-private'), assertion('encrypt-terminal-protocol'), assertion('encrypt-exit', 0),
                    assertion('cipher-private'), assertion('cipher-distinct'), assertion('cms-mixed-profile')]

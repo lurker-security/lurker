@@ -8,8 +8,8 @@ import secrets
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
 from .file_catalog import require_file_recipe
-from .gpg_passphrase import PRIVATE_STDIN, restored_file
-from .gpg_recipient_metadata import recipient_profile
+from .gpg_passphrase import PRIVATE_STDIN, check_gpg_reference, restored_file
+from .gpg_recipient_metadata import ecdh_recipients, recipient_profile
 from .gpg_recipient_restore import restore_recipient
 from .gpg_recipients_fixture import GnuPGRecipients
 from lurker_lab.suites.packages.installed import installed_candidate
@@ -19,7 +19,7 @@ from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 def gpg_mixed(case, inputs, identity, state, fixture):
     require_file_recipe(case.recipe, identity, 'E05')
     if os.geteuid() == 0 or not inputs.tools.get('gpg'):
-        case.block('setup', {'capability': 'login-user-gnupg-pq-and-passphrase', 'available': False})
+        case.block('setup', {'capability': 'login-user-gnupg-recipient-and-passphrase', 'available': False})
     binary = installed_candidate(case, state)
     expected, fixture = case.recipe['parameters']['input'], Path(fixture)
     if not fixture.is_file():
@@ -34,7 +34,8 @@ def gpg_mixed(case, inputs, identity, state, fixture):
     closed, cleanup = {'clean': False}, {'clean': False}
     case.cleanup = 'unknown'
     try:
-        recipients = GnuPGRecipients(case, inputs, accepted_agent_exits=tuple(case.recipe['parameters']['gpg_agent_exit_codes']))
+        recipients = GnuPGRecipients(case, inputs, key_type=case.recipe['parameters']['recipient_key'],
+                                     accepted_agent_exits=tuple(case.recipe['parameters']['gpg_agent_exit_codes']))
         proof = recipients.prepare()
         case.add_evidence('recipient-fixtures', proof)
         case.check('recipient-fixtures-ready', proof['root_private'] and proof['agents_live'])
@@ -67,10 +68,9 @@ def gpg_mixed(case, inputs, identity, state, fixture):
         profile = recipient_profile(cipher)
         case.add_evidence('mixed-packet-profile', profile)
         symmetric = profile.get('symmetric_keys', [])
-        case.check('mixed-recipient-profile', profile.get('valid') is True and profile.get('all_post_quantum') is True
-                   and len(profile.get('recipients', [])) == 2 and len(symmetric) == 1
+        case.check('mixed-recipient-profile', ecdh_recipients(profile, 2) and len(symmetric) == 1
                    and all(symmetric[0].get(name) == value for name, value in case.recipe['parameters']['gpg_profile'].items())
-                   and symmetric[0].get('wrapped_session_key_bytes', 0) > 0 and profile.get('encrypted_data_cipher') in (None, 9))
+                   and symmetric[0].get('wrapped_session_key_bytes', 0) > 0)
         for person in ('alice', 'bob'):
             restore_recipient(case, inputs, binary, recipients, person, 'mixed-' + person, cipher, payload, expected, data)
         for name in ('shared-file', 'shared-passphrase'):
@@ -91,10 +91,7 @@ def gpg_mixed(case, inputs, identity, state, fixture):
                                         *recipients.native('empty'), '--no-tty', '--no-symkey-cache', '--pinentry-mode', 'loopback',
                                         '--passphrase-fd', '0', '--status-fd', '1', '--output', str(upstream), '--decrypt', str(cipher)],
                                         case.work, empty, inputs)
-        terminal_check(case, 'shared-reference-terminal-protocol', result)
-        case.check('shared-reference-exit', result['exit'])
-        restored_file(case, 'shared-reference-file', upstream, expected, data, 'shared-reference-byte-match', 'shared-reference-private')
-        case.check('shared-reference-cipher-profile', any(value is True for value in result['diagnostics'].values()))
+        check_gpg_reference(case, 'shared', result, upstream, expected, data)
         destination = payload / 'wrong-passphrase.pdf'
         result = case.private_terminal_operation('wrong-decrypt', [binary, 'decrypt', '--method', 'gnupg', '--passphrase',
                                                  str(cipher), str(destination)], case.work, empty, inputs,
