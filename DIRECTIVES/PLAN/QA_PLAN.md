@@ -98,7 +98,11 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check the Ubuntu V02 backing directory. The long path was incomplete with the ZFS link option.
   All 33 checks passed. The original lock and test file record match.
 - [ ] Verify Ubuntu V02 release after collection. Check the next run with the complete path.
+- [x] Check Mac FUSE-T file identity across a rename. All 46 namespace and payload controls passed.
+- [x] Check Mac R08 after a change to the system status time. All 24 controls passed.
+- [x] Limit private command errors to fixed terms. All 61 terminal, helper and report controls passed.
 - [ ] Check the NetBSD FUSE probe, Linux L02 and Mac OpenSSL against the installed release.
+- [ ] Check the NetBSD CGD errors, Ubuntu login vault errors, Mac V02 rename and R08 in the next run.
 - [ ] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
   Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
 
