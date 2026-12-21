@@ -20,6 +20,8 @@ def decode_operation(case, label, result):
 
 
 def check_command(case, identifier, result, code):
+    if identifier == "candidate-install-exit" and case.recipe.get("operation") == "admit-product":
+        identifier, code = "candidate-ready", type(code) is int and code == 0
     case.check(identifier, code, argv=result["argv"], exit_value=result["exit"], duration_ms=result["duration_ms"],
                log=result["published_log"], failure_reason="timeout" if result["status"] == "timeout" else "assertion")
 
@@ -47,7 +49,7 @@ def restore_package(case, inputs, identity, state, native_action):
     return clean
 
 
-def cycle_package(case, inputs, identity, state, native_action):
+def check_closed(case, inputs, identity, state, native_action):
     candidate = state["candidate"]
     case.artifact_sha256 = candidate["sha256"]
     case.cleanup = "unknown"
@@ -58,6 +60,13 @@ def cycle_package(case, inputs, identity, state, native_action):
               and probe.get("action") == "probe" and probe.get("candidate_processes") == [] and all(value == [] for value in ledger.values()))
     case.check("all-live-resources-closed", closed, argv=result["argv"], exit_value=result["exit"],
                duration_ms=result["duration_ms"], log=result["published_log"])
+
+
+def cycle_package(case, inputs, identity, state, native_action):
+    """Support offline controls for old archives only."""
+    if case.plan["schema"] == 3:
+        raise ValueError("Product tests cannot cycle packages")
+    check_closed(case, inputs, identity, state, native_action)
     case.cleanup = "unknown"
     try:
         result, removed, code = native_action(case, inputs, identity, state, "remove")

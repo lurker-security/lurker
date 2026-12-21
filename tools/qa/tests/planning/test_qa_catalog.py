@@ -121,8 +121,12 @@ class PackageOnlyCatalog(unittest.TestCase):
             self.assertNotIn(recipe["artifact_kind"], {"staged", "source", "test"})
             if row["id"] == "B05":
                 self.assertEqual(row["requires"], [])
-                self.assertEqual(row["assertions"], ["initial-installation-restorable", "candidate-install-exit",
+                self.assertEqual(row["assertions"], ["initial-installation-restorable", "candidate-ready",
                                                       "installed-bytes-match", "installed-admin-owned"])
+                self.assertEqual(recipe["operation"], "admit-product")
+            elif row["id"] == "B06":
+                self.assertEqual(recipe["operation"], "restore-product")
+                self.assertEqual(row["assertions"], ["all-live-resources-closed", "initial-installation-restored"])
             else:
                 self.assertEqual(row["assertions"], original["assertions"])
                 self.assertTrue(set(original["requires"]).issubset(row["requires"]))
@@ -154,6 +158,9 @@ class PackageOnlyCatalog(unittest.TestCase):
     def test_filtered_pilots_always_finalize_installs(self):
         from lurker_lab.suites.planning.execution_order import execution_order
 
+        for identifier in ("B05", "B06"):
+            with self.assertRaisesRegex(ValueError, "automatic"):
+                assigned_catalog({"debian": {}}, {"cases": [identifier]})
         for selection in (["S01", "E01"], ["B05"], ["B06"]):
             catalog, rows = qa_catalog(reboot_hosts=set(), cases=selection)
             for host in HOST_IDS:

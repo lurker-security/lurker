@@ -86,7 +86,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["native-cache"] = (roots["cache_root"], 6 * GIB)
     elif operation == "script-tests":
         work, reports, temporary = 512 * MIB, 128 * MIB, 256 * MIB
-    elif operation == "package-install":
+    elif operation in {"package-install", "admit-product"}:
         work, reports, temporary = 2 * GIB, 256 * MIB, 256 * MIB
     elif operation in {"raid1c-descriptor", "firefox"}:
         # Two 128 MiB mirror members or one 256 MiB image, plus the profile and logs.
@@ -163,7 +163,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work = reports = temporary = 0
     allocations.update(work=(str(job), work), reports=(roots["result_root"], reports),
                        temporary=(environment["TMPDIR"], temporary))
-    if operation in {"package-install", "package-cycle"}:
+    if operation in {"package-install", "package-cycle", "admit-product", "restore-product"}:
         prefix = "/usr/pkg" if host_id == "netbsd" else "/usr/local"
         records = "/var/db"
         if host_id not in {"macos", "netbsd", "openbsd", "freebsd", "dragonflybsd"}:

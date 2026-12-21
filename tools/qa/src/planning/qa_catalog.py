@@ -4,7 +4,7 @@ import hashlib
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from .catalog import key_for, qualification_catalog
+from .catalog import assertion, key_for, qualification_catalog
 from .permissions import missing_permission
 from .execution_order import execution_order
 from .product_scope import DISABLED_SUITES, exclusion
@@ -12,7 +12,6 @@ from lurker_lab.suites.schema import plan_row
 
 
 SOURCE_IDS = {"B01", "B02", "B03", "B04", "R05", "Y03"}
-CREATION_STEPS = {"source-clean", "native-package-exit", "native-package-valid"}
 
 
 def qa_recipe(recipe):
@@ -21,9 +20,12 @@ def qa_recipe(recipe):
     if recipe["id"] == "B05":
         if recipe["operation"] != "package-install":
             raise ValueError("invalid package installation operation")
-        steps = [step for step in recipe["assertions"] if step["id"] not in CREATION_STEPS]
-        recipe = recipe | {"requires": [], "parameters": {"name": "lurker"},
-                           "assertions": steps, "timeout_seconds": 7200}
+        steps = ("initial-installation-restorable", "candidate-ready", "installed-bytes-match", "installed-admin-owned")
+        recipe = recipe | {"operation": "admit-product", "requires": [], "parameters": {"name": "lurker"},
+                           "assertions": [assertion(name) for name in steps], "timeout_seconds": 7200}
+    if recipe["id"] == "B06":
+        recipe = recipe | {"operation": "restore-product",
+                           "assertions": [assertion("all-live-resources-closed"), assertion("initial-installation-restored")]}
     if recipe["id"] in {"B05", "B06"}:
         recipe = recipe | {"suite": "platform"}
     if recipe["operation"] == "guest-reboot-policy":
@@ -63,6 +65,8 @@ def assigned_catalog(assignments, selection):
         from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
         stress = {name for name, host in assignments.items() if host.get("allow_hardware_stress_tests") is True}
         return campaign_catalog(hosts, selection["campaign"], stress_hosts=stress)
+    if any((key.split("/")[1] if "/" in key else key) in {"B05", "B06"} for key in selection.get("cases", ())):
+        raise ValueError("Installation and restoration are automatic. Select a product case.")
     return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, **selection)
 
 

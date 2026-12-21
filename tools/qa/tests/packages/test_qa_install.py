@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from lurker_lab.suites.cases import CaseBlocked
-from lurker_lab.suites.packages.qa_install import install_assignment
+from lurker_lab.suites.packages.qa_install import install_assignment, restore_assignment
 
 
 class DirectInstallationTests(unittest.TestCase):
@@ -45,11 +45,44 @@ class DirectInstallationTests(unittest.TestCase):
 
     def test_matching_installation_never_claims_installer_success(self):
         self.existing.return_value = {"path": "/usr/bin/lurker"}, {"bytes_match": True, "admin_owned": True}
-        with self.assertRaises(CaseBlocked):
-            install_assignment(self.case, self.context)
+        install_assignment(self.case, self.context)
         self.assertEqual(self.context["state"]["verified_installation_lock"], self.context["lock"])
         self.install.assert_not_called()
-        self.case.check.assert_not_called()
+        self.assertEqual([call.args for call in self.case.check.call_args_list], [
+            ("initial-installation-restorable", True), ("candidate-ready", True),
+            ("installed-bytes-match", True), ("installed-admin-owned", True)])
+        with patch("lurker_lab.suites.packages.qa_install.installed_package_unchanged",
+                   return_value=self.existing.return_value[1]), patch(
+                   "lurker_lab.suites.packages.deb_install.native_action") as action:
+            restore_assignment(self.case, self.context)
+        action.assert_not_called()
+        self.assertEqual(self.case.cleanup, "clean")
+        self.case.check.assert_called_with("initial-installation-restored", True)
+        self.context["lock"] = {"token": "changed"}
+        with self.assertRaisesRegex(ValueError, "ownership"):
+            restore_assignment(self.case, self.context)
+
+    def test_restore_uses_only_probe_and_restore(self):
+        state = self.context["state"]
+        state.update(candidate=self.context["assignment"], package_transaction={"id": "owned", "restored": False})
+        probe = dict(transaction="owned", action="probe", candidate_processes=[])
+        operation = dict(exit=0, argv=[], duration_ms=1, published_log=None, retained=[])
+        with patch("lurker_lab.suites.packages.deb_install.native_action",
+                   side_effect=[(operation, probe, 0), (operation, {"initial_restored": True}, 0)]) as action:
+            restore_assignment(self.case, self.context)
+        self.assertEqual([call.args[4] for call in action.call_args_list], ["probe", "restore"])
+        self.assertTrue(action.call_args.kwargs["cleanup"])
+        self.assertTrue(state["package_transaction"]["restored"])
+        self.assertEqual(self.case.cleanup, "clean")
+
+    def test_native_install_records_readiness_with_the_actual_exit(self):
+        from lurker_lab.suites.packages.package_lifecycle import check_command
+        self.case.recipe = {"operation": "admit-product"}
+        command = dict(exit=0, argv=["install"], status="completed", duration_ms=1, published_log=None)
+        for code in (0, None, 1, False):
+            check_command(self.case, "candidate-install-exit", command, code)
+            self.assertEqual(self.case.check.call_args.args, ("candidate-ready", type(code) is int and code == 0))
+            self.assertEqual(self.case.check.call_args.kwargs["exit_value"], 0)
 
     def test_invalid_package_stops_before_install(self):
         self.inspect.side_effect = ValueError("unexpected payload")

@@ -24,12 +24,11 @@ from lurker_lab.suites.packages.candidate_installation import RESTORERS, admit_c
 from lurker_lab.suites.packages.candidates import record_installed_package
 from .cases import Case
 from lurker_lab.suites.campaigns.power_campaign import power_key
-from .classification import verified_in_place
 from lurker_lab.common.packages import release_path, verify_package
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.planning.product_scope import require_product_scope
 from lurker_lab.suites.planning.permissions import required_permissions
-from lurker_lab.suites.packages.qa_install import install_assignment
+from lurker_lab.suites.packages.qa_install import install_assignment, restore_assignment
 from lurker_lab.common.build_cleanup import retire_build_target
 from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
 from lurker_lab.suites.planning.capacity import case_capacity, checkout_capacity
@@ -603,10 +602,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             if admission is not None:
                 if admission["status"] != "ready":
                     current.block("setup", {"capability": "verified-native-candidate", **admission})
-            if any(outcomes[key]["status"] != "PASS" and not (
-                    qa and row["id"] != "B06" and verified_in_place(
-                        outcomes[key], state["artifacts"], lambda name: read_json(facts / name)))
-                   for key in row["requires"]):
+            if any(outcomes[key]["status"] != "PASS" for key in row["requires"]):
                 current.block("dependency")
             if not observed["ready"]:
                 current.block("setup", {"issues": observed["issues"]})
@@ -652,8 +648,10 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                     current.block("setup", {"capability": "private-cargo-target", "path": str(target)})
             if mapper:
                 prepare_mapper(current, identity, environment)
-            if qa and recipe["operation"] == "package-install":
+            if qa and recipe["operation"] == "admit-product":
                 return install_assignment(current, context)
+            if qa and recipe["operation"] == "restore-product":
+                return restore_assignment(current, context)
             if qa and "campaign" in selection and recipe["operation"] == selection["campaign"]:
                 if selection["campaign"] == "power-loss":
                     from lurker_lab.suites.campaigns.power_worker import run_power

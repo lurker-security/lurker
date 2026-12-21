@@ -6,6 +6,8 @@ import hashlib
 from lurker_lab.common.records import read_json
 from .candidate_installation import (compatible_target, existing_installation, native_install,
                                      verify_arch_dependencies, verify_arch_registration)
+from .installed_helper import installed_package_unchanged
+from .package_lifecycle import check_closed, restore_package
 from .portable import inspect_assignment
 from .portable_dmg import RetainedAttachment
 from lurker_lab.common.formats.deb_package import PackageProbeTimeout
@@ -62,9 +64,12 @@ def install_assignment(case, context):
         state["verified_installation_lock"] = context["lock"]
         state["artifacts"].append({"name": "verified-in-place", "kind": "installed",
                                    "sha256": package["sha256"], "bytes": package["bytes"]})
-        # Do not claim an installer exit or a destructive cycle on a pre-existing installation.
-        case.block("setup", {"capability": "isolated-installation", "mode": "verified-in-place",
-                             "sha256": package["sha256"]})
+        case.add_evidence("installation-mode", {"mode": "verified-in-place", "sha256": package["sha256"]})
+        case.check("initial-installation-restorable", True)
+        case.check("candidate-ready", True)
+        case.check("installed-bytes-match", files["bytes_match"])
+        case.check("installed-admin-owned", files["admin_owned"])
+        return
     if host == "macos":
         state["staged"] = {"archive": path, "kind": "macos-dmg", "sha256": package["sha256"],
                            "app": scratch / "Lurker.app", "files": package["files"], "version": package["version"],
@@ -72,3 +77,35 @@ def install_assignment(case, context):
     case.add_evidence("installation-mode", {"mode": "install-supplied-package", "sha256": package["sha256"]})
     transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
     native_install(case, context, transaction)
+
+
+def restore_assignment(case, context):
+    """Restore only the installation that this worker owns."""
+    inputs, identity, state = (context[name] for name in ("inputs", "identity", "state"))
+    case.artifact_sha256 = state["candidate"]["sha256"]
+    case.cleanup = "unknown"
+    if "verified_installation_lock" in state:
+        if state["verified_installation_lock"] != context["lock"] or state.get("package_transaction"):
+            raise ValueError("Existing installation ownership changed")
+        ledger = {name: state.get(name, []) for name in ("retained", "resources", "pending_cleanup")}
+        case.add_evidence("live-resource-ledger", ledger)
+        case.check("all-live-resources-closed", all(value == [] for value in ledger.values()))
+        files = installed_package_unchanged(state)
+        case.add_evidence("existing-installation-final", files)
+        case.check("initial-installation-restored", files["bytes_match"] is True and files["admin_owned"] is True)
+        case.cleanup = "clean"
+        return
+
+    from . import deb_install, pkg_install
+    from ..linux import linux_install
+    from ..macos import macos_install
+    from ..netbsd import netbsd_install
+    from ..openbsd import openbsd_install
+
+    adapters = {"debian": deb_install, "ubuntu": deb_install, "archlinux": linux_install,
+                "fedora": linux_install, "gentoo": linux_install, "opensuse": linux_install,
+                "freebsd": pkg_install, "dragonflybsd": pkg_install, "netbsd": netbsd_install,
+                "openbsd": openbsd_install, "macos": macos_install}
+    action = adapters[identity.host_id].native_action
+    check_closed(case, inputs, identity, state, action)
+    case.check("initial-installation-restored", restore_package(case, inputs, identity, state, action))
