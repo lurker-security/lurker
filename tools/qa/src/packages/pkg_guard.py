@@ -94,7 +94,7 @@ def confirmed_pkg_handoff(active, owner, system):
             and root_path(marker / 'release', single=True).read_text().strip() == os.uname().release)
 
 
-def guard_owner(owner, *, allow_confirmed_reboot=False):
+def guard_owner(owner, *, allow_confirmed_reboot=False, recovery_boot=None):
     import hashlib
     import os
     from pathlib import Path
@@ -124,7 +124,8 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
         machine = 'ssh-key:' + ' '.join(key[:2])
     if (hashlib.sha256(machine.encode()).hexdigest() != owner['machine']
             or not boot_matches(owner['boot'])
-            and not (allow_confirmed_reboot and confirmed_pkg_handoff(active, owner, system))):
+            and not (allow_confirmed_reboot and (
+                recovery_boot is not None and boot_matches(recovery_boot) or confirmed_pkg_handoff(active, owner, system)))):
         raise ValueError('native BSD machine or boot identity changed')
     pwd.getpwuid(owner['uid'])
     return owner

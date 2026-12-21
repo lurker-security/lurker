@@ -247,7 +247,7 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
         os.close(descriptor)
 
 
-def administrator_openbsd_fixture_source(*, configured_close=False, filesystem='ufs2', allow_reboot=False):
+def fixture_library(*, configured_close=False, filesystem='ufs2', allow_reboot=False):
     if filesystem not in ('ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS) or filesystem != 'ufs2' and configured_close:
         raise ValueError('OpenBSD fixture requires its assigned native filesystem')
     source = ('import fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
@@ -267,9 +267,13 @@ def administrator_openbsd_fixture_source(*, configured_close=False, filesystem='
                  decode_ntfs_boot_sector, decode_exfat_boot_sector, openbsd_exchange_extent, openbsd_exchange_writer,
                  openbsd_exchange_filesystem, crypto_volume, openbsd_crypto_exchange_disk, writable_mount_flags,
                  native_mount_record, observe_openbsd_crypto_chain,
-                 openbsd_crypto_released, openbsd_fixture_directories, openbsd_fixture_image, openbsd_fixture_queries,
-                 openbsd_fixture_operation)
-    source += '\n'.join(inspect.getsource(function) for function in functions)
+                 openbsd_crypto_released, openbsd_fixture_directories, openbsd_fixture_image, openbsd_fixture_queries)
+    return source + '\n'.join(inspect.getsource(function) for function in functions)
+
+
+def administrator_openbsd_fixture_source(*, configured_close=False, filesystem='ufs2', allow_reboot=False):
+    source = fixture_library(configured_close=configured_close, filesystem=filesystem, allow_reboot=allow_reboot)
+    source += '\n' + inspect.getsource(openbsd_fixture_operation)
     source += '''
 try:
  raw=sys.stdin.buffer.read(32769)

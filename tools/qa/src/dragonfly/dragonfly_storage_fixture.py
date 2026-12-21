@@ -257,7 +257,7 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
         os.close(descriptor)
 
 
-def administrator_dragonfly_fixture_source(*, configured_close=False, profile_cipher='aes', filesystem='ufs1',
+def fixture_library(*, configured_close=False, profile_cipher='aes', filesystem='ufs1',
                                             allow_reboot=False):
     source = ('import fcntl,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
               'from pathlib import Path\n_probe_children=[]\n')
@@ -279,8 +279,15 @@ def administrator_dragonfly_fixture_source(*, configured_close=False, profile_ci
                  dragonfly_owned_sessions, dragonfly_luks1_session, dragonfly_storage_read, dragonfly_live_mount,
                  dragonfly_mapper_node, observe_dragonfly_luks1, parse_disks, active_references, dragonfly_mapper_names,
                  dragonfly_storage_released, dragonfly_fixture_directories, dragonfly_fixture_source,
-                 dragonfly_fixture_queries, dragonfly_fixture_operation)
-    source += '\n'.join(inspect.getsource(function) for function in functions)
+                 dragonfly_fixture_queries)
+    return source + '\n'.join(inspect.getsource(function) for function in functions)
+
+
+def administrator_dragonfly_fixture_source(*, configured_close=False, profile_cipher='aes', filesystem='ufs1',
+                                            allow_reboot=False):
+    source = fixture_library(configured_close=configured_close, profile_cipher=profile_cipher,
+                             filesystem=filesystem, allow_reboot=allow_reboot)
+    source += '\n' + inspect.getsource(dragonfly_fixture_operation)
     source += '''
 try:
  raw=sys.stdin.buffer.read(32769)
