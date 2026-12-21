@@ -99,8 +99,9 @@ class MacWindowInput:
         if (type(x) is not int or type(y) is not int
                 or not 0 <= x < target['width'] or not 0 <= y < target['height']):
             raise ValueError('Mac desktop input point is outside the original window')
-        point = CGPoint(target['x'] + x, target['y'] + y)
-        # AppKit counts up from the bottom of the window. Quartz counts down from the screen top.
+        # A PID event already identifies the target window. Keep both points
+        # relative to that window. AppKit counts up and Quartz counts down.
+        point = CGPoint(x, y)
         local = CGPoint(x, target['height'] - y)
         with self.server.owned(self.mouse(1, target['window'], local)) as down:
             with self.server.owned(self.mouse(2, target['window'], local)) as up:

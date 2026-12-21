@@ -32,7 +32,7 @@ class MacWindowInputTests(unittest.TestCase):
                           for (kind, number, point), _ in self.controls.mouse.call_args_list],
                          [(1, 321, 300, 200), (2, 321, 300, 200)])
         self.assertEqual([(args[1].x, args[1].y) for args, _ in self.controls.location.call_args_list],
-                         [(200, 700), (200, 700)])
+                         [(300, 400), (300, 400)])
 
     def test_missing_quartz_event_is_not_copied_or_posted(self):
         factory = Mock()
@@ -43,6 +43,12 @@ class MacWindowInputTests(unittest.TestCase):
         self.controls.mouse.return_value = None
         with self.assertRaises(ValueError):
             self.controls.click(10, 5)
+        self.controls.post.assert_not_called()
+
+    def test_window_movement_before_delivery_withholds_the_click(self):
+        self.server.visible.side_effect = [self.geometry, self.geometry | {'y': 299}]
+        with self.assertRaisesRegex(ValueError, 'original target'):
+            self.controls.click(70, 30)
         self.controls.post.assert_not_called()
 
     def test_window_replacement_after_event_creation_prevents_dispatch(self):
