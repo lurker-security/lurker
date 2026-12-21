@@ -28,9 +28,9 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - All six Linux profiles include 18 login-user combinations each.
 - A01 has 30 action cases per host. Each case checks help, options and arguments.
 - A02 has 11 CLI action cases per host. The cases use private files.
-- S09 requires nine X11 images per host and seven Mac images for a pass.
+- S09 requires nine X11 form images and four appearance images per host. The Mac requires seven images.
 - The suite checks each PNG when it saves and reads the image. The 59 evidence checks passed.
-- The 103 driver and planning checks passed. There are 1,871 product cases and 22 host operations.
+- The 103 driver and planning checks passed. The current plan has 1,881 product cases and 22 host operations.
 - These checks validate the suite. The installed product run remains open.
 
 ## First pilot
@@ -57,7 +57,13 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [ ] Check consolidation in a single run on all hosts.
 - [x] Preserve the failed file. Verify the recorded owner and the absence of active references.
   The recovery command released Debian. All 24 local checks passed. The original report did not change.
-- [ ] Check S06 on Debian. The desktop closed with a private staged file. Keep the original failure.
+- [x] Check S06 on Debian. The helper rejected creation. The suite verified cleanup and kept the failure.
+- [x] Check both native VeraCrypt header formats. All 13 local checks and two Debian cases passed.
+- [x] Check file identity on FreeBSD. All 62 local checks passed. The six installed file cases completed.
+- [x] Run 61 local checks for separate X11 form and appearance cases. Verify the last frame on an early exit.
+- [ ] Check the Linux force replacement on the installed CLI. All 28 local checks passed.
+- [ ] Verify the file tool records after an early exit. Check GnuPG decryption.
+- [ ] Check the failed DragonFly BSD cases. The pilot finished all 84 cases and released the host.
 - [x] Resolve the Mac system path for the job. The 27 controls passed. R06 verified the fixtures and CLI write.
 - [x] Verify release after an incomplete Mac desktop open. The recovery command checked the original inventory.
 - [x] Check process exit separately from a successful Mac action. The 34 controls passed.
