@@ -1273,6 +1273,12 @@ mod tests {
         render(&surface);
         snapshot(&surface, "generate");
         assert!(!w.get_can_drop());
+        click(&w, 500., 330.);
+        render(&surface);
+        assert!(w.get_fields().row_data(1).unwrap().value.is_empty());
+        key(&w, slint::platform::Key::Space);
+        render(&surface);
+        assert_eq!(w.get_fields().row_data(1).unwrap().value, "yes");
         update(&w, 0, "32");
         for i in [1, 2, 4] {
             update(&w, i, "");

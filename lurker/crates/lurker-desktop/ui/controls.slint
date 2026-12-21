@@ -248,7 +248,7 @@ export component Tick inherits Rectangle {
     if checked: Image { source: @image-url("icons/check.svg"); colorize: white; }
     keys := FocusScope {
         key-pressed(event) => {
-            if event.text == Key.Space { root.toggle(); return accept; }
+            if !event.repeat && event.text == Key.Space { root.toggle(); return accept; }
             return reject;
         }
     }
@@ -271,17 +271,24 @@ export component Editor inherits Rectangle {
     property <bool> secret: field.kind == "secret";
     property <bool> enabled: field.kind != "mount" || field.checked;
     property <bool> browseable: field.kind == "mount" || field.kind == "file" || field.kind == "save" || field.kind == "folder";
-    height: 39px * Style.z;
+    height: (field.kind == "flag" ? 46px : 39px) * Style.z;
     if field.kind == "select": Selector { items: root.field.choices; filesystem: root.field.key == "filesystem"; reasons: root.field.reasons; value: root.field.value; choose(v) => { root.edit(v); } }
     if field.kind == "flag": HorizontalLayout {
-        spacing: 12px * Style.z; alignment: start;
-        Rectangle { y: 13px * Style.z; width: 19px * Style.z; height: self.width; border-color: Style.flag-edge; border-width: 1px; border-radius: 8px * Style.z;
-            background: root.field.value == "yes" ? Style.accent : Style.popover;
-            if root.field.value == "yes": Image { source: @image-url("icons/check.svg"); colorize: white; }
+        tick := Tick {
+            y: (root.height - self.height) / 2;
+            label: root.field.label; checked: root.field.value == "yes";
+            toggle => { root.edit(self.checked ? "" : "yes"); }
         }
-        Text { text: root.field.hint; color: Style.secondary; font-size: 14px * Style.z; vertical-alignment: center; }
+        Rectangle {
+            horizontal-stretch: 1;
+            Text {
+                x: 12px * Style.z; width: parent.width - self.x;
+                text: root.field.hint; color: Style.secondary; font-size: 14px * Style.z;
+                vertical-alignment: center; wrap: word-wrap;
+            }
+            TouchArea { mouse-cursor: pointer; clicked => { tick.toggle(); } }
+        }
     }
-    if field.kind == "flag": TouchArea { mouse-cursor: pointer; clicked => { root.edit(root.field.value == "yes" ? "" : "yes"); } }
     if field.kind != "flag" && field.kind != "select": Rectangle {
         opacity: root.enabled ? 1 : 0.45;
         background: root.enabled ? Style.field : Style.disabled; border-color: input.has-focus ? Style.highlight : Style.field-edge; border-width: input.has-focus ? 2px : 1px;
