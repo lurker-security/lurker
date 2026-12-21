@@ -64,6 +64,12 @@ def admit_private_json_result(value, root, guardian, deadline, child, *, helper_
     status='timeout' if value['protocol_error']=='deadline' else 'protocol-error' if value['protocol_error'] else 'completed'
     if value['status']!=status or value['protocol_valid']!=(value['protocol_error'] is None):return False
     facts=value['response']
+    if isinstance(facts, dict) and 'error_terms' in facts:
+        from .product_errors import valid_terms
+        if (not valid_terms(facts['error_terms']) or facts.get('ok') is not False
+                or facts.get('error_absent') is not False or facts.get('credential_exposed') is not False):
+            return False
+        facts = {name: value for name, value in facts.items() if name != 'error_terms'}
     if (not isinstance(facts,dict) or set(facts)!={'response_valid','ok','error_absent','log_entries','stderr_empty','credential_exposed'}
             or any(type(facts[name]) is not bool for name in ('response_valid','stderr_empty','credential_exposed'))):
         return False

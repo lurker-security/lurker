@@ -63,6 +63,13 @@ class PrivateJsonControls(unittest.TestCase):
         self.assertTrue(result['process']['signature']);self.assertTrue(result['guardian']['signature'])
         self.assertEqual(self.finish(result)['exit'],0);self.assert_private()
 
+    def test_helper_can_record_only_fixed_error_terms(self):
+        result = self.execute(READ + 'print(json.dumps({"ok":False,"logs":[],"error":"cgdconfig Permission denied " + request["message"]}))')
+        self.assertTrue(result['protocol_valid'])
+        self.assertEqual(result['response']['error_terms'], ['Permission denied', 'cgdconfig'])
+        self.finish(result)
+        self.assert_private()
+
     def test_helper_operation_error_is_preserved_without_its_private_error_text(self):
         result=self.execute(READ+'print(json.dumps({"ok":False,"logs":[],"error":request["message"]}))')
         self.assertTrue(result['protocol_valid']);self.assertFalse(result['response']['ok'])

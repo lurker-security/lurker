@@ -274,6 +274,11 @@ def serve(root, credentials):
         result['terminal_eof']=eof
         if options:
             result.update(output_policy='withhold', diagnostics=terminal_diagnostics(transcript, options['diagnostics']))
+            if not failure and result['exit'] and eof:
+                from .product_errors import error_terms
+                terms = error_terms(visible_terminal_text(transcript))
+                if terms:
+                    result['error_terms'] = terms
         if options.get('output_profile') == 'generated-passphrase':
             result['generated_passphrase_valid'] = bool(not failure and child_status is not None and eof
                                                        and generated_passphrase_valid(transcript))

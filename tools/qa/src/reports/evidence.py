@@ -49,6 +49,23 @@ def file_diagnosis(case, bundle, stem):
     return None
 
 
+def command_diagnosis(case, bundle, stem):
+    from ..interfaces.product_errors import valid_terms
+    step = case.first_step or ""
+    for suffix, source in (("-exit", "terminal"), ("-response-ok", "private-json")):
+        if not step.endswith(suffix):
+            continue
+        name = f"evidence/{stem}-{step.removesuffix(suffix)}-{source}.json"
+        if name in case.observation["evidence"]:
+            result = bundle.json(name)
+            if not isinstance(result, dict) or result.get("protocol_valid") is not True:
+                return None
+            record = result.get("response") if source == "private-json" else result
+            if isinstance(record, dict) and record.get("error_terms") and valid_terms(record["error_terms"]):
+                return "The command reported " + ", ".join(record["error_terms"]) + "."
+    return None
+
+
 def diagnosis(case, bundle, stem):
     receipt = case.observation
     if case.reason == "script-error":
@@ -62,7 +79,13 @@ def diagnosis(case, bundle, stem):
     if case.status == "BLOCKED":
         return blocked_observation(bundle, receipt, stem)
     if case.status == "FAIL" and case_key(case.key)[1] in {"A02", "E06", "E07", "E08", "E09", "E10"}:
-        return file_diagnosis(case, bundle, stem)
+        detail = file_diagnosis(case, bundle, stem)
+        if detail:
+            return detail
+    if case.status == "FAIL":
+        detail = command_diagnosis(case, bundle, stem)
+        if detail:
+            return detail
     if case_key(case.key)[1] in {"S09", "S10"}:
         name = f"evidence/{stem}-desktop-observation.json"
         if name in receipt["evidence"]:

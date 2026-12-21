@@ -48,6 +48,22 @@ class PublicEvidenceTests(unittest.TestCase):
         self.assertIs(data["steps"][0]["observed"], True)
         self.assertEqual(data["images"][0]["label"], "vault")
 
+    def test_private_command_errors_have_fixed_terms_and_match_the_failed_step(self):
+        from lurker_lab.suites.reports.evidence import command_diagnosis
+        case = SimpleNamespace(first_step="create-exit", observation={"evidence": ["evidence/test-create-terminal.json"]})
+        record = {"protocol_valid": True, "error_terms": ["Permission denied", "cgdconfig"]}
+        bundle = SimpleNamespace(json=lambda _: record)
+        self.assertEqual(command_diagnosis(case, bundle, "test"), "The command reported Permission denied, cgdconfig.")
+        for changed in (["arbitrary message"], ["cgdconfig", "cgdconfig"], [42], "Permission denied", None):
+            with self.subTest(changed=changed):
+                record["error_terms"] = changed
+                self.assertIsNone(command_diagnosis(case, bundle, "test"))
+        case.first_step = "create-response-ok"
+        record["response"] = {"error_terms": ["VeraCrypt"]}
+        self.assertIsNone(command_diagnosis(case, bundle, "test"))
+        case.observation["evidence"].append("evidence/test-create-private-json.json")
+        self.assertEqual(command_diagnosis(case, bundle, "test"), "The command reported VeraCrypt.")
+
     def test_only_fixed_file_diagnostics_can_enter_a_report(self):
         from lurker_lab.suites.reports.evidence import file_diagnosis
         case = SimpleNamespace(first_step="encrypt-exit", observation={"evidence": [

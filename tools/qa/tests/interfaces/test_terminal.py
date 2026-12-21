@@ -118,6 +118,18 @@ os.mkdir(sys.argv[1])
         self.assertEqual(result["exit"], 0, result)
         self.assertEqual(output.stat().st_mode & 0o777, 0o700)
 
+    def test_private_failure_keeps_only_fixed_terms(self):
+        code = HIDDEN + """tty.write(b'Passphrase: ');tty.readline()
+tty.write(b'Permission denied by private-name in cgdconfig')
+sys.exit(1)
+"""
+        result = self.execute(code, withhold_output=True)
+        self.assertTrue(result['protocol_valid'])
+        self.assertEqual(result['error_terms'], ['Permission denied', 'cgdconfig'])
+        self.assertNotIn(b'private-name', (self.root / 'result.json').read_bytes())
+        self.assertNotIn(b'private-name', (self.root / 'terminal.log').read_bytes())
+        self.assert_private()
+
     def test_native_header_transcript_is_withheld_with_only_metadata_published(self):
         transcript = self.base / 'native-header-output'
         transcript.write_bytes(TCRYPT_TRANSCRIPT)
