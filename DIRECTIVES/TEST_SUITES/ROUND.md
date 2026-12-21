@@ -123,6 +123,11 @@ Verify the original UFS2 backing, session and mount. Check that the backend
 and supervisor have exited. Use the installed CLI to close the original
 source as the test user. If the session or mount remains, keep the lock.
 
+For Mac R03, wait for FSKit to remove the test mount. Verify the recorded
+CryFS session, the private CLI and the original APFS image. Check that
+both processes have exited. Keep the original failure in the report.
+Release only the test image after the CLI removes its session.
+
 For a stopped worker from an earlier boot, collect its saved case records
 first. The recovery command checks the original lock, package transaction
 and resource records. A change of boot ID alone does not permit cleanup.

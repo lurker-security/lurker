@@ -1,0 +1,64 @@
+"""Check release of the original R03 session without a native process or image."""
+
+from pathlib import Path
+from subprocess import CompletedProcess
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from lurker_lab.suites.macos.macos_cryfs_recovery import close_session
+
+
+class FailedCloseTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.source, self.point = self.root / "source", self.root / "mount"
+        for path in (self.source, self.point):
+            path.mkdir(mode=0o700)
+        self.binding = dict(name="session-1-2", source=str(self.source), mountpoint=str(self.point),
+                            worker=dict(pid=42), monitor=dict(pid=44))
+        self.processes = Mock()
+        self.processes.info.return_value = None
+        self.sessions = self.enterContext(patch("lurker_lab.suites.directories.directory_preferences.case_sessions",
+                                                side_effect=[[self.binding], []]))
+        self.bound = self.enterContext(patch("lurker_lab.suites.bsd.bsd_worker_loss.bound_worker_session",
+                                             return_value=self.binding))
+        self.enterContext(patch("lurker_lab.suites.macos.macos_guard.trusted_path", return_value="/cli"))
+        self.enterContext(patch("lurker_lab.common.records.sha256_file", return_value="original"))
+        self.mounts = self.enterContext(patch("subprocess.check_output", return_value=""))
+        self.command = self.enterContext(patch("subprocess.run", return_value=CompletedProcess(
+            [], 1, b"", b"Backend did not confirm a clean close")))
+
+    def close(self):
+        close_session(dict(binding=self.binding, cli="/cli", sha256="original"),
+                      self.root, self.source, self.point, self.processes)
+
+    def test_only_recorded_source_can_close(self):
+        self.close()
+        self.assertEqual(self.command.call_args.args[0], ["/cli", "unmount", "--method", "cryfs", str(self.source)])
+        self.assertEqual(self.sessions.call_count, 2)
+
+    def test_changed_session_blocks_close(self):
+        self.bound.return_value = self.binding | dict(name="session-3-4")
+        with self.assertRaisesRegex(ValueError, "changed"):
+            self.close()
+        self.command.assert_not_called()
+
+    def test_mount_or_live_monitor_blocks_close(self):
+        self.mounts.return_value = f"disk on {self.point} (apfs)"
+        with self.assertRaisesRegex(ValueError, "active"):
+            self.close()
+        self.mounts.return_value = ""
+        self.processes.info.side_effect = [None, object()]
+        with self.assertRaisesRegex(ValueError, "active"):
+            self.close()
+        self.command.assert_not_called()
+
+    def test_busy_message_or_remaining_session_blocks_release(self):
+        self.command.return_value.stderr = b"busy"
+        with self.assertRaisesRegex(ValueError, "lost backend"):
+            self.close()
+        self.command.return_value.stderr = b"Backend exit result is unavailable"
+        self.sessions.side_effect = [[self.binding], [self.binding]]
+        with self.assertRaisesRegex(ValueError, "remains"):
+            self.close()

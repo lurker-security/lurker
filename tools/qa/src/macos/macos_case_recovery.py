@@ -26,7 +26,7 @@ def closed_image(job, image, uid, sudo):
     source = Path(image)
     prepared = source.name == 'payload'
     directory = source if prepared else source.parent
-    mount = directory / ('mount' if prepared else 'mnt')
+    mount = directory / ('mount' if prepared else 'backing' if source.name == 'backing.dmg' else 'mnt')
     if (directory != job / 'cases' / directory.parent.name / 'payload' or uid != os.getuid()
             or source.resolve(strict=True) != source or mount.resolve(strict=True) != mount):
         raise ValueError('The Mac storage case path changed.')
@@ -44,7 +44,7 @@ def closed_image(job, image, uid, sudo):
             raise ValueError('The original option case must contain only empty directories.')
     else:
         info = source.lstat()
-        if (source.name != 'image.dmg' or info.st_mode != 0o100600 or info.st_nlink != 1 or info.st_uid != uid):
+        if (source.name not in {'image.dmg', 'backing.dmg'} or info.st_mode != 0o100600 or info.st_nlink != 1 or info.st_uid != uid):
             raise ValueError('The original image must be private and detached.')
     references = subprocess.run([sudo, '-n', '/usr/sbin/lsof', '-nP', '+D', str(job)],
                                 capture_output=True, timeout=60)
@@ -57,10 +57,10 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = set(bundle.json('host.json')['retained'])
     keys = {r['id']: r['key'] for r in target.plan['plan'] if r['host'] == 'macos'
-            and (r['id'] in {'B05', 'B06'} or r['id'] in {'R06', 'V08'} and Path(case_path(r['key'])).stem in retained)}
+            and (r['id'] in {'B05', 'B06'} or r['id'] in {'R03', 'R06', 'V08'} and Path(case_path(r['key'])).stem in retained)}
     if len(keys) != 3:
         raise ValueError('One retained Mac storage case is required.')
-    selected = 'V08' if 'V08' in keys else 'R06'
+    selected, = keys.keys() - {'B05', 'B06'}
     names = {name: Path(case_path(key)).stem for name, key in keys.items()}
 
     def evidence(name, label):
@@ -83,6 +83,10 @@ def recovery_inputs(target):
                 or record['exit'] != 0 or record['stage'] != 'installed' or record['candidate_processes'] != []):
             raise ValueError('The original Mac application is unresolved.')
     case = cases[selected]
+    if selected == 'R03':
+        from .macos_cryfs_recovery import retained_mount
+        claim = retained_mount(case, evidence, probe)
+        return python, transaction, probe, claim['before'], claim
     if selected == 'V08':
         before = evidence('V08', 'storage-before')
         resources = evidence('V08', 'retained-resources')['resources']
@@ -126,6 +130,9 @@ def recover_image(root, site):
 
     with target.restore(transaction) as pending:
         if pending:
+            if isinstance(image, dict):
+                from .macos_cryfs_recovery import release_mount
+                image = release_mount(target, python, root, image)
             program = ('import json,sys\n' + getsource(case_directory) + '\n' + getsource(closed_image)
                        + '\nprint(json.dumps(closed_image(*json.load(sys.stdin))))')
             request = [str(target.job), image, target.identity.uid, target.identity.sudo]
