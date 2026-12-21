@@ -32,11 +32,11 @@ class StorageCliFrontendControls(unittest.TestCase):
         case.check('reboot-installed-artifact-match' if after_reboot else 'installed-artifact-match',True)
         return '/usr/lib/lurker/bin/lurker' if self.identity.system=='Linux' else '/admitted/lurker'
 
-    def setup_host(self,host,system,identifier='S03'):
+    def setup_host(self,host,system,identifier='S03', **profile):
         self.system.return_value=system
         self.identity=SimpleNamespace(host_id=host,system=system,uid=os.getuid(),machine='a'*64,boot='original-boot',
                                       sudo='/usr/pkg/bin/sudo' if system == 'NetBSD' else '/usr/local/bin/sudo')
-        recipe=storage_case_recipe(host,identifier)
+        recipe=storage_case_recipe(host,identifier,**profile)
         self.case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']},steps=[],status='PASS',retained=[],
                                   work=self.root,guard=Mock(),add_evidence=Mock())
         def check(identifier,value,**details):
@@ -145,7 +145,7 @@ class StorageCliFrontendControls(unittest.TestCase):
         self.assertEqual(self.frontend.next_action, len(STORAGE_COMMANDS))
 
     def test_linux_ntfs_admits_only_explicit_create_and_phase_bound_access_checks(self):
-        self.setup_host('debian', 'Linux', 'L04')
+        self.setup_host('debian', 'Linux', 'V01', filesystem='ntfs', backend='luks')
         self.complete_until('create-installed-source-match')
         self.frontend.command('create', '/owned/image', '/protected/mount', b'Private-CLI-NTFS-Secret')
         invocation = self.case.private_terminal_operation.call_args
@@ -156,8 +156,11 @@ class StorageCliFrontendControls(unittest.TestCase):
         self.assertEqual(assertions[1], 'native-ntfs-ready')
         for phase in ('write', 'append', 'verify'):
             owner = assertions.index(phase + '-ntfs-owner-access')
-            self.assertEqual(assertions[owner + 1:owner + 3],
-                             [phase + '-ntfs-unrelated-access-denied', 'close-' + phase + '-installed-source-match'])
+            following = [phase + '-ntfs-unrelated-access-denied']
+            if phase == 'verify':
+                following.append('ntfs-feature-observations-recorded')
+            following.append('close-' + phase + '-installed-source-match')
+            self.assertEqual(assertions[owner + 1:owner + 1 + len(following)], following)
 
     def test_all_bsd_and_mac_frontends_use_only_their_declared_literal_prompts(self):
         for host,system in (('freebsd','FreeBSD'),('netbsd','NetBSD'),('openbsd','OpenBSD'),

@@ -60,7 +60,7 @@ def other_qualification_gaps(rows):
                              "dragonflybsd/R04/luks1/ufs1/container/file/mixed/cli/passphrase/aes/default"})
     regression.difference_update("/".join(key.split("/")[:2]) for key in configured_close)
     platforms = {f"{host}/{DISTRIBUTION_CASES[host]}" for host in LINUX}
-    platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9))
+    platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9) if i != 4)
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
                      for i in range(1, count + 1))
     platforms.difference_update({"freebsd/F02", "freebsd/F03", "freebsd/F04", "openbsd/O02", "dragonflybsd/Y01", "dragonflybsd/Y02", "dragonflybsd/Y04", "dragonflybsd/Y06"})

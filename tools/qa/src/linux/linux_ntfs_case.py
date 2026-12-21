@@ -1,4 +1,4 @@
-"""Freeze the Linux L04 access procedure and admit its native NTFS tools."""
+"""Freeze the Linux V01 NTFS procedure and admit its native NTFS tools."""
 
 from pathlib import Path
 import shutil
@@ -8,13 +8,12 @@ from .linux_guard import root_path
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
-def linux_ntfs_recipe(host, identifier='L04', *, backend='luks'):
-    if (host not in LINUX or identifier not in {'L04', 'V01'} or backend not in {'luks', 'luks1', 'veracrypt'}
-            or identifier == 'L04' and backend != 'luks'):
+def linux_ntfs_recipe(host, *, backend='luks'):
+    if host not in LINUX or backend not in {'luks', 'luks1', 'veracrypt'}:
         raise ValueError('The native NTFS lifecycle requires an assigned Linux case')
     recipe = storage_smoke_recipe(host, 'S03')
-    recipe.update(key=f'{host}/{identifier}/{backend}/ntfs/inner/file/mixed/cli/passphrase/aes/default',
-                  id=identifier, suite='platform' if identifier == 'L04' else 'storage')
+    recipe.update(key=f'{host}/V01/{backend}/ntfs/inner/file/mixed/cli/passphrase/aes/default',
+                  id='V01', suite='storage')
     parameters = recipe['parameters']
     parameters.update(create_selection='explicit-native-cli', filesystem_option='ntfs', mount_driver='native-kernel')
     parameters['profile'].update(backend=backend, filesystem='ntfs', native_filesystem='ntfs')
@@ -29,7 +28,7 @@ def linux_ntfs_recipe(host, identifier='L04', *, backend='luks'):
         elif name in {'namespace-source-chain-stable', 'payload-append-source-chain-stable', 'payload-verify-source-chain-stable'}:
             phase = 'write' if name.startswith('namespace') else name.split('-')[1]
             checks.extend((assertion(phase + '-ntfs-owner-access'), assertion(phase + '-ntfs-unrelated-access-denied')))
-            if identifier == 'V01' and phase == 'verify':
+            if phase == 'verify':
                 checks.append(assertion('ntfs-feature-observations-recorded'))
     recipe['assertions'] = checks
     return recipe

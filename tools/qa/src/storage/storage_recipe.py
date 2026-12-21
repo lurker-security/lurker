@@ -70,7 +70,7 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
             return linux_ufs1_lifecycle_recipe(host, linux_backend)
         if filesystem == 'ntfs':
             from lurker_lab.suites.linux.linux_ntfs_case import linux_ntfs_recipe
-            return linux_ntfs_recipe(host, identifier, backend=linux_backend)
+            return linux_ntfs_recipe(host, backend=linux_backend)
         if filesystem is not None:
             from lurker_lab.suites.linux.linux_block_file_recipe import linux_block_file_recipe
             return linux_block_file_recipe(host, filesystem, backend=linux_backend)
@@ -106,11 +106,6 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     if identifier == 'L05':
         from lurker_lab.suites.linux.linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
         return linux_ufs2_namespace_recipe(host)
-    if identifier == 'L04':
-        from lurker_lab.suites.linux.linux_ntfs_case import linux_ntfs_recipe
-        if filesystem not in (None, 'ntfs') or backend not in (None, 'luks'):
-            raise ValueError('L04 requires the assigned LUKS2 NTFS profile')
-        return linux_ntfs_recipe(host)
     if identifier == 'D02':
         from lurker_lab.suites.linux.debian_ufs2_recipe import debian_ufs2_recipe
         if host != 'debian':

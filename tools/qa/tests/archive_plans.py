@@ -144,7 +144,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-luks1": "build, installed LUKS1 Btrfs, ext4 and XFS V01 and Btrfs V04–V06, S01 and age passphrase cases",
                      "linux-ext4": "build, installed LUKS2 and kernel VeraCrypt ext4 V01 on files and owned devices, S01 and age passphrase cases",
                      "linux-xfs": "build, installed LUKS2 and kernel VeraCrypt XFS V01 on files and owned devices, S01 and age passphrase cases",
-                     "linux-ntfs": "build, Linux L04 access, NTFS V01 in LUKS1, LUKS2 and kernel VeraCrypt files and owned devices, V02 on NTFS backing, S01 and age passphrase cases",
+                     "linux-ntfs": "build, NTFS V01 in LUKS1, LUKS2 and kernel VeraCrypt files and owned devices, V02 on NTFS backing, S01 and age passphrase cases",
                      "linux-exfat": "build, installed exFAT V01 in LUKS1, LUKS2 and kernel VeraCrypt files and owned devices, V02 on exFAT backing, S01 and age passphrase cases",
                      "linux-hammer2": "build, installed HAMMER2 file and owned-device V01 and directory-backed V02, S01 and age passphrase cases",
                      "linux-zfs": "build, installed OpenZFS file and owned-device V01 and directory-backed V02, S01 and age passphrase cases",

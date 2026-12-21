@@ -1223,9 +1223,11 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertNotIn('BSD and macOS R03 worker-loss routes', gaps)
         self.assertTrue(set(bsd_macos_worker_loss_keys('openbsd')) <= keys)
         self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, set(HOST_IDS))
-        self.assertEqual({row['key'] for row in rows if row['id'] == 'L04'},
-                         {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
+        self.assertNotIn('L04', {row['id'] for row in rows})
         for host in LINUX:
+            key = f'{host}/V01/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default'
+            [row] = [item for item in rows if item['key'] == key]
+            self.assertIn('verify-ntfs-unrelated-access-denied', row['assertions'])
             for backend in ('gocryptfs', 'cryptomator'):
                 key = f'{host}/V09/{backend}/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                 [row] = [item for item in rows if item['key'] == key]
