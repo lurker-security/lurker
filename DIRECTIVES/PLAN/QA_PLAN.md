@@ -35,7 +35,13 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Fix evidence transfer retries after a stop. All 41 coordinator checks passed.
 - [x] Check the saved OpenBSD link inputs and the 300-second RPM audit limit locally.
 - [x] Remove the extra answer for link refusals. All 22 CLI action checks passed.
-- [ ] Finish the local checks. Verify reports and cleanup. Record unresolved results.
+- [x] Check the CLI and report controls locally. Of 342 checks, 338 passed.
+  Four checks require a native host. All 36 offline report checks passed.
+  A host that cannot start retains the planned exclusions.
+- [x] Resume collection after the coordinator stopped. Four host reports passed verification.
+  The other workers continued with the same round ID.
+- [ ] Verify the final reports and cleanup. Record unresolved results.
+- [ ] Check the failed CryFS mount on FreeBSD. Keep the lock until normal cleanup is safe.
 - [ ] Check the OpenBSD and RPM changes with the installed suite.
 - [ ] Check the DragonFly BSD terminal after the timeout. Keep its lock while active.
 
