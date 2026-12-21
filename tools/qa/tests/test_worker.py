@@ -197,7 +197,14 @@ class NativeWorkerControlTests(unittest.TestCase):
                 lock.return_value.release.assert_called_once()
         self.assertEqual((result["status"], result["lock_retained"]), ("INCOMPLETE", expected_retained))
         bundle = Path(result["bundle"])
-        results = read_json(bundle / "native" / result["round"] / "reports/1/hosts" / self.identity.host_id / "results.json")
+        if package_round:
+            results = read_json(bundle / "report/results.json")
+            self.assertEqual(Path(result["report"]), bundle / "report/index.html")
+            self.assertCountEqual([row["id"] for row in results["operations"]], ["B05", "B06"])
+            self.assertTrue(all(row["status"] == "BLOCKED" for row in results["operations"]))
+            planned -= len(results["operations"])
+        else:
+            results = read_json(bundle / "native" / result["round"] / "reports/1/hosts" / self.identity.host_id / "results.json")
         other = {"NOT RUN": 0, "RUNNING": 0, "ERROR": 0} if package_round else {"MISSING": 0, "INVALID": 0}
         self.assertEqual(results["counts"], {"planned": planned, "PASS": 0, "FAIL": 0, "BLOCKED": planned, **other})
         self.assertTrue(Path(result["report"]).is_file())
