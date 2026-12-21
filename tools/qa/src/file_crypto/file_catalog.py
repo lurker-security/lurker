@@ -168,7 +168,7 @@ def cms_shared_recipe(host):
                                                 'prf': HMAC_SHA1, 'wrap_algorithm': PWRI_KEK, 'wrap_cipher': AES256_CBC, 'wrap_iv_bytes': 16},
                            'key_profile': {'kind': 'key', 'wrap_algorithm': AES256_WRAP, 'wrapped_key_bytes': 40},
                            'openssl_queries': {'version': 9, 'modules-directory': 9,
-                                               'certificate-decrypt': 0, 'other': 0},
+                                               'certificate-decrypt': 0, 'private-key-decrypt': 0, 'other': 0},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}
 
 
@@ -197,7 +197,8 @@ def cms_recipient_recipe(host):
                            'content_profile': {'content_type': AUTH_ENVELOPE, 'encrypted_content_type': DATA,
                                                'cipher': AES256_GCM, 'nonce_bytes': 12, 'tag_bytes': 16},
                            'certificate_profiles': certificates,
-                           'openssl_queries': {'version': 3, 'modules-directory': 1, 'certificate-decrypt': 2, 'other': 0},
+                           'openssl_queries': {'version': 3, 'modules-directory': 1,
+                                               'certificate-decrypt': 1, 'private-key-decrypt': 1, 'other': 0},
                            'private_diagnostics': {}}, 'assertions': assertions}
 
 
@@ -209,7 +210,7 @@ def cms_mixed_recipe(host):
     shared = cms_shared_recipe(host)['parameters']
     parameters.update(password_profile=shared['password_profile'], key_profile=shared['key_profile'],
                       openssl_queries={'version': 6, 'modules-directory': 4,
-                                       'certificate-decrypt': 2, 'other': 0})
+                                       'certificate-decrypt': 2, 'private-key-decrypt': 0, 'other': 0})
     assertions = copy.deepcopy(recipient['assertions'][:3 + 2 * len(CMS_CERTIFICATE_LABELS) + 2])
     assertions += [assertion('shared-credentials-private'), assertion('encrypt-terminal-protocol'), assertion('encrypt-exit', 0),
                    assertion('cipher-private'), assertion('cipher-distinct'), assertion('cms-mixed-profile')]

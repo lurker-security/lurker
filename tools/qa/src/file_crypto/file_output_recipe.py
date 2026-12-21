@@ -44,5 +44,6 @@ def file_output_recipe(host, backend):
             'parameters': {'input': copy.deepcopy(BITCOIN), 'backend': backend,
                            'refusals': list(REFUSALS), 'refusal_timeout_seconds': 15,
                            'gpg_invocations': 2,
-                           'openssl_queries': {'version': 2, 'modules-directory': 2, 'certificate-decrypt': 0, 'other': 0},
+                           'openssl_queries': {'version': 2, 'modules-directory': 2,
+                                               'certificate-decrypt': 0, 'private-key-decrypt': 0, 'other': 0},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}

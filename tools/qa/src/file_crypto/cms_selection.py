@@ -16,9 +16,11 @@ def matches(path,expected):
  except OSError:return False
 args=sys.argv[1:]
 query='version' if args==['version'] else 'modules-directory' if args==['info','-modulesdir'] else 'other'
-if (len(args)==13 and args[:3]==['cms','-binary','-in'] and args[4]=='-out'
-    and args[6:10]==['-decrypt','-inform','DER','-inkey'] and args[11]=='-recip'
-    and all(os.path.isabs(args[index]) for index in (3,5,10,12))):query='certificate-decrypt'
+if (len(args) in (11,13) and args[:3]==['cms','-binary','-in'] and args[4]=='-out'
+    and args[6:10]==['-decrypt','-inform','DER','-inkey']
+    and all(os.path.isabs(args[index]) for index in (3,5,10))):
+ if len(args)==11:query='private-key-decrypt'
+ elif args[11]=='-recip' and os.path.isabs(args[12]):query='certificate-decrypt'
 record={'schema':1,'pid':os.getpid(),'tool_matches':matches(tool,tool_sha),'library_matches':matches(library,library_sha),'query':query}
 fd,path=tempfile.mkstemp(prefix='query-',dir=events)
 with os.fdopen(fd,'w') as output:json.dump(record,output,sort_keys=True)
@@ -73,7 +75,8 @@ class CMSSelection:
         self.environment = environment | {'PATH': str(self.bin) + os.pathsep + environment.get('PATH', '/usr/bin:/bin')}
 
     def observation(self):
-        counts, valid, matches = {'version': 0, 'modules-directory': 0, 'certificate-decrypt': 0, 'other': 0}, True, True
+        counts = {'version': 0, 'modules-directory': 0, 'certificate-decrypt': 0, 'private-key-decrypt': 0, 'other': 0}
+        valid, matches = True, True
         for path in self.events.iterdir():
             try:
                 info = path.lstat()

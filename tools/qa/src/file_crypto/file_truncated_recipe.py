@@ -40,6 +40,7 @@ def file_truncated_recipe(host, backend):
             'parameters': {'input': copy.deepcopy(BITCOIN), 'backend': backend,
                            'negative_tests_permitted': True, 'truncations': list(TRUNCATIONS),
                            'gpg_invocations': 5,
-                           'openssl_queries': {'version': 5, 'modules-directory': 5, 'certificate-decrypt': 0, 'other': 0},
+                           'openssl_queries': {'version': 5, 'modules-directory': 5,
+                                               'certificate-decrypt': 0, 'private-key-decrypt': 0, 'other': 0},
                            'private_diagnostics': {name + '-decrypt': copy.deepcopy(DIAGNOSTICS[backend]) for name in TRUNCATIONS}},
             'assertions': assertions}

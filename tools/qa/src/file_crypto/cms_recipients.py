@@ -72,8 +72,10 @@ def cms_recipients(case, inputs, identity, state, fixture):
         case.check('cms-recipient-profile', recipient_profile_matches(profile, case.recipe['parameters'], len(data)))
         for person, credential in recipients.items():
             destination = payload / (person + '.pdf')
+            # Use the RSA key alone. Supply the matching certificate with the EC key.
+            certificate = [] if person == 'alice' else ['--certificate', str(credential['certificate'])]
             result = case.private_operation(person + '-decrypt', [binary, 'decrypt', '--method', 'openssl', '--private-key', str(credential['key']),
-                '--certificate', str(credential['certificate']), str(cipher), str(destination)], case.work, environment, inputs)
+                *certificate, str(cipher), str(destination)], case.work, environment, inputs)
             terminal_check(case, person + '-decrypt-terminal-protocol', result)
             case.check(person + '-decrypt-exit', result['exit'])
             restored_file(case, person + '-restored-file', destination, expected, data, person + '-restored-byte-match', person + '-restored-private')

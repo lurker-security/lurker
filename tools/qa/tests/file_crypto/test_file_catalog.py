@@ -56,7 +56,8 @@ class FileCatalogTests(unittest.TestCase):
             self.assertIn('wrong-decrypt-exit', identifiers)
             self.assertIn('private-staging-absent', identifiers)
             self.assertEqual(recipe['parameters']['private_diagnostics']['wrong-decrypt'], CMS_WRONG_PASSPHRASE)
-            self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 6, 'modules-directory': 4, 'certificate-decrypt': 2, 'other': 0})
+            self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 6, 'modules-directory': 4,
+                             'certificate-decrypt': 2, 'private-key-decrypt': 0, 'other': 0})
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
         with self.assertRaisesRegex(ValueError, 'unknown native'):
@@ -79,7 +80,8 @@ class FileCatalogTests(unittest.TestCase):
                 self.assertIn(person + '-reference-byte-match', identifiers)
             self.assertEqual(set(recipe['parameters']['certificate_profiles']), {'rsa', 'ecdh'})
             self.assertEqual(recipe['parameters']['certificate_profiles']['rsa']['hash'], '2.16.840.1.101.3.4.2.1')
-            self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 3, 'modules-directory': 1, 'certificate-decrypt': 2, 'other': 0})
+            self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 3, 'modules-directory': 1,
+                             'certificate-decrypt': 1, 'private-key-decrypt': 1, 'other': 0})
             self.assertEqual(identifiers[-4:], ['cms-invocations-bound', 'reference-tools-bound', 'source-unchanged', 'cleanup-complete'])
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
@@ -108,7 +110,8 @@ class FileCatalogTests(unittest.TestCase):
             self.assertIn('invalid-key-exit', identifiers)
             self.assertIn('invalid-key-output-absent', identifiers)
             self.assertEqual(recipe['parameters']['private_diagnostics'], {'invalid-key': {'key-length': CMS_KEY_LENGTH_DIAGNOSTIC}})
-            self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 9, 'modules-directory': 9, 'certificate-decrypt': 0, 'other': 0})
+            self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 9, 'modules-directory': 9,
+                             'certificate-decrypt': 0, 'private-key-decrypt': 0, 'other': 0})
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
         with self.assertRaisesRegex(ValueError, 'unknown native'):

@@ -36,11 +36,15 @@ if action=='encrypt':
  secret=b''
  data=crypt(source.read_bytes(),secret,'recipient',action)
 else:
- key=pathlib.Path(a[a.index('--private-key')+1]);certificate=pathlib.Path(a[a.index('--certificate')+1])
- assert key.stem==certificate.stem and key.stem in ('alice','bob')
+ key=pathlib.Path(a[a.index('--private-key')+1]);match=[]
+ if '--certificate' in a:
+  certificate=pathlib.Path(a[a.index('--certificate')+1])
+  assert key.stem==certificate.stem=='bob'
+  match=['-recip',str(certificate)]
+ else:assert key.stem=='alice'
  secret=key.read_bytes();print(secret.hex(),flush=True)
  result=subprocess.run([openssl,'cms','-binary','-in',str(source),'-out',str(destination),'-decrypt','-inform','DER',
-                        '-inkey',str(key),'-recip',str(certificate)])
+                        '-inkey',str(key),*match])
  if result.returncode:raise SystemExit(2)
  data=destination.read_bytes()
 # WRONG_PLAINTEXT
@@ -118,6 +122,11 @@ class CMSRecipientCaseTests(unittest.TestCase):
     def test_mac_checks_both_certificate_recipient_profiles(self):
         result = self.execute('macos')
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
+
+    def test_certificate_and_private_key_routes_are_distinct(self):
+        self.binary.write_text(self.binary.read_text().replace("'-inkey',str(key),*match", "'-inkey',str(key)"))
+        result = self.execute('gentoo')
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'cms-invocations-bound'))
 
     def test_missing_provider_blocks_before_key_generation(self):
         self.inputs = replace(self.inputs, native_providers={})
