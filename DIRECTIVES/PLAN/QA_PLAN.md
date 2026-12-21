@@ -28,9 +28,9 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - All six Linux profiles include 18 login-user combinations each.
 - A01 has 30 action cases per host. Each case checks help, options and arguments.
 - A02 has 11 CLI action cases per host. The cases use private files.
-- S09 requires nine X11 form images and four appearance images per host. The Mac requires seven images.
+- S09 requires eight X11 form images, four appearance images and two recipient images. The Mac requires seven images.
 - The suite checks each PNG when it saves and reads the image. The 59 evidence checks passed.
-- The 103 driver and planning checks passed. The current plan has 1,881 product cases and 22 host operations.
+- The 103 driver and planning checks passed. The current plan has 1,891 product cases and 22 host operations.
 - These checks validate the suite. The installed product run remains open.
 
 ## First pilot
@@ -50,7 +50,8 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Supply and verify a signing key in the GnuPG fixture. The 34 local checks passed.
 - [x] Verify S05, S06, S07 and R06 on DragonFly BSD. The original kernel settings stayed in use.
 - [x] Verify S09 and the nine images on each Linux host in the second pilot.
-- [ ] Separate desktop cases after an early application exit on BSD. Keep the original exit code in the evidence.
+- [x] Separate desktop cases after an early application exit on BSD. Keep the original exit code in the evidence.
+  OpenBSD passed appearance. The credential menu closed with code 101. The 62 controls for three X11 cases passed.
 - [x] Check the Mac files against the assigned manifest. The 18 local checks passed. The Mac pilot installed and restored the release.
 - [x] Check the Linux vault changes on the installed CLI. The 95 controls passed. Debian passed S03 and R06.
 - [x] Run 22 report and planner checks. Replay both host reports. All 22 Fedora files and 47 Mac files matched.
@@ -61,8 +62,12 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check both native VeraCrypt header formats. All 13 local checks and two Debian cases passed.
 - [x] Check file identity on FreeBSD. All 62 local checks passed. The six installed file cases completed.
 - [x] Run 61 local checks for separate X11 form and appearance cases. Verify the last frame on an early exit.
-- [ ] Check the Linux force replacement on the installed CLI. All 28 local checks passed.
-- [ ] Verify the file tool records after an early exit. Check GnuPG decryption.
+- [x] Check the Linux force replacement on the installed CLI. All 28 local checks passed.
+  Both key file and passphrase replacement passed on Debian. The suite observed the rename and the final close.
+- [x] Check the retained private Linux replacement before release. The nine controls and the recovery command passed.
+- [x] Verify the file tool records after an early exit. The 75 checks passed. Only the encryption call reached GnuPG.
+- [ ] Verify GnuPG decryption on FreeBSD and Mac. Check restoration of the temporary directory mode.
+  The 43 worker checks passed. The original mode on both hosts is 0700.
 - [ ] Check the failed DragonFly BSD cases. The pilot finished all 84 cases and released the host.
 - [x] Resolve the Mac system path for the job. The 27 controls passed. R06 verified the fixtures and CLI write.
 - [x] Verify release after an incomplete Mac desktop open. The recovery command checked the original inventory.
