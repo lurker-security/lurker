@@ -6,6 +6,7 @@ import re
 
 from lurker_lab.common.records import json_bytes
 from ..desktop.screenshots import check_images, image_names
+from ..file_crypto.file_catalog import GPG_PACKET_TYPES
 from ..planning.groups import case_group
 from ..schema import case_key
 from .report_data import blocked_observation
@@ -16,6 +17,36 @@ def observed_value(value):
     if value is None or type(value) in (int, bool):
         return value
     return {"sha256": hashlib.sha256(json_bytes(value)).hexdigest()}
+
+
+FILE_ERRORS = {
+    "cms-library": "Lurker could not find a matching OpenSSL library.",
+    "cms-envelope": "Lurker could not create the CMS envelope.",
+    "cms-credential": "Lurker could not add the CMS passphrase.",
+    "cms-encrypt": "CMS encryption failed.",
+    "gnupg-packet-policy": "Lurker rejected the GnuPG packet types for this recipient change.",
+}
+
+
+def file_diagnosis(case, bundle, stem):
+    step = case.first_step or ""
+    if step == "unverified-metadata":
+        name = f"evidence/{stem}-packet-types.json"
+        if name in case.observation["evidence"]:
+            packets = bundle.json(name)
+            if isinstance(packets, list) and len(packets) <= 32 and all(
+                    packet in (*GPG_PACKET_TYPES, "other") for packet in packets):
+                return "GnuPG packet types (" + ", ".join(packets) + ")." if packets else "The packet list is empty."
+    label = step.removesuffix("-exit")
+    if label in {"encrypt", "encrypt-original", "encrypt-force", "passphrase-encrypt", "raw-key-encrypt",
+                 "hex-key-encrypt", "add-recipient"}:
+        name = f"evidence/{stem}-{label}-terminal.json"
+        if name in case.observation["evidence"]:
+            record = bundle.json(name)
+            flags = record.get("diagnostics") if isinstance(record, dict) else None
+            if isinstance(flags, dict):
+                return next((message for key, message in FILE_ERRORS.items() if flags.get(key) is True), None)
+    return None
 
 
 def diagnosis(case, bundle, stem):
@@ -30,6 +61,8 @@ def diagnosis(case, bundle, stem):
                 return f"{error['type']} in {error['file']} at line {error['line']} in {error['function']}"
     if case.status == "BLOCKED":
         return blocked_observation(bundle, receipt, stem)
+    if case.status == "FAIL" and case_key(case.key)[1] in {"A02", "E06", "E07", "E08", "E09", "E10"}:
+        return file_diagnosis(case, bundle, stem)
     if case_key(case.key)[1] == "S09":
         name = f"evidence/{stem}-desktop-observation.json"
         if name in receipt["evidence"]:

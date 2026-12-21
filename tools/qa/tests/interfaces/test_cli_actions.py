@@ -361,6 +361,12 @@ class ActionTests(unittest.TestCase):
         result = self.execute("age-recipients", FILES.replace("if recipient != key():", "if False:"))
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "reject-old"))
 
+    def test_packet_observation_has_only_fixed_classes(self):
+        header = {"packets": ["pubkey enc", "private-test-content", {"name": "private-test-content"}]}
+        self.assertEqual(actions.packet_types({"header": header}), ["pubkey enc", "other", "other"])
+        self.assertIsNone(actions.packet_types({"header": {"packets": ["marker"] * 33}}))
+        self.assertIsNone(actions.packet_types(None))
+
     def test_broken_metadata_claim_fails(self):
         result = self.execute("age-recipients", FILES.replace("verified=False", "verified=True"))
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "unverified-metadata"))

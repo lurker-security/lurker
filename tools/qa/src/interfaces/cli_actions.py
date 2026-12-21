@@ -12,6 +12,7 @@ import stat
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json
 from lurker_lab.suites.file_crypto.cms_certificates import native_command
 from lurker_lab.suites.file_crypto.cms_selection import select_provider, verified_selection
+from lurker_lab.suites.file_crypto.file_catalog import CMS_FAILURES, GPG_PACKET_TYPES
 from lurker_lab.suites.file_crypto.gpg_recipient_metadata import observe_recipient_prefix
 from lurker_lab.suites.file_crypto.gpg_recipients_fixture import GnuPGRecipients, PRIVATE_STDOUT
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
@@ -116,6 +117,10 @@ def cli_action_recipes(host):
                 continue
             label, code, *messages = step
             diagnostics[label] = {f"text-{n}": deepcopy(text) for n, text in enumerate(messages)}
+            if label == "add-recipient":
+                diagnostics[label]["gnupg-packet-policy"] = "Only public-key-only GnuPG messages support --add."
+            if label == "encrypt-original" and backend == "openssl":
+                diagnostics[label].update(CMS_FAILURES)
             checks.append(assertion(label, {"completed": True, "exit": code, "messages": True}))
         checks.extend((assertion("installed-source-unchanged"), assertion("cleanup-complete")))
         recipes.append({
@@ -130,9 +135,9 @@ def cli_action_recipes(host):
 
 
 def _check_result(case, label, result):
-    required = case.recipe["parameters"]["private_diagnostics"][label]
+    required = {name: name.startswith("text-") for name in case.recipe["parameters"]["private_diagnostics"][label]}
     observed = {"completed": result["status"] == "completed" and result["protocol_valid"] is True,
-                "exit": result["exit"], "messages": result["diagnostics"] == dict.fromkeys(required, True)}
+                "exit": result["exit"], "messages": result["diagnostics"] == required}
     case.check(label, observed, argv=result["argv"], exit_value=result["exit"], duration_ms=result["duration_ms"],
                log=result["published_log"], failure_reason="timeout" if result["status"] == "timeout" else "assertion")
 
@@ -266,8 +271,16 @@ def _benchmark(path, system):
             and math.isclose(seconds * rate, 8.0))
 
 
-def _metadata(path, method, size):
-    record = _private_json(path)
+def packet_types(record):
+    """Record only known packet classes. Never copy arbitrary CLI text."""
+    header = record.get("header") if isinstance(record, dict) else None
+    packets = header.get("packets") if isinstance(header, dict) else None
+    if not isinstance(packets, list) or len(packets) > 32:
+        return None
+    return [name if name in GPG_PACKET_TYPES else "other" for name in packets]
+
+
+def _metadata(record, method, size):
     if (not isinstance(record, dict) or set(record) != {"bytes", "method", "verified", "header"}
             or record["method"] != method or record["bytes"] != size or record["verified"] is not False
             or not isinstance(record["header"], dict)):
@@ -448,7 +461,10 @@ class _Files:
         cipher = _private(encrypted)
         self.case.check("private-cipher", bool(cipher) and cipher != SAMPLE)
         self.run("read-metadata", "metadataDump", "--json", encrypted, capture=metadata)
-        self.case.check("unverified-metadata", _metadata(metadata, self.method, len(cipher)))
+        record = _private_json(metadata)
+        if self.method == "gnupg":
+            self.case.add_evidence("packet-types", packet_types(record))
+        self.case.check("unverified-metadata", _metadata(record, self.method, len(cipher)))
         before, after = ["--private-key", old], ["--private-key", new]
         if self.method == "openssl":
             before += ["--certificate", first]

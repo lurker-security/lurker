@@ -2,6 +2,7 @@
 
 import copy
 
+from .file_catalog import CMS_FAILURES
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.planning.catalog import BITCOIN, assertion, key_for
 
@@ -33,6 +34,9 @@ def file_truncated_recipe(host, backend):
                        assertion(name + '-staging-absent'), assertion(name + '-inputs-unchanged')]
     assertions += [assertion('backend-invocations-bound'), assertion('source-unchanged'),
                    assertion('private-services-absent'), assertion('cleanup-complete')]
+    diagnostics = {name + '-decrypt': copy.deepcopy(DIAGNOSTICS[backend]) for name in TRUNCATIONS}
+    if backend == 'openssl':
+        diagnostics['encrypt'] = CMS_FAILURES.copy()
     return {'schema': 1, 'key': key_for(host, 'E10', backend=backend), 'id': 'E10', 'host': host, 'suite': 'file',
             'operation': 'file-truncated', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
@@ -42,5 +46,5 @@ def file_truncated_recipe(host, backend):
                            'gpg_invocations': 5,
                            'openssl_queries': {'version': 5, 'modules-directory': 5,
                                                'certificate-decrypt': 0, 'private-key-decrypt': 0, 'other': 0},
-                           'private_diagnostics': {name + '-decrypt': copy.deepcopy(DIAGNOSTICS[backend]) for name in TRUNCATIONS}},
+                           'private_diagnostics': diagnostics},
             'assertions': assertions}

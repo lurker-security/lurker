@@ -48,6 +48,20 @@ class PublicEvidenceTests(unittest.TestCase):
         self.assertIs(data["steps"][0]["observed"], True)
         self.assertEqual(data["images"][0]["label"], "vault")
 
+    def test_only_fixed_file_diagnostics_can_enter_a_report(self):
+        from lurker_lab.suites.reports.evidence import file_diagnosis
+        case = SimpleNamespace(first_step="encrypt-exit", observation={"evidence": [
+            "evidence/test-encrypt-terminal.json", "evidence/test-packet-types.json"]})
+        bundle = SimpleNamespace(json=lambda _: {"diagnostics": {"cms-library": True, "private": "never publish"}})
+        self.assertEqual(file_diagnosis(case, bundle, "test"), "Lurker could not find a matching OpenSSL library.")
+        bundle.json = lambda _: {"diagnostics": {"cms-library": "private"}}
+        self.assertIsNone(file_diagnosis(case, bundle, "test"))
+        case.first_step = "unverified-metadata"
+        bundle.json = lambda _: ["pubkey enc", "private"]
+        self.assertIsNone(file_diagnosis(case, bundle, "test"))
+        bundle.json = lambda _: ["pubkey enc", "other"]
+        self.assertEqual(file_diagnosis(case, bundle, "test"), "GnuPG packet types (pubkey enc, other).")
+
     def test_unavailable_case_has_no_manufactured_evidence(self):
         recipe = desktop_controls_recipe("debian")
         files = {}

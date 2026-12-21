@@ -10,8 +10,15 @@ from .cms_metadata import (AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, D
 
 
 CLASSICAL_DIAGNOSTIC = "Expected a post-quantum age recipient (age1pq1 or age1tagpq1)"
+GPG_PACKET_TYPES = ("pubkey enc", "encrypted data", "aead encrypted", "symkey enc", "marker", "compressed", "literal data")
 GPG_PROFILE = {'cipher': 9, 's2k_type': 3, 'hash': 10, 'count': 65011712}
 GPG_WRONG_PASSPHRASE = 'GnuPG could not decrypt the file with the supplied passphrase.'
+CMS_FAILURES = {
+    'cms-library': 'Could not find a libcrypto CMS library matching OpenSSL',
+    'cms-envelope': 'Create AES-256-GCM CMS envelope failed',
+    'cms-credential': 'Add CMS passphrase recipient failed',
+    'cms-encrypt': 'Encrypt CMS file failed',
+}
 CMS_KEY_LENGTH_DIAGNOSTIC = 'A CMS AES keyfile must contain 32 raw bytes or 64 hex digits.'
 CMS_WRONG_PASSPHRASE = {'unlock': 'Unlock CMS file with passphrase failed', 'authentication': 'Decrypt CMS file failed'}
 CMS_CERTIFICATE_LABELS = ('fixture-alice-certificate', 'fixture-bob-certificate')
@@ -156,6 +163,7 @@ def cms_shared_recipe(host):
     assertions += [assertion('invalid-key-terminal-protocol'), assertion('invalid-key-exit', {'min': 1, 'max': 255}, 'integer-range'),
                    assertion('invalid-key-diagnostic'), assertion('invalid-key-output-absent'), assertion('private-staging-absent')]
     diagnostics = {'invalid-key': {'key-length': CMS_KEY_LENGTH_DIAGNOSTIC}}
+    diagnostics.update({run + '-encrypt': CMS_FAILURES.copy() for run in ('passphrase', 'raw-key', 'hex-key')})
     assertions += [assertion(name) for name in ('cms-invocations-bound', 'source-unchanged', 'cleanup-complete')]
     return {'schema': 1, 'key': key_for(host, 'E06'), 'id': 'E06', 'host': host, 'suite': 'file',
             'operation': 'cms-shared', 'artifact_kind': 'installed', 'timeout_seconds': 600,
@@ -199,7 +207,7 @@ def cms_recipient_recipe(host):
                            'certificate_profiles': certificates,
                            'openssl_queries': {'version': 3, 'modules-directory': 1,
                                                'certificate-decrypt': 1, 'private-key-decrypt': 1, 'other': 0},
-                           'private_diagnostics': {}}, 'assertions': assertions}
+                           'private_diagnostics': {'encrypt': CMS_FAILURES.copy()}}, 'assertions': assertions}
 
 
 def cms_mixed_recipe(host):

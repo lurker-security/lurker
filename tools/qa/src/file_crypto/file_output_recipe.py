@@ -2,6 +2,7 @@
 
 import copy
 
+from .file_catalog import CMS_FAILURES
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.planning.catalog import BITCOIN, assertion, key_for
 
@@ -17,7 +18,7 @@ def file_output_recipe(host, backend):
     assertions = [assertion('installed-artifact-match'), assertion('pinned-input-match')]
     if backend == 'openssl':
         assertions.append(assertion('cms-provider-match'))
-    diagnostics = {}
+    diagnostics = {'encrypt-force': CMS_FAILURES.copy()} if backend == 'openssl' else {}
     for action in ('encrypt', 'decrypt'):
         label = action + '-force'
         assertions += [assertion(label + '-fixture-ready'), assertion(label + '-terminal-protocol'),

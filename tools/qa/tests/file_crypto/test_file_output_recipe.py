@@ -47,6 +47,8 @@ class FileOutputRecipeControls(unittest.TestCase):
             self.assertEqual(recipe['parameters']['refusals'], kinds)
             expected = {f'{action}-refuse-{kind}' for action in ('encrypt', 'decrypt') for kind in kinds}
             expected.update({'encrypt-prompt-order', 'decrypt-prompt-order'})
+            if backend == 'openssl':
+                expected.add('encrypt-force')
             self.assertEqual(set(recipe['parameters']['private_diagnostics']), expected)
             self.assertEqual(recipe['assertions'][-2]['id'], 'refuse-before-prompt')
             self.assertIn('decrypt-force-bytes-match', [item['id'] for item in recipe['assertions']])
