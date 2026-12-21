@@ -88,14 +88,33 @@ export component Selector inherits Rectangle {
     in property <[string]> items;
     in property <[string]> reasons;
     in property <bool> filesystem: false;
+    in property <bool> primary;
+    in property <bool> soft;
+    in property <bool> compact;
+    in property <bool> enabled: true;
+    property <bool> active: enabled && items.length > 0;
+    property <bool> action: primary || soft;
+    property <color> ink: !active ? Style.muted-option : primary ? white : soft ? Style.soft-ink : Style.ink;
+    property <int> highlighted: -1;
     property <bool> is-default: filesystem && items.length > 0 && value == items[0];
     property <string> default-reason: is-default && reasons.length > 0 ? reasons[0] : "";
     callback choose(string);
     height: 37px * Style.z; border-radius: 8px * Style.z;
-    background: Style.selector; border-color: touch.has-hover ? Style.selector-hover : Style.selector-edge; border-width: 1px;
-    accessible-role: combobox; accessible-label: root.value;
-    HorizontalLayout { padding-left: 14px * Style.z; padding-right: 13px * Style.z;
-        Text { text: root.value == "luks2" ? "LUKS2" : root.value == "luks1" ? "LUKS1" : root.value == "veracrypt" ? "VeraCrypt" : root.value == "openssl" ? "OpenSSL CMS" : root.value == "gnupg" ? "GnuPG" : root.value; font-size: 15px * Style.z; font-weight: 500; color: Style.ink; vertical-alignment: center; overflow: elide; }
+    background: !active ? Style.disabled
+        : primary ? (touch.has-hover ? Style.primary-hover : Style.primary)
+        : soft ? (touch.has-hover ? Style.soft-hover : Style.soft) : Style.selector;
+    border-color: keys.has-focus ? Style.ink : action ? transparent : touch.has-hover ? Style.selector-hover : Style.selector-edge;
+    border-width: keys.has-focus ? 2px : 1px;
+    accessible-role: combobox; accessible-label: root.value; accessible-enabled: root.active;
+    accessible-action-default => { if root.active { root.open(); } }
+    HorizontalLayout {
+        padding-left: (root.compact ? 10px : 14px) * Style.z;
+        padding-right: (root.compact ? 8px : 13px) * Style.z;
+        Text {
+            text: root.value == "luks2" ? "LUKS2" : root.value == "luks1" ? "LUKS1" : root.value == "veracrypt" ? "VeraCrypt" : root.value == "openssl" ? "OpenSSL CMS" : root.value == "gnupg" ? "GnuPG" : root.value;
+            font-size: (root.compact ? 14px : 15px) * Style.z; font-weight: root.action ? 600 : 500;
+            color: root.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
+        }
         if root.is-default: Text {
             text: root.default-reason != "" ? root.default-reason : "Default";
             color: root.default-reason != "" ? Style.hint : Style.secondary;
@@ -103,20 +122,62 @@ export component Selector inherits Rectangle {
             horizontal-alignment: right;
         }
         if root.is-default: Rectangle { width: 10px * Style.z; }
-        Image { source: @image-url("icons/chevron-down.svg"); width: 16px * Style.z; colorize: Style.secondary; image-fit: contain; }
+        Image { source: @image-url("icons/chevron-down.svg"); width: (root.compact ? 14px : 16px) * Style.z; colorize: root.action ? root.ink : Style.secondary; image-fit: contain; }
     }
-    touch := TouchArea { enabled: root.items.length > 0; mouse-cursor: self.enabled ? pointer : default; clicked => { menu.show(); } }
+    function open() {
+        root.highlighted = -1;
+        menu.show();
+    }
+    keys := FocusScope {
+        enabled: root.active;
+        key-pressed(event) => {
+            if !event.repeat && (event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow) {
+                root.open();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea { enabled: root.active; mouse-cursor: self.enabled ? pointer : default; clicked => { root.open(); } }
     menu := PopupWindow {
-        y: root.filesystem ? -self.height - 2px : root.height + 2px; width: root.reasons.length > 0 && !root.filesystem ? 400px * Style.z : root.width; height: min(7, root.items.length) * 38px * Style.z + 2px;
+        x: root.action ? root.width - self.width : 0;
+        y: root.filesystem ? -self.height - 2px : root.height + 2px;
+        width: root.reasons.length > 0 && !root.filesystem ? 400px * Style.z : root.action ? 158px * Style.z : root.width;
+        height: min(7, root.items.length) * 38px * Style.z + 2px;
         close-policy: close-on-click-outside;
         Rectangle { background: Style.popover; border-color: Style.edge; border-width: 1px; border-radius: 8px * Style.z; drop-shadow-blur: 12px; drop-shadow-color: Style.popover-shadow; }
-        ScrollView {
+        menu-keys := FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if event.text == Key.Escape {
+                    menu.close();
+                    keys.focus();
+                    return accept;
+                }
+                if event.text == Key.DownArrow || event.text == Key.UpArrow {
+                    root.highlighted = clamp(root.highlighted + (event.text == Key.DownArrow ? 1 : -1), 0, root.items.length - 1);
+                    list.viewport-y = clamp(list.viewport-y, -(root.highlighted * 38px * Style.z),
+                        (min(7, root.items.length) - root.highlighted - 1) * 38px * Style.z);
+                    return accept;
+                }
+                if !event.repeat && (event.text == Key.Return || event.text == Key.Space) && root.highlighted >= 0 {
+                    if root.highlighted >= root.reasons.length || root.reasons[root.highlighted] == "" {
+                        keys.focus();
+                        root.choose(root.items[root.highlighted]);
+                        menu.close();
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        list := ScrollView {
             VerticalLayout { padding: 1px;
                 for item[i] in root.items: row := Rectangle {
                     height: 38px * Style.z;
                     property <string> reason: i < root.reasons.length ? root.reasons[i] : "";
                     property <bool> available: reason == "";
-                    background: !available ? transparent : option.has-hover ? Style.option-hover : item == root.value ? Style.option-selected : transparent;
+                    background: root.highlighted == i || (available && option.has-hover) ? Style.option-hover : item == root.value ? Style.option-selected : transparent;
                     accessible-role: list-item;
                     accessible-label: item + (reason != "" ? " · " + reason : "");
                     accessible-enabled: available;
