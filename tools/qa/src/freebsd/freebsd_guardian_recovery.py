@@ -14,7 +14,7 @@ from ..packages.pkg_mutation import ROOT_MUTATE
 from ..packages.retained_host import RetainedHost, run
 from ..schema import digest
 from .freebsd_guardian_file import close_proven, guardian_case_key
-from .freebsd_guardian_file_admin import CLI, OBSERVER, guardian_file_program
+from .freebsd_guardian_file_admin import CLI, GUARDIAN, OBSERVER, guardian_file_program
 from .freebsd_state import observe, parse_geom, parse_mounts, storage_restored
 
 
@@ -51,7 +51,7 @@ def recovery_inputs(target):
     facts = result["facts"]
     backend, filesystem = facts["backend"], facts["filesystem"]
     cli = digest(package["files"][CLI.lstrip("/")]["sha256"])
-    guardian = digest(package["files"]["usr/local/libexec/lurker/filesystems/lklfuse-host-guardian"]["sha256"])
+    guardian = digest(package["files"][GUARDIAN.lstrip("/")]["sha256"])
     python = evidence("F02", "guardian-run-command")["argv"][3]
     resources = evidence("F02", "retained-resources")["resources"]
     if (not re.fullmatch(r"/usr/local/bin/python3\.[0-9]+", python)

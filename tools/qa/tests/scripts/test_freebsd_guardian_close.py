@@ -20,6 +20,13 @@ RUN_PARTITION = OBSERVE["run_partition_cli"]
 
 
 class GuardianRegistryTests(unittest.TestCase):
+    def test_live_lease_and_file_administrator_use_the_installed_guardian(self):
+        from lurker_lab.common.recipes.filesystem_delivery import FREEBSD_BINARY
+        from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import GUARDIAN
+
+        self.assertEqual(OBSERVE["COMPONENT"], Path("/usr/local") / FREEBSD_BINARY)
+        self.assertEqual(GUARDIAN, str(OBSERVE["COMPONENT"]))
+
     def test_only_the_system_sticky_directory_may_be_shared(self):
         path = OBSERVE["REGISTRY"]
         shared = Path("/var/run/lurker-run")

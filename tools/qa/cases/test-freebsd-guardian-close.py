@@ -17,7 +17,7 @@ from uuid import UUID
 
 
 CLI = Path("/usr/local/bin/lurker")
-COMPONENT = Path("/usr/local/sbin/lklfuse-host-guardian")
+COMPONENT = Path("/usr/local/libexec/lurker/filesystems/lklfuse-host-guardian")
 REGISTRY = Path("/var/run/lurker-run/0/bsd")
 ENGINE = Path("/usr/local/libexec/lurker/backends/lurker-veracrypt-bsd")
 MARKER = b"freebsd-lkl-guardian-5"
