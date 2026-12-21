@@ -449,10 +449,10 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         selection = inventory.get("selection")
         if sorted(inventory["hosts"]) != plan["hosts"]:
             raise ValueError("package QA assignments differ from the plan")
-        if selection is None:
-            if plan["hosts"] != sorted(HOST_IDS) or frozen["presentation"]["kind"] != "qualification":
-                raise ValueError("package QA requires all eleven targets")
-            selection = {}
+        if frozen["presentation"]["kind"] == "qualification":
+            if plan["hosts"] != sorted(HOST_IDS) or selection not in (None, {"suites": ["cli"]}):
+                raise ValueError("package QA requires all eleven targets and a complete suite")
+            selection = selection or {}
         elif frozen["presentation"]["kind"] == "campaign":
             if (set(selection) != {"campaign", "disposable"} or selection["disposable"] is not True
                     or not plan["round"].startswith("campaign-")):

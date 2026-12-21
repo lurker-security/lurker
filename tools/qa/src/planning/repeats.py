@@ -89,9 +89,12 @@ def read_repeat(root):
         raise ValueError("comparison requires complete package rounds on eleven targets")
     inventory = load_json(frozen["files"]["inventory.json"])
     hosts = inventory["hosts"]
+    selection = inventory.get("selection", {})
+    if selection not in ({}, {"suites": ["cli"]}):
+        raise ValueError("comparison requires a complete suite")
     if any("allow_hardware_stress_tests" in entry for entry in hosts.values()):
         rules = inventory.get("exclusions", inventory.get("gnupg_add_recipients"))
-        catalog, rows = assigned_catalog(hosts, {}, rules)
+        catalog, rows = assigned_catalog(hosts, selection, rules)
     else:
         # Offline comparison only. Old site keys never grant permission to launch.
         reboot = {name for name, row in hosts.items() if row.get("allow_reboot", row.get("reboot_guest"))}
@@ -99,7 +102,7 @@ def read_repeat(root):
         permissions = {name: {"allow_reboot": row.get("allow_disruptive_tests", False)}
                        for name, row in hosts.items()} if legacy else None
         catalog, rows = qa_catalog(reboot_hosts=reboot, permissions=permissions, historical=not legacy)
-    if ("selection" in inventory or set(inventory["hosts"]) != set(HOST_IDS)
+    if (set(inventory["hosts"]) != set(HOST_IDS)
             or catalog != frozen["catalog"] or rows != plan["plan"]):
         raise ValueError("repeat selection differs from the complete QA catalog")
     packages = load_json(frozen["files"]["packages.json"])

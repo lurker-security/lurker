@@ -76,6 +76,8 @@ def main(argv=None):
     packages = commands.add_parser("all", help="run all installed-product cases against a published build")
     add_site_argument(packages)
     packages.add_argument("--build", metavar="BUILD_ID", required=True)
+    packages.add_argument("--suite", choices=("all", "cli"), default="all",
+                          help="run every product case or only CLI cases on all hosts")
     from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
     campaign = commands.add_parser("campaign", help="run one native campaign on a disposable host")
     add_site_argument(campaign)
@@ -154,7 +156,7 @@ def main(argv=None):
             sys.stdout.buffer.write(json_bytes(result))
             return exit_code("INCOMPLETE" if result["status"] == "BLOCKED" else result["status"])
         if args.action == "all":
-            result = start_round(prepare_qa(site, args.build), site)
+            result = start_round(prepare_qa(site, args.build, suites=(args.suite,)), site)
         elif args.action == "campaign":
             result = start_round(prepare_qa(site, args.build, pilot=args.host, campaign=args.campaign), site)
         elif args.action == "pilot":

@@ -16,6 +16,35 @@ from test_planner import tool_identity
 
 
 class PackagePlannerTests(unittest.TestCase):
+    def test_full_cli_round_limits_selection_and_preserves_package_operations(self):
+        from lurker_lab.suites.frozen import verify_archive
+        from lurker_lab.suites.planning.execution_order import execution_order
+
+        with tempfile.TemporaryDirectory() as directory:
+            site = load_site(Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml")
+            site = replace(site, output_root=Path(directory) / "output",
+                           path=Path(__file__).resolve().parents[2] / "conf/site.toml.example")
+            release(site.roots["package_root"], ["debian"])
+            for kwargs in (dict(suites=("cli-file",)), dict(suites=("cli",), cases=("A02",))):
+                with self.assertRaisesRegex(ValueError, "pilot"):
+                    prepare_qa(site, BUILD, **kwargs)
+            archive = prepare_qa(site, BUILD, version=tool_identity(), suites=("cli",))
+            self.assertEqual(archive.parent, site.output_root / "test/rounds")
+            self.assertEqual(read_json(archive / "inventory.json")["selection"], {"suites": ["cli"]})
+            frozen = verify_archive(archive)
+            self.assertEqual(frozen["presentation"]["kind"], "qualification")
+            self.assertIn("only the CLI", frozen["presentation"]["limits"][-1])
+            for host in HOST_IDS:
+                rows = [row for row in frozen["plan"]["plan"] if row["host"] == host]
+                rows = execution_order(rows, frozen["catalog"]["recipes"])
+                self.assertEqual((rows[0]["id"], rows[-1]["id"]), ("B05", "B06"))
+                self.assertGreater(len(rows), 2)
+                for row in rows[1:-1]:
+                    self.assertEqual(row["key"].split("/")[7], "cli")
+                    self.assertNotIn("/device/", row["key"])
+            recipes = frozen["catalog"]["recipes"].values()
+            self.assertEqual(sum("not_applicable" in r["parameters"] for r in recipes), 29)
+
     def test_build_assignment_without_ssh_or_package_copy(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

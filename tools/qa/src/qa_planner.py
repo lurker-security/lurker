@@ -38,7 +38,7 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
     hosts = sorted(HOST_IDS)
     if sorted(site.hosts) != hosts:
         raise ValueError("package QA requires all eleven configured targets")
-    if pilot is None and (tuple(suites) != ("all",) or cases):
+    if pilot is None and (tuple(suites) not in (("all",), ("cli",)) or cases):
         raise ValueError("partial selections require an explicit pilot")
     if pilot is not None and pilot != "all":
         if pilot not in hosts:
@@ -52,6 +52,8 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
     kind = "pilot" if pilot is not None else "qualification"
     if pilot is not None:
         inventory["selection"] = {"suites": list(suites), "cases": list(cases)}
+    elif tuple(suites) == ("cli",):
+        inventory["selection"] = {"suites": ["cli"]}
     if campaign is not None:
         if cases or tuple(suites) != ("all",):
             raise ValueError("campaigns cannot include pilot cases")
@@ -85,6 +87,8 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
                         "limits": ["Physical disk tests and experimental filesystem tests are disabled."]}
         if kind == "pilot":
             presentation["limits"].append("This pilot covers only the selected cases.")
+        if kind == "qualification" and "selection" in inventory:
+            presentation["limits"].append("This round covers only the CLI on all eleven hosts.")
         package_tools(work / "tools.zip", version)
         renderer = include_renderer(work / "tools.zip")
         template = asset_path("_assets/product-report.html.j2")
