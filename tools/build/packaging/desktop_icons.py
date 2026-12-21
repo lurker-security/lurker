@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import sys
 import tempfile
 
 
@@ -104,13 +105,14 @@ def build_icns(work, destination, run):
 
 
 def render(check):
+    sys.path.insert(0, str(ROOT / "tools/common/src"))
+    try:
+        from lurker_lab.common.scratch import scratch_root
+    finally:
+        sys.path.pop(0)
     version = subprocess.check_output(["rsvg-convert", "--version"], text=True).splitlines()[0]
     source = read_file(SOURCE)
-    import os
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = scratch_root(create_mode=0o1700)
     with tempfile.TemporaryDirectory(prefix="lurker-icons-", dir=scratch) as tmp:
         icons = {}
         for size in SIZES:

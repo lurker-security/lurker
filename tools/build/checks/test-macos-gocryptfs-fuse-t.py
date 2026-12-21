@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import inputs
     from lurker_lab.common.macos import FUSE_T_HELPER as HELPER, administrator_file
+    from lurker_lab.common.scratch import scratch_root
 finally:
     sys.path.pop(0)
 
@@ -202,10 +203,7 @@ def probe(output: Path, transport: str, results: Path, debug: bool) -> bool:
             or any(built.get(name) != value for name, value in SOURCES.items())):
         raise RuntimeError("candidate identity differs from the build record or selected release")
     env = dict(os.environ, LURKER_EXPERIMENT_FUSE_T_TRANSPORT=transport)
-    scratch = Path("/private/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = scratch_root(create_mode=0o1700)
     root = Path(tempfile.mkdtemp(prefix="lurker-gocryptfs-fuset-", dir=scratch))
     source, point = root / "encrypted", root / "view"
     source.mkdir()

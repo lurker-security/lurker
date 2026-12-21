@@ -25,6 +25,7 @@ try:
     from lurker_lab.common.recipes import cryptomator, filesystem_delivery, folders
     from lurker_lab.common.recipes.release_profile import BACKENDS, BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
     from lurker_lab.common.recipes.veracrypt import bsd_sources
+    from lurker_lab.common.scratch import scratch_root
 finally:
     sys.path.pop(0)
 
@@ -1161,10 +1162,7 @@ def audit_dependencies(prefix):
         info = inspect(path)
         if info is None:
             if path.suffix == ".jar" and path.is_relative_to(prefix):
-                scratch = Path("/tmp/lurker")
-                scratch.mkdir(mode=0o1700, exist_ok=True)
-                if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-                    raise ValueError("Unsafe temporary directory")
+                scratch = scratch_root(create_mode=0o1700)
                 with zipfile.ZipFile(path) as jar, tempfile.TemporaryDirectory(prefix="lurker-jar-audit-", dir=scratch) as temporary:
                     for member in jar.infolist():
                         if member.is_dir():

@@ -12,10 +12,12 @@ if sys.platform != "darwin" or not os.getuid() or os.getuid() != os.geteuid() or
     raise SystemExit("Run as an unprivileged macOS login user.")
 job = Path(os.environ["LURKER_TEST_JOB_DIR"])
 source = Path(__file__).resolve().parents[3]
-scratch = Path("/private/tmp/lurker")
-scratch.mkdir(mode=0o1700, exist_ok=True)
-if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-    raise ValueError("Unsafe temporary directory")
+sys.path.insert(0, str(source / "tools/common/src"))
+try:
+    from lurker_lab.common.scratch import scratch_root
+finally:
+    sys.path.pop(0)
+scratch = scratch_root(create_mode=0o1700)
 root = Path(tempfile.mkdtemp(prefix="lgs-", dir=scratch))
 result = {"source_commit": os.environ["LURKER_TEST_SOURCE_COMMIT"], "fixture": str(root),
           "scope": "native service/dummy worker only; no LKL/FUSE/encryption/mount/device", "commands": []}
