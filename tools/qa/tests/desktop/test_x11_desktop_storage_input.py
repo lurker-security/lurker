@@ -82,6 +82,8 @@ class DesktopStorageInputControls(unittest.TestCase):
         self.assertEqual([value['phase'] for value in flow.phases], self.executions)
         self.assertTrue(all(value['native_storage_verified'] is False for value in flow.phases))
         clicks = [(request['x'], request['y']) for request in self.owner.requests if request['action'] == 'click']
+        self.assertEqual(clicks[:5], [(600, 403), (600, 461), (600, 519), (600, 577), (1004, 780)])
+        self.assertEqual(clicks[5:10], [(75, 246), (600, 353), (600, 461), (600, 519), (1004, 780)])
         self.assertEqual(clicks.count((1004, 780)), 7)
         self.assertEqual(clicks.count((75, 246)), 3)
         self.assertEqual(clicks.count((75, 283)), 3)

@@ -10,7 +10,7 @@ from .desktop_exec import DesktopAppendExecActivity, DesktopExecActivity
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import DRAGONFLY_FIXTURE_SCOPE
 from lurker_lab.suites.freebsd.freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
-from lurker_lab.suites.linux.linux_create_mismatch import CREATE_LAYOUTS, _field
+from lurker_lab.suites.linux.linux_create_mismatch import CREATE_LAYOUTS, _field, source_field
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux.linux_storage_fixture import STORAGE_FIXTURE_BASE
 from lurker_lab.common.mount_paths import mount_root_metadata
@@ -130,7 +130,7 @@ class X11DesktopStorageInput:
     def create(self):
         self._start('create')
         destination, size, password, confirm, _ = CREATE_LAYOUTS[self.system]
-        _field(self.owner, 600, destination, self._image)
+        source_field(self.owner, self.system, destination, self._image)
         _field(self.owner, 600, size, b'512MiB')
         _field(self.owner, 600, password, self._secret)
         _field(self.owner, 600, confirm, self._secret)
@@ -140,9 +140,11 @@ class X11DesktopStorageInput:
         action = 'open-' + phase
         self._start(action)
         self.owner.dispatch({'action': 'click', 'x': 75, 'y': 246})
-        _field(self.owner, 600, 353, self._image)
-        _field(self.owner, 600, 411, self._mount)
-        _field(self.owner, 600, 468, self._secret)
+        # Automatic starts without Mode. The LUKS header selects it on Linux.
+        source_field(self.owner, self.system, 353, self._image)
+        mount, password = (461, 519) if self.system == 'Linux' else (411, 468)
+        _field(self.owner, 600, mount, self._mount)
+        _field(self.owner, 600, password, self._secret)
         return self._submit(action)
 
     def close(self, phase):

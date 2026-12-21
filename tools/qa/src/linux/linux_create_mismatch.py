@@ -6,6 +6,7 @@ verify native resources, private-home contents, normal cancellation and cleanup.
 
 from pathlib import Path
 import secrets
+import time
 
 from lurker_lab.common.source import private_directory
 from lurker_lab.suites.desktop.x11_input_owner import DesktopInputUnavailable
@@ -13,7 +14,7 @@ from lurker_lab.suites.desktop.x11_input_owner import DesktopInputUnavailable
 
 # The credential selector adds one 56px row for methods that take a key file.
 CREATE_LAYOUTS = {
-    'Linux': (353, 411, 468, 526, b'refused.luks'),
+    'Linux': (403, 461, 519, 577, b'refused.luks'),
     'FreeBSD': (353, 411, 468, 526, b'refused.geli'),
     'NetBSD': (297, 355, 412, 470, b'refused.cgd'),
     'DragonFly': (353, 411, 468, 526, b'refused.luks'),
@@ -25,6 +26,14 @@ def _field(owner, x, y, value):
     owner.dispatch({'action': 'click', 'x': x, 'y': y})
     owner.dispatch({'action': 'key', 'key': 'select-all'})
     owner.dispatch({'action': 'text', 'text': value})
+
+
+def source_field(owner, system, y, path):
+    _field(owner, 600, y, path)
+    if system == 'Linux':
+        # The LUKS preview waits 140 ms before it starts. The Mode row
+        # changes height while the preview checks the new source.
+        time.sleep(0.5)
 
 
 def linux_create_mismatch(owner, directory, *, system='Linux'):
@@ -66,7 +75,7 @@ def linux_create_mismatch(owner, directory, *, system='Linux'):
         facts['phases'].append({'phase': phase, 'input_count': state['input_count']})
 
     owner.checkpoint()
-    _field(owner, 600, location_y, location + filename)
+    source_field(owner, system, location_y, location + filename)
     _field(owner, 550, size_y, b'512MiB')
     _field(owner, 600, password_y, password)
     _field(owner, 600, confirmation_y, different)

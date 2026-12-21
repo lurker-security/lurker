@@ -23,7 +23,9 @@ class InputControl:
         if request['action'] == 'click':
             self.point = request['y']
             if self.point == 780:
-                if self.fields.get(526, self.fields.get(470)) == self.fields.get(468, self.fields.get(412)):
+                password, confirmation = ((519, 577) if 519 in self.fields else
+                                          (468, 526) if 468 in self.fields else (412, 470))
+                if self.fields.get(confirmation) == self.fields.get(password):
                     raise AssertionError('Create cannot be clicked with equal confirmation')
                 if self.create:
                     self.create()
@@ -41,6 +43,7 @@ class LinuxCreateMismatchScriptTests(unittest.TestCase):
     def test_fields_are_read_back_and_click_only_follows_restored_mismatch(self):
         owner = InputControl()
         facts = linux_create_mismatch(owner, self.target)
+        self.assertEqual(sorted(owner.fields), [403, 461, 519, 577])
         self.assertEqual([value['phase'] for value in facts['phases']],
                          ['password', 'unequal-confirmation', 'destination', 'size', 'equal-confirmation-control',
                           'unequal-restored', 'password-retained', 'unequal-after-click', 'password-after-click'])
@@ -81,7 +84,7 @@ class LinuxCreateMismatchScriptTests(unittest.TestCase):
         self.assertEqual((self.target / 'original').read_bytes(), b'preserve original')
 
     def test_ignored_confirmation_prevents_click(self):
-        owner = InputControl(ignore=526)
+        owner = InputControl(ignore=577)
         with self.assertRaisesRegex(DesktopInputUnavailable, 'field-changed'):
             linux_create_mismatch(owner, self.target)
         self.assertFalse(any(request.get('y') == 780 for request in owner.requests))
