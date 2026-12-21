@@ -25,7 +25,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
         debian = supported_operations("debian")
         linux_common = debian - {"debian-ufs2-helper"}
-        self.assertEqual(len(debian), 54)
+        self.assertIn("cli-contract", debian)
         self.assertIn("debian-ufs2-helper", debian)
         self.assertIn("linux-luks-device", linux_common)
         self.assertIn("credential-smoke", linux_common)

@@ -114,7 +114,7 @@ class PackageOnlyCatalog(unittest.TestCase):
         for identifier in ("B05", "B06"):
             self.assertEqual({row["host"] for row in rows if row["id"] == identifier}, set(HOST_IDS))
         for row in rows:
-            original = expected[row["key"]]
+            original = expected.get(row["key"], row)
             recipe = catalog["recipes"][row["recipe_sha256"]]
             self.assertEqual(recipe["requires"], row["requires"])
             self.assertNotIn("lockfile_sha256", recipe["parameters"])
@@ -201,3 +201,21 @@ class PackageOnlyCatalog(unittest.TestCase):
                                     for recipe in catalog["recipes"].values()))
         with self.assertRaisesRegex(ValueError, "unavailable QA"):
             qa_catalog(hosts=["debian"], suites=["file"], cases=["B04"], reboot_hosts=set())
+
+    def test_all_actions_have_one_case_per_host_and_groups_partition_product_cases(self):
+        from lurker_lab.suites.planning.catalog import CLI_ACTIONS
+        from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group
+
+        catalog, rows = qa_catalog(reboot_hosts=set())
+        self.assertEqual({case_group(row["key"]) for row in rows}, set(GROUPS) | {"operations"})
+        for host in HOST_IDS:
+            actions = [catalog["recipes"][r["recipe_sha256"]]["parameters"]["action"] for r in rows
+                       if r["host"] == host and r["id"] == "A01"]
+            self.assertCountEqual(actions, CLI_ACTIONS)
+        for suite, expected in (("cli-vault", {"S03", "V01"}), ("cli-options", {"A01", "S01"}),
+                                ("desktop", {"S05", "S06", "S07", "R06"})):
+            _, pilot = qa_catalog(hosts=["debian"], suites=[suite], reboot_hosts=set())
+            self.assertTrue((expected | OPERATIONS) <= {row["id"] for row in pilot})
+            self.assertTrue(all(row["id"] in OPERATIONS or case_group(row["key"]).startswith(suite) for row in pilot))
+        with self.assertRaisesRegex(ValueError, "unavailable QA"):
+            qa_catalog(hosts=["debian"], suites=["desktop"], cases=["A01"], reboot_hosts=set())

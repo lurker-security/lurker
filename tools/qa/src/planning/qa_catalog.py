@@ -6,6 +6,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from .catalog import assertion, key_for, qualification_catalog
 from .permissions import missing_permission
+from .groups import SELECTIONS, matches_group
 from .execution_order import execution_order
 from .product_scope import DISABLED_SUITES, exclusion
 from lurker_lab.suites.schema import plan_row
@@ -70,22 +71,33 @@ def assigned_catalog(assignments, selection):
     return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, **selection)
 
 
+def additional_recipes(host):
+    from lurker_lab.suites.interfaces.cli_contract import cli_contract_recipes
+
+    yield from cli_contract_recipes(host)
+
+
 def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
                historical=False):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
     hosts = set(hosts)
     if not hosts or not hosts.issubset(HOST_IDS):
         raise ValueError("invalid QA host selection")
-    if tuple(suites) == ("all",):
+    groups = set(suites) & SELECTIONS
+    if groups and groups != set(suites):
+        raise ValueError("Select product groups or a named pilot suite.")
+    if tuple(suites) == ("all",) or groups:
         catalog, rows = qualification_catalog(reboot_hosts=reboot_hosts)
     else:
         catalog, rows = pilot_catalog(hosts, suites, reboot_hosts)
+    originals = [catalog["recipes"][row["recipe_sha256"]] for row in rows
+                 if row["host"] in hosts and row["id"] not in SOURCE_IDS]
+    if tuple(suites) == ("all",) or groups:
+        originals.extend(recipe for host in sorted(hosts) for recipe in additional_recipes(host))
     available = {}
     excluded = {}
-    for row in rows:
-        if row["host"] not in hosts or row["id"] in SOURCE_IDS:
-            continue
-        original = catalog["recipes"][row["recipe_sha256"]]
+    for original in originals:
+        row = {field: original[field] for field in ("host", "key", "id")}
         if reason := exclusion(original):
             excluded[row["key"]] = excluded[row["id"]] = reason
             continue
@@ -103,16 +115,17 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
             raise ValueError("duplicate QA key")
         available[row["key"]] = updated, recipe
 
+    choices = [key for key in available if not groups or matches_group(key, groups)]
     pending = []
     for case in cases:
-        matches = [key for key, (row, _) in available.items() if case in (key, row["id"])]
+        matches = [key for key in choices if case in (key, available[key][0]["id"])]
         if not matches and case in excluded:
             raise ValueError(f"unavailable QA selection: {case} ({excluded[case]})")
         if not matches:
             raise ValueError("unavailable QA selection: " + case)
         pending.extend(matches)
     if not cases:
-        pending.extend(available)
+        pending.extend(choices)
     selected = {}
     recipes = {}
     while pending:

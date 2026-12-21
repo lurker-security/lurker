@@ -12,6 +12,7 @@ from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.suites.packages.candidates import publish_candidates
 from lurker_lab.suites.planning.development_catalog import DEVELOPMENT_SUITES
 from lurker_lab.suites.planning.product_scope import DISABLED_SUITES
+from lurker_lab.suites.planning.groups import SELECTIONS
 from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa
 from lurker_lab.suites.freebsd.freebsd_shutdown import resume_shutdown, run_shutdown
@@ -84,7 +85,7 @@ def main(argv=None):
     add_site_argument(pilot)
     pilot.add_argument("--build", metavar="BUILD_ID", required=True)
     pilot.add_argument("--host", required=True, help="one configured host ID or all")
-    pilot.add_argument("--suite", action="append", choices=sorted(set(DEVELOPMENT_SUITES) - DISABLED_SUITES | {"all"}))
+    pilot.add_argument("--suite", action="append", choices=sorted(set(DEVELOPMENT_SUITES) - DISABLED_SUITES | SELECTIONS | {"all"}))
     pilot.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
     collect = commands.add_parser("collect")
     add_site_argument(collect)
@@ -164,7 +165,7 @@ def main(argv=None):
         elif args.action == "campaign":
             result = start_round(prepare_qa(site, args.build, pilot=args.host, campaign=args.campaign), site)
         elif args.action == "pilot":
-            result = run_pilot(site, args.build, args.host, suites=args.suite or ["smoke"], cases=args.case_keys)
+            result = run_pilot(site, args.build, args.host, suites=args.suite or (["all"] if args.case_keys else ["smoke"]), cases=args.case_keys)
         else:
             identifier = round_id(args.round)
             roots = [qa_base(site) / name / identifier for name in ("pilots", "rounds", "campaigns")]
