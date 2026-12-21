@@ -232,7 +232,8 @@ export component MainWindow inherits Window {
                     activate(index, item) => { root.session-activate(index, item); }
                     add => { root.session-add(); }
                     CloseAll {
-                        enabled: root.live-count > 0 && !root.busy && !root.session-dialog;
+                        enabled: root.live-count > 0 && !root.busy && !root.session-dialog
+                            && root.message == "" && root.device-names.length == 0;
                         pending <=> root.bulk-mode;
                         close-all(force) => { root.close-all(force); }
                     }

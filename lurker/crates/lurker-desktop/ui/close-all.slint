@@ -13,7 +13,7 @@ export component CloseAll inherits Rectangle {
 
     function start(force: bool) {
         if root.pending == 2 && force {
-            root.finish(root.pending == 2);
+            root.finish(true);
         } else if root.enabled && root.pending == 0 {
             root.started = animation-tick();
             root.pending = force ? 2 : 1;

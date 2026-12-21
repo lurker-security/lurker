@@ -48,7 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     appearance::install(&window);
     bind(&window);
     switch(&window, 0);
-    install_drop(&window);
+    install_window_events(&window);
     window.run()?;
     Ok(())
 }
@@ -199,7 +199,7 @@ fn dropped(window: &MainWindow, paths: &[PathBuf]) {
         Err(error) => show(window, Err(error)),
     }
 }
-fn install_drop(window: &MainWindow) {
+fn install_window_events(window: &MainWindow) {
     let weak = window.as_weak();
     let pending = Rc::new(RefCell::new(Vec::<PathBuf>::new()));
     let timer = Timer::default();
@@ -207,6 +207,17 @@ fn install_drop(window: &MainWindow) {
         let Some(w) = weak.upgrade() else {
             return EventResult::Propagate;
         };
+        // A Tab press can move focus outside the footer during the countdown.
+        // Escape must still cancel the force request from anywhere in the window.
+        if w.get_bulk_mode() == 2 {
+            use slint::winit_030::winit::keyboard::{Key, NamedKey};
+            if let WindowEvent::KeyboardInput { event, .. } = event {
+                if event.state.is_pressed() && event.logical_key == Key::Named(NamedKey::Escape) {
+                    w.set_bulk_mode(0);
+                    return EventResult::PreventDefault;
+                }
+            }
+        }
         if w.get_busy() || !w.get_message().is_empty() {
             return EventResult::Propagate;
         }
