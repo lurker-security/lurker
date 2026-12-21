@@ -171,7 +171,10 @@ On BSD, keep a private inherited `ktrace` for the original desktop. Check the in
 
 On OpenBSD, use numeric syscall arguments in `kdump` and request only syscall and pathname records. Join a wrapped pathname only when the trace marks its continuation. On DragonFly BSD, a successful exec can return on thread 1 after a call on another thread of the same process. Keep the pathname observation tied to the original thread.
 
-The stock DragonFly BSD kernel can end tracing when the helper's child executes setuid `sudo`. The native trace then lacks the exec return and later helper records. Before S06 or R06 prepares a vault, read `kern.ktrace_suid`. If the value is `0` or unavailable, record a setup block for the missing exec observation. If the value is `1`, still verify the exact helper execution and exit in every phase. Preserve the kernel tracing settings. S07 uses its independent mismatch trace and does not require this setting.
+On DragonFly BSD, use the [native helper checks](DESKTOP_STORAGE.md).
+Verify the tracing policy before and after each S06 and R06 trace. Keep the
+setting unchanged. Select only the original desktop and its children for
+the process check. S07 has its own mismatch trace.
 
 ### macOS input and helper execution
 
