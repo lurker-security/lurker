@@ -341,7 +341,15 @@ whole disks, internal disks and existing APFS containers. See the
 
 ## Credentials and LUKS keyslots
 
-`generatePassphrase` prints a 43-character URL-safe password. `generateKeyFile FILE` writes 32 random bytes to a new private file. Both use the OS random source and take no method. Use `--key-file FILE` for LUKS, VeraCrypt, FreeBSD GELI and PEFS where supported.
+`generatePassphrase` prints a 43-character URL-safe password by default.
+Use `--length N` for 1 to 4096 characters. Select any combination of
+`--uppercase`, `--lowercase`, `--numbers`, `--special-characters` (ASCII
+punctuation) and `--space`. With any of these flags, the password contains
+only the selected sets and at least one character from each. Combine spaces
+with another set. For example, `lurker generatePassphrase --length 24 --lowercase --numbers`
+prints 24 lowercase letters and digits.
+
+`generateKeyFile FILE` writes 32 random bytes to a new private file. Both generators use the OS random source and take no method. Use `--key-file FILE` for LUKS, VeraCrypt, FreeBSD GELI and PEFS where supported.
 
 ```sh
 lurker generateKeyFile vault.key

@@ -67,7 +67,7 @@ catalog! {
         "luks1 luks2 veracrypt apple apfs geli cgd softraid raid1c gocryptfs cryptomator"),
     TestKey => ("testKey", "Keys", "Authenticate without opening a session", "SOURCE", 1, 1, "method key-slot key-file",
         "luks1 luks2 veracrypt apfs geli pefs"),
-    GeneratePassphrase => ("generatePassphrase", "Generation", "Generate a random password", "", 0, 0, "",
+    GeneratePassphrase => ("generatePassphrase", "Generation", "Generate a random password", "", 0, 0, "length uppercase lowercase numbers special-characters space",
         "luks1 luks2 veracrypt apple apfs geli cgd softraid raid1c gocryptfs cryfs cryptomator pefs age gnupg openssl"),
     GenerateKeyFile => ("generateKeyFile", "Generation", "Write 32 random bytes to a new file", "FILE", 1, 1, "",
         "luks1 luks2 veracrypt geli pefs openssl"),

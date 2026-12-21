@@ -12,6 +12,7 @@ pub use workflows::availability;
 mod luks;
 mod metadata;
 mod native;
+mod passphrase;
 mod route;
 pub use route::{file_method_hint, matches_session, Route};
 pub(crate) mod common;
@@ -33,6 +34,11 @@ pub const FLAGS: &[&str] = &[
     "json",
     "add",
     "upgrade-kdf",
+    "uppercase",
+    "lowercase",
+    "numbers",
+    "special-characters",
+    "space",
 ];
 
 pub fn volume_type(s: &str) -> Option<VolumeType> {
@@ -346,6 +352,9 @@ impl Request {
             return Err(AppError::new("--tag requires Linux LUKS."));
         }
         match self.action {
+            GeneratePassphrase => {
+                self.passphrase_options()?;
+            }
             GenerateKeyPair | RecipientList | RecipientExport | RecipientSet | SignatureCreate
             | SignatureVerify => {
                 self.required("method")?;
