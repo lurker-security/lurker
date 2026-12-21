@@ -95,7 +95,9 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Add two desktop file cases per host. All 89 driver, planner and report checks passed.
   The plan has 1,913 product cases. It has 60 common variants, 173 shared variants and 238 single-host variants.
 - [ ] Check both S10 file cases on the installed desktops. Check the next OpenBSD S06 result.
-- [ ] Check the Ubuntu V02 backing directory. Verify release after collection.
+- [x] Check the Ubuntu V02 backing directory. The long path was incomplete with the ZFS link option.
+  All 33 checks passed. The original lock and test file record match.
+- [ ] Verify Ubuntu V02 release after collection. Check the next run with the complete path.
 - [ ] Check the NetBSD FUSE probe, Linux L02 and Mac OpenSSL against the installed release.
 - [ ] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
   Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
