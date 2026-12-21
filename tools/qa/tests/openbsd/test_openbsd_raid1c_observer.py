@@ -4,9 +4,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.layout import qa_directory
 from lurker_lab.suites.openbsd.openbsd_mount import create_openbsd_reboot_mountpoint
 from lurker_lab.suites.openbsd.openbsd_raid1c_observer import (administrator_raid1c_observer_source, observe_raid1c,
-                                                      raid1c_exchange_disk, raid1c_status)
+                                                      raid1c_exchange_disk, raid1c_member_path, raid1c_status)
 
 
 LISTING = """Volume      Status               Size Device
@@ -22,6 +23,22 @@ softraid0 0 Degraded        536600576 sd1     RAID1C
 
 
 class OpenBSDRaid1cObserverTests(unittest.TestCase):
+    def test_members_must_use_the_assigned_worker_directory(self):
+        frozen = {}
+        exec(administrator_raid1c_observer_source().rsplit('\ntry:\n', 1)[0], frozen)
+        for operation in ('round-one', 'pilot-one'):
+            root = qa_directory({'test_root': '/output/custom-tests'}, operation)
+            base = root / 'cases' / ('a' * 64) / 'payload' / 'mirror'
+            for validate in (raid1c_member_path, frozen['raid1c_member_path']):
+                for name in ('image', 'peer'):
+                    self.assertEqual(validate(str(base / name), operation), base / name)
+                valid = str(base / 'image')
+                for invalid in (valid.replace(operation, 'round-two'), valid.replace(root.parent.name, 'qualification'),
+                                valid.replace('a' * 64, 'a' * 63), valid.replace('mirror', 'mirror/..'),
+                                valid.replace('custom-tests', 'custom-tests/..'), valid.replace('image', 'other')):
+                    with self.subTest(path=invalid), self.assertRaises(ValueError):
+                        validate(invalid, operation)
+
     def test_native_observer_accepts_the_o01_platform_mount_only_in_its_scope(self):
         request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker/lurker-o01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
         with patch('lurker_lab.suites.openbsd.openbsd_raid1c_observer.observe_openbsd_mount',

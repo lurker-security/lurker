@@ -10,6 +10,7 @@ import subprocess
 from lurker_lab.suites.linux.linux_exfat_identity import decode_exfat_boot_sector
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector
+from lurker_lab.common.layout import qa_directory
 from lurker_lab.common.mount_paths import open_mount_directory
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity,
                                      node_identity, raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
@@ -69,6 +70,17 @@ def raid1c_exchange_disk(output, members):
     return disks[0]
 
 
+def raid1c_member_path(value, operation):
+    """Check the private case path against the operation in the host lock."""
+    file = Path(value)
+    if (not file.is_absolute() or str(file) != value or '..' in file.parts or len(file.parts) < 9
+            or file.name not in {'image', 'peer'} or file.parent.name != 'mirror' or file.parents[1].name != 'payload'
+            or re.fullmatch('[0-9a-f]{64}', file.parents[2].name) is None or file.parents[3].name != 'cases'
+            or file.parents[4] != qa_directory({'test_root': file.parents[6]}, operation)):
+        raise ValueError('RAID1C requires a member in the assigned case directory')
+    return file
+
+
 def observe_raid1c(request, *, filesystem='ufs2', allow_confirmed_reboot=False):
     exchange = filesystem in OPENBSD_EXCHANGE_TOOLS
     if (filesystem not in {'ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS} or not isinstance(request, dict)
@@ -124,12 +136,8 @@ def observe_raid1c(request, *, filesystem='ufs2', allow_confirmed_reboot=False):
             if set(record) != {'path', 'source'} or not isinstance(record['path'], str):
                 raise ValueError('RAID1C member claim differs from the original fixture')
             original = record['source']
-            file = Path(record['path'])
-            if (not file.is_absolute() or file.name not in {'image', 'peer'} or str(file) != record['path']
-                    or len(file.parts) < 8 or file.parent.name != 'mirror' or file.parents[1].name != 'payload'
-                    or re.fullmatch('[0-9a-f]{64}', file.parents[2].name) is None or file.parents[3].name != 'cases'
-                    or file.parents[4].name != owner['operation'] or file.parents[5].name != 'qualification'
-                    or original['uid'] != owner['uid'] or original['mode'] != 0o100600
+            file = raid1c_member_path(record['path'], owner['operation'])
+            if (original['uid'] != owner['uid'] or original['mode'] != 0o100600
                     or original['links'] not in {1, 2} or original['bytes'] != 536870912):
                 raise ValueError('RAID1C requires the owned regular-file pair')
             directory = open_mount_directory(str(file.parent))
@@ -176,7 +184,7 @@ def administrator_raid1c_observer_source(filesystem='ufs2', *, allow_confirmed_r
     functions = (storage_source_record, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
                  raw_ffs1_identity, raw_ffs2_identity, decode_exfat_boot_sector, decode_ntfs_boot_sector,
                  openbsd_exchange_extent, openbsd_exchange_filesystem, openbsd_exchange_writer,
-                 raid1c_status, raid1c_exchange_disk, observe_raid1c)
+                 raid1c_status, raid1c_exchange_disk, qa_directory, raid1c_member_path, observe_raid1c)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '''
 try:
