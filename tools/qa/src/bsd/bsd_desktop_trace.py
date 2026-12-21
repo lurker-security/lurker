@@ -434,7 +434,7 @@ def root_trace():
         command(ktrace, '-a', '-i', '-d', '-t', trace_points, '-f', trace, '-p', str(data['application']))
         verify_application()
         print('{"state":"ready"}', flush=True)
-        deadline = time.monotonic() + (360 if phases else 150)
+        deadline = time.monotonic() + (STORAGE_TIMEOUT + 60 if phases else 150)
         while trace.stat().st_size < limit and time.monotonic() < deadline:
             if select.select([sys.stdin.buffer], [], [], 0.1)[0]:
                 request = sys.stdin.buffer.readline(64)
@@ -493,6 +493,8 @@ def root_trace():
 
 
 def root_source(system):
+    from ..desktop.x11_desktop import storage_timeout
+
     if system == 'NetBSD':
         guards = (netbsd_guard.root_path, netbsd_guard.boot_identity, netbsd_guard.guard_owner)
     elif system == 'OpenBSD':
@@ -507,6 +509,7 @@ def root_source(system):
                  sysctl_process_executable, openbsd_text_matches, root_trace)
     activities = {'': (), 'storage': DesktopExecActivity.PHASES, 'handoff': DesktopAppendExecActivity.PHASES}
     return (f'import hashlib,json,sys\nfrom pathlib import Path\nTRACE_SYSTEM={system!r}\nTRACE_ACTIVITIES={activities!r}\n'
+            + f'STORAGE_TIMEOUT={storage_timeout(system)}\n'
             + '\n'.join(inspect.getsource(function) for function in functions)
             + '\nprint(json.dumps(root_trace()), flush=True)\n')
 

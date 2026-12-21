@@ -33,6 +33,11 @@ def application_environment(root, environment):
     return environment | {"XDG_CACHE_HOME": str(cache)}
 
 
+def storage_timeout(system):
+    # OpenBSD checks the filesystem ID and storage ownership at each transition.
+    return 900 if system == "OpenBSD" else 300
+
+
 def run_desktop(request, *, workflow=None):
     fields(request, "schema root binary binary_sha256 uid observer tools environment timeout_seconds")
     schema(request["schema"])
@@ -42,7 +47,8 @@ def run_desktop(request, *, workflow=None):
         raise ValueError("desktop check requires its native Unix login user")
     digest(request["binary_sha256"])
     integer(request["timeout_seconds"], 10)
-    if request["timeout_seconds"] > 300 or set(request["environment"]) - {"PATH", "USER", "LOGNAME"}:
+    maximum = storage_timeout(platform.system()) if workflow else 300
+    if request["timeout_seconds"] > maximum or set(request["environment"]) - {"PATH", "USER", "LOGNAME"}:
         raise ValueError("desktop check requires a bounded deadline and selected login environment")
     root = Path(request["root"])
     if not root.is_absolute() or not Path(request["binary"]).is_absolute():

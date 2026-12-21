@@ -29,7 +29,7 @@ from lurker_lab.suites.storage.storage_inventory import capture_storage
 from lurker_lab.suites.storage.storage_payload_case import storage_payload_case
 from lurker_lab.suites.storage.storage_smoke import (storage_default_backend_matches, storage_leaf_matches, storage_open_chain_matches,
                             storage_original_command_terminal, storage_resources_released)
-from .x11_desktop import run_desktop
+from .x11_desktop import run_desktop, storage_timeout
 from .x11_desktop_storage_input import X11DesktopStorageInput
 from .x11_probe import compile_x11_probe
 
@@ -179,7 +179,7 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         request = {'schema': 1, 'root': str(request_root), 'binary': desktop['path'], 'binary_sha256': desktop['sha256'],
             'uid': identity.uid, 'observer': {name: observer[name] for name in ('path', 'sha256')}, 'tools': tools,
             'environment': {name: value for name, value in inputs.environment.items() if name in {'PATH', 'USER', 'LOGNAME'}},
-            'timeout_seconds': 300}
+            'timeout_seconds': storage_timeout(identity.system)}
         atomic_json(case.work / 'desktop-request.json', request)
 
         def workflow(input_owner):

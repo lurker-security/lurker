@@ -62,6 +62,20 @@ class DesktopPrerequisiteTests(unittest.TestCase):
             result = run_desktop(self.request)
         self.assertEqual((result["status"], result["reason"], result["processes"]), ("blocked", "native-x11-temporary-space", []))
 
+    def test_openbsd_storage_and_native_trace_have_time_for_the_last_reopen(self):
+        from lurker_lab.suites.bsd.bsd_desktop_trace import root_source
+        from lurker_lab.suites.desktop.x11_desktop import storage_timeout
+
+        with patch("lurker_lab.suites.desktop.x11_desktop.platform.system", return_value="OpenBSD"):
+            self.request["timeout_seconds"] = storage_timeout("OpenBSD")
+            self.assertEqual(self.request["timeout_seconds"], 900)
+            self.assertIn("STORAGE_TIMEOUT=900", root_source("OpenBSD"))
+            self.assertEqual(run_desktop(self.request, workflow=lambda owner: True)["status"], "blocked")
+            self.request["timeout_seconds"] += 1
+            with self.assertRaisesRegex(ValueError, "bounded"):
+                run_desktop(self.request, workflow=lambda owner: True)
+        self.assertEqual(storage_timeout("FreeBSD"), 300)
+
     def test_physical_mac_and_unbounded_requests_are_not_sent_to_x11(self):
         with patch("lurker_lab.suites.desktop.x11_desktop.platform.system", return_value="Darwin"):
             with self.assertRaisesRegex(ValueError, "native Unix"):
