@@ -63,7 +63,8 @@ def exercise_files(ui, workflow, folder, completed):
     if workflow == "file-credentials":
         key, identity = folder / "key.bin", folder / "identity.txt"
         ui.click(80, 289)
-        ui.field(297, str(key))
+        # Generate key file has no method selector. Its only row starts at the top.
+        ui.field(222, str(key))
         raw = submit(ui, key)
         check("private-key-file", len(raw) == 32)
         ui.click(80, 327)

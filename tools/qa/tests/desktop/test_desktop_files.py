@@ -19,9 +19,11 @@ class Form:
         self.action = 133
         self.fields = {}
         self.requests = []
+        self.rows = []
         self.restored = files.SAMPLE
 
     def field(self, y, value):
+        self.rows.append(y)
         self.fields[y] = value
 
     def click(self, x, y):
@@ -42,7 +44,8 @@ class Form:
             atomic_bytes(Path(self.fields[497]), self.restored)
         else:
             data = bytes(32) if self.action == 289 else b'AGE-SECRET-KEY-INERT'
-            atomic_bytes(Path(self.fields[297]), data)
+            row = 222 if self.action == 289 else 297
+            atomic_bytes(Path(self.fields[row]), data)
 
     def dismiss(self):
         self.fields.clear()
@@ -84,6 +87,7 @@ class DesktopFilesTests(unittest.TestCase):
     def test_key_generation_is_private(self):
         files.exercise_files(self.form, 'file-credentials', self.folder, self.completed)
         self.assertEqual(self.form.requests, [289, 327])
+        self.assertEqual(self.form.rows, [222, 297])
         self.assertEqual(self.completed, list(files.WORKFLOWS['file-credentials']))
         key = self.folder / 'key.bin'
         os.link(key, key.with_name('other'))
