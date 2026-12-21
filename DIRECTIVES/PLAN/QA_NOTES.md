@@ -1,0 +1,71 @@
+# Test Suites work instructions
+
+Read this note and [the plan](QA_PLAN.md) after each context reset.
+Check the request before each change. Use simple technical English.
+Keep the original request below for reference.
+
+## Original request
+
+```text
+/goal
+
+This is a big one.
+
+We are to revamp the entire Test Suites for Lurker.
+
+Stay hyper focused on the your object. Write this prompt of mine down so you can come back and check for alignment from time to time so you don't drift into misalignment, especially after everytime context is compacted.
+
+Before you work on anything, write down note and plan files in DIRECTIVES/PLAN.
+
+Once any item is done and validated, cross them off or update their status in their relevant notes or plan files.
+
+
+Your rules of working:
+- Stay focused on the objectives.
+- Follow Keep It Simple, Stupid; Less is More, More is not More. Follow very strictly.
+- Write all your documents, notes and output prose in ASD-STE100 Simplified Technical English (STE)
+- You (Codex) are a Test Suites developer. You are NOT a Tester. This is a very critical mental model.
+
+
+The objectives of Lurker Test Suites:
+- Lurker Test Suites is a standard QA Automation test suites.
+  - It is tempting to use LLM-based AI Agent such as yourself (Codex) to directly test and steer the testing process of Lurker. But that is NOT, ABSOLUTELY NOT, what we want for the Test Suites.
+  - The Test Suites must be standard predefined, deterministic type of QA Test Suites that any human user can trigger in bash shell and wait for it to run end to end from starting testing all the way to providing Test report and consolidate all findings into one final Test report.
+  - Obviously the Test report must be prebuilt templates. Then the consolidation of Test results into Reports per Platform (Host) then Consolidate against into 1 unified final Test Report on the coordinator host must be done by prebuilt scripts and toold. Deterministic programming, not probablistic LLM-based AI Agent work.
+- Your (Codex) goal is to build this deterministic Test Suites, then run the Test Suites via shell and leave it run. You (Codex) can review and follow the progress to check for isues with the Test Suites but you (codex) MUST REFRAIN from jumping and manually altering the hosts or the test execution yourself. You must update the Test Suites code, then run it.
+- Again, You (Codex) are a Test Suites developer. You are NOT a Tester. This is a very critical mental model.
+- Your focus is to work on the Test Suites. Your focus is NOT working on the Lurker Codebase, Lurker Environment Setup, Lurker Build, Lurker Ansible or the Build Hosts themselves. You are NOT forbidden from working them - to be clear - you can work on them - but stay HYPER FOCUSED on the Test Suites.
+- Your goal is to build the Test Suites: remove all stale, legacy, obsolete test cases; update test cases and test suites structure; update test report templates and consolidation/generation tools for test report, test log, screenshot, evidence.
+- If the Test suites record a failed because it's a genuine Bug in Lurker app - it's not your scope to fix it. Your scope is the Test Suites.
+- You can work on the codebase, the build host, environment setup, lurker build, lurker ansible if it's can unblock a critical step for Test Suites development to progress. For example, DragonflyBSD host right now can't test Desktop App Lurker yet, then you can update Lurker Env Setup or Lurker Ansible and apply to DragonFlyBSD host so you can move forward with writing Test cases for Desktop App Testing on DragonflyBSD.
+
+
+The scope of Lurker Test Suites:
+- Testing the Lurker binary installed on the 11 build hosts.
+- NOT, ABSOLUTELY NOT, testing the Environment Setup or Build and Packaging of Lurker.
+- Test both the Lurker CLI and Lurker Desktop.
+
+- Separate the test cases for Physical Disk testing into a separate module and leave it DISABLED. We are NOT to test Physical Disk Encryption at this time yet.
+- Separate the test cases for Experimental Filesystem Support testing into a separate modules and leave it DISABLED. We are NOT to test these Experimental Filesystem Support at this time yet
+
+- Lurker Test Suites must test all Encryption Methods of Vault / Directory / File encryption types across all 11 platforms (MacOS, 6 Linux distro, 4 BSD).
+- Lurker must test all Filesystem supported by Lurker (exclude the experimental ones) in all Vault Encryption methods on relevant build platforms.
+
+- Manage the test cases in these Categories:
+  - By Lurker CLI
+    - Vault encryption per all build platforms - Take 1 or 2 best support filesystem to serve as reference, baseline for Vault testing.
+    - Remaining Filesystem supported against each Vault encryption
+    - Directory encryption per all build platforms
+    - File encryption per all build platform
+    - Specific, niche test cases for each build platform - For e.g., testing a custom patch or extension Lurker made or testing a specific configuration needed on a build platform
+    - Other groups that I may have not thought off
+    - Other specific CLI parameters, action, argument testing that are not already covered by other test cases above - the purpose here is UI/UX testing and argument parsing testing for Lurker CLI, to make sure that the list of actions, parameters, argument reaceivable and parseable by Lurker CLI match the Scope (i.e. no regression such as parameter listed as supported but crash when passed to the actual build)
+  - By Lurker Desktop App
+    - UI/UX and rendering testing
+    - Feature testing, similar to CLI test cases above but test cases for Desktop App will NOT focus on testing Encryption method and Filesystem. Instead it will focus on testing if alll features, buttons, functionalities, option, forms in Lurker app work as expected. Substantial overlapse with CLI test cases for Encryption methods and Filesystem is fine.
+
+- The Test Reports with screenshot, and test log must be available on each build host. The Test Report will be generated based on prebuilt template and take in the screenshot and test log as evidence. Structure screenshot and test log that will be used for the Test Report away from other Test log, tmp file, cache files - Testing is usually messy with a lot of output type. I need you to Structure it in a way so that the Test Reports and its evidence and data are in 1 structure independent from other Test output, readily for packaging the Report.
+- By "generating" or "generated" Test Reports, I mean the generation done by programming tools and scripts in template and deterministic manner - NOT Generation by AI.
+- Then consolidate the packaged Test Reports on all build hosts into the Coordinator host and consolidate into 1 unified final reports.
+  - Structure this unified Test Reports in a way so what each build host's packaged Test Report and evidence stay in their own sub directory structure, then the unified Test Report encompass them all.
+```
