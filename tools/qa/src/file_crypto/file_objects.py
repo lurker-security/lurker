@@ -15,8 +15,12 @@ def identity(info):
             'bytes': info.st_size, 'mtime_ns': info.st_mtime_ns, 'ctime_ns': info.st_ctime_ns}
 
 
-def same_protected_object(before, after):
-    """Compare refusal fixtures while preserving their recorded change times in evidence."""
+def same_protected_object(before, after, host):
+    """Keep ctime in the evidence. A FreeBSD read can change it without changing file data."""
+    if before.get('valid') is not True or after.get('valid') is not True:
+        return False
+    if host != 'freebsd':
+        return before == after
     return {name: value for name, value in before.items() if name != 'ctime_ns'} == {
         name: value for name, value in after.items() if name != 'ctime_ns'}
 

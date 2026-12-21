@@ -9,7 +9,7 @@ import stat
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
 from .cms_selection import select_provider, verified_selection
-from .file_objects import LIMIT, object_snapshot
+from .file_objects import LIMIT, object_snapshot, same_protected_object
 from .file_output import staging_observation
 from .file_truncated_recipe import TRUNCATIONS
 from .gpg_isolation import GnuPGIsolation
@@ -94,7 +94,7 @@ def file_truncated(case, inputs, identity, state, fixture):
         case.check('baseline-restored-byte-match', plain.get('kind') == 'regular' and plain.get('sha256') == expected['sha256']
                    and plain.get('bytes') == len(data) and restored.read_bytes() == data)
         case.check('baseline-restored-private', private_regular(plain))
-        case.check('baseline-inputs-unchanged', all(object_snapshot(path) == value for path, value in originals.items()))
+        case.check('baseline-inputs-unchanged', all(same_protected_object(value, object_snapshot(path), case.recipe['host']) for path, value in originals.items()))
         originals[restored] = plain
         for name in parameters['truncations']:
             damaged, destination = payload / (name + '.encrypted'), payload / (name + '.pdf')
@@ -117,7 +117,7 @@ def file_truncated(case, inputs, identity, state, fixture):
             staging = staging_observation(case)
             case.add_evidence(name + '-staging', staging)
             case.check(name + '-staging-absent', staging['valid'] and staging['count'] == 0)
-            unchanged = {str(index): object_snapshot(path) == value for index, (path, value) in enumerate(originals.items())}
+            unchanged = {str(index): same_protected_object(value, object_snapshot(path), case.recipe['host']) for index, (path, value) in enumerate(originals.items())}
             case.add_evidence(name + '-input-preservation', {'unchanged': unchanged})
             case.check(name + '-inputs-unchanged', all(unchanged.values()) and sha256_file(fixture) == expected['sha256'])
         native, bound = {'kind': 'embedded-age'}, True
@@ -130,7 +130,7 @@ def file_truncated(case, inputs, identity, state, fixture):
             bound = native['valid'] and native['all_match'] and native['queries'] == parameters['openssl_queries']
         case.add_evidence('backend-invocations', native)
         case.check('backend-invocations-bound', bound)
-        case.check('source-unchanged', all(object_snapshot(path) == value for path, value in originals.items())
+        case.check('source-unchanged', all(same_protected_object(value, object_snapshot(path), case.recipe['host']) for path, value in originals.items())
                    and sha256_file(fixture) == expected['sha256'])
         trees = {name: observe_tree(case.work / name) for name in ('payload', 'home', 'tmp')}
         case.add_evidence('private-services', trees)

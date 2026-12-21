@@ -10,7 +10,7 @@ from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
 from .cms_selection import select_provider, verified_selection
 from .file_catalog import require_file_recipe
-from .file_objects import descriptor_snapshot, object_snapshot, publication_observation
+from .file_objects import descriptor_snapshot, object_snapshot, publication_observation, same_protected_object
 from .file_output_recipe import REFUSALS
 from .gpg_isolation import GnuPGIsolation
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
@@ -137,6 +137,9 @@ def file_output(case, inputs, identity, state, fixture):
     if isolation is not None:
         environment = isolation.environment
 
+    def protected(before, after):
+        return same_protected_object(before, after, identity.host_id)
+
     def native_observation():
         return isolation.observation() if isolation is not None else selection.observation() if selection is not None else {'kind': 'embedded-age'}
 
@@ -180,7 +183,7 @@ def file_output(case, inputs, identity, state, fixture):
                 if current_input != input_before:
                     case.add_evidence(label + '-source-changes',
                                       {'changed': sorted(k for k in input_before if input_before[k] != current_input.get(k))})
-                case.check(label + '-source-unchanged', current_input == input_before)
+                case.check(label + '-source-unchanged', protected(input_before, current_input))
                 staging = staging_observation(case)
                 case.add_evidence(label + '-staging', staging)
                 case.check(label + '-staging-absent', staging['valid'] and staging['count'] == 0)
@@ -206,7 +209,7 @@ def file_output(case, inputs, identity, state, fixture):
                 case.check(label + '-diagnostic', diagnostics.get('refusal') is True and diagnostics.get('signal') is False)
                 after = {name: object_snapshot(path) for name, path in paths.items()}
                 case.add_evidence(label + '-objects', {'before': before, 'after': after})
-                case.check(label + '-objects-unchanged', after == before and all(item.get('valid') is True for item in after.values()))
+                case.check(label + '-objects-unchanged', all(protected(before[n], after[n]) for n in paths))
                 native_after = native_observation()
                 case.add_evidence(label + '-backend', {'before': native_before, 'after': native_after})
                 case.check(label + '-backend-unused', native_after == native_before)
@@ -223,7 +226,7 @@ def file_output(case, inputs, identity, state, fixture):
                 case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
             terminal_check(case, label + '-protocol', result)
             after = {name: object_snapshot(path) for name, path in paths.items()}
-            case.check(label + '-objects-unchanged', after == before and all(v.get('valid') is True for v in after.values()))
+            case.check(label + '-objects-unchanged', all(protected(before[n], after[n]) for n in paths))
             order[action] = (1 <= result['exit'] <= 255 and result['diagnostics'] == {
                 'refusal': True, 'prompt': False, 'signal': False})
         native = native_observation()
@@ -235,7 +238,7 @@ def file_output(case, inputs, identity, state, fixture):
         if selection is not None:
             bound = native['valid'] and native['all_match'] and native['queries'] == parameters['openssl_queries']
         case.check('backend-invocations-bound', bound)
-        case.check('source-unchanged', object_snapshot(source) == original_source and sha256_file(fixture) == expected['sha256'])
+        case.check('source-unchanged', protected(original_source, object_snapshot(source)) and sha256_file(fixture) == expected['sha256'])
         trees = {name: observe_tree(case.work / name) for name in ('payload', 'home', 'tmp')}
         case.add_evidence('private-services', trees)
         case.check('private-services-absent', all(item['private'] and not item['sockets'] and not item['errors'] for item in trees.values()))
