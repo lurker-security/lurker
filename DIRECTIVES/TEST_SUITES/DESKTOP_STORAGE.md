@@ -80,6 +80,14 @@ Do not substitute a plain directory for the encrypted mount.
 ## Helper and final release
 
 Use the exact-inode helper execution observer from DESKTOP_INPUT.md on Linux. On BSD, trace system calls and pathname lookups for the original desktop and its descendants. Check the protected helper path and package digest. Use one native trace marker for each phase. Verify the helper execution and exit in that phase. Retire the private trace and publish only the observed counts and result.
+On DragonFly BSD, read `kern.ktrace_suid` before and after the trace.
+Keep the kernel setting unchanged. If the value is zero, the kernel stops the child trace at set-ID execution.
+Match the exact `/usr/local/bin/sudo` path to a child of the installed login-user helper.
+Require a matching `wait4` call and return for that child PID before the helper exits in the same phase.
+Check the native storage change separately. Report the number of children that the helper collected.
+This check gives no trace of commands inside the privileged child.
+Reject other incomplete execution records, unknown settings and changes to the setting.
+
 Acknowledge each of the seven phases before its UI action.
 Require helper executions from the original desktop ancestry in every phase.
 Use the two fixed capability controls before input and after desktop exit.

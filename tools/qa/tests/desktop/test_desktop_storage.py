@@ -187,7 +187,7 @@ class DesktopStorageControls(unittest.TestCase):
     def test_dragonfly_blocks_before_any_vault_operation_when_setid_trace_is_unavailable(self):
         target = 'lurker_lab.suites.desktop.desktop_storage.'
         identity = SimpleNamespace(host_id='dragonflybsd', system='DragonFly', uid=os.getuid())
-        policy = {'capability': 'native-setid-exec-trace', 'observed': 0}
+        policy = {'capability': 'native-setid-exec-trace', 'observed': None}
         for recipe_factory in (desktop_storage_recipe, desktop_handoff_recipe):
             recipe = recipe_factory(identity.host_id)
             case = Mock(recipe=recipe, planned={'key': recipe['key']})

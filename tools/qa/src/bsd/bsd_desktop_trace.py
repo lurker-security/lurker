@@ -32,7 +32,7 @@ def dragonfly_setid_trace_policy():
     if command.returncode == 0 and not command.stderr and command.stdout in {b'0\n', b'1\n'}:
         evidence['observed'] = int(command.stdout)
     if evidence['observed'] == 0:
-        return evidence | {'reason': 'the native trace stops at the set-id transition'}
+        return evidence | {'reason': 'verify the original helper and its wait for the sudo child'}
     if evidence['observed'] == 1:
         return evidence | {'reason': 'native tracing policy permits set-id observation'}
     return evidence | {'reason': 'native tracing policy is unavailable'}
@@ -81,9 +81,9 @@ def openbsd_trace_lines(decoded):
         yield line
 
 
-def bsd_exec_paths(decoded, system):
+def bsd_exec_paths(decoded, system, *, sudo_children=None):
     """Match pathname lookups to the exec call and verify its return."""
-    system_calls, completed, pending = [], [], {}
+    system_calls, completed, pending, starts, waits = [], [], {}, {}, {}
     success = '0' if system == 'DragonFly' else 'JUSTRETURN'
     lines = openbsd_trace_lines(decoded) if system == 'OpenBSD' else decoded.splitlines()
     for line in lines:
@@ -97,11 +97,28 @@ def bsd_exec_paths(decoded, system):
                 pending[key] = value
             continue
         system_calls.append(line)
+        if sudo_children is not None and process == 'lurker-helper' and action == 'CALL' and value.startswith('wait4('):
+            waits[key] = value[6:].split(',', 1)[0]
+        if (system == 'DragonFly' and sudo_children is not None and process == 'lurker-helper'
+                and action == 'RET' and value.startswith('wait4 ')):
+            target = waits.pop(key, None)
+            # DragonFly ends the child's trace at set-ID exec. Only the original
+            # helper can reap its child. Match the returned PID to that exact exec.
+            for child in list(pending):
+                child_pid = child[0]
+                if (child in starts and pending[child] == '"/usr/local/bin/sudo"' and child_pid != pid
+                        and target in {str(child_pid), hex(child_pid)}
+                        and value in {f'wait4 {child_pid}', f'wait4 {child_pid}/{child_pid:#x}'}):
+                    sudo_children.append((starts[child], len(system_calls) - 1, pid, child_pid))
+                    del pending[child], starts[child]
+                    break
         if action == 'CALL':
             if key in pending:
                 raise ValueError('unfinished native exec syscall')
             if value.startswith(('execve(', 'fexecve(')):
                 pending[key] = None
+                if system == 'DragonFly' and process == 'lurker-helper' and value.startswith('execve('):
+                    starts[key] = len(system_calls) - 1
         elif value.startswith(('execve ', 'fexecve ')):
             finished = value in {'execve ' + success, 'fexecve ' + success}
             if system == 'DragonFly' and finished and thread == 1 and key not in pending:
@@ -112,6 +129,7 @@ def bsd_exec_paths(decoded, system):
             if key not in pending:
                 raise ValueError('unpaired native exec return')
             path = pending.pop(key)
+            starts.pop(key, None)
             if finished:
                 completed.append((len(system_calls) - 1, pid, process, path))
     if pending:
@@ -128,10 +146,13 @@ def freebsd_mismatch_interval(decoded, application, shell, helper):
     return proof | {'installed_helper_paths_verified': True}
 
 
-def bsd_storage_interval(decoded, application, markers, helper, system, marker):
+def bsd_storage_interval(decoded, application, markers, helper, system, marker, *, verify_sudo=False):
     from bisect import bisect_right
 
-    syscalls, executions = bsd_exec_paths(decoded, system)
+    if verify_sudo and system != 'DragonFly':
+        raise ValueError('only DragonFly has this trace boundary')
+    children = [] if verify_sudo else None
+    syscalls, executions = bsd_exec_paths(decoded, system, sudo_children=children)
     records = trace_records(syscalls, system)
     exit_call = '_exit' if system == 'FreeBSD' else 'exit'
     terminals = {}
@@ -170,7 +191,19 @@ def bsd_storage_interval(decoded, application, markers, helper, system, marker):
             raise ValueError(f'{name} exceeded 16 installed helper executions')
         if any(not exits_in_phase(pid, index, end) for index, pid in phase):
             raise ValueError(f'an installed helper exit was missing before the end of {name}')
-        counts.append({'name': name, 'executions': len(phase)})
+        count = {'name': name, 'executions': len(phase)}
+        if verify_sudo:
+            children_in_phase = [row for row in children if start < row[0] < row[1] < end]
+            if not 1 <= len(children_in_phase) <= 16:
+                raise ValueError('missing or excessive sudo children in ' + name)
+            for called, waited, parent, child in children_in_phase:
+                if (child == application or not any(pid == parent and index < called
+                        and not exits_in_phase(pid, index, waited) for index, pid in phase)):
+                    raise ValueError('sudo child does not belong to an active installed helper')
+            count['sudo_children_reaped'] = len(children_in_phase)
+        counts.append(count)
+    if verify_sudo and sum(phase['sudo_children_reaped'] for phase in counts) != len(children):
+        raise ValueError('sudo child crossed a phase boundary')
     if sum(phase['executions'] for phase in counts) != len(helpers):
         raise ValueError('unexpected native helper execution or pathname')
     return {'phases': counts, 'original_processes_exited': True, 'application_exit_traced': True}
@@ -313,6 +346,17 @@ def root_trace():
             raise ValueError('native desktop trace command failed: ' + Path(argv[0]).name)
         return value.stdout
 
+    def verify_sudo_boundary():
+        if TRACE_SYSTEM != 'DragonFly' or not phases:
+            return False
+        policy = command(root_path('/sbin/sysctl'), '-n', 'kern.ktrace_suid')
+        if policy == b'1\n':
+            return False
+        sudo = root_path('/usr/local/bin/sudo')
+        if policy != b'0\n' or not sudo.stat().st_mode & 0o4000:
+            raise ValueError('cannot verify the native sudo tracing policy')
+        return True
+
     def same_binary():
         return sha256_file(app) == data['desktop'] and sha256_file(helper) == data['helper']
 
@@ -384,6 +428,7 @@ def root_trace():
     try:
         for path in paths:
             path.touch(mode=0o600, exist_ok=False)
+        verify_sudo = verify_sudo_boundary()
         control(before)
         verify_application()
         command(ktrace, '-a', '-i', '-d', '-t', trace_points, '-f', trace, '-p', str(data['application']))
@@ -404,8 +449,10 @@ def root_trace():
                         controls = [bsd_exec_paths(decode(path), TRACE_SYSTEM)[1] for path in (before, after)]
                         if any([(name, path) for _, _, name, path in events] != expected for events in controls):
                             raise ValueError('native helper control executed a different pathname')
+                        if verify_sudo_boundary() != verify_sudo:
+                            raise ValueError('native tracing policy changed during the test')
                         proof = bsd_storage_interval(decode(trace), data['application'], markers, str(helper),
-                                                     TRACE_SYSTEM, str(marker))
+                                                     TRACE_SYSTEM, str(marker), verify_sudo=verify_sudo)
                         proof.update(control_executions=2, installed_helper_paths_verified=True)
                         complete = len(markers) == len(phases) and all(phase['executions'] for phase in proof['phases'])
                         if not complete:

@@ -40,6 +40,42 @@ class DragonFlyPathTraceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unfinished native exec syscall'):
             bsd_exec_paths(trace, 'DragonFly')
 
+    def test_only_the_live_installed_helper_can_reap_the_exact_setid_child_in_its_phase(self):
+        helper = '/usr/local/bin/lurker-helper'
+        trace = """10:1 ktrace CALL execve(0x1)
+10:1 ktrace NAMI "/bin/echo"
+10:1 echo RET execve 0
+10:1 echo CALL exit(0)
+12:1 lurker-desktop CALL execve(0x1)
+12:1 lurker-desktop NAMI "/usr/local/bin/lurker-helper"
+12:1 lurker-helper RET execve 0
+19:1 lurker-helper CALL execve(0x1)
+19:1 lurker-helper NAMI "/usr/local/bin/sudo"
+12:1 lurker-helper CALL wait4(0x13,0x2,0,0)
+12:1 lurker-helper RET wait4 19/0x13
+12:1 lurker-helper CALL exit(0)
+11:1 lurker-desktop CALL exit(0)
+"""
+
+        def check(value, enabled=True):
+            return bsd_storage_interval(value, 11, [('open', 10)], helper, 'DragonFly', '/bin/echo',
+                                        verify_sudo=enabled)
+
+        self.assertEqual(check(trace)['phases'], [{'name': 'open', 'executions': 1, 'sudo_children_reaped': 1}])
+        with self.assertRaises(ValueError):
+            check(trace, False)
+        for changed in (trace.replace('12:1 lurker-helper RET wait', '18:1 lurker-helper RET wait'),
+                        trace.replace('19/0x13', '20/0x14'), trace.replace('19/0x13', '19/0x20'),
+                        trace.replace('/usr/local/bin/sudo', '/tmp/sudo'),
+                        trace.replace('19:1 lurker-helper', '19:1 unknown'),
+                        trace.replace('wait4(0x13', 'wait4(0x14'),
+                        trace.replace('wait4', 'write'), trace.replace(helper, '/tmp/lurker-helper'),
+                        trace.replace('12:1 lurker-helper CALL exit(0)', ''),
+                        trace.replace('12:1 lurker-helper CALL wait', '12:1 lurker-helper CALL exit(0)\n12:1 lurker-helper CALL wait'),
+                        trace.replace('19:1 lurker-helper CALL execve(0x1)', '19:1 lurker-helper CALL fexecve(3)')):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                check(changed)
+
     def test_exec_return_can_move_to_the_original_process_first_thread(self):
         start = ('81:2 lurker-desktop CALL execve(0x1,0x2,0x3)\n'
                  '81:2 lurker-desktop NAMI "/usr/local/bin/lurker-helper"\n')

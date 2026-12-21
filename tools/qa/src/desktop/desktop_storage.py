@@ -45,7 +45,7 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         raise ValueError('desktop storage requires its original frozen native recipe and package lock')
     if identity.system == 'DragonFly':
         policy = dragonfly_setid_trace_policy()
-        if policy['observed'] != 1:
+        if policy['observed'] not in {0, 1}:
             case.block('setup', policy)
         case.add_evidence('desktop-native-trace-policy', policy)
     environment = private_environment(case, inputs)
