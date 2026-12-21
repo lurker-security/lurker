@@ -1,0 +1,82 @@
+"""Project verified receipts into shareable logs, assertion data and window images."""
+
+import hashlib
+import json
+import re
+
+from lurker_lab.common.records import json_bytes
+from ..desktop.screenshots import check_images, image_names
+from ..planning.groups import case_group
+from ..schema import case_key
+from .report_data import blocked_observation
+
+
+def observed_value(value):
+    """Publish scalar comparisons only. Keep output, paths and command input private."""
+    if value is None or type(value) in (int, bool):
+        return value
+    return {"sha256": hashlib.sha256(json_bytes(value)).hexdigest()}
+
+
+def diagnosis(case, bundle, stem):
+    receipt = case.observation
+    if case.reason == "script-error":
+        name = f"evidence/{stem}-script-error.json"
+        if name in receipt["evidence"]:
+            error = bundle.json(name)
+            if (isinstance(error, dict) and type(error.get("line")) is int
+                    and all(re.fullmatch(r"[a-zA-Z0-9_.-]{1,128}", str(error.get(k, "")))
+                            for k in ("type", "file", "function"))):
+                return f"{error['type']} in {error['file']} at line {error['line']} in {error['function']}"
+    if case.status == "BLOCKED":
+        return blocked_observation(bundle, receipt, stem)
+    if case_key(case.key)[1] == "S09":
+        name = f"evidence/{stem}-desktop-observation.json"
+        if name in receipt["evidence"]:
+            record = bundle.json(name)
+            reason = record.get("reason") if isinstance(record, dict) else None
+            if isinstance(reason, str) and re.fullmatch("desktop-[a-z0-9-]{1,100}", reason):
+                return reason
+    return None
+
+
+def case_files(case, recipe, bundle, files):
+    """Build a log only when a case receipt exists. Never fabricate missing evidence."""
+    key = case.key
+    stem = hashlib.sha256(key.encode()).hexdigest()
+    row = case.public() | {"id": case_key(key)[1], "group": case_group(key),
+                           "anchor": "case-" + stem, "log": None, "data": None, "images": [],
+                           "duration_ms": None, "cleanup": None, "diagnosis": None}
+    receipt = case.observation
+    if receipt is None:
+        return row
+
+    check_images(recipe, receipt, bundle)
+    row.update(log=f"logs/{stem}.txt", data=f"evidence/{stem}.json", duration_ms=receipt["duration_ms"],
+               cleanup=receipt["cleanup"], diagnosis=diagnosis(case, bundle, stem))
+    for label, path in image_names(recipe).items():
+        if path in receipt["evidence"]:
+            files[path] = bundle.read(path)
+            row["images"].append({"label": label, "path": path})
+
+    steps = []
+    lines = [key, f"{case.status}   {case.reason}", receipt["started"] + " to " + receipt["ended"],
+             f"Duration   {receipt['duration_ms']} ms", "Cleanup   " + receipt["cleanup"]]
+    if row["diagnosis"]:
+        lines.append(row["diagnosis"])
+    lines.extend(("", "Status   Time (ms)   Exit   Check"))
+    for item in receipt["steps"]:
+        step = {name: item[name] for name in ("id", "status", "duration_ms", "exit")}
+        step.update(expected=observed_value(item["expected"]), observed=observed_value(item["observed"]))
+        if item["log"] is not None:
+            step["source_log_sha256"] = bundle.files[item["log"]]["sha256"]
+        steps.append(step)
+        code = "-" if item["exit"] is None else str(item["exit"])
+        lines.append(f"{item['status']:<7} {item['duration_ms']:>10} {code:>6}   {item['id']}")
+        if item["status"] == "FAIL":
+            for label in ("expected", "observed"):
+                lines.append("  " + label.capitalize() + "   " + json.dumps(step[label], sort_keys=True))
+    files[row["log"]] = ("\n".join(lines) + "\n").encode()
+    identity = {name: receipt[name] for name in ("started", "ended", "artifact_sha256", "recipe_sha256")}
+    files[row["data"]] = json_bytes(identity | row | {"steps": steps})
+    return row
