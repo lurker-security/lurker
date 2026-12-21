@@ -99,12 +99,24 @@ class OpenBSDImportAssertions(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not fit"):
             IMPORTS.reader_extent(label, 524288, 491521)
 
-    def test_native_mapping_requires_private_regular_file_and_same_inode(self):
+    def test_reader_mapping_requires_the_exact_image_and_one_private_vnode(self):
+        image = Path("/fixture/vault.img")
+        auxiliary = "/tmp/.veracrypt_aux_mnt-" + "a" * 32
+        listing = f"Volume: {image}\nVirtual Device: /dev/vnd2c\nLurker Auxiliary Directory: {auxiliary}\n"
+        self.assertEqual(IMPORTS.reader_mapping(listing, image), ("vnd2", Path(auxiliary) / "volume"))
+        for changed in (listing + listing, listing.replace(str(image), "/other"), listing.replace("vnd2c", "vnd2a"),
+                        listing.replace("vnd2c", "other"), listing.replace(auxiliary, "/tmp/other")):
+            with self.subTest(listing=changed), self.assertRaises(ValueError):
+                IMPORTS.reader_mapping(changed, image)
+
+    @mock.patch.object(IMPORTS.os.path, "ismount", return_value=True)
+    def test_native_mapping_requires_private_regular_file_and_same_inode(self, ismount):
         path = mock.Mock(spec=Path)
-        path.__str__ = mock.Mock(return_value="/tmp/.veracrypt_aux_mnt1/volume")
+        path.__str__ = mock.Mock(return_value="/tmp/.veracrypt_aux_mnt-" + "a" * 32 + "/volume")
+        path.parent.lstat.return_value = SimpleNamespace(st_uid=0, st_mode=stat.S_IFDIR | 0o700, st_dev=14)
         info = SimpleNamespace(st_uid=0, st_mode=stat.S_IFREG | 0o600, st_dev=14, st_ino=73, st_size=524288)
         path.lstat.return_value = info
-        observation = "vnd2: covering /tmp/.veracrypt_aux_mnt1/volume on fusefs, inode 73"
+        observation = f"vnd2: covering {path} on fusefs, inode 73"
         self.assertEqual(IMPORTS.owned_auxiliary(observation, "vnd2", path),
                          {"device": 14, "inode": 73, "bytes": 524288})
         invalid = [observation.replace("inode 73", "inode 74"), observation.replace("vnd2", "vnd7"),
@@ -114,6 +126,10 @@ class OpenBSDImportAssertions(unittest.TestCase):
                 IMPORTS.owned_auxiliary(changed, "vnd2", path)
         info.st_mode = stat.S_IFREG | 0o644
         with self.assertRaises(ValueError):
+            IMPORTS.owned_auxiliary(observation, "vnd2", path)
+        info.st_mode = stat.S_IFREG | 0o600
+        ismount.return_value = False
+        with self.assertRaisesRegex(ValueError, "private mount"):
             IMPORTS.owned_auxiliary(observation, "vnd2", path)
 
     def test_native_reader_closes_its_mount_after_partial_startup_failure(self):

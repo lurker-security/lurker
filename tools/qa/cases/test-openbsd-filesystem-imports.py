@@ -61,10 +61,29 @@ def reader_extent(label, image_bytes, seed_bytes):
     return {"offset": offset * sector, "bytes": length * sector, "image_bytes": image_bytes}
 
 
+def reader_mapping(listing, image):
+    def field(label):
+        values = [line.removeprefix(label) for line in listing.splitlines() if line.startswith(label)]
+        if len(values) != 1:
+            raise ValueError("The VeraCrypt listing must identify one reader fixture")
+        return values[0]
+
+    device = re.fullmatch(r"/dev/(vnd(?:0|[1-9][0-9]{0,4}))c", field("Virtual Device: "))
+    auxiliary = field("Lurker Auxiliary Directory: ")
+    if (field("Volume: ") != str(image) or device is None
+            or not re.fullmatch(r"/tmp/\.veracrypt_aux_mnt-[a-f0-9]{32}", auxiliary)):
+        raise ValueError("The VeraCrypt listing does not match the private reader fixture")
+    return device[1], Path(auxiliary) / "volume"
+
+
 def owned_auxiliary(observation, unit, path):
+    parent = path.parent.lstat()
+    if (parent.st_uid != 0 or not stat.S_ISDIR(parent.st_mode) or parent.st_mode & 0o077
+            or not os.path.ismount(path.parent)):
+        raise ValueError("The VeraCrypt auxiliary path must be a private mount")
     info = path.lstat()
     description = re.escape(f"{unit}: covering {path} on ") + rf"\S+, inode {info.st_ino}"
-    if (info.st_uid != 0 or not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077
+    if (info.st_dev != parent.st_dev or info.st_uid != 0 or not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077
             or re.fullmatch(description, observation) is None):
         raise ValueError("Native vnode does not cover the case's private VeraCrypt auxiliary file")
     return {"device": info.st_dev, "inode": info.st_ino, "bytes": info.st_size}
@@ -161,7 +180,6 @@ def main():
               "commit": args.commit, "binary_sha256": payload.file_hash(args.binary),
               "backend_sha256": payload.file_hash(args.backend), "fixture": str(directory),
               "commands": [], "status": "running", "seed": seed, "expected_sha256": EXPECTED_PAYLOAD}
-    mapped = None
     attached = False
     cli_mounted = False
 
@@ -195,15 +213,8 @@ def main():
              "--protect-hidden=no", "--pim=0", "--keyfiles=", "--stdin", image], (password + "\n").encode())
         attached = True
         listing = run([args.backend, "--text", "--non-interactive", "--list", "--verbose", image])
-        found = re.search(r"(?m)^Virtual Device:\s*(/dev/vnd[0-9]+[ac])\s*$", listing)
-        if not found:
-            raise RuntimeError("Cannot identify owned VeraCrypt virtual device")
-        mapped = found.group(1)[:-1] + "a"
-        name = mapped.removeprefix("/dev/").removesuffix("a")
-        auxiliary_match = re.search(r"(?m)^Lurker Auxiliary Directory:\s*(/tmp/[^\r\n]+)$", listing)
-        if not auxiliary_match:
-            raise RuntimeError("Cannot identify owned VeraCrypt auxiliary directory")
-        auxiliary_image = Path(auxiliary_match.group(1)) / "volume"
+        name, auxiliary_image = reader_mapping(listing, image)
+        mapped = "/dev/" + name + "a"
 
         def observe_auxiliary():
             return owned_auxiliary(run(["/sbin/vnconfig", "-l", name]), name, auxiliary_image)
@@ -234,7 +245,6 @@ def main():
             result["native_reader_sha256"] = observed
             result["native_reader"] = "passed"
         run([args.backend, "--text", "--non-interactive", "--dismount", image])
-        mapped = None
         attached = False
         for cycle in range(args.cycles):
             status = payload.terminal([str(args.binary), "mount", "--method", "veracrypt",
