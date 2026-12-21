@@ -6,8 +6,50 @@ import os
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+from types import SimpleNamespace
+
+from lurker_lab.common.records import atomic_json
+from lurker_lab.suites.freebsd.freebsd_preferences_recovery import completion, release_backing
 
 from lurker_lab.suites.freebsd.freebsd_guardian_recovery import recovery_program
+
+
+class LateCreateTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.result = dict(log=str(self.root / "observed.log"), guardian=dict(pid=2), process=dict(pid=3), ended="01")
+        self.end = dict(schema=1, ended="02", process=self.result["process"], exit=0)
+        self.request = dict(terminal=self.result)
+        self.probe = self.enterContext(patch("os.kill", side_effect=ProcessLookupError))
+        self.path = self.root / "eventual.json"
+        atomic_json(self.path, self.end)
+
+    def test_requires_the_same_successful_process_after_the_deadline(self):
+        self.assertEqual(completion(self.request), self.end)
+        for change in (dict(ended="00"), dict(process=dict(pid=4)), dict(exit=1)):
+            atomic_json(self.path, self.end | change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                completion(self.request)
+
+    def test_a_live_pid_blocks_release(self):
+        self.probe.side_effect = None
+        with self.assertRaisesRegex(ValueError, "still has a process"):
+            completion(self.request)
+        self.probe.assert_called_once_with(2, 0)
+
+    def test_backing_must_match_before_retirement(self):
+        target = SimpleNamespace(owner={}, output=self.root)
+        claim = self.request | dict(prepared={"original": True}, transaction="original")
+        proof = dict(transaction="original", status="retired", release=dict(kernel_mds=0, process_references=0))
+        with patch("lurker_lab.suites.freebsd.freebsd_preferences_recovery.run") as run:
+            run.side_effect = [self.end, {}]
+            with self.assertRaisesRegex(ValueError, "backing changed"):
+                release_backing(target, "python", claim)
+            self.assertEqual(run.call_count, 2)
+            run.side_effect = [self.end, claim["prepared"], proof, self.end, proof]
+            release_backing(target, "python", claim)
+            release_backing(target, "python", claim)
+        self.assertEqual(json.loads((self.root / "retired-backing.json").read_bytes()), proof)
 
 
 class GuardianRecoveryTests(unittest.TestCase):

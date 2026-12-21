@@ -1,0 +1,87 @@
+"""Verify a late FreeBSD CryFS create before normal release of its private UFS2 file."""
+
+import hashlib
+import inspect
+import re
+
+from lurker_lab.common.records import atomic_json, load_json
+from ..classification import case_path
+from ..packages.retained_host import run
+from .freebsd_plain_ufs2 import administrator_plain_ufs2_source
+from .freebsd_preferences import freebsd_preferences_recipe
+
+
+def late_create(target, case, evidence, install):
+    job = target.job / case_path(case["key"]).removesuffix(".json")
+    transaction = hashlib.sha256((target.owner["token"] + case["key"]).encode()).hexdigest()[:32]
+    prepared = evidence("R02", "preferences-prepare-backing-observation")
+    python = evidence("R02", "preferences-prepare-backing-command")["argv"][3]
+    result = evidence("R02", "create-terminal")
+    resources = evidence("R02", "retained-resources")["resources"]
+    root = f"/var/db/lurker/lab/plain-ufs2/{transaction}/backing/data"
+    expected = [dict(result[role], kind=kind, operation=str(job / "create"), reason="timeout")
+                for role, kind in (("guardian", "terminal-guardian"), ("process", "process"))]
+    expected.append(dict(kind="freebsd-preferences-backing", reason="protocol", transaction=transaction))
+    if (case["key"] != freebsd_preferences_recipe("cryfs")["key"]
+            or case["status"] != "FAIL" or case["reason"] != "timeout"
+            or [(s["id"], s["status"]) for s in case["steps"]] != [
+                ("installed-artifact-match", "PASS"), ("native-inventory-readable", "PASS"),
+                ("plain-ufs2-backing", "PASS"), ("create-terminal-protocol", "FAIL")]
+            or not re.fullmatch(r"/usr/local/bin/python3\.[0-9]+", python)
+            or prepared["transaction"] != transaction or prepared["status"] != "ready"
+            or prepared["directory"]["path"] != root or resources != expected
+            or result["argv"] != ["/usr/local/bin/lurker", "create", "--method", "cryfs", root + "/vault"]
+            or result["log"] != str(job / "create/observed.log") or result["prompts"] != 2
+            or result["status"] != "timeout" or result["protocol_error"] != "deadline"
+            or result["retained"] is not True or result["exit"] is not None):
+        raise ValueError("The original CryFS create and backing records differ.")
+    claim = dict(transaction=transaction, terminal=result, prepared=prepared)
+    return python, install, claim, evidence("R02", "preferences-storage-before")
+
+
+def completion(request):
+    import json
+    import os
+    from pathlib import Path
+
+    result = request["terminal"]
+    root = Path(result["log"]).parent
+    if root.resolve(strict=True) != root or root.lstat().st_uid != os.getuid():
+        raise ValueError("The original terminal directory changed.")
+    for name in ("guardian", "process"):
+        pid = result[name]["pid"]
+        if type(pid) is not int or pid <= 1:
+            raise ValueError("The original process ID is invalid.")
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            continue
+        raise ValueError("The original terminal still has a process.")
+    receipt = root / "eventual.json"
+    info = receipt.lstat()
+    if info.st_mode != 0o100600 or info.st_nlink != 1 or info.st_uid != os.getuid() or info.st_size > 4096:
+        raise ValueError("The terminal receipt changed.")
+    end = json.loads(receipt.read_bytes())
+    if (end["schema"] != 1 or end["process"] != result["process"] or end["exit"] != 0
+            or end["ended"] < result["ended"]):
+        raise ValueError("The original create did not finish normally.")
+    return end
+
+
+def release_backing(target, python, claim):
+    program = "import json, sys\n" + inspect.getsource(completion) + "\nprint(json.dumps(completion(json.load(sys.stdin))))"
+    end = run(target, python, program, {"terminal": claim["terminal"]})
+    packet = dict(schema=1, transaction=claim["transaction"], lock=target.owner)
+    source = administrator_plain_ufs2_source()
+    marker = target.output / "completed-create.json"
+    if not marker.exists():
+        if run(target, python, source, packet | dict(action="observe"), admin=True) != claim["prepared"]:
+            raise ValueError("The UFS2 backing changed after creation.")
+        atomic_json(marker, end)
+    elif load_json(marker.read_bytes()) != end:
+        raise ValueError("The late create record changed.")
+    proof = run(target, python, source, packet | dict(action="retire"), admin=True)
+    if (proof["transaction"] != claim["transaction"] or proof["status"] != "retired"
+            or proof["release"]["kernel_mds"] != 0 or proof["release"]["process_references"] != 0):
+        raise ValueError("The original UFS2 backing is unresolved.")
+    atomic_json(target.output / "retired-backing.json", proof)

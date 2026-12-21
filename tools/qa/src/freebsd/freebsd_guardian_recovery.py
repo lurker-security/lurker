@@ -1,4 +1,4 @@
-"""Release one retained FreeBSD F02 vault through the original guardian."""
+"""Release one verified FreeBSD test fixture and restore its installation."""
 
 import hashlib
 import inspect
@@ -23,8 +23,10 @@ def recovery_inputs(target):
     retained = bundle.json("host.json")["retained"]
     rows = [r for r in target.plan["plan"] if r["host"] == "freebsd" and
             (r["id"] in {"B05", "B06"} or Path(case_path(r["key"])).stem in retained)]
-    if sorted(r["id"] for r in rows) != ["B05", "B06", "F02"]:
-        raise ValueError("Recovery requires exactly one retained guardian file.")
+    ids = sorted(r["id"] for r in rows)
+    if ids not in (["B05", "B06", "F02"], ["B05", "B06", "R02"]):
+        raise ValueError("Recovery requires one retained FreeBSD fixture.")
+    selected = ids[-1]
     cases = {r["id"]: bundle.json(case_path(r["key"])) for r in rows}
     prefix = {r["id"]: Path(case_path(r["key"])).stem for r in rows}
 
@@ -34,12 +36,12 @@ def recovery_inputs(target):
     def transaction(code):
         return hashlib.sha256((target.sha + "/" + cases[code]["key"]).encode()).hexdigest()[:32]
 
-    install, fixture = transaction("B05"), transaction("F02")
+    install = transaction("B05")
     package = evidence("B05", "package-inventory")
     initial = evidence("B05", "initial-installation")
     prepared = evidence("B05", "package-prepare-observation")
     installed = evidence("B05", "package-install-observation")
-    if (set(retained) != {prefix["F02"], prefix["B06"], "package-" + install, "native-process-ownership"}
+    if (set(retained) != {prefix[selected], prefix["B06"], "package-" + install, "native-process-ownership"}
             or cases["B05"]["status"] != "PASS" or cases["B06"]["status"] != "FAIL"
             or [s["id"] for s in cases["B06"]["steps"]] != ["all-live-resources-closed"]
             or initial != {"exit": 1, "output": "", "conflicts": []}
@@ -47,6 +49,10 @@ def recovery_inputs(target):
             or prepared["sha256"] != digest(package["sha256"]) or cases["B05"]["artifact_sha256"] != package["sha256"]
             or installed["action"] != "install" or installed["exit"] != 0):
         raise ValueError("The retained FreeBSD installation records differ.")
+    if selected == "R02":
+        from .freebsd_preferences_recovery import late_create
+        return late_create(target, cases[selected], evidence, install)
+    fixture = transaction("F02")
     result = evidence("F02", "guardian-file-native-result")
     facts = result["facts"]
     backend, filesystem = facts["backend"], facts["filesystem"]
@@ -125,7 +131,10 @@ def recover_freebsd(root, site):
         with target.restore(install) as pending:
             if pending:
                 marker = target.output / "guardian-retired.json"
-                if not marker.exists():
+                if "terminal" in claim:
+                    from .freebsd_preferences_recovery import release_backing
+                    release_backing(target, python, claim)
+                elif not marker.exists():
                     def guardian(action):
                         return run(target, python, recovery_program(), claim | dict(action=action), admin=True)
 
