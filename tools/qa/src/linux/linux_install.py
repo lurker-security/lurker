@@ -37,12 +37,16 @@ def frozen_tools(inputs):
         raise ValueError('native Linux package administrator program differs from the frozen suite archive')
 
 
+def rpm_audit():
+    return [RPM, '--rcfile', RPM_RC, '--macros', RPM_MACROS, '--dbpath', RPM_DB, '--verifydb']
+
+
 def initial_installation(case, inputs, kind):
     absent_code = 1
     if kind == 'rpm':
-        base = [RPM, '--rcfile', RPM_RC, '--macros', RPM_MACROS, '--dbpath', RPM_DB]
-        query_argv = [*base, '-q', '--qf', '%{NAME}\\t%{VERSION}\\t%{RELEASE}\\t%{ARCH}\\n', 'lurker']
-        audit_argv, absent, healthy = [*base, '--verifydb'], 'package lurker is not installed\n', ''
+        audit_argv = rpm_audit()
+        query_argv = [*audit_argv[:-1], '-q', '--qf', '%{NAME}\\t%{VERSION}\\t%{RELEASE}\\t%{ARCH}\\n', 'lurker']
+        absent, healthy = 'package lurker is not installed\n', ''
     elif kind == 'arch':
         base = [PACMAN, '--config', '/etc/pacman.conf', '--color', 'never']
         query_argv = [*base, '-Q', 'lurker']

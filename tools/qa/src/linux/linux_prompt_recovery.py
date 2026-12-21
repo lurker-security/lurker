@@ -181,6 +181,10 @@ def inventory_program():
 def recover_linux(root, site, host):
     with collection_lock(root / 'launch'):
         target = RetainedHost(root, site, host)
+        if HOSTS[host] == 'rpm':
+            from .linux_audit_recovery import release_audit
+            if release_audit(target):
+                return target.result
         python, installed, package, expected, result, before = recovery_inputs(target)
         if expected is None and result['action'] == 'retire':
             from .linux_plain_btrfs import administrator_plain_btrfs_source
