@@ -4,8 +4,8 @@ mod filesystems;
 mod helper;
 mod logic;
 mod modes;
-mod shredder;
 mod sessions;
+mod shredder;
 
 use helper::{resolve_helper_path, run_helper};
 use logic::{model, select, switch};
@@ -60,7 +60,9 @@ fn response(r: Result<OperationResponse, String>) -> AppResult<String> {
         .map(|l| l.message.as_str())
         .collect::<Vec<_>>()
         .join("\n");
-    if let Some(update) = r.session_update { update.apply(); }
+    if let Some(update) = r.session_update {
+        update.apply();
+    }
     if !r.ok {
         return Err(AppError::new(r.error.unwrap_or(logs)));
     }
@@ -90,7 +92,9 @@ fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
         }
         Route::Native(kind) => req.run_native(kind, &secrets),
         Route::File(backend) => req.run_file(backend, &secrets),
-        Route::Shredder => Err(AppError::new("Shredder requires a confirmed file selection.")),
+        Route::Shredder => Err(AppError::new(
+            "Shredder requires a confirmed file selection.",
+        )),
         Route::Sessions | Route::Shutdown(_) => Err(AppError::new("Select a row in Sessions.")),
         Route::Generate => req.generate(),
         Route::Benchmark => req.benchmark(|cmd| {
@@ -125,7 +129,7 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
     window.set_busy(true);
     let fields = window.get_fields();
     for (i, mut f) in fields.iter().enumerate() {
-        if f.kind == "secret" || f.kind == "flag" {
+        if f.kind == "secret" || f.kind == "flag" && window.get_action() != "generatePassphrase" {
             f.value = "".into();
             fields.set_row_data(i, f)
         }
@@ -135,7 +139,14 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
         let result = execute(args, secrets).map_err(|e| e.message);
         let _ = weak.upgrade_in_event_loop(move |window| {
             window.set_busy(false);
-            show(&window, result);
+            if window.get_action() == "generatePassphrase" {
+                match result {
+                    Ok(value) => window.set_generated(value.into()),
+                    Err(error) => show(&window, Err(error)),
+                }
+            } else {
+                show(&window, result);
+            }
         });
     });
     Ok(())
@@ -145,20 +156,19 @@ fn update(window: &MainWindow, index: usize, path: &str) {
     if let Some(mut field) = fields.row_data(index) {
         field.value = path.into();
         fields.set_row_data(index, field);
-        if index == 0 { modes::refresh(window); }
+        if index == 0 {
+            modes::refresh(window);
+        }
         if index == 0 && window.get_action() == "create" {
             filesystems::refresh(window, false);
         }
     }
 }
 fn dropped(window: &MainWindow, paths: &[PathBuf]) {
-    if !window.get_can_drop()
-        || window.get_busy()
-        || !window.get_message().is_empty()
-    {
+    if !window.get_can_drop() || window.get_busy() || !window.get_message().is_empty() {
         return;
     }
-    if window.get_tab() == shredder::TAB {
+    if shredder::active(window) {
         return shredder::select(window, paths);
     }
     match logic::drop_path(paths) {
@@ -180,7 +190,9 @@ fn install_drop(window: &MainWindow) {
         match event {
             WindowEvent::Focused(true) if !w.get_busy() => {
                 modes::refresh(&w);
-                if w.get_advanced() { filesystems::refresh(&w, true); }
+                if w.get_advanced() {
+                    filesystems::refresh(&w, true);
+                }
             }
             WindowEvent::HoveredFile(_) => w.set_dragging(true),
             WindowEvent::HoveredFileCancelled => w.set_dragging(false),
@@ -304,11 +316,19 @@ fn bind(window: &MainWindow) {
     let w = window.as_weak();
     window.on_choose_action(move |name| {
         if let Some(w) = w.upgrade() {
+            w.set_scope(0);
             select(&w, &name, None);
             if name == "session" {
                 w.set_session_rows(Default::default());
                 w.invoke_session_action("refresh".into());
             }
+        }
+    });
+    let w = window.as_weak();
+    window.on_choose_scope(move |index| {
+        if let Some(w) = w.upgrade() {
+            w.set_scope(index);
+            select(&w, &w.get_action(), None);
         }
     });
     let w = window.as_weak();
@@ -320,7 +340,7 @@ fn bind(window: &MainWindow) {
     let w = window.as_weak();
     window.on_submit(move |confirmed| {
         if let Some(w) = w.upgrade() {
-            if w.get_tab() == shredder::TAB {
+            if shredder::active(&w) {
                 return w.invoke_shredder_submit(confirmed);
             }
             if let Err(e) = submit(&w, confirmed) {
@@ -342,7 +362,7 @@ fn bind(window: &MainWindow) {
             return;
         }
         let index = index.max(0) as usize;
-        let kind = if w.get_tab() == shredder::TAB {
+        let kind = if shredder::active(&w) {
             "file".to_owned()
         } else if let Some(field) = w.get_fields().row_data(index) {
             field.kind.to_string()
@@ -675,7 +695,7 @@ mod tests {
             assert_eq!(w.get_tab(), tab);
             assert_eq!(w.get_method(), method);
             assert_eq!(w.get_action(), action);
-            if tab != shredder::TAB {
+            if tab != logic::UTILITIES {
                 assert_eq!(w.get_fields().row_data(0).unwrap().value, "draft");
             }
         }
@@ -691,7 +711,12 @@ mod tests {
         w.show().unwrap();
         // The renderer has no event loop for live storage queries.
         w.on_session_action(|action| assert_eq!(action, "refresh"));
-        for (tab, name) in [(0, "vault"), (1, "directory"), (2, "file"), (3, "shredder")] {
+        for (tab, name) in [
+            (0, "vault"),
+            (1, "directory"),
+            (2, "file"),
+            (3, "utilities"),
+        ] {
             w.invoke_change_tab(tab);
             render(&surface);
             snapshot(&surface, name);
@@ -735,6 +760,73 @@ mod tests {
         );
         w.hide().unwrap();
     }
+    fn settle(w: &MainWindow, surface: &Rc<MinimalSoftwareWindow>) {
+        // Wait for real worker events without advancing the fake countdown
+        // or treating a fixed number of renders as a filesystem deadline.
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        render(surface);
+        while w.get_busy() {
+            let remaining = deadline
+                .checked_duration_since(std::time::Instant::now())
+                .expect("Desktop worker did not finish");
+            let (events, _) = EVENT_QUEUED
+                .wait_timeout_while(TEST_EVENTS.lock().unwrap(), remaining, |q| q.is_empty())
+                .unwrap();
+            assert!(!events.is_empty(), "No worker completion event");
+            drop(events);
+            render(surface);
+        }
+    }
+
+    #[test]
+    fn utilities_generate_inline_and_switch_scopes_without_shredding() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window_with_proxy(true);
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(logic::UTILITIES);
+        w.invoke_choose_action("generatePassphrase".into());
+        render(&surface);
+        snapshot(&surface, "generate");
+        assert!(!w.get_can_drop());
+        update(&w, 0, "32");
+        for i in [1, 2, 4] {
+            update(&w, i, "");
+        }
+        let mut last = slint::SharedString::default();
+        for _ in 0..2 {
+            w.invoke_submit(false);
+            settle(&w, &surface);
+            assert!(w.get_message().is_empty());
+            let result = w.get_generated();
+            assert!(result.len() == 32 && result.bytes().all(|n| n.is_ascii_digit()));
+            assert!(result != last);
+            last = result;
+        }
+        click(&w, 820., 215.);
+        render(&surface);
+        assert_eq!(w.get_action(), "generateKeyFile");
+        assert!(w.get_generated().is_empty());
+        let dir = lurker_core::temporary_fixture().unwrap();
+        let key = dir.path().join("key");
+        update(&w, 0, key.to_str().unwrap());
+        w.invoke_submit(false);
+        settle(&w, &surface);
+        assert_eq!(key.metadata().unwrap().len(), 32);
+        w.invoke_dismiss();
+        w.invoke_choose_action("generateKeyPair".into());
+        assert_eq!(w.get_method(), "age");
+        assert!(w.get_fields().iter().any(|f| f.key == "output"));
+        for action in ["benchmark", "check"] {
+            w.invoke_choose_action(action.into());
+            w.invoke_choose_scope(2);
+            assert_eq!(w.get_method(), "age");
+            assert_eq!(w.get_can_drop(), action == "check");
+        }
+        w.hide().unwrap();
+    }
+
     #[test]
     fn shredder_only_runs_once_after_a_live_confirmation() {
         use slint::platform::WindowEvent;
@@ -747,31 +839,14 @@ mod tests {
         let dir = lurker_core::temporary_fixture().unwrap();
         let file = dir.path().join("sample");
         fs::write(&file, b"original").unwrap();
-        let settle = || {
-            // Wait for real worker events without advancing the fake countdown
-            // or treating a fixed number of renders as a filesystem deadline.
-            let deadline = std::time::Instant::now() + Duration::from_secs(60);
-            render(&surface);
-            while w.get_busy() {
-                let remaining = deadline
-                    .checked_duration_since(std::time::Instant::now())
-                    .expect("Shredder worker did not finish");
-                let (events, _) = EVENT_QUEUED
-                    .wait_timeout_while(TEST_EVENTS.lock().unwrap(), remaining, |q| q.is_empty())
-                    .unwrap();
-                assert!(!events.is_empty(), "No worker completion event");
-                drop(events);
-                render(&surface);
-            }
-        };
         let tick = || {
             TEST_CLOCK.set(TEST_CLOCK.get() + Duration::from_secs(1));
             slint::platform::update_timers_and_animations();
         };
-        w.invoke_change_tab(shredder::TAB);
+        w.invoke_change_tab(logic::UTILITIES);
         assert!(w.get_can_drop());
         dropped(&w, std::slice::from_ref(&file));
-        settle();
+        settle(&w, &surface);
         assert!(w.get_selected_file().contains("8 bytes"));
         assert_eq!(w.get_countdown(), 0);
         w.invoke_choose_action("shred".into());
@@ -801,7 +876,7 @@ mod tests {
         render(&surface);
         click(&w, 850., 608.);
         w.invoke_submit(true);
-        settle();
+        settle(&w, &surface);
         assert!(!w.get_error());
         let bytes = fs::read(&file).unwrap();
         assert_eq!(bytes.len(), 8);
@@ -809,7 +884,7 @@ mod tests {
         w.invoke_dismiss();
         w.invoke_choose_action("shred".into());
         dropped(&w, std::slice::from_ref(&file));
-        settle();
+        settle(&w, &surface);
         w.invoke_submit(false);
         render(&surface);
         for _ in 0..9 {
@@ -818,7 +893,7 @@ mod tests {
         assert_eq!(w.get_countdown(), 1);
         assert_eq!(fs::read(&file).unwrap(), bytes);
         tick();
-        settle();
+        settle(&w, &surface);
         assert!(!file.exists());
         assert!(!w.get_error());
         assert_eq!(w.get_countdown(), 0);
@@ -842,7 +917,7 @@ mod tests {
                 }
             }
         }
-        for (tab, count) in [(0, 20), (1, 13), (2, 13), (3, 2)] {
+        for (tab, count) in [(0, 16), (1, 9), (2, 8), (3, 5)] {
             assert_eq!(visible.iter().filter(|(t, _)| *t == tab).count(), count);
         }
     }

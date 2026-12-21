@@ -175,7 +175,8 @@ export component Editor inherits Rectangle {
                 if input.text == "": Text { width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: Style.hint; font-size: 14px * Style.z; overflow: elide; }
                 input := TextInput {
                     width: parent.width; height: parent.height; horizontal-alignment: left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
-                    input-type: root.secret && !root.reveal ? InputType.password : InputType.text;
+                    input-type: root.secret && !root.reveal ? InputType.password
+                        : root.field.kind == "number" ? InputType.number : InputType.text;
                     selection-background-color: Style.accent; selection-foreground-color: white;
                     accessible-label: root.field.label;
                     edited => { root.edit(self.text); }
@@ -186,6 +187,34 @@ export component Editor inherits Rectangle {
                 Image { width: 18px * Style.z; x: (parent.width - self.width) / 2; source: root.secret ? (root.reveal ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg")) : @image-url("icons/folder.svg"); image-fit: contain; colorize: bt.has-hover ? Style.highlight : Style.secondary; }
                 bt := TouchArea { mouse-cursor: pointer; clicked => { if root.secret { root.reveal = !root.reveal; } else { root.browse(); } } }
             }
+        }
+    }
+}
+
+export component ChoiceRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <[string]> options;
+    in property <[string]> reasons;
+    in property <int> selected;
+    in property <bool> busy;
+    callback choose(int);
+    height: 56px * Style.z;
+    padding-left: 20px * Style.z;
+    padding-right: 14px * Style.z;
+    Text {
+        text: root.label; width: 175px * Style.z;
+        vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; color: Style.ink;
+    }
+    HorizontalLayout {
+        spacing: 7px * Style.z;
+        for item[i] in root.options: ModeChoice {
+            y: 10px * Style.z;
+            horizontal-stretch: 1;
+            label: item;
+            selected: root.selected == i;
+            busy: root.busy;
+            reason: i < root.reasons.length ? root.reasons[i] : "";
+            choose => { if !self.selected { root.choose(i); } }
         }
     }
 }

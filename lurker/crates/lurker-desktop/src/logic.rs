@@ -58,12 +58,23 @@ fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
     }
     result
 }
+pub const UTILITIES: i32 = 3;
+
 pub fn actions(tab: i32, os: &str) -> Vec<&'static Spec> {
+    if tab == UTILITIES {
+        return [Scramble, Shred, GeneratePassphrase, Benchmark, Check]
+            .into_iter()
+            .map(Action::spec)
+            .collect();
+    }
     ACTIONS
         .iter()
         .filter(|s| {
-            if tab == shredder::TAB {
-                return matches!(s.action, Scramble | Shred);
+            if matches!(
+                s.action,
+                GeneratePassphrase | GenerateKeyFile | GenerateKeyPair | Benchmark | Check
+            ) {
+                return false;
             }
             !(tab != 2 && matches!(s.action, Encrypt | Decrypt) || methods(s, tab, os).is_empty())
         })
@@ -120,7 +131,7 @@ pub fn switch(window: &MainWindow, tab: i32) {
     let entries = actions(tab, std::env::consts::OS)
         .into_iter()
         .map(|s| {
-            let label = if s.group == group {
+            let label = if tab == UTILITIES || s.group == group {
                 String::new()
             } else {
                 group = s.group;
@@ -129,7 +140,11 @@ pub fn switch(window: &MainWindow, tab: i32) {
             Entry {
                 group: label.into(),
                 name: s.name.into(),
-                title: title(s.action).into(),
+                title: match s.action {
+                    GeneratePassphrase => "Generate".into(),
+                    Shred => "Shredder".into(),
+                    _ => title(s.action).into(),
+                },
                 icon: icon(s.action),
             }
         })
@@ -146,8 +161,27 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         return;
     };
     let spec = action.spec();
-    let tab = window.get_tab();
     let os = std::env::consts::OS;
+    let tab = match action {
+        GenerateKeyPair => 2,
+        Benchmark | Check => window.get_scope(),
+        _ => window.get_tab(),
+    };
+    if !matches!(action, Scramble | Shred) {
+        shredder::clear(window);
+    }
+    window.set_generated("".into());
+    if matches!(action, Benchmark | Check) {
+        window.set_scopes(strings(["Vault", "Directory", "File"]));
+        window.set_scope_reasons(strings((0..3).map(|i| {
+            if methods(spec, i, os).is_empty() {
+                "Unsupported host"
+            } else {
+                ""
+            }
+        })));
+    }
+    let selected_tab = window.get_tab();
     let mut options = methods(spec, tab, os);
     if action == Session || !spec.accepts("method") {
         options.clear()
@@ -176,9 +210,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
             "For VeraCrypt, run this action in a terminal to answer its native prompts."
         }
         (Session, _) => "View open vaults and mounted directories.",
-        (GeneratePassphrase, _) => {
-            "Generate a random passphrase. Store it securely before closing the result."
-        }
+        (GeneratePassphrase, _) => "Choose a length and the characters to include.",
         _ => spec.purpose,
     };
     window.set_heading(heading.into());
@@ -188,19 +220,31 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         window.set_requested_mode("".into());
     }
     window.set_action(name.into());
-    if choice.is_none() { window.set_method_reasons(Default::default()); }
+    if choice.is_none() {
+        window.set_method_reasons(Default::default());
+    }
     if !options.is_empty() && choice.is_none() {
         let methods = options.clone();
         let action = name.to_owned();
         let weak = window.as_weak();
         std::thread::spawn(move || {
-            let reasons: Vec<_> = methods.iter().map(|method| {
-                if *method == "Automatic" { String::new() } else {
-                    lurker_core::actions::availability(method).err().unwrap_or_default()
-                }
-            }).collect();
+            let reasons: Vec<_> = methods
+                .iter()
+                .map(|method| {
+                    if *method == "Automatic" {
+                        String::new()
+                    } else {
+                        lurker_core::actions::availability(method)
+                            .err()
+                            .unwrap_or_default()
+                    }
+                })
+                .collect();
             let _ = weak.upgrade_in_event_loop(move |w| {
-                if w.get_tab() == tab && w.get_action() == action {
+                if w.get_tab() == selected_tab
+                    && w.get_action() == action
+                    && w.get_methods().iter().map(|s| s.to_string()).eq(methods)
+                {
                     w.set_method_reasons(strings(reasons.iter().map(String::as_str)));
                 }
             });
@@ -240,7 +284,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         }
     }
     window.set_can_drop(
-        tab == shredder::TAB
+        matches!(action, Scramble | Shred)
             || tab == 2
                 && fields
                     .iter()
@@ -318,8 +362,31 @@ fn select_field(key: &str, label: &str, options: &[&str]) -> Field {
     }
 }
 fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
-    if tab == shredder::TAB || a == Session {
+    if matches!(a, Scramble | Shred | Session) {
         return Vec::new();
+    }
+    if a == GeneratePassphrase {
+        let mut length = field("length", "Length", "number", "1–4096 characters");
+        length.value = "43".into();
+        let mut fields = vec![length];
+        for (key, label, sample) in [
+            ("uppercase", "Uppercase", "A–Z"),
+            ("lowercase", "Lowercase", "a–z"),
+            ("numbers", "Numbers", "0–9"),
+            (
+                "special-characters",
+                "Special characters",
+                "Punctuation and symbols",
+            ),
+            ("space", "Space", "Include spaces"),
+        ] {
+            let mut option = field(key, label, "flag", sample);
+            if key != "space" {
+                option.value = "yes".into();
+            }
+            fields.push(option);
+        }
+        return fields;
     }
     let file = tab == 2;
     let directory = tab == 1;
@@ -610,6 +677,17 @@ pub fn prepare(
             .map(|f| f.value.to_string())
             .filter(|v| !v.is_empty())
     };
+    if action == "generatePassphrase" {
+        if get("length").is_none() {
+            return Err("Enter a length.".into());
+        }
+        if !fields
+            .iter()
+            .any(|f| f.kind == "flag" && !f.value.is_empty())
+        {
+            return Err("Select at least one character set.".into());
+        }
+    }
     let current = get("$current");
     let new = get("$new");
     if new != get("$confirm") {
