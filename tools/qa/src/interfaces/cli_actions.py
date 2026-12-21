@@ -10,7 +10,7 @@ import stat
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json
 from lurker_lab.suites.file_crypto.cms_certificates import native_command
 from lurker_lab.suites.file_crypto.cms_selection import select_provider, verified_selection
-from lurker_lab.suites.file_crypto.gpg_recipients_fixture import PRIVATE_STDOUT
+from lurker_lab.suites.file_crypto.gpg_recipients_fixture import GnuPGRecipients, PRIVATE_STDOUT
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.planning.catalog import assertion, key_for
@@ -70,6 +70,14 @@ PROFILES = {
                                         "OpenSSL CMS failed ("), "provider-bound",
     )),
     "openssl-signatures": ("openssl", (*CMS_FIXTURES, *_signature_steps("openssl failed ("), "provider-bound")),
+    "gnupg-recipients": ("gnupg", (
+        "recipient-fixtures-ready", ("list-recipients", 0), "listed-fingerprint",
+        *_recipient_steps("Recipient exported.", "Fingerprint mismatch.", "GnuPG could not find a matching private key."),
+        "keyrings-confined", "agents-closed",
+    )),
+    "gnupg-signatures": ("gnupg", (
+        "recipient-fixtures-ready", *_signature_steps("Unexpected signer."), "keyrings-confined", "agents-closed",
+    )),
 }
 for action, message in (("scramble", "File overwritten and verified."),
                         ("shred", "File overwritten, verified and deleted.")):
@@ -209,11 +217,15 @@ def _private(path):
     return b""
 
 
-def _metadata(path, method, size):
+def _private_json(path):
     try:
-        record = load_json(_private(path))
+        return load_json(_private(path))
     except (ValueError, RecursionError):
-        return False
+        return None
+
+
+def _metadata(path, method, size):
+    record = _private_json(path)
     if (not isinstance(record, dict) or set(record) != {"bytes", "method", "verified", "header"}
             or record["method"] != method or record["bytes"] != size or record["verified"] is not False
             or not isinstance(record["header"], dict)):
@@ -221,6 +233,9 @@ def _metadata(path, method, size):
     header = record["header"]
     if method == "openssl":
         return set(header) == {"aes256gcm", "encoding"} and header["aes256gcm"] is True and header["encoding"] == "DER"
+    if method == "gnupg":
+        return set(header) == {"packets"} and header["packets"] in (
+            ["pubkey enc", "encrypted data"], ["pubkey enc", "aead encrypted"])
     return set(header) == {"armor", "passphrase"} and header["armor"] is False and header["passphrase"] is False
 
 
@@ -235,7 +250,7 @@ class _Files:
     def method(self):
         return self.case.recipe["parameters"]["backend"]
 
-    def run(self, label, action, *args, capture=None, passphrase=None):
+    def run(self, label, action, *args, capture=None, passphrase=None, environment=None):
         argv = [self.binary, action, "--method", self.method, *map(str, args)]
         if capture:
             argv = [self.inputs.tools["python"], "-c", PRIVATE_STDOUT, str(capture), *argv]
@@ -244,7 +259,7 @@ class _Files:
             result = self.case.private_terminal_operation(label, argv, self.case.work, self.environment,
                                                           self.inputs, prompts, [passphrase] * len(prompts))
         else:
-            result = self.case.private_operation(label, argv, self.case.work, self.environment, self.inputs)
+            result = self.case.private_operation(label, argv, self.case.work, environment or self.environment, self.inputs)
         _check_result(self.case, label, result)
 
     def age(self, root):
@@ -290,6 +305,36 @@ class _Files:
         self.case.add_evidence("cms-invocations", proof)
         self.case.check("provider-bound", proof["valid"] and proof["all_match"])
 
+    def gnupg(self, root, variant):
+        if not self.inputs.tools.get("gpg"):
+            self.case.block("setup", {"capability": "tool.gpg", "available": False})
+        keys = GnuPGRecipients(self.case, self.inputs)
+        try:
+            proof = keys.prepare()
+            self.case.check("recipient-fixtures-ready", all(proof[name] for name in
+                            ("root_private", "agents_live", "private_keys", "distinct")))
+            old, new = (keys.profiles[name]["fingerprint"] for name in ("alice", "bob"))
+            self.environment = keys.realms["alice"].environment
+            if variant == "gnupg-signatures":
+                self.sign(root, old, new)
+                users = ("alice",)
+            else:
+                listing = root / "recipients"
+                self.run("list-recipients", "recipientList", "--json", capture=listing)
+                rows = _private_json(listing)
+                self.case.check("listed-fingerprint", isinstance(rows, list) and len(rows) == 1
+                                and isinstance(rows[0], str) and rows[0].split("\t", 1)[0] == old)
+                self.replace(root, old, new, other_environment=keys.realms["bob"].environment)
+                users = ("alice", "bob")
+            records = {name: keys.realms[name].observation() for name in users}
+            self.case.add_evidence("gnupg-invocations", records)
+            self.case.check("keyrings-confined", all(item["valid"] and item["all_confined"] and item["all_match"]
+                            and item["autostart_disabled"] for item in records.values()))
+        finally:
+            closed = keys.close()
+            self.case.add_evidence("recipient-agent-close", closed)
+        self.case.check("agents-closed", closed["clean"])
+
     def sign(self, root, signer, other, *, key=None):
         source, changed, signature = root / "plain", root / "changed", root / "detached"
         atomic_bytes(source, SAMPLE)
@@ -304,19 +349,27 @@ class _Files:
         self.run("reject-change", "signatureVerify", "--signer", signer, *roots, changed, signature)
         self.case.check("source-preserved", _private(source) == SAMPLE and _private(signature) == signed)
 
-    def replace(self, root, old, new):
+    def replace(self, root, old, new, *, other_environment=None):
         source, encrypted, copy = root / "plain", root / "original", root / "copy"
         first, second, metadata = root / "old.pub", root / "new.pub", root / "metadata"
         original, restored = root / "original.out", root / "copy.out"
         atomic_bytes(source, SAMPLE)
-        for label, key, output in (("export-old", old, first), ("export-new", new, second)):
-            option = ["--certificate", key.with_suffix(".crt")] if self.method == "openssl" else ["--private-key", key]
-            self.run(label, "recipientExport", *option, "--output", output)
+        for label, key, output, env in (("export-old", old, first, self.environment),
+                                        ("export-new", new, second, other_environment)):
+            if self.method == "openssl":
+                option = ["--certificate", key.with_suffix(".crt")]
+            elif self.method == "gnupg":
+                option = [key]
+            else:
+                option = ["--private-key", key]
+            self.run(label, "recipientExport", *option, "--output", output, environment=env)
         left, right = _private(first), _private(second)
-        header = b"-----BEGIN CERTIFICATE-----" if self.method == "openssl" else b"age1pq1"
+        header = {"openssl": b"-----BEGIN CERTIFICATE-----", "gnupg": b"-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                  "age": b"age1pq1"}[self.method]
         self.case.check("public-keys-distinct", left != right and all(public.startswith(header) for public in (left, right)))
-        self.run("check-pair", "check", "--private-key", old, "--recipient", first)
-        self.run("reject-mismatch", "check", "--private-key", old, "--recipient", second)
+        match, mismatch = (old, new) if self.method == "gnupg" else (first, second)
+        self.run("check-pair", "check", "--private-key", old, "--recipient", match)
+        self.run("reject-mismatch", "check", "--private-key", old, "--recipient", mismatch)
         self.run("encrypt-original", "encrypt", "--recipient", first, source, encrypted)
         cipher = _private(encrypted)
         self.case.check("private-cipher", bool(cipher) and cipher != SAMPLE)
@@ -326,11 +379,13 @@ class _Files:
         if self.method == "openssl":
             before += ["--certificate", first]
             after += ["--certificate", second]
+        elif self.method == "gnupg":
+            before, after = [], []
         self.run("replace-recipient", "recipientSet", *before, "--recipient", second, encrypted, copy)
         self.case.check("distinct-copy", _private(copy) not in (b"", SAMPLE, cipher))
-        self.run("check-new", "check", *after, copy)
+        self.run("check-new", "check", *after, copy, environment=other_environment)
         self.run("reject-old", "check", *before, copy)
-        self.run("decrypt-copy", "decrypt", *after, copy, restored)
+        self.run("decrypt-copy", "decrypt", *after, copy, restored, environment=other_environment)
         self.run("decrypt-original", "decrypt", *before, encrypted, original)
         self.case.check("both-restore-input", _private(original) == SAMPLE == _private(restored))
         self.case.check("source-preserved", _private(encrypted) == cipher and _private(source) == SAMPLE)
@@ -358,6 +413,8 @@ def cli_actions(case, inputs, identity, state):
             _Files(case, inputs, binary, environment).age(payload)
         elif case.recipe["parameters"]["backend"] == "openssl":
             _Files(case, inputs, binary, environment).openssl(payload, variant)
+        elif case.recipe["parameters"]["backend"] == "gnupg":
+            _Files(case, inputs, binary, environment).gnupg(payload, variant)
         else:
             _shredder(case, inputs, binary, environment, variant)
         observed = installed_package_unchanged(state)

@@ -68,22 +68,31 @@ else:
 '''
 
 
-FILES = r'''import getpass,json,subprocess,sys
+FILES = r'''import getpass,json,os,subprocess,sys
 from pathlib import Path
 action, method_flag, method, *args = sys.argv[1:]
-assert method_flag == '--method' and method in ('age', 'openssl')
+assert method_flag == '--method' and method in ('age', 'openssl', 'gnupg')
 cms = method == 'openssl'
+gpg = method == 'gnupg'
+if gpg:
+    first = Path(os.environ['HOME']).name == 'alice'
+    fingerprint = ('A' if first else 'B') * 40
 if cms:
     provider = Path.cwd() / 'cms-tools' / 'openssl'
     subprocess.run([provider, 'version'], check=True, stdout=subprocess.DEVNULL)
 def option(name):
     return Path(args[args.index('--' + name) + 1])
 def key():
+    if gpg:
+        return b'old' if first else b'new'
     return option('private-key').read_bytes().removeprefix(b'private-test-content')
 def reject(reason):
     print('lurker: ' + reason)
     sys.exit(1)
-if action in ('generateKeyPair', 'recipientExport'):
+if action == 'recipientList':
+    assert gpg and args == ['--json']
+    print(json.dumps([fingerprint + '\tprivate-test-content']))
+elif action in ('generateKeyPair', 'recipientExport'):
     out = option('output')
     if out.exists():
         reject('Choose a new output file.')
@@ -95,11 +104,18 @@ if action in ('generateKeyPair', 'recipientExport'):
         out.write_bytes(b'private-test-content' + out.stem.encode())
     elif cms:
         out.write_bytes(option('certificate').read_bytes())
+    elif gpg:
+        assert args[0] == fingerprint
+        out.write_bytes(b'-----BEGIN PGP PUBLIC KEY BLOCK-----' + key())
     else:
         out.write_bytes(b'age1pq1' + key())
-    print('Key material written.')
+    print('Recipient exported.' if gpg else 'Key material written.')
 elif action == 'check' and '--recipient' in args:
-    if not option('recipient').read_bytes().endswith(key()):
+    if gpg:
+        assert str(option('private-key')) == fingerprint
+        if str(option('recipient')) != fingerprint:
+            reject('Fingerprint mismatch.')
+    elif not option('recipient').read_bytes().endswith(key()):
         reject('Private key does not match certificate.' if cms else 'Age identity does not match recipient.')
     print('Key validation passed.')
 elif action == 'check' and len(args) == 2:
@@ -109,6 +125,8 @@ elif action == 'check' and len(args) == 2:
 elif action == 'metadataDump':
     assert '--json' in args
     header = {'encoding': 'DER', 'aes256gcm': True} if cms else {'armor': False, 'passphrase': False}
+    if gpg:
+        header = {'packets': ['pubkey enc', 'encrypted data']}
     print(json.dumps(dict(bytes=Path(args[-1]).stat().st_size, method=method, verified=False,
                           header=header)))
 elif action in ('encrypt', 'recipientSet'):
@@ -123,6 +141,8 @@ elif action in ('check', 'decrypt'):
     cipher = Path(args[-1 if action == 'check' else -2])
     recipient, data = cipher.read_bytes().split(b':', 1)
     if recipient != key():
+        if gpg:
+            reject('GnuPG could not find a matching private key.')
         reject('OpenSSL CMS failed (1)' if cms else 'Decrypting age file: wrong identity')
     if action == 'decrypt':
         Path(args[-1]).write_bytes(data)
@@ -134,17 +154,38 @@ elif action in ('signatureCreate', 'signatureVerify'):
     signer = option('signer').stem.encode()
     data = source.read_bytes()
     if action == 'signatureCreate':
-        assert key() == signer
+        assert (fingerprint.encode() if gpg else key()) == signer
         sig.write_bytes(signer + data)
         print('Signature created.')
     else:
-        assert option('ca-file').is_file()
+        if gpg and signer != fingerprint.encode():
+            reject('Unexpected signer.')
+        assert gpg or option('ca-file').is_file()
         if sig.read_bytes() != signer + data:
-            reject('openssl failed (1)')
+            reject('gpg failed (1)' if gpg else 'openssl failed (1)')
         print('Signature verified.')
 else:
     sys.exit(99)
 '''
+
+
+class PrivateKeyrings:
+    def __init__(self, case, inputs):
+        self.profiles = {"alice": {"fingerprint": "A" * 40}, "bob": {"fingerprint": "B" * 40}}
+        self.realms = {}
+        for person in self.profiles:
+            home = case.work / "home" / person
+            home.mkdir(mode=0o700)
+            self.realms[person] = SimpleNamespace(environment={"HOME": str(home)}, observation=self.observation)
+
+    def observation(self):
+        return {"valid": True, "all_confined": True, "all_match": True, "autostart_disabled": True}
+
+    def prepare(self):
+        return {"root_private": True, "agents_live": True, "private_keys": True, "distinct": True}
+
+    def close(self):
+        return {"clean": True}
 
 
 def row(recipe):
@@ -179,6 +220,8 @@ class ActionTests(unittest.TestCase):
             inputs.native_providers["file.cms-shared"] = {
                 "executable": str(executable), "library": {"path": str(executable), "version": "3.5.0",
                 "sha256": hashlib.sha256(executable.read_bytes()).hexdigest()}}
+        if variant.startswith("gnupg-") and provider:
+            inputs.tools["gpg"] = str(program)
         recipe = next(item for item in actions.cli_action_recipes("opensuse") if item["parameters"]["variant"] == variant)
         plan = {"round": "synthetic", "deadline": utc_text(utc_now() + timedelta(minutes=1))}
         case = Case(plan, row(recipe), recipe, "1" * 64, root / "results", root / "work", "2" * 64)
@@ -190,6 +233,7 @@ class ActionTests(unittest.TestCase):
 
         with patch.object(actions, "installed_candidate", side_effect=installed), \
                 patch.object(actions, "installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}), \
+                patch.object(actions, "GnuPGRecipients", PrivateKeyrings), \
                 patch.object(actions, "secrets", SimpleNamespace(token_urlsafe=lambda _: "private-test-content")), \
                 patch.object(actions, "_idle_sessions", return_value=idle):
             result = case.run(lambda current: actions.cli_actions(current, inputs, identity, {}))
@@ -240,7 +284,7 @@ class ActionTests(unittest.TestCase):
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "file-kept"))
 
     def test_recipient_replacement_preserves_original_message(self):
-        for method in ("age", "openssl"):
+        for method in ("age", "openssl", "gnupg"):
             with self.subTest(method=method):
                 self.assertEqual(self.execute(method + "-recipients", FILES)["status"], "PASS")
 
@@ -253,7 +297,9 @@ class ActionTests(unittest.TestCase):
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "unverified-metadata"))
 
     def test_signatures_reject_a_different_signer_and_changed_input(self):
-        self.assertEqual(self.execute("openssl-signatures", FILES)["status"], "PASS")
+        for method in ("openssl", "gnupg"):
+            with self.subTest(method=method):
+                self.assertEqual(self.execute(method + "-signatures", FILES)["status"], "PASS")
 
     def test_verifying_with_the_wrong_signer_fails(self):
         broken = FILES.replace("if sig.read_bytes() != signer + data:", "if False:")
@@ -265,6 +311,12 @@ class ActionTests(unittest.TestCase):
 
     def test_missing_cms_tool_blocks_only_its_recipe(self):
         self.assertEqual(self.execute("openssl-key-pair", FILES, provider=False)["status"], "BLOCKED")
+
+    def test_failed_recipient_list_closes_agents_and_stops(self):
+        with patch.object(PrivateKeyrings, "close", return_value={"clean": True}) as close:
+            failure = self.execute("gnupg-recipients", FILES.replace("json.dumps([fingerprint +", "json.dumps(['X' +"))
+        close.assert_called_once()
+        self.assertEqual((failure["status"], failure["steps"][-1]["id"]), ("FAIL", "listed-fingerprint"))
 
 
 if __name__ == "__main__":
