@@ -511,7 +511,7 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_dragonfly_platform_selection_uses_one_package_cycle_for_its_native_storage_cases(self):
         _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
         self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')],
-                         ['Y02', *(['Y04'] * 5), 'Y05', *(['Y06'] * 9), 'Y08'])
+                         ['Y02', *(['Y04'] * 5), *(['Y06'] * 9), 'Y08'])
         self.assertEqual(sum(row['id'] == 'B04' for row in rows), 1)
         self.assertEqual(sum(row['id'] == 'B05' for row in rows), 1)
         self.assertEqual(sum(row['id'] == 'B06' for row in rows), 1)
@@ -651,28 +651,6 @@ class QualificationCandidateTests(unittest.TestCase):
         for name in ('bitcoin-pdf', 'ethereum-pdf', 'transformer-pdf', 'page-txt', 'second-txt'):
             self.assertIn('payload-verify-verify-' + name, checks)
         self.assertNotIn('Y01', {item['id'] for item in rows})
-
-    def test_dragonfly_go_replacement_requires_the_installed_control_and_native_fuse(self):
-        from pathlib import Path
-        from lurker_lab.suites.dragonfly.dragonfly_go_replacement import CHECKS, replacement_receipt
-
-        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-directory-storage')
-        [row] = [row for row in rows if row['id'] == 'Y05']
-        recipe = catalog['recipes'][row['recipe_sha256']]
-        self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
-        self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
-        names = ('bin/lurker', 'bin/lurker-helper', 'libexec/lurker/backends/gocryptfs',
-                 'libexec/lurker/backends/lurker-dragonfly-native')
-        files = {'usr/local/' + name: {'sha256': '1' * 64} for name in names}
-        commit = '2' * 40
-        root = Path('/tmp/lurker/lurker-control')
-        report = {'manifest': {'source': commit, 'sha256': dict.fromkeys(names, '1' * 64)}, 'prefix': '/usr/local',
-                  'status': 'passed', 'fixture': str(root / 'lg-recover-abcdef123456'),
-                  'checks': [{'name': name, 'passed': True} for name in CHECKS],
-                  'source_replacement_fsid': '0123456789abcdef', 'target_replacement_fsid': 'abcdef0123456789'}
-        self.assertTrue(replacement_receipt(report, root, commit, files)['valid'])
-        self.assertFalse(replacement_receipt(report | {'target_replacement_fsid': '0' * 16}, root, commit, files)['valid'])
-        self.assertFalse(replacement_receipt(report | {'checks': report['checks'][:-1]}, root, commit, files)['valid'])
 
     def test_dragonfly_fat32_exchange_is_selected_with_installed_file_storage(self):
         from pathlib import Path

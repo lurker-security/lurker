@@ -39,7 +39,6 @@ from lurker_lab.suites.planning.development_catalog import CATALOG_SUITES, devel
 from lurker_lab.common.dragonfly_recipe import OPERATION as DRAGONFLY_GO_ABI
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32
 from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION
-from lurker_lab.suites.dragonfly.dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
@@ -169,8 +168,6 @@ def required_capabilities(recipe):
         return {'setting.dragonfly.device-mapper', 'fuse.device-access', 'setting.dragonfly.stock-fuse'}
     if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_REBOOT}:
         return {'setting.dragonfly.device-mapper'}
-    if recipe['operation'] == DRAGONFLY_GO_REPLACEMENT:
-        return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
     if recipe['operation'] in {'linux-preferences', 'linux-directory-refusal', 'linux-directory-wrong-credential',
                                'linux-directory-duplicate', 'linux-directory-busy-close', 'linux-directory-create-profile',
                                LINUX_DIRECTORY_REBOOT}:

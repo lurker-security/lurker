@@ -11,7 +11,7 @@ PHASES = {name: index for index, name in enumerate((
 ))}
 NEGATIVE_CASES = {
     "S07", "E09", "E10", "E11", "V04", "V05", "V06", "V07", "V08",
-    "R04", "R07", "R08", "L08", "F05", "N03", "N05", "O03", "O05", "Y05", "M06",
+    "R04", "R07", "R08", "L08", "F05", "N03", "N05", "O03", "O05", "M06",
 }
 REBOOT_OPERATIONS = {"freebsd-geli-reboot", "linux-storage-reboot", "linux-directory-reboot",
                      "netbsd-storage-reboot", "netbsd-directory-reboot", "openbsd-storage-reboot",

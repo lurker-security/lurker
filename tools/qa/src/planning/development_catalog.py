@@ -50,7 +50,6 @@ from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_handoff_rec
 from lurker_lab.common.dragonfly_recipe import dragonfly_abi_recipe
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import dragonfly_fat32_recipe
 from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
-from lurker_lab.suites.dragonfly.dragonfly_go_replacement import dragonfly_go_replacement_recipe
 from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
 from lurker_lab.suites.bsd.bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
@@ -459,7 +458,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(freebsd_directory_lifecycle_recipe(backend, filesystem)
                                  for filesystem in FREEBSD_FUSE_BACKINGS for backend in DIRECTORY_ENGINES)
             elif host == 'dragonflybsd':
-                additions.append(dragonfly_go_replacement_recipe())
                 additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)
                                  for filesystem in DRAGONFLY_PLAIN_BACKINGS for backend in DIRECTORY_ENGINES)
             elif host == 'netbsd':
@@ -468,7 +466,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(openbsd_directory_lifecycle_recipe(filesystem) for filesystem in OPENBSD_PLAIN_BACKINGS)
         if suite == 'dragonfly-platform':
             additions.extend((bsd_veracrypt_lifecycle_recipe(host, 'Y02'),
-                              dragonfly_go_replacement_recipe(), dragonfly_fat32_recipe()))
+                              dragonfly_fat32_recipe()))
             additions.extend(dragonfly_go_backing_recipe(filesystem) for filesystem in DRAGONFLY_PLAIN_BACKINGS)
             additions.extend(dragonfly_folder_lifecycle_recipe(backend, variant)
                              for backend in DIRECTORY_ENGINES for variant in FOLDER_VARIANTS)

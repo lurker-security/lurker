@@ -40,7 +40,6 @@ from lurker_lab.suites.freebsd.freebsd_guardian_storage import (GELI_PARTITION_O
 from lurker_lab.suites.dragonfly.dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
 from lurker_lab.common.dragonfly_recipe import OPERATION as DRAGONFLY_GO_ABI
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32, dragonfly_fat32_case
-from lurker_lab.suites.dragonfly.dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT, dragonfly_go_replacement_case
 from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_case
 from lurker_lab.suites.dragonfly.dragonfly_partition_case import dragonfly_partition_case
 from lurker_lab.suites.dragonfly.dragonfly_luks1_case import dragonfly_luks1_profile_case
@@ -160,7 +159,7 @@ def supported_operations(host_id):
     if host_id in BSD_VERACRYPT_PROFILE_HOSTS:
         result.add(BSD_VERACRYPT_PROFILE)
     if host_id == "dragonflybsd":
-        result.update({DRAGONFLY_GO_ABI, DRAGONFLY_FAT32, DRAGONFLY_GO_REPLACEMENT, DRAGONFLY_LUKS1_PROFILE,
+        result.update({DRAGONFLY_GO_ABI, DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE,
                        DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_PREFERENCES, DRAGONFLY_FOLDER_LIFECYCLE, DRAGONFLY_REBOOT,
                        DRAGONFLY_DIRECTORY_REBOOT, DRAGONFLY_COMBINED_REBOOT,
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
@@ -248,8 +247,6 @@ def execute_case(case, context):
         return linux_directory_reboot_case(case, context)
     if operation == DRAGONFLY_FAT32:
         return dragonfly_fat32_case(case, inputs, identity, state, context['lock'])
-    if operation == DRAGONFLY_GO_REPLACEMENT:
-        return dragonfly_go_replacement_case(case, inputs, identity, state, context['lock'])
     if operation == DRAGONFLY_LUKS1_PROFILE:
         return dragonfly_luks1_profile_case(case, inputs, identity, state, context["lock"])
     if operation == DRAGONFLY_LUKS1_PARTITION:

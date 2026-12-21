@@ -102,7 +102,6 @@ class NativeExecutionOrderTests(unittest.TestCase):
                         position = {row["key"].split("/")[-1]: i for i, row in enumerate(ordered)
                                     if row["id"] == "Y06"}
                         self.assertLess(position["helper-lifecycle"], ids.index("E10"))
-                        self.assertLess(ids.index("Y05"), position["monitor-loss"])
                     if host == "macos":
                         variants = [row["key"].split("/")[-1] for row in ordered if row["id"] == "M04"]
                         self.assertEqual(variants, ["same-parent", "cross-parent-refusal"])
