@@ -290,10 +290,13 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs", boot=None
             os.close(held)
     else:
         fstyp = root_path("/usr/sbin/fstyp")
-        fstyp_name = 'msdosfs' if filesystem == 'fat32' else 'ntfs'
+        fstyp_name, label_type = ('msdosfs', 'MSDOS') if filesystem == 'fat32' else ('ntfs', 'NTFS')
         if observe([str(fstyp), '-u', raw]) != fstyp_name + '\n':
             raise ValueError(f'Native CGD data partition is not {filesystem.upper()}')
-        identity = {filesystem: cgd_partition_identity(raw, raw_info, claim['source']['bytes'], filesystem)}
+        capacity = claim['source']['bytes']
+        extent = cgd_slice_extent(raw, capacity, label_type, observe)
+        facts = cgd_partition_identity(raw, raw_info, capacity, filesystem)
+        identity = {filesystem: facts | {'slice_bytes': extent}}
     if mount_row() != original_mount or cgd_chain() != original_cgd:
         raise ValueError("NetBSD CGD mount or its vnode backing changed during observation")
     return {"system": "NetBSD", "boot": boot or claim["lock"]["boot"], "image": claim["image"],

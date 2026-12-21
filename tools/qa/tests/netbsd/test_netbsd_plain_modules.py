@@ -62,6 +62,7 @@ class NetBSDPlainModuleTests(unittest.TestCase):
                     with (tempfile.TemporaryDirectory() as root,
                           patch.object(backing.platform, 'system', return_value='NetBSD'),
                           patch.object(backing.platform, 'machine', return_value='amd64'),
+                          patch.object(backing.platform, 'release', return_value='12.3'),
                           patch.object(backing, 'guard_owner', return_value=owner) as guard,
                           patch.object(backing, 'root_directory', return_value=Path(root)),
                           patch.object(backing, 'root_path', side_effect=Path),
@@ -73,6 +74,23 @@ class NetBSDPlainModuleTests(unittest.TestCase):
                     self.assertGreaterEqual(guard.call_count, 2)
                     expected = [['/sbin/modstat']]
                     if not present:
-                        module = '/usr/pkg/lib/modules/amd64/11.1/hammer2.kmod' if filesystem == 'hammer2' else filesystem
+                        module = '/usr/pkg/lib/modules/amd64/12.3/hammer2.kmod' if filesystem == 'hammer2' else filesystem
                         expected.extend([['/sbin/modload', module], ['/sbin/modstat']])
                     self.assertEqual(commands, expected)
+
+    def test_missing_hammer2_module_for_running_kernel_blocks_without_load(self):
+        request = {'schema': 1, 'lock': {'uid': 1001}, 'transaction': '5' * 32, 'action': 'enable-module'}
+        listing = 'NAME CLASS SOURCE FLAG REFS SIZE REQUIRES\nffs vfs builtin - 0 - -\n'
+        with (tempfile.TemporaryDirectory() as root,
+              patch.object(backing.platform, 'system', return_value='NetBSD'),
+              patch.object(backing.platform, 'machine', return_value='amd64'),
+              patch.object(backing.platform, 'release', return_value='12.3'),
+              patch.object(backing, 'guard_owner', return_value=request['lock']),
+              patch.object(backing, 'root_directory', return_value=Path(root)),
+              patch.object(backing, 'root_path', side_effect=[Path('/sbin/modstat'), FileNotFoundError]) as paths,
+              patch.object(backing, 'netbsd_fixture_query', return_value={'exit': 0, 'stderr': '', 'stdout': listing}) as query):
+            result = backing.netbsd_plain_ffs_operation(request, filesystem='hammer2')
+        self.assertEqual(result['status'], 'blocked')
+        paths.assert_called_with('/usr/pkg/lib/modules/amd64/12.3/hammer2.kmod')
+        query.assert_called_once()
+        self.assertEqual(query.call_args.args[-1], ['/sbin/modstat'])

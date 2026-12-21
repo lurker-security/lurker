@@ -2,6 +2,7 @@
 
 import os
 import secrets
+import stat
 
 from lurker_lab.suites.packages.installed import private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
@@ -22,6 +23,37 @@ def observe_fixture(case, fixture, action, assertion):
         case.check(assertion, False, argv=result.get("argv", []), exit_value=result.get("exit"),
                    duration_ms=result.get("duration_ms", 0), log=result.get("published_log"),
                    failure_reason="timeout" if result.get("status") in {"timeout", "observer-timeout"} else "assertion")
+
+
+def check_cgd_metadata(case, inputs, environment, binary, image):
+    """Check the CLI report and backup. Keep the recovery data in the private work directory."""
+    def command(label, action, *options):
+        argv = [binary, action, "--method", "cgd", "--color=never", *options, image]
+        result = case.private_operation(label, argv, case.work, environment, inputs, timeout_seconds=60)
+        expected = case.recipe["parameters"]["private_diagnostics"][label]
+        passed = (result["status"] == "completed" and result["exit"] == 0 and result["protocol_valid"] is True
+                  and not case.retained and all(result["diagnostics"].get(name) is True for name in expected))
+        case.check(label, passed, argv=argv, exit_value=result["exit"], duration_ms=result["duration_ms"],
+                   log=result["published_log"],
+                   failure_reason="timeout" if result["status"] in {"timeout", "observer-timeout"} else "assertion")
+
+    command("cgd-metadata-dump", "metadataDump", "--json")
+    backup = case.work / "cgd-recovery.json"
+    if os.path.lexists(backup):
+        raise ValueError("CGD metadata backup requires a new private path")
+    try:
+        command("cgd-metadata-backup", "metadataBackup", "--output", str(backup))
+        try:
+            info = backup.lstat()
+            private = (info.st_mode == (stat.S_IFREG | 0o600) and info.st_uid == os.getuid()
+                       and info.st_nlink == 1 and 0 < info.st_size <= 8192)
+        except OSError:
+            private = False
+        case.check("cgd-private-backup", private)
+        command("cgd-backup-check", "check", "--backup", str(backup))
+    finally:
+        if not case.retained:
+            backup.unlink(missing_ok=True)
 
 
 def netbsd_cgd_metadata_case(case, inputs, identity, package, owner):
@@ -58,6 +90,7 @@ def netbsd_cgd_metadata_case(case, inputs, identity, package, owner):
         release = state["release"]
         case.check("closed-source-release", state["status"] == "closed" and state["next_phase"] == 0
                    and all(release[name] == 0 for name in ("kernel_vnodes", "kernel_cgd", "process_references")))
+        check_cgd_metadata(case, inputs, environment, frontend.binary, claim["image"])
         try:
             observed = installed_package_unchanged(package)
         except (KeyError, OSError, TypeError, ValueError):

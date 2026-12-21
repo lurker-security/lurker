@@ -55,6 +55,11 @@ class NetBSDRecoveryCaseTests(unittest.TestCase):
 
     @unittest.skipIf(os.getuid() == 0, "requires an ordinary login account")
     def test_closed_observation_runs_after_the_case_releases_its_source_descriptor(self):
+        for code in (1, 0, 101, 127, -11):
+            with self.subTest(exit_code=code):
+                self.check_refusal(code)
+
+    def check_refusal(self, code):
         recipe = netbsd_recovery_recipe("netbsd")
         offset = next(i for i, item in enumerate(recipe["assertions"]) if item["id"] == SIDECAR_CHECKS[0])
         with tempfile.TemporaryDirectory() as temp:
@@ -69,7 +74,7 @@ class NetBSDRecoveryCaseTests(unittest.TestCase):
             finally:
                 os.close(descriptor)
 
-            terminal = {"status": "completed", "exit": 1, "protocol_valid": True,
+            terminal = {"status": "completed", "exit": code, "protocol_valid": True,
                         "diagnostics": {"cgd-parameters-missing": True}}
             case = SimpleNamespace(recipe=recipe, status="PASS", retained=[], steps=[None] * offset, work=root, guard=Mock(),
                                    add_evidence=Mock(), check=Mock(), private_terminal_operation=Mock(return_value=terminal))
@@ -99,5 +104,8 @@ class NetBSDRecoveryCaseTests(unittest.TestCase):
                   patch(module + "installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True})):
                 netbsd_missing_sidecar(case, frontend, fixture, b"fixed-control-passphrase")
             fixture.call.assert_called_once_with("verify-closed")
+            refusal, = (call for call in case.check.call_args_list if call.args[0] == SIDECAR_CHECKS[1])
+            self.assertIs(refusal.args[1], code == 1)
+            self.assertEqual(refusal.kwargs["exit_value"], code)
             case.check.assert_any_call(SIDECAR_CHECKS[3], True)
             self.assertFalse(fixture.uncertain)

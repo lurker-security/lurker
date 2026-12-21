@@ -96,6 +96,9 @@ class NetBSDCgdChainTests(unittest.TestCase):
             ("/sbin/mount",): "/dev/dk1 on / type ffs (local)\n/dev/cgd0a on /work/mnt type puffs|perfuse|fuseblk (local)\n",
             ("/sbin/cgdconfig", "-lv", "cgd0"): "cgd0: vnd1d aes-xts \n",
             ("/usr/sbin/fstyp", "-u", "/dev/rcgd0a"): "ntfs\n",
+            ("/sbin/disklabel", "/dev/rcgd0d"): (
+                "# /dev/rcgd0d:\nbytes/sector: 512\ntotal sectors: 1048576\n"
+                " a: 1046528 2048 NTFS\n d: 1048576 0 unused\n"),
         }
 
         def query(argv):
@@ -108,7 +111,7 @@ class NetBSDCgdChainTests(unittest.TestCase):
               patch("lurker_lab.suites.netbsd.netbsd_cgd_chain.vnode_backing_identity",
                     return_value={"unit": "vnd1", "source_device": 25, "source_inode": 100})):
             value = observe_mounted_cgd(claim, descriptor, query, filesystem="ntfs")
-            self.assertEqual(value["ntfs"], facts)
+            self.assertEqual(value["ntfs"], facts | {'slice_bytes': 511 * 1024**2})
             read.assert_called_once_with('/dev/rcgd0a', devices['rcgd0a'], 512 * 1024**2, 'ntfs')
             self.assertEqual(value["cgd"]["path"], "/dev/cgd0d")
             with self.assertRaisesRegex(ValueError, "native CGD"):
@@ -122,8 +125,12 @@ class NetBSDCgdChainTests(unittest.TestCase):
             outputs[('/usr/sbin/fstyp', '-u', '/dev/rcgd0a')] = 'msdosfs\n'
             fat = descriptor | {'filesystem': 'msdos', 'root': {'device': devices['cgd0a'].st_rdev}}
             read.return_value = {'filesystem_id': '12345678', 'type': 'fat32'}
+            disklabel = ('/sbin/disklabel', '/dev/rcgd0d')
+            with self.assertRaisesRegex(ValueError, 'disklabel slice'):
+                observe_mounted_cgd(claim, fat, query, filesystem='fat32')
+            outputs[disklabel] = outputs[disklabel].replace('NTFS', 'MSDOS')
             observed = observe_mounted_cgd(claim, fat, query, filesystem='fat32')
-            self.assertEqual(observed['fat32'], read.return_value)
+            self.assertEqual(observed['fat32'], read.return_value | {'slice_bytes': 511 * 1024**2})
             read.assert_called_with('/dev/rcgd0a', devices['rcgd0a'], 512 * 1024**2, 'fat32')
             with self.assertRaisesRegex(ValueError, 'device nodes'):
                 observe_mounted_cgd(claim, fat | {'root': {'device': 0}}, query, filesystem='fat32')
@@ -256,19 +263,21 @@ class NetBSDCgdChainTests(unittest.TestCase):
 
     def test_native_mount_identity_does_not_pass_the_extent_check(self):
         claim = {'image': '/work/image', 'mountpoint': '/work/mnt', 'filesystem': 'ntfs',
-                 'source': {'uid': 9, 'gid': 9, 'device': 10, 'inode': 11},
+                 'source': {'uid': 9, 'gid': 9, 'device': 10, 'inode': 11, 'bytes': 512 * 1024**2},
                  'profile': {'sidecar': {'uid': 9, 'gid': 9, 'device': 10, 'inode': 12}}}
         cgd = {'path': '/dev/cgd0d', 'unit': 'cgd0', 'cipher': 'aes-xts',
                'backing': {'authority': 'VNDIOCGET', 'source_device': 10, 'source_inode': 11}}
         mount = {'mountpoint': '/work/mnt', 'fsid_authority': 'descriptor', 'readonly': False,
                  'source': '/dev/cgd0a', 'filesystem': 'puffs|perfuse|fuseblk'}
         facts = {'filesystem': 'ntfs', 'type': 'ntfs', 'filesystem_id': '1234567890abcdef',
+                 'slice_bytes': 511 * 1024**2, 'filesystem_bytes': 511 * 1024**2 - 512,
                  'raw_partition': '/dev/rcgd0a', 'within_slice': True}
         chain = claim | {'system': 'NetBSD', 'boot': 'original', 'cgd': cgd, 'mount': mount, 'ntfs': facts}
         with patch('lurker_lab.suites.netbsd.netbsd_storage_smoke.netbsd_backend_matches', return_value=True):
             self.assertTrue(netbsd_chain_matches(chain, claim, 'original'))
-            facts['within_slice'] = False
-            self.assertFalse(netbsd_chain_matches(chain, claim, 'original'))
+            for change in ({'within_slice': False}, {'slice_bytes': 512 * 1024**2}, {'filesystem_bytes': 512 * 1024**2}):
+                with self.subTest(change=change):
+                    self.assertFalse(netbsd_chain_matches(chain | {'ntfs': facts | change}, claim, 'original'))
 
     def test_zfs_caller_proof_requires_both_guids_and_the_original_slice(self):
         pool = 'lurker_42-1234-0'

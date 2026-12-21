@@ -48,26 +48,25 @@ def netbsd_chain_matches(chain, claim, boot):
             if ({'ffs', *CGD_DISKLABEL_MOUNTS} & chain.keys() != {filesystem}
                     or facts['filesystem'] != filesystem or facts['type'] != filesystem
                     or facts['raw_partition'] != '/dev/r' + cgd['unit'] + 'a'
+                    or facts['slice_bytes'] != source['bytes'] - 2048 * 512
                     or (mounted['source'], mounted['filesystem']) != expected_mount):
                 return False
             if filesystem == 'hammer2':
-                return (facts['slice_bytes'] == source['bytes'] - 2048 * 512
-                        and all(re.fullmatch(HAMMER2_UUID, facts[key]) is not None
-                                and int(facts[key].replace('-', ''), 16) != 0 for key in ('filesystem_id', 'cluster_uuid')))
+                return all(re.fullmatch(HAMMER2_UUID, facts[key]) is not None
+                           and int(facts[key].replace('-', ''), 16) != 0 for key in ('filesystem_id', 'cluster_uuid'))
+            if (type(facts['filesystem_bytes']) is not int or not 0 < facts['filesystem_bytes'] <= facts['slice_bytes']
+                    or filesystem in CGD_EXTENT_CHECK_FILESYSTEMS and facts['within_slice'] is not True):
+                return False
             if filesystem == 'ext4':
                 volume = UUID(facts['filesystem_id'])
-                return (facts['within_slice'] is True and facts['slice_bytes'] == source['bytes'] - 2048 * 512
-                        and bool(volume.int) and str(volume) == facts['filesystem_id'])
+                return bool(volume.int) and str(volume) == facts['filesystem_id']
             if filesystem == 'zfs':
                 validate_netbsd_cgd_pool_name(facts['pool'])
                 guid_fields = (facts['pool_guid'], facts['dataset_guid'])
                 return (all(re.fullmatch(r'[1-9][0-9]{0,19}', guid) and int(guid) < 2**64 for guid in guid_fields)
-                        and facts['filesystem_id'] == ''.join(f'{int(guid):016x}' for guid in guid_fields)
-                        and facts['within_slice'] is True and facts['slice_bytes'] == source['bytes'] - 2048 * 512
-                        and type(facts['filesystem_bytes']) is int and 0 < facts['filesystem_bytes'] <= facts['slice_bytes'])
+                        and facts['filesystem_id'] == ''.join(f'{int(guid):016x}' for guid in guid_fields))
             digits = 16 if filesystem == 'ntfs' else 8
-            return ((filesystem not in CGD_EXTENT_CHECK_FILESYSTEMS or facts['within_slice'] is True)
-                    and re.fullmatch(rf'[a-f0-9]{{{digits}}}', facts['filesystem_id']) is not None
+            return (re.fullmatch(rf'[a-f0-9]{{{digits}}}', facts['filesystem_id']) is not None
                     and int(facts['filesystem_id'], 16) != 0)
         ffs = chain['ffs']
         version, offset = {"ffs": ("ufs2", 65536), "ufs1": ("ufs1", 8192)}[filesystem]
