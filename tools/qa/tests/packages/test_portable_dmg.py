@@ -68,6 +68,16 @@ class DistributionTests(unittest.TestCase):
                 data = image(filetype=6 if name.endswith(".dylib") else 2)
             app.put(path, data, 0o755 if name in ("runtime/bin/java", "lurker-cryptomator") else 0o644)
             java["files"][name] = sha(data)
+        artifacts = {}
+        for name, library in profile.FILESYSTEM_HELPERS.items():
+            binary = image(extra_command=linkage(12, library) if library else b"")
+            app.put(profile.HELPERS + name, binary, 0o755)
+            artifacts["Helpers/" + name] = sha(b"original")
+        for name in profile.FILESYSTEM_NOTICES:
+            relative = profile.FILESYSTEM_LICENSES + name
+            app.put("Contents/" + relative, b"notice")
+            artifacts[relative] = sha(b"notice")
+        self.records["filesystems"] = dict(schema=1, architecture="arm64", artifacts=artifacts)
         self.write_metadata()
 
     def write_metadata(self):
@@ -118,6 +128,17 @@ class DistributionTests(unittest.TestCase):
             profile.audit_app(self.root, None)
         self.app.put(profile.CRYPTO + "runtime/bin/java", image(cpu=0x01000007), 0o755)
         with self.assertRaisesRegex(ValueError, "declared target"):
+            profile.audit_app(self.root, None)
+
+    def test_missing_helper_or_foreign_executable_is_rejected(self):
+        artifacts = self.records["filesystems"]["artifacts"]
+        artifacts["Helpers/other"] = sha(b"foreign")
+        self.write_metadata()
+        with self.assertRaisesRegex(ValueError, "Unexpected Mac filesystem"):
+            profile.audit_app(self.root, None)
+        del artifacts["Helpers/other"], artifacts["Helpers/mkfs.xfs"]
+        self.write_metadata()
+        with self.assertRaisesRegex(ValueError, "incomplete"):
             profile.audit_app(self.root, None)
 
     def test_release_source_matches_the_manifest_for_the_assigned_app(self):

@@ -8,7 +8,10 @@ from lurker_lab.common.records import json_bytes
 from .desktop_assets import icon_digests
 from lurker_lab.suites.bundles import load_json, regular_bytes
 from lurker_lab.common.formats.mach_o import inspect_macho
-from lurker_lab.common.formats.macos_app import GENERATED, PRODUCTS, inspect_app, resolve_member, tree_files
+from lurker_lab.common.formats.macos_app import (
+    FILESYSTEM_HELPERS, FILESYSTEM_LICENSES, FILESYSTEM_MANIFEST, FILESYSTEM_NOTICES, FILESYSTEM_SOURCES,
+    FUSE_LINKS, GENERATED, PRODUCTS, inspect_app, resolve_member, tree_files,
+)
 from lurker_lab.common.formats.macos_images import native_plist
 from lurker_lab.suites.macos.macos_tree import validate_app_files
 from lurker_lab.suites.schema import digest, evidence_path
@@ -21,7 +24,8 @@ HELPERS = "Contents/Helpers/"
 MOUNT = {"runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
 FUSE = {"veracrypt": ("macfuse", "/usr/local/lib/libfuse.2.dylib"),
         "cryfs": ("fuse-t", "/usr/local/lib/libfuse-t.dylib")}
-MANIFESTS = {"veracrypt": RESOURCES + "backend-provenance.json", "cryptomator": CRYPTO + "manifest.json",
+MANIFESTS = {"filesystems": "Contents/" + FILESYSTEM_MANIFEST,
+             "veracrypt": RESOURCES + "backend-provenance.json", "cryptomator": CRYPTO + "manifest.json",
              **{key: RESOURCES + key + "-provenance.json" for key in ("cryfs", "gocryptfs")}}
 
 # Reviewed recipe pins. Only the license and background are distributed verbatim.
@@ -42,7 +46,7 @@ PRIVATE_FILES = {
 def check_provenance(records):
     for backend, record in records.items():
         if (not isinstance(record, dict) or type(record.get("schema")) is not int or record["schema"] != 1
-                or backend != "veracrypt" and record.get("backend") != backend):
+                or backend not in {"veracrypt", "filesystems"} and record.get("backend") != backend):
             raise ValueError(f"invalid {backend} metadata")
         if backend in FUSE:
             runtime, library = FUSE[backend]
@@ -106,6 +110,22 @@ def app_inputs(root, files, provenance):
         raise ValueError("VeraCrypt and wxWidgets notices differ from the reviewed profile")
     data.update(notices)
     code = {"Contents/MacOS/" + name for name in PRODUCTS} | {HELPERS + "lurker-cryptomator"}
+    filesystem = provenance["filesystems"]
+    artifacts = filesystem["artifacts"]
+    helpers = {"Helpers/" + name for name in FILESYSTEM_HELPERS}
+    notices = {FILESYSTEM_LICENSES + name for name in FILESYSTEM_NOTICES}
+    if (filesystem.get("architecture") != "arm64" or not isinstance(artifacts, dict)
+            or not helpers.union(notices).issubset(artifacts)):
+        raise ValueError("The Mac filesystem records are incomplete")
+    for name, sha in artifacts.items():
+        path = "Contents/" + evidence_path(name)
+        digest(sha)
+        if name in helpers:
+            code.add(path)
+        elif name.startswith((FILESYSTEM_SOURCES, FILESYSTEM_LICENSES)):
+            data[path] = sha
+        else:
+            raise ValueError("Unexpected Mac filesystem helper or data")
     for backend in ("veracrypt", "gocryptfs", "cryfs"):
         record = provenance[backend]
         if backend == "veracrypt":
@@ -192,7 +212,7 @@ def audit_app(root: Path, product_commit):
         raise ValueError(f"unreferenced Mac private library {extra[0]}")
     for name, libraries in dependencies.items():
         external = [item["target"] for item in libraries if item["target"].startswith("/usr/local/")]
-        required = [lib for backend, (_, lib) in FUSE.items() if name == HELPERS + backend or name == HELPERS + "lurker-" + backend]
+        required = [FUSE_LINKS[name]] if name in FUSE_LINKS else []
         if external != required:
             raise ValueError(f"unexpected Mac FUSE dependency for {name}")
     inputs = {"schema": 1, "source_commit": product_commit, "architecture": "arm64", "files": expected,
