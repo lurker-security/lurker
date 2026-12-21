@@ -4,30 +4,11 @@ import os
 from pathlib import Path
 import re
 import stat
-import struct
 import subprocess
-import zlib
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.common.validation import digest, fields, integer, text
-
-
-WIDTH, HEIGHT = 1160, 820
-
-
-def _chunk(name, data):
-    return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
-
-
-def _png(rgb):
-    """Use RGB bytes in row order. Set the PNG filter to zero. Omit metadata."""
-    stride = WIDTH * 3
-    if len(rgb) != stride * HEIGHT or rgb == rgb[:3] * (WIDTH * HEIGHT):
-        raise ValueError("The desktop image is incomplete or blank")
-    header = struct.pack(">IIBBBBB", WIDTH, HEIGHT, 8, 2, 0, 0, 0)
-    rows = b"".join(b"\0" + rgb[i:i + stride] for i in range(0, len(rgb), stride))
-    return (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", header)
-            + _chunk(b"IDAT", zlib.compress(rows)) + _chunk(b"IEND", b""))
+from .screenshots import HEIGHT, WIDTH, encode_png
 
 
 def capture_window(observer, environment, window, directory):
@@ -61,4 +42,6 @@ def capture_window(observer, environment, window, directory):
         raise ValueError("The X11 observer did not return the form in time") from None
     if result.returncode:
         raise ValueError("The X11 observer could not verify the form")
-    return _png(result.stdout)
+    if result.stdout == result.stdout[:3] * (WIDTH * HEIGHT):
+        raise ValueError("The desktop image is blank")
+    return encode_png(result.stdout)

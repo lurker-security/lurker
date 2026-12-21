@@ -1,10 +1,9 @@
 """Check the installed desktop controls on a private X11 display."""
 
 import platform
-import struct
 import time
-import zlib
 
+from .screenshots import STRIDE, read_rows
 from .x11_input_owner import DesktopInputUnavailable
 
 
@@ -15,36 +14,13 @@ TABS = {"vault": 474, "directory": 600, "file": 724, "shredder": 850}
 # Each pair gives the center of Advanced options and the Filesystem selector at 100%.
 VAULT_ROWS = {"Linux": (635, 748), "FreeBSD": (585, 640), "DragonFly": (585, 698),
               "NetBSD": (529, 584), "OpenBSD": (529, 584)}
-STRIDE = 1 + 1160 * 3
 
 
 def _pixels(png):
-    """Read only the fixed 1160 by 820 RGB image from the window observer."""
-    invalid = DesktopInputUnavailable("desktop-controls-image")
-    if type(png) is not bytes or len(png) > 4 * 1024**2 or not png.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise invalid
-    offset = 8
-    for tag in (b"IHDR", b"IDAT", b"IEND"):
-        count = int.from_bytes(png[offset:offset + 4], "big")
-        end = offset + 8 + count
-        if (end + 4 > len(png) or png[offset + 4:offset + 8] != tag
-                or zlib.crc32(png[offset + 4:end]) != int.from_bytes(png[end:end + 4], "big")):
-            raise invalid
-        value = png[offset + 8:end]
-        if tag == b"IHDR" and value != struct.pack(">IIBBBBB", 1160, 820, 8, 2, 0, 0, 0):
-            raise invalid
-        if tag == b"IDAT":
-            decoder = zlib.decompressobj()
-            try:
-                rows = decoder.decompress(value, 820 * STRIDE + 1)
-            except zlib.error:
-                raise invalid from None
-            if not decoder.eof or decoder.unused_data or len(rows) != 820 * STRIDE or any(rows[::STRIDE]):
-                raise invalid
-        offset = end + 4
-    if value or offset != len(png):
-        raise invalid
-    return rows
+    try:
+        return read_rows(png)
+    except ValueError:
+        raise DesktopInputUnavailable("desktop-controls-image") from None
 
 
 def _area(rows, x, y, width, height):

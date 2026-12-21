@@ -8,28 +8,13 @@ import stat
 import struct
 import subprocess
 from tempfile import TemporaryDirectory
-import zlib
 
 from .macos_window_server import bind
+from ..desktop.screenshots import HEIGHT, PNG, WIDTH, encode_png
 
 
-WIDTH, HEIGHT = 1160, 820
 CAPTURE = '/usr/sbin/screencapture'
-PNG = b'\x89PNG\r\n\x1a\n'
 LIMIT = 24 * 1024**2
-
-
-def encode_png(rgb):
-    """Write one 8-bit RGB image with no extra chunks."""
-    def chunk(name, payload):
-        return struct.pack('>I', len(payload)) + name + payload + struct.pack('>I', zlib.crc32(name + payload))
-
-    row = WIDTH * 3
-    if len(rgb) != row * HEIGHT:
-        raise ValueError('Unexpected Mac client area')
-    header = struct.pack('>IIBBBBB', WIDTH, HEIGHT, 8, 2, 0, 0, 0)
-    scanlines = b''.join(b'\0' + rgb[n:n + row] for n in range(0, len(rgb), row))
-    return PNG + chunk(b'IHDR', header) + chunk(b'IDAT', zlib.compress(scanlines)) + chunk(b'IEND', b'')
 
 
 def read_capture(path, height):

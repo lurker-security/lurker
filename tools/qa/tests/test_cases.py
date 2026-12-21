@@ -248,5 +248,40 @@ class CaseExecutionTests(unittest.TestCase):
         self.assertFalse((case.work/'private-file').exists())
 
 
+class ScreenshotEvidenceTests(unittest.TestCase):
+    def test_only_frozen_owned_images_can_enter_the_report(self):
+        from lurker_lab.suites.desktop.screenshots import check_images, encode_png, HEIGHT, WIDTH
+        from lurker_lab.suites.macos.macos_desktop_controls import macos_controls_recipe
+
+        recipe = macos_controls_recipe('macos')
+        label = recipe["parameters"]["screenshots"][0]
+        row = {"key": recipe["key"], "recipe_sha256": hashlib.sha256(json_bytes(recipe)).hexdigest()}
+        row["assertions"] = [item["id"] for item in recipe["assertions"]]
+        good = encode_png(b"RGBBGR" * (WIDTH * HEIGHT // 2))
+        bad = (encode_png(b"RGB" * (WIDTH * HEIGHT)), good + b"extra", good[:-1], b"")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            case = Case(plan(), row, recipe, "1" * 64, root / "facts", root / "work")
+            for data in bad:
+                with self.assertRaises(ValueError):
+                    case.add_screenshot(label, data)
+            for name in ("password", "../home", "session"):
+                with self.assertRaises(ValueError):
+                    case.add_screenshot(name, good)
+            path = case.add_screenshot(label, good)
+            self.assertEqual(case.evidence, [path])
+            self.assertEqual((case.result_root / path).read_bytes(), good)
+            with self.assertRaises(ValueError):
+                case.add_screenshot(label, good)
+            bundle = SimpleNamespace(read=lambda name: (case.result_root / name).read_bytes())
+            check_images(recipe, {"status": "FAIL", "evidence": [path]}, bundle)
+            with self.assertRaises(ValueError):
+                check_images(recipe, {"status": "PASS", "evidence": [path]}, bundle)
+            with self.assertRaises(ValueError):
+                check_images(recipe, {"status": "FAIL", "evidence": ["screenshots/other.png"]}, bundle)
+            with self.assertRaises(ValueError):
+                check_images(recipe, {"status": "FAIL", "evidence": [path]}, SimpleNamespace(read=lambda name: bad[1]))
+
+
 if __name__ == "__main__":
     unittest.main()
