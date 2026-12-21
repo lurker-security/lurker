@@ -156,6 +156,86 @@ static int only_visible_child(Display *display, Window parent, Window expected) 
     return valid && found == (expected != None);
 }
 
+/* S10 can offer one fixed private file on the form's authenticated display.
+   Never accept a pathname from the caller or print a selection. */
+static int drag_event(Display *display, Window window, Window sender, const char *name,
+                      long version, long data, long action) {
+    XEvent event = {.xclient = {.type = ClientMessage}};
+    event.xclient.window = window;
+    event.xclient.message_type = XInternAtom(display, name, False);
+    event.xclient.format = 32;
+    event.xclient.data.l[0] = (long)sender;
+    event.xclient.data.l[1] = version;
+    event.xclient.data.l[2] = data;
+    event.xclient.data.l[4] = action;
+    return XSendEvent(display, window, False, NoEventMask, &event);
+}
+
+static int drop_sample(Display *display, Window window, const char *expected) {
+    char id[32], path[4096], uri[4160];
+    struct stat folder, sample;
+    Window focus;
+    int revert;
+    snprintf(id, sizeof(id), "0x%lx", window);
+    XGetInputFocus(display, &focus, &revert);
+    if (focus != window || strcmp(expected, id) || !getcwd(path, sizeof(path))
+            || !only_visible_child(display, DefaultRootWindow(display), window)
+            || !only_visible_child(display, window, None) || xerror) return 0;
+    char *end = strrchr(path, '/');
+    if (!end || strcmp(end, "/display") || strspn(path,
+            "/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") != strlen(path)) return 0;
+    *end = '\0';
+    if (lstat("../payload", &folder) || !S_ISDIR(folder.st_mode)
+            || folder.st_uid != getuid() || (folder.st_mode & 07777) != 0700
+            || lstat("../payload/qa-sample", &sample) || !S_ISREG(sample.st_mode)
+            || sample.st_uid != getuid() || (sample.st_mode & 07777) != 0600 || sample.st_nlink != 1) return 0;
+    int size = snprintf(uri, sizeof(uri), "file://%s/payload/qa-sample\r\n", path);
+    if (size <= 0 || size >= (int)sizeof(uri)) return 0;
+
+    Atom selection = XInternAtom(display, "XdndSelection", False);
+    Atom type = XInternAtom(display, "text/uri-list", False);
+    Atom action = XInternAtom(display, "XdndActionPrivate", False);
+    Atom status = XInternAtom(display, "XdndStatus", False);
+    Atom finished = XInternAtom(display, "XdndFinished", False);
+    Window sender = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0, 1, 1, 0, 0, 0);
+    if (XGetSelectionOwner(display, selection) != None) return 0;
+    XSetSelectionOwner(display, selection, sender, CurrentTime);
+    if (XGetSelectionOwner(display, selection) != sender
+            || !drag_event(display, window, sender, "XdndEnter", 5L << 24, type, 0)
+            || !drag_event(display, window, sender, "XdndPosition", 0, (600L << 16) | 330L, action)) return 0;
+    int supplied = 0, accepted = 0, sent = 0;
+    struct pollfd fd = {ConnectionNumber(display), POLLIN, 0};
+    for (int i = 0; i < 60 && !xerror; i++) {
+        if (!XPending(display) && poll(&fd, 1, 50) <= 0) continue;
+        if (!XPending(display)) continue;
+        XEvent event;
+        XNextEvent(display, &event);
+        if (event.type == SelectionRequest) {
+            XSelectionRequestEvent *r = &event.xselectionrequest;
+            if (supplied || r->requestor != window || r->selection != selection
+                    || r->target != type || r->property != selection) return 0;
+            XChangeProperty(display, window, selection, type, 8, PropModeReplace, (unsigned char *)uri, size);
+            XEvent reply = {.xselection = {.type = SelectionNotify}};
+            reply.xselection.selection = reply.xselection.property = selection;
+            reply.xselection.target = type;
+            reply.xselection.requestor = window;
+            reply.xselection.time = r->time;
+            if (!XSendEvent(display, window, False, NoEventMask, &reply)) return 0;
+            supplied = 1;
+        } else if (event.type == ClientMessage && event.xclient.window == sender
+                && event.xclient.format == 32 && event.xclient.data.l[0] == (long)window) {
+            if (!(event.xclient.data.l[1] & 1)) return 0;
+            if (event.xclient.message_type == finished) return sent;
+            if (event.xclient.message_type == status) accepted = 1;
+        }
+        if (accepted && supplied && !sent) {
+            if (!drag_event(display, window, sender, "XdndDrop", 0, CurrentTime, 0)) return 0;
+            sent = 1;
+        }
+    }
+    return 0;
+}
+
 static int write_form(Display *display, Window window, const XWindowAttributes *attributes, const char *expected) {
     enum { WIDTH = 1160, HEIGHT = 820 };
     char id[32];
@@ -189,8 +269,9 @@ int main(int argc, char **argv) {
     int ready = !strcmp(argv[1], "ready"), close_window = !strcmp(argv[1], "close");
     int identity = !strcmp(argv[1], "identity"), ping = !strcmp(argv[1], "ping");
     int selection = !strcmp(argv[1], "selection-matches"), capture = !strcmp(argv[1], "capture-window");
-    if ((!ready && !close_window && !identity && !ping && !selection && !capture)
-            || argc != (ready ? 2 : capture ? 4 : 3)) return 64;
+    int drop = !strcmp(argv[1], "drop-sample");
+    if ((!ready && !close_window && !identity && !ping && !selection && !capture && !drop)
+            || argc != (ready ? 2 : (capture || drop) ? 4 : 3)) return 64;
     unsigned long pid = 0;
     if (!ready) {
         char *end = NULL;
@@ -198,7 +279,7 @@ int main(int argc, char **argv) {
         pid = strtoul(argv[2], &end, 10);
         if (errno || !*argv[2] || *end || pid <= 1 || pid > 2147483647UL) return 64;
     }
-    if (capture) {
+    if (capture || drop) {
         const char *name = getenv("DISPLAY"), *authority = getenv("XAUTHORITY");
         struct stat local, supplied;
         if (!name || name[0] != ':' || strlen(name) != 4 || strspn(name + 1, "0123456789") != 3
@@ -224,7 +305,8 @@ int main(int argc, char **argv) {
         return ok ? 0 : 2;
     }
     if (!valid) { puts("{\"found\":false}"); XCloseDisplay(display); return 2; }
-    int completed = selection ? selection_matches(display, window)
+    int completed = drop ? attributes.width == 1160 && attributes.height == 820 && drop_sample(display, window, argv[3])
+        : selection ? selection_matches(display, window)
         : identity ? 1 : protocol(display, window, ping);
     printf("{\"found\":true,\"pid\":%lu,\"window\":\"0x%lx\",\"visible\":true,"
            "\"width\":%d,\"height\":%d,\"completed\":%s", pid, window, attributes.width,

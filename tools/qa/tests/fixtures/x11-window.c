@@ -19,7 +19,10 @@ int main(int argc, char **argv) {
     } else marker_path = argv[2];
     Display *display = XOpenDisplay(NULL);
     if (!display) return 2;
-    int form = !strcmp(mode, "form") || !strcmp(mode, "blank-form");
+    int drop = !strcmp(mode, "drop"), received = 0;
+    Atom drag = XInternAtom(display, "XdndSelection", False);
+    Atom uri = XInternAtom(display, "text/uri-list", False);
+    int form = drop || !strcmp(mode, "form") || !strcmp(mode, "blank-form");
     Window window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0,
                                        form ? 1160 : 640, form ? 820 : 480, 0, 0, 0);
     XStoreName(display, window, "Lurker");
@@ -32,6 +35,7 @@ int main(int argc, char **argv) {
     XSetWMProtocols(display, window, protocols, !strcmp(mode, "no-close") ? 1 : 2);
     XSelectInput(display, window, StructureNotifyMask | KeyPressMask);
     XMapWindow(display, window);
+    if (drop) XSetInputFocus(display, window, RevertToParent, CurrentTime);
     if (!strcmp(mode, "form")) {
         GC brush = XCreateGC(display, window, 0, NULL);
         XSetForeground(display, brush, 0x1234ab);
@@ -45,6 +49,36 @@ int main(int argc, char **argv) {
     for (;;) {
         XEvent event;
         XNextEvent(display, &event);
+        if (drop && event.type == ClientMessage && event.xclient.format == 32
+                && event.xclient.message_type != XInternAtom(display, "WM_PROTOCOLS", False)) {
+            Atom message = event.xclient.message_type;
+            XEvent response = {.xclient = {.type = ClientMessage}};
+            response.xclient.window = event.xclient.data.l[0];
+            response.xclient.data.l[0] = window;
+            response.xclient.data.l[1] = 1;
+            response.xclient.format = 32;
+            if (message == XInternAtom(display, "XdndPosition", False)) {
+                response.xclient.message_type = XInternAtom(display, "XdndStatus", False);
+                XConvertSelection(display, drag, uri, drag, window, CurrentTime);
+            } else if (received && message == XInternAtom(display, "XdndDrop", False)) {
+                response.xclient.message_type = XInternAtom(display, "XdndFinished", False);
+            }
+            if (response.xclient.message_type)
+                XSendEvent(display, response.xclient.window, False, NoEventMask, &response);
+        }
+        if (drop && event.type == SelectionNotify && event.xselection.property == drag) {
+            Atom type;
+            int format;
+            unsigned long count, remaining;
+            unsigned char *data = NULL;
+            if (XGetWindowProperty(display, window, drag, 0, 2048, True, uri, &type, &format,
+                                   &count, &remaining, &data) || type != uri || format != 8 || remaining) return 4;
+            FILE *marker = fopen(marker_path, "wx");
+            if (!marker || fwrite(data, 1, count, marker) != count) return 5;
+            fclose(marker);
+            XFree(data);
+            received = 1;
+        }
         if (form && event.type == KeyPress && !event.xkey.send_event && (event.xkey.state & ControlMask)) {
             KeySym key = XLookupKeysym(&event.xkey, 0);
             if (key == XK_a) selected = 1;

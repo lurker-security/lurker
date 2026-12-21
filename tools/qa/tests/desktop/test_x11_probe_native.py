@@ -150,6 +150,39 @@ class NativeX11ProbeTests(unittest.TestCase):
         self.assertIsNone(process.poll())
         self.assertFalse(self.marker.exists())
 
+    def test_drop_only_the_named_private_sample_on_the_focused_window(self):
+        process = self.launch("drop")
+        code, window = self.observe(process, "ping")
+        self.assertEqual(code, 0)
+        display, folder = self.directory / "display", self.directory / "payload"
+        for path in display, folder:
+            path.mkdir(mode=0o700)
+        os.link(self.environment["XAUTHORITY"], display / "Xauthority")
+
+        def drop(target=window["window"]):
+            result = subprocess.run([self.observer, "drop-sample", str(process.pid), target], cwd=display,
+                                    env=self.environment, capture_output=True, timeout=5)
+            self.assertIsNone(process.poll(), result.stdout)
+            return result
+
+        sample = folder / "qa-sample"
+        sample.symlink_to(display / "Xauthority")
+        self.assertNotEqual(drop().returncode, 0)
+        sample.unlink()
+        sample.write_bytes(b"private input")
+        sample.chmod(0o600)
+        self.assertNotEqual(drop("0x1").returncode, 0)
+        alias = folder / "alias"
+        os.link(sample, alias)
+        self.assertNotEqual(drop().returncode, 0)
+        alias.unlink()
+        self.assertFalse(self.marker.exists())
+        result = drop()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.marker.read_bytes(), (sample.as_uri() + "\r\n").encode("ascii"))
+        self.assertNotIn(b"qa-sample", result.stdout + result.stderr)
+        self.assertEqual(sample.read_bytes(), b"private input")
+
     def test_capture_returns_only_the_verified_window_as_rgb_png(self):
         process = self.launch("form")
         code, window = self.observe(process, "ping")
