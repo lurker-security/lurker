@@ -92,12 +92,12 @@ def recovery_inputs(target):
         from .linux_force_recovery import replacement_source
         if (step != 'force-closed-atomic-publication' or any(s['status'] != 'PASS' for s in cases[selected]['steps'][:-1])
                 or resources != [dict(kind='installed-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]
-                or evidence(selected, 'keyfile-private-cleanup') != {'clean': True}
+                or evidence(selected, 'keyfile-private-cleanup') != {'clean': False}
                 or before != evidence(selected, 'force-closed-before') or before != evidence(selected, 'force-closed-after')):
             raise ValueError('The failed publication records differ.')
         source = replacement_source(claim, job, result, evidence(selected, 'force-closed-terminal'),
                                     evidence(selected, 'force-closed-publication'))
-        return python, installed, package, expected, {'replacement': source}, before
+        return python, installed, package, expected, {'replacement': source, 'job': str(job)}, before
     if step == 'native-inventory-restored':
         retired = evidence('R06', 'storage-fixture-12-retire-observation')
         if (resources != [dict(kind='desktop-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]
@@ -173,12 +173,15 @@ def recover_linux(root, site, host):
 
                 observed = fixture('inspect')
                 helper_failure = isinstance(result, dict) and set(result) == {'failed_source'}
-                if isinstance(result, dict) and set(result) == {'replacement'}:
-                    from .linux_force_recovery import retire_replacement
+                if isinstance(result, dict) and set(result) == {'replacement', 'job'}:
+                    from .linux_force_recovery import keyfile_cleanup_program, retire_replacement
                     if run(target, python, inventory_program(), dict(action='inventory', before=before)) is not True:
                         raise ValueError('The original inventory differs before retirement.')
                     observed = retire_replacement(fixture, expected, observed, result['replacement'])
                     atomic_json(target.output / 'replacement.json', observed)
+                    clean = run(target, python, keyfile_cleanup_program(), dict(action='keyfiles', job=result['job']))
+                    if clean is not True:
+                        raise ValueError('The two private key files are unresolved.')
                 elif result == 'preserve-stage' or helper_failure:
                     if observed == expected:
                         observed = fixture('preserve-stage', **(result if helper_failure else {}))

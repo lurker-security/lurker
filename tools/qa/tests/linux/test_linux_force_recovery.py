@@ -45,3 +45,24 @@ class ReplacementRecovery(TestCase):
             with self.assertRaises(ValueError):
                 retire_replacement(fixture, self.prepared, self.closed | change, self.source)
         fixture.assert_not_called()
+
+
+    def test_deferred_cleanup_rejects_an_extra_file_before_removal(self):
+        import tempfile
+        from lurker_lab.suites.linux.linux_force_recovery import keyfile_cleanup_program
+
+        scope = {}
+        exec(keyfile_cleanup_program().rsplit("print(", 1)[0], scope)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            keys = root / 'payload' / 'keyfiles'
+            keys.parent.mkdir(mode=0o700)
+            keys.mkdir(mode=0o700)
+            for name in ('original.bin', 'clone.bin', 'extra'):
+                (keys / name).write_bytes(bytes(32))
+                (keys / name).chmod(0o600)
+            self.assertFalse(scope['release_keyfiles'](root))
+            (keys / 'extra').unlink()
+            self.assertTrue(scope['release_keyfiles'](root))
+            self.assertFalse(keys.parent.exists())
+            self.assertTrue(scope['release_keyfiles'](root))

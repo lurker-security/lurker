@@ -1,5 +1,6 @@
 """Release a completed L03 replacement after the rename observer failed."""
 
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.storage.storage_prompts import private_image_record
 
 
@@ -41,3 +42,38 @@ def retire_replacement(fixture, expected, observed, source):
         observed = fixture('retire')
     verify(observed, 'retired')
     return observed
+
+
+def release_keyfiles(job):
+    """Release just the two private test files left by a deferred cleanup."""
+    import os
+    from pathlib import Path
+    import stat
+    from types import SimpleNamespace
+
+    root = Path(job)
+    if root.resolve(strict=True) != root:
+        return False
+    payload = root / 'payload'
+    if not os.path.lexists(payload):
+        return True
+    keys = payload / 'keyfiles'
+    for path, names in ((payload, {'keyfiles'}), (keys, {'original.bin', 'clone.bin'})):
+        info = path.lstat()
+        if info.st_mode != stat.S_IFDIR | 0o700 or info.st_uid != os.getuid() or set(os.listdir(path)) != names:
+            return False
+    for key in keys.iterdir():
+        info = key.lstat()
+        if (info.st_mode != stat.S_IFREG | 0o600 or info.st_uid != os.getuid()
+                or info.st_nlink != 1 or info.st_size != 32):
+            return False
+    return cleanup_private_trees(SimpleNamespace(work=root, retained=[]), names=('payload',))['clean']
+
+
+def keyfile_cleanup_program():
+    import inspect
+    from lurker_lab.suites.interfaces.private_cleanup import observe_tree
+
+    return '\n'.join(['import os, stat, shutil, sys, json', 'from pathlib import Path',
+                      inspect.getsource(observe_tree), inspect.getsource(cleanup_private_trees),
+                      inspect.getsource(release_keyfiles), "print(json.dumps(release_keyfiles(json.load(sys.stdin)['job'])))"])
