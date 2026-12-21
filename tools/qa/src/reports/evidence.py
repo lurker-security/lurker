@@ -36,7 +36,9 @@ def diagnosis(case, bundle, stem):
             record = bundle.json(name)
             reason = record.get("reason") if isinstance(record, dict) else None
             if isinstance(reason, str) and re.fullmatch("desktop-[a-z0-9-]{1,100}", reason):
-                return reason
+                observed = record.get("observations")
+                code = observed.get("desktop_exit") if isinstance(observed, dict) else None
+                return f"{reason}. Desktop exit {code}" if type(code) is int else reason
     return None
 
 
@@ -60,7 +62,7 @@ def case_files(case, recipe, bundle, files):
             row["images"].append({"label": label, "path": path})
 
     steps = []
-    lines = [key, f"{case.status}   {case.reason}", receipt["started"] + " to " + receipt["ended"],
+    lines = [key, f"{case.status}   {case.reason}", (receipt["started"] or "No start") + " to " + receipt["ended"],
              f"Duration   {receipt['duration_ms']} ms", "Cleanup   " + receipt["cleanup"]]
     if row["diagnosis"]:
         lines.append(row["diagnosis"])

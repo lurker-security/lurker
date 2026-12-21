@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+{% set combined = result.scope == 'round' %}
+{% set title = 'All hosts' if combined else result.hosts[0].platform %}
+<title>Lurker · {{ title }} · {{ result.verdict }}</title>
+<style>
+:root{color-scheme:light;--ink:#15263a;--sub:#435972;--blue:#194ca6;--line:#d1dce6;--tint:#f2f6fb}
+*{box-sizing:border-box}
+body{margin:0;background:white;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main,header,footer{width:min(1220px,92%);margin:auto}
+header,footer,nav,.heading,.stats,.frames{display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px}
+header,footer{padding:18px 0;border-bottom:1px solid var(--line);justify-content:space-between}
+header strong{display:inline-flex;align-items:center;gap:10px;font-size:17px}
+header strong:before{content:"";width:16px;height:16px;border:4px solid var(--ink);border-radius:50%;box-shadow:inset 0 0 0 3px white;background:#2360c0}
+nav{font-size:14px}a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:3px}a:hover{color:#0b2f63}
+:focus-visible{outline:3px solid #bc5900;outline-offset:3px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,46px);line-height:1.15;letter-spacing:-.035em}
+h2{font-size:23px;line-height:1.3;margin-bottom:12px;letter-spacing:-.02em}h3{font-size:17px;margin:24px 0 10px}
+section{margin:32px 0;scroll-margin-top:20px}
+.meta,.small,small,footer{font-size:13px;color:var(--sub)}
+.meta{margin:9px 0 18px}
+code{font:13px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}
+.status{display:inline-block;font-weight:720;font-size:12px;letter-spacing:.04em;padding:3px 8px;border-radius:4px;background:#e7edf5;color:#314863;white-space:nowrap}
+.heading .status{font-size:16px;padding:5px 12px}
+.PASS{background:#def3e8;color:#06613d}.FAIL,.ERROR{background:#ffe5e2;color:#9d2119}.BLOCKED,.INCOMPLETE{background:#fff0cf;color:#794000}
+.stats{font-variant-numeric:tabular-nums;align-items:stretch;padding:16px 0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.stats div{flex:1;min-width:86px;color:var(--sub);font-size:14px}
+.stats b{display:block;font-size:28px;line-height:1.2;color:var(--ink)}
+.stats .flag{color:#a22218}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:left;font-variant-numeric:tabular-nums}
+th,td{padding:11px 9px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+thead{background:var(--tint);color:var(--sub);font-size:13px}
+tbody tr:target{outline:2px solid var(--blue);outline-offset:-2px;background:#f1f7ff}
+td small,th small{display:block;font-weight:400;overflow-wrap:anywhere}
+.scroll{overflow:auto} .num{text-align:right;white-space:nowrap}
+.case-key{display:block;font-weight:400;max-width:520px;font-size:12px;color:var(--sub)}
+.links a{display:inline-block;margin:0 9px 0 0} .links{min-width:98px}
+.frames{gap:8px;margin-top:10px;align-items:flex-start}.frames a{width:136px;font-size:12px;overflow-wrap:anywhere}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:3px}
+details{margin-top:12px}summary{font-weight:600;color:var(--blue);cursor:pointer}
+footer{margin-top:38px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+@media(max-width:700px){
+.stats div{min-width:70px}.stats b{font-size:23px}.cases thead{display:none}
+.cases,.cases tbody,.cases tr,.cases td,.cases th{display:block}
+.cases tr{padding:11px 0;border-top:1px solid var(--line)}
+.cases td,.cases th{text-align:left;padding:4px 0;border:0}
+}
+@media print{body{font-size:10pt}nav,footer a{display:none}main,header,footer{width:100%}
+table,th,td,small,code,.case-key{font-size:8pt}tr,h2,h3,.frames a{break-inside:avoid}
+.scroll{overflow:visible}h2,h3{break-after:avoid}thead{display:table-header-group}a{color:inherit}}
+</style>
+</head>
+{% macro status(value) -%}<span class="status {{ value|replace(' ','-') }}">{{ value }}</span>{%- endmacro %}
+{% macro case_table(rows, short=false) %}
+<table class="cases">
+<thead><tr><th scope="col">Case</th><th scope="col">Result</th><th scope="col">Observation</th><th scope="col">Evidence</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr{% if not short %} id="{{ row.anchor }}"{% endif %}>
+<th scope="row">
+{% if short or combined %}<a href="{{ row.report if combined else '#' ~ row.anchor }}">{{ row.platform }} · {{ row.id }} {{ row.title }}</a>{% else %}{{ row.id }} {{ row.title }}{% endif %}
+<code class="case-key">{{ row.key }}</code>
+{% if row.images and not short and not combined %}
+<div class="frames">{% for image in row.images %}<a href="{{ image.path }}"><img loading="lazy" width="1160" height="820" src="{{ image.path }}" alt="{{ image.label|replace('-',' ') }} window">{{ image.label|replace('-',' ') }}</a>{% endfor %}</div>
+{% endif %}
+</th>
+<td>{{ status(row.status) }}{% if row.duration_ms is not none %}<small>{{ row.duration_ms }} ms</small>{% endif %}</td>
+<td>{{ row.first_step or row.reason }}{% if row.diagnosis or row.detail %}<small>{{ row.diagnosis or row.detail }}</small>{% endif %}
+{% if row.cleanup and row.cleanup not in ('clean','not-needed') %}<small>Cleanup {{ row.cleanup }}</small>{% endif %}</td>
+<td class="links">{% if row.log %}<a href="{{ row.log }}">Log</a><a href="{{ row.data }}">Checks</a>{% else %}No receipt{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody></table>
+{% endmacro %}
+<body id="top">
+<header><strong>Lurker Test Suites</strong>
+<nav aria-label="Report sections"><a href="#hosts">Host results</a>{% if issues %}<a href="#issues">Failures and errors</a>{% endif %}<a href="#cases">Cases</a><a href="#operations">Host operations</a></nav>
+</header>
+<main>
+<section aria-label="Summary">
+<div class="heading"><h1>{{ title }} · {{ result.kind }} report</h1>{{ status(result.verdict) }}</div>
+<p class="meta">Started {{ result.created }} · Product <code>{{ (result.product_commit or 'See host records')[:12] }}</code> · Suite <code>{{ result.suite_commit[:12] }}</code></p>
+<div class="stats">
+{% for key,label in [('planned','Cases'),('PASS','Passed'),('FAIL','Failed'),('BLOCKED','Blocked'),('ERROR','Errors'),('NOT RUN','Not run'),('RUNNING','Running')] %}
+<div><b{% if result.counts[key] and key in ('FAIL','ERROR') %} class="flag"{% endif %}>{{ result.counts[key] }}</b>{{ label }}</div>
+{% endfor %}
+</div>
+<p class="meta">{{ limits|join(' ') }}</p>
+</section>
+<section id="hosts"><h2>Host results</h2>
+<div class="scroll"><table><thead><tr><th scope="col">Platform</th><th scope="col">Result</th>
+{% for label in ('Cases','Passed','Failed','Blocked','Errors') %}<th scope="col" class="num">{{ label }}</th>{% endfor %}
+<th scope="col">Cleanup</th></tr></thead><tbody>
+{% for host in result.hosts %}
+<tr><th scope="row">{% if combined %}<a href="{{ host.report }}">{{ host.platform }}</a>{% else %}{{ host.platform }}{% endif %}
+<small>{% if host.received %}{{ host.release }} · {{ host.arch }}{% else %}No verified report{% endif %}</small></th>
+<td>{{ status(host.verdict) }}</td>{% for key in ('planned','PASS','FAIL','BLOCKED','ERROR') %}<td class="num">{{ host.counts[key] }}</td>{% endfor %}<td>{{ host.cleanup }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% if not combined %}<details><summary>Supported vault filesystems</summary>
+{% for method, formats in result.hosts[0].matrix.items() %}<p><strong>{{ method }}</strong> · {{ formats|join(', ') }}</p>{% endfor %}
+</details>{% endif %}
+</section>
+{% if issues %}<section id="issues"><h2>Failures and errors</h2>{{ case_table(issues, true) }}</section>{% endif %}
+<section id="cases"><h2>Product cases</h2>
+<nav aria-label="Case groups">{% for group in groups %}<a href="#{{ group.key }}">{{ group.label }}</a>{% endfor %}</nav>
+{% for group in groups %}
+<h3 id="{{ group.key }}">{{ group.label }} · {{ group.cases|length }}</h3>
+{{ case_table(group.cases) }}
+{% endfor %}
+</section>
+<section id="operations"><h2>Host operations</h2>
+<p class="meta">The case totals exclude installation and restoration. An incomplete operation prevents a pass.</p>
+{{ case_table(result.operations) }}
+</section>
+</main>
+<footer><code>{{ result.round }}</code><nav aria-label="Files"><a href="results.json">Results JSON</a><a href="manifest.json">File hashes</a><a href="#top">Back to top</a></nav></footer>
+</body></html>
