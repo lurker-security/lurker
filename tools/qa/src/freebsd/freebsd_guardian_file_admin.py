@@ -333,7 +333,7 @@ def administer_guardian_file(request):
     return {"status": "removed", "removed": not directory.exists()}
 
 
-def administrator_guardian_file_source():
+def guardian_file_program():
     constants = {key: globals()[key] for key in ("CLI", "ENVIRONMENT", "PDF_BYTES", "PDF_SHA256", "OBSERVER", "PARTITION_OBSERVER", "SCRIPTS",
                                                     "FIXTURE_ROOT", "GUARDIAN", "FILE_SIZES", "NATIVE_PARTITIONS",
                                                     "STORAGE_ACTIONS", "DISK_ACTIONS", "READ_RECEIPT", "TRAVERSAL_CONTROL")}
@@ -347,5 +347,8 @@ def administrator_guardian_file_source():
             + "".join(f"{name} = {value!r}\n" for name, value in constants.items())
             + "\n".join(inspect.getsource(function) for function in functions)
             + "\nos.umask(0o077)\npacket=sys.stdin.buffer.read(16385)\n"
-            + "if len(packet)>16384: raise ValueError('guardian file request exceeds its bound')\n"
-            + "print(json.dumps(administer_guardian_file(load_json(packet)),sort_keys=True))\n")
+            + "if len(packet)>16384: raise ValueError('guardian file request exceeds its bound')\n")
+
+
+def administrator_guardian_file_source():
+    return guardian_file_program() + "print(json.dumps(administer_guardian_file(load_json(packet)),sort_keys=True))\n"
