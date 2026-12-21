@@ -9,7 +9,7 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 
 - [x] Check the catalog and the installed product interface. Identify gaps and obsolete cases.
 - [x] Isolate physical disk cases and experimental filesystem cases. Disable both modules for all commands.
-- [ ] Select installed product tests only. Remove obsolete cases. Separate CLI and desktop groups.
+- [x] Select installed product tests only. Remove obsolete cases. Separate CLI and desktop groups.
 - [x] Verify the stable vault matrix, reference filesystems, directories, files and platform cases.
 - [x] Check CLI help, subcommands, options, arguments and errors against fixed expectations.
 - [x] Register desktop controls, forms, rendering and actions. Check the drivers with private test data.
@@ -79,6 +79,10 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Remove Y05, the DragonFly BSD directory drivers and the combined reboot procedure.
   Keep both file vault reboot procedures. The 101 planner and 143 worker and driver checks passed.
   The final 20 storage and reboot checks passed. All 1,935 definitions match the saved plan.
+- [x] Remove R05 and Y03 from QA. Keep source checks with Build. All 83 planner and 36 operation controls passed.
+- [x] Start the product plan with B05. Use B06 only for restoration. All 182 local controls passed.
+  All 1,935 keys and procedure digests match. The planner can read earlier source archives separately.
+- [ ] Add a desktop Shredder case. Use one private sample file on the private X11 display.
 - [ ] Check V05 again. Keep the FAT32 sync and busy mount failures in the report.
 - [x] Resolve the Mac system path for the job. The 27 controls passed. R06 verified the fixtures and CLI write.
 - [x] Verify release after an incomplete Mac desktop open. The recovery command checked the original inventory.
