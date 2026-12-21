@@ -2,6 +2,7 @@
 
 from contextlib import ExitStack
 import ctypes as ct
+import time
 
 from .macos_window_delivery import MacInputDelivery
 from .macos_window_server import bind
@@ -23,6 +24,40 @@ class CGPoint(ct.Structure):
     _fields_ = [('x', ct.c_double), ('y', ct.c_double)]
 
 
+class AppKitMouse:
+    """Attach the original NSWindow number before converting to a Quartz event."""
+
+    def __init__(self, graphics):
+        self.framework = ct.CDLL('/System/Library/Frameworks/AppKit.framework/AppKit')
+        objc = ct.CDLL('/usr/lib/libobjc.A.dylib')
+        ref = ct.c_void_p
+        cls = bind(objc, 'objc_getClass', ref, ct.c_char_p)
+        selector = bind(objc, 'sel_registerName', ref, ct.c_char_p)
+        self.pool, self.event = cls(b'NSAutoreleasePool'), cls(b'NSEvent')
+        self.new, self.drain, self.quartz = (selector(name) for name in (b'new', b'drain', b'CGEvent'))
+        self.create = selector(b'mouseEventWithType:location:modifierFlags:timestamp:windowNumber:'
+                               b'context:eventNumber:clickCount:pressure:')
+        if not all((self.pool, self.event, self.new, self.drain, self.quartz, self.create)):
+            raise ValueError('Mac window event support is unavailable')
+        self.get = ct.CFUNCTYPE(ref, ref, ref)(('objc_msgSend', objc))
+        self.finish = ct.CFUNCTYPE(None, ref, ref)(('objc_msgSend', objc))
+        signature = ct.CFUNCTYPE(ref, ref, ref, ct.c_ulong, CGPoint, ct.c_ulong, ct.c_double,
+                                 ct.c_long, ref, ct.c_long, ct.c_long, ct.c_float)
+        self.make = signature(('objc_msgSend', objc))
+        self.copy = bind(graphics, 'CGEventCreateCopy', ref, ref)
+
+    def __call__(self, kind, number, local):
+        pool = self.get(self.pool, self.new)
+        if not pool:
+            raise ValueError('Mac window event pool is unavailable')
+        try:
+            event = self.make(self.event, self.create, kind, local, 0, time.monotonic(), number, None, 0, 1, 1.0)
+            source = self.get(event, self.quartz) if event else None
+            return self.copy(source) if source else None
+        finally:
+            self.finish(pool, self.drain)
+
+
 class MacWindowInput:
     def __init__(self, server, child, binary, window):
         if set(window) != {'pid', 'window', 'width', 'height'} or child.pid != window['pid']:
@@ -32,7 +67,8 @@ class MacWindowInput:
         ref = ct.c_void_p
         self.delivery = MacInputDelivery(graphics)
         self.approved = bind(graphics, 'CGPreflightPostEventAccess', ct.c_bool)
-        self.mouse = bind(graphics, 'CGEventCreateMouseEvent', ref, ref, ct.c_uint32, CGPoint, ct.c_uint32)
+        self.mouse = AppKitMouse(graphics)
+        self.location = bind(graphics, 'CGEventSetLocation', None, ref, CGPoint)
         self.key = bind(graphics, 'CGEventCreateKeyboardEvent', ref, ref, ct.c_uint16, ct.c_bool)
         self.unicode = bind(graphics, 'CGEventKeyboardSetUnicodeString', None, ref, ct.c_ulong, ct.POINTER(ct.c_uint16))
         self.flags = bind(graphics, 'CGEventSetFlags', None, ref, ct.c_uint64)
@@ -64,11 +100,13 @@ class MacWindowInput:
                 or not 0 <= x < target['width'] or not 0 <= y < target['height']):
             raise ValueError('Mac desktop input point is outside the original window')
         point = CGPoint(target['x'] + x, target['y'] + y)
-        # kCGEventLeftMouseDown, kCGEventLeftMouseUp, kCGMouseButtonLeft
-        with self.server.owned(self.mouse(None, 1, point, 0)) as down:
-            with self.server.owned(self.mouse(None, 2, point, 0)) as up:
+        # AppKit counts up from the bottom of the window. Quartz counts down from the screen top.
+        local = CGPoint(x, target['height'] - y)
+        with self.server.owned(self.mouse(1, target['window'], local)) as down:
+            with self.server.owned(self.mouse(2, target['window'], local)) as up:
                 if down and up:
                     for event in (down, up):
+                        self.location(event, point)
                         self.integer(event, 1, 1)  # kCGMouseEventClickState
                         # Identify the original window for both Quartz mouse target fields.
                         self.integer(event, 91, target['window'])

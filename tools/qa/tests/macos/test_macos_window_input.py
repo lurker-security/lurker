@@ -2,13 +2,14 @@ from contextlib import nullcontext
 import unittest
 from unittest.mock import Mock, call, patch
 
-from lurker_lab.suites.macos.macos_window_input import MacWindowInput
+from lurker_lab.suites.macos.macos_window_input import AppKitMouse, MacWindowInput
 
 
 class MacWindowInputTests(unittest.TestCase):
     def setUp(self):
         self.server = Mock()
         self.server.owned.side_effect = nullcontext
+        self.enterContext(patch('lurker_lab.suites.macos.macos_window_input.AppKitMouse'))
         self.child = Mock(pid=123)
         self.child.poll.return_value = None
         self.window = {'pid': 123, 'window': 321, 'width': 800, 'height': 600}
@@ -27,8 +28,22 @@ class MacWindowInputTests(unittest.TestCase):
             call(10, 1, 1), call(10, 91, 321), call(10, 92, 321),
             call(11, 1, 1), call(11, 91, 321), call(11, 92, 321)])
         self.assertEqual(self.controls.post.call_args_list, [call(123, 10), call(123, 11)])
-        self.assertEqual([(args[2].x, args[2].y) for args, _ in self.controls.mouse.call_args_list],
+        self.assertEqual([(kind, number, point.x, point.y)
+                          for (kind, number, point), _ in self.controls.mouse.call_args_list],
+                         [(1, 321, 300, 200), (2, 321, 300, 200)])
+        self.assertEqual([(args[1].x, args[1].y) for args, _ in self.controls.location.call_args_list],
                          [(200, 700), (200, 700)])
+
+    def test_missing_quartz_event_is_not_copied_or_posted(self):
+        factory = Mock()
+        factory.get.side_effect = [17, None]
+        self.assertIsNone(AppKitMouse.__call__(factory, 1, 321, 'local'))
+        factory.copy.assert_not_called()
+        factory.finish.assert_called_once_with(17, factory.drain)
+        self.controls.mouse.return_value = None
+        with self.assertRaises(ValueError):
+            self.controls.click(10, 5)
+        self.controls.post.assert_not_called()
 
     def test_window_replacement_after_event_creation_prevents_dispatch(self):
         self.server.visible.side_effect = [self.geometry, self.geometry | {'window': 502}]
