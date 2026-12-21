@@ -971,6 +971,24 @@ mod tests {
             assert_eq!(w.get_method(), "luks2");
             assert_eq!(w.get_action(), "changeKey");
             w.invoke_cancel_dialog();
+            let requested = Rc::new(std::cell::Cell::new(false));
+            let flag = requested.clone();
+            w.on_submit(move |confirmed| {
+                assert!(!confirmed);
+                flag.set(true);
+            });
+            w.invoke_session_activate(1, "Information".into());
+            assert!(requested.get());
+            assert_eq!(w.get_action(), "metadataDump");
+            assert_eq!(w.get_method(), "gocryptfs");
+            assert_eq!(
+                w.get_fields().row_data(0).unwrap().value,
+                "/example/private"
+            );
+            sessions::finish(&w, Ok("sample metadata".into()));
+            assert_eq!(w.get_action(), "session");
+            assert_eq!(w.get_result_heading(), "Information");
+            w.invoke_dismiss();
             w.invoke_session_activate(1, "Backup".into());
             assert_eq!(w.get_method(), "gocryptfs");
             assert_eq!(w.get_action(), "metadataBackup");

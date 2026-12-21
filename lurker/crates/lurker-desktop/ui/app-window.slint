@@ -73,6 +73,7 @@ export component MainWindow inherits Window {
     callback console-reply(string, string);
     in-out property <bool> dragging;
     in-out property <string> message;
+    in-out property <string> result-heading;
     in-out property <bool> short-message;
     in-out property <bool> error;
     in-out property <bool> confirm;
@@ -83,6 +84,7 @@ export component MainWindow inherits Window {
         root.countdown = 0;
         root.bulk-mode = 0;
         root.message = "";
+        root.result-heading = "";
         root.device-names = [];
         root.details-open = false;
         root.device-row = -1;
@@ -455,7 +457,7 @@ export component MainWindow inherits Window {
             background: Style.dialog; border-radius: 17px; border-color: Style.dialog-edge; border-width: 1px; drop-shadow-color: Style.dialog-shadow; drop-shadow-blur: 22px;
             VerticalLayout { padding: 30px * Style.z; spacing: 20px * Style.z;
                 Small { text: root.details-open ? "SESSION" : root.device-names.length > 0 ? "SELECT DEVICE" : root.confirm ? "CONFIRM OPERATION" : root.error ? "ACTION STOPPED" : "RESULT"; color: root.error || root.confirm ? Style.warning : Style.highlight; }
-                Text { text: root.details-open ? "Session details" : root.heading; color: Style.ink; font-weight: 600; font-size: 25px * Style.z; }
+                Text { text: root.details-open ? "Session details" : root.result-heading != "" ? root.result-heading : root.heading; color: Style.ink; font-weight: 600; font-size: 25px * Style.z; }
                 ScrollView {
                     VerticalLayout { alignment: start;
                         if root.countdown > 0: Text { text: root.selected-file; font-family: Style.mono; font-size: 14px * Style.z; color: Style.ink; wrap: char-wrap; }

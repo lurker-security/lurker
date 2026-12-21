@@ -149,6 +149,14 @@ fn dialog(
         model.set_row_data(i, field);
     }
     w.invoke_destination_edited();
+    // An observed method and source are sufficient for read-only metadata
+    // on most backends. Leave the form open if it still needs a credential.
+    if live.is_some()
+        && action == Action::MetadataDump
+        && model.iter().all(|field| field.key == "@source")
+    {
+        w.invoke_submit(false);
+    }
 }
 
 fn dismiss(w: &MainWindow) {
@@ -158,6 +166,7 @@ fn dismiss(w: &MainWindow) {
 
 pub fn finish(w: &MainWindow, result: Result<String, String>) {
     if w.get_session_dialog() && result.is_ok() {
+        w.set_result_heading(w.get_heading());
         dismiss(w);
         w.invoke_session_action("refresh".into());
     }
