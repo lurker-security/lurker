@@ -55,7 +55,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn show(window: &MainWindow, result: Result<String, String>) {
     window.set_error(result.is_err());
-    window.set_short_message(result.as_ref().is_ok_and(|s| s.len() < 120));
+    window.set_short_message(
+        result
+            .as_ref()
+            .is_ok_and(|s| s.len() < 120 && !s.contains('\n')),
+    );
     window.set_confirm(false);
     window.set_message(result.unwrap_or_else(|e| e).into());
 }
@@ -916,7 +920,14 @@ mod tests {
         assert_eq!(row(0).source, "/example/notes");
         assert_eq!(row(1).source, "/example/box.hc");
         assert_eq!(w.get_session_rows().row_count(), 3);
+        w.invoke_session_activate(0, "details".into());
         render(&surface);
+        assert!(w.get_details_open() && !w.get_short_message());
+        assert!(w.get_message().contains("/example/view"));
+        click(&w, 435., 403.);
+        key(&w, Key::Escape);
+        render(&surface);
+        assert!(!w.get_details_open() && w.get_message().is_empty());
         click(&w, 970., 320.);
         render(&surface);
         snapshot(&surface, "actions");

@@ -142,19 +142,6 @@ export component MainWindow inherits Window {
     out property <string> method-notice: !dialog-live && inspected-method >= 0 && inspected-method < method-reasons.length
         ? method-reasons[inspected-method] : "";
     callback choose-variant(int);
-    // Move focus off the form while a result or confirmation covers it.
-    changed message => { if root.message != "" { dialog-keys.focus(); } }
-    changed device-names => { if root.device-names.length > 0 { dialog-keys.focus(); } }
-    dialog-keys := FocusScope {
-        width: 0px; height: 0px;
-        key-pressed(event) => {
-            if event.text == Key.Escape && (root.message != "" || root.device-names.length > 0) {
-                root.dismiss();
-                return accept;
-            }
-            return reject;
-        }
-    }
     changed session-dialog => { if session-dialog { form-keys.focus(); } }
     changed tab => { nav.viewport-y = 0; }
     changed action => { form.viewport-y = 0; root.hovered-method = -1; }
@@ -462,8 +449,17 @@ export component MainWindow inherits Window {
         current: root.console-current; new-password: root.console-new;
         reply(choice, text) => { root.console-reply(choice, text); }
     }
-    if root.message != "" || root.device-names.length > 0: Rectangle {
-        background: Style.overlay; TouchArea { }
+    // Keep Escape in the dialog even when a child has focus for text selection.
+    if root.message != "" || root.device-names.length > 0: FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.dismiss();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle { background: Style.overlay; TouchArea { } }
         Rectangle {
             x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
             width: min(parent.width - 100px,660px * Style.z); height: (root.countdown > 0 ? 420px : root.short-message && root.device-names.length == 0 ? 258px : 386px) * Style.z;
