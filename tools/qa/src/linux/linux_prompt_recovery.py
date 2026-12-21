@@ -50,7 +50,8 @@ def recovery_inputs(target):
             or (r['id'] in {'L02', 'R02', 'R06', 'S04', 'S06', 'V02'}
                 or r['key'] in {f'{host}/L03/luks/btrfs/inner/file/mixed/cli/{method}/aes/default'
                                 for method in ('keyfile', 'passphrase')}
-                or r['key'] == f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default')
+                or r['key'] in {f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default',
+                                f'{host}/V01/luks1/xfs/inner/file/mixed/cli/passphrase/aes/default'})
             and Path(case_path(r['key'])).stem in retained)]
     ids = sorted(r['id'] for r in rows)
     if len(ids) != 3 or ids[:2] != ['B05', 'B06']:
@@ -100,6 +101,10 @@ def recovery_inputs(target):
         raise ValueError('The retained host does not match its storage fixture.')
     before = evidence(selected, 'storage-before')
     step = cases[selected]['steps'][-1]['id']
+    if selected == 'V01' and step == 'open-verify-completed':
+        from .linux_lease_recovery import late_exit
+        previous, request = late_exit(cases[selected], evidence, expected, job, package)
+        return python, installed, package, previous, request, before
     if selected == 'L03' and step == 'open-write-completed':
         from .linux_open_refusal import open_inputs
         bound, request = open_inputs(cases[selected], evidence, expected, job, package)
@@ -241,14 +246,20 @@ def recover_linux(root, site, host):
                 def fixture(action, **extra):
                     request = dict(schema=1, lock=target.owner, transaction=claim['transaction'], action=action, **extra)
                     options = {}
-                    if claim.get('luks_format') == 'tcrypt':
+                    if claim.get('luks_format') == 'luks1':
+                        options = dict(native_filesystem='xfs', luks_format='luks1')
+                        request['filesystem'] = {'type': 'xfs'}
+                    elif claim.get('luks_format') == 'tcrypt':
                         options = dict(native_filesystem='ext4', luks_format='tcrypt')
                         request['filesystem'] = {'type': 'ext4'}
                     return run(target, python, administrator_storage_fixture_source(**options), request, admin=True)
 
                 observed = fixture('inspect')
                 helper_failure = isinstance(result, dict) and set(result) == {'failed_source'}
-                if isinstance(result, dict) and 'open_refusal' in result:
+                if isinstance(result, dict) and 'late_exit' in result:
+                    from .linux_lease_recovery import release_late_exit
+                    release_late_exit(target, python, result, fixture, expected, observed)
+                elif isinstance(result, dict) and 'open_refusal' in result:
                     from .linux_open_refusal import release_open
                     release_open(target, python, result, fixture, expected, observed)
                 elif isinstance(result, dict) and set(result) == {'replacement', 'job'}:

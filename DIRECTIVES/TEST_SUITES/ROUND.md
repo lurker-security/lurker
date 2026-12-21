@@ -118,6 +118,10 @@ the original assignment, ownership and native resource records. It stops
 if the evidence cannot establish safe cleanup. On success it records the
 release under `recovery/HOST/`. It does not change the test verdict.
 
+For Linux V01 with LUKS1 and XFS, a final helper check can finish late.
+Verify the original exit record, process IDs, file and mount. Use normal
+close only. Do not repeat the open or change the case result.
+
 For Linux R02, check the original Btrfs backing and the private session.
 Use the runtime directory that the CLI selected. Match both process IDs,
 the mount record and both directory identities before normal close.
