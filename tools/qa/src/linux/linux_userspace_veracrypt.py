@@ -11,8 +11,9 @@ from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from .linux_create_policy import no_private_sessions, userspace_directory
-from .linux_cross_mode_control import mount_at, prove_login_backing
+from .linux_cross_mode_control import mount_at
 from .linux_loop_identity import storage_source_record
+from .linux_userspace_mount import IMAGE_BYTES, PROVIDERS, login_session, worker_alive
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.storage.mounted_identity import MountGuard, linux_mount_identity
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
@@ -23,9 +24,7 @@ from lurker_lab.suites.storage.storage_source_digest import storage_fixture_imag
 OPERATION = 'linux-userspace-veracrypt-refusal'
 PAYLOAD = b'Lurker V04 login-user VeraCrypt proof.\n'
 OUTPUT = 'proof.txt'
-IMAGE_BYTES = 512 * 1024**2
 DUPLICATES = ('duplicate-original', 'duplicate-hardlink')
-FUSE_FILESYSTEM_NAMES = {'ntfs': 'ntfs3', 'fat32': 'vfat'}
 
 
 def linux_userspace_veracrypt_recipe(host, identifier='V04'):
@@ -64,11 +63,13 @@ def linux_userspace_veracrypt_recipe(host, identifier='V04'):
             'parameters': {'private_diagnostics': diagnostic}, 'assertions': checks}
 
 
-class UserspaceVeraCrypt:
+class UserspaceVault:
     filesystem_name = 'btrfs'
 
-    def __init__(self, case, inputs, identity, state):
+    def __init__(self, case, inputs, identity, state, *, backend='veracrypt'):
         self.case, self.inputs, self.identity = case, inputs, identity
+        self.provider = PROVIDERS[backend]
+        self.session = None
         self.binary = installed_candidate(case, state)
         self.environment = private_environment(case, inputs)
         # The CLI uses this private directory when the system runtime is absent.
@@ -85,10 +86,15 @@ class UserspaceVeraCrypt:
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
 
     def released(self, label, *, cleanup=False):
-        return (self.inventory(label, cleanup=cleanup) == self.before and no_private_sessions(self.temporary))
+        if self.inventory(label, cleanup=cleanup) != self.before or not no_private_sessions(self.temporary):
+            return False
+        if self.session and any(worker_alive(worker) for worker in self.session['workers']):
+            return False
+        self.session = None
+        return True
 
     def argv(self, action, operands):
-        return [self.binary, action, '--method', 'veracrypt', '--mode', 'unprivileged', *map(str, operands)]
+        return [self.binary, action, '--method', self.provider.method, '--mode', 'unprivileged', *map(str, operands)]
 
     def terminal(self, label, action, operands, secret):
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
@@ -102,42 +108,34 @@ class UserspaceVeraCrypt:
         value = storage_source_record(self.source.lstat())
         if (value['uid'], value['gid'], value['mode'], value['links'], value['bytes']) != (
                 self.identity.uid, os.getgid(), 0o100600, links, IMAGE_BYTES):
-            raise ValueError('The VeraCrypt case requires its original private regular file')
+            raise ValueError('The vault requires its original private regular file')
         return value
 
     def observe(self, label, *, cleanup=False, alias=None):
         current = self.inventory(label + '-inventory', cleanup=cleanup)
-        row = mount_at(self.target)
         links = 1 if alias is None else 2
         source_record = self.source_record(links=links)
         if (self.original is None or source_record != (self.original | {'links': links})
                 or alias is not None and storage_source_record(alias.lstat()) != source_record
-                or row is None or not current.get('valid')
+                or not current.get('valid') or current['mount_namespace'] != self.before['mount_namespace']
                 or current['devices'] != self.before['devices']):
-            raise ValueError('VeraCrypt source, mount or native device inventory changed')
-        sessions = list(self.runtime.glob('volume-*/session.json'))
-        for path in sessions:
-            for private in (self.runtime, path.parent, path):
-                info = private.lstat()
-                mode = 0o100600 if private == path else 0o40700
-                if info.st_uid != self.identity.uid or info.st_mode != mode:
-                    raise ValueError('VeraCrypt session is outside the private login-user runtime')
-        source = self.original['device'], self.original['inode']
-        native_filesystem = FUSE_FILESYSTEM_NAMES.get(self.filesystem_name, self.filesystem_name)
-        reference = prove_login_backing(self.source, source, self.target, row, sessions, (), filesystem=native_filesystem)
-        opened = {reference[0], reference[1]}
+            raise ValueError('The vault source or storage inventory changed')
+        session = login_session(self, current['mounts'])
+        if self.session is not None and self.session != session:
+            raise ValueError('The original login-user session changed')
+        self.session = session
+        opened = {session['mount_id'], session['raw_mount_id']}
         if [item for item in current['mounts'] if item['id'] not in opened] != self.before['mounts']:
-            raise ValueError('VeraCrypt login-user open changed unrelated mounts')
+            raise ValueError('The login-user open changed unrelated mounts')
         descriptor = open_mount_directory(str(self.target))
         try:
             mount = linux_mount_identity(str(self.target), descriptor)
         finally:
             os.close(descriptor)
-        if (mount['mount_id'] != str(reference[0]) or mount['readonly'] or mount['root']['uid'] != self.identity.uid
+        if (mount['mount_id'] != str(session['mount_id']) or mount['readonly'] or mount['root']['uid'] != self.identity.uid
                 or mount['namespace'] != self.before['mount_namespace']):
-            raise ValueError('VeraCrypt held mount differs from the original login-user session')
-        self.raw_mount_id = reference[1]
-        self.case.add_evidence(label + '-mount', {'mount': mount, 'raw_mount_id': reference[1], 'source': self.original})
+            raise ValueError('The held mount differs from the original login-user session')
+        self.case.add_evidence(label + '-mount', {'mount': mount, 'source': self.original, **session})
         return mount
 
     def hash(self):
@@ -279,14 +277,16 @@ def linux_userspace_veracrypt_case(case, inputs, identity, state):
     if (identity.system != 'Linux' or platform.system() != 'Linux' or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key'] or case.retained):
         raise ValueError('VeraCrypt refusal requires the original Linux login-user recipe')
-    run_user_veracrypt(UserspaceVeraCrypt(case, inputs, identity, state))
+    run_user_vault(UserspaceVault(case, inputs, identity, state))
 
 
-def run_user_veracrypt(lifecycle):
+def run_user_vault(lifecycle):
     case = lifecycle.case
     lifecycle.before = lifecycle.inventory('before')
     if lifecycle.before.get('valid') is not True:
         case.block('setup', {'capability': 'native-storage-inventory'})
+    if not no_private_sessions(lifecycle.temporary):
+        case.block('setup', {'capability': 'idle-login-user-runtime'})
     case.check('native-inventory-readable', True)
     available, required = shutil.disk_usage(lifecycle.source.parent).free, IMAGE_BYTES + 64 * 1024**2
     if available < required:
@@ -296,12 +296,12 @@ def run_user_veracrypt(lifecycle):
     try:
         lifecycle.exercise()
     except (OSError, ValueError, TypeError, KeyError) as error:
-        case.add_evidence('userspace-veracrypt-error', {'problem': str(error)})
+        case.add_evidence('userspace-vault-error', {'problem': str(error)})
         case.check(case.recipe['assertions'][len(case.steps)]['id'], False)
     finally:
         cleanup = lifecycle.cleanup()
-        case.add_evidence('userspace-veracrypt-cleanup', cleanup)
+        case.add_evidence('userspace-vault-cleanup', cleanup)
         case.cleanup = 'clean' if cleanup['clean'] else 'retained'
         if not cleanup['clean'] and not case.retained:
-            case.retained.append({'kind': 'userspace-veracrypt-fixture', 'operation': str(lifecycle.source), 'reason': 'protocol'})
+            case.retained.append({'kind': 'userspace-vault-fixture', 'operation': str(lifecycle.source), 'reason': 'protocol'})
     case.check('cleanup-complete', cleanup['clean'])

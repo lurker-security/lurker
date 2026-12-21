@@ -14,8 +14,8 @@ class LoginUserRefusals(unittest.TestCase):
         work = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.case = Mock(work=work, retained=[], recipe=vault.linux_userspace_veracrypt_recipe('archlinux', 'V05'))
         with patch.object(vault, 'installed_candidate', return_value='/installed/lurker'):
-            self.session = vault.UserspaceVeraCrypt(self.case, SimpleNamespace(environment={}),
-                                                    SimpleNamespace(uid=os.getuid()), {})
+            self.session = vault.UserspaceVault(self.case, SimpleNamespace(environment={}),
+                                                SimpleNamespace(uid=os.getuid()), {})
 
     def test_private_runtime_and_explicit_mode_for_all_operations(self):
         self.assertEqual(self.session.environment['XDG_RUNTIME_DIR'], str(self.case.work / 'tmp'))

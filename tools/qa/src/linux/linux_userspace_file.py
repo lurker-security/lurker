@@ -20,7 +20,8 @@ from .linux_guard import administrator_python, root_path
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_plain_btrfs import FORMATTERS, plain_tool
 from .linux_process_fds import linux_fdinfo
-from .linux_userspace_veracrypt import IMAGE_BYTES, UserspaceVeraCrypt, run_user_veracrypt
+from .linux_userspace_mount import PROVIDERS
+from .linux_userspace_veracrypt import UserspaceVault, run_user_vault
 from .linux_xfs_identity import decode_xfs_superblock
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.suites.storage.mounted_identity import MountGuard, linux_mount_identity
@@ -31,7 +32,7 @@ from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_i
 
 OPERATION = 'linux-userspace-veracrypt-file'
 PHASES = ('write', 'append', 'verify')
-RAW_BYTES = IMAGE_BYTES - 2 * (128 * 1024)
+RAW_BYTES = PROVIDERS['veracrypt'].raw_bytes
 
 
 def linux_userspace_file_recipe(host, filesystem):
@@ -99,7 +100,7 @@ def journal_observation(filesystem):
             'observation': 'ext4 superblock HAS_JOURNAL', 'filesystem_uuid': filesystem['filesystem_id']}
 
 
-class UserspaceFile(UserspaceVeraCrypt):
+class UserspaceFile(UserspaceVault):
     def __init__(self, case, inputs, identity, state):
         super().__init__(case, inputs, identity, state)
         self.point = self.target
@@ -122,12 +123,12 @@ class UserspaceFile(UserspaceVeraCrypt):
         return {'schema': 1, 'phase': phase, 'work': str(self.case.work), 'mount': mount}
 
     def filesystem(self):
-        [session] = self.runtime.glob('volume-*/session.json')
-        raw = session.parent / 'raw/.veracrypt_aux_mnt1'
+        raw = self.session['raw_directory']
         directory = open_mount_directory(str(raw))
         try:
             mount = linux_mount_identity(str(raw), directory)
-            if (mount['mount_id'] != str(self.raw_mount_id) or not mount['filesystem'].startswith('fuse')
+            if (mount['mount_id'] != str(self.session['raw_mount_id']) or mount['filesystem'] != 'fuse.' + self.provider.transport
+                    or mount['source'] != self.provider.transport
                     or mount['readonly'] or mount['namespace'] != self.before['mount_namespace']):
                 raise ValueError('Decrypted image is outside the original native FUSE mount')
             flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC
@@ -136,9 +137,9 @@ class UserspaceFile(UserspaceVeraCrypt):
                 info = os.fstat(descriptor)
                 with Path('/proc/self/fdinfo', str(descriptor)).open('rb') as stream:
                     identity = linux_fdinfo(stream.read(16385), info.st_ino)
-                if (not stat.S_ISREG(info.st_mode) or info.st_size != RAW_BYTES or info.st_dev != mount['root']['device']
-                        or identity['mount_id'] != self.raw_mount_id):
-                    raise ValueError('The decrypted file does not provide the original VeraCrypt data extent')
+                if (not stat.S_ISREG(info.st_mode) or info.st_size != self.provider.raw_bytes
+                        or info.st_dev != mount['root']['device'] or identity['mount_id'] != self.session['raw_mount_id']):
+                    raise ValueError('The decrypted file does not provide the original data extent')
                 offset, length, decode = FILESYSTEM_READERS[self.filesystem_name]
                 observed = decode(os.pread(descriptor, length, offset), info.st_size)
                 if (not os.path.samestat(info, os.stat('volume', dir_fd=directory, follow_symlinks=False))
@@ -195,4 +196,4 @@ def linux_userspace_file_case(case, inputs, identity, state, archive):
         raise ValueError('VeraCrypt lifecycle requires the original Linux login-user recipe')
     lifecycle = UserspaceFile(case, inputs, identity, state)
     prepare_storage_case_inputs(case, archive)
-    run_user_veracrypt(lifecycle)
+    run_user_vault(lifecycle)
