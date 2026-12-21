@@ -55,7 +55,10 @@ class StorageOptionControls(unittest.TestCase):
         refusals = [row for row in rows if row['id'] == 'V07' and '/backing/' in row['key']]
         expected = {key for host in hosts for key in refusal_scope_keys(host)
                     if '/V07/' in key and '/backing/' in key}
-        self.assertEqual(len(refusals), 9)
+        methods = {"freebsd": {"cryfs", "cryptomator", "gocryptfs", "pefs"},
+                   "netbsd": {"cryfs"}, "openbsd": {"cryfs"}}
+        self.assertCountEqual(((row['host'], row['key'].split('/')[2]) for row in refusals),
+                              ((host, method) for host, values in methods.items() for method in values))
         self.assertEqual({row['key'] for row in refusals}, expected)
         for row in refusals:
             recipe = catalog['recipes'][row['recipe_sha256']]
