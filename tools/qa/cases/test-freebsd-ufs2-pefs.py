@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run installed PEFS credential cases on a private FreeBSD UFS2 disk."""
+"""Check one PEFS credential on a private FreeBSD UFS2 image."""
 
 import argparse
 import json
@@ -50,10 +50,10 @@ def verify_trusted(path):
         raise ValueError("Use administrator-owned paths with protected ancestors")
 
 
-def verify_backing_mount(unit, target, filesystem="ufs"):
+def verify_backing_mount(unit, target):
     rows = [line.split() for line in native("/sbin/mount", "-p").splitlines()]
     entries = [row for row in rows if len(row) == 6 and row[1] == str(target)]
-    if (len(entries) != 1 or entries[0][:3] != [f"/dev/{unit}", str(target), filesystem]
+    if (len(entries) != 1 or entries[0][:3] != [f"/dev/{unit}", str(target), "ufs"]
             or "rw" not in entries[0][3].split(",")):
         raise RuntimeError("The original writable backing mount changed")
 
@@ -80,11 +80,9 @@ def main():
     parser.add_argument("--login", required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--pdf", type=Path, required=True)
-    parser.add_argument("--credential", action="append", choices=("password", "keyfile"))
+    parser.add_argument("--credential", required=True, choices=("password", "keyfile"))
     args = parser.parse_args()
-    credentials = args.credential or ("password", "keyfile")
-    if len(set(credentials)) != len(credentials):
-        parser.error("Select each credential only once")
+    credential = args.credential
     if platform.system() != "FreeBSD" or os.geteuid() != 0:
         parser.error("Use an administrator account on the assigned FreeBSD guest")
     login = pwd.getpwnam(args.login)
@@ -112,7 +110,7 @@ def main():
     with pdf.open("xb") as stream:
         stream.write(content)
         os.fchmod(stream.fileno(), 0o444)
-    receipt = {"case": "F04", "commit": args.commit, "credentials": {}, "status": "failed"}
+    receipt = {"case": "V09", "commit": args.commit, "credential": credential, "status": "failed"}
     unit = None
     initial_units = native("/sbin/mdconfig", "-l").split()
     initial_mounts = native("/sbin/mount", "-p")
@@ -137,22 +135,20 @@ def main():
         verify_backing_mount(unit, target)
         os.chown(target, login.pw_uid, login.pw_gid)
         target.chmod(0o700)
-        for credential in credentials:
-            verify_backing_mount(unit, target)
-            output = native("/usr/local/bin/sudo", "-n", "-u", login.pw_name, "--", sys.executable, script,
-                            "--binary", binary, "--commit", args.commit, "--backend", "pefs", "--filesystem", "ufs2",
-                            "--root", target, "--credential", credential, "--pdf", pdf, "--sudo-cli",
-                            timeout=None, evidence=case / f"{credential}.log")
-            observed = json.loads(output)
-            receipt["credentials"][credential] = observed
-            if observed["status"] != "passed" or observed["mount_remaining"]:
-                raise RuntimeError(f"PEFS {credential} case did not close cleanly")
-            record = read_filesystem_receipt(observed, target, login)
-            with (case / f"{credential}.json").open("x") as stream:
-                json.dump(record, stream, indent=2)
-            if record["pefs_metadata_preserved_after_close"] != ["write", "append", "verify"]:
-                raise RuntimeError("PEFS metadata evidence is incomplete")
-            verify_backing_mount(unit, target)
+        verify_backing_mount(unit, target)
+        output = native("/usr/local/bin/sudo", "-n", "-u", login.pw_name, "--", sys.executable, script,
+                        "--binary", binary, "--commit", args.commit, "--backend", "pefs", "--filesystem", "ufs2",
+                        "--root", target, "--credential", credential, "--pdf", pdf, "--sudo-cli",
+                        timeout=None, evidence=case / f"{credential}.log")
+        observed = json.loads(output)
+        if observed["status"] != "passed" or observed["mount_remaining"]:
+            raise RuntimeError(f"PEFS {credential} case did not close cleanly")
+        record = read_filesystem_receipt(observed, target, login)
+        with (case / f"{credential}.json").open("x") as stream:
+            json.dump(record, stream, indent=2)
+        if record["pefs_metadata_preserved_after_close"] != ["write", "append", "verify"]:
+            raise RuntimeError("PEFS metadata evidence is incomplete")
+        verify_backing_mount(unit, target)
         receipt["status"] = "passed"
     except Exception as error:
         receipt["error"] = str(error)
