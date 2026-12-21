@@ -148,11 +148,16 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Verify all 30 X11 S10 cases on the ten hosts. All passed. All 174 report files matched.
   The Mac received all clicks. The outputs were absent. Check the preference file before entering private data.
 - [x] Verify that a missing Mac preference change stops all further input. The 48 controls and Mac run confirmed this.
-- [ ] Verify the Mac file actions with the AppKit window number and local coordinates. All 49 local checks passed.
+- [x] Check the Mac click in an inert window. Two native trials verified the press and release at the requested point.
+  All 50 local checks passed. The installed app passed S07 and key file and identity generation.
+- [x] Read only the published Mac preference. All 51 local checks passed. Check encryption and decryption again.
+- [x] Verify the report directory in the acceptance script. All ten controls passed.
 - [x] Update coordinator control selection. Use a product case and reject a report with a missing receipt.
   All 19 coordinator controls and 27 report and collection checks passed.
 - [x] Correct the report, scope and installation instructions. The 42 Markdown files passed the link check.
-- [ ] Run all 1,923 product cases and 22 host operations. Verify each report copy and the final totals.
+- [x] Start all 1,923 product cases and 22 host operations on 11 hosts. Check the frozen plan.
+- [ ] Check all local unit tests and the separate script checks on the coordinator.
+- [ ] Verify each report copy and the final totals after collection.
 
 ## Initial checks
 
