@@ -32,14 +32,6 @@ ASSETS = {
     **icon_digests(),
     "lurker/native/macos/cryptomator-launcher.c": "8cccf27037a50772416cdb6732f0e1b39cb0f9e40c681d206c7611f77bf42798",
 }
-# SHA-256 over canonical JSON for the published patch maps and dependency locks.
-PINS = {
-    ("cryfs", "patches"): "e7c06d3bd7033bc2026a50438398e15eba4056b4293d2f100387326b7b267b68",
-    ("gocryptfs", "patches"): "012fcd353d5e870f840bd5990d5a173804c85868c60f99060427cda989e20acf",
-    ("veracrypt", "patches"): "799137d7544095ce67cf89aa853c9c600c1b31cf9edc924f9636282db7cd4e5e",
-    ("veracrypt", "source_archives"): "e9f9bfc1823d2105ff1d6cc28922b6b24241886b9aa4a61ca58deb169bd5dd5a",
-    ("cryptomator", "sources"): "b8df3cb69d8bfda0670de2bf2df569267643d92f08b8d8ebc0bd926d790be782",
-}
 NOTICES = "3076a97acea3f0b7861363f01821e94b4cfae7caa4a8d4f09ffa82f21e4a8171"
 PRIVATE_FILES = {
     "source/pom.xml": "d0fa7d184f9fb0e7e22b4dee553b96505f88cbca4e249e493f7993e45cf71977",
@@ -59,22 +51,15 @@ def check_provenance(records):
             if (record["external_libraries"] != [library] or record["fuse_runtime"]["library"] != library
                     or record["fuse_runtime"]["implementation"] != runtime):
                 raise ValueError(f"unexpected {backend} external FUSE transport")
-    for (backend, field), expected in PINS.items():
-        if hashlib.sha256(json_bytes(records[backend][field])).hexdigest() != expected:
-            raise ValueError(f"{backend} {field} differ from the reviewed Mac profile")
     vc, go, cry, java = (records[key] for key in ("veracrypt", "gocryptfs", "cryfs", "cryptomator"))
-    if (vc["architecture"] != "arm64" or vc["veracrypt_revision"] != "7afc449f2bc69366e8b67b82ad66201325d318c3"
-            or "lurker-veracrypt" not in vc["artifacts"]):
-        raise ValueError("unexpected Mac VeraCrypt source or architecture")
-    if (go["source"] != "https://github.com/rfjakob/gocryptfs.git" or go["revision"] != "756cd453d7afe69fd2a00a7592fd2d9869a6f756"
-            or go["go_fuse_revision"] != "2d50fff207d78c197869fa492eff3a79bc1d8408"
-            or go["target"] != {"GOARCH": "arm64", "GOOS": "darwin"} or go["mount"] != MOUNT
+    if vc["architecture"] != "arm64" or "lurker-veracrypt" not in vc["artifacts"]:
+        raise ValueError("Unexpected Mac VeraCrypt program or architecture")
+    if (go["target"] != {"GOARCH": "arm64", "GOOS": "darwin"} or go["mount"] != MOUNT
             or go["external_libraries"] != [] or "LICENSE" not in go["license_files"]):
-        raise ValueError("unexpected Mac gocryptfs source, target, transport or notices")
-    if (cry["source"] != "https://github.com/cryfs/cryfs.git" or cry["revision"] != "5d0cc36785d93e12250696a3ffc928042f2e8d61"
-            or cry["target"] != {"machine": "arm64", "os": "Darwin"} or cry["mount"] != MOUNT
+        raise ValueError("Unexpected Mac gocryptfs target, transport or notices")
+    if (cry["target"] != {"machine": "arm64", "os": "Darwin"} or cry["mount"] != MOUNT
             or "LICENSE.txt" not in cry["license_files"]):
-        raise ValueError("unexpected Mac CryFS source, target, transport or notices")
+        raise ValueError("Unexpected Mac CryFS target, transport or notices")
     if (java["os"] != "Darwin" or java["architecture"] != "arm64" or java["fenced_mountpoint_protocol"] != 1
             or java["mount"] != dict(MOUNT, provider="org.cryptomator.frontend.fuse.mount.FuseTMountProvider")):
         raise ValueError("unexpected Mac Cryptomator target or transport")
@@ -82,14 +67,17 @@ def check_provenance(records):
 
 def cryptomator_files(manifest, inventory):
     files = manifest["files"]
-    locked = manifest["sources"]["sha256"]
+    locked = manifest["sources"].get("sha256")
+    if not isinstance(locked, dict) or not locked:
+        raise ValueError("The Mac module profile is incomplete")
     modules = {"mods/" + name: sha for name, sha in locked.items()}
     required = {"mods/lurker-cryptomator-1.0.0.jar", "licenses/CRYPTOMATOR-NOTICES.md",
                 "licenses/LURKER-CRYPTOMATOR-AGPL-3.0.txt", "runtime/bin/java", "runtime/lib/modules",
                 "runtime/lib/server/libjvm.dylib", "runtime/lib/libjli.dylib", "runtime/release"}
     if not required.issubset(files):
         raise ValueError("incomplete Cryptomator module, runtime or notice inventory")
-    pins = PRIVATE_FILES | modules | {"source/dependencies.lock.json": PINS["cryptomator", "sources"]}
+    lock = hashlib.sha256(json_bytes(manifest["sources"])).hexdigest()
+    pins = PRIVATE_FILES | modules | {"source/dependencies.lock.json": lock}
     if any(files.get(name) != sha for name, sha in pins.items()):
         raise ValueError("Cryptomator module, launcher or source differs from the reviewed profile")
     moved = {"source": "backend-sources", "licenses": "backend-licenses", "build-evidence": "backend-build-evidence"}

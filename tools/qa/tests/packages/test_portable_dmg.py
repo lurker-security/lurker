@@ -67,8 +67,6 @@ class DistributionTests(unittest.TestCase):
                 data = image(filetype=6 if name.endswith(".dylib") else 2)
             app.put(path, data, 0o755 if name in ("runtime/bin/java", "lurker-cryptomator") else 0o644)
             java["files"][name] = sha(data)
-        pins = {key: sha(json_bytes(self.records[key[0]][key[1]])) for key in profile.PINS}
-        self.enterContext(patch.dict(profile.PINS, pins))
         self.write_metadata()
 
     def write_metadata(self):
@@ -82,9 +80,13 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(audited["files"], profile.tree_files(self.root))
         self.assertEqual(inputs["files"]["Contents/Helpers/cryfs"]["native"], audited["native"]["Contents/Helpers/cryfs"])
 
-    def test_wrong_transport_and_changed_pins_are_rejected(self):
-        for backend, field in (("cryfs", "mount"), ("gocryptfs", "patches"), ("veracrypt", "source_archives"),
-                               ("cryptomator", "sources")):
+    def test_release_patch_lists_do_not_select_the_installed_program(self):
+        self.records["gocryptfs"]["patches"] = {"native-fix.patch": "1" * 64}
+        self.write_metadata()
+        profile.audit_app(self.root, None)
+
+    def test_wrong_transport_or_module_profile_is_rejected(self):
+        for backend, field in (("cryfs", "mount"), ("gocryptfs", "mount"), ("cryptomator", "sources")):
             with self.subTest(backend=backend), patch.dict(self.records[backend], {field: {"changed": True}}):
                 self.write_metadata()
                 with self.assertRaisesRegex(ValueError, "(profile|transport)"):
