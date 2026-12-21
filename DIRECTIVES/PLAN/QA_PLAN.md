@@ -171,9 +171,22 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
   The new time limit is 420 seconds for this action. All 14 controls passed.
 - [x] Check the second Linux runtime path. All 100 controls passed. The read-only checks on Fedora
   and openSUSE identified the original CLI, helper, user, loop and source. Both prompts received no input.
+- [x] Verify the FreeBSD CryFS record and release checks. All 20 local controls passed.
+- [x] Verify each Linux reader without input. Both checks identified the original private source.
+  All 146 local lease and recovery controls passed. The change is in commit `a0824f714`.
 - [ ] Verify release on Arch Linux, FreeBSD, Fedora and openSUSE after collection.
 - [ ] Check the new L02, L03 and R02 procedures in the next run.
 - [ ] Verify each report copy and the final totals after collection.
+
+## Pause after the second run
+
+- [x] Finish the current recovery change. Keep the original results.
+- [ ] Wait for the second round and verify its report. Start no further product round.
+- [ ] Record the remaining local control failures. Pause at the user request.
+
+The second run uses test tool `f66e9dbbc` and the same release as the first run.
+It does not use the later GnuPG rule or the new timeout and socket checks.
+Keep the site file unchanged for this run. Check the private site rule before the next run.
 
 ## Initial checks
 

@@ -92,3 +92,12 @@ for chores, you can also ssh to the build host yourself
 
 The lead can use SSH directly from the coordinator for a necessary host check.
 Keep product runs under script control.
+
+## Pause request
+
+```text
+wrap up and pause work once the current test round finishes and current code change to test suites finish.
+```
+
+Finish the L03 recovery change and the current round. Check the reports.
+Keep the open items in the plan. Start no further product run.
