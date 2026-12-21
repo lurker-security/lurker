@@ -62,7 +62,7 @@ class FileCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unknown native'):
             cms_mixed_recipe('unknown')
 
-    def test_cms_recipient_recipe_requires_both_kem_types_and_four_separate_restorations(self):
+    def test_cms_recipient_recipe_requires_rsa_and_ec_with_four_separate_restorations(self):
         for host in HOST_IDS:
             recipe = cms_recipient_recipe(host)
             parts = case_key(recipe['key'])
@@ -77,14 +77,15 @@ class FileCatalogTests(unittest.TestCase):
                 self.assertIn(person + '-restored-byte-match', identifiers)
                 self.assertIn(person + '-reference-proof', identifiers)
                 self.assertIn(person + '-reference-byte-match', identifiers)
-            self.assertEqual([item['encapsulation_bytes'] for item in recipe['parameters']['kem_profiles']], [1088, 1568])
+            self.assertEqual(set(recipe['parameters']['certificate_profiles']), {'rsa', 'ecdh'})
+            self.assertEqual(recipe['parameters']['certificate_profiles']['rsa']['hash'], '2.16.840.1.101.3.4.2.1')
             self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 3, 'modules-directory': 1, 'certificate-decrypt': 2, 'other': 0})
             self.assertEqual(identifiers[-4:], ['cms-invocations-bound', 'reference-tools-bound', 'source-unchanged', 'cleanup-complete'])
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
         first = cms_recipient_recipe('debian')
-        first['parameters']['kem_profiles'][0]['kek_bytes'] = 0
-        self.assertEqual(cms_recipient_recipe('debian')['parameters']['kem_profiles'][0]['kek_bytes'], 32)
+        first['parameters']['certificate_profiles']['rsa']['wrapped_key_bytes'] = 0
+        self.assertEqual(cms_recipient_recipe('debian')['parameters']['certificate_profiles']['rsa']['wrapped_key_bytes'], 256)
         with self.assertRaisesRegex(ValueError, 'unknown native'):
             cms_recipient_recipe('unknown')
 

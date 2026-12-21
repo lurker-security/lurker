@@ -11,14 +11,14 @@ from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.file_crypto.cms_recipients import cms_recipients
 from lurker_lab.suites.file_crypto.file_catalog import cms_recipient_recipe
 from file_crypto import test_cms_certificates as generation
-from file_crypto import test_cms_kem_metadata as kem
+from file_crypto import test_cms_metadata as metadata
 from file_crypto import test_cms_shared as shared
 
 
 CRYPTO = r'''
 def crypt(data,secret,mode,action):
  if action=='encrypt':
-  recipients=[kem_recipient(),kem_recipient(kem=ML_KEM_1024)]
+  recipients=[rsa_recipient(),ecdh_recipient()]
   # WRONG_RECIPIENTS
   return envelope(b''.join(recipients),payload=data[::-1])
  return bytes(decode(data).children[1].children[0].children[2].children[2].value)[::-1]
@@ -50,9 +50,11 @@ destination.write_bytes(data);destination.chmod(0o600)
 
 
 def inert_crypto():
-    constants = {name: getattr(kem, name) for name in ('HKDF_SHA256', 'KEM_OTHER_RECIPIENT', 'ML_KEM_768', 'ML_KEM_1024')}
-    return (shared.inert_crypto() + '\n' + '\n'.join(name + '=' + repr(value) for name, value in constants.items())
-            + '\n' + inspect.getsource(kem.kem_recipient) + CRYPTO)
+    names = ('EC_PUBLIC_KEY', 'RSA_OAEP', 'SHA256')
+    constants = '\n'.join(name + '=' + repr(getattr(metadata, name)) for name in names)
+    functions = '\n'.join(inspect.getsource(getattr(metadata, name))
+                          for name in ('certificate_id', 'rsa_recipient', 'ecdh_recipient'))
+    return shared.inert_crypto() + '\n' + constants + '\n' + functions + CRYPTO
 
 
 class CMSRecipientCaseTests(unittest.TestCase):
@@ -109,7 +111,7 @@ class CMSRecipientCaseTests(unittest.TestCase):
                         self.assertNotIn(secret, path.read_bytes(), str(path))
         return result
 
-    def test_two_distinct_kem_credentials_require_four_restorations_and_bound_queries(self):
+    def test_rsa_and_ec_require_four_restorations_and_bound_queries(self):
         result = self.execute()
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
 
@@ -124,13 +126,19 @@ class CMSRecipientCaseTests(unittest.TestCase):
 
     def test_certificate_generation_failure_stops_before_any_product_operation(self):
         self.openssl.write_text(self.openssl.read_text().replace('# FAIL_GENERATION',
-                               "if a[0]=='pkey' and value('-in').stem=='bob':raise SystemExit(9)"))
+                               "if a[0]=='req' and value('-out').stem=='bob':raise SystemExit(9)"))
         result = self.execute()
-        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'fixture-bob-public-exit'))
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'fixture-bob-certificate-exit'))
 
-    def test_two_identical_kem_types_cannot_replace_the_required_pair(self):
-        self.binary.write_text(self.binary.read_text().replace('# WRONG_RECIPIENTS', 'recipients=[kem_recipient(),kem_recipient()]'))
+    def test_two_rsa_recipients_cannot_replace_the_required_pair(self):
+        self.binary.write_text(self.binary.read_text().replace('# WRONG_RECIPIENTS', 'recipients=[rsa_recipient(),rsa_recipient()]'))
         result = self.execute()
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'cms-recipient-profile'))
+
+    def test_rsa_oaep_requires_sha256(self):
+        self.binary.write_text(self.binary.read_text().replace('# WRONG_RECIPIENTS',
+                               "recipients[0]=rsa_recipient('1.3.14.3.2.26')"))
+        result = self.execute('gentoo')
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'cms-recipient-profile'))
 
     def test_an_absent_recipient_fails_before_any_decryption(self):

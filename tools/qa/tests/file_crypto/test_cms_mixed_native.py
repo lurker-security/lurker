@@ -24,13 +24,13 @@ def crypt(data,secret,mode,action):
 '''
 
 
-@unittest.skipUnless(os.environ.get('LURKER_LAB_CMS_KEM_TOOLS'), 'native CMS KEM tools were not explicitly assigned')
+@unittest.skipUnless(os.environ.get('LURKER_LAB_CMS_TOOLS'), 'native CMS tools were not explicitly assigned')
 class NativeCMSMixedControls(unittest.TestCase):
     def setUp(self):
         self.control = controls.CMSMixedCaseTests()
         self.control.setUp()
         self.addCleanup(self.control.doCleanups)
-        tools = json.loads(Path(os.environ['LURKER_LAB_CMS_KEM_TOOLS']).read_text())
+        tools = json.loads(Path(os.environ['LURKER_LAB_CMS_TOOLS']).read_text())
         self.assertEqual(set(tools), {'openssl', 'library'})
         self.assertTrue(Path(tools['openssl']).is_absolute() and os.access(tools['openssl'], os.X_OK))
         archive = self.control.fixture.root / 'native-mixed-tools.zip'

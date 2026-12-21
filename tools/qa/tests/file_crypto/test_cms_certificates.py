@@ -27,13 +27,13 @@ def value(flag):return pathlib.Path(a[a.index(flag)+1])
 # FAIL_GENERATION
 output=value('-out')
 if a[0]=='req':
- value('-keyout').write_bytes(TOKEN.encode()+b'-ca')
- output.write_bytes(b'public authority fixture')
-elif a[0]=='genpkey':
- output.write_bytes(TOKEN.encode()+output.name.encode())
+ key=value('-keyout')
+ assert key.stem==output.stem
+ expected=['rsa:2048'] if key.stem=='alice' else ['ec','-pkeyopt','ec_paramgen_curve:prime256v1']
+ assert a[a.index('-newkey')+1:a.index('-noenc')]==expected
+ key.write_bytes(TOKEN.encode()+key.name.encode())
  # WRONG_KEY
-elif a[0]=='pkey':output.write_bytes(b'public fixture '+output.name.encode())
-elif a[0]=='x509':output.write_bytes(b'certificate fixture '+output.name.encode())
+ output.write_bytes(b'certificate fixture '+output.name.encode())
 else:raise SystemExit(2)
 # WRONG_MODE
 print(TOKEN,flush=True)
@@ -85,16 +85,16 @@ class CMSCertificateFixtureTests(unittest.TestCase):
         self.assertEqual(self.execute()['status'], 'PASS')
 
     def test_unprivate_key_cannot_become_an_accepted_fixture(self):
-        self.openssl.write_text(self.openssl.read_text().replace('# WRONG_MODE', "if output.suffix=='.key':output.chmod(0o644)"))
+        self.openssl.write_text(self.openssl.read_text().replace('# WRONG_MODE', "key.chmod(0o644)"))
         result = self.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'credentials-private'))
 
     def test_reused_private_keys_fail_the_distinct_recipient_assertion(self):
-        self.openssl.write_text(self.openssl.read_text().replace('# WRONG_KEY', "output.write_bytes(b'inert duplicated private key')"))
+        self.openssl.write_text(self.openssl.read_text().replace('# WRONG_KEY', "key.write_bytes(b'inert duplicated private key')"))
         result = self.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'recipient-credentials-distinct'))
 
     def test_changed_library_refuses_native_exec_before_any_key_is_generated(self):
         self.library.write_bytes(b'replaced reference library')
         result = self.execute()
-        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'fixture-ca-exit'))
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'fixture-alice-certificate-exit'))
