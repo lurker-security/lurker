@@ -79,10 +79,14 @@ class OpenbsdOwnerControls(unittest.TestCase):
                 self.assertEqual(guard_owner(owner, allow_confirmed_reboot=True), owner)
 
     def test_user_controlled_native_python_is_refused(self):
-        with patch.object(Path, 'exists', return_value=True), patch.object(Path, 'resolve', return_value=Path('/usr/local/bin/python3.15')), \
-                patch('lurker_lab.common.openbsd_guard.root_path', side_effect=ValueError('unsafe interpreter')):
+        directory = Path('/usr/local/bin')
+        target = directory / 'python3.15'
+        with (patch.object(Path, 'resolve', return_value=target),
+              patch('lurker_lab.common.openbsd_configuration.protected_path',
+                    side_effect=[directory, ValueError('unsafe interpreter')]) as checked):
             with self.assertRaisesRegex(ValueError, 'unsafe interpreter'):
                 administrator_python()
+            checked.assert_called_with(target)
 
 
 @unittest.skipUnless(platform.system() == 'OpenBSD', 'native OpenBSD administrator paths and sysctl ABI are required')

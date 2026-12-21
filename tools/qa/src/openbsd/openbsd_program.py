@@ -13,7 +13,7 @@ from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
 from .openbsd_context import verify_context
-from lurker_lab.common.openbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path
+from lurker_lab.common.openbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from lurker_lab.common.recipes.openbsd_inputs import NATIVE_TOOLS, PERL_ROOTS, boot_relinked_path, native_toolchain, relink_input, stock_relink_archive
 from lurker_lab.common.formats.openbsd_metadata import PREFIX, inspect_plist, validate_dependencies, validate_wantlibs
 from lurker_lab.common.formats.openbsd_package import CONTROLS, archive_inventory, inspect_openbsd, raw_headers
@@ -26,7 +26,7 @@ from lurker_lab.common.formats.pkg_package import runtime_setup
 FUNCTIONS = (runtime_setup, unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,
              link_target, resolve_link, complete_tar_stream, payload_links, validate_bsd_files, validate_dependencies, validate_wantlibs,
              inspect_plist, raw_headers, archive_inventory, inspect_openbsd, NativeProbeTimeout, native_query,
-             root_path, root_directory, save_record, boot_identity, confirmed_bsd_handoff, guard_owner, administrator_python,
+             root_path, root_directory, save_record, boot_identity, confirmed_bsd_handoff, guard_owner,
              administrator_file, native_toolchain, open_mount_directory, boot_relinked_path, stock_relink_archive, relink_input,
              verify_context, bsd_active_references)
 CONFLICTS = bsd_conflicts(PREFIX)
