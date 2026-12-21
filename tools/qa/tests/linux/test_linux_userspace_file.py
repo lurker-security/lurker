@@ -1,9 +1,11 @@
+from itertools import product
 import struct
 import unittest
 import uuid
 
 from lurker_lab.suites.linux.linux_userspace_file import (OPERATION, RAW_BYTES, decode_fat32_boot_sector, decode_raw_btrfs,
                                                   linux_userspace_file_recipe)
+from lurker_lab.suites.planning.catalog import LINUX, key_for
 from lurker_lab.suites.planning.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities
 
@@ -53,3 +55,32 @@ class UserspaceFileTests(unittest.TestCase):
                 self.assertEqual([name for name in assertions if name.endswith('-filesystem-match')],
                                  ['write-filesystem-match', 'append-filesystem-match', 'verify-filesystem-match'])
                 self.assertLess(assertions.index('unrelated-access-denied'), assertions.index('verify-close-exit'))
+
+    def test_each_linux_host_has_distinct_recipes_for_all_stable_login_user_vaults(self):
+        filesystems = ('btrfs', 'ext4', 'xfs', 'exfat', 'ntfs', 'fat32')
+        keys = set()
+        for host, backend, filesystem in product(LINUX, ('luks1', 'luks', 'veracrypt'), filesystems):
+            with self.subTest(host=host, backend=backend, filesystem=filesystem):
+                recipe = linux_userspace_file_recipe(host, filesystem, backend)
+                self.assertEqual(recipe['key'],
+                                 f'{host}/V01/{backend}/{filesystem}/inner/file/login-user/cli/passphrase/aes/default')
+                self.assertEqual(recipe['requires'], [key_for(host, 'B05')])
+                self.assertEqual(recipe['parameters']['backend'], backend)
+                self.assertEqual(recipe['parameters']['filesystem'], filesystem)
+                self.assertEqual((recipe['artifact_kind'], recipe['privilege']), ('installed', 'login-user'))
+                self.assertEqual(required_capabilities(recipe),
+                                 {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse'})
+                steps = [step['id'] for step in recipe['assertions']]
+                self.assertEqual('created-luks-profile' in steps, backend != 'veracrypt')
+                self.assertEqual([step for step in steps if step.endswith('-resources-released')],
+                                 ['write-resources-released', 'append-resources-released', 'verify-resources-released'])
+                keys.add(recipe['key'])
+        self.assertEqual(len(keys), 108)
+
+    def test_invalid_routes_do_not_create_recipes(self):
+        for filesystem in ('apfs', 'ufs1', 'ufs2', 'hammer2', 'zfs', 'none'):
+            with self.subTest(filesystem=filesystem), self.assertRaises(ValueError):
+                linux_userspace_file_recipe('archlinux', filesystem, 'luks')
+        for host, backend in (('freebsd', 'luks1'), ('archlinux', 'luks2'), ('archlinux', 'cryfs')):
+            with self.subTest(host=host, backend=backend), self.assertRaises(ValueError):
+                linux_userspace_file_recipe(host, 'btrfs', backend)

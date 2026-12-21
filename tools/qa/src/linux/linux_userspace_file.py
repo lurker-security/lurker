@@ -1,4 +1,4 @@
-"""Check the installed login-user VeraCrypt file lifecycle."""
+"""Check installed login-user LUKS and VeraCrypt file vaults on Linux."""
 
 import os
 from pathlib import Path
@@ -17,6 +17,9 @@ from .linux_directory_access import observe_unrelated_directory_access
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import administrator_python, root_path
+from .linux_loop_identity import storage_source_record
+from .linux_luks1_profile import read_luks1_profile
+from .linux_luks2_profile import read_luks2_profile
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_plain_btrfs import FORMATTERS, plain_tool
 from .linux_process_fds import linux_fdinfo
@@ -35,12 +38,14 @@ PHASES = ('write', 'append', 'verify')
 RAW_BYTES = PROVIDERS['veracrypt'].raw_bytes
 
 
-def linux_userspace_file_recipe(host, filesystem):
-    if host not in LINUX or filesystem not in FILESYSTEM_READERS:
-        raise ValueError('Login-user VeraCrypt lifecycle requires an admitted Linux filesystem')
+def linux_userspace_file_recipe(host, filesystem, backend='veracrypt'):
+    if host not in LINUX or filesystem not in FILESYSTEM_READERS or backend not in PROVIDERS:
+        raise ValueError('Select a supported Linux login-user vault and filesystem')
     names = ('installed-artifact-match', 'pinned-inputs-match', 'native-inventory-readable')
     checks = [assertion(name) for name in names]
     checks.extend((assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('created-source-owned')))
+    if backend != 'veracrypt':
+        checks.append(assertion('created-luks-profile'))
     for phase in PHASES:
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
                        assertion(phase + '-filesystem-match')))
@@ -53,10 +58,11 @@ def linux_userspace_file_recipe(host, filesystem):
                        assertion(phase + '-resources-released')))
     checks.append(assertion('cleanup-complete'))
     return {'schema': 1, 'id': 'V01', 'host': host, 'suite': 'storage', 'operation': OPERATION,
-            'key': f'{host}/V01/veracrypt/{filesystem}/inner/file/login-user/cli/passphrase/aes/default',
+            'key': f'{host}/V01/{backend}/{filesystem}/inner/file/login-user/cli/passphrase/aes/default',
             'artifact_kind': 'installed', 'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')],
             'fixture': 'private-files', 'privilege': 'login-user', 'phase': 'exercise',
-            'cleanup': 'release-owned-storage', 'parameters': {'inputs': storage_sources(), 'filesystem': filesystem},
+            'cleanup': 'release-owned-storage',
+            'parameters': {'inputs': storage_sources(), 'filesystem': filesystem, 'backend': backend},
             'assertions': checks}
 
 
@@ -102,7 +108,7 @@ def journal_observation(filesystem):
 
 class UserspaceFile(UserspaceVault):
     def __init__(self, case, inputs, identity, state):
-        super().__init__(case, inputs, identity, state)
+        super().__init__(case, inputs, identity, state, backend=case.recipe['parameters']['backend'])
         self.point = self.target
         self.filesystem_name = case.recipe['parameters']['filesystem']
         self.source = case.work / 'home/container/image'
@@ -121,6 +127,22 @@ class UserspaceFile(UserspaceVault):
 
     def payload_request(self, phase, mount):
         return {'schema': 1, 'phase': phase, 'work': str(self.case.work), 'mount': mount}
+
+    def luks_profile(self):
+        read = {'luks1': read_luks1_profile, 'luks2': read_luks2_profile}[self.provider.method]
+        descriptor = os.open(self.source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        try:
+            if storage_source_record(os.fstat(descriptor)) != self.original:
+                raise ValueError('The LUKS file changed before the header check')
+            profile = read(descriptor, cipher='aes')
+            if self.source_record() != self.original:
+                raise ValueError('The LUKS file changed during the header check')
+        finally:
+            os.close(descriptor)
+        self.case.add_evidence('luks-profile', profile)
+        self.case.check('created-luks-profile', profile['format'] == self.provider.method
+                        and profile['payload_bytes'] == self.provider.raw_bytes)
+        return profile['sector_bytes']
 
     def filesystem(self):
         raw = self.session['raw_directory']
@@ -142,6 +164,9 @@ class UserspaceFile(UserspaceVault):
                     raise ValueError('The decrypted file does not provide the original data extent')
                 offset, length, decode = FILESYSTEM_READERS[self.filesystem_name]
                 observed = decode(os.pread(descriptor, length, offset), info.st_size)
+                unit = observed['block_bytes'] if self.filesystem_name == 'ext4' else observed['sector_bytes']
+                if observed['filesystem'] != self.filesystem_name or unit % self.sector_bytes:
+                    raise ValueError('The filesystem does not match the vault type or sector size')
                 if (not os.path.samestat(info, os.stat('volume', dir_fd=directory, follow_symlinks=False))
                         or linux_mount_identity(str(raw), directory) != mount):
                     raise ValueError('The decrypted file changed during its filesystem observation')
@@ -170,6 +195,7 @@ class UserspaceFile(UserspaceVault):
         case = self.case
         secret = secrets.token_urlsafe(24).encode('ascii')
         self.create(secret)
+        self.sector_bytes = self.luks_profile() if self.provider.transport == 'lurker-luks' else 512
         original = None
         for phase in PHASES:
             opened = self.terminal(phase, 'mount', [self.source, self.target], secret)
@@ -190,10 +216,11 @@ class UserspaceFile(UserspaceVault):
 
 
 def linux_userspace_file_case(case, inputs, identity, state, archive):
-    expected = linux_userspace_file_recipe(identity.host_id, case.recipe['parameters']['filesystem'])
+    parameters = case.recipe['parameters']
+    expected = linux_userspace_file_recipe(identity.host_id, parameters['filesystem'], parameters['backend'])
     if (identity.system != 'Linux' or platform.system() != 'Linux' or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key'] or case.retained):
-        raise ValueError('VeraCrypt lifecycle requires the original Linux login-user recipe')
+        raise ValueError('The vault requires the original Linux login-user recipe')
     lifecycle = UserspaceFile(case, inputs, identity, state)
     prepare_storage_case_inputs(case, archive)
     run_user_vault(lifecycle)
