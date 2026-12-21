@@ -130,6 +130,10 @@ For E01, verify the successful round trip and wrong-passphrase refusal, includin
 Use the fixed OS-Python program for administrator preparation.
 Bind the transaction to the active machine lock, native distribution, boot, source commit, and artifact digest.
 Use the native RPM database at `/usr/lib/sysimage/rpm` on these two profiles.
+Allow up to 300 seconds for `rpm --verifydb`. If this check times out,
+retain the lock. The recovery command can release it after the original
+process exits. It verifies the recorded command and checks that package
+preparation and installation did not start.
 Require an absent candidate registration, absent candidate paths, and a valid native package database before preparation.
 Preserve an existing installation until a verified export procedure can restore it.
 Copy the candidate to the protected transaction reference and repeat the full header and payload audit as root.
@@ -236,6 +240,12 @@ These controls do not complete the filesystem, device, desktop, or recovery qual
 Use `openbsd_inputs.py` and `openbsd_context.py` to bind the native package context.
 Check the protected package tools, Perl interpreter, and complete native Perl module trees.
 Match each runtime dependency to its exact installed owner and package path.
+For a saved release, check the original [OpenBSD link inputs](../BUILD_AND_PACKAGING/packaging/bsd-packaging.md).
+Use the input record only for the assigned package, machine and OS release.
+Verify its size and digest before saving it in the round inventory.
+A boot can change the loader, libc or libcrypto. Accept a change only
+when the protected object archive and native runtime checks pass.
+Require an exact runtime digest for every file without a matching record.
 Use `openbsd_prepare.py` to seal the package under the active machine lock.
 Keep its native `lurker-VERSION.tgz` filename. Bind exact preparation replay to the original request.
 Use an administrator-controlled native Python with isolated standard-library imports.
