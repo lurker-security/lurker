@@ -89,7 +89,13 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
   The original V08 failure occurred before the first product command.
 - [x] Verify the initial BSD V07 failure against the saved records. All six local checks passed.
 - [ ] Verify the retained FreeBSD, NetBSD, OpenBSD, Mac and Linux resources. Run recovery after collection.
-- [ ] Check the last S06 open and desktop close on OpenBSD.
+- [x] Check the last S06 open and desktop close on OpenBSD. The display deadline expired during input.
+  Verify the new time limit on the next run. The 49 display checks and eight recovery checks passed.
+- [x] Record file tool errors with fixed labels. All 125 checks passed.
+- [x] Add two desktop file cases per host. All 89 driver, planner and report checks passed.
+  The plan has 1,913 product cases. It has 60 common variants, 173 shared variants and 238 single-host variants.
+- [ ] Check both S10 file cases on the installed desktops. Check the next OpenBSD S06 result.
+- [ ] Check the Ubuntu V02 backing directory. Verify release after collection.
 - [ ] Check the NetBSD FUSE probe, Linux L02 and Mac OpenSSL against the installed release.
 - [ ] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
   Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
