@@ -103,6 +103,9 @@ def host_package(frozen, item, bundle):
                    started=inventory.get("started"), ended=inventory.get("ended"),
                    received=item.inventory is not None, product_commit=item.product_revision,
                    matrix=presentation["matrix"][host])
+    # Older workers sealed their reports before the exclusion column existed.
+    if not summary["counts"]["NOT APPLICABLE"] and b"NOT APPLICABLE" not in frozen["files"]["report.html.j2"]:
+        summary["counts"].pop("NOT APPLICABLE")
     result = identity(frozen, host) | dict(counts=summary["counts"], verdict=status, hosts=[summary],
                                            cases=cases, operations=operations)
     return result, package(frozen, result, files)
@@ -136,7 +139,7 @@ def consolidate(frozen, evidence, bundles, *, interrupted=False):
         hosts.append(result["hosts"][0] | {"report": prefix + "index.html"})
         cases.extend(prefix_links(row, prefix) for row in result["cases"])
         operations.extend(prefix_links(row, prefix) for row in result["operations"])
-    totals = {name: sum(h["counts"][name] for h in hosts) for name in ("planned", *QA_STATUSES)}
+    totals = {name: sum(h["counts"].get(name, 0) for h in hosts) for name in ("planned", *QA_STATUSES)}
     status = next((s for s in ("FAIL", "INCOMPLETE") if any(h["verdict"] == s for h in hosts)), "PASS")
     result = identity(frozen, "round") | dict(counts=totals, verdict=status, hosts=hosts,
                                               cases=cases, operations=operations)

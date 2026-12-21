@@ -56,6 +56,16 @@ class ProductReportTests(unittest.TestCase):
                 self.assertEqual((result["scope"], result["verified_files"]), (scope, len(payload)))
                 self.assertEqual(result["verdict"], "FAIL")
 
+    def test_preserve_reports_that_predate_the_exclusion_column(self):
+        template = self.frozen["files"]["report.html.j2"]
+        self.frozen["files"]["report.html.j2"] = template.replace(b"NOT APPLICABLE", b"PASS")
+        result, local = host_package(self.frozen, self.host, self.bundle)
+        self.assertNotIn("NOT APPLICABLE", result["counts"])
+        accepted, _, full = consolidate(self.frozen, [self.host], {"debian": self.transport(local)})
+        self.assertEqual(accepted, [self.host])
+        self.assertEqual(full["hosts/debian/results.json"], local["results.json"])
+        self.assertEqual(verify_package(self.save(full))["counts"]["ERROR"], 0)
+
     def test_configured_exclusion_has_a_reason_but_does_not_change_the_pass_rate(self):
         from lurker_lab.suites.interfaces.cli_actions import cli_action_recipes
 
