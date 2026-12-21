@@ -68,7 +68,9 @@ def read_linux_zfs_pool(pool, provider, provider_bytes, block_device=None, *, mo
         return result.stdout.decode('ascii', 'strict')
 
     listing = read(zpool, 'list', '-H', '-p', '-o', 'name,guid,size,health')
-    topology = read(zpool, 'status', '-LP')
+    # Some versions truncate long file names with -L. Check the recorded
+    # absolute name for files. Resolve aliases only for block devices.
+    topology = read(zpool, 'status', '-P' if block_device is None else '-LP')
     datasets = read(zfs, 'list', '-H', '-p', '-r', '-t', 'all', '-o', 'name,guid,mountpoint,mounted')
     file_vdev = provider if block_device is None else None
     facts = decode_zfs_pool(pool, provider_bytes, listing, topology, datasets, file_vdev=file_vdev, mounted=mounted)

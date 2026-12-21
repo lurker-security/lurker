@@ -1,6 +1,10 @@
+from pathlib import Path
+from subprocess import CompletedProcess
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.suites.linux.linux_zfs_identity import decode_zfs_pool
+from lurker_lab.suites.linux.linux_zfs_identity import decode_zfs_pool, read_linux_zfs_pool
 
 
 POOL = 'lurker_qa_vault'
@@ -35,6 +39,17 @@ class LinuxZfsIdentityTests(unittest.TestCase):
                 decode_zfs_pool(POOL, 536870912, LISTING, STATUS, datasets)
         with self.assertRaises(ValueError):
             decode_zfs_pool(POOL, 503316479, LISTING, STATUS, DATASETS)
+
+    def test_read_long_file_provider_without_truncation_or_alias_resolution(self):
+        root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        image = str(root / ('a' * 64 + '.img'))
+        Path(image).write_bytes(bytes(1024))
+        outputs = (LISTING.replace('503316480', '1024'), STATUS.replace('/dev/dm-0', image), DATASETS)
+        with patch('lurker_lab.suites.linux.linux_zfs_identity.protected_zfs_tool', side_effect=str), \
+                patch('subprocess.run', side_effect=[CompletedProcess([], 0, s.encode(), b'') for s in outputs]) as run:
+            result = read_linux_zfs_pool(POOL, image, 1024)
+        self.assertEqual(result['pool_guid'], '569247267942692322')
+        self.assertEqual(run.call_args_list[1].args[0], ['zpool', 'status', '-P', POOL])
 
     def test_plain_file_vdev_and_unmounted_dataset_require_the_exact_original_path(self):
         image = '/var/db/lurker/lab/plain-zfs/fixture/backing.img'
