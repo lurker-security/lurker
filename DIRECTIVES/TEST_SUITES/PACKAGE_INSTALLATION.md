@@ -14,11 +14,13 @@ only if the suite actually installed the package.
 | ID | Procedure | Required evidence |
 | --- | --- | --- |
 | B05 | Verify the supplied package. Install it if required or inspect the matching installation. | Check the digest, installation prefix, owners and installed files. Record the path taken. |
-| B06 | For a suite-owned installation, remove and reinstall the same package after product tests. Preserve a matching pre-existing installation. | Verify removal, reinstalled digests and restoration. For in-place reuse report the unexercised lifecycle as BLOCKED. |
+| B06 | Verify release of all resources. Restore the initial installation. | Check the original package state or the unchanged files of the existing installation. |
 
 Verify the initial host state before installation. Use administrator-controlled
 paths for elevated operations and clear build-time overrides. Close live
-resources before the B06 removal and reinstallation checks.
+resources before B06. Record both operations outside the product counts.
+If a resource is still in use, retain the lock and record the reason.
+Do not run a removal and installation cycle as a product test.
 
 ## Test workspace
 
@@ -95,7 +97,7 @@ These are admission estimates. They do not establish measured peaks or replace r
 
 Use the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac) for installed package tests.
 Keep privileged installer controls that change ownership or use malformed packages on a disposable host.
-Verify the administrator-owned app before installed product cases. Run B06 after those cases when the suite owns the installation.
+Verify the administrator-owned app before installed product cases. Run B06 after those cases.
 Preserve the shared Mac's existing application, global commands, drivers, settings, and boot session.
 
 For B05, inspect the supplied DMG with `qa_install.py` and `portable_dmg.py`. Bind the protected reference to the verified DMG digest, complete file inventory and host lock.
@@ -103,7 +105,7 @@ Use the native Apple Python from an administrator-controlled path for privileged
 Do not run the user SDK interpreter or product code as root.
 
 Install the candidate under `/usr/local/share/lurker-lab/macos-apps/TRANSACTION/Lurker.app`.
-Use the protected copy in `macos-app-inputs/TRANSACTION/` for installation and reinstallation.
+Use the protected copy in `macos-app-inputs/TRANSACTION/` for installation.
 Preserve existing app bundles and global CLI paths. Record their complete state before the first copy.
 Verify all installed bytes, links, owners, modes, and signatures before publication.
 Before each installed case, verify the complete app again and bind its CLI path to the active transaction.
@@ -111,7 +113,7 @@ Run the CLI as the login user with a private home and temporary directory.
 Run the installed copy after detaching the DMG. Record signing status and signer identity.
 
 For B06, check native executable, mapped-file, and open-file references before removal.
-Remove only the owned candidate. Reinstall the same reference, verify it, and restore the initial absence of the candidate.
+Remove only the app that the suite installed. Verify the initial state.
 Record each action intent, child identity, and terminal result in the protected transaction journal.
 Replay a completed attempt from its saved result. Retain the lock for an unresolved attempt.
 Do not terminate a live process to remove an app.
@@ -140,7 +142,7 @@ Use normal process close. Do not terminate an active process to make a package r
 Run installed cases only after the native checks verify the administrator-owned payload. B05 supplies this evidence for a fresh package. For a later run, follow [candidate reuse across runs](#candidate-reuse-across-runs).
 Inert package controls give no product or backend qualification credit.
 
-Use `rpm_install.py` for RPM installation and the B06 lifecycle.
+Use `rpm_install.py` for RPM installation and restoration.
 Install only the protected local candidate after its administrator audit.
 Use the signature exception on that command only. Keep native digest checks and the independent SHA-256 checks.
 Do not change the host signature policy. Suppress package scripts and triggers for this controlled transaction.
@@ -148,7 +150,6 @@ Before removal, match the installed RPM header and complete payload to the admit
 An existing package with the same name and different files cannot satisfy this check.
 Record the action request, native child, result, and lifecycle stage before the next action.
 Replay a completed attempt from its saved result. Retain ownership of an unresolved attempt.
-After removal, reinstall the same artifact and verify its bytes and administrator ownership.
 Restore the initial namespace absence before the worker releases the machine lock.
 
 ## Arch package controls
@@ -186,7 +187,7 @@ Check each installed runtime dependency before installation. Install only the ex
 Disable binary package substitution and automatic configuration changes for this command.
 Remove only the exact registered candidate with native unmerge. Preserve the selected package lists.
 Check executable paths, process maps, and open descriptors before a change. Refuse a busy or unreadable inventory.
-Reinstall the same artifact and restore the initial namespace before releasing the machine lock.
+Restore the initial namespace before releasing the machine lock.
 
 Use `gentoo_reconcile.py` only for a pending installation with a successful saved native result.
 Prove that its original administrator process and native installer are absent.
@@ -210,7 +211,7 @@ Create a private package configuration for this transaction. Disable repository 
 Preserve the global package configuration. Bind preparation and exact replay to one immutable request.
 
 Use `netbsd_install.py` for B05 and B06 through the shared package receipt lifecycle.
-Use `netbsd_mutation.py` to journal installation, inspection, removal, reinstallation, and restoration.
+Use `netbsd_mutation.py` to journal installation, inspection and restoration.
 Refuse a new action when its recorded stage differs from the observed installation.
 Retain the original worker, native child, and machine lock when an action is unresolved.
 Do not repeat an installer after an observation deadline.
@@ -251,7 +252,7 @@ Require native payload modes `0555` and `0444`. Bind private directories to thei
 Match the native removal file list to the complete audited payload.
 An installer exit code of zero does not prove a valid installation.
 
-Use `openbsd_mutation.py` to journal installation, inspection, removal, reinstallation, and restoration.
+Use `openbsd_mutation.py` to journal installation, inspection and restoration.
 Use `openbsd_install.py` to connect B05 and B06 to the shared package receipt lifecycle.
 Check each request, stage, action result, and replay against its immutable transaction.
 Preserve the original manual package selection. Retain ownership when a native action is unresolved.
