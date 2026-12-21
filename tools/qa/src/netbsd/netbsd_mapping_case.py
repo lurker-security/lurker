@@ -9,6 +9,7 @@ import shutil
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.suites.directories.directory_preferences import case_sessions, registered_native_mount_matches
 from lurker_lab.suites.storage.mount_probe import NativeMountProbe, compile_mount_probe
 from lurker_lab.suites.storage.mounted_identity import MountGuard
 from .netbsd_cryfs_mapping import cryfs_mount_matches, netbsd_cryfs_mapping
@@ -70,7 +71,24 @@ def netbsd_mapping_case(case, inputs, identity, state):
     args = [binary, "--color=never"]
     secret = secrets.token_urlsafe(32).encode("ascii")
     admitted = None
+    mounted = False
     clean = False
+
+    def owns_mount(mount):
+        # The puffs label contains only the first bytes of the vault path.
+        if (not cryfs_mount_matches(mount, vault) or mount["root"]["uid"] != identity.uid
+                or mount["fsid_authority"] != "descriptor" or mount["mountpoint"] != str(target)
+                or mount_root_metadata(vault.lstat()) != original_vault):
+            return False
+        sessions = case_sessions(vault, target)
+        if len(sessions) != 1:
+            return False
+        session = sessions[0]
+        return (session["backend"] == "cryfs" and session["readonly"] is False
+                and session["source"] == str(vault) and session["mountpoint"] == str(target)
+                and session["source_identity"] == {name: original_vault[name] for name in ("device", "inode")}
+                and session["mounted_directory"] == {name: mount["root"][name] for name in ("device", "inode")}
+                and registered_native_mount_matches(session["mount_identity"], mount, "netbsd"))
 
     def terminal(label, argv, prompts):
         result = case.private_terminal_operation(label, args + argv, case.work, environment, inputs,
@@ -99,11 +117,12 @@ def netbsd_mapping_case(case, inputs, identity, state):
         if mounted:
             descriptor = open_mount_directory(str(target))
             try:
-                admitted = probe.identity(str(target), descriptor)
+                observed = probe.identity(str(target), descriptor)
+                if owns_mount(observed):
+                    admitted = observed
             finally:
                 os.close(descriptor)
-        check_command("cryfs-mounted", bool(admitted) and cryfs_mount_matches(admitted, vault)
-                      and admitted["root"]["uid"] == identity.uid, result)
+        check_command("cryfs-mounted", admitted is not None, result)
         with MountGuard(str(target), admitted, identity.uid, probe=probe) as mounted_guard:
             observed = netbsd_cryfs_mapping(mounted_guard, vault)
         case.add_evidence("cryfs-mapping", observed)
@@ -113,12 +132,13 @@ def netbsd_mapping_case(case, inputs, identity, state):
         secret = None
         try:
             if not case.retained:
-                close_ok = admitted is None
+                close_ok = not mounted
                 if admitted is not None:
                     installed = installed_package_unchanged(state)
                     if installed.get("bytes_match") is True and installed.get("admin_owned") is True:
                         with MountGuard(str(target), admitted, identity.uid, probe=probe):
-                            pass
+                            if not owns_mount(admitted):
+                                raise ValueError("The original CryFS session changed before close")
                         closed = case.cleanup_operation("cryfs-close", args + ["unmount", str(target)],
                                                         case.work, environment, timeout_seconds=300)
                         close_ok = closed["status"] == "completed" and closed["exit"] == 0 and not case.retained
@@ -130,10 +150,11 @@ def netbsd_mapping_case(case, inputs, identity, state):
                     same_fixture = mount_root_metadata(os.fstat(base_dir)) == mount_root_metadata(fixture.lstat())
                     safe_mountpoint = mount_root_metadata(target.lstat()) == original_target
                     if (before == after and processes_before == processes_after and not case.retained
-                            and same_fixture and safe_mountpoint and shutil.rmtree.avoids_symlink_attacks):
+                            and same_fixture and safe_mountpoint and not case_sessions(vault, target)
+                            and shutil.rmtree.avoids_symlink_attacks):
                         shutil.rmtree(fixture)
                         clean = True
-        except (OSError, ValueError, KeyError, AttributeError) as error:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             case.add_evidence("cryfs-cleanup-error", {"error_type": type(error).__name__})
         finally:
             os.close(base_dir)
