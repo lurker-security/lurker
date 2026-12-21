@@ -23,9 +23,13 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   The installed abort and collection commands preserved all eleven reports.
   Revision 2 marks the interruption. The offline check verified 4,015 files.
   The recovery command released the six locks. All eleven hosts are free.
-- [ ] Remove old build and test output on the six Linux and four BSD hosts. Verify free space.
+- [x] Remove old build and test output on the six Linux and four BSD hosts. Verify free space.
+  The cleanup removed 32 build jobs, 57 pilot jobs and 20 round jobs.
+  Each host has one verified package set. Free space increased by 59 GiB in total.
 - [x] Add the complete CLI selection. Check the case order and scope on all eleven host plans.
-- [ ] Check the installed CLI selection on the coordinator. Exclude all desktop and helper cases.
+- [x] Check the installed CLI selection on the coordinator. Exclude all desktop and helper cases.
+  The installed planner checked all eleven assignments. All product rows use the CLI.
+  The approved storage types are files and file-backed directories.
 - [ ] Run the CLI suite by script. Verify reports and cleanup. Record unresolved results.
 - [ ] Update the operator instructions and check the local controls.
 
@@ -217,7 +221,9 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   It reported 12 failures, 40 errors and 147 skips. The separate script check passed all 172 tests.
   After the last code commit, the repeat of the affected controls ran 45 tests.
   Four failures and 17 errors remain. These controls are separate from the installed product results.
-- [ ] Resolve the remaining controls after the pause. Check these seven modules.
+- [x] Correct the three CLI controls for BSD V07, NetBSD CGD and package preflight.
+  All 36 checks passed. The 24 CLI command and abort checks passed.
+- [ ] Defer the build and physical disk controls. Keep the earlier observations below.
   - `packages.test_unix_stage` has 14 errors. The test manifests lack `bundled_artifacts`.
   - `storage.test_storage_options` expects nine refusals. The selection has six.
   - `storage.test_storage_payload_worker` rejects the simulated NetBSD CGD and NTFS source.
