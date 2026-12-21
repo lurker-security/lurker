@@ -34,10 +34,8 @@ ASSETS = {
 }
 NOTICES = "3076a97acea3f0b7861363f01821e94b4cfae7caa4a8d4f09ffa82f21e4a8171"
 PRIVATE_FILES = {
-    "source/pom.xml": "d0fa7d184f9fb0e7e22b4dee553b96505f88cbca4e249e493f7993e45cf71977",
-    "source/src/main/java/module-info.java": "ea8a151bf3469708679dca82ec0aa97595c24f34b2fef61a68b3f9658f2ca315",
-    "source/src/main/java/org/lurker/cryptomator/Main.java": "2a5334b00444d864e313f4ff139d8fae1871d56f131d4031aa55eee6d3e0da1b",
-    "lurker-cryptomator": "213926a4fabd5094270ee12ebd152fe74544def623e76754db3e696e52c1059a",
+    "source/pom.xml", "source/src/main/java/module-info.java",
+    "source/src/main/java/org/lurker/cryptomator/Main.java", "lurker-cryptomator",
 }
 
 
@@ -74,10 +72,10 @@ def cryptomator_files(manifest, inventory):
     required = {"mods/lurker-cryptomator-1.0.0.jar", "licenses/CRYPTOMATOR-NOTICES.md",
                 "licenses/LURKER-CRYPTOMATOR-AGPL-3.0.txt", "runtime/bin/java", "runtime/lib/modules",
                 "runtime/lib/server/libjvm.dylib", "runtime/lib/libjli.dylib", "runtime/release"}
-    if not required.issubset(files):
+    if not required.union(PRIVATE_FILES).issubset(files):
         raise ValueError("incomplete Cryptomator module, runtime or notice inventory")
     lock = hashlib.sha256(json_bytes(manifest["sources"])).hexdigest()
-    pins = PRIVATE_FILES | modules | {"source/dependencies.lock.json": lock}
+    pins = modules | {"source/dependencies.lock.json": lock}
     if any(files.get(name) != sha for name, sha in pins.items()):
         raise ValueError("Cryptomator module, launcher or source differs from the reviewed profile")
     moved = {"source": "backend-sources", "licenses": "backend-licenses", "build-evidence": "backend-build-evidence"}

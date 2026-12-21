@@ -27,7 +27,6 @@ class DistributionTests(unittest.TestCase):
         self.root = app.root
         self.enterContext(patch.dict(profile.ASSETS, {"LICENSE": sha(b"fixed source license")}))
         self.enterContext(patch.object(profile, "NOTICES", sha(json_bytes({}))))
-        self.enterContext(patch.object(profile, "PRIVATE_FILES", {}))
         go = {"source": "https://github.com/rfjakob/gocryptfs.git", "revision": "756cd453d7afe69fd2a00a7592fd2d9869a6f756",
               "go_fuse_revision": "2d50fff207d78c197869fa492eff3a79bc1d8408", "target": {"GOARCH": "arm64", "GOOS": "darwin"},
               "external_libraries": [], "mount": profile.MOUNT}
@@ -54,12 +53,14 @@ class DistributionTests(unittest.TestCase):
                 name = "lurker-" + name
             app.put(profile.HELPERS + name, image(extra_command=extra), 0o755)
         for name in ("runtime/lib/modules", "runtime/release", "mods/lurker-cryptomator-1.0.0.jar", "mods/example.jar",
+                     "source/pom.xml", "source/src/main/java/module-info.java",
+                     "source/src/main/java/org/lurker/cryptomator/Main.java",
                      "runtime/bin/java", "runtime/lib/server/libjvm.dylib", "runtime/lib/libjli.dylib", "lurker-cryptomator",
                      "licenses/CRYPTOMATOR-NOTICES.md", "licenses/LURKER-CRYPTOMATOR-AGPL-3.0.txt", "source/dependencies.lock.json"):
             path = profile.CRYPTO + name
             data = b"jar"
             if name.startswith(("source/", "licenses/")):
-                directory, filename = name.split("/")
+                directory, filename = name.split("/", 1)
                 kind = "sources" if directory == "source" else "licenses"
                 path = profile.RESOURCES + "backend-" + kind + "/cryptomator/" + filename
                 data = json_bytes(lock) if directory == "source" else b"notice"
@@ -109,6 +110,15 @@ class DistributionTests(unittest.TestCase):
         self.app.put(profile.CRYPTO + "runtime/bin/java", image(cpu=0x01000007), 0o755)
         with self.assertRaisesRegex(ValueError, "declared target"):
             profile.audit_app(self.root, None)
+
+    def test_release_source_matches_the_manifest_for_the_assigned_app(self):
+        path = "src/main/java/org/lurker/cryptomator/Main.java"
+        self.app.put(profile.RESOURCES + "backend-sources/cryptomator/" + path, b"current source")
+        with self.assertRaisesRegex(ValueError, "distribution data"):
+            profile.audit_app(self.root, None)
+        self.records["cryptomator"]["files"]["source/" + path] = sha(b"current source")
+        self.write_metadata()
+        profile.audit_app(self.root, None)
 
     def test_changed_jar_cannot_be_approved_by_editing_file_list(self):
         self.app.put(profile.CRYPTO + "mods/example.jar", b"changed")
