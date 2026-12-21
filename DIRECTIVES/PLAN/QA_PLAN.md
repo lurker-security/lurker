@@ -10,11 +10,16 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 Use [the current request](QA_NOTES.md#current-request) and [the feedback](USER_FEEDBACK.md).
 Defer all desktop work. Keep physical disks and experimental filesystems disabled.
 
-- [ ] Verify the latest release and its package origins. Identify the logs and locks for this work.
-- [ ] Add the four host exclusion rules. Check selection, preflight, reports and replay.
+- [x] Verify the latest release and its package origins. Identify the logs and locks for this work.
+  All eleven files match the size and SHA-256 in the release manifest.
+  Six locks still belong to the previous round. All six hosts have a new boot ID.
+- [x] Add the four host exclusion rules. Check selection, preflight and plan replay.
+  The CLI plan has 1,787 product cases. The rules exclude 29. The plan has 22 installation steps.
+- [ ] Check the reported counts and reasons in the installed run.
 - [ ] Add the abort command. Check the stop request, worker identity, cleanup and partial reports.
 - [ ] Recover the previous interruption. Preserve unrelated work and the selected release.
 - [ ] Remove old build and test output on the six Linux and four BSD hosts. Verify free space.
+- [x] Add the complete CLI selection. Check the case order and scope on all eleven host plans.
 - [ ] Check the installed CLI selection on the coordinator. Exclude all desktop and helper cases.
 - [ ] Run the CLI suite by script. Verify reports and cleanup. Record unresolved results.
 - [ ] Update the operator instructions and check the local controls.
@@ -201,7 +206,7 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Stop the second round at the user request. The coordinator stopped after 46 minutes and 10 seconds.
   Verify that the workers stopped on Debian, Ubuntu, Gentoo, OpenBSD and DragonFly BSD.
   All five stopped. No new round started.
-- [ ] Before another run, check the locks and installation state on the five interrupted hosts.
+- [x] Before another run, check the locks and installation state on the five interrupted hosts.
   Check the retained Mac R03 CryFS test image and lock. NetBSD completed cleanup.
 - [x] Record the remaining local control failures. The first check ran 3,744 tests during source changes.
   It reported 12 failures, 40 errors and 147 skips. The separate script check passed all 172 tests.

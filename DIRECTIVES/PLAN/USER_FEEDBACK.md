@@ -1,8 +1,9 @@
 # Test Suites feedback
 
-## TODO
+## GnuPG recipient addition
 
-### GnuPG recipient addition
+The configuration is in `tools/conf/test-exclusions.toml`.
+The planner and worker checks passed. Check the results of the next CLI round.
 
 Use this rule in the Test Suites configuration. Keep the host list in the
 configuration file. Do not put the list in the test driver.
@@ -21,6 +22,8 @@ Exclude it from the pass rate. This result does not prevent a `PASS` verdict.
 
 Run this variant on all other hosts. Keep all other GnuPG cases unchanged.
 Review the list when a host receives a GnuPG update.
+
+## TODO
 
 ### Abort a test round
 
