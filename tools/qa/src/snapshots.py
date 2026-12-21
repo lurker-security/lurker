@@ -1,6 +1,9 @@
 """Frozen snapshot identities and one aggregate for both report views."""
 
-from .classification import COLLECTION_ERRORS, counts, verdict
+from hashlib import sha256
+
+from lurker_lab.common.records import load_json
+from .classification import COLLECTION_ERRORS, CaseResult, counts, verdict
 from .receipts import choice
 from .schema import QA_STATUSES, STATUSES, digest, fields, integer, schema, sequence, text, timestamp
 
@@ -61,7 +64,24 @@ def snapshot_record(value, round_record, plan_sha256):
     return value
 
 
-def results_record(round_record, plan_sha256, snapshot, evidence, scope="round"):
+def unstarted_exclusions(plan, snapshot, inventory):
+    """Only the frozen rules can supply an exclusion without a worker receipt."""
+    from .planning.exclusions import exclusions_by_case, match_exclusion
+
+    pending = {s["host"] for s in snapshot["inputs"] if s["transfer"] in {"pending", "blocked", "missing"}
+               or (s["transfer"] == "error" and s["reason"] in {"SSH_UNREACHABLE", "DISPATCH_ERROR"})}
+    if not pending or plan["schema"] != 3:
+        return {}
+    if sha256(inventory).hexdigest() != plan["inventory_sha256"]:
+        raise ValueError("The exclusion inventory differs from the plan.")
+    rules = exclusions_by_case(load_json(inventory).get("exclusions", []))
+    if not rules:
+        return {}
+    return {row["key"]: CaseResult(row["key"], "NOT APPLICABLE", "configured", detail=match[1])
+            for row in plan["plan"] if row["host"] in pending and (match := match_exclusion(row["key"], rules))}
+
+
+def results_record(round_record, plan_sha256, snapshot, evidence, scope="round", *, exclusions=None):
     snapshot_record(snapshot, round_record, plan_sha256)
     if [item.host for item in evidence] != round_record["hosts"]:
         raise ValueError("classified inputs differ from the planned hosts")
@@ -73,6 +93,11 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
         expected = [row["key"] for row in round_record["plan"] if row["host"] == item.host]
         if [case.key for case in item.cases] != expected:
             raise ValueError("classified cases differ from the frozen selection")
+        cases_to_check = item.cases
+        if exclusions and source["transfer"] != "verified":
+            if any(case != exclusions[case.key] for case in item.cases if case.key in exclusions):
+                raise ValueError("Unstarted exclusion differs from the frozen rule.")
+            cases_to_check = [case for case in item.cases if case.key not in exclusions]
         if source["transfer"] == "verified":
             if item.manifest_sha256 != source["manifest_sha256"]:
                 raise ValueError("classified evidence differs from the snapshot manifest")
@@ -80,17 +105,17 @@ def results_record(round_record, plan_sha256, snapshot, evidence, scope="round")
             status = "NOT RUN" if source["transfer"] == "pending" else "ERROR"
             if any(case.status != ("RUNNING" if case.key == source.get("current_key") else status)
                    or case.reason != source["reason"] or (case.detail is not None and case.status != "RUNNING")
-                   or case.receipt_sha256 is not None or case.first_step is not None for case in item.cases):
+                   or case.receipt_sha256 is not None or case.first_step is not None for case in cases_to_check):
                 raise ValueError("published status differs from the collection record")
         elif source["transfer"] == "blocked":
             if any((case.status, case.reason, case.detail) != ("BLOCKED", "PREFLIGHT_BLOCKED", source["reason"])
-                   or case.receipt_sha256 is not None or case.first_step is not None for case in item.cases):
+                   or case.receipt_sha256 is not None or case.first_step is not None for case in cases_to_check):
                 raise ValueError("published block differs from the preflight observation")
         else:
             expected_status = "MISSING" if source["transfer"] == "missing" else "INVALID"
             if round_record.get("schema") == 3:
                 expected_status = "ERROR"
-            if any(case.status != expected_status for case in item.cases):
+            if any(case.status != expected_status for case in cases_to_check):
                 raise ValueError("unverified snapshot input contributed executed results")
         if scope != "round" and scope != item.host:
             continue

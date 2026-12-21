@@ -1,5 +1,6 @@
 """Publish numbered immutable reports and replay them without SSH or a model."""
 
+from dataclasses import replace
 import os
 from pathlib import Path
 import re
@@ -17,7 +18,7 @@ from .product_packages import consolidate
 from .rendering import render_views
 from .report_data import report_data
 from lurker_lab.suites.schema import integer
-from lurker_lab.suites.snapshots import results_record, snapshot_record
+from lurker_lab.suites.snapshots import results_record, snapshot_record, unstarted_exclusions
 
 
 def evidence_for(root, frozen, snapshot):
@@ -50,12 +51,15 @@ def snapshot_files(root, frozen, snapshot):
     destination = root / "reports" / str(snapshot["revision"])
     contents = {"snapshot.json": json_bytes(snapshot)}
     if frozen["presentation"]["schema"] == 2:
+        exclusions = unstarted_exclusions(frozen["plan"], snapshot, frozen["files"]["inventory.json"])
+        if exclusions:
+            evidence = [replace(item, cases=tuple(exclusions.get(c.key, c) for c in item.cases)) for item in evidence]
         accepted, results, files = consolidate(frozen, evidence, bundles, interrupted=snapshot.get("interrupted", False))
         contents.update({"report/" + name: data for name, data in files.items()})
         for scope, product in results.items():
             prefix = "" if scope == "round" else "hosts/" + scope + "/"
             # Keep the complete dispatch record for the archive reader.
-            audit = results_record(frozen["plan"], frozen["plan_sha256"], snapshot, accepted, scope)
+            audit = results_record(frozen["plan"], frozen["plan_sha256"], snapshot, accepted, scope, exclusions=exclusions)
             contents[prefix + "results.json"] = json_bytes(audit)
             product.update(revision=snapshot["revision"], cutoff=snapshot["cutoff"],
                            report="report/" + prefix + "index.html")

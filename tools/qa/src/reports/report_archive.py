@@ -13,7 +13,7 @@ from .publication import revisions
 from lurker_lab.suites.receipts import host_record
 from .report_data import REASONS, blocked_observation, presentation_record
 from lurker_lab.suites.schema import QA_STATUSES, STATUSES, digest, round_plan, timestamp
-from lurker_lab.suites.snapshots import results_record, snapshot_record
+from lurker_lab.suites.snapshots import results_record, snapshot_record, unstarted_exclusions
 
 
 def case_logs(root, host, bundle, receipt):
@@ -95,8 +95,9 @@ def read_revision(root, plan, plan_hash, revision, *, private_logs=False):
         raise ValueError("snapshot revision differs from its directory")
     published = regular_bytes(root, prefix + "results.json")
     evidence, details, host_reports = [], {}, {}
-    assignments = {}
+    assignments, exclusions = {}, {}
     if plan["schema"] == 3:
+        exclusions = unstarted_exclusions(plan, snapshot, regular_bytes(root, "inventory.json"))
         data = regular_bytes(root, "packages.json")
         if sha256(data).hexdigest() != plan["packages_sha256"]:
             raise ValueError("QA package inventory differs from the round plan")
@@ -109,11 +110,12 @@ def read_revision(root, plan, plan_hash, revision, *, private_logs=False):
                                             private_logs=private_logs, assignment=assignments.get(host))
         evidence.append(item)
         details.update(observations)
-    result = results_record(plan, plan_hash, snapshot, evidence)
+    result = results_record(plan, plan_hash, snapshot, evidence, exclusions=exclusions)
     if json_bytes(result) != published:
         raise ValueError("published round results differ from the host results or frozen plan")
     for item in evidence:
-        if host_reports[item.host] != json_bytes(results_record(plan, plan_hash, snapshot, evidence, item.host)):
+        report = results_record(plan, plan_hash, snapshot, evidence, item.host, exclusions=exclusions)
+        if host_reports[item.host] != json_bytes(report):
             raise ValueError("inconsistent published host report")
     result["hosts"] = [row | host_summary(item.inventory) | {"product_revision": item.product_revision}
                        for row, item in zip(result["hosts"], evidence, strict=True)]

@@ -24,6 +24,8 @@ class PackageCommandTests(unittest.TestCase):
             fixture = Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml"
             config.write_text("".join(line for line in fixture.read_text().replace("./results", "./lab").splitlines(True)
                                       if not line.startswith(("source_root", "build_jobs"))))
+            rules = root / "test-exclusions.toml"
+            rules.write_text('[[exclusions]]\nhosts=["debian"]\ncases=["A02"]\nvariant="gnupg-add"\nreason="No add option."\n')
             from lurker_lab.common.transport.ssh import RemoteError
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
                   patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")) as ssh,
@@ -50,8 +52,13 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(set(baseline["cases"]), {row["key"] for row in result["cases"]})
             self.assertEqual(len(result["hosts"]), 11)
             self.assertEqual(result["counts"]["PASS"], 0)
-            self.assertEqual(result["counts"]["ERROR"], len(result["cases"]))
-            self.assertEqual({case["reason"] for case in result["cases"]}, {"SSH_UNREACHABLE"})
+            self.assertEqual(result["counts"]["ERROR"], len(result["cases"]) - 1)
+            self.assertEqual({case["reason"] for case in result["cases"]}, {"SSH_UNREACHABLE", "configured"})
+            excluded, = [case for case in result["cases"] if case["status"] == "NOT APPLICABLE"]
+            self.assertTrue(excluded["key"].endswith("/gnupg-add"))
+            self.assertEqual(excluded["detail"], "No add option.")
+            self.assertIsNone(excluded["log"])
+            rules.unlink()
             self.assertTrue((archive / "reports/1" / result["report"]).is_file())
 
             from lurker_lab.suites.coordinator import collect_host
@@ -71,7 +78,8 @@ class PackageCommandTests(unittest.TestCase):
             indexed = read_revision(archive, frozen["plan"], frozen["plan_sha256"], 2)
             cases = [case for case in indexed["cases"] if case["key"].startswith("debian/")]
             self.assertTrue(cases)
-            self.assertEqual({(case["status"], case["detail"]) for case in cases}, {("BLOCKED", detail)})
+            self.assertEqual({(case["status"], case["detail"]) for case in cases},
+                             {("BLOCKED", detail), ("NOT APPLICABLE", "No add option.")})
             self.assertIn(detail, (archive / "reports/2/report/hosts/debian/index.html").read_text())
             from lurker_lab.suites.planning.repeats import read_repeat
             repeat = read_repeat(archive)

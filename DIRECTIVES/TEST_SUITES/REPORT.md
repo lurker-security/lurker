@@ -61,6 +61,9 @@ product key once. Show B05 and B06 separately as host operations.
 The pass rate is the number of passes divided by the sum of passes and
 failures. If that sum is zero, report no completed cases. An excluded
 case stays in the planned count. It cannot prevent a `PASS` verdict.
+If the host is offline or preflight stops the run, use the saved rule
+for the excluded case. Do not add a start time, a step or a log.
+Keep evidence errors visible.
 
 An [abort](ROUND.md#stop-a-round) gives a partial report. The report
 shows the round ID and sets `interrupted` to `true` in `results.json`.
