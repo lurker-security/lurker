@@ -1,6 +1,8 @@
 """Verify that native BSD file creation preserves an existing destination."""
 
+import hashlib
 import os
+import stat
 import platform
 
 from lurker_lab.common.records import atomic_bytes
@@ -44,6 +46,16 @@ def bsd_destination_recipe(host, backend):
             'assertions': checks}
 
 
+def protected_destination(record, parent, uid):
+    # On BSD the new file can inherit the group of its private parent.
+    return (parent.st_uid == uid and parent.st_mode == stat.S_IFDIR | 0o700
+            and record.get('kind') == 'regular' and record.get('valid') is True
+            and record.get('mode') == 0o100600 and record.get('links') == 1
+            and record.get('uid') == uid and record.get('gid') in {os.getgid(), parent.st_gid}
+            and record.get('bytes') == len(SENTINEL)
+            and record.get('sha256') == hashlib.sha256(SENTINEL).hexdigest())
+
+
 def bsd_destination_refusal(case, inputs, identity, state):
     case.guard()
     recipe = bsd_destination_recipe(identity.host_id, case.recipe['parameters']['backend'])
@@ -84,10 +96,8 @@ def bsd_destination_refusal(case, inputs, identity, state):
     clean = {'clean': False}
     case.cleanup = 'unknown'
     try:
-        case.check('fixture-ready', original.get('kind') == 'regular' and original.get('valid') is True
-                   and original.get('mode') == 0o100600 and original.get('links') == 1
-                   and (original.get('uid'), original.get('gid')) == (identity.uid, os.getgid())
-                   and original.get('bytes') == len(SENTINEL))
+        case.add_evidence('destination-before', original)
+        case.check('fixture-ready', protected_destination(original, payload.lstat(), identity.uid))
         parameters = recipe['parameters']
         peer = ['--member', str(payload / 'second-member')] if parameters['backend'] == 'raid1c' else []
         argv = [sudo, '-n', '--', binary, 'create', '--method', parameters['backend'],
