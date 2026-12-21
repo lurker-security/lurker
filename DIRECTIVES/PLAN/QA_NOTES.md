@@ -89,3 +89,6 @@ use subagent and interact directly with host is fine for high impact critical wo
 
 for chores, you can also ssh to the build host yourself
 ```
+
+The lead can use SSH directly from the coordinator for a necessary host check.
+Keep product runs under script control.

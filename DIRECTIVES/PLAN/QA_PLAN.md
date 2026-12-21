@@ -10,8 +10,8 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check the catalog and the installed product interface. Identify gaps and obsolete cases.
 - [x] Isolate physical disk cases and experimental filesystem cases. Disable both modules for all commands.
 - [ ] Select installed product tests only. Remove obsolete cases. Separate CLI and desktop groups.
-- [ ] Verify the stable vault matrix, reference filesystems, directories, files and platform cases.
-- [ ] Check CLI help, subcommands, options, arguments and errors against fixed expectations.
+- [x] Verify the stable vault matrix, reference filesystems, directories, files and platform cases.
+- [x] Check CLI help, subcommands, options, arguments and errors against fixed expectations.
 - [ ] Check desktop controls, forms, rendering and actions with native input. Protect private data.
 - [ ] Save safe screenshots and test logs. Check the evidence and reject invalid files.
 - [ ] Generate a separate report package on each host. Use a fixed template.
@@ -19,6 +19,14 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [ ] Update the specifications, inventory and shell instructions. Check the suite and report tools.
 - [ ] Run the command on all 11 hosts with the supplied release. Wait for collection and report generation.
 - [ ] Check the reports and final status. Fix suite defects. Repeat the command as necessary.
+
+## Verified selection
+
+- The planner checks 179 writable host, vault method and filesystem combinations.
+- OpenBSD also checks read-only VeraCrypt ext4 import.
+- All six Linux profiles include 18 login-user combinations each.
+- A01 has 30 action cases per host. Each case checks help, options and arguments.
+- These checks validate the suite. The installed product run remains open.
 
 ## Initial checks
 
