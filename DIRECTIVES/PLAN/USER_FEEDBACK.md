@@ -3,7 +3,9 @@
 ## GnuPG recipient addition
 
 The configuration is in `tools/conf/test-exclusions.toml`.
-The planner and worker checks passed. Check the results of the next CLI round.
+The planner and worker checks passed. The Fedora report keeps the configured
+reason and records no start time or steps for the excluded action. Check the
+remaining reports after collection.
 
 Use this rule in the Test Suites configuration. Keep the host list in the
 configuration file. Do not put the list in the test driver.

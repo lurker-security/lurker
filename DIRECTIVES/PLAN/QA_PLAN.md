@@ -30,8 +30,14 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Check the installed CLI selection on the coordinator. Exclude all desktop and helper cases.
   The installed planner checked all eleven assignments. All product rows use the CLI.
   The approved storage types are files and file-backed directories.
-- [ ] Run the CLI suite by script. Verify reports and cleanup. Record unresolved results.
-- [ ] Update the operator instructions and check the local controls.
+- [x] Start the CLI round by script. The coordinator started eleven workers.
+- [x] Update the operator instructions. Check the command help and all 296 local links.
+- [x] Fix evidence transfer retries after a stop. All 41 coordinator checks passed.
+- [x] Check the saved OpenBSD link inputs and the 300-second RPM audit limit locally.
+- [x] Remove the extra answer for link refusals. All 22 CLI action checks passed.
+- [ ] Finish the local checks. Verify reports and cleanup. Record unresolved results.
+- [ ] Check the OpenBSD and RPM changes with the installed suite.
+- [ ] Check the DragonFly BSD terminal after the timeout. Keep its lock while active.
 
 ## Earlier work
 
@@ -223,11 +229,9 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   Four failures and 17 errors remain. These controls are separate from the installed product results.
 - [x] Correct the three CLI controls for BSD V07, NetBSD CGD and package preflight.
   All 36 checks passed. The 24 CLI command and abort checks passed.
-- [ ] Defer the build and physical disk controls. Keep the earlier observations below.
+- [ ] Defer the build and physical disk controls.
   - `packages.test_unix_stage` has 14 errors. The test manifests lack `bundled_artifacts`.
-  - `storage.test_storage_options` expects nine refusals. The selection has six.
-  - `storage.test_storage_payload_worker` rejects the simulated NetBSD CGD and NTFS source.
-  - `test_physical_mac` and `test_preflight` have missing test inputs or references.
+  - `test_physical_mac` has missing test inputs or references.
   - `test_release` has two failed checks. `test_workspace` expects a DragonFly BSD build step.
   Check the scope before changing a control. Keep build and setup cases out of the product suite.
 - [x] Pause work at the user request.
