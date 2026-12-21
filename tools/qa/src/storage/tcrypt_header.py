@@ -20,8 +20,14 @@ def expected_tcrypt_header(cipher):
     return {'format': 'veracrypt', 'cipher': cipher} | {name: value for name, value, _ in HEADER_FIELDS.values()}
 
 
-def tcrypt_header_profile(transcript):
+HEADER_CHECKS = {name for name, _, _ in HEADER_FIELDS.values()} | {'banner', 'cipher', 'unique'}
+
+
+def tcrypt_header_profile(transcript, *, checks=None):
     """Return only the admitted public metadata fields from one closed header."""
+    if checks is None:
+        checks = {}
+    checks.update(dict.fromkeys(HEADER_CHECKS, False))
     if len(transcript) > 16 * 1024:
         return None
     lines = bytes(transcript).splitlines()
@@ -30,15 +36,20 @@ def tcrypt_header_profile(transcript):
     if len(starts) != 1:
         return None
 
+    checks['banner'] = True
     fields = {}
     for line in lines[starts[0] + 1:]:
         name, separator, value = line.partition(b':')
+        name = name.strip(b' \t')
         if not separator or (name not in HEADER_FIELDS and name != b'Cipher chain'):
             continue
         if name in fields:
             return None
         fields[name] = value.strip(b' \t')
-    if any(fields.get(label) != raw for label, (_, _, raw) in HEADER_FIELDS.items()):
+    checks['unique'] = True
+    checks.update({name: fields.get(label) == raw for label, (name, _, raw) in HEADER_FIELDS.items()})
+    checks['cipher'] = any(fields.get(b'Cipher chain') == cipher.encode('ascii') for cipher in TCRYPT_CIPHERS)
+    if not all(checks.values()):
         return None
     for cipher in TCRYPT_CIPHERS:
         if fields.get(b'Cipher chain') == cipher.encode('ascii'):

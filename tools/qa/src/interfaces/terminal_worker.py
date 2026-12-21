@@ -278,9 +278,10 @@ def serve(root, credentials):
             result['generated_passphrase_valid'] = bool(not failure and child_status is not None and eof
                                                        and generated_passphrase_valid(transcript))
         if options.get('output_profile') == 'tcrypt-header':
-            result['tcrypt_header'] = (
-                tcrypt_header_profile(transcript) if not failure and result['exit'] == 0 and eof else None
-            )
+            checks = {}
+            valid_read = not failure and result['exit'] == 0 and eof
+            result['tcrypt_header'] = tcrypt_header_profile(transcript if valid_read else b'', checks=checks)
+            result['tcrypt_checks'] = checks
         if authority is not None:result['loop_proof_processes']=authority.active()
         if lease_required:
             result['lease_retirement']={'required':True,'complete':not resource_retained,'observation':authority.retirement}

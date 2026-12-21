@@ -126,6 +126,7 @@ with open(sys.argv[1], 'rb') as source: tty.write(b'\\n' + source.read())
 """
         result = self.execute(code, extra=[transcript], output_profile='tcrypt-header', withhold_output=True)
         self.assertTrue(result['protocol_valid'], result)
+        self.assertTrue(all(result['tcrypt_checks'].values()))
         self.assertEqual(result['tcrypt_header'], {'format': 'veracrypt', 'cipher': 'aes', 'header_version': 5,
                                                    'flags': 0, 'sector_bytes': 512, 'payload_offset_bytes': 131072,
                                                    'payload_bytes': 536608768, 'pbkdf2_hash': 'sha512',
@@ -134,6 +135,12 @@ with open(sys.argv[1], 'rb') as source: tty.write(b'\\n' + source.read())
             if path.is_file():
                 self.assertNotIn(b'VERACRYPT header information', path.read_bytes(), str(path))
         self.assert_private()
+
+    def test_header_diagnostics_publish_only_boolean_fields(self):
+        checks = {}
+        self.assertIsNone(tcrypt_header_profile(TCRYPT_TRANSCRIPT.replace(b'536608768', SECRET), checks=checks))
+        self.assertEqual([field for field, ok in checks.items() if not ok], ['payload_bytes'])
+        self.assertTrue(all(type(value) is bool for value in checks.values()))
 
     def test_native_header_rejects_wrong_format_geometry_cipher_and_duplicate_fields(self):
         for cipher in (b'aes', b'serpent', b'twofish'):
