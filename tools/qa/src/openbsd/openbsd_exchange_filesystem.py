@@ -18,11 +18,13 @@ OPENBSD_EXCHANGE_TOOLS = {
 
 
 def require_openbsd_exchange_tools(case, filesystem):
-    try:
-        for tool in OPENBSD_EXCHANGE_TOOLS[filesystem]:
-            root_path(tool)
-    except (OSError, ValueError):
-        case.block('setup', {'capability': 'native-openbsd-' + filesystem + '-tools'})
+    for tool in OPENBSD_EXCHANGE_TOOLS[filesystem]:
+        try:
+            # The administrator runs these tools.
+            if not root_path(tool).stat().st_mode & 0o111:
+                raise ValueError('The filesystem tool has no execute permission')
+        except (OSError, ValueError):
+            case.block('setup', {'capability': 'native-openbsd-' + filesystem + '-tools', 'path': tool})
 
 
 def openbsd_exchange_extent(unit, label, container_bytes):

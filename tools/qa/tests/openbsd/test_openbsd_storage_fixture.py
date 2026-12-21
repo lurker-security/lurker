@@ -8,12 +8,29 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json
+from lurker_lab.suites.openbsd import openbsd_exchange_filesystem as exchange
 from lurker_lab.suites.openbsd import openbsd_plain_ffs as backing
 from lurker_lab.suites.openbsd import openbsd_storage_fixture as fixture
 from lurker_lab.suites.openbsd.openbsd_plain_ffs import openbsd_plain_ffs_label, openbsd_plain_ntfs_daemon
 
 
 class OpenBSDStorageAuthorityTests(unittest.TestCase):
+    def test_exchange_filesystems_need_executable_format_and_mount_tools(self):
+        for filesystem, tools in exchange.OPENBSD_EXCHANGE_TOOLS.items():
+            for blocked in (None, *tools):
+                with self.subTest(filesystem=filesystem, blocked=blocked):
+                    case = Mock()
+                    paths = {tool: Mock() for tool in tools}
+                    for tool, path in paths.items():
+                        path.stat.return_value.st_mode = 0o600 if tool == blocked else 0o700
+                    with patch.object(exchange, 'root_path', side_effect=paths.__getitem__):
+                        exchange.require_openbsd_exchange_tools(case, filesystem)
+                    if blocked:
+                        case.block.assert_called_once_with(
+                            'setup', {'capability': 'native-openbsd-' + filesystem + '-tools', 'path': blocked})
+                    else:
+                        case.block.assert_not_called()
+
     def test_plain_ffs_reopen_requires_its_confirmed_reboot_authority(self):
         request = {'schema': 1, 'action': 'reopen', 'transaction': 'a' * 32, 'lock': {}}
         with (patch('platform.system', return_value='OpenBSD'),

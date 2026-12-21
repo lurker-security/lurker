@@ -15,8 +15,8 @@ from lurker_lab.suites.directories.directory_preferences import (DirectoryPrefer
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
-from .openbsd_plain_ffs import (OPENBSD_NTFS_FORMAT, OPENBSD_NTFS_MOUNT, OPENBSD_PLAIN_BACKINGS,
-                                administrator_openbsd_plain_ffs_source)
+from .openbsd_exchange_filesystem import require_openbsd_exchange_tools
+from .openbsd_plain_ffs import OPENBSD_PLAIN_BACKINGS, administrator_openbsd_plain_ffs_source
 from .openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
 from .openbsd_worker_loss import OpenBSDWorkerLoss
 
@@ -63,12 +63,7 @@ class OpenBSDPreferences(DirectoryPreferences):
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': 'openbsd.ffs2-preferences-tools', 'problem': str(error)})
         if self.filesystem == 'ntfs':
-            try:
-                for tool in (OPENBSD_NTFS_FORMAT, OPENBSD_NTFS_MOUNT):
-                    if not os.access(root_path(tool), os.X_OK):
-                        raise ValueError('OpenBSD NTFS backing requires executable native tools')
-            except (OSError, ValueError) as error:
-                case.block('setup', {'capability': 'openbsd.ntfs-preferences-tools', 'problem': str(error)})
+            require_openbsd_exchange_tools(case, self.filesystem)
         self.program = administrator_openbsd_plain_ffs_source(self.filesystem, allow_reboot=self.reboot_backing)
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         _, self.point = openbsd_preferences_paths(self.transaction)
