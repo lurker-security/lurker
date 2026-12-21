@@ -456,12 +456,15 @@ class ConsoleCollectionControls(unittest.TestCase):
         popen = subprocess.Popen
 
         from lurker_lab.suites.planning.qa_catalog import qa_catalog
-        base, rows = qa_catalog(reboot_hosts=set(), cases=["B05"])
+        base, rows = qa_catalog(reboot_hosts=set(), cases=["S01"])
         recipes, selected = {}, []
         for row in rows:
-            if row['id'] != 'B05':
+            if row['id'] != 'S01':
                 continue
+            # One inert command per assigned package. No installation in this control.
+            row = row | {'requires': []}
             recipe = base['recipes'][row['recipe_sha256']] | {
+                'requires': [], 'artifact_kind': 'package',
                 'assertions': [{'id': identifier, 'comparison': 'exact', 'expected': expected}]}
             digest = hashlib.sha256(json_bytes(recipe)).hexdigest()
             recipes[digest] = recipe
@@ -566,7 +569,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                        for name in ('connect', 'connect_ex', 'sendto')]
             native = {'native_identity': lambda host: control.identities[host.id], 'HostLock': host_lock,
                       'tools_identity': fixtures.tool_identity, 'observe_inputs': observe,
-                      'checkout_source': unittest.mock.Mock(side_effect=AssertionError('QA checkout')), 'install_assignment': run_case,
+                      'checkout_source': unittest.mock.Mock(side_effect=AssertionError('QA checkout')), 'execute_case': run_case,
                       'case_capacity': capacity}
             for name, value in native.items():
                 context.enter_context(patch.object(worker, name, value))
@@ -596,9 +599,10 @@ class ConsoleCollectionControls(unittest.TestCase):
                 results = read_json(published / "results.json")
                 causes = {case["key"].split("/")[0]: case["reason"] for case in results["cases"]
                           if case["status"] == "ERROR"}
-                expected = dict.fromkeys(("archlinux", "ubuntu", "dragonflybsd", "fedora", "netbsd"),
+                # FreeBSD still claims a pass in its report after removal of the receipt.
+                expected = dict.fromkeys(("archlinux", "ubuntu", "dragonflybsd", "fedora", "netbsd", "freebsd"),
                                          "RESULT_INTEGRITY_ERROR")
-                expected.update(gentoo="WORKER_STOPPED", openbsd="script-error", freebsd="RESULT_ABSENT")
+                expected.update(gentoo="WORKER_STOPPED", openbsd="script-error")
                 self.assertEqual(causes, expected)
                 self.assertEqual(results["counts"]["PASS"], 3)
                 self.assertEqual(results["counts"]["FAIL"], 0)
@@ -614,7 +618,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                 by_name = {case["key"].split("/")[0]: case for case in results["cases"]}
                 self.assertIn("Python", by_name["ubuntu"]["detail"])
                 self.assertEqual(by_name["fedora"]["first_step"], identifier)
-                page = (control.site.roots['test_root'] / "full-report/index.html").read_text()
+                page = (published / 'report/index.html').read_text()
                 for cause in ("fixture-reader", "fixture-driver", "case-storage-capacity"):
                     self.assertIn(cause, page)
                 record, = (control.root / "hosts/openbsd").glob("*/evidence/*-capacity.json")
