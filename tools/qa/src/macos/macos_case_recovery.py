@@ -132,7 +132,7 @@ def recover_image(root, site):
         if pending:
             if isinstance(image, dict):
                 from .macos_cryfs_recovery import release_mount
-                image = release_mount(target, python, root, image)
+                image = release_mount(target, root, image)
             program = ('import json,sys\n' + getsource(case_directory) + '\n' + getsource(closed_image)
                        + '\nprint(json.dumps(closed_image(*json.load(sys.stdin))))')
             request = [str(target.job), image, target.identity.uid, target.identity.sudo]

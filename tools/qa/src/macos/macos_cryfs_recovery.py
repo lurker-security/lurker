@@ -111,9 +111,11 @@ def release(request):
     return dict(image=str(image.source), closed=True)
 
 
-def release_mount(target, python, root, claim):
+def release_mount(target, root, claim):
     launch = read_json(root / "launch/macos/request.json")
-    request = claim | dict(job=str(target.job), archive=launch["tools_path"], digest=sha256_file(root / "tools.zip"))
+    if launch["tools_sha256"] != sha256_file(root / "tools.zip"):
+        raise ValueError("The original Mac worker archive changed.")
+    request = claim | dict(job=str(target.job), archive=launch["tools_path"], digest=launch["tools_sha256"])
     program = """import hashlib, json, sys
 from pathlib import Path
 request = json.load(sys.stdin)
@@ -122,7 +124,8 @@ if archive.is_symlink() or hashlib.sha256(archive.read_bytes()).hexdigest() != r
     raise ValueError("The original Mac tool archive changed.")
 sys.path.insert(0, str(archive))
 """ + getsource(close_session) + "\n" + getsource(release) + "\nprint(json.dumps(release(request)))"
-    proof = run(target, python, program, request, timeout=300)
+    # Only the login worker loads the suite. The system Python runs package restoration.
+    proof = run(target, launch["python"], program, request, timeout=300)
     if proof.get("closed") is not True or proof["image"] != str(Path(claim["binding"]["source"]).parents[2] / "backing.dmg"):
         raise ValueError("Mac image release is incomplete.")
     atomic_json(target.output / "cryfs-close.json", proof)

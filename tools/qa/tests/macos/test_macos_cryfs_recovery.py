@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.macos.macos_cryfs_recovery import close_session
+from lurker_lab.common.records import atomic_json, sha256_file
+from lurker_lab.suites.macos.macos_cryfs_recovery import close_session, release_mount
 
 
 class FailedCloseTests(unittest.TestCase):
@@ -32,6 +33,22 @@ class FailedCloseTests(unittest.TestCase):
     def close(self):
         close_session(dict(binding=self.binding, cli="/cli", sha256="original"),
                       self.root, self.source, self.point, self.processes)
+
+    def test_only_the_original_login_python_can_load_the_frozen_suite(self):
+        launch = self.root / "launch/macos/request.json"
+        archive = self.root / "tools.zip"
+        archive.write_bytes(b"verified worker")
+        atomic_json(launch, dict(python="/login/python", tools_path="/work/tools.zip", tools_sha256=sha256_file(archive)))
+        image = str(Path(self.binding["source"]).parents[2] / "backing.dmg")
+        target = Mock(job=self.root, output=self.root)
+        with patch("lurker_lab.suites.macos.macos_cryfs_recovery.run", return_value=dict(closed=True, image=image)) as run:
+            self.assertEqual(release_mount(target, self.root, dict(binding=self.binding)), image)
+            self.assertEqual(run.call_args.args[1], "/login/python")
+            self.assertFalse(run.call_args.kwargs.get("admin"))
+            archive.write_bytes(b"other worker")
+            with self.assertRaisesRegex(ValueError, "archive changed"):
+                release_mount(target, self.root, dict(binding=self.binding))
+            run.assert_called_once()
 
     def test_only_recorded_source_can_close(self):
         self.close()
