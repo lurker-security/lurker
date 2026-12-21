@@ -97,7 +97,8 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Resolve the Mac system path for the job. The 27 controls passed. R06 verified the fixtures and CLI write.
 - [x] Verify release after an incomplete Mac desktop open. The recovery command checked the original inventory.
 - [x] Check process exit separately from a successful Mac action. The 34 controls passed.
-- [ ] Verify the Mac desktop input. Check S07 and window capture. The system refused screen capture.
+- [x] Verify the Mac desktop input. S05, S06, S07, R06 and both S10 cases passed in the second round.
+- [ ] Check Mac screen capture after the system permits it. S09 reports the missing permission.
 
 ## First complete run
 
@@ -124,7 +125,8 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Record file tool errors with fixed labels. All 125 checks passed.
 - [x] Add two desktop file cases per host. All 89 driver, planner and report checks passed.
   The plan has 1,913 product cases. It has 60 common variants, 173 shared variants and 238 single-host variants.
-- [ ] Check both S10 file cases on the installed desktops. Check the next OpenBSD S06 result.
+- [x] Check both S10 file cases on the installed desktops. All ten X11 hosts and the Mac passed.
+- [ ] Check the next OpenBSD S06 result.
 - [x] Check the Ubuntu V02 backing directory. The long path was incomplete with the ZFS link option.
   All 33 checks passed. The original lock and test file record match.
 - [x] Verify Ubuntu V02 release after collection.
@@ -182,7 +184,18 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 
 - [x] Finish the current recovery change. Keep the original results.
 - [ ] Wait for the second round and verify its report. Start no further product round.
-- [ ] Record the remaining local control failures. Pause at the user request.
+- [x] Record the remaining local control failures. The first check ran 3,744 tests during source changes.
+  It reported 12 failures, 40 errors and 147 skips. The separate script check passed all 172 tests.
+  After the last code commit, the repeat of the affected controls ran 45 tests.
+  Four failures and 17 errors remain. These controls are separate from the installed product results.
+- [ ] Resolve the remaining controls after the pause. Check these seven modules.
+  - `packages.test_unix_stage` has 14 errors. The test manifests lack `bundled_artifacts`.
+  - `storage.test_storage_options` expects nine refusals. The selection has six.
+  - `storage.test_storage_payload_worker` rejects the simulated NetBSD CGD and NTFS source.
+  - `test_physical_mac` and `test_preflight` have missing test inputs or references.
+  - `test_release` has two failed checks. `test_workspace` expects a DragonFly BSD build step.
+  Check the scope before changing a control. Keep build and setup cases out of the product suite.
+- [ ] Pause at the user request after report verification and closeout.
 
 The second run uses test tool `f66e9dbbc` and the same release as the first run.
 It does not use the later GnuPG rule or the new timeout and socket checks.
