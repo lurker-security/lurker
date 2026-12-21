@@ -1,6 +1,7 @@
 """Run the fixed local coordinator fixtures and publish their private evidence."""
 
 import argparse
+import inspect
 from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
 from io import StringIO
@@ -11,17 +12,17 @@ import unittest
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.suites.control_evidence import CONTROLS, observation
+from lurker_lab.suites.control_evidence import CONTROLS, FORMAT, observation
 from lurker_lab.suites.reports.full_report import publish_full_report
 
 
 def execute(name):
-    source = Path(__file__).with_name(name.split(".")[0] + ".py")
-    stamp = sha256_file(source)
     suite = unittest.TestLoader().loadTestsFromName(name)
     if [case.id() for case in suite] != [name]:
         raise ValueError("unknown coordinator check " + name)
     case, = suite
+    source = Path(inspect.getfile(type(case)))
+    stamp = sha256_file(source)
     output = StringIO()
     with redirect_stdout(output), redirect_stderr(output):
         result = unittest.TextTestRunner(stream=output, verbosity=2).run(suite)
@@ -48,7 +49,7 @@ def run(output):
             stamp = sha256(data).hexdigest()
             atomic_bytes(traces / (stamp + ".json"), data)
             records[name] = {"name": name, "sha256": stamp}
-        packet = {"format": "coordinator-v2", "check": check, "observations": [records[name] for name in names]}
+        packet = {"format": FORMAT, "check": check, "observations": [records[name] for name in names]}
         result = observation(output, check, traces.name, packet)
         atomic_json(output / "supplemental" / check / "coordinator" / (traces.name + ".json"), packet)
         statuses.add(result["status"])

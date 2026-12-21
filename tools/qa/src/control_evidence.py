@@ -45,8 +45,25 @@ ORIGINAL = {
 
 
 DAMAGED = CONSOLE + "package_integrity_worker_crash_and_script_error_are_distinct"
-CONTROLS = ORIGINAL | {key: [*ORIGINAL[key], DAMAGED] for key in ("T08", "T09")}
-SELECTIONS = {"coordinator-v1": ORIGINAL, "coordinator-v2": CONTROLS}
+V2 = ORIGINAL | {key: [*ORIGINAL[key], DAMAGED] for key in ("T08", "T09")}
+PRODUCT = "reports.test_product_packages.ProductReportTests.test_"
+SCOPE = "planning.test_qa_catalog.PermissionSelection.test_"
+FORMAT = "coordinator-v3"
+CONTROLS = V2 | {
+    "T04-preflight": [MIXED, "test_qa_planner.PackagePlannerTests.test_build_assignment_without_ssh_or_package_copy",
+                      SCOPE + "package_qa_never_constructs_source_or_build_cases",
+                      SCOPE + "disk_permissions_do_not_enable_disabled_procedures"],
+    "T13": [PRODUCT + "closed_package_replays_with_matching_files_and_links",
+            PRODUCT + "copied_reports_verify_without_a_site_or_archive"],
+    "T14": [*V2["T14"][:2], PRODUCT + "changed_missing_extra_and_linked_files_fail_verification",
+            PRODUCT + "broken_or_external_link_and_missing_anchor_are_rejected",
+            PRODUCT + "evidence_has_to_match_the_case_after_copy"],
+    "T15": [PRODUCT + "a_new_top_manifest_cannot_hide_an_invalid_host_or_bad_summary",
+            PRODUCT + "operations_cannot_add_a_product_failure_or_hide_incomplete_cleanup"],
+    "T18": [PRODUCT + "missing_host_has_a_status_and_no_fabricated_log",
+            PRODUCT + "changed_extra_or_missing_report_cannot_contribute_passes_or_images"],
+}
+SELECTIONS = {"coordinator-v1": ORIGINAL, "coordinator-v2": V2, FORMAT: CONTROLS}
 
 
 def observation(output, check, run, packet):

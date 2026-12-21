@@ -18,16 +18,16 @@ Record the exit, ordered event trace, case counts and digest of each output.
 | T10 | Block a required driver. Fail an independent product assertion on another host. | Keep both causes. Return FAIL and exit 1. Continue unrelated cases. |
 | T11 | Exceed the storage action deadline while its native worker is still live. | For a verified product timeout, record FAIL. For loss of observation alone, record ERROR at the collection deadline. Retain the resource and lock. Never start a replacement worker. |
 | T12 | Change a verified case receipt after terminal publication. Replay the earlier snapshot. | Detect the conflict. Replay the verified input and require identical HTML. |
-| T13 | Supply markup, Unicode, a long case key and a redacted multiline log larger than 4096 bytes. | Display literal text. End the excerpt on a complete character. Verify the full log length and link. |
-| T14 | Supply a traversal path, absolute path, symbolic link or external URL in an evidence manifest. | Reject the bundle before copying or linking its contents. No reference leaves the evidence root. |
-| T15 | Render 101 cases on each of eleven hosts. Assign three hosts PASS and two each FAIL, BLOCKED, MISSING and INVALID. | In the new view, count 303 PASS, 202 FAIL, 202 BLOCKED and 404 ERROR from the legacy inputs. Show 20 exceptions and 788 additional exceptions. Preserve 1111 detail rows. |
+| T13 | Replay a closed report and verify the host and coordinator copies offline. | The files and links match. The copy check needs no site or archive. |
+| T14 | Change a file, add a link or replace evidence with a different case. | Reject missing, extra, unsafe, damaged or unrelated files and links. |
+| T15 | Change a host summary or give an installation operation an incomplete result. | Reject false totals. Keep operations outside product counts. Require cleanup. |
 | T16 | Change only the baseline recipe digest for one formerly passing case. Fail that case. | The current case is FAIL. Mark the comparison incomparable. Never label it a new regression from that baseline. |
 | T17 | Make host scratch space smaller than the recipe reserve. Leave adequate space on another host. | Refuse allocation on the first host. Record its measured bytes and required reserve. The other host continues. |
-| T18 | Render an empty presentation scope, then a host with one BLOCKED case and no log. | Show “No cases” for the empty scope. Use no zero-denominator bar. The blocked case has a reason and no broken log link. |
+| T18 | Omit a host or supply an invalid host report. | Report missing results without invented logs. Accept no passes or images from an invalid report. |
 | T19 | Run the fixed eleven-host round with no model credentials, model client, agent executable or inference endpoint. | All eleven workers finish the passing fixture. Compare the event trace to the fixed command list. Require zero model calls and the same report bytes on replay. |
 
 T01, T03, T05–T10 and T19 use a reduced planner fixture with one required case per host.
-T15 uses synthetic legacy inputs to test counting and compatibility. Also verify progress in the [six-status report](REPORT.md#classify-each-planned-key).
+Use the [six case statuses](REPORT.md#classify-each-planned-key). Keep earlier control records with their own check lists.
 Give one key each status. Count six keys, two executed cases and three exceptions. Replay must not modify its input.
 For each template test, render the host summary, host detail, round summary and round detail.
 Open the output with the network disabled. Check local links and fragment targets.

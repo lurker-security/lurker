@@ -88,12 +88,12 @@
     "T10": "Block a required driver. Fail an independent product assertion on another host.",
     "T11": "Exceed the storage action deadline while its native worker is still live.",
     "T12": "Change a verified case receipt after terminal publication. Replay the earlier snapshot.",
-    "T13": "Supply markup, Unicode, a long case key and a redacted multiline log larger than 4096 bytes.",
-    "T14": "Supply a traversal path, absolute path, symbolic link or external URL in an evidence manifest.",
-    "T15": "Render 101 cases on each of eleven hosts. Assign three hosts PASS and two each FAIL, BLOCKED, MISSING and INVALID.",
+    "T13": "Replay a closed report and verify the host and coordinator copies offline.",
+    "T14": "Change a file, add a link or replace evidence with a different case.",
+    "T15": "Change a host summary or give an installation operation an incomplete result.",
     "T16": "Change only the baseline recipe digest for one formerly passing case. Fail that case.",
     "T17": "Make host scratch space smaller than the recipe reserve. Leave adequate space on another host.",
-    "T18": "Render an empty presentation scope, then a host with one BLOCKED case and no log.",
+    "T18": "Omit a host or supply an invalid host report.",
     "T19": "Run the fixed eleven-host round with no model credentials, model client, agent executable or inference endpoint."
   },
   "Saved package controls": {

@@ -14,6 +14,15 @@ class StandaloneResultsTests(unittest.TestCase):
         self.root = Path(directory.name)
         self.labels = report_labels()
 
+    def test_active_coordinator_controls_identify_current_checks(self):
+        from lurker_lab.suites.control_evidence import CONTROLS, FORMAT, SELECTIONS
+        self.assertIs(SELECTIONS[FORMAT], CONTROLS)
+        self.assertNotEqual(SELECTIONS["coordinator-v2"]["T04-preflight"], CONTROLS["T04-preflight"])
+        for name in sorted({name for checks in CONTROLS.values() for name in checks}):
+            with self.subTest(name=name):
+                suite = unittest.TestLoader().loadTestsFromName(name)
+                self.assertEqual([case.id() for case in suite], [name])
+
     def test_native_script_results_preserve_retries_and_scoped_observations(self):
         path = self.root / "supplemental/firefox/debian"
         atomic_json(path / "second.json", {"status": "passed", "cases": [{"name": "profile", "status": "passed"}]})
