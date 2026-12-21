@@ -1,6 +1,7 @@
 """Exercise the Mac R08 refusal with an inert CLI and a private miniature image."""
 
 import hashlib
+import os
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
@@ -39,6 +40,10 @@ class MacKeyfileControls(unittest.TestCase):
                 original = key.with_name('original.bin').read_bytes()
                 self.assertTrue(original.startswith(b'\x00\n'))
                 self.assertEqual(key.read_bytes(), b'\x01' + original[1:])
+                if fault in ('ctime', 'mtime'):
+                    info = lifecycle.source.stat()
+                    delta = int(fault == 'mtime') * 10**9
+                    os.utime(lifecycle.source, ns=(info.st_atime_ns, info.st_mtime_ns + delta))
                 if fault == 'changed':
                     lifecycle.source.write_bytes(b'altered image')
                 if fault == 'plaintext':
@@ -57,6 +62,12 @@ class MacKeyfileControls(unittest.TestCase):
         self.assertEqual(result['status'], 'PASS')
         self.assertEqual(calls, [('create', 'original.bin'), ('open', 'clone.bin'),
                                  ('changed-keyfile', 'changed.bin'), ('reopen', 'clone.bin')])
+
+    def test_preserved_mtime_allows_a_status_change_but_modified_content_time_fails(self):
+        result, _ = self.run_variant('ctime')
+        self.assertEqual(result['status'], 'PASS')
+        result, _ = self.run_variant('mtime')
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'changed-keyfile-ciphertext-stable'))
 
     def test_rejects_wrong_diagnostic_success_attached_storage_and_changed_inputs(self):
         for fault, assertion in [('diagnostic', 'refused'), ('accepted', 'refused'), ('attached', 'no-mount'),

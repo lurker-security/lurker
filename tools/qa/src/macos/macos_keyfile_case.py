@@ -160,7 +160,9 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
                            and mount_root_metadata(point.lstat()) == underlay and not any(point.iterdir()))
                 after = self.closed_ciphertext(VERACRYPT_FILE_BYTES)
                 case.add_evidence('changed-keyfile-ciphertext', {'before': before, 'after': after})
-                case.check('changed-keyfile-ciphertext-stable', before == after)
+                # A refused VeraCrypt open can update ctime while mtime stays the same.
+                # Keep the system change time in the evidence. Check all other fields.
+                case.check('changed-keyfile-ciphertext-stable', before | {'ctime_ns': after['ctime_ns']} == after)
         case.check('binary-keyfiles-unchanged', {name: keyfile_snapshot(path) for name, path in paths.items()} == keys)
         case.check('ciphertext-identity-stable', self.source_unchanged())
 
