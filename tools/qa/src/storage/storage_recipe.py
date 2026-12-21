@@ -132,6 +132,12 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
         if filesystem is not None or backend not in (None, default_storage_profile(host)['backend']):
             raise ValueError('desktop handoff requires the default native file profile')
         return desktop_handoff_recipe(host)
+    if identifier == 'R07':
+        from lurker_lab.suites.dragonfly.dragonfly_credential import dragonfly_credential_recipe
+        if (host != 'dragonflybsd' or filesystem is not None or backend not in (None, 'luks1')
+                or credential not in (None, 'passphrase')):
+            raise ValueError('The R07 file case requires the default DragonFly LUKS1 vault')
+        return dragonfly_credential_recipe()
     if identifier == 'R08':
         from .storage_keyfile_regression import (dragonfly_keyfile_regression_recipe, freebsd_keyfile_regression_recipe,
                                                  linux_keyfile_regression_recipe)

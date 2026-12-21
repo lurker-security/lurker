@@ -39,7 +39,7 @@ def linux_installed_lease_tools(state,binary):
 
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner, after_reboot=False):
-        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','V10','R01','R04','R06','R08','D02','D04','D05',
+        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','V10','R01','R04','R06','R07','R08','D02','D04','D05',
                                          'L03','L04','L05','N01','N03','N04','N06','Y01',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         parameters = case.recipe['parameters']
@@ -129,6 +129,7 @@ class CliStorageFrontend:
         paths=(image,mountpoint)
         if self.binding is not None and self.binding!=paths:raise ValueError('CLI storage changed its original fixture paths')
         closing=action.startswith('close-');linux=self.identity.system=='Linux'
+        entry = self.case.recipe['id'] == 'R07' and not closing
         if closing:
             if passphrase is not None or source is not None or keyfile is not None:
                 raise ValueError('normal CLI close must not carry a credential or source claim')
@@ -139,6 +140,10 @@ class CliStorageFrontend:
             argv = keyfile_arguments(argv, self.case, action, keyfile)
         elif keyfile is not None:
             raise ValueError('CLI storage did not admit binary keyfile input')
+        elif entry:
+            if (type(passphrase) is not bytes or not 16 <= len(passphrase) <= 64 or passphrase.isascii()
+                    or not passphrase.startswith(b' ') or not passphrase.endswith(b' ')):
+                raise ValueError('DragonFly R07 requires a private UTF-8 password with spaces at both ends')
         elif (type(passphrase) is not bytes or not 16<=len(passphrase)<=64 or any(char<32 or char>126 for char in passphrase)):
             raise ValueError('CLI storage requires its private printable smoke passphrase')
         context=None
@@ -170,6 +175,8 @@ class CliStorageFrontend:
         self.case.cleanup='unknown'
         self.last_dispatched=action
         options={'storage_context':context} if context is not None else {}
+        if entry:
+            options['credential_mode'] = self.case.recipe['parameters']['terminal_input']
         result=self.case.private_terminal_operation(action,argv,self.case.work,self.environment,self.inputs,
                                                     prompts,[passphrase]*len(prompts),timeout_seconds=600,**options)
         self.case.check(action+'-completed',result['status']=='completed' and not self.case.retained,

@@ -35,6 +35,7 @@ from lurker_lab.suites.freebsd.freebsd_preferences import (BACKENDS as FREEBSD_P
                                   freebsd_preferences_recipe, freebsd_worker_loss_recipe)
 from lurker_lab.suites.dragonfly.dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
+from lurker_lab.suites.dragonfly.dragonfly_credential import dragonfly_credential_recipe
 from lurker_lab.suites.dragonfly.dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe, dragonfly_worker_loss_recipe
 from lurker_lab.suites.dragonfly.dragonfly_preferences import (dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe,
                                     dragonfly_go_backing_recipe, dragonfly_preferences_recipe)
@@ -313,7 +314,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host == 'dragonflybsd':
                 additions.extend(dragonfly_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
                 additions.extend(dragonfly_worker_loss_recipe(backend) for backend in DIRECTORY_ENGINES)
-                additions.append(directory_credential_recipe(dragonfly_preferences_recipe('cryfs')))
+                additions.append(dragonfly_credential_recipe())
                 additions.append(dragonfly_keyfile_regression_recipe())
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
             additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)

@@ -147,6 +147,8 @@ def preferences_scope_keys(host):
 
 
 def credential_scope_keys(host):
+    if host == 'dragonflybsd':
+        return ('dragonflybsd/R07/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default',)
     [cryfs] = [key for key in preferences_scope_keys(host) if key.split('/')[2] == 'cryfs']
     key = cryfs.replace('/R02/', '/R07/')
     if host == 'macos':

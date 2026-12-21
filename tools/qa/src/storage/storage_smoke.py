@@ -9,6 +9,8 @@ from lurker_lab.suites.bsd.bsd_file_lifecycle import observe_bsd_file_lifecycle
 from lurker_lab.suites.bsd.bsd_passphrase_refusal import observe_bsd_passphrase_refusal
 from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from lurker_lab.suites.linux.debian_ufs2_admission import admit_debian_ufs2
+from lurker_lab.suites.directories.directory_credential_recipe import credential_entry_secret
+from lurker_lab.suites.dragonfly.dragonfly_credential import observe_credential_refusals
 from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
 from lurker_lab.suites.dragonfly.dragonfly_luks1_chain import dragonfly_chain_matches
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
@@ -278,7 +280,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             original_key = {'keyfile': (keys['original.bin'], original_keys['original.bin'])}
             copied_key = {'keyfile': (keys['clone.bin'], original_keys['clone.bin'])}
         else:
-            secret=secrets.token_urlsafe(32).encode('ascii')
+            secret = credential_entry_secret() if expected['id'] == 'R07' else secrets.token_urlsafe(32).encode('ascii')
             original_key = copied_key = {}
         created=frontend.command('create',claim['image'],claim['mountpoint'],secret,**original_key)
         if force:
@@ -377,6 +379,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     observe_wrong_luks_passphrase(case, frontend, fixture, secret)
                 else:
                     observe_bsd_passphrase_refusal(case, frontend, fixture, secret)
+            if phase == 'write' and expected['id'] == 'R07':
+                observe_credential_refusals(case, frontend, fixture, secret)
             if phase == 'write' and expected['id'] == 'R08':
                 observe_changed_keyfile(case, frontend, fixture, (keys['changed.bin'], original_keys['changed.bin']))
         final=observe('verify-closed','source-identity-stable')
