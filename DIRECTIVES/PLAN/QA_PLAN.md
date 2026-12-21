@@ -160,7 +160,19 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check the three CMS diagnostics in the file catalog. All 12 controls passed.
 - [ ] Check all local unit tests on the coordinator.
 - [x] Check the four GnuPG capability records in the pilot. All four lack the add option.
-- [ ] Apply the [GnuPG rule](USER_FEEDBACK.md) before fixture preparation. Verify the results and counts.
+- [x] Check the GnuPG rule, action, receipt and pass rate with 17 site, 69 report and 48 selection controls.
+- [ ] Verify the [GnuPG rule](USER_FEEDBACK.md) on the next installed run. Check each report and the action count.
+- [x] Check the 30 CLI action names. All four Linux help controls passed.
+- [x] Check that the NetBSD and OpenBSD disk cases stay disabled. All 22 controls passed.
+- [x] Remove the unused interpreter selection from the OpenBSD fixed programs.
+  The coordinator passed 23 checks. Eight controls require OpenBSD.
+- [x] Check the Arch Linux L02 closure against the three payload records. All 13 controls passed.
+- [x] Check the FreeBSD CryFS create time. The CLI completed after 192 seconds.
+  The new time limit is 420 seconds for this action. All 14 controls passed.
+- [x] Check the second Linux runtime path. All 100 controls passed. The read-only checks on Fedora
+  and openSUSE identified the original CLI, helper, user, loop and source. Both prompts received no input.
+- [ ] Verify release on Arch Linux, FreeBSD, Fedora and openSUSE after collection.
+- [ ] Check the new L02, L03 and R02 procedures in the next run.
 - [ ] Verify each report copy and the final totals after collection.
 
 ## Initial checks
