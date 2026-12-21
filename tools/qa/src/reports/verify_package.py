@@ -17,6 +17,9 @@ def read_report(files):
     result = load_json(files["results.json"])
     counts = Counter(row["status"] for row in result["cases"])
     totals = {"planned": len(result["cases"]), **{key: counts[key] for key in QA_STATUSES}}
+    # Earlier packages do not have a column for configured exclusions.
+    if not counts["NOT APPLICABLE"] and "NOT APPLICABLE" not in result["counts"]:
+        totals.pop("NOT APPLICABLE")
     if (result["schema"] != 1 or "index.html" not in files or counts.keys() - set(QA_STATUSES)
             or result["counts"] != totals or len({r["key"] for r in result["cases"]}) != totals["planned"]):
         raise ValueError("The report totals or case keys are invalid.")

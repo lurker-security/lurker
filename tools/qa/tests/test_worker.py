@@ -199,7 +199,7 @@ class NativeWorkerControlTests(unittest.TestCase):
             planned -= len(results["operations"])
         else:
             results = read_json(bundle / "native" / result["round"] / "reports/1/hosts" / self.identity.host_id / "results.json")
-        other = {"NOT RUN": 0, "RUNNING": 0, "ERROR": 0} if package_round else {"MISSING": 0, "INVALID": 0}
+        other = {"NOT RUN": 0, "RUNNING": 0, "NOT APPLICABLE": 0, "ERROR": 0} if package_round else {"MISSING": 0, "INVALID": 0}
         self.assertEqual(results["counts"], {"planned": planned, "PASS": 0, "FAIL": 0, "BLOCKED": planned, **other})
         self.assertTrue(Path(result["report"]).is_file())
         self.assertEqual(read_json(bundle / "host.json")["cleanup"], "retained" if expected_retained else "clean")

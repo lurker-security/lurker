@@ -68,6 +68,8 @@ def command_diagnosis(case, bundle, stem):
 
 def diagnosis(case, bundle, stem):
     receipt = case.observation
+    if case.status == "NOT APPLICABLE":
+        return case.detail
     if case.reason == "script-error":
         name = f"evidence/{stem}-script-error.json"
         if name in receipt["evidence"]:

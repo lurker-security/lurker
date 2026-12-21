@@ -25,6 +25,7 @@ REASONS = {"AWAITING_RECEIPT": "No case start or terminal receipt is available i
            "RESULT_ABSENT": "The completed worker did not supply a required case receipt.",
            "RESULT_INTEGRITY_ERROR": "The evidence failed validation. The product outcome is unknown.",
            "SSH_UNREACHABLE": "SSH was unavailable. The product outcome is unknown.",
+           "configured": "The site configuration excludes this action.",
            "ok": "All mandatory assertions and cleanup conditions match.",
            "integrity": "The evidence identity, schema, hash or assertion set is invalid.",
            "no-host": "No verified host input is available at the cutoff.",
@@ -197,7 +198,7 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
                 row["first"] = details[case.key] or blocked_observation(bundle, case.observation, stem) or row["first"]
             cases.append(row)
     priority = {status: index for index, status in enumerate(("FAIL", "ERROR", "INVALID", "BLOCKED", "MISSING", "RUNNING", "NOT RUN"))}
-    ordinary = {"PASS", "RUNNING", "NOT RUN"} if snapshot["schema"] == 2 else {"PASS"}
+    ordinary = {"PASS", "RUNNING", "NOT RUN", "NOT APPLICABLE"} if snapshot["schema"] == 2 else {"PASS"}
     exceptions = sorted((case for case in cases if case["status"] not in ordinary), key=lambda case: (priority[case["status"]], case["key"]))
     limits = list(presentation["limits"])
     if presentation["kind"] == "pilot":

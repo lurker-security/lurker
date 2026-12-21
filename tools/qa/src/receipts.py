@@ -35,7 +35,7 @@ def step(value):
     return value
 
 
-def receipt(value, planned, round_record, plan_sha256, assertions):
+def receipt(value, planned, round_record, plan_sha256, assertions, *, exclusion=None):
     fields(value, "schema round host key plan_sha256 recipe_sha256 artifact_sha256 status reason started ended duration_ms steps cleanup evidence")
     schema(value["schema"])
     for name, expected in (("round", round_record["round"]), ("host", planned["host"]),
@@ -45,6 +45,16 @@ def receipt(value, planned, round_record, plan_sha256, assertions):
             raise ValueError("receipt identity differs from its frozen plan: " + name)
     if value["artifact_sha256"] is not None:
         digest(value["artifact_sha256"])
+    if exclusion is not None:
+        parts = planned["key"].split("/")
+        if (round_record.get("schema") != 3 or parts[1] != "A02" or parts[-1] != "gnupg-add"
+                or not text(exclusion).strip() or value["status"] != "NOT APPLICABLE"
+                or value["reason"] != "configured" or value["started"] is not None
+                or integer(value["duration_ms"]) != 0 or value["steps"] != [] or value["evidence"] != []
+                or value["cleanup"] != "not-needed" or value["artifact_sha256"] is not None):
+            raise ValueError("The receipt differs from the planned exclusion.")
+        timestamp(value["ended"])
+        return value
     choice(value["status"], {"PASS", "FAIL", "BLOCKED"})
     choice(value["reason"], REASONS)
     choice(value["cleanup"], CLEANUP)

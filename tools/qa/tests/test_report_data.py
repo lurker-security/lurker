@@ -144,7 +144,7 @@ class ReportDataTests(unittest.TestCase):
         current, display = report_data(plan | {"schema": 3}, "1" * 64, snapshot, migrated, {}, presentation,
                                        self.root / "reports/1", self.root)
         self.assertEqual(current["counts"], {"planned": 1111, "PASS": 303, "FAIL": 202, "BLOCKED": 202,
-                                             "ERROR": 404, "NOT RUN": 0, "RUNNING": 0})
+                                             "ERROR": 404, "NOT RUN": 0, "RUNNING": 0, "NOT APPLICABLE": 0})
         self.assertEqual((len(display["exceptions"]), display["omitted"]), (20, 788))
         pages = render_views(report_template(), display)
         self.assertIn(b"788 additional exceptions", pages["index.html"])

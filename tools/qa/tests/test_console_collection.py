@@ -614,7 +614,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                 self.assertEqual(status, 1, states)
                 results = read_json(published / 'results.json')
                 self.assertEqual(results["counts"], {"planned": 11, "PASS": 6, "FAIL": 1, "BLOCKED": 4,
-                                                      "NOT RUN": 0, "RUNNING": 0, "ERROR": 0})
+                                                      "NOT RUN": 0, "RUNNING": 0, "NOT APPLICABLE": 0, "ERROR": 0})
                 by_name = {case["key"].split("/")[0]: case for case in results["cases"]}
                 self.assertIn("Python", by_name["ubuntu"]["detail"])
                 self.assertEqual(by_name["fedora"]["first_step"], identifier)

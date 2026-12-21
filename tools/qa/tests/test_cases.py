@@ -31,6 +31,28 @@ class CaseExecutionTests(unittest.TestCase):
     def case(self):
         return Case(self.plan, self.row, self.recipe, "1" * 64, self.root / "results", self.root / "work")
 
+    def test_exclusion_requires_a_frozen_rule_and_no_execution(self):
+        from lurker_lab.suites.interfaces.cli_actions import cli_action_recipes
+        from lurker_lab.suites.receipts import receipt
+
+        self.plan["schema"] = 3
+        recipe = next(r for r in cli_action_recipes("debian") if r["key"].endswith("/gnupg-add"))
+        reason = "GnuPG does not have the required option."
+        recipe["parameters"]["not_applicable"] = reason
+        self.recipe = recipe
+        self.row.update(key=recipe["key"], id="A02", assertions=[item["id"] for item in recipe["assertions"]],
+                        recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest())
+        value = self.case().run(lambda _: self.fail("fixture preparation started"))
+        self.assertEqual((value["status"], value["started"], value["steps"]), ("NOT APPLICABLE", None, []))
+        args = self.row, self.plan, "1" * 64, recipe["assertions"]
+        with self.assertRaises(ValueError):
+            receipt(value, *args)
+        for change in (dict(status="PASS"), dict(steps=[{}]), dict(evidence=["probe.json"]),
+                       dict(duration_ms=1), dict(cleanup="retained"), dict(started=value["ended"]),
+                       dict(artifact_sha256="a" * 64)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                receipt(value | change, *args, exclusion=reason)
+
     def test_unconfirmed_observer_is_an_error_before_product_comparison(self):
         from lurker_lab.suites.classification import CaseResult, qa_outcome
         self.plan["schema"] = 3

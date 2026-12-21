@@ -171,7 +171,8 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff, *, a
         receipt_sha256 = bundle.files[name]["sha256"]
         recipe = recipes[row["recipe_sha256"]]
         try:
-            receipt(value, row, round_record, plan_sha256, recipe["assertions"])
+            exclusion = recipe.get("parameters", {}).get("not_applicable")
+            receipt(value, row, round_record, plan_sha256, recipe["assertions"], exclusion=exclusion)
             if timestamp(value["ended"]) > cutoff_time:
                 cases.append(CaseResult(row["key"], "MISSING", "no-receipt"))
                 continue
@@ -195,7 +196,7 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff, *, a
                 if reason != "timeout" and not (round_record["schema"] == 3 and reason in {"assertion", "script-error"}):
                     reason = "cleanup"
             first = next((step["id"] for step in value["steps"] if step["status"] == "FAIL"), None)
-            cases.append(CaseResult(row["key"], status, reason, receipt_sha256, first, value))
+            cases.append(CaseResult(row["key"], status, reason, receipt_sha256, first, value, detail=exclusion))
         except INVALID_EVIDENCE:
             cases.append(CaseResult(row["key"], "INVALID", "integrity", receipt_sha256))
     # Validate dependency claims after classifying every receipt, independent of order.

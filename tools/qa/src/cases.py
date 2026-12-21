@@ -337,7 +337,10 @@ class Case:
                  "started": None if self.status == "BLOCKED" and not self.steps else self.started,
                  "ended": utc_text(utc_now()), "duration_ms": self.elapsed(),
                  "steps": self.steps, "cleanup": self.cleanup, "evidence": self.evidence}
-        receipt(value, self.planned, self.plan, self.plan_sha256, self.recipe["assertions"])
+        exclusion = self.recipe.get("parameters", {}).get("not_applicable")
+        if self.status == "NOT APPLICABLE":
+            value.update(started=None, duration_ms=0)
+        receipt(value, self.planned, self.plan, self.plan_sha256, self.recipe["assertions"], exclusion=exclusion)
         if value["status"] == "PASS" and self.recipe["artifact_kind"] != "none" and self.artifact_sha256 is None:
             raise ValueError("passing native case lacks its required artifact identity")
         destination = self.result_root / case_path(self.planned["key"])
@@ -347,6 +350,9 @@ class Case:
         return value
 
     def run(self, operation, *, report_script_errors=False):
+        if self.recipe.get("parameters", {}).get("not_applicable") is not None:
+            self.status, self.reason = "NOT APPLICABLE", "configured"
+            return self.finish()
         try:
             operation(self)
         except (CaseFailed, CaseBlocked):

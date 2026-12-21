@@ -85,20 +85,22 @@ table,th,td,small,code,.case-key{font-size:8pt}tr,h2,h3,.frames a{break-inside:a
 <div class="heading"><h1>{{ title }} · {{ result.kind }} report</h1>{{ status(result.verdict) }}</div>
 <p class="meta">Started {{ result.created }} · Product <code>{{ (result.product_commit or 'See host records')[:12] }}</code> · Suite <code>{{ result.suite_commit[:12] }}</code></p>
 <div class="stats">
-{% for key,label in [('planned','Cases'),('PASS','Passed'),('FAIL','Failed'),('BLOCKED','Blocked'),('ERROR','Errors'),('NOT RUN','Not run'),('RUNNING','Running')] %}
+{% for key,label in [('planned','Cases'),('PASS','Passed'),('FAIL','Failed'),('BLOCKED','Blocked'),('ERROR','Errors'),('NOT APPLICABLE','Not applicable'),('NOT RUN','Not run'),('RUNNING','Running')] %}
 <div><b{% if result.counts[key] and key in ('FAIL','ERROR') %} class="flag"{% endif %}>{{ result.counts[key] }}</b>{{ label }}</div>
 {% endfor %}
 </div>
+{% set executed = result.counts.PASS + result.counts.FAIL %}
+<p class="meta">Pass rate for completed cases · {% if executed %}{{ "%.1f"|format(100 * result.counts.PASS / executed) }}% ({{ result.counts.PASS }} of {{ executed }}){% else %}No completed cases{% endif %}</p>
 <p class="meta">{{ limits|join(' ') }}</p>
 </section>
 <section id="hosts"><h2>Host results</h2>
 <div class="scroll"><table><thead><tr><th scope="col">Platform</th><th scope="col">Result</th>
-{% for label in ('Cases','Passed','Failed','Blocked','Errors') %}<th scope="col" class="num">{{ label }}</th>{% endfor %}
+{% for label in ('Cases','Passed','Failed','Blocked','Errors','Not applicable') %}<th scope="col" class="num">{{ label }}</th>{% endfor %}
 <th scope="col">Cleanup</th></tr></thead><tbody>
 {% for host in result.hosts %}
 <tr><th scope="row">{% if combined %}<a href="{{ host.report }}">{{ host.platform }}</a>{% else %}{{ host.platform }}{% endif %}
 <small>{% if host.received %}{{ host.release }} · {{ host.arch }}{% else %}No verified report{% endif %}</small></th>
-<td>{{ status(host.verdict) }}</td>{% for key in ('planned','PASS','FAIL','BLOCKED','ERROR') %}<td class="num">{{ host.counts[key] }}</td>{% endfor %}<td>{{ host.cleanup }}</td></tr>
+<td>{{ status(host.verdict) }}</td>{% for key in ('planned','PASS','FAIL','BLOCKED','ERROR','NOT APPLICABLE') %}<td class="num">{{ host.counts[key] }}</td>{% endfor %}<td>{{ host.cleanup }}</td></tr>
 {% endfor %}
 </tbody></table></div>
 {% if not combined %}<details><summary>Supported vault filesystems</summary>

@@ -56,6 +56,31 @@ class ProductReportTests(unittest.TestCase):
                 self.assertEqual((result["scope"], result["verified_files"]), (scope, len(payload)))
                 self.assertEqual(result["verdict"], "FAIL")
 
+    def test_configured_exclusion_has_a_reason_but_does_not_change_the_pass_rate(self):
+        from lurker_lab.suites.interfaces.cli_actions import cli_action_recipes
+
+        recipe = next(r for r in cli_action_recipes("debian") if r["key"].endswith("/gnupg-add"))
+        reason = "Installed GnuPG lacks --add-recipients."
+        record = dict(status="NOT APPLICABLE", started=None, ended=self.frozen["plan"]["created"], artifact_sha256=None,
+                      recipe_sha256="d" * 64, duration_ms=0, steps=[], evidence=[], cleanup="not-needed")
+        skip = CaseResult(recipe["key"], "NOT APPLICABLE", "configured", "a" * 64,
+                          observation=record, detail=reason)
+        self.frozen["plan"]["plan"].append(dict(host="debian", key=skip.key, recipe_sha256="d" * 64))
+        self.frozen["catalog"]["recipes"]["d" * 64] = recipe
+        self.frozen["presentation"]["labels"]["A02"] = "Actions"
+        passed = CaseResult(self.case.key, "PASS", "ok")
+        host = replace(self.host, cases=(passed, skip, self.host.cases[-1]))
+        _, local = host_package(self.frozen, host, self.bundle)
+        _, _, full = consolidate(self.frozen, [host], {"debian": self.transport(local)})
+        for files in (local, full):
+            result = verify_package(self.save(files))
+            self.assertEqual(result["verdict"], "PASS")
+            self.assertEqual(result["counts"]["NOT APPLICABLE"], 1)
+            self.assertIn(b"100.0% (1 of 1)", files["index.html"])
+            self.assertIn(reason.encode(), files["index.html"])
+            log = next(data for name, data in files.items() if name.endswith(".txt"))
+            self.assertIn(reason.encode(), log)
+
     def test_changed_missing_extra_and_linked_files_fail_verification(self):
         _, files = host_package(self.frozen, self.host, self.bundle)
         root = self.save(files)
