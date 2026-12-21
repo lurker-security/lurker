@@ -102,6 +102,18 @@ class AbortTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different round"):
             stopping(self.launch, plan)
 
+    def test_collection_shares_the_publication_lock_with_interrupted_workers(self):
+        from threading import Lock
+        from lurker_lab.suites.coordinator import collect_host
+
+        guard = Lock()
+        atomic_json(self.launch / "abort.json", dict(schema=1, round=self.root.name,
+                                                     plan_sha256=self.frozen["plan_sha256"]))
+        host = self.site.hosts["debian"]
+        with patch("lurker_lab.suites.interrupted.collect_interrupted") as handler:
+            collect_host(self.root, self.frozen, host, None, {"status": "stopped"}, publication_lock=guard)
+        handler.assert_called_once_with(self.root, self.frozen, host, None, guard)
+
     def test_older_worker_preserves_the_verified_prefix_and_marks_the_missing_case(self):
         from lurker_lab.suites.bundles import publish_manifest
         from lurker_lab.suites.cases import Case

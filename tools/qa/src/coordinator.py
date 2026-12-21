@@ -459,7 +459,7 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
             elif status == "stopped":
                 if stopping(root / "launch", plan):
                     from .interrupted import collect_interrupted
-                    return collect_interrupted(root, frozen, host, identity)
+                    return collect_interrupted(root, frozen, host, identity, publication_lock)
                 cause = "WORKER_STOPPED"
             else:
                 cause = state.get("cause", "DISPATCH_ERROR")

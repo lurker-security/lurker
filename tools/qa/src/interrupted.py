@@ -1,5 +1,6 @@
 """Collect the original case records after a worker stopped before publication."""
 
+from contextlib import nullcontext
 from hashlib import sha256
 from inspect import getsource
 from pathlib import Path
@@ -92,7 +93,7 @@ def interrupted_rows(frozen, host, bundle):
     return rows[0], current, rows[count + 1:]
 
 
-def collect_interrupted(root, frozen, host, identity):
+def collect_interrupted(root, frozen, host, identity, publication_lock=None):
     """A different boot proves the original worker can no longer write a receipt."""
     plan, stamp = frozen["plan"], frozen["plan_sha256"]
     launch = root / "launch" / host.id
@@ -127,7 +128,8 @@ def collect_interrupted(root, frozen, host, identity):
             raise ValueError("The interrupted worker changed during collection.")
         finish_interrupted(frozen, host.id, request, bundle, work)
         publish_host_report(root, host.id, bundle.root, work / "bundle", utc_text(utc_now()))
-        return ingest(root, plan, stamp, host.id, work / "bundle")
+        with publication_lock if publication_lock is not None else nullcontext():
+            return ingest(root, plan, stamp, host.id, work / "bundle")
 
 
 def finish_interrupted(frozen, host, request, bundle, work):
