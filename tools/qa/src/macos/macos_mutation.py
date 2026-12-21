@@ -6,6 +6,21 @@ from .macos_fixed import BASE_SOURCE
 from .macos_processes import app_references
 
 
+def global_baseline(initial, current, prefix, recovery_boot):
+    from pathlib import Path
+
+    if initial == current:
+        return initial
+    if recovery_boot is None:
+        raise ValueError('existing Mac application or global command state changed')
+    # An independent installation can change between boots. Recovery owns
+    # only its private transaction. Preserve the entire current global tree.
+    for path, observation in current['paths'].items():
+        if observation['kind'] == 'symlink' and Path(path).resolve().is_relative_to(prefix):
+            raise ValueError('A global Mac command uses the private test application.')
+    return current
+
+
 def mutate_mac(data, *, recovery_boot=None):
     import fcntl
     import hashlib
@@ -48,9 +63,7 @@ def mutate_mac(data, *, recovery_boot=None):
         if load_json(trusted_path(reference / 'owner.json').read_bytes()) != reference_marker:
             raise ValueError('protected Mac app reference lost its artifact ownership record')
         trusted_path(original, True)
-        baseline = prepared['initial']['globals']
-        if global_installation(home) != baseline:
-            raise ValueError('existing Mac application or global command state changed')
+        baseline = global_baseline(prepared['initial']['globals'], global_installation(home), prefix, recovery_boot)
         global_sha = hashlib.sha256((json.dumps(baseline, sort_keys=True, ensure_ascii=False, indent=2) + '\n').encode()).hexdigest()
 
         def installed():
@@ -153,6 +166,8 @@ def mutate_mac(data, *, recovery_boot=None):
                 # inventoried namespace. Never touch global application paths.
                 installed()
                 guard_owner(owner, recovery_boot=recovery_boot)
+                if recovery_boot is not None and global_installation(home) != baseline:
+                    raise ValueError('The global Mac installation changed during recovery.')
                 shutil.rmtree(prefix)
             if os.path.lexists(prefix):
                 raise ValueError('owned Mac application prefix remains after removal')
@@ -173,7 +188,8 @@ def mutate_mac(data, *, recovery_boot=None):
         return result
 
 
-MUTATION_SOURCE = BASE_SOURCE + '\n' + inspect.getsource(app_references) + '\n' + inspect.getsource(mutate_mac)
+MUTATION_SOURCE = BASE_SOURCE + '\n' + '\n'.join(
+    inspect.getsource(function) for function in (app_references, global_baseline, mutate_mac))
 ROOT_MUTATE = MUTATION_SOURCE + '''
 import sys
 try:
