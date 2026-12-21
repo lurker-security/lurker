@@ -46,10 +46,16 @@ def proc_identity(pid):
     return {"birth": fields[19], "state": fields[0], "uids": [int(value) for value in uids]}
 
 
+def session_directory():
+    # The installed suite does not set XDG_RUNTIME_DIR.
+    uid = str(os.geteuid())
+    base = Path("/run/lurker-run")
+    root = base / uid if os.path.lexists(base) else Path("/tmp/lurker") / uid / "lurker-run"
+    return private_work_root(root / "folders")
+
+
 def owned_session(vault, mountpoint):
-    directory = Path(f"/run/lurker-run/{os.geteuid()}/folders")
-    state = directory.stat()
-    require(state.st_uid == os.geteuid() and not state.st_mode & 0o077, "Session directory is not private")
+    directory = session_directory()
     matches = []
     for path in directory.glob("session-*/session.json"):
         record = json.loads(path.read_text())

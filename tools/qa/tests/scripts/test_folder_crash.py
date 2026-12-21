@@ -16,6 +16,16 @@ SPEC.loader.exec_module(CRASH)
 
 
 class FolderCrashCloseTests(unittest.TestCase):
+    def test_session_directory_uses_the_installed_cli_runtime_and_requires_a_private_root(self):
+        with (patch("os.geteuid", return_value=1001), patch("os.path.lexists") as exists,
+              patch.object(CRASH, "private_work_root", side_effect=lambda path: path) as check):
+            for present, expected in ((True, "/run/lurker-run/1001/folders"),
+                                      (False, "/tmp/lurker/1001/lurker-run/folders")):
+                exists.return_value = present
+                self.assertEqual(CRASH.session_directory(), Path(expected))
+                exists.assert_called_with(Path("/run/lurker-run"))
+                check.assert_called_with(Path(expected))
+
     def test_optimized_python_refuses_a_reused_pid_before_opening_a_descriptor(self):
         script = """
 import runpy
