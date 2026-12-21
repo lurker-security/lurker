@@ -25,7 +25,7 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
-            or (r['id'] in {'R06', 'S04', 'S06'}
+            or (r['id'] in {'L02', 'R06', 'S04', 'S06'}
                 or r['key'] == f'{host}/L03/luks/btrfs/inner/file/mixed/cli/keyfile/aes/default'
                 or r['key'] == f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default')
             and Path(case_path(r['key'])).stem in retained)]
@@ -55,6 +55,10 @@ def recovery_inputs(target):
             or set(retained) != {prefix[selected], prefix['B06'], 'package-' + installed,
                                                            'native-process-ownership'}):
         raise ValueError('The retained installation and case records differ.')
+    if selected == 'L02':
+        from .linux_cross_mode_recovery import cross_mode_inputs
+        python, request = cross_mode_inputs(target, cases[selected], job, evidence, package)
+        return python, installed, package, None, request, None
     expected = evidence(selected, 'storage-fixture-1-prepare-observation')
     claim = expected['claim']
     python = evidence(selected, 'storage-fixture-1-prepare-command')['argv'][2]
@@ -148,6 +152,22 @@ def recover_linux(root, site, host):
     with collection_lock(root / 'launch'):
         target = RetainedHost(root, site, host)
         python, installed, package, expected, result, before = recovery_inputs(target)
+        if expected is None:
+            from .linux_cross_mode_recovery import recovery_program
+            with target.restore(installed) as pending:
+                if pending:
+                    proof_path = target.output / 'closed-login.json'
+                    if not proof_path.exists():
+                        proof = run(target, python, recovery_program(), result, timeout=300)
+                        if proof['clean'] is not True:
+                            raise ValueError('The original cross-mode files are unresolved.')
+                        atomic_json(proof_path, target.binding | proof)
+                    proof = load_json(proof_path.read_bytes())
+                    if (proof | target.binding) != proof or proof['clean'] is not True:
+                        raise ValueError('The login mount release record changed.')
+                    restore_package(target, python, installed, package)
+                    atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=package['sha256']))
+            return target.result
         claim = expected['claim']
         with target.restore(installed) as pending:
             if pending:
