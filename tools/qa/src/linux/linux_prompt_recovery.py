@@ -47,7 +47,7 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
-            or (r['id'] in {'L02', 'R06', 'S04', 'S06', 'V02'}
+            or (r['id'] in {'L02', 'R02', 'R06', 'S04', 'S06', 'V02'}
                 or r['key'] in {f'{host}/L03/luks/btrfs/inner/file/mixed/cli/{method}/aes/default'
                                 for method in ('keyfile', 'passphrase')}
                 or r['key'] == f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default')
@@ -78,6 +78,10 @@ def recovery_inputs(target):
             or set(retained) != {prefix[selected], prefix['B06'], 'package-' + installed,
                                                            'native-process-ownership'}):
         raise ValueError('The retained installation and case records differ.')
+    if selected == 'R02':
+        from .linux_cryfs_recovery import mount_inputs
+        python, request, before = mount_inputs(target.owner, cases[selected], job, evidence, package)
+        return python, installed, package, None, request, before
     if selected == 'V02':
         python, request, before = backing_inputs(target.owner, cases[selected], evidence)
         return python, installed, package, None, request, before
@@ -190,11 +194,27 @@ def recover_linux(root, site, host):
             from .linux_plain_btrfs import administrator_plain_btrfs_source
             with target.restore(installed) as pending:
                 if pending:
-                    proof = run(target, python, administrator_plain_btrfs_source('zfs'), result, admin=True)
+                    backing = result.pop('backing', None)
+                    close = result.pop('close', None)
+                    source = administrator_plain_btrfs_source('btrfs' if close else 'zfs')
+                    if close:
+                        from ..directories.session_program import session_program
+                        from .linux_cryfs_recovery import close_folder
+                        path = target.output / 'cryfs-close.json'
+                        if not path.exists():
+                            if run(target, python, source, result | dict(action='observe'), admin=True) != backing:
+                                raise ValueError('The original Btrfs backing changed.')
+                            closed = run(target, python, session_program(close_folder), close, timeout=300)
+                            if closed != dict(closed=True, source=close['source']):
+                                raise ValueError('The original Linux folder is unresolved.')
+                            atomic_json(path, target.binding | closed)
+                        if load_json(path.read_bytes()) != target.binding | dict(closed=True, source=close['source']):
+                            raise ValueError('The original CryFS close record changed.')
+                    proof = run(target, python, source, result, admin=True)
                     if (proof['transaction'] != result['transaction'] or proof['status'] != 'retired'
                             or proof['release']['kernel_loops'] != 0 or proof['release']['process_references'] != 0
                             or run(target, python, inventory_program(), dict(action='inventory', before=before)) is not True):
-                        raise ValueError('The original OpenZFS backing is unresolved.')
+                        raise ValueError('The original Linux directory backing is unresolved.')
                     atomic_json(target.output / 'retired-backing.json', target.binding | proof)
                     restore_package(target, python, installed, package)
                     atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=package['sha256']))

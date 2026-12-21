@@ -118,6 +118,10 @@ the original assignment, ownership and native resource records. It stops
 if the evidence cannot establish safe cleanup. On success it records the
 release under `recovery/HOST/`. It does not change the test verdict.
 
+For Linux R02, check the original Btrfs backing and the private session.
+Use the runtime directory that the CLI selected. Match both process IDs,
+the mount record and both directory identities before normal close.
+
 For FreeBSD R02, a CryFS mount can become unreadable after the CLI exits.
 Verify the original UFS2 backing, session and mount. Check that the backend
 and supervisor have exited. Use the installed CLI to close the original

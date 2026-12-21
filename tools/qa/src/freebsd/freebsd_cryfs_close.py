@@ -1,13 +1,13 @@
 """Ask the installed CLI to close its own unreadable FreeBSD CryFS mount."""
 
-import inspect
 import os
 from pathlib import Path
 import stat
 import subprocess
 
-from lurker_lab.common.records import bounded_regular_file, load_json, reject_constant, sha256_file, unique_object
-from ..directories.directory_preferences import case_sessions, directory_runtime
+from lurker_lab.common.records import sha256_file
+from ..directories.directory_preferences import case_sessions
+from ..directories.session_program import session_program
 
 
 def close_failed_mount(request):
@@ -54,8 +54,4 @@ def close_failed_mount(request):
 
 
 def close_program():
-    functions = (unique_object, reject_constant, load_json, bounded_regular_file, sha256_file,
-                 directory_runtime, case_sessions, close_failed_mount)
-    return ("import hashlib,json,os,platform,stat,subprocess,sys\nfrom pathlib import Path\n"
-            + "\n".join(map(inspect.getsource, functions))
-            + "\nprint(json.dumps(close_failed_mount(json.load(sys.stdin))))\n")
+    return session_program(close_failed_mount)
