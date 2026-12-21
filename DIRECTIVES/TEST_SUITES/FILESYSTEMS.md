@@ -1,20 +1,49 @@
-# Filesystem support cases
+# Filesystem cases
 
-Use the [filesystem catalog](../SPECS/CATALOGS/FILESYSTEMS.md) to select
-operations by target. Mark experiments in the report and use disposable data.
+Use the [product catalog](../SPECS/CATALOGS/FILESYSTEMS.md) and the
+[stable method list](../../tools/qa/src/planning/experimental_filesystems.py).
+The test plan selects a filesystem for a specific method and host.
+A filesystem can be stable for one method and experimental for another.
 
-- **V01** creates a filesystem inside an encrypted file or assigned device.
-- **V02** exercises a directory vault on a plain filesystem.
-- **V03** opens an existing volume and verifies read-only access and contents.
+## Vault files
 
-| Hosts | Native filesystem cases | Additional selection |
+V01 creates and opens a new vault file. It writes and reads the
+[fixed payload](MOUNTED_PAYLOAD.md), closes the vault and checks the data
+after a new open. Each method uses its reference filesystem first in the
+coverage table. The `cli-filesystem` group covers the other formats.
+
+| Host | Method | Reference | Other writable formats |
+| --- | --- | --- | --- |
+| Each of the six Linux hosts | LUKS2, LUKS1, VeraCrypt | Btrfs | ext4, XFS, NTFS, exFAT, FAT32, ZFS |
+| FreeBSD | GELI, VeraCrypt | UFS2 | UFS1, ext4, Btrfs, XFS, NTFS, exFAT, ZFS |
+| NetBSD | CGD | UFS2 | UFS1, FAT32, NTFS, exFAT, HAMMER2, ZFS |
+| OpenBSD | softraid CRYPTO, RAID1C, VeraCrypt | UFS2 | UFS1, NTFS, exFAT |
+| DragonFly BSD | LUKS1 | UFS1 | HAMMER2 |
+| DragonFly BSD | VeraCrypt | HAMMER2 | UFS1, FAT32 |
+| macOS | Encrypted APFS | APFS | None |
+| macOS | Apple encrypted image | APFS | exFAT, FAT32, NTFS, ZFS |
+| macOS | VeraCrypt | exFAT | APFS, FAT32, NTFS, ZFS, Btrfs, XFS |
+
+The planner checks 179 writable combinations of host, method and format.
+Each Linux host also has 18 login-user combinations. These use all three
+methods and all six formats other than ZFS.
+
+On OpenBSD, V03 opens an existing VeraCrypt file with ext4. It verifies
+read-only access and the expected contents. A reader does not prove write support.
+
+## Directory encryption
+
+V02 uses a plain filesystem. Each directory engine in a row uses each
+listed format. A case must prove the identity of the backing mount before use.
+
+| Host | Engine | Plain filesystem |
 | --- | --- | --- |
-| Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo | [Linux](platforms/LINUX.md) | Run the common Linux cases on each distro and its own D01–D06 row. |
-| macOS | [macOS](platforms/MACOS.md) | Separate disk images, APFS data volumes, VeraCrypt files and assigned partitions. |
-| FreeBSD | [FreeBSD](platforms/FREEBSD.md) | Assess packaged APFS readers and HAMMER2 writers as experiments. |
-| NetBSD | [NetBSD](platforms/NETBSD.md) | Cover CGD files and GPT wedges. Keep experimental ext4 writes on disposable fixtures. |
-| OpenBSD | [OpenBSD](platforms/OPENBSD.md) | Use V03 for compatible ext4. Test packaged XFS and APFS readers separately as experiments. |
-| DragonFly BSD | [DragonFly BSD](platforms/DRAGONFLYBSD.md) | Use native HAMMER2, UFS1 and the FAT32 exchange case. Keep writable FUSE cases inactive. |
+| Each Linux host | CryFS, gocryptfs, Cryptomator | Btrfs, ext4, XFS, NTFS, exFAT, ZFS |
+| FreeBSD | CryFS, gocryptfs, Cryptomator | UFS2, UFS1, ext4, NTFS, exFAT, ZFS |
+| FreeBSD | PEFS | UFS2, UFS1, ext4, ZFS |
+| NetBSD | CryFS | UFS2, UFS1, NTFS, HAMMER2, ZFS |
+| OpenBSD | CryFS | UFS2, UFS1, NTFS |
+| macOS | CryFS, gocryptfs, Cryptomator | APFS, exFAT, NTFS, ZFS |
 
-Use the [storage checks](STORAGE.md), [fixed fixtures](FIXTURES.md)
-and [filesystem benchmark](SUPPORT.md).
+DragonFly BSD has no supported directory engine. The suite checks its
+empty Directory tab. See [storage cases](STORAGE.md) and [scope](SCOPE.md).
