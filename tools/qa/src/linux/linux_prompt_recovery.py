@@ -1,4 +1,4 @@
-"""Restore an R06 pilot after a refused format prompt or verified fixture retirement."""
+"""Restore a Linux storage pilot after a refused format prompt or verified fixture retirement."""
 
 import hashlib
 import inspect
@@ -21,10 +21,14 @@ HOSTS = {'archlinux': 'arch', 'fedora': 'rpm', 'opensuse': 'rpm', 'debian': 'deb
 
 def recovery_inputs(target):
     host = target.owner['host_id']
-    rows = [r for r in target.plan['plan'] if r['host'] == host and r['id'] in ('B05', 'R06', 'B06')]
-    if sorted(r['id'] for r in rows) != ['B05', 'B06', 'R06']:
-        raise ValueError('One R06 case and its installation records are required.')
     bundle = target.bundle
+    retained = bundle.json('host.json')['retained']
+    rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
+            or r['id'] in {'R06', 'S06'} and Path(case_path(r['key'])).stem in retained)]
+    ids = sorted(r['id'] for r in rows)
+    if ids not in (['B05', 'B06', 'R06'], ['B05', 'B06', 'S06']):
+        raise ValueError('One retained desktop case and its installation records are required.')
+    selected = ids[-1]
     cases = {r['id']: bundle.json(case_path(r['key'])) for r in rows}
     prefix = {r['id']: Path(case_path(r['key'])).stem for r in rows}
     transaction = {r['id']: hashlib.sha256((target.sha + '/' + r['key']).encode()).hexdigest()[:32] for r in rows}
@@ -33,8 +37,8 @@ def recovery_inputs(target):
         return bundle.json('evidence/' + prefix[case] + '-' + label + '.json')
 
     installed = transaction['B05']
-    fixture = transaction['R06']
-    job = target.job / 'cases' / prefix['R06']
+    fixture = transaction[selected]
+    job = target.job / 'cases' / prefix[selected]
     package = evidence('B05', 'package-inventory')
     prepared = evidence('B05', 'package-prepare-observation')
     observation = evidence('B05', 'package-install-observation')
@@ -43,23 +47,34 @@ def recovery_inputs(target):
             or prepared['transaction'] != installed or observation['transaction'] != installed
             or observation['action'] != 'install' or observation['exit'] != 0
             or cases['B06']['status'] != 'FAIL' or [s['id'] for s in cases['B06']['steps']] != ['all-live-resources-closed']
-            or cases['R06']['status'] != 'FAIL' or cases['R06']['steps'][-1]['status'] != 'FAIL'
-            or set(bundle.json('host.json')['retained']) != {prefix['R06'], prefix['B06'], 'package-' + installed,
+            or cases[selected]['status'] != 'FAIL' or cases[selected]['steps'][-1]['status'] != 'FAIL'
+            or set(retained) != {prefix[selected], prefix['B06'], 'package-' + installed,
                                                            'native-process-ownership'}):
         raise ValueError('The retained installation and case records differ.')
-    expected = evidence('R06', 'storage-fixture-1-prepare-observation')
+    expected = evidence(selected, 'storage-fixture-1-prepare-observation')
     claim = expected['claim']
-    python = evidence('R06', 'storage-fixture-1-prepare-command')['argv'][2]
-    result = evidence('R06', 'create-terminal')
-    resources = evidence('R06', 'retained-resources')['resources']
+    python = evidence(selected, 'storage-fixture-1-prepare-command')['argv'][2]
+    resources = evidence(selected, 'retained-resources')['resources']
     if (not re.fullmatch(r'/usr/bin/python3\.[0-9]+', python) or claim['lock'] != target.owner
             or claim['transaction'] != fixture or claim['source'] is not None or expected['state']['status'] != 'prepared'
             or claim['image'] != f'{STORAGE_FIXTURE_BASE}/{fixture}/source/image'
-            or result['log'] != str(job / 'create/observed.log')
-            or evidence('R06', 'desktop-storage-cleanup')['desktop_closed'] is not True):
+            or evidence(selected, 'desktop-storage-cleanup')['desktop_closed'] is not True):
         raise ValueError('The retained host does not match its storage fixture.')
-    before = evidence('R06', 'storage-before')
-    step = cases['R06']['steps'][-1]['id']
+    before = evidence(selected, 'storage-before')
+    step = cases[selected]['steps'][-1]['id']
+    if selected == 'S06':
+        desktop = evidence(selected, 'desktop-input')
+        if (step != 'create-input-completed' or desktop['status'] != 'failed'
+                or desktop['reason'] != 'desktop-storage-transition-timeout'
+                or desktop['retained'] or desktop['cleanup'] != 'clean'
+                or desktop['observations']['desktop_exit'] != 0 or not desktop['observations']['normal_close_sent']
+                or resources != [dict(kind='desktop-storage-fixture', reason='protocol', operation=str(job),
+                                      transaction=fixture)]):
+            raise ValueError('The original desktop and its processes are unresolved.')
+        return python, installed, package, expected, 'preserve-stage', before
+    result = evidence(selected, 'create-terminal')
+    if result['log'] != str(job / 'create/observed.log'):
+        raise ValueError('The original terminal directory changed.')
     if step == 'native-inventory-restored':
         retired = evidence('R06', 'storage-fixture-12-retire-observation')
         if (resources != [dict(kind='desktop-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]
@@ -125,7 +140,15 @@ def recover_linux(root, site, host):
                     return run(target, python, administrator_storage_fixture_source(), request, admin=True)
 
                 observed = fixture('inspect')
-                if result is None:
+                if result == 'preserve-stage':
+                    if observed == expected:
+                        observed = fixture('preserve-stage')
+                    if (observed['claim'] != claim or observed['state']['status'] != 'retired'
+                            or observed['state']['preserved']['release']['kernel_loops'] != 0
+                            or observed['state']['preserved']['release']['process_references'] != 0):
+                        raise ValueError('The failed helper stage is unresolved.')
+                    atomic_json(target.output / 'preserved.json', observed['state']['preserved'])
+                elif result is None:
                     if observed != expected:
                         raise ValueError('The original retirement record changed.')
                 else:
