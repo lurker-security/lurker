@@ -50,6 +50,28 @@ class InterruptedInstallTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             recovery.verify_case(self.target, self.transaction)
 
+    def test_mapper_check_follows_the_installation_probe_only_on_dragonfly(self):
+        self.target.identity.boot, self.target.identity.release = "new", "os"
+        self.target.output, self.target.owner = self.root, {}
+        self.target.transport = Mock()
+        with (patch.object(recovery, "RetainedHost", return_value=self.target),
+              patch.object(recovery, "installation", return_value=("transaction", {}, "python")),
+              patch.object(recovery, "verify_case", return_value="fixture"),
+              patch.object(recovery, "run") as run,
+              patch.object(recovery, "after_boot_action") as action):
+            action.side_effect = ValueError("probe")
+            run.return_value = True
+            with self.assertRaisesRegex(ValueError, "probe"):
+                recovery.recover_interrupted(self.root, None, "dragonflybsd")
+            action.side_effect = None
+            run.side_effect = [True, {"transaction": "fixture", "retired": True}] * 2
+            recovery.recover_interrupted(self.root, None, "openbsd")
+            self.target.transport.run.assert_not_called()
+            recovery.recover_interrupted(self.root, None, "dragonflybsd")
+            self.target.transport.run.assert_called_once_with(
+                ["/usr/bin/sudo", "-n", "--", "/bin/sh", "-c", recovery.LOAD_DRAGONFLY_MAPPER,
+                 "lurker-lab-dragonfly-mapper"])
+
     def test_refuse_a_changed_key_or_a_job_with_a_mount(self):
         self.interruption["key"] = self.key.replace("debian", "gentoo")
         with self.assertRaises(ValueError):

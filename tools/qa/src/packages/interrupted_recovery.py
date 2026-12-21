@@ -4,6 +4,7 @@ from hashlib import sha256
 from inspect import getsource
 from pathlib import Path
 
+from lurker_lab.common.dragonfly_mapper import LOAD as LOAD_DRAGONFLY_MAPPER
 from lurker_lab.common.records import atomic_json, read_json
 from ..bsd.interrupted_fixture import retirement_program
 from ..classification import case_path
@@ -113,6 +114,9 @@ def recover_interrupted(root, site, host):
                     raise ValueError("The original job still has a mount.")
                 after_boot_action(target, python, transaction, package, "probe")
                 if fixture:
+                    if host == "dragonflybsd":
+                        target.transport.run([target.identity.sudo, "-n", "--", "/bin/sh", "-c",
+                                              LOAD_DRAGONFLY_MAPPER, "lurker-lab-dragonfly-mapper"])
                     request = dict(lock=target.owner, transaction=fixture, boot=target.identity.boot,
                                    release=target.identity.release)
                     proof = run(target, python, retirement_program(host), request, admin=True, timeout=300)
