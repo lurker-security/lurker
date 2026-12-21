@@ -75,12 +75,12 @@ def helper_create_candidate_valid(value,phase,owner,namespaces,launcher,source,s
             or sum(same_helper_process(item,value['workflow']) for item in ancestry)!=1
             or any(left['ppid']!=right['pid'] for left,right in zip(ancestry,ancestry[1:]))):return False
     if phase=='format':
-        expected={'policy':'linux-default-aes-helper-create-v1','phase':'format','type':'luks2','cipher':'aes-xts-plain64',
+        expected={'policy':'linux-default-aes-helper-create-v2','phase':'format','type':'luks2','cipher':'aes-xts-plain64',
                   'key_bits':512,'kdf':'argon2id','memory_limit_kib':1048576,'calibration_target_ms':5000,
                   'random_source_option':'urandom','interactive_verification':False,'credential_transport':'stdin-option'}
         if value['previous_format_absence'] is not None:return False
     else:
-        expected={'policy':'linux-default-aes-helper-create-v1','phase':'initialize','type':'luks','readonly':False,
+        expected={'policy':'linux-default-aes-helper-create-v2','phase':'initialize','type':'luks2','readonly':False,
                   'credential_transport':'stdin-option','mapper_name_valid':True}
         if not create_absence_matches(value['previous_format_absence'],formatter):return False
     return json_bytes(value['policy'])==json_bytes(expected)

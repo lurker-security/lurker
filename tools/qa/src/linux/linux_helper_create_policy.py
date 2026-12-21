@@ -8,7 +8,7 @@ from .linux_guard import guard_owner,root_path
 from .linux_helper_crypto_policy import cryptsetup_helper_create_policy
 from .linux_helper_lease import linux_helper_run_role
 from .linux_lease_admission import trusted_process_executable
-from .linux_loop_identity import storage_source_record
+from .linux_vault_stage import vault_stage, vault_target
 from .linux_process_ancestry import linux_original_ancestry
 from .linux_process_fds import linux_process_descriptors
 from .linux_process_identity import linux_original_process_absence
@@ -38,32 +38,19 @@ def helper_create_fixture(image,owner):
 def helper_create_stage(image,stage,workflow,claim):
     import os
     from pathlib import Path
-    import re
-    image=Path(image)
-    if (not isinstance(stage,str) or len(os.fsencode(stage))>4096 or any(ord(char)<32 for char in stage)
-            or str(Path(stage))!=stage or Path(stage).parent!=image.parent
-            or re.fullmatch(re.escape('.'+image.name+'.lurker-tmp-'+str(workflow['pid'])+'-')
-                            +r'[1-9][0-9]{0,29}-(?:0|[1-9][0-9]{0,3})',Path(stage).name) is None
-            or int(Path(stage).name.rsplit('-',1)[1])>=1024):
-        raise ValueError('helper create changed its original root workflow publication stage')
-    parent=open_mount_directory(str(image.parent));descriptor=None
+    image = Path(image)
+    parent = open_mount_directory(str(image.parent))
     try:
-        if mount_root_metadata(os.fstat(parent))!=claim['source_parent_identity']:
-            raise ValueError('helper create changed its original private source parent')
-        if os.path.lexists(image):raise ValueError('helper create image was already published before invocation admission')
-        descriptor=os.open(Path(stage).name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC,dir_fd=parent)
-        before=storage_source_record(os.fstat(descriptor))
-        if (before['mode']!=0o100600 or before['uid']!=0 or before['gid']!=0 or before['links']!=1 or before['bytes']!=536870912):
-            raise ValueError('helper create stage is not its original private root-owned smoke source')
-        # Noninteractive formatting can update timestamps during admission.
-        # Device, inode, size, ownership, mode and link count remain fixed.
-        if (storage_source_record(os.stat(Path(stage).name,dir_fd=parent,follow_symlinks=False))!=before
-                or storage_source_record(os.fstat(descriptor))!=before
-                or mount_root_metadata(os.fstat(parent))!=claim['source_parent_identity']):
-            raise ValueError('helper create stage changed during source observation')
-        return before
+        if mount_root_metadata(os.fstat(parent)) != claim['source_parent_identity'] or os.path.lexists(image):
+            raise ValueError('The helper source directory or destination changed.')
+        if not isinstance(stage, str) or workflow.get('uids') != [0] * 4:
+            raise ValueError('The original root workflow must have a private file.')
+        _, source = vault_stage(image, 0, stage=stage)
+        if (source['gid'] != 0 or mount_root_metadata(os.fstat(parent)) != claim['source_parent_identity']
+                or not os.path.samestat(os.fstat(parent), os.lstat(image.parent)) or os.path.lexists(image)):
+            raise ValueError('The original helper source changed.')
+        return source
     finally:
-        if descriptor is not None:os.close(descriptor)
         os.close(parent)
 
 
@@ -109,11 +96,15 @@ def observe_helper_create_invocation(request):
         finally:os.close(descriptor)
         if len(raw)>16384 or not raw.endswith(b'\0'):raise ValueError('helper crypto arguments are incomplete or oversized')
         return raw[:-1].split(b'\0')
-    policy=cryptsetup_helper_create_policy(arguments(),request['stage'],request['phase'])
+    def check_options():
+        argv = arguments()
+        target = vault_target(argv, workflow, request['stage'], source, request['phase'], owner, helper=True)
+        return target, cryptsetup_helper_create_policy(argv, target, request['phase'])
+    target, policy = check_options()
     descriptors=linux_process_descriptors(crypto['pid'])
     source_fds=[entry['fd'] for entry in descriptors if entry['kind']=='regular'
                 and {key:entry[key] for key in source}==source and not entry['flags']&0x200000]
-    if (cryptsetup_helper_create_policy(arguments(),request['stage'],request['phase'])!=policy
+    if (check_options() != (target, policy)
             or helper_create_fixture(request['image'],owner)!=claim
             or helper_create_stage(request['image'],request['stage'],workflow,claim)!=source
             or [stable(value) for value in linux_original_ancestry(crypto,launcher,owner['uid'])]!=[stable(value) for value in ancestry]

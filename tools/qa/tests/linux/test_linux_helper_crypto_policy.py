@@ -9,11 +9,12 @@ from lurker_lab.suites.linux.linux_helper_crypto_policy import cryptsetup_helper
 
 class HelperCryptoPolicyControls(unittest.TestCase):
     def setUp(self):
-        self.stage='/owned/.image.lurker-tmp-73-1-0'
+        self.stage='/proc/73/fd/4'
         self.format=[b'/usr/sbin/cryptsetup',b'-v',b'--type',b'luks2',b'-c',b'aes-xts-plain64',b'-s',b'512',
                      b'--pbkdf',b'argon2id',b'--pbkdf-memory',b'1048576',b'-i',b'5000',b'--use-urandom',
-                     b'--batch-mode',b'luksFormat',self.stage.encode(),b'-']
-        self.initialize=[b'/usr/sbin/cryptsetup',b'open',b'--type',b'luks',b'--key-file',b'-',self.stage.encode(),b'lurker_owned_image']
+                     b'--batch-mode',b'--key-file',b'-',b'--keyfile-size',b'43',b'luksFormat',self.stage.encode()]
+        self.initialize=[b'/usr/sbin/cryptsetup',b'open',b'--type',b'luks2',b'--disable-external-tokens',
+                         b'--key-file',b'-',b'--keyfile-size',b'43',self.stage.encode(),b'lurker_owned_image']
 
     def test_provided_helper_credentials_require_stdin_and_no_interactive_confirmation(self):
         value=cryptsetup_helper_create_policy(self.format,self.stage,'format')
@@ -24,7 +25,7 @@ class HelperCryptoPolicyControls(unittest.TestCase):
         self.assertNotIn('format_completion_proven',value)
 
     def test_changed_profile_random_source_or_positional_keyfile_cannot_match(self):
-        for old,new in ((b'argon2id',b'pbkdf2'),(b'1048576',b'262144'),(b'5000',b'1000'),
+        for old,new in ((b'43',b'42'),(b'argon2id',b'pbkdf2'),(b'1048576',b'262144'),(b'5000',b'1000'),
                         (b'512',b'256'),(b'aes-xts-plain64',b'twofish-xts-plain64'),(b'--use-urandom',b'--use-random')):
             arguments=[new if value==old else value for value in self.format]
             with self.subTest(option=old),self.assertRaises(ValueError):cryptsetup_helper_create_policy(arguments,self.stage,'format')
@@ -39,13 +40,16 @@ class HelperCryptoPolicyControls(unittest.TestCase):
         value=cryptsetup_helper_create_policy(self.initialize,self.stage,'initialize')
         self.assertFalse(value['readonly']);self.assertTrue(value['mapper_name_valid'])
         self.assertNotIn('lurker_owned_image',json.dumps(value));self.assertNotIn(self.stage,json.dumps(value))
+        for flag in (b'--disable-external-tokens', b'--keyfile-size', b'43'):
+            with self.assertRaises(ValueError):
+                cryptsetup_helper_create_policy([a for a in self.initialize if a != flag], self.stage, 'initialize')
         for extra in ([b'--readonly'],[b'--allow-discards'],[b'--key-file',b'-']):
             with self.assertRaises(ValueError):cryptsetup_helper_create_policy(self.initialize+extra,self.stage,'initialize')
-        for changed in (self.initialize[:5]+[b'/private/keyfile']+self.initialize[6:],self.initialize[:-1]+[b'foreign_mapper']):
+        for changed in (self.initialize[:6]+[b'/private/keyfile']+self.initialize[7:],self.initialize[:-1]+[b'foreign_mapper']):
             with self.assertRaises(ValueError):cryptsetup_helper_create_policy(changed,self.stage,'initialize')
 
     def test_equivalent_order_and_declared_aliases_keep_the_same_fixed_policy(self):
-        changed=[b'cryptsetup',b'luksFormat',self.stage.encode(),b'-',b'--key-size',b'512',b'--cipher',b'aes-xts-plain64',
+        changed=[b'cryptsetup',b'luksFormat',self.stage.encode(),b'--key-file',b'-',b'--keyfile-size',b'43',b'--key-size',b'512',b'--cipher',b'aes-xts-plain64',
                  b'--iter-time',b'5000',b'--type',b'luks2',b'--pbkdf',b'argon2id',b'--pbkdf-memory',b'1048576',
                  b'--batch-mode',b'--use-urandom',b'-v']
         self.assertEqual(cryptsetup_helper_create_policy(changed,self.stage,'format'),

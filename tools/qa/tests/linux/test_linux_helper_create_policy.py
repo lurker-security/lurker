@@ -20,13 +20,14 @@ class HelperCreateCandidateControls(unittest.TestCase):
         self.workflow=self.launcher|{'pid':74,'ppid':73,'uids':[0]*4,'start_ticks':101}
         self.crypto=self.workflow|{'pid':75,'ppid':74,'start_ticks':102}
         self.source={'device':2049,'inode':17,'mode':0o100600,'uid':0,'gid':0,'links':1,'bytes':536870912}
-        self.stage='/owned/.image.lurker-tmp-74-1-0'
+        self.stage='/owned/.lurker-vault-aBcD01/container'
+        self.target=self.enterContext(patch.object(policy,'vault_target',return_value='/proc/74/fd/4'))
         self.request={'schema':1,'lock':self.owner,'image':'/owned/image','stage':self.stage,'expected_source':None,
                       'launcher':self.launcher,'workflow':self.workflow,'crypto':self.crypto,'phase':'format',
                       'helper_sha256':'a'*64,'previous_format':None}
         self.arguments=[b'/usr/sbin/cryptsetup',b'-v',b'--type',b'luks2',b'-c',b'aes-xts-plain64',b'-s',b'512',
                         b'--pbkdf',b'argon2id',b'--pbkdf-memory',b'1048576',b'-i',b'5000',b'--use-urandom',
-                        b'--batch-mode',b'luksFormat',self.stage.encode(),b'-']
+                        b'--batch-mode',b'--key-file',b'-',b'--keyfile-size',b'43',b'luksFormat',b'/proc/74/fd/4']
         self.enterContext(patch.object(policy,'guard_owner',return_value=self.owner))
         self.enterContext(patch.object(policy,'trusted_process_executable',side_effect=lambda pid,path,sha:{'path':path,'sha256':sha}))
         self.roles=self.enterContext(patch.object(policy,'linux_helper_run_role',return_value=True))
@@ -62,7 +63,9 @@ class HelperCreateCandidateControls(unittest.TestCase):
         with self.assertRaises(ValueError):policy.observe_helper_create_invocation(self.request)
 
     def test_initialization_requires_the_original_root_formatter_to_be_absent_including_zombies(self):
-        self.arguments=[b'/usr/sbin/cryptsetup',b'open',b'--type',b'luks',b'--key-file',b'-',self.stage.encode(),b'lurker_image']
+        self.target.return_value = '/dev/loop4'
+        self.arguments=[b'/usr/sbin/cryptsetup',b'open',b'--type',b'luks2',b'--disable-external-tokens',
+                         b'--key-file',b'-',b'--keyfile-size',b'43',b'/dev/loop4',b'lurker_image']
         previous=self.crypto|{'pid':71,'start_ticks':99}
         request=self.request|{'phase':'initialize','expected_source':self.source,'previous_format':previous}
         with patch.object(policy,'linux_original_process_absence',return_value={'original_absent':True}) as absence:
@@ -82,26 +85,31 @@ class HelperCreateCandidateControls(unittest.TestCase):
 class HelperCreateStageControls(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
-        self.image=str(self.root/'image');self.stage=self.root/'.image.lurker-tmp-74-1-0';self.stage.write_bytes(b'public-stage-control')
-        self.claim={'source_parent_identity':mount_root_metadata(self.root.stat())};self.workflow={'pid':74}
-        self.source={'device':2049,'inode':17,'mode':0o100600,'uid':0,'gid':0,'links':1,'bytes':536870912}
+        self.image = str(self.root/'image')
+        self.stage = str(self.root/'.lurker-vault-aBcD01/container')
+        self.claim = {'source_parent_identity': mount_root_metadata(self.root.stat())}
+        self.workflow = {'pid': 74, 'uids': [0]*4}
+        self.source = {'device':2049,'inode':17,'mode':0o100600,'uid':0,'gid':0,'links':1,'bytes':536870912}
 
-    def test_stage_admission_requires_original_parent_root_ownership_and_publication_suffix(self):
-        with patch.object(policy,'storage_source_record',return_value=self.source):
-            self.assertEqual(policy.helper_create_stage(self.image,str(self.stage),self.workflow,self.claim),self.source)
-            for stage in (str(self.stage).replace('-74-','-75-'),str(self.stage).replace('-0','-1024'),self.image,str(self.stage)+'-extra'):
-                with self.assertRaises(ValueError):policy.helper_create_stage(self.image,stage,self.workflow,self.claim)
-        for changed in ({'uid':1000},{'gid':1000},{'links':2},{'bytes':0},{'mode':0o100644}):
-            with patch.object(policy,'storage_source_record',return_value=self.source|changed),self.assertRaises(ValueError):
-                policy.helper_create_stage(self.image,str(self.stage),self.workflow,self.claim)
+    def test_stage_must_match_the_private_root_file_in_the_original_directory(self):
+        with patch.object(policy, 'vault_stage', return_value=(self.stage, self.source)) as inspect:
+            self.assertEqual(policy.helper_create_stage(self.image, self.stage, self.workflow, self.claim), self.source)
+            inspect.assert_called_once_with(Path(self.image), 0, stage=self.stage)
+            inspect.return_value = self.stage, self.source | {'gid': 1000}
+            with self.assertRaises(ValueError):
+                policy.helper_create_stage(self.image, self.stage, self.workflow, self.claim)
 
     def test_replaced_parent_source_or_already_published_image_cannot_match(self):
-        claim={'source_parent_identity':self.claim['source_parent_identity']|{'inode':1}}
-        with self.assertRaises(ValueError):policy.helper_create_stage(self.image,str(self.stage),self.workflow,claim)
-        with patch.object(policy,'storage_source_record',side_effect=[self.source,self.source|{'inode':18}]),self.assertRaises(ValueError):
-            policy.helper_create_stage(self.image,str(self.stage),self.workflow,self.claim)
-        Path(self.image).write_bytes(b'already-published')
-        with self.assertRaises(ValueError):policy.helper_create_stage(self.image,str(self.stage),self.workflow,self.claim)
+        claim = {'source_parent_identity': self.claim['source_parent_identity'] | {'inode': 1}}
+        with patch.object(policy, 'vault_stage') as inspect:
+            with self.assertRaises(ValueError):
+                policy.helper_create_stage(self.image, self.stage, self.workflow, claim)
+            with self.assertRaises(ValueError):
+                policy.helper_create_stage(self.image, self.stage, {'uids': [1000]*4}, self.claim)
+            Path(self.image).write_bytes(b'already-published')
+            with self.assertRaises(ValueError):
+                policy.helper_create_stage(self.image, self.stage, self.workflow, self.claim)
+            inspect.assert_not_called()
 
     def test_fixed_fixture_namespace_rejects_arbitrary_paths_before_protected_journal_reads(self):
         for image in ('/dev/sda','/owned/image','/var/db/lurker/lab/storage-fixtures/../source/image'):

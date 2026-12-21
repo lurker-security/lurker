@@ -22,7 +22,7 @@ class HelperCreateDiscoveryControls(unittest.TestCase):
         self.source={'device':2049,'inode':17,'mode':0o100600,'uid':0,'gid':0,'links':1,'bytes':536870912}
         self.request={'schema':1,'lock':self.owner,'image':'/owned/image','expected_source':None,'launcher':self.launcher,
                       'workflow':None,'phase':'format','helper_sha256':'a'*64,'previous_format':None}
-        self.stage='/owned/.image.lurker-tmp-74-1-0'
+        self.stage='/owned/.lurker-vault-aBcD01/container'
         self.enterContext(patch.object(discovery,'guard_owner',return_value=self.owner))
         self.identities=self.enterContext(patch.object(discovery,'linux_process_identity',side_effect=lambda pid:self.processes[pid]))
         self.executables=self.enterContext(patch.object(discovery,'trusted_process_executable',side_effect=lambda pid,path,sha:{'path':path,'sha256':sha}))
@@ -106,13 +106,13 @@ class StageDiscoveryControls(unittest.TestCase):
     def test_only_one_original_workflow_stage_in_the_original_parent_can_be_probed(self):
         with patch.object(discovery,'open_mount_directory',return_value=19),patch('os.close'),patch('os.fstat'), \
              patch.object(discovery,'mount_root_metadata',return_value={'inode':17}), \
-             patch.object(discovery,'helper_create_stage') as probe,patch('os.listdir',return_value=['.image.lurker-tmp-74-1-0','unrelated']) as names:
+             patch.object(discovery,'helper_create_stage') as probe,patch('os.listdir',return_value=['.lurker-vault-aBcD01','unrelated']) as names:
             claim={'source_parent_identity':{'inode':17}}
-            self.assertEqual(discovery.helper_create_stage_candidate('/owned/image',{'pid':74},claim),'/owned/.image.lurker-tmp-74-1-0')
+            self.assertEqual(discovery.helper_create_stage_candidate('/owned/image',{'pid':74},claim),'/owned/.lurker-vault-aBcD01/container')
             probe.assert_called_once()
-            names.return_value=['.image.lurker-tmp-75-1-0'];probe.reset_mock()
+            names.return_value=['.lurker-vault-invalid'];probe.reset_mock()
             self.assertIsNone(discovery.helper_create_stage_candidate('/owned/image',{'pid':74},claim));probe.assert_not_called()
-            names.return_value=['.image.lurker-tmp-74-1-0','.image.lurker-tmp-74-2-0']
+            names.return_value=['.lurker-vault-aBcD01','.lurker-vault-aBcD02']
             with self.assertRaises(ValueError):discovery.helper_create_stage_candidate('/owned/image',{'pid':74},claim)
             with self.assertRaises(ValueError):discovery.helper_create_stage_candidate('/owned/image',{'pid':74},{'source_parent_identity':{'inode':18}})
 

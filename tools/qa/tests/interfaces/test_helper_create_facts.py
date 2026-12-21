@@ -25,10 +25,10 @@ def observer_facts(context=None,guardian=None,launcher=None):
     def absent(original):
         return {'schema':1,'pid':original['pid'],'boot':original['boot'],'original_start_ticks':original['start_ticks'],
                 'state':'absent','original_absent':True}
-    format_policy={'policy':'linux-default-aes-helper-create-v1','phase':'format','type':'luks2','cipher':'aes-xts-plain64',
+    format_policy={'policy':'linux-default-aes-helper-create-v2','phase':'format','type':'luks2','cipher':'aes-xts-plain64',
                    'key_bits':512,'kdf':'argon2id','memory_limit_kib':1048576,'calibration_target_ms':5000,
                    'random_source_option':'urandom','interactive_verification':False,'credential_transport':'stdin-option'}
-    initialize_policy={'policy':'linux-default-aes-helper-create-v1','phase':'initialize','type':'luks','readonly':False,
+    initialize_policy={'policy':'linux-default-aes-helper-create-v2','phase':'initialize','type':'luks2','readonly':False,
                        'credential_transport':'stdin-option','mapper_name_valid':True}
     def candidate(original,phase):
         return {'schema':1,'system':'Linux','boot':original['boot'],'scope':'helper-create-invocation-candidate',

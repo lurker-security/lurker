@@ -38,11 +38,11 @@ def helper_create_stage_candidate(image,workflow,claim):
             raise ValueError('helper create discovery changed its original source parent')
         names=os.listdir(descriptor)
         if len(names)>1024:raise ValueError('helper create staging inventory exceeds its bound')
-        pattern=re.escape('.'+Path(image).name+'.lurker-tmp-'+str(workflow['pid'])+'-')+r'[1-9][0-9]{0,29}-(?:0|[1-9][0-9]{0,3})'
+        pattern=r'\.lurker-vault-[A-Za-z0-9]{6}'
         matches=[name for name in names if re.fullmatch(pattern,name)]
         if len(matches)>1:raise ValueError('helper create has ambiguous original workflow stages')
         if not matches:return None
-        stage=str(Path(image).parent/matches[0])
+        stage=str(Path(image).parent/matches[0]/'container')
         helper_create_stage(image,stage,workflow,claim)
         return stage
     finally:os.close(descriptor)
