@@ -35,7 +35,7 @@ class DragonFlyStorageFixture(StorageFixture):
         if (identity.host_id != 'dragonflybsd' or identity.system != 'DragonFly' or platform.system() != 'DragonFly'
                 or platform.machine() != 'x86_64' or identity.sudo != '/usr/local/bin/sudo'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid or case.status != 'PASS' or case.retained
-                or identifier not in {'S03', 'S04', 'S06', 'R01', 'R04', 'R06', 'R07', 'R08', 'V01', 'V04', 'V05', 'V06', 'V08', 'V09', 'V10', 'Y01'}
+                or identifier not in {'S03', 'S04', 'S06', 'R01', 'R04', 'R06', 'R07', 'R08', 'V01', 'V04', 'V05', 'V06', 'V08', 'V09', 'V10'}
                 or case.recipe != expected
                 or case.planned['key'] != expected['key'] or not isinstance(owner, dict)
                 or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid

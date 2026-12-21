@@ -84,11 +84,11 @@ def observe_dragonfly_mount(request, *, filesystem='ufs1', allow_confirmed_reboo
     return current
 
 
-def observe_dragonfly_veracrypt_mount(request, *, case_id='Y01', filesystem=None, allow_confirmed_reboot=False):
+def observe_dragonfly_veracrypt_mount(request, *, case_id='V01', filesystem=None, allow_confirmed_reboot=False):
     import re
 
     parent = '/var/tmp' if case_id == 'V10' else '/tmp/lurker'
-    if (case_id not in {'V01', 'V10', 'Y01', 'Y02'} or filesystem not in DRAGONFLY_VERACRYPT_MOUNTS
+    if (case_id not in {'V01', 'V10', 'Y02'} or filesystem not in DRAGONFLY_VERACRYPT_MOUNTS
             or (filesystem is not None and case_id != 'V01')
             or (allow_confirmed_reboot and case_id != 'V10')
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'path'}
@@ -127,9 +127,9 @@ def dragonfly_veracrypt_mapper(source, filesystem):
     return source.removesuffix('@DATA')
 
 
-def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01', filesystem=None,
+def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='V01', filesystem=None,
                                         allow_confirmed_reboot=False):
-    if case_id not in ({'V01', 'V10', 'Y01', 'Y02'} if veracrypt else {'V01', 'Y01', 'Y02'}):
+    if case_id not in ({'V01', 'V10', 'Y02'} if veracrypt else {'V01', 'Y02'}):
         raise ValueError('DragonFly mount observation requires an assigned native case')
     observer = observe_dragonfly_veracrypt_mount if veracrypt else observe_dragonfly_mount
     if veracrypt:

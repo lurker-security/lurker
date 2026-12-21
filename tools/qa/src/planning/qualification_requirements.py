@@ -3,7 +3,7 @@
 from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
-from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import dragonfly_veracrypt_lifecycle_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
 from lurker_lab.suites.dragonfly.dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe
 from lurker_lab.suites.dragonfly.dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
 from lurker_lab.suites.dragonfly.dragonfly_preferences import dragonfly_go_backing_recipe
@@ -12,7 +12,7 @@ from lurker_lab.suites.linux.linux_force_recipe import CREDENTIALS as FORCE_CRED
 from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import SURVIVOR_SLOTS, openbsd_raid1c_survivor_recipe
 from .qualification_scope import (DIRECTORY_ENGINES, bsd_macos_worker_loss_keys, credential_scope_keys, keyfile_regression_keys,
                                   linux_worker_loss_key, preferences_scope_keys)
-from lurker_lab.suites.storage.storage_recipe import dragonfly_luks1_lifecycle_recipe, storage_smoke_key
+from lurker_lab.suites.storage.storage_recipe import storage_smoke_key
 
 
 PLATFORM_RANGES = {
@@ -67,8 +67,7 @@ def other_qualification_gaps(rows):
     guardian = {guardian_case_key(backend, filesystem, source) for backend in GUARDIAN_BACKENDS
                 for filesystem in GUARDIAN_FILESYSTEMS for source in ("file", "device")}
     survivors = {openbsd_raid1c_survivor_recipe(route)['key'] for route in SURVIVOR_SLOTS}
-    dragonfly_profiles = {recipe()['key'] for recipe in (dragonfly_luks1_lifecycle_recipe, dragonfly_veracrypt_lifecycle_recipe)}
-    dragonfly_hammer2_file = dragonfly_veracrypt_lifecycle_recipe('Y02')['key']
+    dragonfly_hammer2_file = bsd_veracrypt_lifecycle_recipe('dragonflybsd', 'Y02')['key']
     dragonfly_hammer2 = {dragonfly_hammer2_file, dragonfly_hammer2_file.replace('/inner/file/', '/inner/device/')}
     dragonfly_go_backings = {dragonfly_go_backing_recipe(filesystem)['key'] for filesystem in DRAGONFLY_PLAIN_BACKINGS}
     dragonfly_folder_routes = {dragonfly_folder_lifecycle_recipe(backend, variant)['key']
@@ -93,7 +92,6 @@ def other_qualification_gaps(rows):
         ("BSD and macOS R03 worker-loss routes", native_worker_loss - admitted),
         ("R04 configured-close routes", configured_close - admitted),
         ("platform procedures", platforms - procedures),
-        ("DragonFly Y01 file routes", dragonfly_profiles - admitted),
         ("DragonFly Y02 HAMMER2 routes", dragonfly_hammer2 - admitted),
         ("DragonFly Y04 gocryptfs backing routes", dragonfly_go_backings - admitted),
         ("DragonFly Y06 helper and process-loss routes", dragonfly_folder_routes - admitted),

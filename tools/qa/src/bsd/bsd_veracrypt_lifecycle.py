@@ -39,14 +39,8 @@ from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_i
 from lurker_lab.suites.storage.storage_source_digest import read_veracrypt_header_regions
 
 
-def dragonfly_veracrypt_lifecycle_recipe(identifier='Y01'):
-    if identifier not in {'Y01', 'Y02'}:
-        raise ValueError('VeraCrypt HAMMER2 file requires its assigned DragonFly case')
-    return bsd_veracrypt_lifecycle_recipe('dragonflybsd', identifier)
-
-
 def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None, assigned=False):
-    if identifier != 'V01' and (host != 'dragonflybsd' or identifier not in {'Y01', 'Y02'}):
+    if identifier != 'V01' and (host != 'dragonflybsd' or identifier != 'Y02'):
         raise ValueError('VeraCrypt requires its assigned BSD file lifecycle')
     alternate_filesystems = {('freebsd', 'ufs1'), ('openbsd', 'ufs1'), ('dragonflybsd', 'ufs1'), ('dragonflybsd', 'fat32')}
     alternate_filesystems.update(('freebsd', name) for name in FREEBSD_MD_FILESYSTEM_MOUNTS)
@@ -91,7 +85,7 @@ def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None, a
         if identifier == 'Y02' or (assigned and inner == 'hammer2'):
             checks.append(assertion(phase + '-hammer2-data-cluster-stable'))
         checks.extend(assertion(f'payload-{phase}-{action}') for action in payload_actions(phase))
-        if identifier != 'Y01' and phase == 'write':
+        if phase == 'write':
             checks.extend(assertion('namespace-' + action) for action in NAMESPACE_ACTIONS)
         if identifier == 'V01' and phase == 'verify':
             checks.extend(assertion(name) for name in BSD_FILE_ASSERTIONS)
@@ -296,7 +290,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
                            and original_cluster in (None, cluster) and self.probe.read_mount(self.mountpoint) == mount)
                 original_cluster = cluster
             verify_bsd_vault_payload(self, phase, mount, payloads)
-            if identifier != 'Y01' and phase == 'write':
+            if phase == 'write':
                 verify_bsd_vault_namespace(self, mount, payloads, 'veracrypt-namespace', inner_filesystem=inner)
             if identifier == 'V01' and phase == 'verify':
                 synthetic = (self.freebsd_filesystem in FREEBSD_FUSE_FILESYSTEMS

@@ -51,7 +51,7 @@ from lurker_lab.common.dragonfly_recipe import dragonfly_abi_recipe
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import dragonfly_fat32_recipe
 from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
 from lurker_lab.suites.dragonfly.dragonfly_go_replacement import dragonfly_go_replacement_recipe
-from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe, dragonfly_veracrypt_lifecycle_recipe
+from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
 from lurker_lab.suites.bsd.bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
 from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import DRAGONFLY_LUKS1_CIPHERS
@@ -125,7 +125,7 @@ from lurker_lab.suites.bsd.bsd_reader_recipe import READER_TOOLS, freebsd_reader
 from .qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
 from lurker_lab.suites.schema import case_key, fields, slug
 from lurker_lab.suites.storage.sqlite_recipe import sqlite_profile_recipe
-from lurker_lab.suites.storage.storage_recipe import UFS1_FILE_PACKAGES, dragonfly_luks1_lifecycle_recipe, storage_case_recipe, storage_smoke_recipe
+from lurker_lab.suites.storage.storage_recipe import UFS1_FILE_PACKAGES, storage_case_recipe, storage_smoke_recipe
 from lurker_lab.suites.storage.storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, macos_storage_refusal_recipe, storage_options_recipe
 from lurker_lab.suites.linux.linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
 from lurker_lab.suites.linux.linux_device_policy_recipe import linux_device_policy_recipe
@@ -447,8 +447,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in DRAGONFLY_ENCRYPTED_FUSE)
                 additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem=filesystem) for filesystem in DRAGONFLY_ENCRYPTED_FUSE)
                 additions.extend((bsd_file_lifecycle_recipe(host, filesystem='hammer2'),
-                                  dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
-                                  dragonfly_veracrypt_lifecycle_recipe('Y02'),
+                                  bsd_veracrypt_lifecycle_recipe(host, 'Y02'),
                                   bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1'),
                                   bsd_veracrypt_lifecycle_recipe(host, filesystem='fat32'),
                                   dragonfly_fat32_recipe()))
@@ -468,8 +467,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             else:
                 additions.extend(openbsd_directory_lifecycle_recipe(filesystem) for filesystem in OPENBSD_PLAIN_BACKINGS)
         if suite == 'dragonfly-platform':
-            additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
-                              dragonfly_veracrypt_lifecycle_recipe('Y02'),
+            additions.extend((bsd_veracrypt_lifecycle_recipe(host, 'Y02'),
                               dragonfly_go_replacement_recipe(), dragonfly_fat32_recipe()))
             additions.extend(dragonfly_go_backing_recipe(filesystem) for filesystem in DRAGONFLY_PLAIN_BACKINGS)
             additions.extend(dragonfly_folder_lifecycle_recipe(backend, variant)

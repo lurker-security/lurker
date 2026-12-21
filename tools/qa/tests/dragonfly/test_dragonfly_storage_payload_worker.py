@@ -13,7 +13,7 @@ from lurker_lab.suites.storage.storage_payload_profile import DRAGONFLY_CONFIGUR
 class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
     def test_veracrypt_statfs_authority_accepts_only_the_assigned_hammer2_mount(self):
         owner = {'host_id': 'dragonflybsd', 'uid': 1300}
-        path = '/tmp/lurker/lurker-y01-abcdefgh/mnt'
+        path = '/tmp/lurker/lurker-v01-abcdefgh/mnt'
         request = {'schema': 1, 'lock': owner, 'path': path}
         observed = {'root': {'uid': 1300}, 'source': '/dev/mapper/lurker_vc_80_111_1@DATA',
                     'filesystem': 'hammer2', 'readonly': False}
@@ -21,18 +21,17 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
               patch.object(dragonfly_mount, 'read_dragonfly_mount', return_value=observed) as native):
             self.assertEqual(dragonfly_mount.observe_dragonfly_veracrypt_mount(request), observed)
             native.assert_called_once_with(path)
-            for foreign in ('/tmp/foreign/mnt', '/tmp/lurker-y01-abcdefgh/mnt'):
+            for foreign in ('/tmp/foreign/mnt', '/tmp/lurker-v01-abcdefgh/mnt'):
                 with self.subTest(foreign=foreign), self.assertRaisesRegex(ValueError, 'assigned native fixture'):
                     dragonfly_mount.observe_dragonfly_veracrypt_mount(request | {'path': foreign})
-            for case_id in ('Y02', 'V01'):
-                assigned = request | {'path': path.replace('y01', case_id.lower())}
-                with self.assertRaisesRegex(ValueError, 'assigned native fixture'):
-                    dragonfly_mount.observe_dragonfly_veracrypt_mount(assigned)
-                self.assertEqual(dragonfly_mount.observe_dragonfly_veracrypt_mount(assigned, case_id=case_id), observed)
+            assigned = request | {'path': path.replace('v01', 'y02')}
+            with self.assertRaisesRegex(ValueError, 'assigned native fixture'):
+                dragonfly_mount.observe_dragonfly_veracrypt_mount(assigned)
+            self.assertEqual(dragonfly_mount.observe_dragonfly_veracrypt_mount(assigned, case_id='Y02'), observed)
             observed['source'] = '/dev/mapper/lurker_luks1_80_111_1'
             with self.assertRaisesRegex(ValueError, 'original login-user VeraCrypt'):
                 dragonfly_mount.observe_dragonfly_veracrypt_mount(request)
-        for case_id in ('Y01', 'Y02', 'V01'):
+        for case_id in ('Y02', 'V01'):
             source = dragonfly_mount.administrator_dragonfly_mount_source(veracrypt=True, case_id=case_id)
             compile(source, 'VeraCrypt statfs', 'exec')
             self.assertIn(f'load_json(raw), case_id={case_id!r}', source)

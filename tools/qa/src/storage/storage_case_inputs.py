@@ -73,7 +73,7 @@ def prepare_storage_case_inputs(case,archive):
                      })
     bsd_veracrypt = (operation == 'bsd-veracrypt-profile'
                     and (identifier == 'V01' and host in {'freebsd', 'openbsd', 'dragonflybsd'}
-                         or host == 'dragonflybsd' and identifier in {'Y01', 'Y02'}))
+                         or host == 'dragonflybsd' and identifier == 'Y02'))
     cgd_wedge = operation == 'netbsd-cgd-partition' and host == 'netbsd' and identifier in {'N02', 'V01'}
     luks1_partition = operation == 'dragonfly-luks1-partition' and host == 'dragonflybsd' and identifier == 'V01'
     raid1c = host == 'openbsd' and (identifier, operation) in {

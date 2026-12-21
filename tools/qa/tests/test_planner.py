@@ -175,12 +175,12 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertIn('Y07', frozen['presentation']['limits'][0])
         self.assertIn('V10', frozen['presentation']['limits'][0])
 
-    def test_dragonfly_platform_freezes_both_file_routes_and_the_shared_package_cycle(self):
+    def test_dragonfly_platform_freezes_the_hammer2_file(self):
         frozen = verify_archive(self.prepare(host='dragonflybsd', suite='dragonfly-platform'))
         self.assertEqual(frozen['catalog']['kind'], 'dragonfly-platform-pilot')
         rows = frozen['plan']['plan']
         self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')],
-                         ['Y01', 'Y01', 'Y02', *(['Y04'] * 5), 'Y05', *(['Y06'] * 9), 'Y08'])
+                         ['Y02', *(['Y04'] * 5), 'Y05', *(['Y06'] * 9), 'Y08'])
         self.assertIn('five Y04 gocryptfs backings', frozen['presentation']['limits'][0])
         self.assertIn('nine Y06 helper and process-loss cases', frozen['presentation']['limits'][0])
         self.assertEqual(sum(row['id'] == 'R03' for row in rows), 3)

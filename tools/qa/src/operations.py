@@ -387,7 +387,7 @@ def execute_case(case, context):
         if case.recipe['parameters'].get('assigned_partition') is True:
             run_partition = openbsd_veracrypt_partition_case if identity.host_id == 'openbsd' else dragonfly_partition_case
             return run_partition(case, inputs, identity, state, context['archive'], context['lock'], context['assigned_devices'])
-        if case.recipe['id'] in {'V01', 'Y01', 'Y02'}:
+        if case.recipe['id'] in {'V01', 'Y02'}:
             return bsd_veracrypt_lifecycle_case(case, inputs, identity, state, context['archive'], context['lock'])
         return bsd_veracrypt_profile_case(case, inputs, identity, state, context['lock'])
     if operation == BSD_VERACRYPT_REFUSAL:

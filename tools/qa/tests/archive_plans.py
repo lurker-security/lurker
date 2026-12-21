@@ -131,7 +131,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                 "hosts": hosts, "plan": rows}
         selection = {"smoke": "build, installed CLI and age passphrase cases",
                      "dragonfly-abi": "DragonFly Y03 pinned Go and FUSE ABI controls",
-                     "dragonfly-platform": "one build, both DragonFly Y01 file lifecycles, the Y02 HAMMER2 file, five Y04 gocryptfs backings, Y05 replacement controls, nine Y06 helper and process-loss cases, Y08 FAT32 exchange, and three R03 CLI recovery cases",
+                     "dragonfly-platform": "one build, the Y02 HAMMER2 file, five Y04 gocryptfs backings, Y05 replacement controls, nine Y06 helper and process-loss cases, Y08 FAT32 exchange, and three R03 CLI recovery cases",
                      "dragonfly-device": "one build, V01 LUKS1 and VeraCrypt on DragonFly files and assigned partitions, Y02 VeraCrypt on the file and assigned partition, and V02 file and assigned partition backings",
                      "dragonfly-reboot": "one build, five independent DragonFly V10 routes and one Y07 reboot with all three directory engines on the assigned HAMMER2 partition",
                      "dragonfly-luks1-metadata": "build, DragonFly LUKS1 V09 create profiles and UFS1 authentication",
