@@ -156,7 +156,11 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
   All 19 coordinator controls and 27 report and collection checks passed.
 - [x] Correct the report, scope and installation instructions. The 42 Markdown files passed the link check.
 - [x] Start all 1,923 product cases and 22 host operations on 11 hosts. Check the frozen plan.
-- [ ] Check all local unit tests and the separate script checks on the coordinator.
+- [x] Run the separate script checks on the coordinator. All 172 passed.
+- [x] Check the three CMS diagnostics in the file catalog. All 12 controls passed.
+- [ ] Check all local unit tests on the coordinator.
+- [x] Check the four GnuPG capability records in the pilot. All four lack the add option.
+- [ ] Apply the [GnuPG rule](USER_FEEDBACK.md) before fixture preparation. Verify the results and counts.
 - [ ] Verify each report copy and the final totals after collection.
 
 ## Initial checks
