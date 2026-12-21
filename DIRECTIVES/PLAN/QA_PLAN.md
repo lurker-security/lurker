@@ -43,7 +43,10 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check the descriptor, directory and source identity with four local controls.
 - [x] Recover the incomplete Linux preparations from verified records. Keep the pilot failures.
   The recovery command verified release on all six Linux hosts. Each of the five R06 prompts received no input.
-- [ ] Check Linux create and open prompts against the current CLI and helper.
+- [x] Check Linux create and open prompts against the current CLI and helper.
+  The 172 local checks passed. S04 verified both native calls. The helper reported a create error.
+- [x] Verify the failed helper source before release. The 114 controls passed. The command released Debian.
+- [x] Check the worker report path and product counts. All 28 worker controls passed.
 - [x] Supply and verify a signing key in the GnuPG fixture. The 34 local checks passed.
 - [x] Verify S05, S06, S07 and R06 on DragonFly BSD. The original kernel settings stayed in use.
 - [x] Verify S09 and the nine images on each Linux host in the second pilot.
@@ -55,7 +58,10 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Preserve the failed file. Verify the recorded owner and the absence of active references.
   The recovery command released Debian. All 24 local checks passed. The original report did not change.
 - [ ] Check S06 on Debian. The desktop closed with a private staged file. Keep the original failure.
-- [ ] Check the Mac fixture records, S07 and window capture. The first Mac report has no screenshot.
+- [x] Resolve the Mac system path for the job. The 27 controls passed. R06 verified the fixtures and CLI write.
+- [x] Verify release after an incomplete Mac desktop open. The recovery command checked the original inventory.
+- [x] Check process exit separately from a successful Mac action. The 34 controls passed.
+- [ ] Verify the Mac desktop input. Check S07 and window capture. The system refused screen capture.
 
 ## Initial checks
 
