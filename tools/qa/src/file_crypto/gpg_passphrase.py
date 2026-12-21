@@ -55,6 +55,7 @@ def gpg_passphrase(case, inputs, identity, state, fixture):
     source, entered, keyfile = [payload / name for name in ('input.pdf', 'reference-passphrase', 'shared-keyfile')]
     cleanup = {'clean': False}
     case.cleanup = 'unknown'
+    proof = None
     try:
         data = fixture.read_bytes()
         if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
@@ -110,7 +111,6 @@ def gpg_passphrase(case, inputs, identity, state, fixture):
         restored_file(case, 'keyfile-restored-with-file', destination, expected, data,
                       'keyfile-decrypt-file-byte-match', 'keyfile-decrypt-file-private')
         proof = isolation.observation()
-        case.add_evidence('gpg-isolation', proof)
         case.check('gpg-invocations-confined', proof['valid'] and proof['all_confined'] and proof['all_match']
                    and proof['autostart_disabled'] and proof['invocations'] == case.recipe['parameters']['gpg_invocations'])
         case.check('source-unchanged', all(file_observation(path).get('sha256') == value for path, value in original.items())
@@ -124,4 +124,5 @@ def gpg_passphrase(case, inputs, identity, state, fixture):
         case.cleanup = 'clean' if cleanup['clean'] else 'unknown'
         if not cleanup['clean'] and not case.retained:
             case.retained.append({'kind': 'private-fixture', 'path': str(case.work), 'reason': 'ownership'})
+        case.add_evidence('gpg-isolation', proof if proof is not None else isolation.observation())
     case.check('cleanup-complete', cleanup['clean'])

@@ -136,6 +136,7 @@ class GnuPGPassphraseCaseTests(unittest.TestCase):
         self.gpg.write_text(self.gpg.read_text().replace('# WRONG_PROFILE', 'data=data[:3]+bytes([7])+data[4:]'))
         result = self.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'passphrase-packet-profile'))
+        self.assertTrue(any(path.endswith('-gpg-isolation.json') for path in result['evidence']))
 
     def test_reference_decryption_cannot_hide_wrong_plaintext(self):
         self.gpg.write_text(self.gpg.read_text().replace('# WRONG_REFERENCE', "data=b'wrong reference plaintext'"))

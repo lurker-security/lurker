@@ -60,10 +60,14 @@ def file_truncated(case, inputs, identity, state, fixture):
         environment = selection.environment
     if isolation is not None:
         environment = isolation.environment
+    def native_observation():
+        return isolation.observation() if isolation is not None else selection.observation() if selection is not None else {'kind': 'embedded-age'}
+
     payload = case.work / 'payload'
     payload.mkdir(mode=0o700)
     source, cipher, restored = [payload / name for name in ('input.pdf', 'encrypted', 'restored.pdf')]
     case.cleanup = 'unknown'
+    native = None
     try:
         data = fixture.read_bytes()
         if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
@@ -120,15 +124,12 @@ def file_truncated(case, inputs, identity, state, fixture):
             unchanged = {str(index): same_protected_object(value, object_snapshot(path), case.recipe['host']) for index, (path, value) in enumerate(originals.items())}
             case.add_evidence(name + '-input-preservation', {'unchanged': unchanged})
             case.check(name + '-inputs-unchanged', all(unchanged.values()) and sha256_file(fixture) == expected['sha256'])
-        native, bound = {'kind': 'embedded-age'}, True
+        native, bound = native_observation(), True
         if isolation is not None:
-            native = isolation.observation()
             bound = (native['valid'] and native['all_confined'] and native['all_match'] and native['autostart_disabled']
                      and native['invocations'] == parameters['gpg_invocations'])
         if selection is not None:
-            native = selection.observation()
             bound = native['valid'] and native['all_match'] and native['queries'] == parameters['openssl_queries']
-        case.add_evidence('backend-invocations', native)
         case.check('backend-invocations-bound', bound)
         case.check('source-unchanged', all(same_protected_object(value, object_snapshot(path), case.recipe['host']) for path, value in originals.items())
                    and sha256_file(fixture) == expected['sha256'])
@@ -141,4 +142,5 @@ def file_truncated(case, inputs, identity, state, fixture):
         case.cleanup = 'clean' if cleanup['clean'] else 'unknown'
         if not cleanup['clean'] and not case.retained:
             case.retained.append({'kind': 'private-fixture', 'path': str(case.work), 'reason': 'ownership'})
+        case.add_evidence('backend-invocations', native if native is not None else native_observation())
     case.check('cleanup-complete', cleanup['clean'])

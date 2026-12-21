@@ -96,6 +96,7 @@ class FileTruncatedCaseTests(unittest.TestCase):
     def failed_at(self, identifier, backend='age'):
         result = self.control.execute(backend)
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', identifier))
+        self.assertTrue(any(path.endswith('-backend-invocations.json') for path in result['evidence']))
 
     def test_embedded_age_needs_no_optional_backend_and_rejects_all_three_vectors(self):
         self.control.inputs = replace(self.control.inputs, tools={'python': self.control.inputs.tools['python']}, native_providers={})

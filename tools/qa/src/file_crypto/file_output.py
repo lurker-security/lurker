@@ -147,6 +147,7 @@ def file_output(case, inputs, identity, state, fixture):
     payload.mkdir(mode=0o700)
     source, cipher, restored = [payload / name for name in ('input.pdf', 'encrypted', 'restored.pdf')]
     case.cleanup = 'unknown'
+    native = None
     try:
         data = fixture.read_bytes()
         if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
@@ -230,7 +231,6 @@ def file_output(case, inputs, identity, state, fixture):
             order[action] = (1 <= result['exit'] <= 255 and result['diagnostics'] == {
                 'refusal': True, 'prompt': False, 'signal': False})
         native = native_observation()
-        case.add_evidence('backend-invocations', native)
         bound = True
         if isolation is not None:
             bound = (native['valid'] and native['all_confined'] and native['all_match'] and native['autostart_disabled']
@@ -249,4 +249,5 @@ def file_output(case, inputs, identity, state, fixture):
         case.cleanup = 'clean' if cleanup['clean'] else 'unknown'
         if not cleanup['clean'] and not case.retained:
             case.retained.append({'kind': 'private-fixture', 'path': str(case.work), 'reason': 'ownership'})
+        case.add_evidence('backend-invocations', native if native is not None else native_observation())
     case.check('cleanup-complete', cleanup['clean'])

@@ -250,6 +250,7 @@ class FileOutputCaseTests(unittest.TestCase):
         self.control.change('# SOURCE_DAMAGE', "source.write_bytes(b'changed source')")
         result = self.control.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'encrypt-force-source-unchanged'))
+        self.assertTrue(any(path.endswith('-backend-invocations.json') for path in result['evidence']))
 
     def test_forced_publication_must_remove_staging(self):
         self.control.change('# FORCE_STAGING', "(destination.parent/'.lurker-file-leftover').write_bytes(b'partial')")
