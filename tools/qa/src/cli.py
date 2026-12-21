@@ -18,6 +18,7 @@ from .qa_planner import prepare_qa
 from lurker_lab.suites.freebsd.freebsd_shutdown import resume_shutdown, run_shutdown
 from lurker_lab.suites.freebsd.freebsd_shutdown_payload import SHUTDOWN_CASES
 from lurker_lab.suites.reports.full_report import publish_full_report
+from lurker_lab.suites.linux.linux_prompt_recovery import HOSTS as PROMPT_HOSTS, recover_linux
 from lurker_lab.suites.macos.macos_recovery import recover_macos
 from lurker_lab.suites.packages.gentoo_recovery import recover_gentoo
 from lurker_lab.suites.reports.publication import replay_snapshot
@@ -87,10 +88,10 @@ def main(argv=None):
     add_site_argument(collect)
     collect.add_argument("--round", required=True)
     collect.add_argument("--no-wait", action="store_true")
-    recover = commands.add_parser("recover", help="recover a verified Mac prelaunch or Gentoo preparation, installation or observer failure")
+    recover = commands.add_parser("recover", help="restore a verified installation or a refused test prompt")
     add_site_argument(recover)
     recover.add_argument("--round", required=True)
-    recover.add_argument("--host", choices=("macos", "gentoo"), required=True)
+    recover.add_argument("--host", choices=("macos", "gentoo", *PROMPT_HOSTS), required=True)
     args = parser.parse_args(argv)
     try:
         if args.action == "compare":
@@ -156,8 +157,11 @@ def main(argv=None):
             if len(available) != 1:
                 raise ValueError("round archive is missing or ambiguous")
             if args.action == "recover":
-                recover = {"macos": recover_macos, "gentoo": recover_gentoo}[args.host]
-                sys.stdout.write(json_bytes(recover(available[0], site)).decode())
+                if args.host in PROMPT_HOSTS:
+                    result = recover_linux(available[0], site, args.host)
+                else:
+                    result = {"macos": recover_macos, "gentoo": recover_gentoo}[args.host](available[0], site)
+                sys.stdout.write(json_bytes(result).decode())
                 return 0
             result = collect_round(available[0], site, wait=not args.no_wait, resume_only=True)
             print("qualification_report=" + str(available[0] / "reports" / str(result["revision"]) / "index.html"), flush=True)
