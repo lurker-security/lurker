@@ -10,8 +10,9 @@ from lurker_lab.common.formats.cpio import inspect_newc
 from lurker_lab.common.formats.elf_libraries import elf_library_names
 from lurker_lab.common.formats.linux_payload import validate_files
 from .desktop_assets import desktop_digests
+from .linux_delivery import check_library, helper_files
 from lurker_lab.suites.schema import digest, evidence_path, fields, schema, sequence, text
-from lurker_lab.common.formats.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, link_target
+from lurker_lab.common.formats.unix_stage import MANIFEST, PRODUCTS, link_target
 
 
 PREFIX = 'usr/lib/lurker/'
@@ -130,14 +131,15 @@ def inspect_payload(stream, product_commit=None):
     inventory = manifest['files']
     if inventory != {name: value for name, value in private.items() if name != MANIFEST}:
         raise ValueError('RPM private manifest differs from the complete payload')
+    helpers = helper_files(manifest)
     for name in sorted(EXECUTABLES):
         if inventory.get(name, {}).get('executable') is not True:
             raise ValueError('RPM omits a required executable: ' + name)
     binaries = {}
     for name, value in inventory.items():
         base = PurePosixPath(name).name
-        if (HOST_FUSE.fullmatch(base) or base in {'lurker-fs', 'lklfuse'}
-                or name not in EXECUTABLES and not name.startswith((
+        check_library(name)
+        if (name not in EXECUTABLES | helpers and not name.startswith((
                     JAVA, ENGINES + 'lib/', 'share/lurker/licenses/', 'share/lurker/provenance/'))
                 and name != ENGINES + 'private-libraries.json'):
             raise ValueError('unexpected private RPM member: ' + name)

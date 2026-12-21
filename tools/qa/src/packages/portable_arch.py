@@ -12,11 +12,12 @@ from lurker_lab.common.formats.arch_package import ZSTD, archive_inventory
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.formats.linux_payload import validate_files
 from .desktop_assets import desktop_digests
+from .linux_delivery import check_library, helper_files
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from .portable_arch_runtime import BACKENDS, CRYPTO, inspect_runtime
 from lurker_lab.suites.schema import digest, evidence_path, sequence, text
-from lurker_lab.common.formats.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
+from lurker_lab.common.formats.unix_stage import MANIFEST, PRODUCTS, resolve_bundled_dependency
 
 
 ROOT = 'usr/lib/lurker/'
@@ -77,6 +78,7 @@ def _provenance(source, members, manifest):
                                                  'veracrypt-userspace/artifact-manifest.json'))
     allowed.update(LICENSES + name for name in ('LURKER-LICENSE', 'fonts/InterTight-OFL.txt',
                                                'fonts/JetBrainsMono-OFL.txt', 'fonts/README.md'))
+    allowed.update(helper_files(manifest))
     allowed.update('bin/' + name for name in PRODUCTS)
     for name, record in vera_files.items():
         evidence_path(name)
@@ -140,9 +142,7 @@ def _expectations(source):
         files['usr/bin/' + product] = {'symlink': '../lib/lurker/bin/' + product}
     validate_files(files)
     for name, member in members.items():
-        base = PurePosixPath(name).name
-        if HOST_FUSE.fullmatch(base) or base in {'lurker-fs', 'lklfuse'}:
-            raise ValueError(f'forbidden Arch private member: {name}')
+        check_library(name)
         if member.issym():
             resolve_bundled_dependency(name, members, set())
     return files, members, manifest

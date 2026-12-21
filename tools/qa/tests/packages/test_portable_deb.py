@@ -145,6 +145,8 @@ def release(commit):
     """Construct inert native streams and their independent nested inventories."""
     platform = {"schema": 1, "architecture": "x86_64", "os": "Linux", "source_commit": commit}
     files = {p: versioned_elf() for p in deb.EXECUTABLES}
+    for name in ("linux-filesystem", "luks-userspace"):
+        files[deb.PROVENANCE + name + ".json"] = b"{}"
     files[deb.JAVA + "lurker-cryptomator"] = b"#!/bin/sh\n"
     files[deb.JAVA + "runtime/lib/server/libjvm.so"] = versioned_elf()
     for name in ("runtime/lib/modules", "mods/lurker-cryptomator-1.0.0.jar", "licenses/CRYPTOMATOR-NOTICES.md"):
@@ -186,8 +188,8 @@ def release(commit):
             for name, versions in ((LOADER, []), ("libc.so.6", ["GLIBC_2.39"]))]
     files[deb.MANIFEST] = encoded(platform | {
         "selected_backends": ["cryfs", "gocryptfs", "cryptomator", "luks", "luks1", "veracrypt"],
-        "bundled_artifacts": ["cryfs", "gocryptfs", "cryptomator", "veracrypt-userspace"],
-        "userspace_filesystem": {"bundled": False, "helper": "lurker-fs", "protocol": 5,
+        "bundled_artifacts": ["cryfs", "gocryptfs", "cryptomator", "veracrypt-userspace", "luks-userspace"],
+        "userspace_filesystem": {"bundled": True, "helper": "lurker-fs", "protocol": 5,
                                  "contract": "private-crypto-external-filesystem"},
         "desktop_runtime": {"system_fonts": "Fontconfig"}, "self_contained": False,
         "native_dependencies": [{"file": p, "bundled": True, "dependencies": deps}
@@ -229,6 +231,18 @@ class DebPayloadTests(unittest.TestCase):
             self.assertEqual(result["files"].keys(), self.files.keys())
         self.files = release(None)
         self.assertIsNone(self.inspect(commit="b" * 40)["product_commit"])
+
+    def test_private_workers_require_their_assigned_names_and_modes(self):
+        from lurker_lab.suites.packages.linux_delivery import check_library
+        for key in deb.PROGRAMS:
+            with self.subTest(key=key):
+                check_library(key)
+                with self.assertRaises(ValueError):
+                    check_library("bin/" + key.split("/")[-1])
+                self.executables.remove(deb.PREFIX + key)
+                with self.assertRaisesRegex(ValueError, "missing DEB executable"):
+                    self.inspect()
+                self.executables.add(deb.PREFIX + key)
 
     def test_mismatched_host_and_source(self):
         with self.assertRaisesRegex(ValueError, "worker"):

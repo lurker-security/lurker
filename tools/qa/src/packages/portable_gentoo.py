@@ -16,8 +16,9 @@ from lurker_lab.common.formats.gentoo_metadata import REPOSITORY, inspect_metada
 from lurker_lab.common.formats.gentoo_package import DistfileReader, REPOSITORY_DIRECTORIES, member_identity
 from lurker_lab.common.formats.linux_payload import validate_files
 from .desktop_assets import desktop_digests
+from .linux_delivery import check_library, helper_files
 from lurker_lab.suites.schema import digest, fields, schema, sequence, text
-from lurker_lab.common.formats.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
+from lurker_lab.common.formats.unix_stage import MANIFEST, PRODUCTS, resolve_bundled_dependency
 
 
 class _Member(tarfile.TarInfo):
@@ -209,6 +210,7 @@ _BACKENDS = {"luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"}
 def _provenance(metadata, files, binaries, members):
     manifest = metadata[MANIFEST]
     schema(manifest["schema"])
+    helper_files(manifest)
     commit = digest(manifest["source_commit"], git=True)
     if manifest["os"] != "Linux" or manifest["architecture"] != "x86_64":
         raise ValueError("Gentoo manifest requires Linux x86_64")
@@ -296,9 +298,7 @@ def _payload(stream, identity, gid):
     inventory = {name[len(_PRIVATE):]: record for name, record in files.items()
                  if name.startswith(_PRIVATE) and name != _PRIVATE + MANIFEST}
     for name in inventory:
-        filename = PurePosixPath(name).name
-        if HOST_FUSE.fullmatch(filename) or filename in {"lurker-fs", "lklfuse"}:
-            raise ValueError(f"Gentoo package bundles a host filesystem prerequisite {filename}")
+        check_library(name)
         if private_members[name].issym():
             resolve_bundled_dependency(name, private_members, set())
     commit, floor = _provenance(metadata, inventory, binaries, private_members)

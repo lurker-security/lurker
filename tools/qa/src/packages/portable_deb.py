@@ -12,6 +12,7 @@ from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.formats.deb_package import CONTROL_FIELDS, DEPENDENCIES, archive_name, native_tar
 from lurker_lab.common.formats.linux_payload import validate_files
 from .desktop_assets import desktop_digests
+from .linux_delivery import PROGRAMS, check_library, helper_files
 from .portable_deb_elf import LOADER, check_libraries, elf_info
 from lurker_lab.suites.schema import digest, fields, schema, sequence, text
 from lurker_lab.common.formats.unix_stage import HOST_FUSE, MANIFEST, PRODUCTS, resolve_bundled_dependency
@@ -134,7 +135,7 @@ LICENSES = "share/lurker/licenses/"
 PROVENANCE = "share/lurker/provenance/"
 VERA = "veracrypt-userspace/"
 ENGINES = {"cryfs", "gocryptfs", "lurker-veracrypt", "lurker-veracrypt-create"}
-EXECUTABLES = ({"bin/" + name for name in PRODUCTS} | {BACKENDS + name for name in ENGINES}
+EXECUTABLES = (PROGRAMS | {"bin/" + name for name in PRODUCTS} | {BACKENDS + name for name in ENGINES}
                | {JAVA + name for name in ("lurker-cryptomator", "runtime/bin/java")})
 # Reviewed integration files live outside the embedded inventory.
 ASSETS = desktop_digests("usr/")
@@ -145,9 +146,7 @@ def inventory(archive, entries):
     for name, member in entries.items():
         if member.isdir():
             continue
-        leaf = PurePosixPath(name).name
-        if HOST_FUSE.fullmatch(leaf) or leaf in {"lurker-fs", "lklfuse"}:
-            raise ValueError("DEB bundles a host filesystem prerequisite")
+        check_library(name.removeprefix(PREFIX))
         if member.issym():
             files[name] = {"symlink": member.linkname}
             continue
@@ -240,18 +239,16 @@ def verify_provenance(read, files, private, dirs):
     if len(commits) > 1:
         raise ValueError("conflicting embedded DEB source revisions")
     selected = {"luks", "luks1", "veracrypt", "cryfs", "cryptomator", "gocryptfs"}
-    artifacts = {"cryfs", "cryptomator", "gocryptfs", "veracrypt-userspace"}
-    filesystem = {"bundled": False, "helper": "lurker-fs", "protocol": 5,
-                  "contract": "private-crypto-external-filesystem"}
+    artifacts = {"cryfs", "cryptomator", "gocryptfs", "veracrypt-userspace", "luks-userspace"}
+    helpers = helper_files(manifest)
     if (set(sequence(manifest["selected_backends"], text, unique=True)) != selected
             or set(sequence(manifest["bundled_artifacts"], text, unique=True)) != artifacts
-            or manifest["userspace_filesystem"] != filesystem or manifest["userspace_filesystem"]["bundled"] is not False
             or not manifest["desktop_runtime"]["system_fonts"] or manifest["self_contained"] is not False):
         raise ValueError("DEB lacks the full Linux release profile")
     if (rust["backend"] != "binaries" or sorted(notices["products"]) != sorted(PRODUCTS)
             or not notices["packages"] or rust["files"] != {p: {"sha256": files["bin/" + p]["sha256"]} for p in PRODUCTS}):
         raise ValueError("DEB products or Rust notices differ from build provenance")
-    expected = set(EXECUTABLES) | {PROVENANCE + "rust-binaries.json", LICENSES + "LURKER-LICENSE"}
+    expected = helpers | EXECUTABLES | {PROVENANCE + "rust-binaries.json", LICENSES + "LURKER-LICENSE"}
     expected.update(LICENSES + "fonts/" + f for f in ("InterTight-OFL.txt", "JetBrainsMono-OFL.txt", "README.md"))
     for name, record in rust["rust_notices"]["files"].items():
         key = LICENSES + "rust/" + name
