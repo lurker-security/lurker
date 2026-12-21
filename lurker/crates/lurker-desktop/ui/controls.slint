@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Style } from "theme.slint";
 
-export struct Field { key: string, label: string, value: string, hint: string, kind: string, choices: [string], reasons: [string] }
+export struct Field { key: string, label: string, value: string, hint: string, kind: string, unit: string, choices: [string], reasons: [string] }
 
 export component Small inherits Text {
     font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
@@ -145,6 +145,8 @@ export component Selector inherits Rectangle {
 export component Editor inherits Rectangle {
     in property <Field> field;
     callback edit(string);
+    callback valid-decimal(string) -> bool;
+    callback unit(string);
     callback browse;
     property <bool> reveal;
     property <string> content;
@@ -175,12 +177,22 @@ export component Editor inherits Rectangle {
                 if input.text == "": Text { width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: Style.hint; font-size: 14px * Style.z; overflow: elide; }
                 input := TextInput {
                     width: parent.width; height: parent.height; horizontal-alignment: left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
-                    input-type: root.secret && !root.reveal ? InputType.password
+                    input-type: root.field.kind == "size" ? InputType.decimal
+                        : root.secret && !root.reveal ? InputType.password
                         : root.field.kind == "number" ? InputType.number : InputType.text;
                     selection-background-color: Style.accent; selection-foreground-color: white;
                     accessible-label: root.field.label;
-                    edited => { root.edit(self.text); }
+                    edited => {
+                        if root.field.kind == "size" && !root.valid-decimal(self.text) {
+                            self.text = root.field.value;
+                        } else { root.edit(self.text); }
+                    }
                 }
+            }
+            if root.field.kind == "size": Selector {
+                y: 1px * Style.z; width: 108px * Style.z;
+                value: root.field.unit; items: ["MiB", "GiB", "TiB"];
+                choose(v) => { root.unit(v); }
             }
             if root.browseable || root.secret: Rectangle {
                 width: 40px * Style.z;

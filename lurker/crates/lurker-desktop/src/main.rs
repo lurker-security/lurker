@@ -186,16 +186,17 @@ fn install_drop(window: &MainWindow) {
         let Some(w) = weak.upgrade() else {
             return EventResult::Propagate;
         };
-        if !w.get_can_drop() || w.get_busy() || !w.get_message().is_empty() {
+        if w.get_busy() || !w.get_message().is_empty() {
+            return EventResult::Propagate;
+        }
+        if matches!(event, WindowEvent::Focused(true)) {
+            modes::refresh(&w);
+            filesystems::refresh(&w, true);
+        }
+        if !w.get_can_drop() {
             return EventResult::Propagate;
         }
         match event {
-            WindowEvent::Focused(true) if !w.get_busy() => {
-                modes::refresh(&w);
-                if w.get_advanced() {
-                    filesystems::refresh(&w, true);
-                }
-            }
             WindowEvent::HoveredFile(_) => w.set_dragging(true),
             WindowEvent::HoveredFileCancelled => w.set_dragging(false),
             WindowEvent::DroppedFile(path) => {
@@ -283,25 +284,8 @@ fn bind(window: &MainWindow) {
             modes::refresh(&w);
         }
     });
-    let w = window.as_weak();
-    window.on_more(move || {
-        if let Some(w) = w.upgrade() {
-            let open = !w.get_advanced();
-            w.set_advanced(open);
-            if open {
-                filesystems::refresh(&w, true);
-            } else {
-                let fields = w.get_fields();
-                for (index, mut f) in fields.iter().enumerate().skip(w.get_basic_count() as usize) {
-                    if f.key == "filesystem" {
-                        continue;
-                    }
-                    f.value = f.choices.row_data(0).unwrap_or_default();
-                    fields.set_row_data(index, f);
-                }
-                modes::refresh(&w);
-            }
-        }
+    window.on_valid_decimal(|value| {
+        value.bytes().all(|c| c.is_ascii_digit() || c == b'.') && value.matches('.').count() <= 1
     });
     let w = window.as_weak();
     window.on_credential(move |name| {
@@ -647,7 +631,6 @@ mod tests {
         w.invoke_change_tab(0);
         w.invoke_choose_action("create".into());
         // Deterministic installation fixture, independent of the host's tools.
-        w.set_advanced(true);
         let fields = w.get_fields();
         let (index, mut fs) = fields
             .iter()
@@ -658,16 +641,16 @@ mod tests {
         fs.reasons = logic::strings(["", "", "", "Missing mkntfs", "", "", "Missing zpool"]);
         fields.set_row_data(index, fs);
         render(&surface);
-        click(&w, 815., 806.);
+        snapshot(&surface, "create");
+        click(&w, 815., 695.);
         render(&surface);
-        click(&w, 815., 653.);
+        click(&w, 815., 539.);
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "Btrfs");
-        click(&w, 815., 576.);
+        click(&w, 815., 463.);
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "ext4");
-        w.invoke_more();
-        assert_eq!(fields.row_data(index).unwrap().value, "ext4");
+
         w.hide().unwrap();
     }
 

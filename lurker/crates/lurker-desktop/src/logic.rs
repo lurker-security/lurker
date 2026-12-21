@@ -200,11 +200,12 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         let old = window.get_fields();
         for field in fields
             .iter_mut()
-            .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "filesystem"))
+            .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "filesystem" | "size"))
         {
             if let Some(v) = old.iter().find(|f| f.key == field.key) {
                 if field.key != "filesystem" || field.choices.iter().any(|name| name == v.value) {
                     field.value = v.value;
+                    field.unit = v.unit;
                 }
             }
         }
@@ -223,8 +224,6 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
 pub fn set_auth(window: &MainWindow, auth: &str) {
     let a = Action::parse(&window.get_action()).unwrap();
     let mut fields = form(a, window.get_tab(), &window.get_method());
-    let was_advanced = window.get_advanced();
-    let mut refresh_filesystem = false;
     for field in fields.iter_mut().filter(|f| {
         matches!(
             f.key.as_str(),
@@ -232,24 +231,17 @@ pub fn set_auth(window: &MainWindow, auth: &str) {
         )
     }) {
         if let Some(old) = window.get_fields().iter().find(|f| f.key == field.key) {
-            if field.key == "filesystem" {
-                refresh_filesystem = old.reasons.row_count() > 0;
-            }
-            field.value = old.value
+            *field = old;
         }
     }
     window.set_auth(auth.into());
     apply_fields(window, fields, auth);
-    if refresh_filesystem {
-        crate::filesystems::refresh(window, true);
-        window.set_advanced(was_advanced);
-    }
 }
 
 fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
     if !matches!(auth, "" | "Combined") {
         fields.retain(|f| match f.key.as_str() {
-            "$current" | "$new" | "$confirm" => auth == "Passphrase",
+            "$current" | "$new" => auth == "Passphrase",
             "recipient" => auth == "Recipient",
             "private-key" | "certificate" => auth == "Private key",
             "key-file" => auth == "Key file",
@@ -257,18 +249,16 @@ fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
             _ => true,
         });
     }
-    let advanced = |field: &Field| {
+    fields.sort_by_key(|field| {
         matches!(
             field.key.as_str(),
             "filesystem" | "cipher" | "force" | "tag" | "degraded"
         )
-    };
-    fields.sort_by_key(advanced);
-    window.set_basic_count(fields.iter().take_while(|f| !advanced(f)).count() as i32);
-    window.set_advanced(false);
+    });
     window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
     window.set_filesystem_device(false);
     window.set_fields(model(fields));
+    crate::filesystems::refresh(window, true);
     crate::modes::refresh(window);
 }
 fn field(key: &str, label: &str, kind: &str, hint: &str) -> Field {
@@ -277,6 +267,11 @@ fn field(key: &str, label: &str, kind: &str, hint: &str) -> Field {
         label: label.into(),
         kind: kind.into(),
         hint: hint.into(),
+        unit: if kind == "size" {
+            "GiB".into()
+        } else {
+            Default::default()
+        },
         ..Default::default()
     }
 }
@@ -340,7 +335,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
         match a {
             Mount => add(
                 "@dest",
-                "Mountpoint",
+                "Mount Point",
                 "folder",
                 "Empty directory for plaintext access",
             ),
@@ -354,7 +349,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
         }
     }
     if matches!(a, Create) && !directory {
-        add("size", "Size", "text", "e.g. 4GiB or 512MiB for a file")
+        add("size", "Size", "size", "e.g. 1.5")
     }
     if m == "raid1c" && a.spec().accepts("member") {
         add("member", "Second member", "file", "Mirror member path")
@@ -540,12 +535,6 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             "secret",
             "Enter a new passphrase",
         ));
-        fields.push(field(
-            "$confirm",
-            "Confirm",
-            "secret",
-            "Repeat the new passphrase",
-        ));
     }
     if a.spec().accepts("key-file")
         && (a != Check || file || m == "veracrypt")
@@ -616,9 +605,6 @@ pub fn prepare(
     }
     let current = get("$current");
     let new = get("$new");
-    if new != get("$confirm") {
-        return Err("Passphrases do not match.".into());
-    }
     if matches!(method, "gnupg" | "age" | "openssl")
         && ((action == "encrypt" && new.is_some())
             || (matches!(action, "decrypt" | "recipientSet" | "check") && current.is_some()))
@@ -632,9 +618,16 @@ pub fn prepare(
             }
             continue;
         }
-        let mut value = f.value.to_string();
-        if f.kind == "secret" || value.is_empty() || (f.kind == "select" && value == "Default") {
+        if f.kind == "secret" || f.value.is_empty() || (f.kind == "select" && f.value == "Default")
+        {
             continue;
+        }
+        let mut value = f.value.to_string();
+        if f.kind == "size" {
+            if value.starts_with('.') {
+                value.insert(0, '0');
+            }
+            value.push_str(&f.unit);
         }
         if value.starts_with("~/") {
             if let Ok(home) = std::env::var("HOME") {
@@ -740,8 +733,8 @@ mod tests {
                 f.value = match f.key.as_str() {
                     "@source" => "input".into(),
                     "@dest" => "output".into(),
-                    "$new" | "$confirm" => "fixture".into(),
-                    "size" => "1GiB".into(),
+                    "$new" => "fixture".into(),
+                    "size" => "1".into(),
                     _ => continue,
                 };
             }
