@@ -80,7 +80,12 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check the same ten groups in the planner and the report. The 18 report and two CLI checks passed.
 - [x] Check the FreeBSD observer path and release procedure. The eight path checks and 26 recovery checks passed.
 - [x] Correct the file identity check and group inheritance. The 36 refusal and seven V07 checks passed.
-- [ ] Verify the retained FreeBSD, NetBSD and Linux resources. Use the recovery command after collection.
+- [x] Supply the worker Python path for the NetBSD FUSE probe. All 39 local worker checks passed.
+- [x] Fix the Linux login session path. The 50 case checks and 20 recovery checks passed.
+  Both recorded L02 failures match the two original FUSE mounts.
+- [x] Resolve the Mac cache path. The 43 case checks and 15 recovery checks passed.
+  The original V08 failure occurred before the first product command.
+- [ ] Verify the retained FreeBSD, NetBSD, Mac and Linux resources. Run recovery after collection.
 - [ ] Check the NetBSD FUSE probe, Linux L02 and Mac OpenSSL against the installed release.
 - [ ] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
   Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
