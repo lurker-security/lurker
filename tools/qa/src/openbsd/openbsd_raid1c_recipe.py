@@ -62,7 +62,7 @@ def openbsd_raid1c_lifecycle_recipe():
     before_close = next(index for index, item in enumerate(checks) if item['id'] == 'close-exit')
     checks.insert(before_close, assertion('written-payload-match'))
     before_final = next(index for index, item in enumerate(checks) if item['id'] == 'native-profiles-stable')
-    checks[before_final:before_final] = REOPEN_CHECKS
+    checks[before_final:before_final] = [*REOPEN_CHECKS[:-2], assertion('session-status-matches'), *REOPEN_CHECKS[-2:]]
     return recipe
 
 

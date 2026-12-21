@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""OpenBSD ordinary VeraCrypt imports using existing native reader tools.
+"""Check read-only ext4 imports on OpenBSD with VeraCrypt.
 
 Run an administrator-owned copy beside test-filesystem-cli.py. All fixture
-passwords remain in memory; receipts retain command names and content hashes.
+passwords stay in memory. Receipts contain command names and content hashes.
 """
 import argparse
 from contextlib import contextmanager
@@ -27,8 +27,7 @@ EXPECTED_PAYLOAD = {
     "bitcoin.pdf": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553",
     "page.txt": "3dd28fcbabe78fd1a6e5e0a2d5a71761328ad9680cd07eaddfce4167b07db861",
 }
-NATIVE_READERS = {"ext4": "/sbin/mount_ext2fs", "apfs": "/usr/local/bin/fsapfsmount",
-                  "xfs": "/usr/local/bin/fsxfsmount"}
+NATIVE_READER = "/sbin/mount_ext2fs"
 
 
 def verify_seed(path, expected_sha256):
@@ -62,10 +61,29 @@ def reader_extent(label, image_bytes, seed_bytes):
     return {"offset": offset * sector, "bytes": length * sector, "image_bytes": image_bytes}
 
 
+def reader_mapping(listing, image):
+    def field(label):
+        values = [line.removeprefix(label) for line in listing.splitlines() if line.startswith(label)]
+        if len(values) != 1:
+            raise ValueError("The VeraCrypt listing must identify one reader fixture")
+        return values[0]
+
+    device = re.fullmatch(r"/dev/(vnd(?:0|[1-9][0-9]{0,4}))c", field("Virtual Device: "))
+    auxiliary = field("Lurker Auxiliary Directory: ")
+    if (field("Volume: ") != str(image) or device is None
+            or not re.fullmatch(r"/tmp/\.veracrypt_aux_mnt-[a-f0-9]{32}", auxiliary)):
+        raise ValueError("The VeraCrypt listing does not match the private reader fixture")
+    return device[1], Path(auxiliary) / "volume"
+
+
 def owned_auxiliary(observation, unit, path):
+    parent = path.parent.lstat()
+    if (parent.st_uid != 0 or not stat.S_ISDIR(parent.st_mode) or parent.st_mode & 0o077
+            or not os.path.ismount(path.parent)):
+        raise ValueError("The VeraCrypt auxiliary path must be a private mount")
     info = path.lstat()
     description = re.escape(f"{unit}: covering {path} on ") + rf"\S+, inode {info.st_ino}"
-    if (info.st_uid != 0 or not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077
+    if (info.st_dev != parent.st_dev or info.st_uid != 0 or not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077
             or re.fullmatch(description, observation) is None):
         raise ValueError("Native vnode does not cover the case's private VeraCrypt auxiliary file")
     return {"device": info.st_dev, "inode": info.st_ino, "bytes": info.st_size}
@@ -99,18 +117,26 @@ def refused_write(mountpoint):
     raise RuntimeError("Read-only import accepted a new file")
 
 
-def refused_create(binary, filesystem, directory, password):
+def readonly_ext4(inventory, mountpoint):
+    rows = re.findall(r"(?m)^(\S+) on " + re.escape(str(mountpoint))
+                      + r" type (\S+) \(([^)]*)\)$", inventory)
+    return (len(rows) == 1 and re.fullmatch(r"/dev/vnd[0-9]+a", rows[0][0]) is not None
+            and rows[0][1] == "ext2fs" and "read-only" in rows[0][2].split(", "))
+
+
+def refused_create(binary, directory):
     target = directory / "rejected-create.img"
     if os.path.lexists(target):
         raise RuntimeError("Import create rejection needs a fresh target path")
     log = directory / "cli-create-rejected.log"
-    argv = [str(binary), "create", "--method", "veracrypt", "--filesystem", filesystem,
+    argv = [str(binary), "create", "--method", "veracrypt", "--filesystem", "ext4",
             "--color=never", str(target), "--size=512MiB"]
-    status = payload.terminal(argv, password, 180, log)
-    if (status["timed_out"] or status["exit_code"] in (None, 0)
-            or "imports are read-only" not in log.read_text() or os.path.lexists(target)):
-        raise RuntimeError("CLI did not refuse the unsupported filesystem without publishing a target")
-    return {"exit": status["exit_code"], "target_absent": True, "log": str(log)}
+    status = payload.terminal(argv, None, 180, log)
+    expected = "lurker: ext4 is unavailable in stable builds on openbsd."
+    if (status != {"exit_code": 1, "prompts": 0, "timed_out": False}
+            or expected not in log.read_text().splitlines() or os.path.lexists(target)):
+        raise RuntimeError("The CLI must reject ext4 creation before a prompt or a new target")
+    return {"exit": status["exit_code"], "prompts": status["prompts"], "diagnostic": expected, "target_absent": True}
 
 
 def main():
@@ -119,7 +145,7 @@ def main():
     parser.add_argument("--backend", required=True, type=Path)
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--commit", required=True)
-    parser.add_argument("--filesystem", choices=NATIVE_READERS, required=True)
+    parser.add_argument("--filesystem", choices=("ext4",), required=True)
     parser.add_argument("--raw-image", required=True, type=Path)
     parser.add_argument("--seed-sha256", required=True)
     parser.add_argument("--cycles", type=int, choices=[1, 2], default=2)
@@ -127,11 +153,13 @@ def main():
     args = parser.parse_args()
     if platform.system() != "OpenBSD" or os.geteuid() != 0:
         parser.error("Run on an assigned OpenBSD host with administrator authorization")
-    tool = NATIVE_READERS[args.filesystem]
-    if not (Path(tool).is_file() and os.access(tool, os.X_OK)):
-        print(json.dumps({"filesystem": args.filesystem, "status": "blocked", "missing_native_reader": tool}))
+    if not (Path(NATIVE_READER).is_file() and os.access(NATIVE_READER, os.X_OK)):
+        print(json.dumps({"filesystem": args.filesystem, "status": "blocked", "missing_native_reader": NATIVE_READER}))
         return 2
-    directory = Path(tempfile.mkdtemp(prefix="import-" + args.filesystem + "-", dir=args.root))
+    directory = Path(tempfile.mkdtemp(prefix="import-ext4-", dir=args.root))
+    if len(os.fsencode(directory / "native")) >= 90:
+        directory.rmdir()
+        parser.error("The OpenBSD mount path must have less than 90 bytes")
     directory.chmod(0o700)
     raw_seed = directory / "seed.img"
     try:
@@ -152,7 +180,6 @@ def main():
               "commit": args.commit, "binary_sha256": payload.file_hash(args.binary),
               "backend_sha256": payload.file_hash(args.backend), "fixture": str(directory),
               "commands": [], "status": "running", "seed": seed, "expected_sha256": EXPECTED_PAYLOAD}
-    mapped = None
     attached = False
     cli_mounted = False
 
@@ -186,15 +213,8 @@ def main():
              "--protect-hidden=no", "--pim=0", "--keyfiles=", "--stdin", image], (password + "\n").encode())
         attached = True
         listing = run([args.backend, "--text", "--non-interactive", "--list", "--verbose", image])
-        found = re.search(r"(?m)^Virtual Device:\s*(/dev/vnd[0-9]+[ac])\s*$", listing)
-        if not found:
-            raise RuntimeError("Cannot identify owned VeraCrypt virtual device")
-        mapped = found.group(1)[:-1] + "a"
-        name = mapped.removeprefix("/dev/").removesuffix("a")
-        auxiliary_match = re.search(r"(?m)^Lurker Auxiliary Directory:\s*(/tmp/[^\r\n]+)$", listing)
-        if not auxiliary_match:
-            raise RuntimeError("Cannot identify owned VeraCrypt auxiliary directory")
-        auxiliary_image = Path(auxiliary_match.group(1)) / "volume"
+        name, auxiliary_image = reader_mapping(listing, image)
+        mapped = "/dev/" + name + "a"
 
         def observe_auxiliary():
             return owned_auxiliary(run(["/sbin/vnconfig", "-l", name]), name, auxiliary_image)
@@ -216,12 +236,8 @@ def main():
             raise RuntimeError("VeraCrypt auxiliary fixture changed during the seed copy")
         result["reader_extent"] = extent
         result["reader_auxiliary_identity"] = before
-        if args.filesystem == "ext4":
-            native_command = ["/sbin/mount", "-t", "ext2fs", "-o", "ro", mapped, native_mount]
-            result["native_reader_source"] = "mapped block partition"
-        else:
-            native_command = [tool, "-X", "ro", "-o", str(extent["offset"]), auxiliary_image, native_mount]
-            result["native_reader_source"] = "VeraCrypt auxiliary image"
+        native_command = ["/sbin/mount", "-t", "ext2fs", "-o", "ro", mapped, native_mount]
+        result["native_reader_source"] = "mapped block partition"
         with native_reader(run, native_command, native_mount):
             observed = hashes(native_mount)
             if observed != result["expected_sha256"]:
@@ -229,7 +245,6 @@ def main():
             result["native_reader_sha256"] = observed
             result["native_reader"] = "passed"
         run([args.backend, "--text", "--non-interactive", "--dismount", image])
-        mapped = None
         attached = False
         for cycle in range(args.cycles):
             status = payload.terminal([str(args.binary), "mount", "--method", "veracrypt",
@@ -239,13 +254,7 @@ def main():
             if status["exit_code"] or status["timed_out"]:
                 raise RuntimeError("Ordinary CLI import mount failed")
             cli_mounted = True
-            # libyal's FUSE readers do not implement statvfs. Inspect the
-            # kernel's mount flags without asking that daemon for statistics.
-            inventory = run(["/sbin/mount"])
-            rows = re.findall(r"(?m)^\S+ on " + re.escape(str(mountpoint))
-                              + r" type \S+ \(([^)]*)\)$", inventory)
-            result[f"readonly_observed_{cycle}"] = (
-                len(rows) == 1 and "read-only" in rows[0].split(", "))
+            result[f"readonly_observed_{cycle}"] = readonly_ext4(run(["/sbin/mount"]), mountpoint)
             if not result[f"readonly_observed_{cycle}"]:
                 raise RuntimeError("Native reader did not enforce read-only filesystem access")
             result[f"write_refused_{cycle}"] = refused_write(mountpoint)
@@ -260,7 +269,7 @@ def main():
                 raise RuntimeError("Readonly CLI close failed")
             cli_mounted = False
         if not args.reader_only:
-            result["create_refused"] = refused_create(args.binary, args.filesystem, directory, password)
+            result["create_refused"] = refused_create(args.binary, directory)
         result["status"] = "passed"
     except Exception as error:
         result["status"] = "failed"

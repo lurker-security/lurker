@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, json_bytes
 from lurker_lab.suites.cases import Case
+from lurker_lab.suites.bsd import bsd_reader_admin
 from lurker_lab.suites.bsd.bsd_reader_admin import BACKEND, CLI, administrator_source
 from lurker_lab.suites.bsd.bsd_reader_case import bsd_reader_case, reader_observations
 from lurker_lab.suites.bsd.bsd_reader_recipe import openbsd_reader_recipe
@@ -40,6 +41,22 @@ def observation(create_refusal=True):
 
 
 class OpenBSDReaderCaseTests(unittest.TestCase):
+    def test_openbsd_reader_limits_the_filesystem_and_mount_path(self):
+        request = dict(host="openbsd", owner={"host_id": "openbsd"}, transaction="7" * 32, try_create=True)
+        with patch.object(bsd_reader_admin, "sys") as system, patch.object(bsd_reader_admin, "guard_owner"), \
+                patch.object(bsd_reader_admin, "root_directory", side_effect=RuntimeError("stop at root")) as root:
+            for name in ("apfs", "xfs"):
+                system.stdin.buffer.read.return_value = json_bytes(request | {"filesystem": name})
+                with self.assertRaisesRegex(ValueError, "invalid BSD reader selection"):
+                    bsd_reader_admin.admin_main()
+            root.assert_not_called()
+            system.stdin.buffer.read.return_value = json_bytes(request | {"filesystem": "ext4"})
+            with self.assertRaisesRegex(RuntimeError, "stop at root"):
+                bsd_reader_admin.admin_main()
+            path = Path(root.call_args.args[0]) / request["transaction"] / "import-ext4-12345678"
+            for name in ("mount", "native"):
+                self.assertLess(len(os.fsencode(path / name)), 90)
+
     def test_verified_reader_and_create_refusal_are_distinct_observations(self):
         self.assertTrue(all(reader_observations(observation(), REQUEST, LOCK).values()))
         reader = reader_observations(observation(create_refusal=False), REQUEST, LOCK)

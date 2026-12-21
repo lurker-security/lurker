@@ -21,7 +21,8 @@ from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
-from .openbsd_crypto_chain import crypto_volume, native_mount_record, observe_openbsd_crypto_chain, openbsd_crypto_exchange_disk
+from .openbsd_crypto_chain import (crypto_volume, native_mount_record, observe_openbsd_crypto_chain,
+                                    openbsd_crypto_exchange_disk, writable_mount_flags)
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity, node_identity, raw_ffs1_identity, raw_ffs2_identity,
                                      raw_node, vnode_backing_identity)
 from .openbsd_crypto_release import openbsd_crypto_released
@@ -264,7 +265,8 @@ def administrator_openbsd_fixture_source(*, configured_close=False, filesystem='
                  storage_source_record, open_mount_directory, mount_root_metadata, node_identity, raw_node, vnode_backing_identity,
                  ffs1_identity, ffs2_identity, raw_ffs1_identity, raw_ffs2_identity, observe_openbsd_mount,
                  decode_ntfs_boot_sector, decode_exfat_boot_sector, openbsd_exchange_extent, openbsd_exchange_writer,
-                 openbsd_exchange_filesystem, crypto_volume, openbsd_crypto_exchange_disk, native_mount_record, observe_openbsd_crypto_chain,
+                 openbsd_exchange_filesystem, crypto_volume, openbsd_crypto_exchange_disk, writable_mount_flags,
+                 native_mount_record, observe_openbsd_crypto_chain,
                  openbsd_crypto_released, openbsd_fixture_directories, openbsd_fixture_image, openbsd_fixture_queries,
                  openbsd_fixture_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)

@@ -6,6 +6,8 @@ import unittest
 from unittest import mock
 
 from lurker_lab.suites.openbsd import openbsd_crypto_chain as chain
+from lurker_lab.suites.openbsd.openbsd_raid1c_observer import administrator_raid1c_observer_source
+from lurker_lab.suites.openbsd.openbsd_storage_fixture import administrator_openbsd_fixture_source
 
 
 BIOCTL = """Volume      Status               Size Device
@@ -19,6 +21,14 @@ MOUNT_PROOF = {"source": "/dev/sd2a", "mountpoint": "/fixture/mnt", "filesystem"
 
 
 class ChainObservationTests(unittest.TestCase):
+    def test_both_administrator_programs_read_the_original_mount_flags(self):
+        for program in (administrator_raid1c_observer_source, administrator_openbsd_fixture_source):
+            with self.subTest(program=program.__name__):
+                frozen = {}
+                exec(program(filesystem='ufs1').rsplit('\ntry:\n', 1)[0], frozen)
+                frozen['root_path'] = Path
+                self.assertEqual(frozen['writable_mount_flags'](MOUNT_PROOF, lambda _: MOUNT), ['local', 'synchronous'])
+
     def test_bioctl_binds_one_online_file_backed_crypto_member(self):
         self.assertEqual(chain.crypto_volume(BIOCTL, "sd2"), {
             "disk": "sd2", "member": "vnd3", "volume_bytes": 536723456, "member_bytes": 536870912,
@@ -54,7 +64,7 @@ class ChainObservationTests(unittest.TestCase):
         with mock.patch.object(chain, "observe_openbsd_mount", return_value=native) as observe, \
              mock.patch.object(chain, "root_path", side_effect=Path):
             query = mock.Mock(return_value=MOUNT)
-            self.assertEqual(chain.native_mount_record(expected, lock, query), native)
+            self.assertEqual(chain.native_mount_record(expected, lock, query), native | {"flags": ["local", "synchronous"]})
             observe.assert_called_once_with({"schema": 1, "lock": lock, "path": "/fixture/mnt"})
             query.assert_called_once_with(["/sbin/mount"])
             for table in (MOUNT.replace("synchronous", "read-only"), MOUNT.replace("sd2a", "sd3a"),
@@ -85,13 +95,14 @@ class ChainObservationTests(unittest.TestCase):
             query = mock.Mock(return_value={'exit': 0, 'stdout': BIOCTL, 'stderr': ''})
             with mock.patch.object(Path, "lstat", lstat), \
                  mock.patch.object(chain, "root_path", side_effect=lambda value, *_args: Path(value)), \
-                 mock.patch.object(chain, "native_mount_record", return_value={"mount_id": FSID}) as mount, \
+                 mock.patch.object(chain, "native_mount_record", return_value={"mount_id": FSID, "flags": ["synchronous"]}) as mount, \
                  mock.patch.object(chain, "guard_owner"), \
                  mock.patch.object(chain, "raw_ffs2_identity", return_value={"filesystem_bytes": 536723456}), \
                  mock.patch.object(chain, "vnode_backing_identity", return_value=vnode) as backing:
                 result = chain.observe_openbsd_crypto_chain(claim, expected, query)
                 self.assertEqual(result["vnode"], vnode)
                 self.assertEqual(result["mount"], expected)
+                self.assertEqual(result["mount_flags"], ["synchronous"])
                 self.assertEqual(backing.call_args_list, [mock.call("vnd3")] * 2)
                 self.assertEqual(mount.call_count, 2)
                 backing.side_effect = [vnode, vnode | {"source_inode": source["inode"] + 1}]

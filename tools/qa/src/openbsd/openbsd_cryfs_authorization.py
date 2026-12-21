@@ -70,13 +70,23 @@ def trusted_helper():
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def private_registry(row, uid):
+    registry = Path(row["mapper_path"])
+    if (registry.parent != Path(f"/var/run/lurker-run/0/folders-{uid}")
+            or not re.fullmatch(r"session-[0-9]+-[0-9]+", registry.name)):
+        raise ValueError("Helper listing does not identify the caller's private native session")
+    return registry
+
+
 def owned_listing(source, mountpoint):
     rows = helper("list-native")["volumes"]
     scoped = [row for row in rows if row["source_path"] == str(source) or row["mountpoint"] == str(mountpoint)]
-    if any(row["source_path"] != str(source) or row["mountpoint"] != str(mountpoint)
-           or row["filesystem_type"] != "cryfs" or row["privilege_mode"] != "privileged"
-           or row["readonly"] is not False for row in scoped):
-        raise ValueError("An unrelated native listing overlaps the fixture")
+    for row in scoped:
+        private_registry(row, os.getuid())
+        if (row["source_path"] != str(source) or row["mountpoint"] != str(mountpoint)
+                or row["method"] != "cryfs" or row["backend"] != "cryfs" or row["filesystem_type"] != "cryfs"
+                or row["privilege_mode"] != "privileged" or row["readonly"] is not False or row["suspended"] is not False):
+            raise ValueError("An unrelated native listing overlaps the fixture")
     return scoped
 
 
@@ -90,10 +100,7 @@ def confined_engine(output, pid, uid):
 
 
 def engine_observation(row, source, mountpoint, uid):
-    registry = Path(row["mapper_path"])
-    if (registry.parent != Path(f"/var/run/lurker-run/0/folders-{uid}")
-            or not re.fullmatch(r"session-[0-9]+-[0-9]+", registry.name)):
-        raise ValueError("Helper listing does not identify the caller's private native session")
+    registry = private_registry(row, uid)
     argv = [SUDO, "-n", "/bin/cat", registry / "session.json"]
     raw = run(argv)
     record = json.loads(raw)
@@ -133,7 +140,7 @@ def exercise(directory, commit, helper_sha256):
     close = {"action": "unmount", "volume_type": "cryfs", "privilege_mode": "privileged", "target": str(mountpoint)}
     report = {"commit": commit, "helper_sha256": helper_sha256, "fixture": str(directory),
               "status": "failed", "cleanup": "retained"}
-    mount_attempted = False
+    original = None
     uncertain = False
     try:
         helper("run", common | {"action": "create", "target": str(source), "source_kind": "directory",
@@ -142,12 +149,12 @@ def exercise(directory, commit, helper_sha256):
         if (info.st_uid, info.st_gid, info.st_mode) != (uid, gid, stat.S_IFDIR | 0o700):
             raise ValueError("The published private CryFS vault is not owned by the invoking user")
         report["vault"] = {"uid": uid, "gid": gid, "mode": "0700"}
-        mount_attempted = True
         helper("run", common | {"action": "mount", "source": str(source), "mountpoint": str(mountpoint), "tag": None})
         rows = owned_listing(source, mountpoint)
         if len(rows) != 1 or not os.path.ismount(mountpoint):
             raise ValueError("The invoking user cannot list exactly one live native CryFS mount")
-        report["engine"] = engine_observation(rows[0], source, mountpoint, uid)
+        original = rows[0]
+        report["engine"] = engine_observation(original, source, mountpoint, uid)
         target = mountpoint / "payload.txt"
         with target.open("xb") as stream:
             stream.write(PAYLOAD)
@@ -165,7 +172,9 @@ def exercise(directory, commit, helper_sha256):
         if not uncertain:
             try:
                 rows = owned_listing(source, mountpoint)
-                if mount_attempted and len(rows) == 1:
+                if original is not None:
+                    if rows != [original] or not os.path.ismount(mountpoint):
+                        raise ValueError("The original CryFS session changed before close")
                     helper("run", close | {"tag": None})
                 if os.path.ismount(mountpoint) or owned_listing(source, mountpoint):
                     raise ValueError("The fixture remains in the native mount or session inventory")

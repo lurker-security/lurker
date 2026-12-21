@@ -18,6 +18,7 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.storage.mount_probe import case_mount_probe
+from .openbsd_crypto_chain import synchronous_ffs
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source, create_openbsd_reboot_mountpoint
@@ -174,9 +175,10 @@ class OpenBSDRaid1c:
         self.members = {str(item['member_index']): {'path': str(self.sources / name), 'source': self.original[name]}
                         for name, item in profiles.items()}
 
-    def close(self, label, assertion, released):
+    def close(self, label, assertion, released, *, by_source=False):
         self.close_dispatched = True
-        self.case.command(assertion, self.close_argv(), self.case.work, self.environment)
+        argv = [*self.sudo, self.binary, 'close', '--method', 'raid1c', str(self.image)] if by_source else self.close_argv()
+        self.case.command(assertion, argv, self.case.work, self.environment)
         self.case.check(released, self.released(label))
 
     def payload(self, snapshot, *, write):
@@ -299,6 +301,22 @@ class OpenBSDRaid1c:
                               for name, record in self.original.items())
         case.check('duplicate-leaves-retired', retired)
 
+    def session_status_matches(self, snapshot):
+        """Check both CLI selectors against the native mirror mount."""
+        def status(label, path):
+            argv = [self.binary, 'session', 'status', str(path), '--json', '--color=never']
+            return load_json(self.native(label, argv))
+
+        source = status('status-source', self.image)
+        mount = status('status-mount', self.target)
+        expected = {'kind': 'Vault', 'method': 'raid1c', 'backend': 'raid1c', 'state': 'Mounted',
+                    'source_path': str(self.image), 'mountpoint': str(self.target),
+                    'mapper_path': snapshot['mount']['source'], 'filesystem_type': 'ffs',
+                    'privilege_mode': 'privileged', 'effective_mode': 'privileged',
+                    'suspended': False, 'readonly': False}
+        return (isinstance(source, dict) and json_bytes(source) == json_bytes(mount)
+                and json_bytes({name: source.get(name) for name in expected}) == json_bytes(expected))
+
     def verify_reopen(self, password, original_fs, payload_digest):
         case = self.case
         self.close_dispatched = False
@@ -308,7 +326,10 @@ class OpenBSDRaid1c:
         case.check('reopened-original-ffs2-and-members',
                    snapshot['filesystem'] == original_fs and set(snapshot['array']['vnodes']) == {'0', '1'})
         case.check('reopened-payload-match', self.payload(snapshot, write=False) == payload_digest)
-        self.close('reopened-and-closed', 'reopen-close-exit', 'reopen-resources-released')
+        lifecycle = case.recipe['id'] == 'O01'
+        if lifecycle:
+            case.check('session-status-matches', self.session_status_matches(snapshot))
+        self.close('reopened-and-closed', 'reopen-close-exit', 'reopen-resources-released', by_source=lifecycle)
 
     def read_mount_as_administrator(self, path):
         if path != self.mountpoint:
@@ -340,6 +361,7 @@ class OpenBSDRaid1c:
         root = mount['root']
         self.case.add_evidence(phase + '-raid1c-native-volume', snapshot | {'descriptor_mount': mount})
         self.case.check(phase + '-original-filesystem-and-members', facts['filesystem'] == self.filesystem
+                        and (self.filesystem in OPENBSD_EXCHANGE_TOOLS or synchronous_ffs(snapshot['mount'].get('flags')))
                         and original_fs in (None, facts) and set(snapshot['array']['vnodes']) == {'0', '1'}
                         and mount['mount_id'] == 'fsid:' + snapshot['mount']['fsid']
                         and all(mount[field] == snapshot['mount'][field]
@@ -442,8 +464,9 @@ class OpenBSDRaid1c:
             result = case.private_operation(label, [*self.sudo, self.binary, *argv], case.work,
                                             self.environment, self.inputs, timeout_seconds=120)
             terminal_check(case, label + '-terminal-protocol', result)
-            case.check(label + '-refused', type(result['exit']) is int and result['exit'] > 0
-                       and any(result['diagnostics'].values()))
+            expected = case.recipe['parameters']['private_diagnostics'][label]
+            case.check(label + '-refused', type(result['exit']) is int and result['exit'] == 1
+                       and all(result['diagnostics'].get(name) is True for name in expected))
             case.check(label + '-native-state-preserved', self.released(label + '-released'))
             after = self.hashes()
             case.add_evidence(label + '-original-files', {'before': initial, 'after': after})
