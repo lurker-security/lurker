@@ -5,6 +5,7 @@ from pathlib import Path
 import stat
 import time
 
+from lurker_lab.common.macos import FUSE_T_HELPER
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.suites.bundles import load_json
@@ -24,7 +25,6 @@ from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_i
 OPERATION = 'macos-directory-backing'
 ROUTES = {'gocryptfs': 'ext4', 'cryfs': 'exfat'}
 BACKINGS = ROUTES | {'cryptomator': 'exfat'}
-FUSE_T_HELPER = '/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9'
 
 
 def macos_directory_fixture(backend, identifier, operation, *, filesystem=None):
@@ -72,6 +72,8 @@ class MacDirectoryLifecycle(MacImageLifecycle):
             driver = GUARDIAN_PREFIX.parent / DRIVERS[self.filesystem]
             self.driver = dict(zip(('path', 'sha256'), administrator_file(driver)))
             helper = dict(zip(('path', 'sha256'), administrator_file(FUSE_T_HELPER)))
+            if not os.access(helper['path'], os.X_OK):
+                raise ValueError('The installed FUSE-T helper is not executable')
             self.formatter = HDIUTIL
             if self.filesystem == 'ext4':
                 self.formatter = str(next(path.resolve(strict=True) for path in (
@@ -87,7 +89,7 @@ class MacDirectoryLifecycle(MacImageLifecycle):
             if case.retained:
                 case.check('directory-drivers-ready', False)
             case.block('setup', {'capability': 'host-native-directory-backing', 'problem': 'native formatter or driver unavailable'})
-        case.add_evidence('directory-drivers', {'backing': self.driver, 'fuse-t-1-2-9': helper,
+        case.add_evidence('directory-drivers', {'backing': self.driver, 'fuse-t': helper,
                                               'formatter': {'path': self.formatter, 'sha256': sha256_file(self.formatter)}})
         case.check('directory-drivers-ready', True)
 
