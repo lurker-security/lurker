@@ -63,7 +63,7 @@ def diagnosis(case, bundle, stem):
         return blocked_observation(bundle, receipt, stem)
     if case.status == "FAIL" and case_key(case.key)[1] in {"A02", "E06", "E07", "E08", "E09", "E10"}:
         return file_diagnosis(case, bundle, stem)
-    if case_key(case.key)[1] == "S09":
+    if case_key(case.key)[1] in {"S09", "S10"}:
         name = f"evidence/{stem}-desktop-observation.json"
         if name in receipt["evidence"]:
             record = bundle.json(name)

@@ -83,6 +83,9 @@ def additional_recipes(host):
         from ..desktop.desktop_controls import WORKFLOWS
         for workflow in WORKFLOWS:
             yield desktop_controls_recipe(host, workflow=workflow)
+    from ..desktop.desktop_files import WORKFLOWS as files
+    for workflow in files:
+        yield desktop_controls_recipe(host, workflow=workflow)
     yield from cli_contract_recipes(host)
     yield from cli_action_recipes(host)
 

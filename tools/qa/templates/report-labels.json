@@ -28,6 +28,7 @@
     "S07": "Password confirmation mismatch",
     "S08": "Credential generation",
     "S09": "Desktop controls and rendering",
+    "S10": "Desktop file actions",
     "E01": "age passphrase",
     "E02": "age post-quantum recipients",
     "E03": "GnuPG passphrase and passphrase file",

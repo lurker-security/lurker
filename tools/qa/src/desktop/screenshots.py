@@ -61,7 +61,7 @@ def check_image(data):
 
 
 def image_names(recipe):
-    if recipe.get("id") != "S09":
+    if recipe.get("id") not in {"S09", "S10"}:
         return {}
     prefix = hashlib.sha256(recipe["key"].encode()).hexdigest()
     return {name: f"screenshots/{prefix}-{slug(name)}.png" for name in recipe["parameters"]["screenshots"]}

@@ -79,6 +79,27 @@ class MacDesktopControlsTests(unittest.TestCase):
         self.assertEqual(self.shots.call_args_list, [call(name, name.encode()) for name in mac.SCREENSHOTS])
         self.assertEqual(self.case.recipe['requires'], [mac.key_for('macos', 'B05')])
 
+    def test_file_actions_need_input_approval_and_use_no_capture(self):
+        recipe = mac.macos_controls_recipe('macos', workflow='file-round-trip')
+        row = {name: recipe[name] for name in ('host', 'key', 'id', 'suite', 'requires')}
+        row.update(recipe_sha256=sha256(json_bytes(recipe)).hexdigest(),
+                   assertions=[item['id'] for item in recipe['assertions']])
+        self.case = Case(plan(), plan_row(row), recipe, 'a' * 64, self.root / 'files', self.root / 'file-work')
+        self.capture.approved.return_value = False
+        self.owner.delivery.counts = {'keyboard': 24, 'mouse_down': 11, 'mouse_up': 11}
+
+        def private_files(ui, name, folder, steps):
+            folder.mkdir(mode=0o700)
+            (folder / 'private').touch()
+            steps.extend(mac.WORKFLOWS[name])
+
+        with patch.object(mac, 'exercise_files', side_effect=private_files):
+            result = self.exercise()
+        self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
+        self.assertFalse((self.case.work / 'payload').exists())
+        self.capture.approved.assert_not_called()
+        self.forms.run.assert_not_called()
+
     def test_other_host_or_modified_archive_fails_before_launch(self):
         with self.assertRaises(ValueError):
             mac.macos_controls_recipe('debian')

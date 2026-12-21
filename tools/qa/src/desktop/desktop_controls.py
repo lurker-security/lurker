@@ -82,6 +82,14 @@ class _Controls:
     def key(self, key):
         self.owner.dispatch({"action": "key", "key": key})
 
+    def field(self, y, value):
+        self.click(600, y)
+        self.key("select-all")
+        self.owner.dispatch({"action": "text", "text": value.encode("ascii")})
+
+    def dismiss(self):
+        self.key("escape")
+
     def read_back(self, x, y, expected):
         self.click(x, y)
         self.key("select-all")
@@ -247,6 +255,18 @@ class _Controls:
         self.actions(rows, (("shred", 171),))
         self.observe("no-target", lambda r: _paint(r, 937, 780, "444347"))
         return self.images
+
+
+def exercise_file_form(owner, workflow, folder, save):
+    from .desktop_files import exercise_files
+
+    ui = _Controls(owner, None, save, ("file-form",))
+    ui.observe("start", lambda r: _page(r, "vault"))
+    ui.click(TABS["file"], 36)
+    ui.observe("file-form", lambda r: _page(r, "file") and _paint(r, 350, 220, "321d21"))
+    # No image or clipboard read after entry of the file names or secrets.
+    exercise_files(ui, workflow, folder, owner.features)
+    return True
 
 
 def exercise_controls(owner, capture=None, *, save=None, workflow="x11-controls"):

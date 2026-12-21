@@ -261,6 +261,8 @@ def run_desktop(request, *, workflow=None):
                 result["inputs"] = deepcopy(input_owner.observations)
                 result["states"] = deepcopy(input_owner.states)
                 result["input_terminals"] = input_owner.terminals
+                if input_owner.features:
+                    observations["features"] = list(input_owner.features)
                 for record in input_owner.retained:
                     if record["pid"] not in {item["pid"] for item in result["retained"]}:
                         result["retained"].append({"role": "desktop-input", **record})
@@ -298,8 +300,9 @@ def read_json_bytes(data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--request", type=Path, required=True)
-    from .desktop_controls import WORKFLOWS, exercise_controls
-    parser.add_argument("--controls", choices=tuple(WORKFLOWS))
+    from .desktop_controls import WORKFLOWS, exercise_controls, exercise_file_form
+    from .desktop_files import WORKFLOWS as files
+    parser.add_argument("--controls", choices=(*WORKFLOWS, *files))
     args = parser.parse_args()
     request = read_json(args.request)
 
@@ -309,6 +312,8 @@ def main():
         def save(label, image):
             atomic_bytes(Path(request["root"]) / "frames" / (label + ".png"), image)
 
+        if args.controls in files:
+            return exercise_file_form(owner, args.controls, Path(request["root"]).parent / "payload", save)
         images = exercise_controls(owner, save=save, workflow=args.controls)
         return tuple(images) == WORKFLOWS[args.controls]
 

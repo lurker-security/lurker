@@ -13,6 +13,12 @@ def desktop_smoke_recipe(host):
 
 def desktop_controls_recipe(host, *, workflow=None):
     system = helper_system(host)
+    from .desktop_files import WORKFLOWS as files
+    if workflow in files:
+        if system == "Darwin":
+            from ..macos.macos_desktop_controls import macos_controls_recipe
+            return macos_controls_recipe(host, workflow=workflow)
+        return _x11_recipe(host, system, "S10", workflow, "desktop-controls")
     if system == "Darwin":
         if workflow is not None:
             raise ValueError("The Mac uses its own control checks.")
@@ -38,6 +44,13 @@ def _x11_recipe(host, system, identifier, variant, operation):
         labels = WORKFLOWS[variant]
         parameters.update(coverage="scripted-input", screenshots=list(labels))
         names += tuple("control-" + label for label in labels)
+    if identifier == "S10":
+        from .desktop_files import WORKFLOWS
+        parts[5] = "file"
+        if variant == "file-round-trip":
+            parts[2], parts[8] = "age", "passphrase"
+        parameters.update(coverage="scripted-input", screenshots=["file-form"], actions=list(WORKFLOWS[variant]))
+        names += ("control-file-form", *WORKFLOWS[variant], "private-files-removed")
     assertions = [assertion(name) for name in (*names, "normal-close-sent")]
     assertions.extend([assertion("desktop-exit", 0), assertion("display-clean"), assertion("desktop-run-passed"),
                        assertion("installed-source-unchanged"), assertion("storage-unchanged")])

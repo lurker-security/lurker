@@ -33,6 +33,7 @@ class X11InputOwner:
         self._failed = False
         self.observations = []
         self.states = []
+        self.features = []
 
     def _guard(self, action='identity', control=None):
         if self._failed or time.monotonic() >= self._deadline:

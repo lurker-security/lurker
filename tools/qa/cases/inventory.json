@@ -112,6 +112,10 @@
       "Use the specified desktop controls and capture the visible window at each required step.",
       "Check the window, control changes and image content. Save only the approved frames."
     ],
+    "S10": [
+      "Use the desktop File tab to encrypt and decrypt a test file or to generate credentials.",
+      "Check the restored bytes or the new private files. Preserve each original file and remove the test data."
+    ],
     "E01": [
       "Encrypt a file with an age passphrase and decrypt it.",
       "The decrypted bytes must match the input."

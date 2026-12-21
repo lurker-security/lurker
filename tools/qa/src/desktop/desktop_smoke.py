@@ -64,12 +64,13 @@ def prepare_linux_inventory(case, inputs, environment):
 
 
 def desktop_smoke(case, inputs, identity, state):
-    controls = case.recipe["id"] == "S09"
+    controls = case.recipe["id"] in {"S09", "S10"}
     workflow = case.planned["key"].split("/")[-1]
     expected = (desktop_controls_recipe(identity.host_id, workflow=workflow) if controls
                 else desktop_smoke_recipe(identity.host_id))
     options = ["--controls", workflow] if controls else []
     labels = expected["parameters"].get("screenshots", [])
+    actions = expected["parameters"].get("actions", [])
     if (identity.system != platform.system() or identity.system != expected["parameters"]["system"]
             or identity.uid != os.getuid() or os.geteuid() == 0
             or case.recipe["parameters"] != expected["parameters"] or case.planned["key"] != expected["key"]):
@@ -108,7 +109,7 @@ def desktop_smoke(case, inputs, identity, state):
     code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.desktop.x11_desktop import main;raise SystemExit(main())"
     value = None
     case.cleanup = "unknown"
-    ready = False
+    ready = removed = False
     try:
         result = case.operation("desktop-run", [inputs.tools["python"], "-c", code, str(inputs.tools_archive),
                                                 "--request", str(request_path), *options],
@@ -129,6 +130,13 @@ def desktop_smoke(case, inputs, identity, state):
             valid = False
         if not valid:
             value = None
+        if actions and value and value["cleanup"] == "clean" and not value["retained"] and not case.retained:
+            from ..interfaces.private_cleanup import cleanup_private_trees
+            cleanup = cleanup_private_trees(case, names=("payload",))
+            removed = cleanup["clean"]
+            case.add_evidence("private-file-cleanup", cleanup)
+            if not removed:
+                case.retained.append({"kind": "desktop-files", "operation": str(case.work), "reason": "protocol"})
         case.add_evidence("desktop-observation", value if value is not None else {"valid": False})
         case.check("display-result-valid", valid)
         if value["status"] == "blocked":
@@ -143,12 +151,20 @@ def desktop_smoke(case, inputs, identity, state):
                 break
             case.add_screenshot(label, path.read_bytes())
             images.append(label)
+        steps = []
+        if actions:
+            recorded = observed.get("features", [])
+            if not isinstance(recorded, list) or recorded != actions[:len(recorded)]:
+                recorded = []
+            steps = [(name, recorded[:i + 1] == actions[:i + 1]) for i, name in enumerate(actions)]
+            steps.append(("private-files-removed", removed))
         checks = (("display-ready", observed.get("display_ready") is True),
                   ("owned-window-visible", observed.get("pid_match") is True and window.get("visible") is True),
                   ("owned-window-responsive", observed.get("window_reply") == window
                    and window.get("completed") is True and window.get("found") is True),
                   ("software-backend-selected", observed.get("software_backend_requested") is True),
                   *(("control-" + label, label in images) for label in labels),
+                  *steps,
                   ("normal-close-sent", observed.get("normal_close_sent") is True),
                   ("desktop-exit", observed.get("desktop_exit")),
                   ("display-clean", observed.get("display_clean") is True and value["cleanup"] == "clean" and not value["retained"]),
