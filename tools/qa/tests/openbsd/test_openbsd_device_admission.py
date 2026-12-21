@@ -4,18 +4,33 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OpenBSDSoftraidDiskCase, openbsd_crypto_disk_case
+from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
+from lurker_lab.suites.openbsd.openbsd_crypto_disk import OPENBSD_CRYPTO_DISK_FILESYSTEMS
+from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import (
+    OpenBSDSoftraidDiskCase, openbsd_crypto_disk_case, openbsd_crypto_disk_recipe,
+)
+from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from lurker_lab.suites.openbsd.openbsd_veracrypt_partition_case import openbsd_veracrypt_partition_case
+from lurker_lab.suites.planning.execution_order import with_file_prerequisite
+from lurker_lab.suites.planning.product_scope import require_product_scope
 from lurker_lab.suites.planning.qa_catalog import qa_catalog
 
 
 class OpenBSDDeviceAdmissionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        catalog, rows = qa_catalog(hosts=['openbsd'], reboot_hosts=set(),
-                                   suites=['bsd-file-storage', 'openbsd-device-storage'])
-        cls.devices = {row['key']: catalog['recipes'][row['recipe_sha256']] for row in rows
-                       if row['id'] == 'V01' and '/inner/device/' in row['key']}
+        recipes = [openbsd_crypto_disk_recipe(fs, backend=backend)
+                   for backend in ('softraid', 'raid1c') for fs in OPENBSD_CRYPTO_DISK_FILESYSTEMS]
+        recipes.extend(bsd_veracrypt_lifecycle_recipe('openbsd', filesystem=fs, assigned=True)
+                       for fs in ('ufs1', None, *OPENBSD_EXCHANGE_TOOLS))
+        cls.devices = {r['key']: with_file_prerequisite(r) for r in recipes}
+
+    def test_planner_and_worker_refuse_disk_cases(self):
+        with self.assertRaisesRegex(ValueError, 'unavailable QA suite'):
+            qa_catalog(hosts=['openbsd'], reboot_hosts=set(), suites=['openbsd-device-storage'])
+        for recipe in self.devices.values():
+            with self.assertRaisesRegex(ValueError, 'physical disk tests are disabled'):
+                require_product_scope(recipe)
 
     def setUp(self):
         self.owner = dict(host_id='openbsd', uid=1300, machine='host', boot='123')

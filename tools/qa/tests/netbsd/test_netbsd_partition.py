@@ -11,6 +11,8 @@ from lurker_lab.suites.cases import ObserverError
 from lurker_lab.suites.netbsd.netbsd_partition import assigned_partition, wedge_extent
 from lurker_lab.suites.netbsd.netbsd_partition_case import NetBsdPartitionCase, netbsd_partition_case, netbsd_partition_recipe
 from lurker_lab.suites.netbsd.netbsd_partition_fixture import administrator_wedge_source, wedge_fixture
+from lurker_lab.suites.planning.execution_order import with_file_prerequisite
+from lurker_lab.suites.planning.product_scope import require_product_scope
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.planning.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
@@ -37,23 +39,23 @@ class NetBsdPartitionControls(unittest.TestCase):
             assigned_partition(ASSIGNMENT)
         self.assertEqual(self.lookups, [('/sbin/sysctl', '-n', 'hw.disknames')])
 
-    def test_package_worker_requires_the_paired_file_before_admitting_each_wedge(self):
-        catalog, rows = assigned_catalog({'netbsd': {'devices': [ASSIGNMENT | {'kind': 'guest-disk'}]}}, {})
+    def test_disabled_wedge_recipes_require_a_paired_file(self):
         self.enterContext(patch('platform.system', return_value='NetBSD'))
         self.enterContext(patch('os.getuid', return_value=1300))
         self.enterContext(patch('os.geteuid', return_value=1300))
         identity = Mock(system='NetBSD', sudo='/usr/pkg/bin/sudo', host_id='netbsd', uid=1300)
-        for row in rows:
-            if row['id'] == 'V01' and '/device/' in row['key']:
-                recipe = catalog['recipes'][row['recipe_sha256']]
-                case = Mock(recipe=recipe, planned=row, plan={'schema': 3})
-                case.block.side_effect = RuntimeError('missing wedge')
-                with self.subTest(key=row['key']):
-                    with self.assertRaisesRegex(RuntimeError, 'missing wedge'):
-                        netbsd_partition_case(case, None, identity, None, None, None, [])
-                    case.recipe = recipe | {'requires': recipe['requires'][:1]}
-                    with self.assertRaisesRegex(ValueError, 'recipe'):
-                        netbsd_partition_case(case, None, identity, None, None, None, [])
+        for name in ('ufs1', 'ufs2', 'ntfs', 'fat32', 'hammer2', 'ext4', 'exfat', 'zfs'):
+            recipe = with_file_prerequisite(netbsd_partition_recipe('V01', filesystem=name))
+            case = Mock(recipe=recipe, planned={'key': recipe['key']}, plan={'schema': 3})
+            case.block.side_effect = RuntimeError('missing wedge')
+            with self.subTest(filesystem=name):
+                with self.assertRaisesRegex(ValueError, 'physical disk tests are disabled'):
+                    require_product_scope(recipe)
+                with self.assertRaisesRegex(RuntimeError, 'missing wedge'):
+                    netbsd_partition_case(case, None, identity, None, None, None, [])
+                case.recipe = recipe | {'requires': recipe['requires'][:1]}
+                with self.assertRaisesRegex(ValueError, 'recipe'):
+                    netbsd_partition_case(case, None, identity, None, None, None, [])
 
     def test_cgd_files_stay_available_without_the_nine_device_cases(self):
         def keys(devices):
@@ -64,12 +66,7 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.assertTrue(any('/V01/' in key and '/file/' in key for key in files))
         self.assertFalse(any('/device/' in key for key in files))
         self.assertEqual(keys([ASSIGNMENT | {'kind': 'physical-sample'}]), files)
-        assigned = keys([ASSIGNMENT | {'kind': 'guest-disk'}])
-        wedges = {netbsd_partition_recipe()['key']}
-        wedges.update(netbsd_partition_recipe('V01', filesystem=name)['key']
-                      for name in ('ufs1', 'ufs2', 'ntfs', 'fat32', 'hammer2', 'ext4', 'exfat', 'zfs'))
-        self.assertEqual({key for key in assigned if '/device/' in key}, wedges)
-        self.assertTrue(files <= assigned)
+        self.assertEqual(keys([ASSIGNMENT | {'kind': 'guest-disk'}]), files)
 
     def test_create_and_each_open_refuse_a_replaced_or_active_wedge_before_invoking_the_cli(self):
         fixture = NetBsdPartitionCase.__new__(NetBsdPartitionCase)
