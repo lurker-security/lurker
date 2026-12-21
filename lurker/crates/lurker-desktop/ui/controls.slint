@@ -56,6 +56,8 @@ export component Press inherits Rectangle {
     in property <bool> enabled: true;
     in property <image> icon;
     in property <bool> has-icon;
+    in property <string> shortcut;
+    in property <float> remaining: -1;
     callback clicked;
     height: 44px * Style.z;
     border-radius: 9px * Style.z;
@@ -66,8 +68,33 @@ export component Press inherits Rectangle {
     accessible-role: button; accessible-label: root.label;
     HorizontalLayout {
         alignment: center; spacing: 10px * Style.z;
+        if root.remaining >= 0: Rectangle {
+            width: 26px * Style.z; height: self.width; y: (parent.height - self.height) / 2;
+            Path {
+                viewbox-width: 28; viewbox-height: 28;
+                stroke: root.label-color; stroke-width: 2px * Style.z;
+                property <angle> angle: min(0.9999, root.remaining) * 360deg;
+                MoveTo { x: 14; y: 2; }
+                ArcTo {
+                    radius-x: 12; radius-y: 12; sweep: true; large-arc: root.remaining > 0.5;
+                    x: 14 + 12 * sin(parent.angle); y: 14 - 12 * cos(parent.angle);
+                }
+            }
+            Text {
+                text: ceil(5 * root.remaining); font-size: 13px * Style.z; font-weight: 700;
+                color: root.label-color; horizontal-alignment: center; vertical-alignment: center;
+            }
+        }
         if root.has-icon: Image { width: 17px * Style.z; source: root.icon; colorize: root.label-color; image-fit: contain; }
         Text { text: root.label; color: root.label-color; font-weight: 600; font-size: 15px * Style.z; vertical-alignment: center; }
+        if root.shortcut != "": Rectangle {
+            width: 36px * Style.z; height: 20px * Style.z; y: (parent.height - self.height) / 2;
+            border-radius: 4px * Style.z; border-width: 1px; border-color: Style.selector-edge;
+            Text {
+                text: root.shortcut; color: Style.secondary; font-size: 12px * Style.z;
+                font-family: Style.mono; horizontal-alignment: center; vertical-alignment: center;
+            }
+        }
     }
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }

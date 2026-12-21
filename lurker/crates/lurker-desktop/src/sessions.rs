@@ -1,5 +1,6 @@
 //! One inventory for both tabs. The Slint model contains display values and
 //! drafts. Only an observed ActiveVolume can authorize a session operation.
+mod bulk;
 mod rows;
 
 use super::{helper, logic, model, picker, response, show, MainWindow, SessionRow};
@@ -21,11 +22,11 @@ fn inventory() -> Result<Vec<ActiveVolume>, String> {
     helper::list_desktop_volumes(helper.as_deref())
 }
 
-fn refresh(w: &MainWindow, operation: Option<SessionCommand>) {
+fn refresh(w: &MainWindow, operation: impl FnOnce() -> Result<(), String> + Send + 'static) {
     w.set_busy(true);
     let weak = w.as_weak();
     thread::spawn(move || {
-        let error = operation.and_then(|op| operate(op.session, op.operation).err());
+        let error = operation().err();
         let current = inventory();
         let _ = weak.upgrade_in_event_loop(move |w| {
             w.set_busy(false);
@@ -51,6 +52,7 @@ fn refresh(w: &MainWindow, operation: Option<SessionCommand>) {
 
 fn ready(w: &MainWindow) -> bool {
     !w.get_busy()
+        && w.get_bulk_mode() == 0
         && w.get_action() == "session"
         && w.get_message().is_empty()
         && w.get_device_names().row_count() == 0
@@ -166,6 +168,16 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
     w.set_live_count(live.len() as i32);
     w.set_session_rows(model(rows::merge(&live, &w.get_session_rows())));
     let weak = w.as_weak();
+    let targets = live.clone();
+    w.on_close_all(move |force| {
+        if let Some(w) = weak.upgrade() {
+            if ready(&w) && !targets.is_empty() {
+                let selected = targets.clone();
+                refresh(&w, move || bulk::run(&selected, force));
+            }
+        }
+    });
+    let weak = w.as_weak();
     w.on_session_activate(move |i, item| {
         let Some(w) = weak.upgrade() else { return };
         let mounting = w.get_dialog_live()
@@ -215,13 +227,8 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
                 Action::Unmount => SessionOperation::Unmount,
                 _ => return dialog(&w, i, row, snapshot, action),
             };
-            refresh(
-                &w,
-                Some(SessionCommand {
-                    session: session.clone(),
-                    operation,
-                }),
-            );
+            let session = session.clone();
+            refresh(&w, move || operate(session, operation));
         } else {
             dialog(&w, i, row, None, action);
         }
@@ -234,7 +241,7 @@ pub(super) fn bind(window: &MainWindow) {
     window.on_session_action(move |action| {
         if let Some(w) = weak.upgrade() {
             if ready(&w) && action == "refresh" {
-                refresh(&w, None);
+                refresh(&w, || Ok(()));
             }
         }
     });

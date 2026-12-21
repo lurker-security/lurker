@@ -15,6 +15,7 @@ import { Expander } from "expander.slint";
 import { Alternative, Field, Tick, Small, Rule, ChoiceRow, ModeChoice, Press, Selector, Editor } from "controls.slint";
 export { Field, Alternative }
 
+import { CloseAll } from "close-all.slint";
 import { SessionPage, SessionRow } from "sessions.slint";
 export { SessionRow }
 
@@ -30,6 +31,8 @@ export component MainWindow inherits Window {
     in-out property <string> action;
     in-out property <[SessionRow]> session-rows;
     in-out property <int> live-count;
+    in-out property <int> bulk-mode;
+    callback close-all(bool);
     in-out property <bool> details-open;
     in-out property <int> dialog-row: -1;
     in-out property <int> device-row: -1;
@@ -78,6 +81,7 @@ export component MainWindow inherits Window {
     callback shredder-submit(bool);
     public function dismiss() {
         root.countdown = 0;
+        root.bulk-mode = 0;
         root.message = "";
         root.device-names = [];
         root.details-open = false;
@@ -221,14 +225,20 @@ export component MainWindow inherits Window {
                 horizontal-stretch: 1;
                 if root.action == "session" || root.session-dialog: SessionPage {
                     rows: root.session-rows; live-count: root.live-count;
-                    busy: root.busy || root.session-dialog;
+                    busy: root.busy || root.session-dialog || root.bulk-mode != 0;
                     edit(index, key, value) => { root.session-edit(index, key, value); }
                     activate(index, item) => { root.session-activate(index, item); }
                     add => { root.session-add(); }
+                    CloseAll {
+                        enabled: root.live-count > 0 && !root.busy && !root.session-dialog;
+                        pending <=> root.bulk-mode;
+                        close-all(force) => { root.close-all(force); }
+                    }
                 }
             }
         }
     }
+    if root.bulk-mode != 0: TouchArea { y: 0; height: root.height - 78px * Style.z; }
     if root.session-dialog: Rectangle { background: Style.overlay; TouchArea {} }
     property <length> form-height: (240px + root.fields.length * 58px
         + (root.dialog-live ? 0px : 76px)

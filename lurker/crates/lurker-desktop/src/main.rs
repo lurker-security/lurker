@@ -330,7 +330,7 @@ fn bind(window: &MainWindow) {
     let w = window.as_weak();
     window.on_change_tab(move |i| {
         if let Some(w) = w.upgrade() {
-            if w.get_session_dialog() || w.get_busy() {
+            if w.get_session_dialog() || w.get_busy() || w.get_bulk_mode() != 0 {
                 return;
             }
             switch(&w, i)
@@ -339,7 +339,7 @@ fn bind(window: &MainWindow) {
     let w = window.as_weak();
     window.on_choose_action(move |name| {
         if let Some(w) = w.upgrade() {
-            if w.get_session_dialog() || w.get_busy() {
+            if w.get_session_dialog() || w.get_busy() || w.get_bulk_mode() != 0 {
                 return;
             }
             w.set_scope(0);
@@ -981,6 +981,69 @@ mod tests {
         assert!(w.get_session_rows().row_data(0).unwrap().suspended);
         sessions::install(&w, vec![]);
         assert_eq!(w.get_session_rows().row_count(), 1);
+        w.hide().unwrap();
+    }
+
+    #[test]
+    fn close_all_buttons_observe_countdown_escape_and_second_click() {
+        use slint::platform::Key;
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        sessions::install(
+            &w,
+            vec![sample_session("luks2", "cryptsetup", "/example/box")],
+        );
+        let calls = Rc::new(RefCell::new(vec![]));
+        let captured = calls.clone();
+        w.on_close_all(move |force| captured.borrow_mut().push(force));
+        let tick = |ms| {
+            TEST_CLOCK.set(TEST_CLOCK.get() + Duration::from_millis(ms));
+            render(&surface);
+        };
+        let force = || click(&w, 1175., 860.);
+        render(&surface);
+        snapshot(&surface, "ready");
+        force();
+        tick(0);
+        assert_eq!(w.get_bulk_mode(), 2);
+        tick(1200);
+        snapshot(&surface, "force");
+        key(&w, Key::Escape);
+        tick(6000);
+        assert_eq!(w.get_bulk_mode(), 0);
+        assert!(calls.borrow().is_empty());
+        force();
+        tick(250);
+        click(&w, 973., 860.);
+        tick(5500);
+        assert!(calls.borrow().is_empty());
+        force();
+        tick(0);
+        force();
+        tick(5500);
+        assert_eq!(*calls.borrow(), [true]);
+        force();
+        tick(0);
+        tick(4999);
+        assert_eq!(*calls.borrow(), [true]);
+        tick(1);
+        assert_eq!(*calls.borrow(), [true, true]);
+        tick(250);
+        click(&w, 1025., 860.);
+        tick(0);
+        assert_eq!(w.get_bulk_mode(), 1);
+        tick(2000);
+        snapshot(&surface, "gentle");
+        key(&w, Key::Escape);
+        force();
+        tick(2999);
+        assert_eq!(*calls.borrow(), [true, true]);
+        tick(1);
+        assert_eq!(*calls.borrow(), [true, true, false]);
         w.hide().unwrap();
     }
 
