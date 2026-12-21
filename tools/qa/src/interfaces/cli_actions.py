@@ -167,10 +167,17 @@ def _idle_sessions(case, inputs, identity, environment):
 
 # Give stdin a private terminal with one public answer. Keep the original
 # process and output channels under the existing terminal observer.
-_PUBLIC_ANSWER = """import os,sys
-answer,binary,action,path=sys.argv[1:]
-if action not in ('scramble','shred') or answer not in ('cancel',action):
+_PUBLIC_ANSWER = """import os,stat,sys
+answer,binary,action,path,*identity=sys.argv[1:]
+if (action not in ('scramble','shred') or answer not in ('cancel',action)
+        or path not in ('payload/link','payload/target') or os.path.islink('payload')):
     raise SystemExit(126)
+if answer==action:
+    file=os.lstat(path)
+    if (path!='payload/target' or not stat.S_ISREG(file.st_mode) or file.st_nlink!=1
+            or file.st_uid!=os.getuid() or stat.S_IMODE(file.st_mode)!=0o600
+            or [file.st_dev,file.st_ino,file.st_size]!=list(map(int,identity))):
+        raise SystemExit(126)
 master,slave=os.openpty()
 os.dup2(slave,0)
 os.close(slave)
@@ -188,7 +195,8 @@ def _shredder(case, inputs, binary, environment, action):
     atomic_bytes(source, data)
 
     def run(label, path, answer="cancel"):
-        argv = [inputs.tools["python"], "-c", _PUBLIC_ANSWER, answer, binary, action, str(path)]
+        argv = [inputs.tools["python"], "-c", _PUBLIC_ANSWER, answer, binary, action,
+                str(path.relative_to(case.work)), str(original.st_dev), str(original.st_ino), str(original.st_size)]
         result = case.private_operation(label, argv, case.work, environment, inputs, timeout_seconds=30)
         _check_result(case, label, result)
 
@@ -220,7 +228,8 @@ def _private(path):
     """Return a bounded, nonempty private file. Keep its bytes out of receipts."""
     try:
         info = path.lstat()
-        if stat.S_IMODE(info.st_mode) == 0o600 and info.st_uid == os.getuid() and info.st_nlink == 1:
+        if (stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600
+                and info.st_uid == os.getuid() and info.st_nlink == 1):
             return bounded_regular_file(path, 1024 * 1024)
     except (OSError, ValueError):
         pass

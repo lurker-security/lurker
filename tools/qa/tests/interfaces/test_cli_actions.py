@@ -4,6 +4,7 @@ from datetime import timedelta
 import hashlib
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -34,7 +35,7 @@ if action == 'session':
     else:
         sys.exit(99)
 elif action in ('scramble', 'shred'):
-    path = Path(args[0])
+    path = Path(args[0]).absolute()
     assert path.parent == Path.cwd() / 'payload'
     if path.is_symlink() or path.stat().st_nlink != 1:
         print('Choose one regular file without symbolic or additional hard links.')
@@ -309,6 +310,20 @@ class ActionTests(unittest.TestCase):
     def test_deletion_without_overwrite_fails(self):
         result = self.execute("shred", CLI.replace("path.write_bytes(path.read_bytes()[::-1])", "pass"))
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "contents-overwritten"))
+
+    def test_confirmation_refuses_a_new_target_before_it_runs_the_program(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            (root / "payload").mkdir(mode=0o700)
+            path = root / "payload" / "target"
+            actions.atomic_bytes(path, b"first")
+            original = path.stat()
+            actions.atomic_bytes(path, b"other")
+            result = subprocess.run([sys.executable, "-c", actions._PUBLIC_ANSWER, "shred", "not-installed",
+                                     "shred", "payload/target", str(original.st_dev), str(original.st_ino),
+                                     str(original.st_size)], cwd=root, timeout=5)
+            self.assertEqual(result.returncode, 126)
+            self.assertEqual(path.read_bytes(), b"other")
 
     def test_scramble_must_keep_the_original_inode(self):
         changed = CLI.replace("path.write_bytes(path.read_bytes()[::-1])",
