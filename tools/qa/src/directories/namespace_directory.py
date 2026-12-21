@@ -10,9 +10,10 @@ from lurker_lab.suites.storage.payload_files import PayloadDirectory, PayloadMis
 
 
 def namespace_file_identity(mount, record):
-    # These FreeBSD FUSE engines can refresh cached timestamps after a write or rename.
+    # These FUSE engines can refresh cached timestamps after a write or rename.
     # Keep the timestamps in the evidence and compare the file identity and content separately.
-    if (mount['system'] == 'FreeBSD' and mount.get('filesystem') in {'fusefs.cryfs', 'fusefs.gocryptf'}):
+    if (mount['system'], mount.get('filesystem')) in {
+            ('FreeBSD', 'fusefs.cryfs'), ('FreeBSD', 'fusefs.gocryptf'), ('Darwin', 'fuse-t')}:
         return {name: value for name, value in record.items() if name not in {'ctime_ns', 'mtime_ns'}}
     return record
 

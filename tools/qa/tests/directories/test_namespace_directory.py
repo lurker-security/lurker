@@ -90,12 +90,14 @@ class NamespaceDirectoryControls(unittest.TestCase):
         with self.assertRaises(ValueError):parent.remove_file('before',original)
         self.assertEqual(path.read_bytes(),b'fixed original')
 
-    def test_only_the_affected_freebsd_fuse_engines_allow_namespace_timestamp_refresh(self):
+    def test_only_the_affected_fuse_engines_allow_namespace_timestamp_refresh(self):
         parent = self.directory()
         original = parent.create('before.bin', b'fixed original')
         stale = original | {'mtime_ns': original['mtime_ns'] + 11000, 'ctime_ns': original['ctime_ns'] - 22000}
         for system, filesystem, changed in (('FreeBSD', 'fusefs.cryfs', False), ('FreeBSD', 'fusefs.gocryptf', False),
-                                            ('FreeBSD', 'fusefs', True), ('Linux', 'fusefs.cryfs', True)):
+                                            ('Darwin', 'fuse-t', False), ('Darwin', 'apfs', True),
+                                            ('FreeBSD', 'fusefs', True), ('Linux', 'fusefs.cryfs', True),
+                                            ('Linux', 'fuse-t', True)):
             with self.subTest(system=system, filesystem=filesystem):
                 mount = self.expected | {'system': system, 'filesystem': filesystem}
                 self.assertEqual(namespace_file_identity(mount, original) != namespace_file_identity(mount, stale), changed)
