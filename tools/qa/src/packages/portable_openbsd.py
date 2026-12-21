@@ -210,7 +210,7 @@ class _Observations:
         atomic_json(self.work / (label + '.json'), value)
 
 
-def inspect_package(path, identity, scratch, *, product_commit=None):
+def inspect_package(path, identity, scratch, *, product_commit=None, relink=None):
     """Derive installer inputs from the native file and the current worker."""
     if (identity.host_id != 'openbsd' or identity.arch != 'amd64' or identity.system != 'OpenBSD'
             or platform.system() != identity.system or platform.machine() != identity.arch
@@ -228,7 +228,10 @@ def inspect_package(path, identity, scratch, *, product_commit=None):
             raise ValueError('OpenBSD package requires the native sudo path')
         root_path(identity.sudo)
         observations = _Observations(scratch)
-        native = observe_inputs(observations, observations, identity, manifest)
+        archives = None
+        if relink and (identity.machine, identity.release) == (relink['machine'], relink['release']):
+            archives = relink['archives']
+        native = observe_inputs(observations, observations, identity, manifest, recorded_relink=archives)
         if native['dependencies'] != dependencies or native['wantlibs'] != wantlibs:
             raise ValueError('OpenBSD package dependencies or shared libraries differ from installed owners')
         after = path.lstat()

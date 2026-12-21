@@ -119,7 +119,7 @@ def native_toolchain():
     return {'files': files, 'directories': sorted(directories)}
 
 
-def dependency_paths(manifest):
+def dependency_paths(manifest, *, relink_paths=()):
     if manifest.get('os') != 'OpenBSD':
         raise ValueError('OpenBSD dependencies require the verified native stage')
     paths, libraries = {}, {}
@@ -131,7 +131,9 @@ def dependency_paths(manifest):
     for binary in manifest['native_dependencies']:
         for dependency in binary['dependencies']:
             if dependency['bundled'] is False:
-                observe(dependency['path'], dependency['sha256'])
+                path = dependency['path']
+                expected = None if path in relink_paths and boot_relinked_path(path) else dependency['sha256']
+                observe(path, expected)
                 libraries[dependency['path']] = dependency['name']
     for value in manifest['host_tools'].values():
         observe(value)
@@ -157,7 +159,7 @@ def dependency_paths(manifest):
     return paths, validate_wantlibs(sorted(wantlibs))
 
 
-def observe_inputs(case, inputs, identity, manifest):
+def observe_inputs(case, inputs, identity, manifest, *, recorded_relink=None):
     if (identity.system != 'OpenBSD' or identity.host_id != 'openbsd' or manifest.get('os') != 'OpenBSD'
             or identity.release != platform.release() or identity.arch != platform.machine() or identity.arch not in {'amd64', 'arm64'}):
         raise ValueError('OpenBSD package input observation requires its observed native platform')
@@ -180,7 +182,7 @@ def observe_inputs(case, inputs, identity, manifest):
 
     toolchain = native_toolchain()
     database = root_path('/var/db/pkg', True)
-    paths, wantlibs = dependency_paths(manifest)
+    paths, wantlibs = dependency_paths(manifest, relink_paths=recorded_relink or ())
     dependencies = {}
     for original, record in sorted(paths.items()):
         record['owner'], record['pkgpath'] = None, None
@@ -204,6 +206,8 @@ def observe_inputs(case, inputs, identity, manifest):
         relink = load_json(observe('openbsd-relink-inputs', argv).encode())
         if not isinstance(relink, dict) or not relink.keys() <= set(relink_paths):
             raise ValueError('OpenBSD relink input observation returned unrequested paths')
+    if recorded_relink is not None and relink != recorded_relink:
+        raise ValueError('OpenBSD boot relink inputs differ from the assigned release')
     validate_dependencies(dependencies)
     if native_toolchain() != toolchain:
         raise ValueError('OpenBSD native package toolchain changed during independent input observation')

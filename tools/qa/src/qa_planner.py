@@ -21,6 +21,7 @@ from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
 from lurker_lab.suites.planning.experimental_filesystems import report_matrix
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
+from .openbsd.relink import release_inputs
 from .planning.exclusions import load_exclusions
 from lurker_lab.suites.storage.reader_seeds import BUNDLE_NAME
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
@@ -72,6 +73,9 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
             raise ValueError(f"unknown build {build}")
         assignments, origins = read_release(release, hosts)
         inventory.update(build=build, origins=origins)
+        if "openbsd" in origins and "problem" not in assignments["openbsd"]:
+            if proof := release_inputs(site.roots["build_root"], origins["openbsd"], assignments["openbsd"]):
+                inventory["openbsd_relink"] = proof
         fixtures, inputs = qualification_fixtures()
         if any("reader_seed" in recipe["parameters"] for recipe in catalog["recipes"].values()):
             add_reader_bundle(fixtures, inputs, site.fixture_cache)

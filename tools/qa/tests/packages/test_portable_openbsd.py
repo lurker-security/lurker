@@ -138,6 +138,48 @@ class PortableOpenBSD(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'shared libraries'):
             reader.inspect_package(self.package(), HOST, self.scratch)
 
+    def test_only_named_boot_libraries_can_use_a_relink_record(self):
+        from lurker_lab.common.recipes import openbsd_inputs
+
+        local = "/usr/local/lib/libc.so.1.0"
+        deps = [dict(bundled=False, name=path, path=path, sha256="a" * 64) for path in (reader.LOADER, local)]
+        manifest = dict(os="OpenBSD", native_dependencies=[dict(dependencies=deps)], host_tools={})
+        with (patch.object(openbsd_inputs, "DISPLAY", ()),
+              patch.object(openbsd_inputs, "administrator_file", side_effect=lambda p, d: (p, "b" * 64)) as check):
+            openbsd_inputs.dependency_paths(manifest)
+            self.assertEqual(check.call_args_list[0].args, (reader.LOADER, "a" * 64))
+            check.reset_mock()
+            openbsd_inputs.dependency_paths(manifest, relink_paths=(reader.LOADER, local))
+            self.assertEqual(check.call_args_list[0].args, (reader.LOADER, None))
+            self.assertEqual(check.call_args_list[1].args, (local, "a" * 64))
+
+    def test_relink_receipt_is_bound_to_the_package_and_the_original_machine(self):
+        from lurker_lab.suites.openbsd.relink import release_inputs
+        from release_fixture import BUILD
+
+        record = self.fixture.root / BUILD / "hosts/openbsd"
+        name = "logs/b05-openbsd-relink-inputs.txt"
+        log = record / name
+        log.parent.mkdir(parents=True)
+        package = {"sha256": "a" * 64}
+        archives = {reader.LOADER: {"path": "/usr/share/relink/usr/libexec/ld.so.a", "sha256": "b" * 64}}
+        raw = json.dumps(archives).encode()
+        log.write_bytes(raw)
+        proof = dict(bytes=len(raw), sha256=sha(raw), path=name)
+        receipt = dict(operation=BUILD, host="openbsd", status="PASS", package=package,
+                       identity=dict(machine=HOST.machine, release=HOST.release, system="OpenBSD"),
+                       stages=[dict(stage="B05", status="PASS", logs=[proof])])
+        (record / "collected.json").write_text(json.dumps(receipt))
+        relink = release_inputs(self.fixture.root, BUILD, package)
+        self.assertEqual(relink["archives"], archives)
+        self.assertIsNone(release_inputs(self.fixture.root, BUILD, {"sha256": "c" * 64}))
+        log.write_bytes(raw.replace(b"b" * 64, b"e" * 64))
+        self.assertIsNone(release_inputs(self.fixture.root, BUILD, package))
+        path = self.package()
+        for record in (None, relink | {"machine": "d" * 64}, relink | {"release": "7.9"}):
+            reader.inspect_package(path, HOST, self.scratch, relink=record)
+            self.assertIsNone(self.observe.call_args.kwargs["recorded_relink"])
+
     def test_native_observer_checks_exact_owner_and_records_relink_input(self):
         from lurker_lab.common.recipes import openbsd_inputs
 
@@ -164,8 +206,13 @@ class PortableOpenBSD(unittest.TestCase):
             output.write_text(value + '\n')
             return {'exit': 0, 'stdout': {'path': str(output)}, 'stderr': {'bytes': 0}}
 
+        proof = dict(machine=HOST.machine, release=HOST.release, archives=relink)
+        path = self.package()
         with patch.object(reader, 'native_query', side_effect=query):
-            record = reader.inspect_package(self.package(), HOST, self.scratch)
+            record = reader.inspect_package(path, HOST, self.scratch, relink=proof)
+            mismatch = {reader.LOADER: relink[reader.LOADER] | {"sha256": "f" * 64}}
+            with self.assertRaisesRegex(ValueError, "relink inputs differ"):
+                reader.inspect_package(path, HOST, self.scratch, relink=proof | {"archives": mismatch})
         native = record['native']['native']
         self.assertEqual(native['relink'], relink)
         self.assertEqual(native['paths'][HOST.sudo]['owner'], owner)

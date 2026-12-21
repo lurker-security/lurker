@@ -36,7 +36,7 @@ def install_assignment(case, context):
         if identity.host_id == "macos":
             root = mac_site_directory(root)
             scratch = mac_site_directory(case.work) / "inspection"
-        package = inspect_assignment(root, assignment, identity, scratch)
+        package = inspect_assignment(root, assignment, identity, scratch, openbsd_relink=context.get("openbsd_relink"))
     except (NativeProbeTimeout, PackageProbeTimeout, RetainedAttachment) as error:
         case.cleanup = "unknown"
         case.retained.append({"kind": "package-inspection", "reason": "unresolved",

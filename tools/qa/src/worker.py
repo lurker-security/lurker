@@ -562,7 +562,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(case_root / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     if qa:
-        context.update(assignment=assignment, packages=package_dir)
+        context.update(assignment=assignment, packages=package_dir, openbsd_relink=inventory.get("openbsd_relink"))
     admission, restoration = None, None
     outcomes = {}
     if checkpoint is not None:

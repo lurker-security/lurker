@@ -25,7 +25,7 @@ def verify_file(path, record):
         raise ValueError("transferred package differs from its frozen bytes")
 
 
-def inspect_assignment(root, record, identity, scratch):
+def inspect_assignment(root, record, identity, scratch, *, openbsd_relink=None):
     """Inspect one private copy before any installation or in-place execution."""
     host = identity.host_id
     expected = target(host)
@@ -44,7 +44,8 @@ def inspect_assignment(root, record, identity, scratch):
     scratch = Path(scratch)
     scratch.mkdir(mode=0o700)
     declared = record["product_commit"]
-    observed = READERS[host].inspect_package(path, identity, scratch, product_commit=declared)
+    options = {"relink": openbsd_relink} if host == "openbsd" and openbsd_relink else {}
+    observed = READERS[host].inspect_package(path, identity, scratch, product_commit=declared, **options)
     verify_file(path, record)
     actual = text(observed["version"])
     if version is not None and actual != version:
