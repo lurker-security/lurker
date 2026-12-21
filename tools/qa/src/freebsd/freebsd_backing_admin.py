@@ -1,4 +1,4 @@
-"""Stage the frozen FreeBSD directory procedures and publish bounded native facts."""
+"""Stage the PEFS procedure and return its native observations."""
 
 import hashlib
 import inspect
@@ -25,17 +25,13 @@ ENVIRONMENT = {"HOME": "/root", "PATH": "/sbin:/bin:/usr/sbin:/usr/bin:/usr/loca
                "LC_ALL": "C", "TZ": "UTC"}
 SCRIPTS = ("freebsd-platform/test-freebsd-ufs2-pefs.py", "bsd-readers/test-filesystem-cli.py",
            "bsd-readers/native_mount_snapshot.py")
-CRYFS_SCRIPT = "freebsd-platform/test-freebsd-cryfs-backing.py"
-BACKING_SELECTIONS = {"pefs": ("credential", ("password", "keyfile"), "pefs-ufs2-"),
-                      "cryfs": ("backing", ("ntfs", "exfat"), "cryfs-backing-")}
 PDF_BYTES, PDF_SHA256 = BITCOIN["bytes"], BITCOIN["sha256"]
 
 
-def read_backing_request(request, backend):
-    selector, values, _ = BACKING_SELECTIONS[backend]
+def read_backing_request(request):
     if (not isinstance(request, dict) or set(request) !=
-            {"owner", "transaction", selector, "product_commit", "tools", "tools_sha256", "cli_sha256", "pdf", "action"}
-            or request["action"] not in ("run", "retire") or request[selector] not in values):
+            {"owner", "transaction", "credential", "product_commit", "tools", "tools_sha256", "cli_sha256", "pdf", "action"}
+            or request["action"] not in ("run", "retire") or request["credential"] not in ("password", "keyfile")):
         raise ValueError("FreeBSD backing requires one original assigned case and action")
     for name, length in (("transaction", 32), ("product_commit", 40), ("tools_sha256", 64), ("cli_sha256", 64)):
         if not isinstance(request[name], str) or re.fullmatch(f"[0-9a-f]{{{length}}}", request[name]) is None:
@@ -87,53 +83,43 @@ def project_backing_facts(path):
     }
 
 
-def backing_result(scratch, prefix, backend, selection):
-    path, receipt = backing_receipt(scratch, prefix)
-    if backend == "cryfs":
-        [run] = receipt["runs"]
-        if run.get("backing") != selection:
-            raise ValueError("CryFS result has a different backing filesystem")
-        facts_path = path / selection / "cryfs.json"
-        observed = {"patches": receipt.get("patches"), "cryfs_revision": receipt.get("cryfs_revision"),
-                    "backing_format": run.get("native_type"), "resources_restored": run.get("resources_restored")}
-    else:
-        facts_path = path / (selection + ".json")
-        observed = {name: receipt.get(name) for name in ("backing_format", "resources_restored")}
-        observed["module_kernel"] = receipt.get("pefs_module_kernel")
+def backing_result(scratch, credential):
+    path, receipt = backing_receipt(scratch, "pefs-ufs2-")
+    if receipt.get("case") != "V09" or receipt.get("credential") != credential:
+        raise ValueError("The PEFS receipt has a different case or credential")
+    observed = {name: receipt.get(name) for name in ("backing_format", "resources_restored")}
     try:
-        facts = project_backing_facts(facts_path)
+        facts = project_backing_facts(path / (credential + ".json"))
     except (OSError, ValueError, KeyError, TypeError):
         facts = {}
     return observed | {"receipt_status": receipt["status"], "facts": facts}
 
 
-def administer_backing(request, backend):
-    owner = read_backing_request(request, backend)
-    selector, _, prefix = BACKING_SELECTIONS[backend]
-    selection = request[selector]
-    scripts = (CRYFS_SCRIPT, *SCRIPTS) if backend == "cryfs" else SCRIPTS
-    root = root_directory("/var/db/lurker/lab/freebsd-" + backend + "-fixtures", mode=0o755)
+def administer_backing(request):
+    owner = read_backing_request(request)
+    credential = request["credential"]
+    root = root_directory("/var/db/lurker/lab/freebsd-pefs-fixtures", mode=0o755)
     directory = root / request["transaction"]
     claim = {key: value for key, value in request.items() if key != "action"}
     if request["action"] == "run":
         directory.mkdir()
         directory.chmod(0o755)
         (directory / "claim.json").write_text(json.dumps(claim, sort_keys=True))
-        scratch = stage_backing_inputs(directory, request, scripts)
-        script = root_path(directory / Path(scripts[0]).name, single=True)
+        scratch = stage_backing_inputs(directory, request, SCRIPTS)
+        script = root_path(directory / Path(SCRIPTS[0]).name, single=True)
         command = [sys.executable, "-I", "-S", "-B", str(script), "--root", str(scratch),
                    "--login", pwd.getpwuid(owner["uid"]).pw_name, "--commit", request["product_commit"],
-                   "--pdf", str(directory / "bitcoin.pdf"), "--" + selector, selection]
+                   "--pdf", str(directory / "bitcoin.pdf"), "--credential", credential]
         result = subprocess.run(command, cwd=directory, env=ENVIRONMENT, stdin=subprocess.DEVNULL, capture_output=True)
         try:
-            observed = backing_result(scratch, prefix, backend, selection)
+            observed = backing_result(scratch, credential)
         except (OSError, ValueError, KeyError, TypeError):
             return {"status": "uncertain", "exit": result.returncode}
         return {"status": "observed", "exit": result.returncode, **observed}
 
     if load_json(root_path(directory / "claim.json", single=True).read_bytes()) != claim:
         raise ValueError("FreeBSD backing retirement requires the original fixture claim")
-    receipt = backing_result(directory / "scratch", prefix, backend, selection)
+    receipt = backing_result(directory / "scratch", credential)
     if receipt.get("resources_restored") is not True or not shutil.rmtree.avoids_symlink_attacks:
         raise ValueError("FreeBSD backing retirement requires native release and descriptor-relative removal")
     for command in (("/sbin/mount", "-p"), ("/sbin/mdconfig", "-lv")):
@@ -145,12 +131,10 @@ def administer_backing(request, backend):
     return {"status": "removed", "removed": not directory.exists()}
 
 
-def administrator_backing_source(backend):
-    if backend not in BACKING_SELECTIONS:
-        raise ValueError("unknown FreeBSD backing test backend")
+def administrator_backing_source():
     header = "import hashlib,io,json,os,pwd,re,shutil,stat,subprocess,sys,zipfile\nfrom pathlib import Path\n"
-    constants = {"CLI": CLI, "SCRIPTS": SCRIPTS, "CRYFS_SCRIPT": CRYFS_SCRIPT, "ENVIRONMENT": ENVIRONMENT,
-                 "PDF_BYTES": PDF_BYTES, "PDF_SHA256": PDF_SHA256, "BACKING_SELECTIONS": BACKING_SELECTIONS}
+    constants = {"CLI": CLI, "SCRIPTS": SCRIPTS, "ENVIRONMENT": ENVIRONMENT,
+                 "PDF_BYTES": PDF_BYTES, "PDF_SHA256": PDF_SHA256}
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches,
                  guard_owner, bounded_regular_file, hash_file, read_backing_request, stage_backing_inputs, backing_receipt,
                  project_backing_facts, backing_result, administer_backing)
@@ -159,4 +143,4 @@ def administrator_backing_source(backend):
             + "\nos.umask(0o077)\n"
             + "packet = sys.stdin.buffer.read(16385)\n"
             + "if len(packet) > 16384: raise ValueError('FreeBSD backing request exceeds its bound')\n"
-            + f"print(json.dumps(administer_backing(load_json(packet), {backend!r}), sort_keys=True))\n")
+            + "print(json.dumps(administer_backing(load_json(packet)), sort_keys=True))\n")

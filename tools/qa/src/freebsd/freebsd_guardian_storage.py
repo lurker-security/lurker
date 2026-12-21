@@ -360,7 +360,8 @@ class FreeBSDVaultStorage:
             source_bytes = int(float(size) * 1024**3)
         case.check('fixture-prepared', fixture == expected and (self.partition is None or self.original_source_matches()))
         secret = secrets.token_urlsafe(24).encode('ascii')
-        self.terminal('create', 'create', self.backend, ['--cipher', 'aes', '--filesystem', self.filesystem, self.source, cli_size(size)], secret)
+        cipher = ['--cipher', 'aes'] if self.backend == 'veracrypt' else []
+        self.terminal('create', 'create', self.backend, [*cipher, '--filesystem', self.filesystem, self.source, cli_size(size)], secret)
         if self.partition is None:
             self.original = storage_source_record(self.source.lstat())
             created = (self.original['uid'] == self.identity.uid and self.original['gid'] == os.getgid()

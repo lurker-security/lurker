@@ -17,7 +17,7 @@ from lurker_lab.suites.freebsd.freebsd_guardian_file import freebsd_guardian_fil
 from lurker_lab.suites.freebsd.freebsd_guardian_file import guardian_case_key, guardian_file_checks, partition_fixture
 from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import administrator_guardian_file_source, choose_partition, guardian_file_request
 from lurker_lab.suites.freebsd.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
-                                                       freebsd_guardian_storage_case, freebsd_guardian_storage_recipe,
+                                                       FreeBSDVaultStorage, freebsd_guardian_storage_case, freebsd_guardian_storage_recipe,
                                                        freebsd_partition_storage_binding)
 from lurker_lab.suites.freebsd.freebsd_ufs2_identity import freebsd_ufs2_identity
 from lurker_lab.suites.operations import execute_case, supported_operations
@@ -131,6 +131,24 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
                 freebsd_guardian_file_case(case, inputs, identity, {}, None, {"uid": 1001}, ({"kind": "guest-disk"},))
             case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition", "available": False})
             install.assert_not_called()
+
+    def test_guardian_files_set_a_cipher_only_for_veracrypt(self):
+        for backend, cipher in (("geli", []), ("veracrypt", ["--cipher", "aes"])):
+            for filesystem, size in (("xfs", "512MiB"), ("btrfs", "4GiB")):
+                with self.subTest(backend=backend, filesystem=filesystem):
+                    vault = FreeBSDVaultStorage.__new__(FreeBSDVaultStorage)
+                    vault.backend, vault.filesystem = backend, filesystem
+                    vault.case, vault.inputs, vault.environment = Mock(), Mock(), {}
+                    vault.sudo, vault.partition, vault.request = ["/usr/local/bin/sudo", "-n", "--"], None, {}
+                    vault.source, vault.mountpoint = Path("/private/vault.img"), "/private/plain"
+                    vault.fixture = Mock(return_value={"status": "prepared", "source": str(vault.source),
+                                                       "mountpoint": vault.mountpoint})
+                    vault.case.private_terminal_operation.side_effect = StopIteration
+                    with self.assertRaises(StopIteration):
+                        vault.exercise({})
+                    argv = vault.case.private_terminal_operation.call_args.args[1]
+                    self.assertEqual(argv, [*vault.sudo, "/usr/local/bin/lurker", "create", "--method", backend,
+                                            *cipher, "--filesystem", filesystem, str(vault.source), "--size=" + size])
 
     def test_guardian_storage_selects_files_and_partitions_in_one_package_cycle(self):
         registered = supported_operations("freebsd")
