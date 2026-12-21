@@ -47,6 +47,7 @@ class CrossModeRecovery(unittest.TestCase):
         exec(script.split('print(json.dumps(close_login(')[0], scope)
         scope.update(mounts=lambda: self.active, userspace_directory=lambda: self.session.parent.parent)
         self.close = scope['close_login']
+        self.runner = scope['CrossMode']
         self.command = Mock(side_effect=self.release)
         scope['CrossMode'].run = self.command
         scope['CrossMode'].loop_records = Mock(return_value=[])
@@ -61,6 +62,25 @@ class CrossModeRecovery(unittest.TestCase):
         self.assertTrue(self.close(self.request)['clean'])
         self.command.assert_called_once()
         self.assertFalse(self.payload.exists())
+
+    def test_partial_close_releases_only_the_recorded_raw_mount(self):
+        case = self.runner(self.request["binary"], "unused", "unused", self.payload, self.job / "tmp")
+        case.claim = self.source.stat().st_dev, self.source.stat().st_ino
+        case.failed_close = dict(mode="unprivileged", exit=1, identity=(7, 8, *case.claim))
+        with self.assertRaises(ValueError):
+            case.safe_fixture_cleanup()
+        self.active.pop(0)
+        for field, value in (("raw_mount_id", 1), ("owner_uid", -1), ("source_inode", 0),
+                             ("filesystem_mount_id", 10), ("provider", "other"), ("readonly", True)):
+            self.session.write_text(json.dumps(self.fields | {field: value}))
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                case.safe_fixture_cleanup()
+        self.command.assert_not_called()
+        self.session.write_text(json.dumps(self.fields))
+        self.assertTrue(case.safe_fixture_cleanup())
+        self.assertEqual(case.failed_close["exit"], 1)
+        self.assertTrue(case.failed_close["released"])
+        self.command.assert_called_once()
 
     def test_changed_mount_owner_inode_or_filesystem_keeps_the_source(self):
         for field, value in (('raw_mount_id', 1), ('filesystem_mount_id', 9), ('source_inode', 0),

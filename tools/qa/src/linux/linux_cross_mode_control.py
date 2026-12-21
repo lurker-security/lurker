@@ -96,6 +96,7 @@ class CrossMode:
         self.retained = False
         self.observations = {}
         self.race_outcome = {}
+        self.failed_close = {}
 
     def command(self, action, mode, *arguments):
         prefix = [self.sudo, "-n", "--"] if mode == "privileged" else []
@@ -149,9 +150,9 @@ class CrossMode:
         return prove_login_backing(self.source, self.claim, mount, row, self.login_sessions(), self.loop_records())
 
     def closed(self):
-        return (not any(path.is_relative_to(self.runtime) or path.is_relative_to(self.directory) for path, _ in mounts())
-                and not self.login_sessions()
-                and not self.loop_records())
+        roots = (self.runtime, self.directory, userspace_directory())
+        return (not any(path.is_relative_to(root) for path, _ in mounts() for root in roots)
+                and not self.login_sessions() and not self.loop_records())
 
     def mount_argv(self, mode):
         return self.command("mount", mode, "--key-file", self.key, self.source, self.mounts[mode])
@@ -182,9 +183,47 @@ class CrossMode:
             os.close(descriptor)
 
     def close(self, mode):
-        self.identify(mode)
+        reference = self.identify(mode)
         result = self.run(self.command("unmount", mode, self.mounts[mode]))
-        return result.returncode == 0 and self.closed()
+        if result.returncode == 0 and self.closed():
+            return True
+        self.failed_close = dict(mode=mode, exit=result.returncode, identity=reference)
+        return False
+
+    def finish_login_close(self, reference):
+        """Close only the remaining raw mount of the verified login session."""
+        target = self.mounts["unprivileged"]
+        info = self.source.lstat()
+        sessions = self.login_sessions()
+        if (len(sessions) != 1 or sessions[0].resolve(strict=True) != sessions[0]
+                or reference[2:] != self.claim or self.claim != (info.st_dev, info.st_ino)
+                or info.st_mode != 0o100600 or info.st_uid != os.getuid() or info.st_nlink != 1
+                or info.st_size != 512 * 1024**2 or self.loop_records()):
+            raise ValueError("The original VeraCrypt source changed.")
+        path = sessions[0]
+        record = path.lstat()
+        if (record.st_mode != 0o100600 or record.st_uid != os.getuid()
+                or record.st_nlink != 1 or record.st_size > 65536):
+            raise ValueError("The login session record changed.")
+        session = json.loads(path.read_bytes())
+        expected = dict(source=str(self.source), source_device=info.st_dev, source_inode=info.st_ino,
+                        mountpoint=str(target), filesystem_mount_id=reference[0], raw_mount_id=reference[1],
+                        filesystem="ext4", owner_uid=os.getuid(), provider="veracrypt4", readonly=False)
+        raw = path.parent / "raw/.veracrypt_aux_mnt1"
+
+        def remaining():
+            return [(p, r) for p, r in mounts() if p.is_relative_to(self.directory.parent)
+                    or p.is_relative_to(path.parent.parent)]
+
+        active = remaining()
+        if (any(session.get(name) != value for name, value in expected.items()) or session["readonly"] is not False
+                or len(active) != 1 or active[0][0] != raw or active[0][1][0] != reference[1]
+                or active[0][1][2] != "fuse.veracrypt" or "rw" not in active[0][1][4]
+                or target.lstat().st_mode != 0o40700 or target.lstat().st_uid != os.getuid()):
+            raise ValueError("The remaining mount differs from the recorded login session.")
+        result = self.run(self.command("unmount", "unprivileged", target))
+        return (result.returncode == 0 and not remaining() and self.source.lstat()[:7] == info[:7]
+                and self.closed())
 
     def sequential(self, mode, *, write=False):
         status = self.run(self.mount_argv(mode))
@@ -226,7 +265,13 @@ class CrossMode:
         if self.claim is None:
             return (not any(path.is_relative_to(self.runtime) or path.is_relative_to(self.directory) for path, _ in mounts())
                     and not self.login_sessions() and not os.path.lexists(self.source))
-        return self.closed()
+        if self.closed():
+            return True
+        if self.failed_close.get("mode") == "unprivileged":
+            # Cleanup cannot change the failed close assertion.
+            self.failed_close["released"] = self.finish_login_close(self.failed_close["identity"])
+            return self.failed_close["released"]
+        return False
 
 
 def main():
@@ -245,8 +290,10 @@ def main():
         cleanup_allowed = case.safe_fixture_cleanup()
     except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
         cleanup_allowed = False
-    print(json.dumps({"facts": facts, "ownership": case.observations, "race": case.race_outcome,
-                      "cleanup_allowed": cleanup_allowed}))
+    observation = dict(facts=facts, ownership=case.observations, race=case.race_outcome, cleanup_allowed=cleanup_allowed)
+    if case.failed_close:
+        observation["failed_close"] = case.failed_close
+    print(json.dumps(observation))
 
 
 if __name__ == "__main__":
