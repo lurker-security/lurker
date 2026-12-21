@@ -147,16 +147,23 @@ def _idle_sessions(case, inputs, identity, environment):
             case.check("list-text", False, failure_reason="timeout")
         if not result["protocol_valid"] or result["exit"] != 0:
             return False
-        root = Path(os.fsdecode(bounded_regular_file(path, 4096).rstrip(b"\n"))) / "lurker-session"
-        if not root.is_absolute():
+        value = _private(path)
+        if (not value.startswith(b"/") or not value.endswith(b"\n") or value.count(b"\n") != 1
+                or len(value) > 4096 or b"\0" in value):
             return False
+        root = Path(os.fsdecode(value[:-1])) / "lurker-session"
     else:
         base = Path("/run" if identity.system == "Linux" else "/var/run") / "lurker-session"
+        if base.is_symlink():
+            return False
         root = base / str(identity.uid) if os.path.lexists(base) else Path("/tmp/lurker") / str(identity.uid) / "lurker-session"
     try:
         descriptor = os.open(root, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
         try:
-            return os.fstat(descriptor).st_uid == identity.uid and not os.listdir(descriptor)
+            info = os.fstat(descriptor)
+            with os.scandir(descriptor) as entries:
+                return (info.st_uid == identity.uid and stat.S_IMODE(info.st_mode) == 0o700
+                        and next(entries, None) is None)
         finally:
             os.close(descriptor)
     except FileNotFoundError:
