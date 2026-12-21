@@ -10,6 +10,8 @@ from lurker_lab.suites.macos.macos_veracrypt_storage import MacNTFSVeraCryptStor
 
 class MacVeraCryptProviderControls(unittest.TestCase):
     def test_ntfs_admits_the_engine_mount_or_matching_native_session(self):
+        self.enterContext(patch('lurker_lab.suites.macos.macos_guardian_evidence.registry_path',
+                                return_value=Path('/private/var/folders/user/C/lurker-run/filesystems')))
         storage = MacNTFSVeraCryptStorage.__new__(MacNTFSVeraCryptStorage)
         storage.source = Path('/private/tmp/case/vault.hc')
         storage.source_identity = (2, 3)
