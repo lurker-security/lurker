@@ -5,7 +5,7 @@ from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.storage.storage_recipe import storage_command_assertions
 
 
-FILESYSTEMS = {'xfs': 512, 'btrfs': 512, 'ufs2': 4096}
+FILESYSTEMS = {'xfs': 512, 'btrfs': 512}
 OPERATION = 'freebsd-geli-profile'
 CREATE_DIAGNOSTICS = {
     'geli-command': '/sbin/geli failed',
@@ -20,11 +20,15 @@ CREATE_DIAGNOSTICS = {
 
 def freebsd_geli_recipe(filesystem):
     if filesystem not in FILESYSTEMS:
-        raise ValueError('F01 requires XFS, Btrfs or UFS2')
+        raise ValueError('F01 requires XFS or Btrfs')
     key = f'freebsd/F01/geli/{filesystem}/container/file/mixed/cli/passphrase/aes/profile'
+    return _profile(filesystem, key, 'F01', 'platform')
+
+
+def _profile(filesystem, key, identifier, suite):
     case_key(key)
     return {
-        'schema': 1, 'key': key, 'id': 'F01', 'host': 'freebsd', 'suite': 'platform', 'operation': OPERATION,
+        'schema': 1, 'key': key, 'id': identifier, 'host': 'freebsd', 'suite': suite, 'operation': OPERATION,
         'artifact_kind': 'installed', 'timeout_seconds': 900, 'requires': [key_for('freebsd', 'B05')],
         'fixture': 'encrypted-file', 'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
         'parameters': {'filesystem': filesystem, 'size_gb': '4' if filesystem == 'btrfs' else '0.5',
@@ -34,7 +38,7 @@ def freebsd_geli_recipe(filesystem):
         'assertions': [
             assertion('installed-artifact-match'), assertion('storage-inventory-readable'),
             assertion('source-parent-admitted'), *storage_command_assertions('cli', 'create'),
-            assertion('created-source-owned'), assertion('geli-sector-bytes', FILESYSTEMS[filesystem]),
+            assertion('created-source-owned'), assertion('geli-sector-bytes', 4096 if filesystem == 'ufs2' else FILESYSTEMS[filesystem]),
             assertion('geli-cipher', 'aes-xts'), assertion('geli-key-bits', 256),
             assertion('geli-iterations', 600000), assertion('geli-metadata-checksum-valid'),
             assertion('closed-source-release'), assertion('installed-source-unchanged'),
@@ -46,10 +50,8 @@ def freebsd_geli_recipe(filesystem):
 def freebsd_geli_metadata_recipe(credential='passphrase'):
     if credential not in ('passphrase', 'keyfile'):
         raise ValueError('V09 requires a native GELI credential kind')
-    recipe = freebsd_geli_recipe('ufs2')
     key = f'freebsd/V09/geli/ufs2/inner/file/mixed/cli/{credential}/aes/default'
-    case_key(key)
-    recipe.update(key=key, id='V09', suite='storage')
+    recipe = _profile('ufs2', key, 'V09', 'storage')
     keyfile = credential == 'keyfile'
     recipe['parameters']['credential'] = credential
     if keyfile:

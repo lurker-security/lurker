@@ -150,7 +150,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-zfs": "build, installed OpenZFS file and owned-device V01 and directory-backed V02, S01 and age passphrase cases",
                      "linux-apfs": "build, installed APFS file and owned-device V01 and directory-backed V02, S01 and age passphrase cases",
                      "linux-create-refusal": "build, Linux V07 disk-file and directory create refusals, S01 and age passphrase cases",
-                     "freebsd-profile": "build, installed FreeBSD F01–F05 including assigned F02 partitions, R02, V03, GELI V09, S01 and age passphrase cases",
+                     "freebsd-profile": "build, installed FreeBSD F01, F02 and F05 with assigned F02 partitions, R02, V03, GELI V09, S01 and age passphrase cases",
                      "freebsd-device-storage": "one build, all FreeBSD V01 GELI and VeraCrypt files and assigned partitions, S01 and age passphrase cases",
                      "openbsd": "build, installed OpenBSD O04 CryFS authorization, V03 and O05 reader imports, S01 and age passphrase cases",
                      "openbsd-device-storage": "build and installed OpenBSD V01 CRYPTO and RAID1C whole disks and VeraCrypt data partitions",

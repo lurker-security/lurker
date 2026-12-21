@@ -27,12 +27,12 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
                                             suite='freebsd-profile')
         self.assertEqual(catalog['kind'], 'freebsd-profile-pilot')
         profiles = [catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] == 'F01']
-        self.assertEqual(len(profiles), 3)
-        self.assertEqual(len({profile['key'] for profile in profiles}), 3)
+        self.assertEqual(len(profiles), 2)
+        self.assertEqual(len({profile['key'] for profile in profiles}), 2)
         sectors = {profile['parameters']['filesystem']:
                    next(item['expected'] for item in profile['assertions'] if item['id'] == 'geli-sector-bytes')
                    for profile in profiles}
-        self.assertEqual(sectors, {'btrfs': 512, 'ufs2': 4096, 'xfs': 512})
+        self.assertEqual(sectors, {'btrfs': 512, 'xfs': 512})
         install = next(row['key'] for row in rows if row['id'] == 'B05')
         self.assertTrue(all(profile['requires'] == [install] for profile in profiles))
         reader, = (catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] == 'V03')
@@ -138,7 +138,9 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
                 self.assertFalse((case.work / 'payload').exists())
 
     def test_installed_profile_runs_the_frozen_create_and_cleanup_for_each_filesystem(self):
-        for filesystem, sector in (('btrfs', 512), ('xfs', 512), ('ufs2', 4096)):
+        with self.assertRaises(ValueError):
+            freebsd_geli_recipe('ufs2')
+        for filesystem, sector in (('btrfs', 512), ('xfs', 512)):
             with self.subTest(filesystem=filesystem):
                 self.run_case(filesystem, sector)
 
