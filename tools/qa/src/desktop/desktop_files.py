@@ -42,14 +42,18 @@ def submit(ui, path):
     return data
 
 
-def exercise_files(ui, workflow, folder, completed):
-    if workflow not in WORKFLOWS or completed:
-        raise ValueError("Select one fresh desktop file case.")
+def private_folder(folder):
     if folder.resolve() != folder or folder.parent.lstat().st_uid != os.getuid():
         raise ValueError("The desktop case directory changed.")
     folder.mkdir(mode=0o700)
     if folder.lstat().st_mode != 0o40700 or folder.lstat().st_uid != os.getuid():
         raise ValueError("A private desktop working directory is required.")
+
+
+def exercise_files(ui, workflow, folder, completed):
+    if workflow not in WORKFLOWS or completed:
+        raise ValueError("Select one fresh desktop file case.")
+    private_folder(folder)
 
     def check(name, valid):
         if name != WORKFLOWS[workflow][len(completed)] or not valid:

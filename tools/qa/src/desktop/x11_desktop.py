@@ -302,7 +302,8 @@ def main():
     parser.add_argument("--request", type=Path, required=True)
     from .desktop_controls import WORKFLOWS, exercise_controls, exercise_file_form
     from .desktop_files import WORKFLOWS as files
-    parser.add_argument("--controls", choices=(*WORKFLOWS, *files))
+    from .desktop_shredder import WORKFLOW as shredder, exercise_shredder
+    parser.add_argument("--controls", choices=(*WORKFLOWS, *files, shredder))
     args = parser.parse_args()
     request = read_json(args.request)
 
@@ -312,8 +313,11 @@ def main():
         def save(label, image):
             atomic_bytes(Path(request["root"]) / "frames" / (label + ".png"), image)
 
+        folder = Path(request["root"]).parent / "payload"
+        if args.controls == shredder:
+            return exercise_shredder(owner, folder, save)
         if args.controls in files:
-            return exercise_file_form(owner, args.controls, Path(request["root"]).parent / "payload", save)
+            return exercise_file_form(owner, args.controls, folder, save)
         images = exercise_controls(owner, save=save, workflow=args.controls)
         return tuple(images) == WORKFLOWS[args.controls]
 

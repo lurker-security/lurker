@@ -49,6 +49,8 @@ class X11InputOwner:
             if sha256_file(self._environment['XAUTHORITY']) != self._authority:
                 raise DesktopInputUnavailable('desktop-input-display-authority-changed')
             argv = [self._observer['path'], action, str(self.application.pid)]
+            if action == 'drop-sample':
+                argv.append(self._window['window'])
             code, data = self._query('input-window', argv, timeout=5, control=control)
             if len(data) > 4096:
                 raise DesktopInputUnavailable('desktop-input-window-invalid')
@@ -118,6 +120,12 @@ class X11InputOwner:
                  'selection_verified': expected_selection is not None}
         self.states.append(deepcopy(state))
         return state
+
+    def drop_sample(self):
+        """Deliver the one approved sample through the original private display."""
+        self.checkpoint()
+        self._guard('drop-sample')
+        self.checkpoint()
 
     def capture(self, window):
         from .x11_capture import capture_window

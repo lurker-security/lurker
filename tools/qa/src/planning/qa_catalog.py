@@ -67,7 +67,8 @@ def additional_recipes(host):
         yield desktop_controls_recipe(host)
     else:
         from ..desktop.desktop_controls import WORKFLOWS
-        for workflow in WORKFLOWS:
+        from ..desktop.desktop_shredder import WORKFLOW as shredder
+        for workflow in (*WORKFLOWS, shredder):
             yield desktop_controls_recipe(host, workflow=workflow)
     from ..desktop.desktop_files import WORKFLOWS as files
     for workflow in files:

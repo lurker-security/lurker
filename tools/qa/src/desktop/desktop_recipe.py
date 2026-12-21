@@ -14,7 +14,8 @@ def desktop_smoke_recipe(host):
 def desktop_controls_recipe(host, *, workflow=None):
     system = helper_system(host)
     from .desktop_files import WORKFLOWS as files
-    if workflow in files:
+    from .desktop_shredder import WORKFLOW as shredder
+    if workflow in files or (system != "Darwin" and workflow == shredder):
         if system == "Darwin":
             from ..macos.macos_desktop_controls import macos_controls_recipe
             return macos_controls_recipe(host, workflow=workflow)
@@ -46,11 +47,13 @@ def _x11_recipe(host, system, identifier, variant, operation):
         names += tuple("control-" + label for label in labels)
     if identifier == "S10":
         from .desktop_files import WORKFLOWS
+        from .desktop_shredder import STEPS, WORKFLOW
+        label, steps = ("shredder-form", STEPS) if variant == WORKFLOW else ("file-form", WORKFLOWS[variant])
         parts[5] = "file"
         if variant == "file-round-trip":
             parts[2], parts[8] = "age", "passphrase"
-        parameters.update(coverage="scripted-input", screenshots=["file-form"], actions=list(WORKFLOWS[variant]))
-        names += ("control-file-form", *WORKFLOWS[variant], "private-files-removed")
+        parameters.update(coverage="scripted-input", screenshots=[label], actions=list(steps))
+        names += ("control-" + label, *steps, "private-files-removed")
     assertions = [assertion(name) for name in (*names, "normal-close-sent")]
     assertions.extend([assertion("desktop-exit", 0), assertion("display-clean"), assertion("desktop-run-passed"),
                        assertion("installed-source-unchanged"), assertion("storage-unchanged")])
