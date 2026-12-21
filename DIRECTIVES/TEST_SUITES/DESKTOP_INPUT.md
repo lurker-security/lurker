@@ -98,6 +98,41 @@ For S06, verify each native transition, volume list, installed helper execution,
 For S07 on X11, verify unequal field contents before and after the click. On macOS verify delivery and the refusal effects. Check cancellation, target absence and unchanged storage on both.
 Use fixed scripts. Do not require OCR, a model service, or an AI agent during execution.
 
+## S09 rendering and controls
+
+Use a fresh private home for each variant. On X11, run the form, appearance
+and recipient menu cases separately. Check the active tab, selected action,
+heading and expected changes with fixed regions of the software frame.
+Check light, dark and system settings and the zoom controls. On a menu
+failure, keep the last verified image and the observed exit code.
+Do not replace the missing image with an earlier frame.
+
+On macOS, require prior window capture approval for S09. Capture the owned
+window only. Block the case if approval is absent. Do not request access
+during the run. Use the same fixed checks for the Mac forms, appearance,
+options and zoom. Record each completed action in order.
+
+## S10 file operations
+
+Keep the inputs and outputs in a new private directory. On X11, save the
+empty form before entering paths or credentials. Never capture a populated
+file form or copy private input to the clipboard. On macOS, use the original
+window number and process for input. Record delivery counts on failure.
+The file cases do not need screen capture on the Mac.
+
+1. Encrypt the sample with age. Check the header, the private output mode
+   and the absence of the sample in that output. Decrypt to a new file.
+   Compare both source files and the restored bytes.
+2. In a separate case, generate a 32-byte key file and an age identity.
+   Check the identity format and verify that the first file did not change.
+3. On the private X11 display, drop the single designated sample on the
+   Shredder. Cancel the first request and compare the original file.
+   Confirm Scramble. Verify the changed bytes on the same file. Confirm
+   Shred. Verify a second overwrite and a zero link count on the open file.
+   Require an empty sample directory. Use no device or operator file.
+
+Close the original window normally and check removal of the private files.
+
 ## S06 helper execution observation
 
 Use `DesktopExecClient` for the Linux storage workflow.
@@ -146,7 +181,7 @@ Require a 1160 by 820 point content area. Allow up to 80 more points for the tit
 Before each event group, check the console, executable, original unique visible window and Accessibility focus.
 Use a passive event tap restricted to that PID. Give each posted event a private random tag.
 Require each tag in order. Reject a missing, foreign or repeated event. Never read the event text.
-Withhold private input and application output. Do not use the clipboard or capture the screen.
+Keep private input and application output out of evidence. For storage cases, do not use the clipboard or capture the screen.
 
 The stock Slint build does not provide an Accessibility tree for the form.
 Use [the Vault controls](DESKTOP_MANAGE.md#input-and-synchronization).

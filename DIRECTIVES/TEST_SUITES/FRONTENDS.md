@@ -1,4 +1,4 @@
-# Frontend smoke tests
+# Installed CLI and desktop
 
 Run these cases on each host with its installed package. Use a fresh login account or a private test home.
 Use the OS default file container for the storage cases. Supply a test password through the normal input mechanism.
@@ -13,11 +13,16 @@ Use the OS default file container for the storage cases. Supply a test password 
 | S06 | Use the Vault tab to create, mount and unmount an image. Repeat Mount and Unmount to verify persistence. | Verify each native storage transition and the volume list. Verify mounted bytes before final close. Observe the installed helper and its path. |
 | S07 | Enter unequal password confirmation values in the desktop create form. Then cancel. | The form prevents creation. No target, create action or new session appears. |
 | S08 | Create a keyfile with `generateKeyFile`. Run `generatePassphrase` through a private capture. | Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output. |
+| S09 | Select forms and options. Change appearance and zoom. Check refusal, reset and dialog controls. | Each control produces the expected change in the original window. Save the specified images. |
+| S10 | Encrypt and decrypt a private file. Generate a key file and an age identity. On X11, use a separate sample for the Shredder. | Check the restored bytes, private file modes, original files, cancellation, overwrite and removal. |
+| A01 | Use a separate case for each of the 30 CLI actions. Check help, supported option syntax, missing operands, invalid options and argument rules. | Match fixed text, exit codes and the absence of new files. Check the action list and version. |
+| A02 | Check session output, age benchmark, recipients, key pairs, signatures, Scramble and Shred. | Check the returned data and file changes for each variant. Use only a private sample for each destructive action. |
 
+See the [case inventory](../../docs/qa/TEST_CASES.html) for complete keys and applicable platforms.
 Use [the installed helper contract](HELPER_SMOKE.md) for the frozen S02 responses and native inventories.
 Use [the desktop window contract](DESKTOP_WINDOW.md) for S05 window observations, normal close, and current coverage limits.
 Use [the scripted input contract](DESKTOP_INPUT.md) for native Unix input commands and private typed text.
-The frontend and implemented selections register S06 on all eleven hosts.
+Use S06 on all eleven hosts.
 Use the [X11 desktop storage contract](DESKTOP_STORAGE.md) on Linux and BSD and the [macOS procedure](platforms/MACOS.md#desktop-lifecycle-and-cli-handoff) for the installed Apple image lifecycle.
 Use [the mismatch control](DESKTOP_CREATE_MISMATCH.md) for verified form input, scripted unequal confirmation, and native helper execution evidence.
 Use [the installed storage frontend contract](STORAGE_FRONTENDS.md) for S03/S04 recipes and private helper input.
