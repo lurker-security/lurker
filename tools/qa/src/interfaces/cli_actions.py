@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import dataclass
 from io import BytesIO
+import math
 import os
 from pathlib import Path
 import secrets
@@ -57,6 +58,7 @@ PROFILES = {
         ("list-json", 0, {"line": "[]"}),
         ("status-unknown", 1, "Target is untracked."),
     )),
+    "age-benchmark": ("age", (("benchmark-json", 0), "one-file-round-trip")),
     "age-recipients": ("age", (
         ("generate-old", 0, KEY_WRITTEN), ("generate-new", 0, KEY_WRITTEN), "private-keys-distinct",
         ("refuse-overwrite", 1, "Choose a new output file."), "key-preserved",
@@ -230,6 +232,22 @@ def _private_json(path):
         return load_json(_private(path))
     except (ValueError, RecursionError):
         return None
+
+
+def _benchmark(path, system):
+    # The result must describe one 4 MiB round trip. No speed is required.
+    rows = _private_json(path)
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+        return False
+    row = rows[0]
+    host = "macos" if system == "Darwin" else system.lower()
+    if (set(row) != {"method", "host", "workload", "seconds", "MiB_per_second"}
+            or row["method"] != "age" or row["host"] != host
+            or row["workload"] != "4 MiB round trip including setup and verification"):
+        return False
+    seconds, rate = row["seconds"], row["MiB_per_second"]
+    return (all(type(value) is float and value > 0 for value in (seconds, rate))
+            and math.isclose(seconds * rate, 8.0))
 
 
 def _metadata(path, method, size):
@@ -449,6 +467,10 @@ def cli_actions(case, inputs, identity, state):
                                 ("status-unknown", ["status", str(payload / "absent"), "--json"])):
                 result = case.private_operation(label, [binary, "session", *args], case.work, environment, inputs)
                 _check_result(case, label, result)
+        elif variant == "age-benchmark":
+            path = payload / "benchmark"
+            _Files(case, inputs, binary, environment).run("benchmark-json", "benchmark", "--json", capture=path)
+            case.check("one-file-round-trip", _benchmark(path, identity.system))
         elif variant == "age-recipients":
             _Files(case, inputs, binary, environment).age(payload)
         elif case.recipe["parameters"]["backend"] == "openssl":

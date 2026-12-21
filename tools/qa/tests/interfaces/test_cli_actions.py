@@ -90,7 +90,11 @@ def key():
 def reject(reason):
     print('lurker: ' + reason)
     sys.exit(1)
-if action == 'recipientList':
+if action == 'benchmark':
+    assert method == 'age' and args == ['--json']
+    print(json.dumps([dict(method=method, host='linux', seconds=2.0, MiB_per_second=4.0,
+                           workload='4 MiB round trip including setup and verification')]))
+elif action == 'recipientList':
     assert gpg and args == ['--json']
     print(json.dumps([fingerprint + '\tprivate-test-content']))
 elif action in ('generateKeyPair', 'recipientExport'):
@@ -355,10 +359,17 @@ class ActionTests(unittest.TestCase):
         result = self.execute("gnupg-add", changed)
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "same-encrypted-payload"))
 
-    def test_missing_add_option_skips_no_other_operations(self):
+    def test_missing_add_option_blocks_addition(self):
         with patch.object(PrivateKeyrings, "options", b"--other\n"):
             result = self.execute("gnupg-add", FILES)
         self.assertEqual(result["status"], "BLOCKED")
+
+    def test_benchmark_reports_one_verified_age_workload(self):
+        self.assertEqual(self.execute("age-benchmark", FILES)["status"], "PASS")
+
+    def test_benchmark_rejects_inconsistent_rate(self):
+        result = self.execute("age-benchmark", FILES.replace("MiB_per_second=4.0", "MiB_per_second=6.0"))
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "one-file-round-trip"))
 
 
 if __name__ == "__main__":
