@@ -8,6 +8,7 @@ import re
 from lurker_lab.common.records import atomic_json, json_bytes, load_json
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.collection import collection_lock
+from lurker_lab.suites.interfaces.helper_create_facts import failed_create_source
 from lurker_lab.suites.packages import deb_transaction
 from lurker_lab.suites.packages.retained_host import RetainedHost
 from lurker_lab.suites.schema import digest
@@ -24,10 +25,10 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
-            or r['id'] in {'R06', 'S06'} and Path(case_path(r['key'])).stem in retained)]
+            or r['id'] in {'R06', 'S04', 'S06'} and Path(case_path(r['key'])).stem in retained)]
     ids = sorted(r['id'] for r in rows)
-    if ids not in (['B05', 'B06', 'R06'], ['B05', 'B06', 'S06']):
-        raise ValueError('One retained desktop case and its installation records are required.')
+    if len(ids) != 3 or ids[:2] != ['B05', 'B06']:
+        raise ValueError('One retained storage case and its installation records are required.')
     selected = ids[-1]
     cases = {r['id']: bundle.json(case_path(r['key'])) for r in rows}
     prefix = {r['id']: Path(case_path(r['key'])).stem for r in rows}
@@ -58,10 +59,19 @@ def recovery_inputs(target):
     if (not re.fullmatch(r'/usr/bin/python3\.[0-9]+', python) or claim['lock'] != target.owner
             or claim['transaction'] != fixture or claim['source'] is not None or expected['state']['status'] != 'prepared'
             or claim['image'] != f'{STORAGE_FIXTURE_BASE}/{fixture}/source/image'
-            or evidence(selected, 'desktop-storage-cleanup')['desktop_closed'] is not True):
+            or (selected != 'S04' and evidence(selected, 'desktop-storage-cleanup')['desktop_closed'] is not True)):
         raise ValueError('The retained host does not match its storage fixture.')
     before = evidence(selected, 'storage-before')
     step = cases[selected]['steps'][-1]['id']
+    if selected == 'S04':
+        helper = evidence(selected, 'create-private-json')
+        source = failed_create_source(helper)
+        if (not source or step != 'create-response-ok'
+                or helper['log'] != str(job / 'create/observed.log')
+                or resources != [dict(kind='installed-storage-fixture', reason='protocol', operation=str(job),
+                                      transaction=fixture)]):
+            raise ValueError('The original helper and its file are unresolved.')
+        return python, installed, package, expected, {'failed_source': source}, before
     if selected == 'S06':
         desktop = evidence(selected, 'desktop-input')
         if (step != 'create-input-completed' or desktop['status'] != 'failed'
@@ -135,15 +145,17 @@ def recover_linux(root, site, host):
         claim = expected['claim']
         with target.restore(installed) as pending:
             if pending:
-                def fixture(action):
-                    request = dict(schema=1, lock=target.owner, transaction=claim['transaction'], action=action)
+                def fixture(action, **extra):
+                    request = dict(schema=1, lock=target.owner, transaction=claim['transaction'], action=action, **extra)
                     return run(target, python, administrator_storage_fixture_source(), request, admin=True)
 
                 observed = fixture('inspect')
-                if result == 'preserve-stage':
+                helper_failure = isinstance(result, dict) and set(result) == {'failed_source'}
+                if result == 'preserve-stage' or helper_failure:
                     if observed == expected:
-                        observed = fixture('preserve-stage')
+                        observed = fixture('preserve-stage', **(result if helper_failure else {}))
                     if (observed['claim'] != claim or observed['state']['status'] != 'retired'
+                            or (helper_failure and observed['state']['preserved']['source'] != result['failed_source'])
                             or observed['state']['preserved']['release']['kernel_loops'] != 0
                             or observed['state']['preserved']['release']['process_references'] != 0):
                         raise ValueError('The failed helper stage is unresolved.')
