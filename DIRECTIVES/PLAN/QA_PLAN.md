@@ -60,7 +60,9 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check the Mac files against the assigned manifest. The 18 local checks passed. The Mac pilot installed and restored the release.
 - [x] Check the Linux vault changes on the installed CLI. The 95 controls passed. Debian passed S03 and R06.
 - [x] Run 22 report and planner checks. Replay both host reports. All 22 Fedora files and 47 Mac files matched.
-- [ ] Check consolidation in a single run on all hosts.
+- [x] Generate a single report with eleven host directories. Replay the first report with its original wheel.
+  All 2,654 files passed the copy check. Eight hosts supplied complete packages. Three had worker errors.
+- [ ] Verify all eleven host packages in one complete run.
 - [x] Preserve the failed file. Verify the recorded owner and the absence of active references.
   The recovery command released Debian. All 24 local checks passed. The original report did not change.
 - [x] Check S06 on Debian. The helper rejected creation. The suite verified cleanup and kept the failure.
@@ -108,7 +110,12 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Resolve the Mac cache path. The 43 case checks and 15 recovery checks passed.
   The original V08 failure occurred before the first product command.
 - [x] Verify the initial BSD V07 failure against the saved records. All six local checks passed.
-- [ ] Verify the retained FreeBSD, NetBSD, OpenBSD, Mac and Linux resources. Run recovery after collection.
+- [x] Verify the retained FreeBSD, NetBSD, OpenBSD, Mac, DragonFly BSD, Ubuntu, Fedora and openSUSE resources.
+  The recovery command verified release on all eight. FreeBSD required the installed guardian path.
+  All 27 FreeBSD controls passed. Keep the report from the first run.
+- [x] Preserve the execution order in each reboot checkpoint. The 36 worker and reboot controls passed.
+- [ ] Verify the interrupted second reboot on Arch Linux, Debian and Gentoo. Restore each original installation.
+- [ ] Check successive reboots on the next run.
 - [x] Check the last S06 open and desktop close on OpenBSD. The display deadline expired during input.
   Verify the new time limit on the next run. The 49 display checks and eight recovery checks passed.
 - [x] Record file tool errors with fixed labels. All 125 checks passed.
@@ -117,7 +124,8 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [ ] Check both S10 file cases on the installed desktops. Check the next OpenBSD S06 result.
 - [x] Check the Ubuntu V02 backing directory. The long path was incomplete with the ZFS link option.
   All 33 checks passed. The original lock and test file record match.
-- [ ] Verify Ubuntu V02 release after collection. Check the next run with the complete path.
+- [x] Verify Ubuntu V02 release after collection.
+- [ ] Check the next Ubuntu run with the complete path.
 - [x] Check Mac FUSE-T file identity across a rename. All 46 namespace and payload controls passed.
 - [x] Check Mac R08 after a change to the system status time. All 24 controls passed.
 - [x] Limit private command errors to fixed terms. All 61 terminal, helper and report controls passed.
