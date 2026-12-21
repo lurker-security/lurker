@@ -15,6 +15,7 @@ SELECTION_HOSTS = {
     "linux-btrfs": LINUX,
     "linux-reboot": LINUX,
     "linux-userspace-veracrypt": LINUX,
+    "linux-userspace-luks": LINUX,
     "linux-preferences": LINUX,
     "linux-directory": LINUX,
     "linux-luks1": LINUX,

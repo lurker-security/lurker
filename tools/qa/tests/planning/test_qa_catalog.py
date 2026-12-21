@@ -219,3 +219,14 @@ class PackageOnlyCatalog(unittest.TestCase):
             self.assertTrue(all(row["id"] in OPERATIONS or case_group(row["key"]).startswith(suite) for row in pilot))
         with self.assertRaisesRegex(ValueError, "unavailable QA"):
             qa_catalog(hosts=["debian"], suites=["desktop"], cases=["A01"], reboot_hosts=set())
+
+    def test_missing_encryption_routes_stop_the_planner(self):
+        from lurker_lab.suites.planning.product_scope import verify_coverage
+
+        _, rows = qa_catalog(reboot_hosts=set())
+        keys = [r["key"] for r in rows]
+        self.assertNotIn("N04", {r["id"] for r in rows})
+        for route in ("debian/V01/luks1/fat32", "ubuntu/V01/luks/ext4/inner/file/login-user",
+                      "netbsd/V01/cgd/hammer2", "freebsd/V02/pefs", "openbsd/V03/veracrypt/ext4"):
+            with self.subTest(route=route), self.assertRaisesRegex(ValueError, "coverage"):
+                verify_coverage([key for key in keys if not key.startswith(route)], HOST_IDS)

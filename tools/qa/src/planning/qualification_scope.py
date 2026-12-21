@@ -16,7 +16,7 @@ FILE_BACKING = ("file-backed-dir",)
 DISK_SCOPE = {
     "linux": (
         (("luks", "luks1", "veracrypt"), DISK_SOURCES, FILESYSTEMS, "mixed", "default"),
-        (("veracrypt",), ("file",), ("btrfs", "ext4", "xfs", "ntfs", "exfat", "fat32"), "login-user", "default"),
+        (("luks", "luks1", "veracrypt"), ("file",), ("btrfs", "ext4", "xfs", "ntfs", "exfat", "fat32"), "login-user", "default"),
     ),
     "freebsd": (
         (("geli", "veracrypt"), DISK_SOURCES, ("ext4", "btrfs", "xfs", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs"), "mixed", "default"),

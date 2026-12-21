@@ -4,7 +4,7 @@ from . import experimental_filesystems, physical_disk
 
 
 DISABLED_SUITES = physical_disk.SUITES | experimental_filesystems.SUITES | {"dragonfly-abi"}
-RETIRED = {"B01", "B02", "B03", "B04", "R05", "Y03", "Y05", "L04", "Y01"}
+RETIRED = {"B01", "B02", "B03", "B04", "R05", "Y03", "Y05", "L04", "N04", "Y01"}
 
 
 def exclusion(recipe):
@@ -24,3 +24,30 @@ def require_product_scope(recipe):
     reason = exclusion(recipe)
     if reason:
         raise ValueError(f"{recipe['key']} is unavailable. {reason}")
+
+
+def verify_coverage(keys, hosts):
+    """Stop before dispatch if the installed product matrix is incomplete."""
+    from .catalog import LINUX
+    from .experimental_filesystems import methods, READ_ONLY
+
+    folders = {"linux": {"cryfs", "cryptomator", "gocryptfs"}, "macos": {"cryfs", "cryptomator", "gocryptfs"},
+               "freebsd": {"cryfs", "cryptomator", "gocryptfs", "pefs"}, "openbsd": {"cryfs"},
+               "netbsd": {"cryfs"}, "dragonflybsd": set()}
+    parts = [key.split("/") for key in keys]
+    for host in hosts:
+        rows = [row for row in parts if row[0] == host]
+        expected = {(method, fs) for method, formats in methods(host).items() for fs in formats}
+        actual = {(r[2], r[3]) for r in rows if r[1] == "V01" and r[5] == "file"}
+        readers = {(r[0], r[2], r[3]) for r in rows if r[1] == "V03"}
+        if actual != expected or readers != {r for r in READ_ONLY if r[0] == host}:
+            raise ValueError(f"Stable vault coverage differs on {host}. Check {sorted(expected ^ actual)}")
+        if host in LINUX:
+            login = {(r[2], r[3]) for r in rows if r[1] == "V01" and r[6] == "login-user"}
+            if login != {pair for pair in expected if pair[1] != "zfs"}:
+                raise ValueError(f"Login-user vault coverage differs on {host}")
+        engines = {r[2] for r in rows if r[1] == "V02" and r[5] == "file-backed-dir"}
+        if engines != folders["linux" if host in LINUX else host]:
+            raise ValueError(f"Directory coverage differs on {host}")
+        if {r[2] for r in rows if r[1].startswith("E")} != {"age", "gnupg", "openssl"}:
+            raise ValueError(f"File coverage differs on {host}")

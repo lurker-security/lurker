@@ -8,7 +8,7 @@ from .catalog import assertion, key_for, qualification_catalog
 from .permissions import missing_permission
 from .groups import SELECTIONS, matches_group
 from .execution_order import execution_order
-from .product_scope import DISABLED_SUITES, exclusion
+from .product_scope import DISABLED_SUITES, exclusion, verify_coverage
 from lurker_lab.suites.schema import plan_row
 
 
@@ -115,6 +115,8 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
             raise ValueError("duplicate QA key")
         available[row["key"]] = updated, recipe
 
+    if tuple(suites) == ("all",) or groups:
+        verify_coverage(available, hosts)
     choices = [key for key in available if not groups or matches_group(key, groups)]
     pending = []
     for case in cases:

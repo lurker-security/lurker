@@ -147,7 +147,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "netbsd-reboot", "dragonfly-abi", "dragonfly-platform", "dragonfly-device", "dragonfly-reboot",
                       "macos-images", "macos-reopen", "macos-platform", "macos-storage", "macos-startup",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
-                      "linux-veracrypt-metadata", "linux-userspace-veracrypt", "directory-metadata", "storage-options", "bsd-file-refusals",
+                      "linux-veracrypt-metadata", "linux-userspace-veracrypt", "linux-userspace-luks", "directory-metadata", "storage-options", "bsd-file-refusals",
                       "bsd-file-storage", "bsd-directory-storage", "bsd-veracrypt-metadata", "dragonfly-luks1-metadata",
                       "dragonfly-disk-metadata", "openbsd-softraid-metadata")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
@@ -177,6 +177,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "luks-metadata-pilot": "linux-luks-metadata",
                   "veracrypt-metadata-pilot": "linux-veracrypt-metadata",
                   "directory-metadata-pilot": "directory-metadata", "userspace-veracrypt-pilot": "linux-userspace-veracrypt",
+                  "userspace-luks-pilot": "linux-userspace-luks",
                   "storage-options-pilot": "storage-options", "bsd-file-refusals-pilot": "bsd-file-refusals",
                   "bsd-veracrypt-metadata-pilot": "bsd-veracrypt-metadata",
                   "dragonfly-luks1-metadata-pilot": "dragonfly-luks1-metadata",
@@ -232,8 +233,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('DragonFly disk metadata requires the DragonFly BSD host')
     if suite == 'openbsd-softraid-metadata' and set(hosts) != {'openbsd'}:
         raise ValueError('Softraid metadata requires the OpenBSD host')
-    if suite == 'linux-userspace-veracrypt' and not set(hosts) <= LINUX:
-        raise ValueError('Login-user VeraCrypt selection requires Linux hosts')
+    if suite in {'linux-userspace-veracrypt', 'linux-userspace-luks'} and not set(hosts) <= LINUX:
+        raise ValueError('Login-user vault selection requires Linux hosts')
     if suite == 'directory-metadata' and not set(hosts) <= DIRECTORY_METADATA_HOSTS:
         raise ValueError('Directory metadata selection requires a supported host')
     if suite == "linux-cross-mode" and not set(hosts) <= LINUX:
@@ -507,6 +508,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {'bsd-veracrypt-metadata', 'dragonfly-disk-metadata'}:
             additions.extend(bsd_veracrypt_profile_recipe(host, cipher, credential) for cipher in VERACRYPT_CIPHERS
                              for credential in VERACRYPT_CREDENTIALS)
+        if suite == 'linux-userspace-luks':
+            additions.extend(linux_userspace_file_recipe(host, filesystem, backend)
+                             for backend in ('luks', 'luks1') for filesystem in USERSPACE_FILESYSTEMS)
         if suite == 'linux-userspace-veracrypt':
             additions.extend(linux_userspace_file_recipe(host, filesystem) for filesystem in USERSPACE_FILESYSTEMS)
             additions.extend(linux_userspace_veracrypt_recipe(host, identifier) for identifier in ('V04', 'V05', 'V06'))
