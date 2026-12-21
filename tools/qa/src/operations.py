@@ -157,7 +157,7 @@ def supported_operations(host_id):
         result.update({DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE,
                        DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_REBOOT,
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
-    result.update({"package-install", "package-cycle", "cli-actions", "cli-contract", "cli-smoke", "helper-smoke", "credential-smoke"})
+    result.update({"admit-product", "restore-product", "package-install", "package-cycle", "cli-actions", "cli-contract", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.update({"macos-desktop-smoke", "macos-desktop-controls"} if host_id == "macos"
                   else {"desktop-smoke", "desktop-controls"})
     if host_id in STORAGE_OPTION_HOSTS:
@@ -207,7 +207,7 @@ def execute_case(case, context):
     inputs, identity, state = context["inputs"], context["identity"], context["state"]
     if operation not in supported_operations(identity.host_id):
         raise ValueError("native case adapter is not implemented for this host")
-    if "assignment" in context and operation in {*SOURCE, "package-install"}:
+    if "assignment" in context and operation in {*SOURCE, "package-install", "package-cycle"}:
         raise ValueError("package QA cannot dispatch a source or package creation operation")
     if operation in SOURCE:
         return inputs.run_source(case, context)

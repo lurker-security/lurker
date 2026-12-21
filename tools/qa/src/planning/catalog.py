@@ -66,9 +66,10 @@ def key_for(host, identifier, *, backend=None):
     return "/".join([host, identifier, *(values[name] for name in DIMENSIONS)])
 
 
-def pilot_recipes(host, lockfile_sha256):
+def archive_definitions(host, lockfile_sha256):
+    """Reconstruct the dependencies of a frozen source archive."""
     family = "linux" if host in LINUX else host
-    definitions = [
+    return [
         *source_definitions(host, lockfile_sha256),
         ("B04", "build", "release-build", "staged", 86400, [], "source", "none" if host == "macos" else "duplicate-staging-removed",
          {"backends": sorted(BACKENDS[family]), "products": PRODUCTS},
@@ -80,6 +81,24 @@ def pilot_recipes(host, lockfile_sha256):
         ("B06", "build", "package-cycle", "installed", 7200, ["B05"], "native-package", "restore-initial-installation", {},
          [assertion("all-live-resources-closed"), assertion("candidate-remove-exit", 0), assertion("owned-package-files-absent"),
           assertion("candidate-reinstall-exit", 0), assertion("reinstalled-bytes-match"), assertion("initial-installation-restored")]),
+    ]
+
+
+def product_definitions():
+    return [
+        ("B05", "platform", "admit-product", "package", 7200, [], "native-package", "package-held-for-tests",
+         {"name": "lurker"}, [assertion("initial-installation-restorable"), assertion("candidate-ready"),
+                              assertion("installed-bytes-match"), assertion("installed-admin-owned")]),
+        ("B06", "platform", "restore-product", "installed", 7200, ["B05"], "native-package",
+         "restore-initial-installation", {}, [assertion("all-live-resources-closed"),
+                                               assertion("initial-installation-restored")]),
+    ]
+
+
+def pilot_recipes(host, lockfile_sha256=None):
+    lifecycle = product_definitions() if lockfile_sha256 is None else archive_definitions(host, lockfile_sha256)
+    definitions = [
+        *lifecycle,
         ("S01", "smoke", "cli-smoke", "installed", 600, ["B05"], "installed", "inventory-unchanged",
          {"commands": CLI_ACTIONS, "unknown": "lurker-lab-unrecognized-subcommand"},
          [assertion("installed-artifact-match")] + ([assertion("storage-inventory-readable")] if host in {"freebsd", "dragonflybsd", "netbsd", "openbsd", "macos"} else []) + [assertion("help-exit", 0),
@@ -129,7 +148,7 @@ def pilot_catalog(hosts, lockfile_sha256, registered):
     return {"schema": 1, "kind": "pilot", "recipes": recipes}, sorted(rows, key=lambda row: row["key"])
 
 
-def qualification_catalog(lockfile_sha256="0" * 64, *, mac_usb_assigned=False, reboot_hosts=None):
+def qualification_catalog(lockfile_sha256=None, *, mac_usb_assigned=False, reboot_hosts=None):
     from lurker_lab.suites.operations import supported_operations
     from .qualification_candidates import qualification_candidates
     from .qualification_requirements import other_qualification_gaps
@@ -137,7 +156,8 @@ def qualification_catalog(lockfile_sha256="0" * 64, *, mac_usb_assigned=False, r
     from .reboot_policy import apply_reboot_assignments
 
     registered = {host: supported_operations(host) for host in HOST_IDS}
-    digest(lockfile_sha256)
+    if lockfile_sha256 is not None:
+        digest(lockfile_sha256)
     catalog, rows = qualification_candidates(lockfile_sha256, registered)
     catalog, rows = apply_reboot_assignments(catalog, rows, reboot_hosts)
     admitted = {row["key"] for row in rows}

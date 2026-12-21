@@ -88,7 +88,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_package_assignment_cannot_dispatch_source_build_or_legacy_install(self):
         context = {"assignment": {}, "inputs": None, "identity": SimpleNamespace(host_id="debian"), "state": {}}
-        for operation in ("workspace-check", "workspace-tests", "script-tests", "release-build", "package-install"):
+        for operation in ("workspace-check", "workspace-tests", "script-tests", "release-build", "package-install", "package-cycle"):
             with self.subTest(operation=operation), self.assertRaisesRegex(ValueError, "package QA cannot dispatch"):
                 execute_case(SimpleNamespace(recipe={"operation": operation}), context)
 

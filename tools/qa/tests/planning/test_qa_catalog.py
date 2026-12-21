@@ -8,6 +8,14 @@ from lurker_lab.suites.planning.qa_catalog import assigned_catalog, qa_catalog
 
 
 class PermissionSelection(unittest.TestCase):
+    def test_package_qa_never_constructs_source_or_build_cases(self):
+        with patch("lurker_lab.suites.planning.catalog.archive_definitions", side_effect=AssertionError):
+            for suites in (["smoke"], ["file"], ["all"]):
+                catalog, rows = qa_catalog(reboot_hosts=set(), hosts=["debian"], suites=suites)
+                self.assertFalse({"B01", "B02", "B03", "B04"} & {r["id"] for r in rows})
+                self.assertFalse({"package-install", "package-cycle"} &
+                                 {r["operation"] for r in catalog["recipes"].values()})
+
     def test_only_assigned_hosts_include_reboots(self):
         enabled = {"debian", "freebsd"}
         hosts = {name: dict(allow_reboot=name in enabled, allow_hardware_stress_tests=name not in enabled)

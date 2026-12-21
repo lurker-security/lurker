@@ -1096,7 +1096,7 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual(len(expected_file), 16)
             self.assertTrue(expected_file <= keys)
         gaps = "; ".join(other_qualification_gaps(rows))
-        self.assertNotIn('B01–B06, S01–S04, S08 or E01–E11 recipes', gaps)
+        self.assertNotIn('B05–B06, S01–S04, S08 or E01–E11 recipes', gaps)
         self.assertNotIn("full S05 procedures", gaps)
         [mac_window] = [row for row in rows if row['host'] == 'macos' and row['id'] == 'S05']
         self.assertTrue(mac_window['key'].endswith('/macos-accessible-window'))

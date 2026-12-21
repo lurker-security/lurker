@@ -4,7 +4,7 @@ import hashlib
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from .catalog import assertion, key_for, qualification_catalog
+from .catalog import key_for, qualification_catalog
 from .permissions import missing_permission
 from .groups import SELECTIONS, matches_group
 from .execution_order import execution_order
@@ -12,23 +12,9 @@ from .product_scope import DISABLED_SUITES, exclusion, verify_coverage
 from lurker_lab.suites.schema import plan_row
 
 
-SOURCE_IDS = {"B01", "B02", "B03", "B04", "R05", "Y03"}
-
-
 def qa_recipe(recipe):
-    if recipe["id"] in SOURCE_IDS or recipe["phase"] in {"source", "build"}:
+    if recipe["phase"] in {"source", "build"} or recipe["operation"] in {"package-install", "package-cycle"}:
         raise ValueError("source or build operation in package QA")
-    if recipe["id"] == "B05":
-        if recipe["operation"] != "package-install":
-            raise ValueError("invalid package installation operation")
-        steps = ("initial-installation-restorable", "candidate-ready", "installed-bytes-match", "installed-admin-owned")
-        recipe = recipe | {"operation": "admit-product", "requires": [], "parameters": {"name": "lurker"},
-                           "assertions": [assertion(name) for name in steps], "timeout_seconds": 7200}
-    if recipe["id"] == "B06":
-        recipe = recipe | {"operation": "restore-product",
-                           "assertions": [assertion("all-live-resources-closed"), assertion("initial-installation-restored")]}
-    if recipe["id"] in {"B05", "B06"}:
-        recipe = recipe | {"suite": "platform"}
     if recipe["operation"] == "guest-reboot-policy":
         recipe = recipe | {"artifact_kind": "none"}
     if recipe["artifact_kind"] not in {"none", "package", "installed"}:
@@ -48,7 +34,7 @@ def pilot_catalog(hosts, suites, reboot_hosts):
     for suite in suites:
         if suite in DISABLED_SUITES:
             raise ValueError("unavailable QA suite: " + suite)
-        catalog, selection = development_catalog(sorted(hosts), "0" * 64, registered, suite=suite)
+        catalog, selection = development_catalog(sorted(hosts), None, registered, suite=suite)
         for row in selection:
             if rows.setdefault(row["key"], row) != row:
                 raise ValueError("conflicting pilot recipes for " + row["key"])
@@ -104,7 +90,7 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
     else:
         catalog, rows = pilot_catalog(hosts, suites, reboot_hosts)
     originals = [catalog["recipes"][row["recipe_sha256"]] for row in rows
-                 if row["host"] in hosts and row["id"] not in SOURCE_IDS]
+                 if row["host"] in hosts]
     if tuple(suites) == ("all",) or groups:
         originals.extend(recipe for host in sorted(hosts) for recipe in additional_recipes(host))
     available = {}

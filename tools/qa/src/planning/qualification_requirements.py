@@ -22,8 +22,7 @@ PLATFORM_RANGES = {
 
 def required_fixed_keys(host):
     """Exact package, base frontend and file-encryption case keys."""
-    keys = {key_for(host, f"B{i:02d}") for i in range(1, 7)}
-    keys.update(key_for(host, identifier) for identifier in ("S01", "S02", "S08"))
+    keys = {key_for(host, identifier) for identifier in ("B05", "B06", "S01", "S02", "S08")}
     keys.update(storage_smoke_key(host, identifier) for identifier in ("S03", "S04"))
     keys.update(key_for(host, f"E{i:02d}") for i in range(1, 9))
     keys.update(key_for(host, identifier, backend=backend) for identifier in ("E09", "E10")
@@ -75,7 +74,7 @@ def other_qualification_gaps(rows):
     platforms.difference_update(f"{host}/L03" for host in LINUX)
     gaps = []
     for label, missing in (
-        ("B01–B06, S01–S04, S08 or E01–E11 recipes", fixed - admitted),
+        ("B05–B06, S01–S04, S08 or E01–E11 recipes", fixed - admitted),
         ("full S05 procedures", {f"{host}/S05" for host in HOST_IDS if host not in full_windows}),
         ("S06–S07 procedures", frontend - procedures),
         ("product regression procedures", regression - procedures),
