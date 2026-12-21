@@ -139,7 +139,7 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
   Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
 
-## Second complete run
+## Second run on all hosts
 
 - [x] Start the A02, S09 and S10 pilot on all hosts from the installed coordinator command.
 - [x] Check the A02, S09 and S10 pilot. All 11 host reports matched. All 614 files passed verification.
@@ -160,7 +160,7 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Start all 1,923 product cases and 22 host operations on 11 hosts. Check the frozen plan.
 - [x] Run the separate script checks on the coordinator. All 172 passed.
 - [x] Check the three CMS diagnostics in the file catalog. All 12 controls passed.
-- [ ] Check all local unit tests on the coordinator.
+- [x] Run the local unit tests on the coordinator. See the open failures below.
 - [x] Check the four GnuPG capability records in the pilot. All four lack the add option.
 - [x] Check the GnuPG rule, action, receipt and pass rate with 17 site, 69 report and 48 selection controls.
 - [ ] Verify the [GnuPG rule](USER_FEEDBACK.md) on the next installed run. Check each report and the action count.
@@ -176,14 +176,19 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Verify the FreeBSD CryFS record and release checks. All 20 local controls passed.
 - [x] Verify each Linux reader without input. Both checks identified the original private source.
   All 146 local lease and recovery controls passed. The change is in commit `a0824f714`.
-- [ ] Verify release on Arch Linux, FreeBSD, Fedora and openSUSE after collection.
+- [x] Verify that the recovery script restored and released Arch Linux, FreeBSD, Fedora and openSUSE.
 - [ ] Check the new L02, L03 and R02 procedures in the next run.
-- [ ] Verify each report copy and the final totals after collection.
+- [x] Verify the six collected reports. All 2,176 files passed verification. The reports contain 1,059 case results.
+  The user stopped the run before the coordinator could produce a complete report.
 
 ## Pause after the second run
 
 - [x] Finish the current recovery change. Keep the original results.
-- [ ] Wait for the second round and verify its report. Start no further product round.
+- [x] Stop the second round at the user request. The coordinator stopped after 46 minutes and 10 seconds.
+  Verify that the workers stopped on Debian, Ubuntu, Gentoo, OpenBSD and DragonFly BSD.
+  All five stopped. No new round started.
+- [ ] Before another run, check the locks and installation state on the five interrupted hosts.
+  Check the retained Mac R03 CryFS test image and lock. NetBSD completed cleanup.
 - [x] Record the remaining local control failures. The first check ran 3,744 tests during source changes.
   It reported 12 failures, 40 errors and 147 skips. The separate script check passed all 172 tests.
   After the last code commit, the repeat of the affected controls ran 45 tests.
@@ -195,11 +200,11 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
   - `test_physical_mac` and `test_preflight` have missing test inputs or references.
   - `test_release` has two failed checks. `test_workspace` expects a DragonFly BSD build step.
   Check the scope before changing a control. Keep build and setup cases out of the product suite.
-- [ ] Pause at the user request after report verification and closeout.
+- [x] Pause work at the user request.
 
-The second run uses test tool `f66e9dbbc` and the same release as the first run.
-It does not use the later GnuPG rule or the new timeout and socket checks.
-Keep the site file unchanged for this run. Check the private site rule before the next run.
+The second run used test tool `f66e9dbbc` and the same release as the first run.
+It did not use the later GnuPG rule or the new timeout and socket checks.
+The site file did not change. Check the private site rule before the next run.
 
 ## Initial checks
 

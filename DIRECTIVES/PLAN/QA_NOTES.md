@@ -99,5 +99,12 @@ Keep product runs under script control.
 wrap up and pause work once the current test round finishes and current code change to test suites finish.
 ```
 
-Finish the L03 recovery change and the current round. Check the reports.
-Keep the open items in the plan. Start no further product run.
+## Stop request
+
+```text
+abort the test
+```
+
+The stop request cancels the wait for the second round.
+The L03 change is complete. The test stopped. Work is on hold.
+Keep the six verified reports and the open items in the plan.
