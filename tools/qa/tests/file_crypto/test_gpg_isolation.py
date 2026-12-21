@@ -4,6 +4,7 @@ import os
 import shutil
 import sys
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.file_crypto.gpg_isolation import GnuPGIsolation
@@ -24,7 +25,10 @@ class GnuPGIsolationTests(unittest.TestCase):
                               tools_archive=archive, tools_sha256=packaged['sha256'])
         self.case = self.fixture.case('E01')
         environment = private_environment(self.case, self.inputs)
-        self.isolation = GnuPGIsolation(self.case, self.inputs, environment)
+        self.scratch = self.fixture.root / 'scratch'
+        self.scratch.mkdir(mode=0o700)
+        with patch('lurker_lab.suites.file_crypto.gpg_isolation.temporary_root', return_value=self.scratch):
+            self.isolation = GnuPGIsolation(self.case, self.inputs, environment)
 
     def invoke(self, arguments=()):
         gpg = shutil.which('gpg', path=self.isolation.environment['PATH'])
@@ -37,6 +41,40 @@ class GnuPGIsolationTests(unittest.TestCase):
         self.assertTrue(observed['valid'] and observed['all_confined'] and observed['all_match'] and observed['autostart_disabled'])
         self.assertEqual(observed['invocations'], 1)
         self.assertNotEqual(self.isolation.environment['HOME'], str(Path.home()))
+
+    def session(self, home):
+        return self.invoke(['--passphrase-fd', '0', '--homedir', str(home), '--no-autostart', '--decrypt'])
+
+    def test_fresh_passphrase_session_must_disappear_after_decryption(self):
+        home = self.scratch / 'lurker-gpg-ABC123'
+        home.mkdir(mode=0o700)
+        self.assertEqual(self.session(home)['exit'], 0)
+        self.assertFalse(self.isolation.observation()['valid'])
+        home.rmdir()
+        proof = self.isolation.observation()
+        self.assertTrue(proof['all_confined'] and proof['valid'])
+        self.assertNotIn(str(home), str(proof))
+
+    def test_never_use_existing_keyrings_for_passphrase_decryption(self):
+        home = self.scratch / 'lurker-gpg-ABC123'
+        home.mkdir(mode=0o700)
+        (home / 'pubring.kbx').touch()
+        self.assertEqual(self.session(home)['exit'], 126)
+
+    def test_reject_an_unrelated_directory_in_the_scratch_root(self):
+        home = self.scratch / 'keyring'
+        home.mkdir(mode=0o700)
+        self.assertEqual(self.session(home)['exit'], 126)
+
+    def test_reject_a_session_without_the_passphrase_mode(self):
+        home = self.scratch / 'lurker-gpg-ABC123'
+        home.mkdir(mode=0o700)
+        self.assertEqual(self.invoke(['--homedir', str(home), '--decrypt'])['exit'], 126)
+
+    def test_reject_a_symlink_to_a_session(self):
+        home = self.scratch / 'lurker-gpg-ABC123'
+        home.symlink_to(self.fixture.root)
+        self.assertEqual(self.session(home)['exit'], 126)
 
     def test_product_temporary_homedir_is_allowed_only_inside_the_owned_fixture(self):
         home = Path(self.isolation.environment['TMPDIR']) / 'product-gpg'
