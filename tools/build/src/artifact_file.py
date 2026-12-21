@@ -4,9 +4,15 @@ import hashlib
 import os
 from pathlib import Path
 import stat
+import sys
 import tempfile
 
 from lurker_lab.common.validation import digest, integer
+
+
+def _metadata(info):
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+            info.st_mode, info.st_uid, info.st_gid, info.st_nlink)
 
 
 def publish_artifact(source, destination, sha256, *, maximum_bytes=8 * 1024**3):
@@ -33,11 +39,19 @@ def publish_artifact(source, destination, sha256, *, maximum_bytes=8 * 1024**3):
                 outgoing.flush()
                 os.fsync(outgoing.fileno())
             after = os.fstat(incoming.fileno())
-            if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
-                    after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) or total != before.st_size:
+            if _metadata(before) != _metadata(after) or total != before.st_size:
                 raise ValueError('candidate artifact changed while copying its bytes')
             if actual.hexdigest() != sha256:
                 raise ValueError('candidate artifact differs from its accepted digest')
+            if before.st_ctime_ns != after.st_ctime_ns:
+                if not sys.platform.startswith('freebsd'):
+                    raise ValueError('candidate artifact changed while copying its bytes')
+                # FreeBSD can update ctime after the rename. Require one stable, verified read.
+                incoming.seek(0)
+                verified = hashlib.file_digest(incoming, 'sha256').hexdigest()
+                final = os.fstat(incoming.fileno())
+                if verified != sha256 or _metadata(final) != _metadata(after) or final.st_ctime_ns != after.st_ctime_ns:
+                    raise ValueError('candidate artifact changed during verification')
         # link() provides atomic no-clobber publication on the same filesystem.
         os.link(temporary, destination, follow_symlinks=False)
         temporary.unlink()
