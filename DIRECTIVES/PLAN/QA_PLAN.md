@@ -38,7 +38,7 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Start one pilot on all 11 hosts from the coordinator. Select 67 product cases per host.
 - [x] Check the file cases and screenshots with local controls. Keep the native result check open.
 - [x] Correct the BSD tool lists, Mac engine records and Gentoo installation observation. Local controls passed.
-- [ ] Verify those changes in the next pilot.
+- [x] Verify the BSD tools, Gentoo observation and Mac package records in the next pilots.
 - [x] Identify the first Linux prompt failure. The CLI now pins the private vault with a file descriptor.
 - [x] Check the descriptor, directory and source identity with four local controls.
 - [x] Recover the incomplete Linux preparations from verified records. Keep the pilot failures.
@@ -52,6 +52,8 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check the Linux vault changes on the installed CLI. The 95 controls passed. Debian passed S03 and R06.
 - [x] Run 22 report and planner checks. Replay both host reports. All 22 Fedora files and 47 Mac files matched.
 - [ ] Check consolidation in a single run on all hosts.
+- [x] Preserve the failed file. Verify the recorded owner and the absence of active references.
+  The recovery command released Debian. All 24 local checks passed. The original report did not change.
 - [ ] Check S06 on Debian. The desktop closed with a private staged file. Keep the original failure.
 - [ ] Check the Mac fixture records, S07 and window capture. The first Mac report has no screenshot.
 
