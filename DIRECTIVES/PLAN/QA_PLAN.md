@@ -70,7 +70,10 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Verify the file tool records after an early exit. The 75 checks passed. Only the encryption call reached GnuPG.
 - [x] Verify GnuPG decryption on FreeBSD and Mac. Both hosts passed all five calls.
   The 43 worker checks passed. Both hosts restored mode 0700.
-- [ ] Check the failed DragonFly BSD cases. The pilot finished all 84 cases and released the host.
+- [x] Check the failed DragonFly BSD cases. The pilot finished all 84 cases and released the host.
+  The complete run confirmed the original V07 file record. The three BSD recovery checks accepted the records.
+  V05 now checks the session refusal on the original file. All 52 local controls passed.
+- [ ] Check V05 again. Keep the FAT32 sync and busy mount failures in the report.
 - [x] Resolve the Mac system path for the job. The 27 controls passed. R06 verified the fixtures and CLI write.
 - [x] Verify release after an incomplete Mac desktop open. The recovery command checked the original inventory.
 - [x] Check process exit separately from a successful Mac action. The 34 controls passed.
