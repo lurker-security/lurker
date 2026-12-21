@@ -1,381 +1,131 @@
 # Round procedure
 
-Use the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements).
-The [approved interface](SCOPE.md#independent-tools) is
-`lurker-test all --build BUILD_ID`.
-It uses [published native packages](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
-For another run, repeat the command. For interrupted collection, use the original round ID.
-
-Start with [prepared hosts](SCOPE.md). In this guide, `TEST_ROOT` means the test directory,
-`/srv/build/lurker/test` with the [default layout](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout).
-Replace `BUILD_ID` with the operation ID printed by Build.
-The runner checks the assigned hosts directly. It never installs missing prerequisites or requires a previous installer run.
-
-The inventory includes experiments. Apply the [case selection rules](CASE_SELECTION.md)
-to the suites below.
+Use the [coordinator](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements)
+and the [installed product scope](SCOPE.md). `TEST_ROOT` is the coordinator
+test directory. The [default](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout)
+is `/srv/build/lurker/test`.
 
 ## Package console
 
-Run from the repository root with all eleven assignments in `tools/conf/site.toml`. Select the
-[published release](../BUILD_AND_PACKAGING/packaging/package-interface.md) by ID.
-Use the same ID for repeated tests of that release.
-Set [host permissions](SCOPE.md#host-permissions) per host.
-Normal reboot procedures require `allow_reboot = true` on the assigned disposable guest.
-Each new test run creates a new round ID. Record this ID before you close the console.
+Run this command in Bash from the repository root. Replace `BUILD_ID` with
+the ID of the [published release](../BUILD_AND_PACKAGING/packaging/package-interface.md).
 
-```sh
+```bash
 lurker-test all --build BUILD_ID
-lurker-test collect --round ROUND_ID
-lurker-test report --round ROUND_ID --output-root TEST_ROOT/rounds
 ```
 
-Use `collect` after a coordinator interruption. Use `report` for offline replay.
-For a pilot, set the report root to `TEST_ROOT/pilots`.
-Use the
-[Build command](../BUILD_AND_PACKAGING/BUILD.md#outcome)
-to produce a new package. QA does not run B01–B04, R05 or Y03.
+The command reads `tools/conf/site.toml`. Use `--config PATH` for another
+site file. Use the 11 assigned hosts. The scripts select the product cases,
+run them, restore the installation when safe, collect the host packages
+and publish the consolidated report. No operator or model supplies input
+to a case. Keep the same release ID for repeats.
 
-Use one installed QA wheel for different package revisions. See the
-[desktop checks](DESKTOP_WINDOW.md#renderer-declaration).
-
-## Automatic cleanup
-
-A round saves the Build ID and per-host package metadata. It does not store installers.
-The coordinator marks the release in use until it verifies the collected results and
-clean resource state. Interrupted work keeps its release available for recovery.
-After verified transfer, remove disposable uploads and transfer copies. Use the
-verified host results for offline replay, including after the release expires.
-
-Keep the newest `keep_test_rounds` completed full rounds by creation time and ID.
-Count a round once across report revisions. Include completed product failures.
-Exclude pilots and campaigns. Defer cleanup for pending work, retained resources
-and the configured baseline. Remove the expired worker results, transfers and
-round directories before the coordinator archive. Refresh the combined report
-from the remaining rounds. Retry deferred cleanup on the next full collection.
-
-## Run the native acceptance sequence
-
-For release qualification, use the [acceptance script](../../tools/qa/tests/run_native_acceptance.py)
-from the same revision as the installed suite. Copy the script outside the
-checkout. Use the Python interpreter from the installed suite environment.
-Use an empty test directory for this acceptance script. Keep the site package roots unchanged.
-
-```sh
-python -I run_native_acceptance.py --config /path/to/checkout/tools/conf/site.toml --build BUILD_ID </dev/null
-```
-
-The script verifies the Build manifest offline. It runs `lurker-test all`
-once with the selected Build ID. The script checks the digests, audits the
-recorded commands and replays the reports without running another case.
-It compares the full HTML report byte for byte.
-
-Read `TEST_ROOT/acceptance/result.json` for the verdict, audit and report
-digest. Use the original round ID to resume an interrupted collection.
-Run fault campaigns separately on assigned resources.
-
-## Compare three complete rounds
-
-This comparison is optional. A single full round is sufficient for native
-acceptance. Offline replay checks report reproducibility. It cannot establish
-repeatability of product behavior across runs.
-
-Run the same `all` command three times. Keep the same hosts, packages, test
-code and fixtures. Supply the three round directories in time order.
-
-```sh
-lurker-test compare TEST_ROOT/rounds/ID_1 TEST_ROOT/rounds/ID_2 TEST_ROOT/rounds/ID_3 > comparison.json
-```
-
-The command replays the reports offline. It compares each later round with
-the first. Read `incomparable` for changed or unverified inputs. Read
-`differences` for changes in cleanup, outcomes and the first assertion that
-differs. The comparison keeps each round verdict. Exit 1 means a round
-failed. Exit 2 means the comparison found a difference, an incomplete round
-or inputs that it could not compare. Exit 0 requires three matching PASS
-rounds. A repeated failure remains a failure.
-
-For each host, read the three `command_audit` entries in round order.
-Each entry counts assertion steps with command arguments and cases without
-a receipt. It lists direct calls to source, build, package creation or Setup
-tools by case and step. A missing receipt or a listed command prevents a
-successful comparison. The audit uses recorded arguments, including simple
-sudo calls. It cannot see unrecorded child processes or shell script bodies.
-Use it with the verified package inventory and the frozen QA catalog.
+Record `qualification_round`. Wait for `qualification_report`. Exit 0 means
+PASS, 1 means FAIL and 2 means INCOMPLETE. Exit 64 indicates a command
+error. Read the case results and the separate installation operations.
+Keep each report private.
 
 ## Read the all-host report
 
-After collection, open `TEST_ROOT/full-report/index.html`. The coordinator prints the path as `full_report`. The page includes each registered case, even if the run selected only one host. See the [count and selection rules](REPORT.md#all-host-report).
+Open `TEST_ROOT/rounds/ROUND_ID/reports/REVISION/report/index.html`.
+Use the [report instructions](REPORT.md) to copy the complete report.
+For a pilot, replace `rounds` with `pilots`. To check a copy and to replay
+an archived run, use the corresponding commands below.
 
-In the private site report, expand **History and evidence** on a case.
-Select **Full log** for the step you need. Keep the page beside the
-`rounds` and `pilots` directories. The links use the original private
-files. The publisher verifies the size and SHA-256 of each linked file.
-A damaged log stops the refresh and leaves the previous page in place.
-
-Use `--destination` to make a portable page without private log links.
-Keep the source directories private. Do not serve the site output root.
-
-Use the following commands to make an empty page, refresh the site report, combine sites, or show a selection. Use the site output root that contains `pilots` and `rounds`. Give each export its own private destination directory. The tool creates the directory if needed and replaces only its report page.
-
-```sh
-lurker-test full-report --destination ./empty-report
-lurker-test full-report --output-root TEST_ROOT
-lurker-test full-report --output-root SITE_A --output-root SITE_B --destination ./combined
-lurker-test full-report --output-root TEST_ROOT --round ROUND_ID --destination ./selected
+```bash
+lurker-test verify-report DIRECTORY
+lurker-test report --round ROUND_ID --output-root TEST_ROOT/rounds
 ```
 
-Repeat `--round` to select more runs. This selection excludes standalone records because they have no round ID. Without a selection, the tool reads [campaign and control results](REPORT.md#separate-campaigns-and-controls) from each site.
-
-The command runs offline. It needs no SSH configuration, source checkout or Lurker build. Exit 0 means the page was written. Use the original round report for the test verdict. Keep the input archives private. Review the report before you share it.
+The first command checks a report directory. The second regenerates the
+latest snapshot offline and checks the published files. It uses the
+original archive and tool version. Specify `--revision NUMBER` to check
+another revision. Use `--host HOST` for a host result.
 
 ## Test an existing candidate
 
-Select one host or use `--host all`. Repeat `--suite` to combine named suites.
-Use `--suite all` alone for the complete product selection.
-Repeat `--case` to select IDs or exact keys. The planner adds required cases.
-If the selection includes B05, the planner also includes B06. B06 runs
-last to test the package cycle and restore the initial state when safe.
-A matching pre-existing installation stays in place.
-A missing package blocks dependent work. The worker cannot use an unrelated local installation.
-
-```sh
-lurker-test pilot --build BUILD_ID --host debian --suite file --suite storage
-lurker-test pilot --build BUILD_ID --host debian --suite storage --case S03
-```
-
-Use one release throughout a pilot. Restore package changes after the last case.
-Use a fresh fixture for each independent case. R03 can run in a regression
-selection on supported hosts. Keep full storage, injected I/O errors and
-power loss in [separate campaigns](CAMPAIGNS.md). After a restart, verify
-the installed release before data recovery. Keep the lock if cleanup is uncertain.
-
-For a retry, start a new pilot with the same packages.
-After an unexpected restart on the same kernel, use `collect` to retrieve a
-terminal receipt from the original job. A restart without a terminal receipt
-does not authorize a new worker. For a planned FreeBSD reboot, use the
-[saved checkpoint procedure](#freebsd-geli-reboot-in-a-round).
-
-### Export the candidate manifest
-
-Use this command only for historical build archives.
-New QA rounds select the published release by ID.
-
-```sh
-lurker-test candidates --output-root TEST_ROOT/pilots --round PRODUCING_ROUND
-```
+Use the same published release across all selected tests. B05 verifies
+the [assigned package](PACKAGE_INSTALLATION.md). It checks an existing
+installation or installs the assigned files. B06 checks resource release
+and restores the initial state. A missing or changed package blocks work
+on that host. Never substitute another installation.
 
 ## Development runs
 
-```sh
-lurker-test pilot --build BUILD_ID --host debian --suite storage
+Use a pilot to run a group or a list of cases. Each pilot has a new ID.
+It cannot replace a result in a full round. Use one host ID or `all`.
+
+```bash
+lurker-test pilot --build BUILD_ID --host all --suite desktop
+lurker-test pilot --build BUILD_ID --host debian --suite cli-file
+lurker-test pilot --build BUILD_ID --host freebsd --case S05 --case S10
 ```
 
-The default `smoke` selection has four cases per target. B05 checks installation,
-S01 and E01 exercise the installed product, and B06 checks the package cycle.
-The `file` selection has 19 cases per host. The `frontend` selection has nine.
-The plan excludes cases disabled by host permissions. A missing runtime prerequisite blocks the affected selected case.
-S05 checks the installed window, native response and normal close.
-Require a reply from the original X11 window on Linux and BSD. On the Mac, check the original window and its focus through Accessibility.
+Use the [group list](CASE_SELECTION.md) and the [case inventory](../../docs/qa/TEST_CASES.html).
+Repeat `--case` for individual procedure IDs or complete keys. Repeat
+`--suite` for compatible groups. Use `--suite all` alone for all applicable
+product cases. A pilot without a selection uses the smoke suite. The
+planner adds dependencies, B05 and B06. It refuses direct selection of
+host operations, physical disk tests and experimental filesystem tests.
 
-```sh
-lurker-test pilot --build BUILD_ID \
-  --host macos --suite macos-startup --case S05
+## Resume collection
+
+After a coordinator interruption, use the original round ID.
+
+```bash
+lurker-test collect --round ROUND_ID
 ```
 
-The Mac startup case uses the saved DMG and runs zero Lurker builds. See the [native window procedure](DESKTOP_WINDOW.md#macos-window-lifecycle) for the login, approval, focus and cleanup checks.
-S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
-Linux and BSD S07 verify unequal field contents before and after the Create click. Require normal cancellation and no helper execution.
-On macOS, use [native desktop input](DESKTOP_INPUT.md) to verify the same S07 refusal. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
-Linux and BSD S06 check the installed desktop storage lifecycle, mounted payloads, helper executions, and native release.
-Use `--suite regression` for R06 on those hosts. R06 prepares the vault with the CLI, appends data through the desktop, and verifies that data through the CLI.
-See [the desktop storage contract](DESKTOP_STORAGE.md) and [the regression profile](REGRESSION.md).
-Use `--suite storage` on any assigned host for the four smoke cases plus S03 and S04.
-S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
-S04 runs the same sequence through private installed-helper JSON requests.
-On macOS, both cases use an encrypted Apple disk image with APFS. They use normal open and close operations on the assigned private files.
-Both cases require a verified installation and all four frozen storage inputs. B05 checks the supplied package and installation. An unavailable input blocks its dependent cases before fixture preparation.
-On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.
-Use `--suite bsd-file-storage` for V01 on the default FreeBSD, NetBSD, OpenBSD, or DragonFly file vault. The script verifies the namespace actions and final hashes, checks access for the login user and an unrelated account, and records the optional filesystem features before the final close.
+The collector checks dispatch and worker records before it continues.
+It does not start a second copy of a case. Use `--no-wait` to collect
+available results and leave pending work for later collection. Keep
+published revisions. Use the same archive for verified late results.
 
-- On FreeBSD use `freebsd-device-storage` for GELI and VeraCrypt files
-  and GPT partitions. Follow the [partition procedures](platforms/FREEBSD.md#v01-xfs-and-btrfs-partitions).
-  Without an assignment, use a private file-backed disk on the local CTL
-  CAM SIM, including for F02. Block the case if the port cannot be isolated
-  or an explicit assignment is invalid.
-- On NetBSD use `netbsd-wedge` for N02 and [CGD file and wedge checks](platforms/NETBSD.md#assigned-wedge-check-for-n02).
-  Verify the native mount and filesystem size against the original slice
-  before writing. Retire each fixture before the next case.
+### Retained installations
 
-On OpenBSD, this selection uses separate CRYPTO and VeraCrypt files and separate RAID1C file pairs for FFSv1 and FFSv2. It verifies the original vnodes and filesystem identity on every open. RAID1C also checks the original pair and its descriptor.
-On DragonFly BSD, use the [stable disk cases](platforms/DRAGONFLYBSD.md#stable-disk-cases)
-in `bsd-file-storage`, `dragonfly-platform` and `dragonfly-device`.
-For encrypted partitions, verify the [assigned disk](platforms/DRAGONFLYBSD.md#assigned-data-partition)
-and pass the matching file case first. The inventory also lists
-[inactive FUSE cases](platforms/DRAGONFLYBSD.md#inactive-cases-requiring-writable-fuse).
+If a worker retains its lock, keep the saved evidence. Use the following
+command only after the worker stops. Use the affected host ID.
 
-Use `--suite bsd-directory-storage` for V02 on plain backing. Follow the
-[host tables](FILESYSTEMS.md) for the engines and filesystems. Check the
-payload, namespace and both accounts. Record optional features and release
-the vault and backing image.
-
-Use `--suite linux-btrfs` for the V01 and V04–V06 regular-file cases with LUKS2 and kernel-backed VeraCrypt. It also runs V01 with each backend on a suite-owned loop device, and V08 with LUKS2. The cases use Btrfs inside each container.
-V01 verifies the native source chain and the final payload. It tests access as an unrelated user and records the Btrfs feature observations.
-The VeraCrypt device case checks the loop backing before it sends the fixed quick-format reply. It verifies the same source, both header digests, and native mapper extent on each open. The result applies to the owned test loop.
-V04 sends a wrong passphrase only after the first normal close. It verifies that ciphertext is unchanged and no new session remains. It then uses the correct passphrase and verifies the reopened payload.
-V05 holds the first vault open. It requests a second open on the original path and on a hard link to the same file. It verifies that each request refuses duplicate ownership and that the first mount and its files remain unchanged.
-V06 holds the test worker's current directory inside the vault. It verifies that normal close returns a busy error and preserves the mount and files. It moves the worker out of the vault, releases the directory descriptor, and closes the vault normally.
-Use `--suite linux-luks1` on a Linux host for V01 with Btrfs, ext4, and XFS inside separate LUKS1 files. The installed CLI selects LUKS1 and AES at create. V01 checks the original LUKS1 header, the kernel mapper, and the mounted filesystem before each payload phase. It uses automatic discovery for both reopens and verifies access rights and final resource release.
-V04–V06 use Btrfs. They check a wrong passphrase, duplicate opens of the source and a hard link, and normal close with a process in the mount. Each case verifies that Lurker preserves the original data. Then it verifies that the original vault can reopen and close.
-Use `--suite linux-ext4` on a Linux host for V01 with ext4 inside LUKS2 and kernel-backed VeraCrypt files. The installed CLI selects ext4 at create. The case binds the mounted device to the original ext4 superblock, runs the fixed payload and namespace actions, and checks owner access and unrelated-user denial after reopen. It records the ext4 journal flag, clone and ACL observations.
-Use `--suite linux-xfs` for the corresponding XFS file lifecycle. The cases use LUKS2 and kernel-backed VeraCrypt files. Each case checks the original XFS UUID and geometry through the admitted mapper. It records the native log geometry, clone and ACL observations. It verifies the final payload and native release after close.
-Use `--suite linux-ntfs` for L04, the V01 LUKS1, LUKS2, and kernel-backed VeraCrypt file cases, and the V02 directory cases on plain NTFS backing. For V01 and L04, the installed CLI creates each encrypted container with NTFS inside. The suite checks the NTFS serial number, the native mapper, the mounted root, and the payload after each open. The login owner can read the payload. The unrelated account must fail to open the root and its files. V01 records the journal, file clone, and access control observations before the final close.
-Provide `mkntfs` and a writable kernel `ntfs3` or `ntfs` driver. A host with only the NTFS-3G userspace driver reports a block for this procedure.
-Use `--suite linux-exfat` for the V01 LUKS1, LUKS2, and kernel-backed VeraCrypt file cases and the V02 directory cases on plain exFAT backing. For V01, the suite checks the original volume serial, mapper, private mount, file hashes, and release after close. Provide `mkfs.exfat` and the exFAT driver for the running kernel.
-
-**Experimental HAMMER2.** Requires a [delivered module and formatter](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths) and a Lurker package that enables the requested operation. Limit writes to disposable images. The `linux-hammer2` suite defines V01 on LUKS1, LUKS2, and kernel-backed VeraCrypt. Each backend uses a separate regular file and a disposable loop device. The same selection runs V02 for CryFS, gocryptfs, and Cryptomator on plain HAMMER2. It assumes a writable HAMMER2 kernel driver and `newfs_hammer2`. The suite checks the volume checksum, UUID, original mount, payload, and release.
-The Linux HAMMER2 driver can report an anonymous superblock device in the mount table and on the held descriptor. Match those two device numbers, the mount ID, and the inode.
-For V01, resolve the recorded mount source to the verified writable mapper. Verify the mapper's link to the original image and read its single-volume HAMMER2 header.
-For V02, match the recorded mount source to the verified whole loop device. Read the single-volume HAMMER2 header from the original backing image.
-
-Use `--suite linux-zfs` for V01 with LUKS1, LUKS2, or kernel-backed VeraCrypt on a regular file or a disposable loop device. The [OpenZFS cases](../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation) use `zpool`, `zfs` and `zdb`. The suite verifies one mounted root dataset, the pool and dataset GUIDs, the original block device, and the payload. V02 uses a separate plain file as the only device in its temporary pool. It verifies the pool before ordinary export and checks release before removal.
-
-**Inactive.** The `linux-apfs` suite defines V01 on LUKS1, LUKS2, and kernel-backed VeraCrypt files and owned devices. This selection also runs V02 for the three directory engines on plain APFS. It assumes a writable APFS module and `mkapfs`. The test verifies the container checksum, UUID, volume count, native mount, and reopened files.
-For Linux APFS, the directory descriptor can report an anonymous volume device.
-The native mount table reports the backing block device. Bind both observations
-to the held mount ID and inode. Use the backing device in the filesystem source
-check and the volume device in the payload descriptor checks.
-
-Use `--suite linux-directory` for V02 with CryFS, gocryptfs and Cryptomator on [eligible Linux backings](platforms/LINUX.md). The suite keeps the plain backing mounted during the three vault opens. It checks all file and namespace actions, caller access, and final resource release. The NTFS backing uses `mkntfs` and the same writable kernel driver requirement as the NTFS file cases. On the default Btrfs backing, the suite also checks V04–V06 refusals and reads the V09 format and key wrapping parameters for all three directory engines.
-Use `--suite storage-options` for V08 on Linux or BSD. The installed CLI creates a default file container. On the closed file, request a mount with `--readonly`. On a separate empty directory, request directory creation with an inner filesystem option. Require the specified errors, zero credential prompts, unchanged files, and unchanged native storage.
-On BSD, this selection also runs V04 for each default directory route. Close the vault and try one wrong passphrase. Check that the CLI refuses the request, the original directory stays in place, and no mount or session remains. Open the vault with the correct passphrase and verify the original data.
-For BSD V05, keep the vault open. Request a second mount at a separate empty directory. Use the original source path first, then a symbolic link to the same source. Check that both requests fail and the original mount and files stay the same.
-For BSD V06, hold a process inside the open directory vault. Check that normal close reports a busy mount and preserves the mount, session, and files. Move the process out and release its directory descriptor. Close the vault, then open it again and check the data.
-On BSD, the same selection also runs V07 on the default file and directory routes. The installed CLI must refuse to create a vault at the existing test path. The test verifies the original bytes, owner, and mode and checks that no session remains. The RAID1C case uses an existing first member and a second path with no file. It verifies that the second member and the RAID1C descriptor stay absent.
-Use `--suite bsd-file-refusals` to run the same BSD file cases by themselves. V04 tests one wrong passphrase on FreeBSD GELI, NetBSD CGD, OpenBSD softraid CRYPTO and RAID1C, DragonFly LUKS1, and VeraCrypt on FreeBSD, OpenBSD, and DragonFly BSD. It checks the original ciphertext and sessions, then opens the vault with its correct passphrase. V05 requests a duplicate open by the source path and a hard link. For RAID1C, it tries a hard link to each member. V06 checks ordinary close on a busy file vault. V05 and V06 use the default file vault on each BSD, OpenBSD RAID1C, and VeraCrypt on FreeBSD, OpenBSD, and DragonFly BSD. V07 exercises each assigned file backend.
-For V04 through V08 on macOS, use private vaults and verify each refusal and the original data under the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
-Use `--suite linux-luks-metadata` for Linux V09. Each host runs twelve regular-file cases. The cases cover LUKS1 and LUKS2, AES, Serpent and Twofish, and passphrase and binary keyfile credentials.
-The installed CLI creates each LUKS file with Btrfs. The suite reads the closed native header, authenticates the original credential with cryptsetup, and verifies release of the fixture. For the passphrase cases, it also records the verified native format options separately from the stored metadata.
-Use `--suite dragonfly-luks1-metadata` for six V09 cases on DragonFly BSD. The installed CLI creates a UFS1 vault with each combination of AES, Serpent, or Twofish and a passphrase or binary keyfile. The suite reads the original LUKS1 header and records its PBKDF2 iteration count. It opens the vault and verifies the original UFS1 filesystem, then closes it and checks that the vnode, mappings, and process references are gone.
-Use `--suite dragonfly-disk-metadata` to run the six LUKS1 and six VeraCrypt V09 cases on DragonFly BSD in one package cycle.
-Use `--suite linux-veracrypt-metadata` to run twelve Linux V09 cases. The installed CLI creates one VeraCrypt file for each combination of three ciphers, two credential types, and two privilege modes. Cryptsetup authenticates each closed header and records the cipher, SHA-512 key derivation, and header geometry. The suite checks that the ciphertext stays the same, then releases the fixture.
-Use `--suite bsd-veracrypt-metadata` for six VeraCrypt V09 cases per host on FreeBSD, OpenBSD, or DragonFly BSD. The installed CLI creates and opens a vault for each combination of AES, Serpent, or Twofish and a passphrase or binary keyfile. FreeBSD and OpenBSD use UFS2. Their installed VeraCrypt helper reports the cipher, XTS key sizes, key derivation function, and format. DragonFly BSD uses HAMMER2. The DragonFly BSD test uses native `libgcrypt` to authenticate both headers and record the public format, cipher, key derivation, and payload extent. The suite verifies the original native device and filesystem. It closes the vault normally, checks that both header regions stayed the same, and releases the fixture.
-Use `--suite openbsd-softraid-metadata` for the CRYPTO and RAID1C V09 cases. The suite reads the native format, cipher, key sizes, and bcrypt profile from each private file. For RAID1C, it checks the descriptor and both native member identities. It opens the original FFSv2 volume through the installed CLI and checks the native vnodes and mount. After normal close, it checks that the recorded fields stayed the same and that the native resources are gone.
-Use `--suite linux-userspace-veracrypt` for the login-user VeraCrypt V01 lifecycle on Btrfs, ext4, XFS, exFAT, NTFS, and FAT32. Provide the host filesystem helper, FUSE, and the formatter for the inner filesystem. Each case verifies the original decrypted filesystem, the file and namespace actions, both account checks, and normal close. The selection also runs V04–V06 on Btrfs. It verifies refusal of a wrong passphrase, refusal of duplicate opens on the original path and a hard link, and refusal of a busy close. It verifies that the protected data remains intact and that the original vault can reopen and close normally.
-Use `--suite directory-metadata` for V09 with the [supported directory engines](ENCRYPTION.md).
-Create on the default backing and read the format and key wrapping parameters.
-Exclude key material from the report.
-
-- **Cryptomator** also checks the key file and signature encoding.
-- **CryFS** on OpenBSD uses native OpenSSL to authenticate both configuration
-  layers. NetBSD uses PUFFS without payload writes. Linux, FreeBSD and macOS
-  request read-only mounts, using local FSKit on macOS. Check the cipher,
-  block size and unchanged configuration after close.
-- **PEFS** checks the cipher, password iteration count and verifier file
-  for each credential type.
-
-Verify that no vault remains open before releasing the backing.
-
-Use `--suite macos-images` for the Apple disk image, native APFS, and VeraCrypt V09 cases. The Apple case reads the public AES-256 image header and checks the inner APFS volume through a normal open. The native APFS case verifies that the plain disk image contains a locked, encrypted APFS data volume. It records the native encryption and migration fields, then detaches the original test image. With macFUSE available, the VeraCrypt cases authenticate AES, Serpent, and Twofish images with passphrases and binary keyfiles. They read the native cipher, XTS key sizes, key derivation function, and format fields. They close each vault normally and verify that its two header regions stayed the same.
-Use `--suite macos-storage` for V01 file and virtual GPT cases and V02 plain backing images. See the [Mac file routes](platforms/MACOS.md#v01-file-storage-pilot), [partition prerequisites](platforms/MACOS.md#v01-virtual-gpt-partitions) and [directory cases](platforms/MACOS.md#v02-directory-storage-pilot).
-Use `--suite linux-create-refusal` for the Linux V07 file and directory cases. It checks LUKS1, LUKS2, both VeraCrypt privilege modes, CryFS, gocryptfs, and Cryptomator.
-The cases verify that create preserves the existing destination and leaves no live lease or session.
-Use `--suite policy` for the four smoke cases and [applicable L08 refusals](LINUX_CREATE_POLICY.md).
-Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
-The device policy runs before helper discovery and has no filesystem-helper prerequisite.
-The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
-Use `--suite regression` on Linux or BSD for the four smoke cases and the available regression cases for the host.
-R01 uses the installed CLI and the default native file backend. It commits one SQLite row, closes and reopens the vault, then commits a second row. After the final reopen, it checks both rows in order and verifies database integrity. The selected host Python must provide `sqlite3`.
-On macOS, use `--suite macos-preferences` to run R01 on the default encrypted Apple image. This selection also runs the Mac R02, R07, and R08 cases.
-On Linux, R06 uses the CLI to create, write to, and close a default vault. The installed desktop opens that vault, appends through the mount, and closes it normally. The CLI reopens the same vault and verifies the payload. R06 requires the same X11 tools and pinned inputs as S06.
-Use `--suite linux-keyslots` on a Linux host for the four smoke cases plus four L01 cases.
-The two header cases use a private regular file, confirm slot changes and refusals, and authenticate each surviving slot with cryptsetup.
-The two mounted cases use ext4 inside LUKS1 and LUKS2 files. Reopen the same payload with each key before removing the original key. Check that the removed key fails and the remaining key opens the original payload.
-Use `--suite linux-cross-mode` on a Linux host for the four smoke cases plus L02.
-L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads after a separate reopen in each mode, and requires one owner when both modes try to open the file together.
-Use the packaged private VeraCrypt tools, `cryptsetup`, `losetup`, writable ext4 support, and the verified Linux filesystem helper.
-The running kernel must support FUSE and dm-crypt. The login user needs access to `/dev/fuse` and passwordless sudo for the native loop inspection and privileged mode.
-Use `--suite linux-force` on a Linux host for the four smoke cases plus the two L03 credential cases. The script creates and replaces a private closed LUKS2 file. It verifies that the old file bytes stay the same and that the new file enters the directory in one rename after the write. It opens the new vault, writes fixed data, and tries the force command while the vault is open. The command must refuse it and preserve the mounted data. The script closes and removes the test fixture.
-
-**Experimental UFS2 cases.** Require a packaged driver and formatter and an enabled operation. The `linux-ufs2-namespace` suite includes the eight base cases, L05 with LUKS2 and the three directory engines, and V01 with LUKS1, LUKS2, and kernel-backed VeraCrypt on separate files and devices.
-For each directory case, format a private UFS2 image. Bind the native FUSE process and superblock to that image. Verify each namespace action and all five final digests. Close the vault and release the original UFS2 image and driver.
-The file cases use the installed CLI and the corrected UFS2 driver. They check namespace changes, five hashes after the last reopen, and driver exit after normal close. V01 also verifies access for the owner and an unrelated account and records the optional filesystem features.
-Each device case uses a loop with a separate 512 MiB backing file. The cases assume `makefs-freebsd`, dm-crypt, FUSE and the experimental UFS2 driver. The device cases check the original UFS2 filesystem, stop the driver with normal close, and release the loop. They give coverage for the owned block device path. For a physical sample, use its assigned physical device case.
-
-Use `--suite linux-tagged-mount` on a Linux host for the four smoke cases plus L06.
-L06 opens two disposable LUKS2 files with separate tags. It closes the selected file by source and tag, reads the control file through its original mount, then closes the control.
-Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4 support, and passwordless sudo for the login user.
-Use `--suite linux-wayland` for L07. The script starts a private Sway compositor with software rendering. It verifies a shared-memory buffer commit on the installed Lurker window. It sends one Tab press and release and verifies that the window receives both. It checks normal close on the same toplevel, application exit, and display release.
-Provide `sway`, `swaymsg`, and `wtype` on the selected Linux host.
-
-The `distribution` suite includes four smoke cases and the host's
-[package check](platforms/LINUX.md#distribution-checks). For experimental
-UFS workloads, check the installed formatter and driver. Keep the stock
-kernel configuration. Check native write access and both accounts on a
-disposable fixture only when the selected operation permits writes.
-
-Use `--suite implemented` to combine the file, frontend, and storage cases with the applicable Linux L08 cases.
-The selection has 31 cases on each Linux host, 27 on NetBSD and 26 on each other target.
-Run each selected case once. Restore package changes after the final case.
-All selections use the same scripted worker, collection, cleanup, and report procedure.
-The command waits for the report. It requires no model service or AI agent.
-Include E10 on private copies and E11 with [isolated tool discovery](FILE_ISOLATION.md) on macOS. For S08, verify that a second keyfile creation fails and preserves the original file.
-These selections do not complete filesystem, device, desktop, recovery, or native platform qualification.
-
-To run the implemented selection on all eleven hosts, start one command:
-
-```sh
-lurker-test pilot --build BUILD_ID --host all --suite implemented
+```bash
+lurker-test recover --round ROUND_ID --host HOST
 ```
 
-The planner freezes the selected keys, host assignments, storage inputs and package digests before SSH.
-The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
-Each worker executes only its host's planned keys with its assigned package.
-The command waits for one round report with eleven individual host reports.
-An unavailable host remains in the report. An unrelated host failure does not cancel the other hosts.
-Check Python before dispatch. The worker checks runtime tools, permissions and selected capabilities under the host lock.
-Record each unmet requirement. Keep the planned keys visible. Block dependent work and continue independent work where safe.
-The report remains a development report. The complete qualification catalog is still required for `all`.
+The recovery command accepts specific recorded failure states. It checks
+the original assignment, ownership and native resource records. It stops
+if the evidence cannot establish safe cleanup. On success it records the
+release under `recovery/HOST/`. It does not change the test verdict.
+Do not remove a lock, change a running job or retry a product step by hand.
 
-Read `qualification_round` and `qualification_report` from the console output.
-The exit codes are 0 for PASS, 1 for FAIL, 2 for INCOMPLETE, and 64 for invalid input.
-Use the recorded round ID with `lurker-test collect` after a coordinator interruption.
-Use `lurker-test report --round ROUND_ID --output-root TEST_ROOT/pilots` to reproduce a development report offline.
+## Automatic cleanup
 
-Use a UTC timestamp and a random 128-bit suffix for the round ID.
-Generate the suffix once. Reuse the recorded ID for collect and report.
-Keep the selected release available across an SSH interruption.
+Keep the original package available during execution and unresolved
+recovery. After transfer, the coordinator retains the verified host
+bundle for offline replay. The site setting `keep_test_rounds` limits
+completed full rounds. It counts all revisions of a round once. The
+coordinator protects pending rounds, retained resources and the baseline.
+Pilots and campaigns are separate. Copy a report before its round expires.
 
-### Recover Gentoo after an early failure
+## Run the native acceptance sequence
 
-Use `lurker-test recover --host gentoo --round ROUND_ID` for either of the two
-verified failures below. Recovery keeps the original test verdict.
+Use `lurker-test all` for ordinary runs. The optional [acceptance script](../../tools/qa/tests/run_native_acceptance.py)
+checks a single full run in a fresh test root. Use the installed tool
+and the matching script revision. Keep the package roots unchanged.
+The script checks the assignment digests, runs the command once, replays
+the snapshot, checks the case command records and verifies the portable
+report. It preserves the verdict. See [acceptance](ACCEPTANCE.md).
 
-For an installation attempt that failed checking an absent `/etc/machine-id`,
-the command verifies the original request, package query, audit, boot and
-machine lock. It requires a completed preparation failure and no transaction
-directory, protected candidate or preparation process.
+## Compare three complete rounds
 
-For an isolated S07 pilot, require a refused helper observer before the
-first input, normal window close, zero surviving processes, unchanged
-storage and an absent target. Check the private home and observer receipts
-as the login user. Restore only the original test installation through the
-locked Portage transaction after proving prior absence. Record the proof
-under `recovery/gentoo`. Any uncertainty keeps the lock.
+Use this optional offline command for three full runs with the same inputs.
 
-### Recover an unstarted Mac build
-
-Use this procedure only for historical build rounds. Collect the original terminal evidence before recovery. Use the current site file and original round ID.
-This command applies to a B04 failure caused by a nonprivate Cargo target directory before any native build child starts.
-
-```sh
-lurker-test recover --round ROUND_ID --host macos
+```bash
+lurker-test compare TEST_ROOT/rounds/ID_1 TEST_ROOT/rounds/ID_2 TEST_ROOT/rounds/ID_3
 ```
 
-The command verifies the original dispatch, boot, lock owner, and collected report bundle.
-It requires an empty build-command record and dependency blocks for installation and installed tests.
-It checks for original processes, open files, package resources, attached images, and mounts.
-The command keeps the lock if a check fails. If all checks pass, it releases the original lock and saves a recovery record in the private round directory.
-The original report keeps its original failed verdict. Use the separate Build tool for a new release.
+The comparison lists changed inputs, missing evidence and differences in
+steps, outcomes and cleanup. Check `command_audit` for each host. The
+audit uses the recorded command arguments. It does not trace child programs.
+Keep the original reports. A failure on all three runs is still a failure.
 
 ## Plan and dispatch
 
@@ -388,7 +138,7 @@ Use this sequence for all package QA selections.
 5. Check the current tools, permissions and capacity needed for testing and installation.
 6. Transfer the suite and test inputs. Verify their digests and the local package digest.
 7. Save the observations. Do not install, upgrade or repair prerequisites.
-8. Verify the existing installation or install the supplied package. Keep the same package for recovery and lifecycle tests.
+8. Verify the existing installation or install the supplied package. Keep the same package for recovery.
 
 Probe native identities in a read-only first pass. Check for duplicate identities before installation on the reachable hosts.
 Check each late identity against the saved inventory before dispatch.
@@ -608,7 +358,7 @@ Keep the lock, process identity, fixture, and native resource state.
 Do not force an unmount, detach a provider, or reboot to obtain a terminal result.
 Stop dependent cases. Continue work on independent hosts.
 At the fixed collection deadline, publish all planned hosts. Preserve each verified outcome and each known prerequisite block.
-Under the new contract, mark each unresolved selected key ERROR and identify the cause. A temporary disconnect alone does not change the result.
+Mark each unresolved selected key ERROR and identify the cause. A temporary disconnect alone does not change the result.
 A later collection can publish a new report revision from the same round.
 
 ## Adaptive SSH polling
