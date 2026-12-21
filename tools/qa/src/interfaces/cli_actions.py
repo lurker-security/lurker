@@ -1,10 +1,12 @@
 """A02 checks the installed CLI with private, disposable files."""
 
 from copy import deepcopy
+from dataclasses import dataclass
 import os
 from pathlib import Path
+import stat
 
-from lurker_lab.common.records import atomic_bytes, bounded_regular_file
+from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json
 from lurker_lab.suites.file_crypto.gpg_recipients_fixture import PRIVATE_STDOUT
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
@@ -16,6 +18,21 @@ from .private_cleanup import cleanup_private_trees
 OPERATION = "cli-actions"
 PROMPT = "Type the action name to continue:"
 LINK_ERROR = "Choose one regular file without symbolic or additional hard links."
+KEY_WRITTEN = "Key material written."
+SAMPLE = b"A02\x00Private file.\xff\n" * 33
+
+
+def _recipient_steps(exported, mismatch, refused):
+    return (
+        ("export-old", 0, exported), ("export-new", 0, exported), "public-keys-distinct",
+        ("check-pair", 0, "Key validation passed."), ("reject-mismatch", 1, mismatch),
+        ("encrypt-original", 0, "encrypt complete."), "private-cipher",
+        ("read-metadata", 0), "unverified-metadata",
+        ("replace-recipient", 0, "recipientSet complete."), "distinct-copy",
+        ("check-new", 0, "File authenticated."), ("reject-old", 1, refused),
+        ("decrypt-copy", 0, "decrypt complete."), ("decrypt-original", 0, "decrypt complete."),
+        "both-restore-input", "source-preserved",
+    )
 
 # A command has a label, an exit code and the required text. A separate
 # label checks a file or a resource. Only comparisons enter the report.
@@ -24,6 +41,11 @@ PROFILES = {
         ("list-text", 0, {"line": "No active sessions."}),
         ("list-json", 0, {"line": "[]"}),
         ("status-unknown", 1, "Target is untracked."),
+    )),
+    "age-recipients": ("age", (
+        ("generate-old", 0, KEY_WRITTEN), ("generate-new", 0, KEY_WRITTEN), "private-keys-distinct",
+        ("refuse-overwrite", 1, "Choose a new output file."), "key-preserved",
+        *_recipient_steps(KEY_WRITTEN, "Age identity does not match recipient.", "Decrypting age file:"),
     )),
 }
 for action, message in (("scramble", "File overwritten and verified."),
@@ -153,6 +175,82 @@ def _shredder(case, inputs, binary, environment, action):
                        and source.lstat().st_nlink == 1)
 
 
+def _private(path):
+    """Return a bounded, nonempty private file. Keep its bytes out of receipts."""
+    try:
+        info = path.lstat()
+        if stat.S_IMODE(info.st_mode) == 0o600 and info.st_uid == os.getuid() and info.st_nlink == 1:
+            return bounded_regular_file(path, 1024 * 1024)
+    except (OSError, ValueError):
+        pass
+    return b""
+
+
+def _metadata(path, method, size):
+    try:
+        record = load_json(_private(path))
+    except (ValueError, RecursionError):
+        return False
+    return (isinstance(record, dict) and set(record) == {"bytes", "method", "verified", "header"}
+            and record["method"] == method and record["bytes"] == size and record["verified"] is False
+            and record["header"] == {"armor": False, "passphrase": False})
+
+
+@dataclass
+class _Files:
+    case: object
+    inputs: object
+    binary: str
+    environment: dict
+
+    @property
+    def method(self):
+        return self.case.recipe["parameters"]["backend"]
+
+    def run(self, label, action, *args, capture=None):
+        argv = [self.binary, action, "--method", self.method, *map(str, args)]
+        if capture:
+            argv = [self.inputs.tools["python"], "-c", PRIVATE_STDOUT, str(capture), *argv]
+        result = self.case.private_operation(label, argv, self.case.work, self.environment, self.inputs)
+        _check_result(self.case, label, result)
+
+    def age(self, root):
+        old, new = root / "old.key", root / "new.key"
+        self.run("generate-old", "generateKeyPair", "--output", old)
+        self.run("generate-new", "generateKeyPair", "--output", new)
+        original, other = _private(old), _private(new)
+        self.case.check("private-keys-distinct", bool(original and other) and original != other)
+        self.run("refuse-overwrite", "generateKeyPair", "--output", old)
+        self.case.check("key-preserved", _private(old) == original)
+        self.replace(root, old, new)
+
+    def replace(self, root, old, new):
+        source, encrypted, copy = root / "plain", root / "original", root / "copy"
+        first, second, metadata = root / "old.pub", root / "new.pub", root / "metadata"
+        original, restored = root / "original.out", root / "copy.out"
+        atomic_bytes(source, SAMPLE)
+        self.run("export-old", "recipientExport", "--private-key", old, "--output", first)
+        self.run("export-new", "recipientExport", "--private-key", new, "--output", second)
+        left, right = _private(first), _private(second)
+        self.case.check("public-keys-distinct", left != right and all(
+            public.startswith(b"age1pq1") for public in (left, right)))
+        self.run("check-pair", "check", "--private-key", old, "--recipient", first)
+        self.run("reject-mismatch", "check", "--private-key", old, "--recipient", second)
+        self.run("encrypt-original", "encrypt", "--recipient", first, source, encrypted)
+        cipher = _private(encrypted)
+        self.case.check("private-cipher", bool(cipher) and cipher != SAMPLE)
+        self.run("read-metadata", "metadataDump", "--json", encrypted, capture=metadata)
+        self.case.check("unverified-metadata", _metadata(metadata, self.method, len(cipher)))
+        self.run("replace-recipient", "recipientSet", "--private-key", old, "--recipient", second, encrypted, copy)
+        self.case.check("distinct-copy", _private(copy) not in (b"", SAMPLE, cipher))
+        self.run("check-new", "check", "--private-key", new, copy)
+        self.run("reject-old", "check", "--private-key", old, copy)
+        self.run("decrypt-copy", "decrypt", "--private-key", new, copy, restored)
+        self.run("decrypt-original", "decrypt", "--private-key", old, encrypted, original)
+        self.case.check("both-restore-input", _private(original) == SAMPLE == _private(restored))
+        self.case.check("source-preserved", _private(encrypted) == cipher and _private(source) == SAMPLE)
+
+
 def cli_actions(case, inputs, identity, state):
     if (case.recipe not in cli_action_recipes(identity.host_id) or identity.system != helper_system(identity.host_id)
             or not identity.uid or os.geteuid() != identity.uid):
@@ -171,6 +269,8 @@ def cli_actions(case, inputs, identity, state):
                                 ("status-unknown", ["status", str(payload / "absent"), "--json"])):
                 result = case.private_operation(label, [binary, "session", *args], case.work, environment, inputs)
                 _check_result(case, label, result)
+        elif variant == "age-recipients":
+            _Files(case, inputs, binary, environment).age(payload)
         else:
             _shredder(case, inputs, binary, environment, variant)
         observed = installed_package_unchanged(state)

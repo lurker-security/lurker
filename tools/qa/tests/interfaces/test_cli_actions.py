@@ -54,6 +54,57 @@ else:
 '''
 
 
+AGE = r'''import json,sys
+from pathlib import Path
+action, method_flag, method, *args = sys.argv[1:]
+assert method_flag == '--method' and method == 'age'
+def option(name):
+    return Path(args[args.index('--' + name) + 1])
+def key():
+    return option('private-key').read_bytes().removeprefix(b'private-test-content')
+def reject(reason):
+    print('lurker: ' + reason)
+    sys.exit(1)
+if action in ('generateKeyPair', 'recipientExport'):
+    out = option('output')
+    if out.exists():
+        reject('Choose a new output file.')
+    if action == 'generateKeyPair':
+        out.write_bytes(b'private-test-content' + out.stem.encode())
+    else:
+        out.write_bytes(b'age1pq1' + key())
+    print('Key material written.')
+elif action == 'check' and '--recipient' in args:
+    if not option('recipient').read_bytes().endswith(key()):
+        reject('Age identity does not match recipient.')
+    print('Key validation passed.')
+elif action == 'metadataDump':
+    assert '--json' in args
+    print(json.dumps(dict(bytes=Path(args[-1]).stat().st_size, method=method, verified=False,
+                          header={'armor': False, 'passphrase': False})))
+elif action in ('encrypt', 'recipientSet'):
+    source, dest = map(Path, args[-2:])
+    data = source.read_bytes()
+    if action == 'recipientSet':
+        assert data.startswith(key())
+        data = data.split(b':', 1)[1]
+    dest.write_bytes(option('recipient').read_bytes()[7:] + b':' + data)
+    print(action + ' complete.')
+elif action in ('check', 'decrypt'):
+    cipher = Path(args[-1 if action == 'check' else -2])
+    recipient, data = cipher.read_bytes().split(b':', 1)
+    if recipient != key():
+        reject('Decrypting age file: wrong identity')
+    if action == 'decrypt':
+        Path(args[-1]).write_bytes(data)
+        print('decrypt complete.')
+    else:
+        print('File authenticated.')
+else:
+    sys.exit(99)
+'''
+
+
 def row(recipe):
     fields = {name: recipe[name] for name in ("host", "id", "key", "suite", "requires")}
     return plan_row(fields | {"recipe_sha256": hashlib.sha256(json_bytes(recipe)).hexdigest(),
@@ -135,6 +186,17 @@ class ActionTests(unittest.TestCase):
                               "data = path.read_bytes()[::-1]; path.write_bytes(data); path.unlink(); path.write_bytes(data)")
         result = self.execute("scramble", changed)
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "file-kept"))
+
+    def test_recipient_replacement_preserves_original_message(self):
+        self.assertEqual(self.execute("age-recipients", AGE)["status"], "PASS")
+
+    def test_old_recipient_must_lose_access_to_the_copy(self):
+        result = self.execute("age-recipients", AGE.replace("if recipient != key():", "if False:"))
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "reject-old"))
+
+    def test_broken_metadata_claim_fails(self):
+        result = self.execute("age-recipients", AGE.replace("verified=False", "verified=True"))
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "unverified-metadata"))
 
 
 if __name__ == "__main__":
