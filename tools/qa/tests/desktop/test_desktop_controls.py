@@ -191,3 +191,12 @@ class ControlChecks(unittest.TestCase):
             controls.exercise_controls(owner, capture)
         capture.assert_not_called()
         owner.dispatch.assert_not_called()
+
+    def test_capture_errors_use_a_fixed_public_reason(self):
+        owner = Mock()
+        with self.assertRaises(DesktopInputUnavailable) as caught:
+            controls.exercise_controls(owner, Mock(side_effect=OSError("private capture path")))
+        self.assertEqual(str(caught.exception), "desktop-controls-observation")
+        self.assertTrue(caught.exception.__suppress_context__)
+        self.assertIsNone(caught.exception.__cause__)
+        owner.dispatch.assert_not_called()

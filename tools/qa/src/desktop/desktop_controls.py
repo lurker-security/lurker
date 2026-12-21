@@ -260,5 +260,5 @@ def exercise_controls(owner, capture):
         raise DesktopInputUnavailable("desktop-controls-platform")
     try:
         return _Controls(owner, capture).run(system)
-    except (OSError, ValueError) as error:
-        raise DesktopInputUnavailable("desktop-controls-observation") from error
+    except (OSError, ValueError):
+        raise DesktopInputUnavailable("desktop-controls-observation") from None
