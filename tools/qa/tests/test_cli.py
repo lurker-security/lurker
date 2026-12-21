@@ -13,9 +13,11 @@ from lurker_lab.suites.planning.qualification_candidates import qualification_ca
 
 class ReportCommandTests(unittest.TestCase):
     def test_default_site_is_used_before_dispatch(self):
-        with patch("lurker_lab.suites.cli.load_site", side_effect=ValueError("missing site")) as load, redirect_stderr(io.StringIO()):
-            self.assertEqual(main(["all", "--build", BUILD]), 64)
-        load.assert_called_once_with(Path(__file__).resolve().parents[2] / "conf/site.toml", package_qa=True)
+        for args in (["all", "--build", BUILD], ["abort", "--round", "round-20261207-example"]):
+            with (self.subTest(command=args[0]), redirect_stderr(io.StringIO()),
+                  patch("lurker_lab.suites.cli.load_site", side_effect=ValueError("missing site")) as load):
+                self.assertEqual(main(args), 64)
+                load.assert_called_once_with(Path(__file__).resolve().parents[2] / "conf/site.toml", package_qa=True)
 
     def test_offline_command_selects_recorded_revision_and_returns_fixed_verdict(self):
         for verdict, expected_exit in (("PASS", 0), ("FAIL", 1), ("INCOMPLETE", 2)):

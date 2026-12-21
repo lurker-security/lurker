@@ -140,7 +140,7 @@ def main(argv=None):
             result = replay_snapshot(directory, args.revision, args.host or "round")
             sys.stdout.write(json_bytes(result).decode())
             return exit_code(result["verdict"])
-        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "campaign", "collect", "recover"}
+        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "campaign", "abort", "collect", "recover"}
                 else load_site(args.config))
         if args.action == "prepare-reader-seeds":
             prepare_layout(site.roots)
