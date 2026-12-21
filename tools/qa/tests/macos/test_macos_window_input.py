@@ -71,6 +71,14 @@ class MacWindowInputTests(unittest.TestCase):
             self.controls.text('ab')
         self.assertEqual(self.controls.post.call_count, 2)
 
+    def test_ascii_paths_and_sizes_use_distinct_key_positions(self):
+        self.controls.key.side_effect = list(range(10, 20))
+        self.controls.text('/5Mi_')
+        self.assertEqual(self.controls.key.call_args_list,
+                         [call(None, code, state) for code in (44, 23, 46, 34, 27) for state in (True, False)])
+        self.assertEqual([c.args[1] for c in self.controls.flags.call_args_list[::2]],
+                         [0, 0, 1 << 17, 0, 1 << 17])
+
     def test_unicode_input_uses_private_event_data(self):
         self.controls.key.side_effect = [10, 11]
         self.controls.text('😀')

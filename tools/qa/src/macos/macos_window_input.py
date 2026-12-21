@@ -7,6 +7,18 @@ from .macos_window_delivery import MacInputDelivery
 from .macos_window_server import bind
 
 
+# ANSI virtual key positions for the ASCII paths, sizes and private test tokens.
+# Winit can use the physical key even when a Quartz event has Unicode text.
+KEYS = {letter: code for code, letter in enumerate("asdfhgzxcv bqwerty123465=97-80]ou[ip lj'k;\\,/nm.") if letter != ' '}
+KEYS.update({' ': 49, '\x60': 50})
+
+
+def character_key(character):
+    base = {'_': '-', '+': '='}.get(character, character.lower())
+    shift = (1 << 17) if base != character and base in KEYS else 0
+    return KEYS.get(base, 0), shift
+
+
 class CGPoint(ct.Structure):
     _fields_ = [('x', ct.c_double), ('y', ct.c_double)]
 
@@ -24,6 +36,7 @@ class MacWindowInput:
         self.key = bind(graphics, 'CGEventCreateKeyboardEvent', ref, ref, ct.c_uint16, ct.c_bool)
         self.unicode = bind(graphics, 'CGEventKeyboardSetUnicodeString', None, ref, ct.c_ulong, ct.POINTER(ct.c_uint16))
         self.flags = bind(graphics, 'CGEventSetFlags', None, ref, ct.c_uint64)
+        self.integer = bind(graphics, 'CGEventSetIntegerValueField', None, ref, ct.c_uint32, ct.c_int64)
         self.post = bind(graphics, 'CGEventPostToPid', None, ct.c_int, ref)
 
     def target(self):
@@ -54,6 +67,9 @@ class MacWindowInput:
         # kCGEventLeftMouseDown, kCGEventLeftMouseUp, kCGMouseButtonLeft
         with self.server.owned(self.mouse(None, 1, point, 0)) as down:
             with self.server.owned(self.mouse(None, 2, point, 0)) as up:
+                if down and up:
+                    for event in (down, up):
+                        self.integer(event, 1, 1)  # kCGMouseEventClickState
                 self.dispatch(target, down, up)
 
     def shortcut(self, name):
@@ -87,10 +103,11 @@ class MacWindowInput:
             words = character.encode('utf-16-le')
             length = len(words) // 2
             units = (ct.c_uint16 * length).from_buffer_copy(words)
-            with self.server.owned(self.key(None, 0, True)) as down:
-                with self.server.owned(self.key(None, 0, False)) as up:
+            code, mask = character_key(character)
+            with self.server.owned(self.key(None, code, True)) as down:
+                with self.server.owned(self.key(None, code, False)) as up:
                     if down and up:
-                        self.flags(down, 0)
-                        self.flags(up, 0)
+                        self.flags(down, mask)
+                        self.flags(up, mask)
                         self.unicode(down, length, units)
                     self.dispatch(target, down, up)
