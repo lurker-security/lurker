@@ -56,7 +56,9 @@ def initial_installation(case, inputs, kind):
     query = case.operation('initial-package-query', query_argv, inputs.source, inputs.environment, timeout_seconds=30)
     if case.retained:
         case.check('initial-installation-restorable', False)
-    database = case.operation('initial-package-audit', audit_argv, inputs.source, inputs.environment, timeout_seconds=30)
+    # rpm --verifydb reads the complete database, including on a cold boot.
+    database = case.operation('initial-package-audit', audit_argv, inputs.source, inputs.environment,
+                              timeout_seconds=300 if kind == 'rpm' else 30)
     conflicts = [name for name in ['/usr/lib/lurker', *sorted('/' + value for value in PUBLIC)] if os.path.lexists(name)]
     observed = {'query_exit': query['exit'], 'query': Path(query['log']).read_text(), 'audit_exit': database['exit'],
                 'audit': Path(database['log']).read_text(), 'conflicts': conflicts}

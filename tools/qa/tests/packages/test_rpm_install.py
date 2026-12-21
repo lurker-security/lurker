@@ -76,6 +76,8 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
             data = json_bytes(value)
         else:
             self.assertEqual(label, 'initial-package-audit')
+            if self.identity.host_id in {'fedora', 'opensuse'}:
+                self.assertEqual((argv[-1], timeout_seconds), ('--verifydb', 300))
             if self.identity.host_id == 'archlinux':
                 data = b'No database errors have been found!\n'
         path = case.work/(label + '-protocol.json')
