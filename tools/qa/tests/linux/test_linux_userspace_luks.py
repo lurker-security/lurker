@@ -20,9 +20,32 @@ class LoginUserLuksTests(unittest.TestCase):
         case = Mock(work=work, recipe=recipe, retained=[])
         identity = SimpleNamespace(uid=os.getuid(), sudo=str(work))
         with (patch.object(vault, 'installed_candidate', return_value='/installed/lurker'),
+              patch.object(files, 'missing_luks_capability', return_value=None),
               patch.object(files, 'plain_tool'), patch.object(files, 'unrelated_account'),
               patch.object(files, 'root_path'), patch.object(files, 'administrator_python')):
             return files.UserspaceFile(case, SimpleNamespace(environment={}), identity, {})
+
+    def test_worker_prerequisites_use_read_only_queries_on_x86_64(self):
+        with (patch.object(files.platform, 'system', return_value='Linux'),
+              patch.object(files.platform, 'machine', return_value='other') as machine,
+              patch.object(files.os, 'sysconf', return_value=4096),
+              patch.object(files.resource, 'getrlimit', return_value=(256 * 1024, 1024**2)) as limit,
+              patch.object(files.ctypes, 'CDLL') as libc):
+            self.assertEqual(files.missing_luks_capability(), 'x86-64-4k-pages')
+            machine.return_value = 'x86_64'
+            self.assertEqual(files.missing_luks_capability(), 'lockable-memory-260-kib')
+            libc.assert_not_called()
+            limit.return_value = (260 * 1024, 1024**2)
+            libc.return_value.syscall.return_value = 2
+            self.assertEqual(files.missing_luks_capability(), 'landlock-abi-3')
+            number, request, size, flags = libc.return_value.syscall.call_args.args
+            self.assertEqual((number, request, size.value, flags), (444, None, 0, 1))
+            libc.return_value.syscall.return_value = 3
+            libc.return_value.prctl.return_value = -1
+            self.assertEqual(files.missing_luks_capability(), 'seccomp')
+            libc.return_value.prctl.assert_called_once_with(21, 0, 0, 0, 0)
+            libc.return_value.prctl.return_value = 0
+            self.assertIsNone(files.missing_luks_capability())
 
     def write_profile(self, session, backend):
         with session.source.open('wb') as stream:

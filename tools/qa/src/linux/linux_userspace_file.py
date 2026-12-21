@@ -1,8 +1,10 @@
 """Check installed login-user LUKS and VeraCrypt file vaults on Linux."""
 
+import ctypes
 import os
 from pathlib import Path
 import platform
+import resource
 import secrets
 import stat
 import struct
@@ -86,6 +88,23 @@ FILESYSTEM_READERS = {'btrfs': (65536, 4096, decode_raw_btrfs), 'ext4': (1024, 1
                       'ntfs': (0, 512, decode_ntfs_boot_sector), 'fat32': (0, 512, decode_fat32_boot_sector)}
 
 
+def missing_luks_capability():
+    """Check the native worker limits before the first password prompt."""
+    if platform.system() != 'Linux' or platform.machine() != 'x86_64' or os.sysconf('SC_PAGESIZE') != 4096:
+        return 'x86-64-4k-pages'
+    limit, _ = resource.getrlimit(resource.RLIMIT_MEMLOCK)
+    if limit != resource.RLIM_INFINITY and limit < 260 * 1024:
+        return 'lockable-memory-260-kib'
+    # Query the ABI version only. The syscall number is for Linux x86-64.
+    libc = ctypes.CDLL(None)
+    libc.syscall.restype = ctypes.c_long
+    if libc.syscall(444, None, ctypes.c_size_t(0), 1) < 3:  # LANDLOCK_CREATE_RULESET_VERSION
+        return 'landlock-abi-3'
+    if libc.prctl(21, 0, 0, 0, 0) < 0:  # PR_GET_SECCOMP
+        return 'seccomp'
+    return None
+
+
 def journal_observation(filesystem):
     if filesystem['filesystem'] == 'btrfs':
         return {'status': 'inapplicable', 'observation': 'Btrfs tree log', 'filesystem_uuid': filesystem['uuid']}
@@ -114,10 +133,17 @@ class UserspaceFile(UserspaceVault):
         self.source = case.work / 'home/container/image'
         self.source.parent.mkdir(mode=0o700)
         formatter = 'mkfs.fat' if self.filesystem_name == 'fat32' else FORMATTERS[self.filesystem_name][0]
-        try:
-            plain_tool(formatter)
-        except (OSError, ValueError) as error:
-            case.block('setup', {'capability': 'tool.' + formatter, 'problem': str(error)})
+        tools = [formatter, 'fusermount3']
+        if self.provider.transport == 'lurker-luks':
+            missing = missing_luks_capability()
+            if missing:
+                case.block('setup', {'capability': missing})
+            tools.append('cryptsetup')
+        for name in tools:
+            try:
+                plain_tool(name)
+            except (OSError, ValueError) as error:
+                case.block('setup', {'capability': 'tool.' + name, 'problem': str(error)})
         try:
             self.account = unrelated_account()
             self.sudo = str(root_path(Path(identity.sudo).resolve(strict=True)))
