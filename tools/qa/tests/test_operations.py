@@ -419,10 +419,10 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                           'gpg-passphrase': {'python', 'gpg'}, 'gpg-recipients': {'python', 'gpg'}, 'gpg-mixed': {'python', 'gpg'},
                           'cms-shared': {'python', 'openssl'}, 'cms-recipients': {'python', 'openssl'}, 'cms-mixed': {'python', 'openssl'}}
         expected_capabilities = {'age-passphrase': set(), 'age-recipients': {'file.age-pq'},
-                                 'gpg-passphrase': {'file.gnupg-passphrase'}, 'gpg-recipients': {'file.gnupg-pq'},
-                                 'gpg-mixed': {'file.gnupg-pq', 'file.gnupg-passphrase'}, 'cms-shared': {'file.cms-shared'},
-                                 'cms-recipients': {'file.cms-shared', 'file.cms-mlkem-768', 'file.cms-mlkem-1024'},
-                                 'cms-mixed': {'file.cms-shared', 'file.cms-mlkem-768', 'file.cms-mlkem-1024'}}
+                                 'gpg-passphrase': {'file.gnupg-passphrase'}, 'gpg-recipients': set(),
+                                 'gpg-mixed': {'file.gnupg-passphrase'}, 'cms-shared': {'file.cms-shared'},
+                                 'cms-recipients': {'file.cms-shared'},
+                                 'cms-mixed': {'file.cms-shared'}}
         for operation in expected_tools:
             case = SimpleNamespace(recipe={'operation': operation, 'parameters': {'input': {'sha256': '1'*64}}})
             with patch.dict('lurker_lab.suites.operations.FILE', {operation: lambda *args: args}):

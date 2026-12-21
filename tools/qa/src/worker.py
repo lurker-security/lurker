@@ -228,10 +228,10 @@ def required_capabilities(recipe):
         return {'age': set(), 'gnupg': {'file.gnupg-passphrase'},
                 'openssl': {'file.cms-shared'}}[recipe['parameters']['backend']]
     return {'age-recipients': {'file.age-pq'}, 'gpg-passphrase': {'file.gnupg-passphrase'},
-            'gpg-recipients': {'file.gnupg-pq'}, 'gpg-mixed': {'file.gnupg-pq', 'file.gnupg-passphrase'},
+            'gpg-recipients': set(), 'gpg-mixed': {'file.gnupg-passphrase'},
             'cms-shared': {'file.cms-shared'},
-            'cms-recipients': {'file.cms-shared', 'file.cms-mlkem-768', 'file.cms-mlkem-1024'},
-            'cms-mixed': {'file.cms-shared', 'file.cms-mlkem-768', 'file.cms-mlkem-1024'}}.get(recipe['operation'], set())
+            'cms-recipients': {'file.cms-shared'},
+            'cms-mixed': {'file.cms-shared'}}.get(recipe['operation'], set())
 
 
 def native_identity(host):
