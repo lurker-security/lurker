@@ -1,5 +1,6 @@
 """Execute one frozen native host plan and publish predefined host reports."""
 
+from dataclasses import replace
 import hashlib
 import json
 import os
@@ -435,6 +436,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             or not Path(request["python"]).is_absolute()
             or Path(request["python"]).resolve() != Path(sys.executable).resolve()):
         raise ValueError("native Python differs from the selected test interpreter")
+    # Case probes also run after installation and after a reboot.
+    host = replace(host, tools=host.tools | {"python": request["python"]})
     kind = frozen["catalog"]["kind"]
     candidate = (load_json(frozen["files"]["candidate-inputs.json"])
                  if "candidate-inputs.json" in frozen["files"] else None)

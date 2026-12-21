@@ -185,12 +185,13 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": capacity_ready}), \
              patch("lurker_lab.suites.worker.HostLock") as lock, \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
-             patch("lurker_lab.suites.worker.observe_inputs", return_value=observed), \
+             patch("lurker_lab.suites.worker.observe_inputs", return_value=observed) as observe, \
              patch("lurker_lab.suites.worker.checkout_source", side_effect=AssertionError("blocked preflight must not clone")), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=AssertionError("blocked preflight must not execute")):
             lock.return_value.acquire.return_value = {"token": "1" * 32}
             run = execute if package_round else execute_archive
             result = run(request, self.job)
+            self.assertEqual(observe.call_args.args[0].tools["python"], request["python"])
             if expected_retained:
                 lock.return_value.release.assert_not_called()
             else:
