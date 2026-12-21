@@ -1,4 +1,4 @@
-"""Restore an installed Linux pilot after a refused initial R06 format prompt."""
+"""Restore an R06 pilot after a refused format prompt or verified fixture retirement."""
 
 import hashlib
 import inspect
@@ -13,7 +13,7 @@ from lurker_lab.suites.packages.retained_host import RetainedHost
 from lurker_lab.suites.schema import digest
 from .linux_install import native_programs
 from .linux_prompt_refusal import refusal_program, refused_format
-from .linux_state import mount_inventory, storage_state
+from .linux_state import _unattached_loop, mount_inventory, storage_restored, storage_state
 from .linux_storage_fixture import administrator_storage_fixture_source, STORAGE_FIXTURE_BASE
 
 HOSTS = {'archlinux': 'arch', 'fedora': 'rpm', 'opensuse': 'rpm', 'debian': 'deb', 'ubuntu': 'deb'}
@@ -43,7 +43,7 @@ def recovery_inputs(target):
             or prepared['transaction'] != installed or observation['transaction'] != installed
             or observation['action'] != 'install' or observation['exit'] != 0
             or cases['B06']['status'] != 'FAIL' or [s['id'] for s in cases['B06']['steps']] != ['all-live-resources-closed']
-            or cases['R06']['status'] != 'FAIL' or cases['R06']['steps'][-1]['id'] != 'create-completed'
+            or cases['R06']['status'] != 'FAIL' or cases['R06']['steps'][-1]['status'] != 'FAIL'
             or set(bundle.json('host.json')['retained']) != {prefix['R06'], prefix['B06'], 'package-' + installed,
                                                            'native-process-ownership'}):
         raise ValueError('The retained installation and case records differ.')
@@ -55,13 +55,27 @@ def recovery_inputs(target):
     if (not re.fullmatch(r'/usr/bin/python3\.[0-9]+', python) or claim['lock'] != target.owner
             or claim['transaction'] != fixture or claim['source'] is not None or expected['state']['status'] != 'prepared'
             or claim['image'] != f'{STORAGE_FIXTURE_BASE}/{fixture}/source/image'
-            or not refused_format(result, claim['image']) or result['log'] != str(job / 'create/observed.log')
-            or evidence('R06', 'desktop-storage-cleanup')['desktop_closed'] is not True
+            or result['log'] != str(job / 'create/observed.log')
+            or evidence('R06', 'desktop-storage-cleanup')['desktop_closed'] is not True):
+        raise ValueError('The retained host does not match its storage fixture.')
+    before = evidence('R06', 'storage-before')
+    step = cases['R06']['steps'][-1]['id']
+    if step == 'native-inventory-restored':
+        retired = evidence('R06', 'storage-fixture-12-retire-observation')
+        if (resources != [dict(kind='desktop-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]
+                or not evidence('R06', 'desktop-storage-cleanup')['retired']
+                or any(s['status'] != 'PASS' for s in cases['R06']['steps'][:-1])
+                or retired['claim']['lock'] != target.owner or retired['claim']['transaction'] != fixture
+                or retired['claim']['image'] != claim['image'] or retired['state']['status'] != 'retired'
+                or retired['state']['next_phase'] != 3 or retired['state']['current_chain'] is not None):
+            raise ValueError('The original R06 fixture is unresolved.')
+        return python, installed, package, retired, None, before
+    if (step != 'create-completed' or not refused_format(result, claim['image'])
             or resources != [dict(result['guardian'], kind='terminal-guardian', reason='protocol', operation=str(job / 'create')),
                              dict(result['process'], kind='process', reason='protocol', operation=str(job / 'create')),
                              dict(kind='desktop-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]):
         raise ValueError('Only the rejected initial R06 format prompt can be recovered.')
-    return python, installed, package, expected, result, evidence('R06', 'storage-before')
+    return python, installed, package, expected, result, before
 
 
 def run(target, python, program, request, *, admin=False, timeout=120):
@@ -93,6 +107,12 @@ def restore_package(target, python, installed, package):
         raise ValueError('The original installation is unconfirmed.')
 
 
+def inventory_program():
+    return ("import json, re, sys\nfrom pathlib import Path\n"
+            + "\n".join(inspect.getsource(f) for f in (mount_inventory, storage_state, _unattached_loop, storage_restored))
+            + "\nprint(json.dumps(storage_restored(json.load(sys.stdin)['before'], storage_state() | {'valid':True})))\n")
+
+
 def recover_linux(root, site, host):
     with collection_lock(root / 'launch'):
         target = RetainedHost(root, site, host)
@@ -105,20 +125,23 @@ def recover_linux(root, site, host):
                     return run(target, python, administrator_storage_fixture_source(), request, admin=True)
 
                 observed = fixture('inspect')
-                if observed == expected:
-                    sha = digest(package['files']['usr/lib/lurker/bin/lurker']['sha256'])
-                    proof = run(target, python, refusal_program(), dict(result=result, claim=claim, sha256=sha))
-                    if proof.get('refused') is not True or proof.get('reaped') is not True or proof['prompts'] != 0:
-                        raise ValueError('The original terminal is unresolved.')
-                    atomic_json(target.output / 'refusal.json', proof)
-                    observed = fixture('retire')
-                if (observed['claim'] != claim or observed['state'] != (expected['state'] | {'status': 'retired'})
-                        or load_json((target.output / 'refusal.json').read_bytes()).get('reaped') is not True):
-                    raise ValueError('The prepared storage fixture has not retired.')
-                inventory = ('from pathlib import Path\nimport json\n' + inspect.getsource(mount_inventory)
-                             + '\n' + inspect.getsource(storage_state) + '\nprint(json.dumps(storage_state()))\n')
-                if run(target, python, inventory, dict(action='inventory')) | {'valid': True} != before:
-                    raise ValueError('The storage inventory changed after the original prompt.')
+                if result is None:
+                    if observed != expected:
+                        raise ValueError('The original retirement record changed.')
+                else:
+                    if observed == expected:
+                        sha = digest(package['files']['usr/lib/lurker/bin/lurker']['sha256'])
+                        proof = run(target, python, refusal_program(), dict(result=result, claim=claim, sha256=sha))
+                        if proof.get('refused') is not True or proof.get('reaped') is not True or proof['prompts'] != 0:
+                            raise ValueError('The original terminal is unresolved.')
+                        atomic_json(target.output / 'refusal.json', proof)
+                        observed = fixture('retire')
+                    if (observed['claim'] != claim or observed['state'] != (expected['state'] | {'status': 'retired'})
+                            or load_json((target.output / 'refusal.json').read_bytes()).get('reaped') is not True):
+                        raise ValueError('The prepared storage fixture has not retired.')
+                request = dict(action='inventory', before=before)
+                if run(target, python, inventory_program(), request) is not True:
+                    raise ValueError('The original storage inventory has not been restored.')
                 restore_package(target, python, installed, package)
                 atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=package['sha256'],
                                                                      retired=claim['transaction']))

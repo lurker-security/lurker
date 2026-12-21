@@ -46,6 +46,15 @@ class RejectedFormat(unittest.TestCase):
                     cancel_refusal(dict(result=result, claim=self.claim, sha256='a' * 64))
             send.assert_not_called()
 
+    def test_recovery_reuses_the_native_idle_loop_rules(self):
+        from lurker_lab.suites.linux.linux_prompt_recovery import inventory_program
+        scope = {}
+        exec(inventory_program().rsplit('print(', 1)[0], scope)
+        before = dict(valid=True, devices=[], mounts=[])
+        self.assertTrue(scope['storage_restored'](before, before))
+        self.assertFalse(scope['storage_restored'](before, before | dict(mounts=[{'device': '7:9'}])))
+        self.assertFalse(scope['storage_restored'](before, before | dict(devices=[{'name': 'new-disk'}])))
+
     def test_private_interpreter_can_load_the_observer_without_the_suite(self):
         source = refusal_program()
         self.assertLess(len(source.encode()), 128 * 1024)
