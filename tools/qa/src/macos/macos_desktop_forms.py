@@ -27,6 +27,7 @@ SCREENSHOTS = ('vault-create', 'vault-light', 'vault-advanced', 'directory-creat
 STEPS = (
     'vault-create', 'vault-light', 'vault-dark', 'appearance-menu', 'system-selected',
     'appearance-reopened', 'dark-selected', 'vault-advanced', 'override-on', 'override-off',
+    'filesystem-menu', 'exfat-selected', 'filesystem-reopened', 'apfs-default',
     'advanced-closed', 'size-edited', 'size-reset', 'empty-source-refused', 'escape-dismissed',
     'empty-source-repeated', 'done-dismissed',
     'method-menu', 'apfs-selected', 'method-reset', 'directory-create', 'file-encrypt',
@@ -123,7 +124,19 @@ class MacDesktopForms:
         flag = (480, 615, 40, 48)
         self.observe('vault-advanced', lambda f: bright(region(f, *advanced)) > 60, (360, 525))
         self.observe('override-on', lambda f: red_count(f, *flag) > 50, (510, 636))
-        self.observe('override-off', lambda f: red_count(f, *flag) == 0, (510, 636))
+        defaults = self.observe('override-off', lambda f: red_count(f, *flag) == 0, (510, 636))
+
+        def filesystem_menu(frame):
+            # Wait for the two native options. Unavailable rows use gray text.
+            return all(bright(region(frame, 500, y, 100, 26)) > 40 for y in (378, 416))
+
+        format_name = (500, 570, 120, 27)
+        self.observe('filesystem-menu', filesystem_menu, (1060, 583))
+        self.observe('exfat-selected', lambda f: not filesystem_menu(f)
+                     and changed(f, defaults, *format_name), (800, 429))
+        self.observe('filesystem-reopened', filesystem_menu, (1060, 583))
+        self.observe('apfs-default', lambda f: not filesystem_menu(f)
+                     and not changed(f, defaults, *format_name), (800, 391))
         self.observe('advanced-closed', lambda f: region(f, *advanced) == region(start, *advanced), (360, 525))
         self.ui.field(355, '512MiB')
         size = (502, 343, 165, 24)

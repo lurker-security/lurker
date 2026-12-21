@@ -97,6 +97,15 @@ class MacFormsTests(unittest.TestCase):
                 paint(image, 318, 575, 112, 12)
             if name == 'override-on':
                 paint(image, 490, 620, 18, 18, b'\x89\x1e\x29')
+            if name in {'filesystem-menu', 'filesystem-reopened'}:
+                self.assertEqual(self.ui.click.call_args.args, (1060, 583))
+                paint(image, 505, 386, 33, 10)
+                paint(image, 505, 424, 37, 10)
+            if name == 'exfat-selected':
+                self.assertEqual(self.ui.click.call_args.args, (800, 429))
+                paint(image, 505, 579, 37, 10)
+            if name == 'apfs-default':
+                self.assertEqual(self.ui.click.call_args.args, (800, 391))
             if name == 'size-edited':
                 paint(image, 507, 348, 61, 16)
             if name in {'empty-source-refused', 'empty-source-repeated'}:
