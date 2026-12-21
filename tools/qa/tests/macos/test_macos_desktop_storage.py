@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from contextlib import contextmanager
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -71,7 +72,11 @@ class MacDesktopStorageTest(unittest.TestCase):
         window = {'pid': 51, 'window': 4, 'width': 1160, 'height': 848}
         self.assertTrue('HOME' in environment)
         clicks = 8 if self.case.recipe['id'] == 'R06' else 29
-        self.input.delivery.counts = {'keyboard': 205, 'mouse_down': clicks, 'mouse_up': clicks}
+        @contextmanager
+        def watch(owner):
+            owner.delivery.counts = {'keyboard': 205, 'mouse_down': clicks, 'mouse_up': clicks}
+            yield
+        self.input.delivery = SimpleNamespace(watch=watch)
         status = 'passed' if workflow(Mock(pid=51), window) else 'failed'
         return {'cleanup': 'clean', 'retained': [], 'status': status, 'observations': {
             'window': window, 'process': {'pid': 51, 'signature': 'original', 'signature_tz': 'UTC'},

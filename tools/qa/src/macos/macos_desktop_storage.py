@@ -157,11 +157,10 @@ class MacDesktopStorage(MacStorageLifecycle):
                 owner = MacWindowInput(self.server, child, self.desktop['binary'], window)
                 self.desktop_pid = child.pid
                 self.ui = MacStorageControls(owner, self.desktop['sha256'])
-                counts = owner.delivery.counts
                 self.input_step = 'before-submit'
                 with owner.delivery.watch(owner):
+                    counts = owner.delivery.counts
                     self.workflow(secret.decode('ascii'))
-                counts = owner.delivery.counts
                 case.add_evidence('mac-input-delivery', counts)
                 # Mount and unmount use five and three clicks. Create uses five.
                 clicks = 8 if self.handoff else 29
