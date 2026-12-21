@@ -105,18 +105,19 @@ def readonly_ext4(inventory, mountpoint):
             and rows[0][1] == "ext2fs" and "read-only" in rows[0][2].split(", "))
 
 
-def refused_create(binary, filesystem, directory, password):
+def refused_create(binary, directory):
     target = directory / "rejected-create.img"
     if os.path.lexists(target):
         raise RuntimeError("Import create rejection needs a fresh target path")
     log = directory / "cli-create-rejected.log"
-    argv = [str(binary), "create", "--method", "veracrypt", "--filesystem", filesystem,
+    argv = [str(binary), "create", "--method", "veracrypt", "--filesystem", "ext4",
             "--color=never", str(target), "--size=512MiB"]
-    status = payload.terminal(argv, password, 180, log)
-    if (status["timed_out"] or status["exit_code"] in (None, 0)
-            or "imports are read-only" not in log.read_text() or os.path.lexists(target)):
-        raise RuntimeError("CLI did not refuse the unsupported filesystem without publishing a target")
-    return {"exit": status["exit_code"], "target_absent": True, "log": str(log)}
+    status = payload.terminal(argv, None, 180, log)
+    expected = "lurker: ext4 is unavailable in stable builds on openbsd."
+    if (status != {"exit_code": 1, "prompts": 0, "timed_out": False}
+            or expected not in log.read_text().splitlines() or os.path.lexists(target)):
+        raise RuntimeError("The CLI must reject ext4 creation before a prompt or a new target")
+    return {"exit": status["exit_code"], "prompts": status["prompts"], "diagnostic": expected, "target_absent": True}
 
 
 def main():
@@ -258,7 +259,7 @@ def main():
                 raise RuntimeError("Readonly CLI close failed")
             cli_mounted = False
         if not args.reader_only:
-            result["create_refused"] = refused_create(args.binary, args.filesystem, directory, password)
+            result["create_refused"] = refused_create(args.binary, directory)
         result["status"] = "passed"
     except Exception as error:
         result["status"] = "failed"

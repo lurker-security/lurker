@@ -134,28 +134,41 @@ class OpenBSDImportAssertions(unittest.TestCase):
                     self.fail("Reader used an existing mount")
         runner.assert_not_called()
 
-    def test_create_rejection_requires_a_policy_diagnostic_and_no_target(self):
+    def test_create_refusal_requires_the_stable_policy_without_a_prompt_or_a_target(self):
+        binary = Path("/usr/local/bin/lurker")
+        expected = "lurker: ext4 is unavailable in stable builds on openbsd."
+        refused = {"exit_code": 1, "prompts": 0, "timed_out": False}
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
-            for diagnostic, publish in [("imports are read-only.", False), ("command not found", False),
-                                        ("imports are read-only.", True)]:
-                with self.subTest(diagnostic=diagnostic, publish=publish):
-                    def reject_create(argv, password, timeout, log):
-                        self.assertIn("--filesystem", argv)
-                        self.assertIn("xfs", argv)
-                        self.assertNotIn(password, argv)
-                        log.write_text(diagnostic)
-                        if publish:
-                            Path(argv[-2]).symlink_to(directory / "missing")
-                        return {"exit_code": 1, "timed_out": False}
+            log = directory / "cli-create-rejected.log"
+            target = directory / "rejected-create.img"
+            log.write_text(expected + "\r\n")
+            with mock.patch.object(IMPORTS.payload, "terminal", return_value=refused) as terminal:
+                self.assertEqual(IMPORTS.refused_create(binary, directory),
+                                 {"exit": 1, "prompts": 0, "diagnostic": expected, "target_absent": True})
+                terminal.assert_called_once_with(
+                    [str(binary), "create", "--method", "veracrypt", "--filesystem", "ext4",
+                     "--color=never", str(target), "--size=512MiB"], None, 180, log)
+            for status, line in ((refused, "imports are read-only."), (refused, "command not found"),
+                                 (refused | {"exit_code": 0}, expected), (refused | {"exit_code": -11}, expected),
+                                 (refused | {"prompts": 1}, expected), (refused | {"timed_out": True}, expected)):
+                with self.subTest(status=status, line=line), mock.patch.object(IMPORTS.payload, "terminal", return_value=status):
+                    log.write_text(line)
+                    with self.assertRaisesRegex(RuntimeError, "reject ext4 creation"):
+                        IMPORTS.refused_create(binary, directory)
 
-                    with mock.patch.object(IMPORTS.payload, "terminal", side_effect=reject_create):
-                        if diagnostic.startswith("imports") and not publish:
-                            result = IMPORTS.refused_create(Path("/usr/local/bin/lurker"), "xfs", directory, "secret")
-                            self.assertTrue(result["target_absent"])
-                        else:
-                            with self.assertRaisesRegex(RuntimeError, "without publishing a target"):
-                                IMPORTS.refused_create(Path("/usr/local/bin/lurker"), "xfs", directory, "secret")
+            def publish_target(*_):
+                target.symlink_to("missing")
+                return refused
+
+            log.write_text(expected)
+            with mock.patch.object(IMPORTS.payload, "terminal", side_effect=publish_target):
+                with self.assertRaisesRegex(RuntimeError, "reject ext4 creation"):
+                    IMPORTS.refused_create(binary, directory)
+            with mock.patch.object(IMPORTS.payload, "terminal") as terminal:
+                with self.assertRaisesRegex(RuntimeError, "fresh target path"):
+                    IMPORTS.refused_create(binary, directory)
+                terminal.assert_not_called()
 
 
 if __name__ == "__main__":
