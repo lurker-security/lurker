@@ -16,6 +16,7 @@ from .storage_recipe import storage_command_assertions, storage_smoke_recipe
 from .storage_cleanup import cleanup_storage_close
 from .storage_helper_input import validate_helper_admission
 from lurker_lab.suites.interfaces.helper_open_client import validate_helper_open_request
+from lurker_lab.suites.interfaces.helper_create_facts import failed_create_source
 
 
 class HelperStorageFrontend:
@@ -122,6 +123,8 @@ class HelperStorageFrontend:
                         log=result['published_log'],failure_reason='timeout' if result['status'] in {'timeout','observer-timeout'} else 'assertion')
         self.case.check(action+'-private-protocol-valid',result['protocol_valid'])
         self.case.check(action+'-exit',result['exit'])
+        if action == 'create':
+            self.failed_source = failed_create_source(result)
         facts=result['response']
         for suffix,field in (('response-json-valid','response_valid'),('response-ok','ok'),
                              ('response-error-absent','error_absent'),('stderr-empty','stderr_empty')):

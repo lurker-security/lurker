@@ -7,6 +7,24 @@ from lurker_lab.suites.storage.storage_create_authority import create_absence_ma
 from lurker_lab.suites.storage.storage_helper_input import validate_helper_admission
 
 
+def failed_create_source(result):
+    """Return the observed source only after the helper reported failure and closed."""
+    try:
+        response = result['response']
+        observer = result['helper_create_lifetime']
+        retired = observer['retirement']
+        if (result['status'] == 'completed' and result['exit'] == 0
+                and result['retained'] is False and result['protocol_valid'] is True
+                and response['response_valid'] is True and response['ok'] is False
+                and response['error_absent'] is False and response['credential_exposed'] is False
+                and observer['valid'] is True and observer['resources_unproven'] is False
+                and retired['invocation_policy_proven'] is True and isinstance(retired['source'], dict)):
+            return retired['source']
+    except (KeyError, TypeError):
+        pass
+    return None
+
+
 def helper_process_record(value,owner,namespaces,uid):
     fields={'schema','system','birth_authority','boot','pid','state','ppid','process_group','session',
             'start_ticks','uids','gids','namespaces'}

@@ -36,6 +36,26 @@ class StorageSmokeCleanupControls(unittest.TestCase):
             return {'state':dict(self.fixture.state)}
         self.fixture.call=Mock(side_effect=native)
 
+    def test_original_helper_failure_stays_in_the_report_after_preservation(self):
+        recipe = storage_smoke_recipe('debian', 'S04')
+        planned = dict(key=recipe['key'], recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(),
+                       assertions=[row['id'] for row in recipe['assertions']])
+        self.case = Case(self.case.plan, planned, recipe, '1'*64, self.root/'results', self.root/'work')
+        for step in recipe['assertions']:
+            if step['id'] == 'create-response-ok':
+                with self.assertRaises(CaseFailed):
+                    self.case.check(step['id'], False)
+                break
+            self.case.check(step['id'], step['expected'])
+        self.fixture.claim = dict(source_parent=str(self.case.work))
+        self.fixture.state = dict(status='prepared', next_phase=0)
+        self.fixture.call = Mock(return_value=dict(state=dict(status='retired')))
+        self.frontend.failed_source = dict(inode=17)
+        self.assertTrue(self.cleanup()['clean'])
+        self.fixture.call.assert_called_once_with('preserve-stage', cleanup=True)
+        self.assertEqual(self.fixture.failed_source, self.frontend.failed_source)
+        self.assertEqual(self.case.status, 'FAIL')
+
     def failed_payload(self):
         while self.case.recipe['assertions'][len(self.case.steps)]['id']!='payload-write-write-bitcoin-pdf':
             assertion=self.case.recipe['assertions'][len(self.case.steps)];self.case.check(assertion['id'],assertion['expected'])

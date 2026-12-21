@@ -1,6 +1,7 @@
 """Retire only the original observed native smoke fixture; never extend its assertions."""
 
 import os
+from pathlib import Path
 import platform
 
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
@@ -56,7 +57,14 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
                     fixture.call('observe-close-'+phase,cleanup=True)
                 if fixture.state['status'] not in {'prepared','closed'}:
                     raise ValueError('storage cleanup cannot retire an open or uncertain fixture')
-                retired=fixture.call('retire',cleanup=True)
+                action = 'retire'
+                if (identity.system == 'Linux' and case.recipe.get('id') == 'S04'
+                        and case.status == 'FAIL' and fixture.state['status'] == 'prepared'
+                        and getattr(frontend, 'failed_source', None)
+                        and any(Path(fixture.claim['source_parent']).iterdir())):
+                    action = 'preserve-stage'
+                    fixture.failed_source = frontend.failed_source
+                retired = fixture.call(action, cleanup=True)
                 facts['retired']=retired['state']['status']=='retired' and not fixture.uncertain and not case.retained
             else:facts['no_fixture_created']=True
             if not case.retained and (unused or facts['retired']):

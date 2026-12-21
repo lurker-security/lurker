@@ -127,3 +127,19 @@ class HelperCreateFactControls(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class FailedHelperStageTests(unittest.TestCase):
+    def test_only_a_complete_failed_response_identifies_a_source(self):
+        from lurker_lab.suites.interfaces.helper_create_facts import failed_create_source
+        source = {'inode': 5}
+        retirement = dict(source=source, invocation_policy_proven=True)
+        observer = dict(valid=True, resources_unproven=False, retirement=retirement)
+        response = dict(ok=False, response_valid=True, error_absent=False, credential_exposed=False)
+        record = dict(status='completed', exit=0, retained=False, protocol_valid=True,
+                      response=response, helper_create_lifetime=observer)
+        self.assertEqual(failed_create_source(record), source)
+        for changed in (dict(retained=True), dict(protocol_valid=False), dict(status='timeout'),
+                        dict(response=response | dict(ok=True)), dict(helper_create_lifetime=None),
+                        dict(helper_create_lifetime=observer | dict(resources_unproven=True))):
+            self.assertIsNone(failed_create_source(record | changed))

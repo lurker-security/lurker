@@ -138,12 +138,15 @@ class StorageFixtureControls(unittest.TestCase):
         record = root_file(stage.stat())
         with (patch(module + "vault_stage", return_value=(str(stage), record)),
               patch(module + "storage_source_record", side_effect=root_file)):
+            with self.assertRaisesRegex(ValueError, "differs from"):
+                storage_fixture_operation(self.request | {"action": "preserve-stage", "failed_source": record | {"inode": 3}})
+            self.assertTrue(stage.exists())
             self.release.side_effect = ValueError("active")
             with self.assertRaisesRegex(ValueError, "active"):
                 self.action("preserve-stage")
             self.assertTrue(stage.exists())
             self.release.side_effect = None
-            result = self.action("preserve-stage")
+            result = storage_fixture_operation(self.request | {"action": "preserve-stage", "failed_source": record})
         self.assertEqual(result["state"]["status"], "retired")
         preserved = folder.parent.parent / "journal/failed-create/container"
         self.assertEqual(preserved.read_bytes(), b"private")

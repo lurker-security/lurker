@@ -149,12 +149,14 @@ def storage_fixture_reboot(action, claim, state, boot):
     return claim
 
 
-def preserve_failed_stage(claim, journal):
+def preserve_failed_stage(claim, journal, expected=None):
     """Keep an unused helper stage in the original private journal. Never publish or delete it."""
     import os
     from pathlib import Path
 
     stage, source = vault_stage(claim['image'], 0)
+    if expected is not None and expected != source:
+        raise ValueError('The failed stage differs from the file held by the helper.')
     folder = Path(stage).parent
     if source['gid'] != 0 or source['device'] != claim['source_parent_identity']['device']:
         raise ValueError('The failed stage has a different group or filesystem.')
@@ -199,6 +201,10 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
                'observe-open-append','observe-close-append','observe-open-verify','observe-close-verify','retire'}
     if not (allow_ufs or allow_metadata or native_filesystem or configured_close or allow_reboot) and luks_format == 'luks2':
         actions.add('preserve-stage')
+        if isinstance(request, dict) and request.get('action') == 'preserve-stage':
+            optional = {'failed_source'}
+            if 'failed_source' in request and not isinstance(request['failed_source'], dict):
+                raise ValueError('Invalid failed source record.')
     reboot_actions = {'reboot-ready', 'observe-reboot'}
     if allow_reboot:
         actions.update(reboot_actions)
@@ -361,7 +367,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             if action == 'preserve-stage':
                 if state['status'] != 'prepared' or state['next_phase'] != 0 or claim['source'] is not None:
                     raise ValueError('Only the initial unbound helper stage can be preserved.')
-                state['preserved'] = preserve_failed_stage(claim, journal)
+                state['preserved'] = preserve_failed_stage(claim, journal, request.get('failed_source'))
             elif claim['source'] is None:
                 if os.listdir(claim['source_parent']):raise ValueError('unbound installed storage files must be retained')
             else:

@@ -45,7 +45,7 @@ class StorageFixture:
         actions={'prepare','inspect','bind-source','verify-closed','observe-open-write','observe-close-write','observe-open-append',
                  'observe-close-append','observe-open-verify','observe-close-verify','retire'}
         preserve = (action == 'preserve-stage' and cleanup and self.identity.system == 'Linux'
-                    and self.case.recipe['id'] == 'S06' and self.case.status == 'FAIL')
+                    and self.case.recipe['id'] in {'S04', 'S06'} and self.case.status == 'FAIL')
         if preserve:
             actions.add(action)
         if getattr(self, 'allow_reboot', False):
@@ -167,6 +167,8 @@ class LinuxStorageFixture(StorageFixture):
                                                     allow_reboot=self.allow_reboot)
 
     def request_extra(self, action):
+        if action == 'preserve-stage' and self.case.recipe['id'] == 'S04':
+            return {'failed_source': self.failed_source}
         if self.metadata_profile is not None:
             return {'metadata_profile': self.metadata_profile}
         return {} if self.filesystem_route is None else {'filesystem':self.filesystem_route}
