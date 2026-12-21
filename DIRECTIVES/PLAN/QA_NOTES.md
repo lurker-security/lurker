@@ -69,3 +69,23 @@ The scope of Lurker Test Suites:
 - Then consolidate the packaged Test Reports on all build hosts into the Coordinator host and consolidate into 1 unified final reports.
   - Structure this unified Test Reports in a way so what each build host's packaged Test Report and evidence stay in their own sub directory structure, then the unified Test Report encompass them all.
 ```
+
+## Coordinator work
+
+Use the coordinator for development and checks. Start `lurker-test` there.
+The command operates all build hosts. Avoid repeated host checks by agents.
+Use direct host access only when necessary. Keep routine work local.
+
+### User update
+
+```text
+try to do most of your work on this coordinator host.
+
+you can run lurker test from this host and it will handle the test run on all build host.
+
+refrain from keeping checking the host via subagents too much because it could blow up token usage and waste our limited token pool.
+
+use subagent and interact directly with host is fine for high impact critical works. don't abuse it for chores.
+
+for chores, you can also ssh to the build host yourself
+```

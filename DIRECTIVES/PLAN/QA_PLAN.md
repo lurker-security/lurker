@@ -8,7 +8,7 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 ## Work
 
 - [x] Check the catalog and the installed product interface. Identify gaps and obsolete cases.
-- [ ] Isolate physical disk cases and experimental filesystem cases. Disable both modules for all commands.
+- [x] Isolate physical disk cases and experimental filesystem cases. Disable both modules for all commands.
 - [ ] Select installed product tests only. Remove obsolete cases. Separate CLI and desktop groups.
 - [ ] Verify the stable vault matrix, reference filesystems, directories, files and platform cases.
 - [ ] Check CLI help, subcommands, options, arguments and errors against fixed expectations.
