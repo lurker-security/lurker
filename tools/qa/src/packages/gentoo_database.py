@@ -64,7 +64,7 @@ def inspect_database(records, files, directories, version, commit, architecture,
         raise ValueError('Portage registration lacks its fixed bounded metadata projection')
     metadata = {name: value.decode('utf-8', errors='strict').strip() for name, value in records.items() if name != 'CONTENTS'}
     identity = {'CATEGORY': 'app-crypt', 'PF': 'lurker-' + version, 'EAPI': '8', 'SLOT': '0',
-                'repository': 'lurker-local', 'LICENSE': 'GPL-3', 'DEFINED_PHASES': 'install',
+                'repository': 'lurker-local', 'LICENSE': 'GPL-3', 'DEFINED_PHASES': 'install postinst',
                 'KEYWORDS': '~' + {'x86_64': 'amd64', 'aarch64': 'arm64'}[architecture]}
     if (any(metadata[name] != expected for name, expected in identity.items()) or any(metadata.get(name, '') for name in EMPTY_FIELDS)
             or records[ebuild] != repository['repository/app-crypt/lurker/' + ebuild]):
