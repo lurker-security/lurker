@@ -105,7 +105,9 @@ class MacWindowCapture:
             if owner.target() != window:
                 raise ValueError('Mac target changed during capture')
             owner.delivery.confirm()
-            if result.returncode or not self.approved():
+            if not self.approved():
                 raise PermissionError('Mac window capture is unavailable')
+            if result.returncode:
+                raise ValueError('Mac window capture failed')
             data = read_capture(path, height)
         return self.pixels(owner.server, data, height)

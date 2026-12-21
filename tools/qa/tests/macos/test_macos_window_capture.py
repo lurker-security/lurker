@@ -80,6 +80,15 @@ class MacWindowCaptureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             capture.read_capture(path, 848)
 
+    def test_failed_capture_with_access_is_an_error(self):
+        self.run.side_effect = None
+        self.run.return_value = Mock(returncode=1)
+        self.capture.pixels = Mock()
+        with self.assertRaisesRegex(ValueError, 'capture failed'):
+            self.capture(self.ui)
+        self.capture.pixels.assert_not_called()
+        self.assertFalse(list(self.root.iterdir()))
+
     def test_report_has_only_the_client_rgb_scanlines_and_mandatory_chunks(self):
         def fake_draw(context, rect, image):
             self.assertEqual((rect.width, rect.height), (1160, 848))
