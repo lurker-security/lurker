@@ -76,6 +76,9 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Remove L04, N04 and Y01 and the duplicate FreeBSD F01 procedure for UFS2.
   The 23 Linux, 36 NetBSD and worker, nine DragonFly BSD and six FreeBSD checks passed.
   All 1,935 active keys and their procedure digests matched the saved plan.
+- [x] Remove Y05, the DragonFly BSD directory drivers and the combined reboot procedure.
+  Keep both file vault reboot procedures. The 101 planner and 143 worker and driver checks passed.
+  The final 20 storage and reboot checks passed. All 1,935 definitions match the saved plan.
 - [ ] Check V05 again. Keep the FAT32 sync and busy mount failures in the report.
 - [x] Resolve the Mac system path for the job. The 27 controls passed. R06 verified the fixtures and CLI write.
 - [x] Verify release after an incomplete Mac desktop open. The recovery command checked the original inventory.
