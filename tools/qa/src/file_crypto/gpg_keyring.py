@@ -24,7 +24,8 @@ def observe_public_keys(data, *, profile='cv25519'):
             if fields[0] in {'pub', 'sub'}:
                 if len(fields) < 12 or fields[1] in {'r', 'e', 'd', 'i'} or not fields[3].isdigit():
                     raise ValueError('invalid or unusable public key')
-                current = {'kind': fields[0], 'algorithm': int(fields[3]), 'encryption': 'e' in fields[11]}
+                current = {'kind': fields[0], 'algorithm': int(fields[3]), 'encryption': 'e' in fields[11],
+                           'signing': 's' in fields[11]}
                 keys.append(current)
             elif fields[0] == 'fpr':
                 if (current is None or 'fingerprint' in current or len(fields) < 10
@@ -43,8 +44,8 @@ def observe_public_keys(data, *, profile='cv25519'):
         elif primary[0]['algorithm'] not in {22, 27} or primary[0]['encryption']:
             raise ValueError('Expected an Ed25519 primary key')
         elif profile == 'primary':
-            if len(keys) != 1:
-                raise ValueError('Unexpected subkey before key creation')
+            if len(keys) != 1 or not primary[0]['signing']:
+                raise ValueError('Expected only the primary signing key')
         elif (profile != 'cv25519' or len(keys) != 2 or len(recipients) != 1
               or recipients[0]['algorithm'] not in ECDH_ALGORITHMS):
             raise ValueError('Expected one ECDH encryption key')

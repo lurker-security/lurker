@@ -31,6 +31,7 @@ class PublicGnuPGKeyProfileTests(unittest.TestCase):
     def test_the_first_listing_must_have_a_single_primary_and_no_subkey(self):
         primary = LISTING.split(b'sub:')[0]
         self.assertTrue(observe_public_keys(primary, profile='primary')['valid'])
+        self.assertFalse(observe_public_keys(primary.replace(b'scESC', b'cEC'), profile='primary')['valid'])
         self.assertFalse(observe_public_keys(LISTING, profile='primary')['valid'])
         self.assertFalse(observe_public_keys(primary.replace(b':255:22:', b':255:18:'), profile='primary')['valid'])
 

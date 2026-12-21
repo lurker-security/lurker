@@ -20,7 +20,7 @@ GPG = r'''import os,pathlib,sys
 args=sys.argv[1:];home=pathlib.Path(args[args.index('--homedir')+1]);name=home.parent.name
 if '--quick-generate-key' in args:
  directory=home/'private-keys-v1.d';directory.mkdir(mode=0o700)
- assert args[-3:]==['ed25519','cert','0']
+ assert args[-3:]==['ed25519','cert,sign','0']
  (directory/'primary.key').write_bytes(b'PRIVATE-INERT-KEY-MATERIAL-291743')
 elif '--quick-add-key' in args:
  assert args[-4:]==[('A' if name=='alice' else 'C')*40,'cv25519','encr','0']

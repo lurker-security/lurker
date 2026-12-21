@@ -88,7 +88,7 @@ class GnuPGRecipients:
                 self.case.check('recipient-fixtures-ready', False)
             generate = [*self.native(name), '--pinentry-mode', 'loopback', '--passphrase=']
             public_keys = [*self.native(name), '--with-colons', '--with-fingerprint', '--with-fingerprint', '--list-keys']
-            primary = ('pqc', 'default') if self.key_type == 'pq' else ('ed25519', 'cert')
+            primary = ('pqc', 'default') if self.key_type == 'pq' else ('ed25519', 'cert,sign')
             self.command(name + '-recipient-generate', [*generate, '--quick-generate-key',
                          name + ' <' + name + '@lurker.invalid>', *primary, '0'], environment)
             fingerprint = None
