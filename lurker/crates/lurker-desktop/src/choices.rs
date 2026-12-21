@@ -270,24 +270,32 @@ fn refresh(w: &MainWindow) {
     w.invoke_destination_edited();
 }
 
-// A clear button leaves its editor in place until the next interaction.
-// Defer until after dispatch so the next click still hits its original button.
-pub fn finish_clear(w: &MainWindow) {
+// Record only the fields cleared before this click. The dispatch itself may
+// clear a different field, or resume editing one by opening a native picker.
+pub fn finish_clear(w: &MainWindow, row: usize) {
     let fields = w.get_fields();
-    for (i, mut field) in fields.iter().enumerate() {
-        if field.pending {
-            activate(&mut field, -1);
-            fields.set_row_data(i, field);
-            refresh(w);
-        }
+    if let Some(mut field) = fields.row_data(row).filter(|f| f.pending) {
+        activate(&mut field, -1);
+        fields.set_row_data(row, field);
+        refresh(w);
     }
+}
+
+pub fn editing(w: &MainWindow, row: usize) -> Option<Field> {
+    let fields = w.get_fields();
+    let mut field = fields.row_data(row)?;
+    if field.pending {
+        field.pending = false;
+        fields.set_row_data(row, field.clone());
+    }
+    Some(field)
 }
 
 fn generate(row: usize, window: &MainWindow) {
     if window.get_busy() {
         return;
     }
-    let Some(field) = window.get_fields().row_data(row) else {
+    let Some(field) = editing(window, row) else {
         return;
     };
     let Some(option) = selected(&field).filter(|a| a.generate) else {

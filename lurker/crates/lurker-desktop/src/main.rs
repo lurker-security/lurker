@@ -216,11 +216,12 @@ fn install_drop(window: &MainWindow) {
                 state: slint::winit_030::winit::event::ElementState::Released,
                 ..
             }
-        ) && w.get_fields().iter().any(|f| f.pending)
-        {
-            let _ = w
-                .as_weak()
-                .upgrade_in_event_loop(|w| choices::finish_clear(&w));
+        ) {
+            for (row, _) in w.get_fields().iter().enumerate().filter(|(_, f)| f.pending) {
+                let _ = w
+                    .as_weak()
+                    .upgrade_in_event_loop(move |w| choices::finish_clear(&w, row));
+            }
         }
         if matches!(event, WindowEvent::Focused(true)) {
             if w.get_action() == "session" {
@@ -403,7 +404,7 @@ fn bind(window: &MainWindow) {
         let index = index.max(0) as usize;
         let kind = if shredder::active(&w) {
             "file".to_owned()
-        } else if let Some(field) = w.get_fields().row_data(index) {
+        } else if let Some(field) = choices::editing(&w, index) {
             if field.kind == "mount" {
                 "folder".to_owned()
             } else {
@@ -1101,7 +1102,7 @@ mod tests {
         animate(&surface);
         assert_eq!(fields.row_data(1).unwrap().active, 0);
         assert!(fields.row_data(1).unwrap().value.is_empty());
-        choices::finish_clear(&w);
+        choices::finish_clear(&w, 1);
         assert_eq!(fields.row_data(1).unwrap().active, -1);
         w.invoke_expand(1, 1);
         assert!(fields.row_data(1).unwrap().value == "draft");
@@ -1109,6 +1110,31 @@ mod tests {
         assert!(choices::clear_credentials(&mut field));
         assert!(field.value.is_empty() && field.alternatives.iter().all(|o| o.draft.is_empty()));
         w.hide().unwrap();
+    }
+
+    #[test]
+    fn asynchronous_picker_retains_the_editor_after_clear() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.on_browse(|_| {});
+        w.set_fields(model(vec![
+            choices::target(lurker_core::actions::Action::Create),
+            choices::credential("Credential", true, Some("key-file")),
+        ]));
+        w.invoke_expand(1, 0);
+        update(&w, 1, "/first.key");
+        w.invoke_expand(1, -1);
+        assert!(w.get_fields().row_data(1).unwrap().pending);
+        choices::editing(&w, 1).unwrap();
+        choices::finish_clear(&w, 1);
+        update(&w, 1, "/replacement.key");
+        let field = w.get_fields().row_data(1).unwrap();
+        assert_eq!(field.active, 0);
+        let projected = choices::project(vec![field]);
+        assert_eq!(projected[0].key, "key-file");
+        assert_eq!(projected[0].value, "/replacement.key");
     }
 
     #[test]
