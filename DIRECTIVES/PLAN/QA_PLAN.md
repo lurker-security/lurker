@@ -51,9 +51,11 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   One check requires a native host. Preserve the first failed check.
 - [x] Check the combined CLI controls. Of 468 checks, 463 passed and five
   require native hosts. The inventory and all 296 document links passed.
-- [ ] Run the installed recovery command after collection. Verify these five
-  hosts against their original records. Check Fedora, FreeBSD, the Mac,
-  NetBSD and openSUSE.
+- [x] Check the late helper exit on Debian. The original exit record matches.
+  All 106 Linux checks passed. The first eight reports passed verification.
+  They contain 2,454 files and 21 of the 29 planned exclusions.
+- [ ] Run the installed recovery command after collection. Check Debian,
+  Fedora, FreeBSD, the Mac, NetBSD and openSUSE against the original records.
 - [ ] Verify the final reports and cleanup. Record unresolved results.
 - [ ] Check the OpenBSD and RPM changes with the installed suite.
 - [ ] Check the DragonFly BSD terminal after the timeout. Keep its lock while active.
@@ -187,7 +189,10 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Check Mac FUSE-T file identity across a rename. All 46 namespace and payload controls passed.
 - [x] Check Mac R08 after a change to the system status time. All 24 controls passed.
 - [x] Limit private command errors to fixed terms. All 61 terminal, helper and report controls passed.
-- [ ] Check the NetBSD FUSE probe, Linux L02 and Mac OpenSSL against the installed release.
+- [x] Check the NetBSD FUSE probe, Linux L02 and Mac OpenSSL against the installed release.
+  NetBSD R02 passed. The four active CryFS V02 cases failed after rename.
+  Debian passed L02. The openSUSE CLI failed to reopen the vault for the read.
+  Mac CMS cases failed to load the library. Keep these cases active.
 - [x] Check the Mac V02 rename and R08. Both R08 cases passed. V02 on
   gocryptfs and exFAT failed at child directory removal.
 - [ ] Check the NetBSD CGD errors and Ubuntu login vault errors in the next run.
@@ -232,7 +237,9 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Verify each Linux reader without input. Both checks identified the original private source.
   All 146 local lease and recovery controls passed. The change is in commit `a0824f714`.
 - [x] Verify that the recovery script restored and released Arch Linux, FreeBSD, Fedora and openSUSE.
-- [ ] Check the new L02, L03 and R02 procedures in the next run.
+- [x] Check the new L02, L03 and R02 procedures in the next run.
+  Debian passed all six. Both L03 cases passed on openSUSE.
+- [ ] Check R02 again on openSUSE with the corrected session path.
 - [x] Verify the six collected reports. All 2,176 files passed verification. The reports contain 1,059 case results.
   The user stopped the run before the coordinator could produce a complete report.
 
