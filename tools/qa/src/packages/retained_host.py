@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from dataclasses import asdict
 import hashlib
 from pathlib import Path
+import re
 
 from lurker_lab.common.layout import qa_directory
 from lurker_lab.common.lock import HostLock
@@ -14,6 +15,18 @@ from lurker_lab.suites.bundles import load_json, regular_bytes, verify_bundle
 from lurker_lab.suites.coordinator import round_host
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.schema import digest
+
+
+def run(target, python, program, request, *, admin=False, timeout=120):
+    argv = [target.identity.sudo, '-n'] if admin else []
+    result = target.transport.run([*argv, python, '-I', '-S', '-B', '-c', program],
+                                  data=json_bytes(request), timeout=timeout, check=False)
+    if result.returncode or result.stderr:
+        # Only show a fixed exception class and source line. Keep native output private.
+        frames = re.findall(rb'line (\d+), in ([a-zA-Z0-9_]+)', result.stderr)
+        location = b' '.join(frames[-1]).decode('ascii') if frames else 'unknown'
+        raise ValueError(f"Recovery stopped at {location} in {request.get('action', 'terminal')}.")
+    return load_json(result.stdout)
 
 
 class RetainedHost:

@@ -5,12 +5,12 @@ import inspect
 from pathlib import Path
 import re
 
-from lurker_lab.common.records import atomic_json, json_bytes, load_json
+from lurker_lab.common.records import atomic_json, load_json
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.interfaces.helper_create_facts import failed_create_source
 from lurker_lab.suites.packages import deb_transaction
-from lurker_lab.suites.packages.retained_host import RetainedHost
+from lurker_lab.suites.packages.retained_host import RetainedHost, run
 from lurker_lab.suites.schema import digest
 from .linux_install import native_programs
 from .linux_prompt_refusal import refusal_program, refused_format, refused_login_create
@@ -119,18 +119,6 @@ def recovery_inputs(target):
                              dict(kind=kind, reason='protocol', operation=str(job), transaction=fixture)]):
         raise ValueError('The original create prompt is unresolved.')
     return python, installed, package, expected, result, before
-
-
-def run(target, python, program, request, *, admin=False, timeout=120):
-    argv = [target.identity.sudo, '-n'] if admin else []
-    result = target.transport.run([*argv, python, '-I', '-S', '-B', '-c', program],
-                                  data=json_bytes(request), timeout=timeout, check=False)
-    if result.returncode or result.stderr:
-        # Only show a fixed exception class and source line. Keep native output private.
-        frames = re.findall(rb'line (\d+), in ([a-zA-Z0-9_]+)', result.stderr)
-        location = b' '.join(frames[-1]).decode('ascii') if frames else 'unknown'
-        raise ValueError(f"Recovery stopped at {location} in {request.get('action', 'terminal')}.")
-    return load_json(result.stdout)
 
 
 def restore_package(target, python, installed, package):
