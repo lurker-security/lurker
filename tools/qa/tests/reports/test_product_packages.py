@@ -1,14 +1,20 @@
 """Prove the public report is closed, reproducible and independent of private records."""
 
+from contextlib import redirect_stdout
 from dataclasses import replace
 from hashlib import sha256
+from io import StringIO
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 
 from lurker_lab.common.assets import asset_bytes
 from lurker_lab.suites.classification import CaseResult, HostEvidence, unavailable
-from lurker_lab.suites.reports.product_packages import host_package, consolidate, verify_links
+from lurker_lab.suites.cli import main
+from lurker_lab.suites.reports.product_packages import host_package, consolidate, manifest, verify_links
+from lurker_lab.suites.reports.verify_package import verify_package
 from reports.test_evidence import sample
 
 
@@ -31,6 +37,67 @@ class ProductReportTests(unittest.TestCase):
         payload = {"report/" + k: v for k, v in files.items()}
         return SimpleNamespace(files=self.bundle.files | payload, json=self.bundle.json,
                                read=lambda k: payload[k] if k in payload else self.bundle.read(k))
+
+    def save(self, files):
+        root = Path(self.enterContext(TemporaryDirectory())) / "report"
+        for name, data in files.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        return root
+
+    def test_copied_reports_verify_without_a_site_or_archive(self):
+        _, files = host_package(self.frozen, self.host, self.bundle)
+        _, _, full = consolidate(self.frozen, [self.host], {"debian": self.transport(files)})
+        for scope, payload in (("debian", files), ("round", full)):
+            with self.subTest(scope=scope), redirect_stdout(StringIO()) as output:
+                self.assertEqual(main(["verify-report", str(self.save(payload))]), 0)
+                result = json.loads(output.getvalue())
+                self.assertEqual((result["scope"], result["verified_files"]), (scope, len(payload)))
+                self.assertEqual(result["verdict"], "FAIL")
+
+    def test_changed_missing_extra_and_linked_files_fail_verification(self):
+        _, files = host_package(self.frozen, self.host, self.bundle)
+        root = self.save(files)
+        path = root / next(k for k in files if k.startswith("logs/"))
+        path.write_bytes(b"edited")
+        with self.assertRaisesRegex(ValueError, "manifest"):
+            verify_package(root)
+        path.unlink()
+        with self.assertRaisesRegex(ValueError, "manifest"):
+            verify_package(root)
+        path.symlink_to(root / "index.html")
+        with self.assertRaisesRegex(ValueError, "link"):
+            verify_package(root)
+        extra = files | {"cache.txt": b"temporary"}
+        extra["manifest.json"] = manifest(extra)
+        with self.assertRaisesRegex(ValueError, "unrelated"):
+            verify_package(self.save(extra))
+
+    def test_evidence_has_to_match_the_case_after_copy(self):
+        report, files = host_package(self.frozen, self.host, self.bundle)
+        row = report["cases"][0]
+        for key, contents in (("data", json.dumps(json.loads(files[row["data"]]) | {"status": "PASS"}).encode()),
+                              ("log", b"another case")):
+            with self.subTest(key=key):
+                changed = files | {row[key]: contents}
+                changed["manifest.json"] = manifest(changed)
+                with self.assertRaisesRegex(ValueError, "case"):
+                    verify_package(self.save(changed))
+
+    def test_a_new_top_manifest_cannot_hide_an_invalid_host_or_bad_summary(self):
+        _, files = host_package(self.frozen, self.host, self.bundle)
+        _, _, full = consolidate(self.frozen, [self.host], {"debian": self.transport(files)})
+        changed = full | {"hosts/debian/index.html": b"edited"}
+        changed["manifest.json"] = manifest(changed)
+        with self.assertRaisesRegex(ValueError, "manifest|link"):
+            verify_package(self.save(changed))
+        result = json.loads(full["results.json"])
+        result["cases"][0]["title"] = "Changed"
+        full["results.json"] = json.dumps(result).encode()
+        full["manifest.json"] = manifest(full)
+        with self.assertRaisesRegex(ValueError, "consolidated"):
+            verify_package(self.save(full))
 
     def test_closed_package_replays_with_matching_files_and_links(self):
         result, files = host_package(self.frozen, self.host, self.bundle)

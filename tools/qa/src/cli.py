@@ -44,6 +44,8 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="action", required=True)
     comparison = commands.add_parser("compare", help="replay and compare three complete package rounds offline")
     comparison.add_argument("archives", nargs=3, type=Path, metavar="ROUND_DIRECTORY")
+    verify = commands.add_parser("verify-report", help="check one copied host or coordinator report offline")
+    verify.add_argument("directory", type=Path)
     report = commands.add_parser("report")
     report.add_argument("--round", required=True)
     report.add_argument("--output-root", type=Path, required=True)
@@ -96,6 +98,10 @@ def main(argv=None):
     recover.add_argument("--host", choices=("macos", "gentoo", "freebsd", *BSD_HOSTS, *PROMPT_HOSTS), required=True)
     args = parser.parse_args(argv)
     try:
+        if args.action == "verify-report":
+            from .reports.verify_package import verify_package
+            sys.stdout.write(json_bytes(verify_package(args.directory)).decode())
+            return 0
         if args.action == "compare":
             from lurker_lab.suites.planning.repeats import compare_repeats, read_repeat
             if len({path.resolve() for path in args.archives}) != 3:

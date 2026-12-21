@@ -30,6 +30,8 @@ class Links(HTMLParser):
                     raise ValueError("Duplicate report anchor")
                 self.ids.add(value)
             if key in {"href", "src"}:
+                if not value:
+                    raise ValueError("Missing report link")
                 self.targets.append(value)
 
 
@@ -51,6 +53,12 @@ def identity(frozen, scope):
                 plan_sha256=frozen["plan_sha256"], created=plan["created"])
 
 
+def manifest(files):
+    members = [{"path": evidence_path(path), "bytes": len(data), "sha256": sha256(data).hexdigest()}
+               for path, data in sorted(files.items()) if path != "manifest.json"]
+    return json_bytes(dict(schema=1, files=members))
+
+
 def package(frozen, result, files):
     groups = []
     for key, label in GROUPS.items():
@@ -61,9 +69,7 @@ def package(frozen, result, files):
     context = dict(result=result, groups=groups, issues=issues, limits=frozen["presentation"]["limits"])
     files["index.html"] = render(frozen["files"]["report.html.j2"], context, "summary")
     files["results.json"] = json_bytes(result)
-    members = [{"path": evidence_path(path), "bytes": len(data), "sha256": sha256(data).hexdigest()}
-               for path, data in sorted(files.items())]
-    files["manifest.json"] = json_bytes(dict(schema=1, files=members))
+    files["manifest.json"] = manifest(files)
     verify_links(files)
     return files
 
