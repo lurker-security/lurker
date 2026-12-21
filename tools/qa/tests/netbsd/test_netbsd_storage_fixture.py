@@ -93,6 +93,58 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "uncertain"):
                     request("retire")
 
+    def test_recheck_only_observes_the_original_pending_final_close(self):
+        from hashlib import sha256
+        from types import SimpleNamespace
+        from lurker_lab.suites.netbsd.netbsd_storage_fixture import NETBSD_FIXTURE_SCOPE
+        from lurker_lab.suites.netbsd import netbsd_close_recovery as recovery
+
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        prefix = "lurker_lab.suites.netbsd.netbsd_storage_fixture."
+        tx, owner = "f" * 32, {"uid": os.getuid()}
+        work = base / tx
+        journal = work / "journal"
+        journal.mkdir(parents=True)
+        source = work / "source"
+        source.mkdir()
+        (work / "mnt").mkdir()
+        for name in ("image", "image.cgdparams"):
+            (source / name).touch()
+        claim = dict(transaction=tx, lock=owner, scope=NETBSD_FIXTURE_SCOPE, image=str(source / "image"),
+                     source={"inode": 11}, source_parent=str(source), mountpoint=str(work / "mnt"))
+        state = dict(status="open", next_phase=2, sequence=8, pending_action="observe-close-verify",
+                     current_chain={"original": True})
+        expected = dict(schema=1, claim=claim, state=state)
+        packet = dict(schema=1, action="observe-close-verify", transaction=tx, lock=owner)
+        atomic_json(journal / "claim.json", claim)
+        atomic_json(journal / "state.json", state)
+        released = dict(kernel_vnodes=0, kernel_cgd=0, process_references=0)
+        target = SimpleNamespace(owner=owner, binding=dict(host="netbsd"), output=base)
+
+        check = sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest()
+        programs = {k: administrator_netbsd_fixture_source(recheck=k) for k in (None, check)}
+
+        def dispatch(target, python, program, packet, **options):
+            recheck = check if packet["action"] == "observe-close-verify" else None
+            self.assertIn(f"RECHECK = {recheck!r}", program)
+            return netbsd_fixture_operation(packet, recheck=recheck)
+
+        with (patch(prefix + "NETBSD_FIXTURE_BASE", str(base)), patch(prefix + "guard_owner", return_value=owner),
+              patch(prefix + "root_path", side_effect=lambda path, *args, **kwargs: path),
+              patch(prefix + "save_record", side_effect=atomic_json), patch(prefix + "netbsd_fixture_mounts"),
+              patch(prefix + "netbsd_fixture_source"), patch(prefix + "netbsd_storage_released", return_value=released),
+              patch.object(recovery, "administrator_netbsd_fixture_source", side_effect=lambda recheck: programs[recheck]),
+              patch.object(recovery, "run", side_effect=dispatch)):
+            with self.assertRaisesRegex(ValueError, "uncertain"):
+                netbsd_fixture_operation(packet)
+            with self.assertRaisesRegex(ValueError, "differs"):
+                netbsd_fixture_operation(packet, recheck="0" * 64)
+            self.assertTrue((source / "image").exists())
+            recovery.release_closed(target, "python", expected)
+            self.assertFalse(source.exists())
+            recovery.release_closed(target, "python", expected)
+            self.assertEqual(json.loads((base / "retired-cgd.json").read_bytes())["release"], released)
+
     def test_configured_close_has_a_protected_cgd_source_directory(self):
         prefix = "lurker_lab.suites.netbsd.netbsd_storage_fixture."
         owner = {"uid": os.getuid()}

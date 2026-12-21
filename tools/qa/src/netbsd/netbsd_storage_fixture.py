@@ -1,7 +1,9 @@
 """Own the private NetBSD storage fixture and observe its native lifecycle."""
 
 import fcntl
+import hashlib
 import inspect
+import json
 import os
 from pathlib import Path
 import pwd
@@ -150,7 +152,7 @@ def shutdown_export_record(owner, boot, chain, *, observe=False):
         os.fsync(file.fileno())
 
 
-def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, allow_reboot=False):
+def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, allow_reboot=False, recheck=None):
     actions = {"prepare", "inspect", "bind-source", "verify-closed", "retire", "observe-payload"}
     actions.update(prefix + phase for prefix in ("observe-open-", "observe-close-") for phase in NETBSD_FIXTURE_PHASES)
     if allow_reboot:
@@ -243,7 +245,13 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
                 allowed.update({"reboot-ready", "observe-reboot"})
         else:
             allowed = set()
-        if action not in allowed or state["pending_action"] is not None:
+        if recheck is not None:
+            # Only recovery can repeat the read-only observation of a completed CLI close.
+            current = json.dumps(dict(schema=1, claim=claim, state=state), sort_keys=True).encode()
+            if (action != "observe-close-verify" or action != state["pending_action"]
+                    or hashlib.sha256(current).hexdigest() != recheck):
+                raise ValueError("The recovery check differs from the pending NetBSD close.")
+        if action not in allowed or (state["pending_action"] is not None and recheck is None):
             raise ValueError("NetBSD fixture action changed order or has an uncertain earlier observation")
         state.update(sequence=state["sequence"] + 1, pending_action=action)
         save_record(journal / "state.json", state)
@@ -331,12 +339,12 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
         os.close(descriptor)
 
 
-def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False, allow_reboot=False):
+def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False, allow_reboot=False, recheck=None):
     source = ("import base64,fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n"
               "from pathlib import Path\n_probe_children = []\n")
     for name, value in (("NETBSD_FIXTURE_BASE", NETBSD_FIXTURE_BASE), ("NETBSD_FIXTURE_SCOPE", NETBSD_FIXTURE_SCOPE),
                         ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES), ("CONFIGURED_CLOSE", configured_close),
-                        ("FFS1", ffs1), ("ALLOW_REBOOT", allow_reboot),
+                        ("FFS1", ffs1), ("ALLOW_REBOOT", allow_reboot), ("RECHECK", recheck),
                         ("RECEIPT_NAME", RECEIPT_NAME), ("REQUEST_NAME", REQUEST_NAME)):
         source += name + " = " + repr(value) + "\n"
     source += f'CGD_PARAMETERS = re.compile({CGD_PARAMETERS.pattern!r})\nCGD_DISKLABEL_MOUNTS = {CGD_DISKLABEL_MOUNTS!r}\n'
@@ -363,7 +371,7 @@ try:
     raw = sys.stdin.buffer.read(32769)
     if len(raw) > 32768:
         raise ValueError("NetBSD fixture request exceeds its bound")
-    result = netbsd_fixture_operation(load_json(raw), configured_close=CONFIGURED_CLOSE, ffs1=FFS1, allow_reboot=ALLOW_REBOOT)
+    result = netbsd_fixture_operation(load_json(raw), configured_close=CONFIGURED_CLOSE, ffs1=FFS1, allow_reboot=ALLOW_REBOOT, recheck=RECHECK)
     print(json.dumps(result, sort_keys=True, allow_nan=False), flush=True)
 except Exception as error:
     print(json.dumps({"schema": 1, "state": "refused", "error_type": type(error).__name__}), flush=True)

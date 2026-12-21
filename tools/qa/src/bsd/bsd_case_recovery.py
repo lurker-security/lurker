@@ -28,7 +28,8 @@ def recovery_inputs(target):
     rows = [r for r in target.plan['plan'] if r['host'] == host and
             (r['id'] in {'B05', 'B06'} or Path(case_path(r['key'])).stem in retained)]
     ids = sorted(r['id'] for r in rows)
-    if ids != ['B05', 'B06', 'V07'] and not (host == 'openbsd' and ids == ['B05', 'B06', 'S06']):
+    if (ids != ['B05', 'B06', 'V07'] and not (host == 'openbsd' and ids == ['B05', 'B06', 'S06'])
+            and not (host == 'netbsd' and ids == ['B05', 'B06', 'V05'])):
         raise ValueError('One retained BSD case and its installation records are required.')
     selected = ids[-1]
     cases = {r['id']: bundle.json(case_path(r['key'])) for r in rows}
@@ -56,6 +57,10 @@ def recovery_inputs(target):
     work = target.job / 'cases' / prefix[selected]
     if case['artifact_sha256'] != artifact or case['status'] != 'FAIL':
         raise ValueError('The original installed case must have failed.')
+    if selected == 'V05':
+        from ..netbsd.netbsd_close_recovery import pending_close
+        check = pending_close(target, case, work, evidence)
+        return python, transaction, artifact, work, evidence('V05', 'storage-before'), None, check
     if selected == 'S06':
         from ..openbsd.openbsd_desktop_recovery import desktop_inputs
         return python, transaction, artifact, work, *desktop_inputs(target, case, work, evidence)
@@ -112,7 +117,7 @@ def verify_state(request):
             except ProcessLookupError:
                 continue
             raise ValueError('A retained desktop process ID is still in use.')
-    elif not verify_destination(request['work'], request['uid'], SENTINEL):
+    elif not request.get('released') and not verify_destination(request['work'], request['uid'], SENTINEL):
         raise ValueError('The destination changed.')
     archive = Path(request['archive'])
     if archive.is_symlink() or hashlib.sha256(archive.read_bytes()).hexdigest() != request['sha256']:
@@ -126,15 +131,20 @@ def verify_state(request):
 def recover_bsd(root, site, host):
     with collection_lock(root / 'launch'):
         target = RetainedHost(root, site, host)
-        python, transaction, artifact, work, before, desktop, pids = recovery_inputs(target)
+        python, transaction, artifact, work, before, desktop, resource = recovery_inputs(target)
+        check = resource if host == 'netbsd' and isinstance(resource, dict) else None
         module, mutation = HOSTS[host]
         with target.restore(transaction) as pending:
             if pending:
+                if check is not None:
+                    from ..netbsd.netbsd_close_recovery import release_closed
+                    release_closed(target, python, check)
                 launch = load_json(regular_bytes(root, f'launch/{host}/request.json'))
                 program = '\n'.join(['import json, sys', f'SENTINEL = {SENTINEL!r}',
                                      inspect.getsource(verify_destination), inspect.getsource(verify_state),
                                      'print(json.dumps(verify_state(json.load(sys.stdin))))'])
-                request = dict(action='check-storage', work=str(work), pids=pids, uid=target.identity.uid, module=module,
+                request = dict(action='check-storage', work=str(work), uid=target.identity.uid, module=module,
+                               pids=[] if check is not None else resource, released=check is not None,
                                archive=launch['tools_path'], sha256=sha256_file(root / 'tools.zip'), sudo=target.identity.sudo)
                 if run(target, launch['python'], program, request, timeout=180) != before:
                     raise ValueError('The original BSD storage inventory changed.')

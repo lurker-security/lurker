@@ -132,6 +132,10 @@ CryFS session, the private CLI and the original APFS image. Check that
 both processes have exited. Keep the original failure in the report.
 Release only the test image after the CLI removes its session.
 
+For NetBSD V05, check that the last CLI close succeeded. If the resource
+check failed, verify the original journal before the script checks for
+references again. Keep the first failure. Do not repeat the CLI close.
+
 For a stopped worker from an earlier boot, collect its saved case records
 first. The recovery command checks the original lock, package transaction
 and resource records. A change of boot ID alone does not permit cleanup.
