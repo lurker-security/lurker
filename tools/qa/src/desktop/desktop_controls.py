@@ -61,10 +61,17 @@ def _title(rows, scale=1):
     return _area(rows, round(294 * scale), round(96 * scale), 430, round(47 * scale))
 
 
-def _page(rows, tab, *, empty=False):
+def _page(rows, tab, *, row=133, empty=False):
     return (_paint(rows, TABS[tab], 25, "414145")
-            and _paint(rows, 22, 133, "151517" if empty else "891e29")
+            and _paint(rows, 22, row, "151517" if empty else "891e29")
             and _paint(rows, 270, 125, "1d1d1f") and max(_title(rows)) > 180)
+
+
+def _warning(rows):
+    # Count the orange pixels in the error heading. Allow for font smoothing.
+    heading = _area(rows, 275, 240, 180, 40)
+    return sum(red > 175 and red - green > 60 and 0 <= green - blue < 40
+               for red, green, blue in zip(heading[::3], heading[1::3], heading[2::3])) >= 12
 
 
 def _vault_actions(system):
@@ -162,6 +169,21 @@ class _Controls:
         self.key("return")
         self.observe("dark", lambda r: _page(r, "file") and not _paint(r, 172, 157, "3c3c41"))
 
+    def file_options(self):
+        self.click(950, 302)
+        self.observe("method-menu", lambda r: _paint(r, 1020, 343, "402120"))
+        self.click(930, 343)
+        self.observe("age", lambda r: not _paint(r, 1020, 343, "402120"))
+        self.click(355, 670)
+        options = self.observe("file-options", lambda r: _paint(r, 950, 716, "2b2b2e"))
+        unchecked = _area(options, 480, 705, 40, 21)
+        self.click(910, 716)
+        self.observe("override-on", lambda r: _area(r, 480, 705, 40, 21) != unchecked)
+        self.click(890, 716)
+        self.observe("override-off", lambda r: _area(r, 480, 705, 40, 21) == unchecked)
+        self.click(355, 670)
+        self.observe("basic", lambda r: _paint(r, 950, 716, "1d1d1f"))
+
     def fields(self, initial):
         # Use synthetic names only. Never open a picker or enter a credential.
         source, output = b"qa-sample.txt", b"qa-copy.age"
@@ -186,19 +208,24 @@ class _Controls:
                      and _area(r, 523, 429, 200, 82) == _area(initial, 523, 429, 200, 82))
 
     def refusal(self):
-        # The empty File form must fail before the application can start work.
+        # Both empty File forms must fail before the application can start work.
         self.click(1004, 780)
-        self.observe("file-refusal", lambda r: _area(r, 275, 240, 180, 40).count(bytes.fromhex("ff796b")) >= 5)
+        self.observe("file-refusal", _warning)
         self.read_back(450, 338, b"Invalid arguments for encrypt. Run lurker encrypt --help.")
         self.click(830, 550)
-        return self.observe("done", lambda r: _page(r, "file"))
+        rows = self.observe("done", lambda r: _page(r, "file"))
+        self.actions(rows, (("decrypt", 171),))
+        self.click(1004, 780)
+        self.observe("decrypt-refusal", _warning)
+        self.key("escape")
+        self.observe("escape", lambda r: _page(r, "file", row=171) and not _warning(r))
 
     def file(self):
         self.click(TABS["file"], 36)
         initial = self.observe("file", lambda r: _page(r, "file") and _paint(r, 350, 220, "321d21"))
+        self.file_options()
         self.fields(initial)
-        rows = self.refusal()
-        self.actions(rows, (("decrypt", 171),))
+        self.refusal()
         self.click(1040, 36)
         rows = self.observe("file-zoom", lambda r: _paint(r, 238, 120, "1d1d1f"))
         self.actions(rows, (("passphrase", 251), ("key-file", 289), ("key-pair", 327), ("metadata", 407),

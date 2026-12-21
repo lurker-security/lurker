@@ -70,6 +70,11 @@ def screens(system):
         for row in (133, 171, 209):
             yield image("directory", row)
     yield image("file")
+    yield image("file", markers=[(1020, 343, "402120")])
+    yield image("file")
+    for color in ("101012", "bd2030", "101012"):
+        yield image("file", markers=[(950, 716, "2b2b2e"), (500, 716, color)])
+    yield image("file")
     yield image("file", light=True)
     yield image("file", light=True, markers=[(172, 119, "3c3c41")])
     yield image("file", markers=[(172, 82, "3c3c41")])
@@ -79,6 +84,8 @@ def screens(system):
     yield image("file")
     yield image("file", markers=[(310, 254, "ff796b")])
     yield image("file")
+    yield image("file", 171)
+    yield image("file", 171, markers=[(310, 254, "ed7768")])
     yield image("file", 171)
     for row in (171, 251, 289, 327, 407, 487, 525, 563, 643, 681, 761, 841):
         yield image("file", row, scale=0.9)
@@ -110,7 +117,8 @@ class ControlChecks(unittest.TestCase):
                 self.assertEqual(selections, [b"qa-sample.txt", b"qa-copy.age", b"qa-sample.txt",
                                                b"Invalid arguments for encrypt. Run lurker encrypt --help."])
                 clicks = [(req["x"], req["y"]) for req in requests if req["action"] == "click"]
-                self.assertEqual([x for x, y in clicks if y == 780], [850, 1004])
+                self.assertEqual([x for x, y in clicks if y == 780], [850, 1004, 1004])
+                self.assertEqual([req.get("key") for req in requests].count("escape"), 1)
                 self.assertEqual((1020, 270) in clicks, system == "Linux")
                 self.assertEqual(clicks.count((80, 171)), 2 if system == "DragonFly" else 3)
                 self.assertEqual((80, 758) in clicks, system == "Linux")
@@ -151,6 +159,28 @@ class ControlChecks(unittest.TestCase):
         with self.assertRaisesRegex(DesktopInputUnavailable, "desktop-controls-decrypt"):
             ui.actions(unchanged, (("decrypt", 171),))
         owner.dispatch.assert_called_once()
+
+    @patch.object(controls.time, "sleep")
+    def test_unchanged_override_stops_before_text_or_submit(self, sleep):
+        owner = Mock()
+        menu = image("file", markers=[(1020, 343, "402120")])
+        unchecked = image("file", markers=[(950, 716, "2b2b2e")])
+        ui = controls._Controls(owner, Mock(side_effect=[image("file"), menu, image("file")] + [unchecked] * 11))
+        with self.assertRaisesRegex(DesktopInputUnavailable, "desktop-controls-override-on"):
+            ui.file()
+        self.assertEqual([c.args[0]["y"] for c in owner.dispatch.call_args_list], [36, 302, 343, 670, 716])
+
+    @patch.object(controls.time, "sleep")
+    def test_form_must_reset_before_a_refusal_check(self, sleep):
+        owner = Mock()
+        frames = [image("file", light=True), image("file", light=True, markers=[(172, 119, "3c3c41")]),
+                  image("file", markers=[(172, 82, "3c3c41")]), image("file"),
+                  image("file", markers=[(1030, 438, "101012")]), image("file", markers=[(900, 360, "f7f6f5")])]
+        retained = image("file", markers=[(580, 440, "f7f6f5")])
+        ui = controls._Controls(owner, Mock(side_effect=frames + [retained] * 10))
+        with self.assertRaisesRegex(DesktopInputUnavailable, "desktop-controls-reset"):
+            ui.fields(controls._pixels(image("file")))
+        self.assertEqual(owner.dispatch.call_args.args[0], {"action": "click", "x": 850, "y": 780})
 
     def test_lost_ownership_stops_before_capture_or_input(self):
         owner, capture = Mock(), Mock()
