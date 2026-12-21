@@ -25,7 +25,9 @@ Review the list when a host receives a GnuPG update.
 
 ## Abort a test round
 
-The command and the local checks are complete. Check the installed command and the report.
+The command and the local checks are complete. The installed command and
+collection preserved all eleven reports from the stopped round. The offline
+check verified the partial report. Recovery released the remaining locks.
 
 Add this command to the coordinator.
 

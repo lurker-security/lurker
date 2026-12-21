@@ -12,14 +12,17 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 
 - [x] Verify the latest release and its package origins. Identify the logs and locks for this work.
   All eleven files match the size and SHA-256 in the release manifest.
-  Six locks still belong to the previous round. All six hosts have a new boot ID.
+  The previous round held six locks across a restart.
 - [x] Add the four host exclusion rules. Check selection, preflight and plan replay.
   The CLI plan has 1,787 product cases. The rules exclude 29. The plan has 22 installation steps.
 - [ ] Check the reported counts and reasons in the installed run.
 - [x] Add the abort command. Check the stop request, worker identity, cleanup and partial reports.
   The local checks cover a stop before launch, a stop during a case and a second collection.
   The worker completes the current case before it restores the installation.
-- [ ] Recover the previous interruption. Preserve unrelated work and the selected release.
+- [x] Recover the previous interruption. Preserve unrelated work and the selected release.
+  The installed abort and collection commands preserved all eleven reports.
+  Revision 2 marks the interruption. The offline check verified 4,015 files.
+  The recovery command released the six locks. All eleven hosts are free.
 - [ ] Remove old build and test output on the six Linux and four BSD hosts. Verify free space.
 - [x] Add the complete CLI selection. Check the case order and scope on all eleven host plans.
 - [ ] Check the installed CLI selection on the coordinator. Exclude all desktop and helper cases.
