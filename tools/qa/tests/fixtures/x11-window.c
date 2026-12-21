@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
     if (!display) return 2;
     int form = !strcmp(mode, "form");
     Window window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0,
-                                       form ? 1340 : 640, form ? 860 : 480, 0, 0, 0);
+                                       form ? 1160 : 640, form ? 820 : 480, 0, 0, 0);
     XStoreName(display, window, "Lurker");
     unsigned long pid = (unsigned long)getpid() + (!strcmp(mode, "wrong-pid") ? 1 : 0);
     XChangeProperty(display, window, XInternAtom(display, "_NET_WM_PID", False), XA_CARDINAL, 32,

@@ -39,7 +39,7 @@ class NativeX11ProbeTests(unittest.TestCase):
         cls.observer = compile_x11_probe(cls.root / "observer", tool("cc"), query)["path"]
         cls.fixture = cls.root / "window-fixture"
         argv = commands[0].copy()
-        argv[argv.index(str(cls.root / "observer/x11-probe.c"))] = str(Path(__file__).parents[2] / "fixtures/x11-window.c")
+        argv[argv.index(str(cls.root / "observer/x11-probe.c"))] = str(Path(__file__).parents[1] / "fixtures/x11-window.c")
         argv[argv.index("-o") + 1] = str(cls.fixture)
         query(argv)
         number = next(n for n in range(187, 287) if not Path(f"/tmp/.X{n}-lock").exists()
