@@ -16,6 +16,18 @@ from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class FreeBSDPreferencesTests(unittest.TestCase):
+    def test_cryfs_create_allows_for_the_temporary_mount_and_close(self):
+        lifecycle = DirectoryPreferences.__new__(DirectoryPreferences)
+        lifecycle.identity = SimpleNamespace(system="FreeBSD")
+        lifecycle.cli, lifecycle.environment, lifecycle.inputs = "lurker", {}, Mock()
+        lifecycle.case = Mock(recipe={"parameters": {}})
+        lifecycle.case.private_terminal_operation.return_value = dict(protocol_valid=True, status="completed",
+            argv=[], exit=0, duration_ms=192000, published_log=None)
+        for method, action, limit in (("cryfs", "create", 420), ("cryfs", "mount", 150), ("pefs", "create", 150)):
+            lifecycle.backend = method
+            lifecycle.terminal(action, action, ["vault"], b"test")
+            self.assertEqual(lifecycle.case.private_terminal_operation.call_args.kwargs["timeout_seconds"], limit)
+
     def test_credential_refusals_use_one_private_prompt_and_leave_the_original_paths(self):
         work = Path(self.enterContext(tempfile.TemporaryDirectory()))
         vault, point = work / 'vault', work / 'mount'

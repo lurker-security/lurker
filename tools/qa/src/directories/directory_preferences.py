@@ -267,8 +267,10 @@ class DirectoryPreferences:
         command = self.cli_argv(action, operands)
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
         mode = self.case.recipe['parameters'].get('terminal_input')
+        # Creation also mounts, initializes and closes the temporary CryFS directory.
+        timeout = 420 if self.identity.system == 'FreeBSD' and self.backend == 'cryfs' and action == 'create' else 150
         result = self.case.private_terminal_operation(label, command, self.case.work, self.environment, self.inputs,
-                                                      prompts, [secret] * len(prompts), timeout_seconds=150, credential_mode=mode)
+                                                      prompts, [secret] * len(prompts), timeout_seconds=timeout, credential_mode=mode)
         terminal_check(self.case, label + '-terminal-protocol', result)
         self.case.check(label + '-exit', result['exit'])
 
