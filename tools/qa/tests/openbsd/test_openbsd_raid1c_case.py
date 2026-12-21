@@ -1,13 +1,15 @@
 """Check the installed RAID1C commands with synthetic observations."""
 
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import Mock, call
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.openbsd.openbsd_raid1c_case import OpenBSDRaid1c
 from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (
-    openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_passphrase_recipe, openbsd_raid1c_survivor_recipe,
+    openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe,
+    openbsd_raid1c_passphrase_recipe, openbsd_raid1c_survivor_recipe,
 )
 
 
@@ -54,3 +56,21 @@ class OpenBSDRaid1cCaseTests(unittest.TestCase):
             mirror.case.work, {})
         mirror.released.assert_called_once_with('closed')
         self.assertEqual(mirror.close_argv(), [*mirror.sudo, mirror.binary, 'unmount', '--method', 'raid1c', '/case/mnt'])
+
+    def test_o03_requires_the_correct_diagnostic_and_exit_code_for_each_refusal(self):
+        mirror = self.mirror
+        mirror.environment, mirror.inputs = {}, Mock()
+        mirror.hashes, mirror.released, mirror.private_record = Mock(), Mock(return_value=True), Mock()
+        status = dict(protocol_valid=True, status='completed', argv=[], duration_ms=0, published_log='command.log')
+        for code, correct, accepted in ((1, True, True), (1, False, False), (True, True, False),
+                                        (2, True, False), (101, True, False), (-11, True, False)):
+            with self.subTest(exit=code, correct=correct), tempfile.TemporaryDirectory() as root:
+                mirror.sources = Path(root) / 'mirror'
+                mirror.case = Mock(recipe=openbsd_raid1c_input_refusal_recipe())
+                diagnostics = [{'identical-members': True}, {'native-keydisk': True}]
+                if not correct:
+                    diagnostics.reverse()
+                mirror.case.private_operation.side_effect = [status | dict(exit=code, diagnostics=row) for row in diagnostics]
+                mirror.refuse_member_and_keyfile()
+                for label in ('duplicate-member', 'crypto-keyfile'):
+                    mirror.case.check.assert_any_call(label + '-refused', accepted)

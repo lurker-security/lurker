@@ -462,8 +462,9 @@ class OpenBSDRaid1c:
             result = case.private_operation(label, [*self.sudo, self.binary, *argv], case.work,
                                             self.environment, self.inputs, timeout_seconds=120)
             terminal_check(case, label + '-terminal-protocol', result)
-            case.check(label + '-refused', type(result['exit']) is int and result['exit'] > 0
-                       and any(result['diagnostics'].values()))
+            expected = case.recipe['parameters']['private_diagnostics'][label]
+            case.check(label + '-refused', type(result['exit']) is int and result['exit'] == 1
+                       and all(result['diagnostics'].get(name) is True for name in expected))
             case.check(label + '-native-state-preserved', self.released(label + '-released'))
             after = self.hashes()
             case.add_evidence(label + '-original-files', {'before': initial, 'after': after})
