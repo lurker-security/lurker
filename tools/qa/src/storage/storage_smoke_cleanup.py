@@ -3,13 +3,11 @@
 import os
 import platform
 
-from lurker_lab.suites.freebsd.freebsd_state import storage_restored as freebsd_storage_restored
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from lurker_lab.suites.linux.linux_metadata_recipe import VERACRYPT_OPERATION
-from lurker_lab.suites.linux.linux_state import storage_restored as linux_storage_restored
 from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
-from .storage_inventory import capture_storage
+from .storage_inventory import capture_storage, restored
 
 
 def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,before):
@@ -63,12 +61,7 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
             else:facts['no_fixture_created']=True
             if not case.retained and (unused or facts['retired']):
                 _,after=capture_storage(case,inputs,identity,environment,'storage-after',cleanup=True)
-                if identity.system == 'FreeBSD':
-                    facts['inventory_restored'] = freebsd_storage_restored(before, after)
-                elif identity.system == 'Linux':
-                    facts['inventory_restored'] = linux_storage_restored(before, after)
-                else:
-                    facts['inventory_restored'] = before.get('valid') is True and after.get('valid') is True and after == before
+                facts['inventory_restored'] = restored(identity.system, before, after)
                 facts['clean']=facts['inventory_restored'] and (unused or facts['retired'])
     except (OSError,ValueError,KeyError,TypeError,RuntimeError) as error:
         facts['error_type']=type(error).__name__

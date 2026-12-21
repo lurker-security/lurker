@@ -43,7 +43,7 @@ class DesktopStorageCleanupControls(unittest.TestCase):
         self.fixture.call = Mock(side_effect=native)
 
     def cleanup(self, closed=True):
-        return cleanup_desktop_storage(self.case, None, None, {}, self.fixture, self.before, closed)
+        return cleanup_desktop_storage(self.case, None, SimpleNamespace(system="Linux"), {}, self.fixture, self.before, closed)
 
     def test_closed_fixture_is_verified_then_retired_once(self):
         self.assertTrue(self.cleanup()['clean'])
@@ -63,6 +63,13 @@ class DesktopStorageCleanupControls(unittest.TestCase):
         self.assertEqual(self.case.cleanup, 'retained')
         self.fixture.call.assert_not_called()
         self.inventory.assert_not_called()
+
+    def test_only_native_proof_can_accept_new_idle_loop_devices(self):
+        after = self.before | {'devices': [{'name': 'loop7'}]}
+        self.inventory.return_value = (None, after)
+        with patch('lurker_lab.suites.storage.storage_inventory.linux_storage_restored', return_value=True) as proof:
+            self.assertTrue(self.cleanup()['clean'])
+            proof.assert_called_once_with(self.before, after)
 
     def test_live_display_prevents_native_dispatch(self):
         self.refused(False)

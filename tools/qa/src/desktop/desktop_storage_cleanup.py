@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_inventory import capture_storage, restored
 
 
 def cleanup_desktop_storage(case, inputs, identity, environment, fixture, before, desktop_closed):
@@ -29,7 +29,7 @@ def cleanup_desktop_storage(case, inputs, identity, environment, fixture, before
         retired = fixture.call('retire', cleanup=True)
         facts['retired'] = retired['state']['status'] == 'retired' and not fixture.uncertain
         _, after = capture_storage(case, inputs, identity, environment, 'storage-after', cleanup=True)
-        facts['inventory_restored'] = before.get('valid') is True and after.get('valid') is True and after == before
+        facts['inventory_restored'] = restored(identity.system, before, after)
         facts['clean'] = facts['retired'] and facts['inventory_restored'] and not case.retained
     except (OSError, ValueError, KeyError, TypeError, IndexError, RuntimeError) as error:
         facts['error_type'] = type(error).__name__
