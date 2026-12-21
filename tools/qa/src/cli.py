@@ -21,6 +21,7 @@ from lurker_lab.suites.freebsd.freebsd_shutdown import resume_shutdown, run_shut
 from lurker_lab.suites.freebsd.freebsd_shutdown_payload import SHUTDOWN_CASES
 from lurker_lab.suites.reports.full_report import publish_full_report
 from lurker_lab.suites.linux.linux_prompt_recovery import HOSTS as PROMPT_HOSTS, recover_linux
+from lurker_lab.suites.linux.linux_reboot_recovery import interrupted_reboot, recover_reboot
 from lurker_lab.suites.macos.macos_recovery import recover_macos
 from lurker_lab.suites.packages.gentoo_recovery import recover_gentoo
 from lurker_lab.suites.reports.publication import replay_snapshot
@@ -165,7 +166,9 @@ def main(argv=None):
             if len(available) != 1:
                 raise ValueError("round archive is missing or ambiguous")
             if args.action == "recover":
-                if args.host in PROMPT_HOSTS:
+                if interrupted_reboot(available[0], args.host):
+                    result = recover_reboot(available[0], site, args.host)
+                elif args.host in PROMPT_HOSTS:
                     result = recover_linux(available[0], site, args.host)
                 elif args.host in BSD_HOSTS:
                     result = recover_bsd(available[0], site, args.host)
