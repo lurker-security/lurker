@@ -23,6 +23,9 @@ class MacWindowInputTests(unittest.TestCase):
     def test_click_posts_only_to_the_expected_process_at_the_relative_point(self):
         self.controls.mouse.side_effect = [10, 11]
         self.controls.click(300, 400)
+        self.assertEqual(self.controls.integer.call_args_list, [
+            call(10, 1, 1), call(10, 91, 321), call(10, 92, 321),
+            call(11, 1, 1), call(11, 91, 321), call(11, 92, 321)])
         self.assertEqual(self.controls.post.call_args_list, [call(123, 10), call(123, 11)])
         self.assertEqual([(args[2].x, args[2].y) for args, _ in self.controls.mouse.call_args_list],
                          [(200, 700), (200, 700)])

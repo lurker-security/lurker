@@ -91,6 +91,7 @@ def macos_controls(case, inputs, identity, state):
             owner = MacWindowInput(server, child, desktop['binary'], window)
             ui = MacStorageControls(owner, desktop['sha256'])
             with owner.delivery.watch(owner):
+                counts = owner.delivery.counts
                 if files:
                     ui.click(724, 36)
                     exercise_files(ui, files, case.work / 'payload', completed)
@@ -98,7 +99,6 @@ def macos_controls(case, inputs, identity, state):
                     forms = MacDesktopForms(ui, read_window, environment['HOME'])
                     completed, images = forms.completed, forms.images
                     forms.run()
-            counts = owner.delivery.counts.copy()
             return True
         except (OSError, ValueError, subprocess.SubprocessError) as failure:
             error = type(failure).__name__

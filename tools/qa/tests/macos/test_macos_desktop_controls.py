@@ -1,5 +1,6 @@
 from contextlib import nullcontext
 from hashlib import sha256
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -99,6 +100,15 @@ class MacDesktopControlsTests(unittest.TestCase):
         self.assertFalse((self.case.work / 'payload').exists())
         self.capture.approved.assert_not_called()
         self.forms.run.assert_not_called()
+
+    def test_timeout_preserves_only_delivery_counts_and_error_type(self):
+        self.forms.completed = []
+        self.forms.run.side_effect = TimeoutError('private value')
+        self.owner.delivery.counts = {'keyboard': 0, 'mouse_down': 1, 'mouse_up': 1}
+        result = self.exercise()
+        self.assertEqual(result['status'], 'FAIL')
+        path = self.case.result_root / 'evidence' / (self.case.prefix + '-mac-input-delivery.json')
+        self.assertEqual(json.loads(path.read_bytes()), dict(counts=self.owner.delivery.counts, error_type='TimeoutError'))
 
     def test_other_host_or_modified_archive_fails_before_launch(self):
         with self.assertRaises(ValueError):

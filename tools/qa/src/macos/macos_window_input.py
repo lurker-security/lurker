@@ -70,6 +70,9 @@ class MacWindowInput:
                 if down and up:
                     for event in (down, up):
                         self.integer(event, 1, 1)  # kCGMouseEventClickState
+                        # Identify the original window for both Quartz mouse target fields.
+                        self.integer(event, 91, target['window'])
+                        self.integer(event, 92, target['window'])
                 self.dispatch(target, down, up)
 
     def shortcut(self, name):
