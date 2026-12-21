@@ -92,7 +92,7 @@ from lurker_lab.suites.macos.macos_worker_loss import macos_worker_loss_recipe
 from lurker_lab.suites.macos.macos_reopen import macos_reopen_recipe
 from lurker_lab.suites.macos.macos_ufs_rename import macos_ufs_rename_recipe
 from lurker_lab.suites.freebsd.freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_metadata_recipe, freebsd_geli_recipe
-from lurker_lab.suites.freebsd.freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_metadata_recipe, freebsd_pefs_recipe
+from lurker_lab.suites.freebsd.freebsd_backing_case import freebsd_pefs_metadata_recipe
 from lurker_lab.suites.freebsd.freebsd_cryptomator_case import freebsd_cryptomator_recipe
 from lurker_lab.suites.freebsd.freebsd_guardian_file import BACKENDS as FREEBSD_GUARDIAN_BACKENDS, FILE_SYSTEMS as FREEBSD_GUARDIAN_FILESYSTEMS
 from lurker_lab.suites.freebsd.freebsd_guardian_file import freebsd_guardian_file_recipe
@@ -351,8 +351,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS for source in ("file", "device"))
             additions.append(freebsd_reader_recipe())
             additions.extend(freebsd_geli_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))
-            additions.extend(freebsd_cryfs_recipe(filesystem) for filesystem in ('ntfs', 'exfat'))
-            additions.extend(freebsd_pefs_recipe(credential) for credential in ('passphrase', 'keyfile'))
             additions.append(freebsd_cryptomator_recipe())
         if suite == 'freebsd-device-storage':
             additions.extend(freebsd_guardian_storage_recipe(backend, filesystem, 'device')

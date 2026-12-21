@@ -123,7 +123,7 @@ def required_capabilities(recipe):
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse', 'setting.dragonfly.device-mapper'}
     if recipe['operation'] in {'dragonfly-preferences', 'dragonfly-folder-lifecycle', DRAGONFLY_DIRECTORY_REBOOT}:
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
-    if recipe['operation'] in {'freebsd-pefs-ufs2', 'freebsd-cryfs-backing'}:
+    if recipe['operation'] == 'freebsd-pefs-ufs2':
         return set()
     if recipe["operation"] == "firefox" and recipe["host"] in LINUX:
         return {"fuse.device-access"}

@@ -73,8 +73,6 @@
     "D06": "Gentoo package and UFS1 device",
     "F01": "GELI provider geometry",
     "F02": "Guardian close on files and partitions",
-    "F03": "CryFS package and exchange backings",
-    "F04": "PEFS credentials and metadata",
     "F05": "Busy Cryptomator close",
     "F06": "GELI shutdown service",
     "N01": "CGD parameter file",

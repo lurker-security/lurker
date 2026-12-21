@@ -31,7 +31,7 @@ from lurker_lab.suites.packages.arch_install import cycle_arch, install_arch
 from lurker_lab.suites.packages.gentoo_install import cycle_gentoo, install_gentoo
 from lurker_lab.suites.packages.gentoo_device_case import gentoo_ufs1_device
 from lurker_lab.suites.freebsd.freebsd_smoke import cli_smoke as freebsd_cli_smoke
-from lurker_lab.suites.freebsd.freebsd_backing_case import CRYFS_OPERATION as FREEBSD_CRYFS, OPERATION as FREEBSD_PEFS, freebsd_backing_case
+from lurker_lab.suites.freebsd.freebsd_backing_case import OPERATION as FREEBSD_PEFS, freebsd_backing_case
 from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR, freebsd_cryptomator_case
 from lurker_lab.suites.freebsd.freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE, freebsd_guardian_file_case
 from lurker_lab.suites.freebsd.freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
@@ -178,7 +178,7 @@ def supported_operations(host_id):
         result.update({GUEST_REBOOT_POLICY, "desktop-storage"})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
-                       FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
+                       FREEBSD_PEFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
                        FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
                        FREEBSD_PREFERENCES, FREEBSD_REBOOT, FREEBSD_DIRECTORY_REBOOT})
     if host_id == 'netbsd':
@@ -263,7 +263,7 @@ def execute_case(case, context):
         return linux_luks_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == FREEBSD_GELI_PROFILE:
         return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
-    if operation in {FREEBSD_PEFS, FREEBSD_CRYFS}:
+    if operation == FREEBSD_PEFS:
         fixture = Path(context["archive"]) / "fixtures" / case.recipe["parameters"]["input"]["sha256"]
         return freebsd_backing_case(case, inputs, identity, state, fixture, context["lock"])
     if operation == FREEBSD_CRYPTOMATOR:

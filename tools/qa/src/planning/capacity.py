@@ -105,8 +105,6 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["reader-auxiliary"] = ("/tmp", GIB)
     elif operation == "freebsd-pefs-ufs2":
         allocations["pefs-backing"] = ("/var/db/lurker/lab/freebsd-pefs-fixtures", 256 * MIB)
-    elif operation == "freebsd-cryfs-backing":
-        allocations["cryfs-backing"] = ("/var/db/lurker/lab/freebsd-cryfs-fixtures", 256 * MIB)
     elif operation in {"freebsd-guardian-file", "freebsd-guardian-device"}:
         image = freebsd_geli_image_bytes(recipe["parameters"]["filesystem"])
         copies = 1 if operation == "freebsd-guardian-device" else 2

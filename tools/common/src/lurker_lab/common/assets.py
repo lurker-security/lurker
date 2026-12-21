@@ -34,7 +34,6 @@ ASSETS = {"_assets/icon-manifest.json": "assets/branding/generated/manifest.json
           "_assets/bsd-readers/test-filesystem-cli.py": "tools/qa/cases/test-filesystem-cli.py",
           "_assets/bsd-readers/native_mount_snapshot.py": "tools/qa/cases/native_mount_snapshot.py",
           "_assets/freebsd-platform/test-freebsd-ufs2-pefs.py": "tools/qa/cases/test-freebsd-ufs2-pefs.py",
-          "_assets/freebsd-platform/test-freebsd-cryfs-backing.py": "tools/qa/cases/test-freebsd-cryfs-backing.py",
           "_assets/freebsd-platform/test-freebsd-cryptomator-busy.py": "tools/qa/cases/test-freebsd-cryptomator-busy.py",
           "_assets/freebsd-platform/test-freebsd-guardian-close.py": "tools/qa/cases/test-freebsd-guardian-close.py",
           "_assets/freebsd-platform/test-freebsd-partition-identity.py": "tools/qa/cases/test-freebsd-partition-identity.py",

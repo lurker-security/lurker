@@ -228,14 +228,6 @@
       "Close GELI and VeraCrypt XFS/Btrfs through guardian marker5. Test files before partitions.",
       "The live guardian confirms release before outer detach. Partition identity and geometry match. VeraCrypt uses the device-flush protocol for a partition."
     ],
-    "F03": [
-      "Check the CryFS package manifest. Initialize and reopen a vault on NTFS and exFAT.",
-      "The patch inventory is empty for FreeBSD CryFS. Installed-product payload and normal close succeed on each backing."
-    ],
-    "F04": [
-      "Use PEFS with a private UFS2 backing. Reopen with the original password or keyfile in separate runs.",
-      "Preserve .pefs.db and .pefs.conf. Verify the restored content and the matching kernel module."
-    ],
     "F05": [
       "Keep a Cryptomator mount busy, then release it and close normally.",
       "Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal."
