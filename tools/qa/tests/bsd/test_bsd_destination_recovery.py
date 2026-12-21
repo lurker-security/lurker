@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from lurker_lab.suites.bsd.bsd_destination_recovery import SENTINEL, verify_destination
+from lurker_lab.suites.bsd.bsd_case_recovery import SENTINEL, verify_destination
 
 
 class DestinationRecoveryTests(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""Release a V07 job that stopped before the CLI received a create request."""
+"""Restore a BSD installation after a verified file or desktop fixture failure."""
 
 import hashlib
 import inspect
@@ -27,8 +27,10 @@ def recovery_inputs(target):
     retained = set(bundle.json('host.json')['retained'])
     rows = [r for r in target.plan['plan'] if r['host'] == host and
             (r['id'] in {'B05', 'B06'} or Path(case_path(r['key'])).stem in retained)]
-    if sorted(r['id'] for r in rows) != ['B05', 'B06', 'V07']:
-        raise ValueError('One retained BSD destination and its installation records are required.')
+    ids = sorted(r['id'] for r in rows)
+    if ids != ['B05', 'B06', 'V07'] and not (host == 'openbsd' and ids == ['B05', 'B06', 'S06']):
+        raise ValueError('One retained BSD case and its installation records are required.')
+    selected = ids[-1]
     cases = {r['id']: bundle.json(case_path(r['key'])) for r in rows}
     prefix = {r['id']: Path(case_path(r['key'])).stem for r in rows}
 
@@ -43,18 +45,22 @@ def recovery_inputs(target):
     python = evidence('B05', 'package-prepare-command')['argv'][2]
     base = '/usr/pkg' if host == 'netbsd' else '/usr/local'
     if (not re.fullmatch(base + r'/bin/python3\.[0-9]+', python)
-            or retained != {prefix['V07'], prefix['B06'], 'package-' + transaction, 'native-process-ownership'}
+            or retained != {prefix[selected], prefix['B06'], 'package-' + transaction, 'native-process-ownership'}
             or cases['B05']['status'] != 'PASS' or cases['B06']['status'] != 'FAIL'
             or [s['id'] for s in cases['B06']['steps']] != ['all-live-resources-closed']
             or initial['exit'] != 1 or initial['output'] or initial['conflicts'] or initial.get('registrations')
             or prepared['sha256'] != artifact or prepared['transaction'] != transaction
             or installed['transaction'] != transaction or installed['action'] != 'install' or installed['exit'] != 0):
         raise ValueError('The retained BSD installation changed.')
-    case = cases['V07']
-    work = target.job / 'cases' / prefix['V07']
+    case = cases[selected]
+    work = target.job / 'cases' / prefix[selected]
+    if case['artifact_sha256'] != artifact or case['status'] != 'FAIL':
+        raise ValueError('The original installed case must have failed.')
+    if selected == 'S06':
+        from ..openbsd.openbsd_desktop_recovery import desktop_inputs
+        return python, transaction, artifact, work, *desktop_inputs(target, case, work, evidence)
     before = evidence('V07', 'before-storage')
     if (case['key'] != bsd_destination_recipe(host, case['key'].split('/')[2])['key']
-            or case['artifact_sha256'] != artifact or case['status'] != 'FAIL'
             or [(s['id'], s['status']) for s in case['steps']] != [
                 ('installed-artifact-match', 'PASS'), ('native-state-readable', 'PASS'), ('fixture-ready', 'FAIL')]
             or any('-refuse-' in path for path in case['evidence'])
@@ -63,7 +69,7 @@ def recovery_inputs(target):
                 dict(kind='bsd-create-destination', operation=str(work), reason='protocol')]
             or before['valid'] is not True or before != evidence('V07', 'cleanup-storage')):
         raise ValueError('The original case did not stop at the untouched V07 file.')
-    return python, transaction, artifact, work, before
+    return python, transaction, artifact, work, before, None, []
 
 
 def verify_destination(work, uid, marker):
@@ -98,7 +104,15 @@ def verify_state(request):
     import sys
     import tempfile
 
-    if not verify_destination(request['work'], request['uid'], SENTINEL):
+    if request['pids']:
+        import os
+        for pid in request['pids']:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                continue
+            raise ValueError('A retained desktop process ID is still in use.')
+    elif not verify_destination(request['work'], request['uid'], SENTINEL):
         raise ValueError('The destination changed.')
     archive = Path(request['archive'])
     if archive.is_symlink() or hashlib.sha256(archive.read_bytes()).hexdigest() != request['sha256']:
@@ -109,10 +123,10 @@ def verify_state(request):
         return module.observe(request['sudo'], Path(root) / 'state')
 
 
-def recover_destination(root, site, host):
+def recover_bsd(root, site, host):
     with collection_lock(root / 'launch'):
         target = RetainedHost(root, site, host)
-        python, transaction, artifact, work, before = recovery_inputs(target)
+        python, transaction, artifact, work, before, desktop, pids = recovery_inputs(target)
         module, mutation = HOSTS[host]
         with target.restore(transaction) as pending:
             if pending:
@@ -120,18 +134,21 @@ def recover_destination(root, site, host):
                 program = '\n'.join(['import json, sys', f'SENTINEL = {SENTINEL!r}',
                                      inspect.getsource(verify_destination), inspect.getsource(verify_state),
                                      'print(json.dumps(verify_state(json.load(sys.stdin))))'])
-                request = dict(action='check-destination', work=str(work), uid=target.identity.uid, module=module,
+                request = dict(action='check-storage', work=str(work), pids=pids, uid=target.identity.uid, module=module,
                                archive=launch['tools_path'], sha256=sha256_file(root / 'tools.zip'), sudo=target.identity.sudo)
                 if run(target, launch['python'], program, request, timeout=180) != before:
                     raise ValueError('The original BSD storage inventory changed.')
+                if desktop:
+                    from ..openbsd.openbsd_desktop_recovery import retire_desktop
+                    retire_desktop(target, python, desktop)
                 packet = dict(schema=1, transaction=transaction, lock=target.owner, action='restore')
                 if host != 'dragonflybsd':
-                    packet['attempt'] = hashlib.sha256((transaction + '/V07/restore').encode()).hexdigest()[:32]
+                    packet['attempt'] = hashlib.sha256((transaction + ('/S06/restore' if desktop else '/V07/restore')).encode()).hexdigest()[:32]
                 proof = run(target, python, mutation.ROOT_MUTATE, packet, admin=True, timeout=600)
                 if (proof['transaction'] != transaction or proof['action'] != 'restore' or proof['exit'] != 0
                         or proof['initial_restored'] is not True or host != 'dragonflybsd' and (
                             proof['attempt'] != packet['attempt'] or proof['sha256'] != artifact
                             or proof['stage'] != 'restored' or proof['candidate_processes'] != [])):
                     raise ValueError('The original BSD installation is unresolved.')
-                atomic_json(target.output / 'restoration.json', dict(restored=True, marker_preserved=True, sha256=artifact))
+                atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=artifact))
         return target.result
