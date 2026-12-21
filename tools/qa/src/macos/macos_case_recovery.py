@@ -1,4 +1,4 @@
-"""Restore the private Mac installation after a closed desktop could not open its image."""
+"""Restore the private Mac installation after a verified storage case failure."""
 
 import re
 from hashlib import sha256
@@ -24,19 +24,28 @@ def closed_image(job, image, uid, sudo):
 
     job = case_directory(job)
     source = Path(image)
-    directory = source.parent
-    mount = directory / 'mnt'
-    if (source != job / 'cases' / source.parents[1].name / 'payload/image.dmg'
+    prepared = source.name == 'payload'
+    directory = source if prepared else source.parent
+    mount = directory / ('mount' if prepared else 'mnt')
+    if (directory != job / 'cases' / directory.parent.name / 'payload' or uid != os.getuid()
             or source.resolve(strict=True) != source or mount.resolve(strict=True) != mount):
-        raise ValueError('The private Mac image path changed.')
-    for entry in (job, source.parents[1], directory, mount):
+        raise ValueError('The Mac storage case path changed.')
+    for entry in (job, directory.parent, directory, mount):
         info = entry.lstat()
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != uid or info.st_mode & 0o022:
             raise ValueError('The Mac case directory changed.')
-    info = source.lstat()
-    if (info.st_mode != 0o100600 or info.st_nlink != 1 or info.st_uid != uid or uid != os.getuid()
-            or list(mount.iterdir()) or os.path.ismount(mount)):
-        raise ValueError('The original image must be private and detached.')
+    if list(mount.iterdir()) or os.path.ismount(mount):
+        raise ValueError('The original mount directory must be empty and detached.')
+    if prepared:
+        empty = directory / 'source'
+        info = empty.lstat()
+        if (set(os.listdir(directory)) != {'mount', 'source'} or info.st_mode != 0o40700
+                or info.st_uid != uid or os.path.ismount(empty) or list(empty.iterdir())):
+            raise ValueError('The original option case must contain only empty directories.')
+    else:
+        info = source.lstat()
+        if (source.name != 'image.dmg' or info.st_mode != 0o100600 or info.st_nlink != 1 or info.st_uid != uid):
+            raise ValueError('The original image must be private and detached.')
     references = subprocess.run([sudo, '-n', '/usr/sbin/lsof', '-nP', '+D', str(job)],
                                 capture_output=True, timeout=60)
     if references.returncode != 1 or references.stderr or references.stdout:
@@ -48,7 +57,10 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = set(bundle.json('host.json')['retained'])
     keys = {r['id']: r['key'] for r in target.plan['plan'] if r['host'] == 'macos'
-            and r['id'] in {'B05', 'B06', 'R06'}}
+            and (r['id'] in {'B05', 'B06'} or r['id'] in {'R06', 'V08'} and Path(case_path(r['key'])).stem in retained)}
+    if len(keys) != 3:
+        raise ValueError('One retained Mac storage case is required.')
+    selected = 'V08' if 'V08' in keys else 'R06'
     names = {name: Path(case_path(key)).stem for name, key in keys.items()}
 
     def evidence(name, label):
@@ -60,9 +72,9 @@ def recovery_inputs(target):
     install = evidence('B05', 'package-install-observation')
     probe = evidence('B06', 'package-probe-observation')
     python = evidence('B05', 'package-install-command')['argv'][2]
-    if (cases['B05']['status'] != 'PASS' or cases['R06']['artifact_sha256'] != artifact
+    if (cases['B05']['status'] != 'PASS' or cases[selected]['artifact_sha256'] != artifact
             or cases['B06']['status'] != 'FAIL' or [s['id'] for s in cases['B06']['steps']] != ['all-live-resources-closed']
-            or retained != {names['R06'], names['B06'], 'package-' + transaction, 'native-process-ownership'}
+            or retained != {names[selected], names['B06'], 'package-' + transaction, 'native-process-ownership'}
             or not re.fullmatch(re.escape(APPLE_FRAMEWORK) + r'3\.([0-9]{1,2})/bin/python3\.\1', python)
             or probe['global_installation_sha256'] != install['global_installation_sha256']):
         raise ValueError('The retained Mac installation is unresolved.')
@@ -70,7 +82,22 @@ def recovery_inputs(target):
         if (record['transaction'] != transaction or record['sha256'] != artifact or record['action'] != action
                 or record['exit'] != 0 or record['stage'] != 'installed' or record['candidate_processes'] != []):
             raise ValueError('The original Mac application is unresolved.')
-    case = cases['R06']
+    case = cases[selected]
+    if selected == 'V08':
+        before = evidence('V08', 'storage-before')
+        resources = evidence('V08', 'retained-resources')['resources']
+        work = resources[0]['operation']
+        if (keys[selected] != 'macos/V08/apple/apfs/inner/file/login-user/cli/passphrase/aes/default'
+                or case['status'] != 'FAIL' or [(s['id'], s['status']) for s in case['steps']] != [
+                    ('installed-artifact-match', 'PASS'), ('storage-inventory-readable', 'PASS'),
+                    ('options-file-fixture-ready', 'FAIL')]
+                or resources != [dict(kind='macos-option-fixture', operation=work, reason='protocol')]
+                or not work.endswith('/cases/' + names['V08']) or before['valid'] is not True
+                or before != evidence('V08', 'option-mounts-1-disks')
+                or evidence('V08', 'options-file-fixture-ready-observation-error') != {
+                    'problem': "[Errno 20] Not a directory: 'var'"}):
+            raise ValueError('The Mac option case differs from the initial cache lookup failure.')
+        return python, transaction, probe, before, work + '/payload'
     desktop = evidence('R06', 'desktop-input')
     observed = desktop['observations']
     before = evidence('R06', 'native-before')
