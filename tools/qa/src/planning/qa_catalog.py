@@ -6,7 +6,8 @@ from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from .catalog import key_for, qualification_catalog
 from .permissions import missing_permission
-from .execution_order import execution_order, with_file_prerequisite
+from .execution_order import execution_order
+from .product_scope import DISABLED_SUITES, exclusion
 from lurker_lab.suites.schema import plan_row
 
 
@@ -42,6 +43,8 @@ def pilot_catalog(hosts, suites, reboot_hosts):
     registered = {name: supported_operations(name) for name in hosts}
     rows, recipes = {}, {}
     for suite in suites:
+        if suite in DISABLED_SUITES:
+            raise ValueError("unavailable QA suite: " + suite)
         catalog, selection = development_catalog(sorted(hosts), "0" * 64, registered, suite=suite)
         for row in selection:
             if rows.setdefault(row["key"], row) != row:
@@ -63,23 +66,6 @@ def assigned_catalog(assignments, selection):
     return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, **selection)
 
 
-def redundant_keys(available, selected):
-    """Collapse only reviewed aliases, and only while the full operations still agree."""
-    required = {key for name in selected for key in available[name][0]["requires"]}
-    for key in selected - required:
-        row, recipe = available[key]
-        if row["id"] == "L05" and recipe["operation"] == "linux-directory-lifecycle":
-            primary = key.replace("/L05/", "/V02/")
-        elif row["id"] == "Y01" and recipe["operation"] == "cli-storage":
-            primary = key.replace("/Y01/", "/S03/").replace("/inner/", "/container/")
-        else:
-            continue
-        if primary in selected:
-            original = available[primary][1]
-            if original == recipe | {field: original[field] for field in ("key", "id", "suite")}:
-                yield key
-
-
 def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
                historical=False):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
@@ -95,14 +81,17 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
     for row in rows:
         if row["host"] not in hosts or row["id"] in SOURCE_IDS:
             continue
-        recipe = qa_recipe(catalog["recipes"][row["recipe_sha256"]])
+        original = catalog["recipes"][row["recipe_sha256"]]
+        if reason := exclusion(original):
+            excluded[row["key"]] = excluded[row["id"]] = reason
+            continue
+        recipe = qa_recipe(original)
         if permissions is not None:
             missing = missing_permission(recipe, permissions[row["host"]])
             if missing:
-                excluded[row["key"]] = excluded[row["id"]] = missing
+                excluded[row["key"]] = excluded[row["id"]] = "requires " + missing + " on the selected host"
                 continue
-        row = with_file_prerequisite(row | {"requires": recipe["requires"], "suite": recipe["suite"]})
-        recipe = recipe | {"requires": row["requires"]}
+        row = row | {"requires": recipe["requires"], "suite": recipe["suite"]}
         stamp = hashlib.sha256(json_bytes(recipe)).hexdigest()
         updated = row | {"recipe_sha256": stamp, "assertions": [item["id"] for item in recipe["assertions"]]}
         plan_row(updated)
@@ -114,23 +103,12 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
     for case in cases:
         matches = [key for key, (row, _) in available.items() if case in (key, row["id"])]
         if not matches and case in excluded:
-            raise ValueError(f"{case} requires {excluded[case]} on the selected host")
+            raise ValueError(f"unavailable QA selection: {case} ({excluded[case]})")
         if not matches:
             raise ValueError("unavailable QA selection: " + case)
         pending.extend(matches)
     if not cases:
         pending.extend(available)
-    if not historical:
-        pending = sorted(set(pending) - set(redundant_keys(available, set(pending))))
-    # Named device pilots can omit their paired V01 file cases. Add only
-    # the exact prerequisites of permitted cases, never the whole file suite.
-    if set(suites) & {"netbsd", "netbsd-wedge", "openbsd-device-storage"}:
-        missing = {dep for row, _ in available.values() for dep in row["requires"] if dep not in available}
-        if missing:
-            files, pairs = pilot_catalog(hosts, ("bsd-file-storage",), reboot_hosts)
-            for row in pairs:
-                if row["key"] in missing and row["id"] == "V01" and "/file/" in row["key"]:
-                    available[row["key"]] = row, qa_recipe(files["recipes"][row["recipe_sha256"]])
     selected = {}
     recipes = {}
     while pending:

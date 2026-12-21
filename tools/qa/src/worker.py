@@ -27,6 +27,7 @@ from lurker_lab.suites.campaigns.power_campaign import power_key
 from .classification import verified_in_place
 from lurker_lab.common.packages import release_path, verify_package
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
+from lurker_lab.suites.planning.product_scope import require_product_scope
 from lurker_lab.suites.planning.permissions import required_permissions
 from lurker_lab.suites.packages.qa_install import install_assignment
 from lurker_lab.common.build_cleanup import retire_build_target
@@ -437,6 +438,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
     if not qa and kind not in {"qualification", "candidate"} and kind not in CATALOG_SUITES:
         raise ValueError("unsupported native case catalog")
     if qa:
+        for recipe in frozen["catalog"]["recipes"].values():
+            require_product_scope(recipe)
         selection = inventory.get("selection")
         if sorted(inventory["hosts"]) != plan["hosts"]:
             raise ValueError("package QA assignments differ from the plan")
@@ -541,7 +544,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         selected_assets = MACOS_ASSETS if host.id == "macos" else LINUX_ASSETS
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
                "confirmed_boot_history": tuple(boot_ids),
-               "assigned_devices": host.test_devices, "allow_reboot": host.allow_reboot,
+               "assigned_devices": (), "allow_reboot": host.allow_reboot,
                "allow_hardware_stress_tests": host.allow_hardware_stress_tests,
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}

@@ -11,6 +11,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.suites.packages.candidates import publish_candidates
 from lurker_lab.suites.planning.development_catalog import DEVELOPMENT_SUITES
+from lurker_lab.suites.planning.product_scope import DISABLED_SUITES
 from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa
 from lurker_lab.suites.freebsd.freebsd_shutdown import resume_shutdown, run_shutdown
@@ -83,7 +84,7 @@ def main(argv=None):
     add_site_argument(pilot)
     pilot.add_argument("--build", metavar="BUILD_ID", required=True)
     pilot.add_argument("--host", required=True, help="one configured host ID or all")
-    pilot.add_argument("--suite", action="append", choices=(*DEVELOPMENT_SUITES, "all"))
+    pilot.add_argument("--suite", action="append", choices=sorted(set(DEVELOPMENT_SUITES) - DISABLED_SUITES | {"all"}))
     pilot.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
     collect = commands.add_parser("collect")
     add_site_argument(collect)

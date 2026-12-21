@@ -7,6 +7,7 @@ from lurker_lab.suites.planning.catalog import LINUX
 from .conformance_campaign import DESCRIPTOR, conformance_recipe
 from .power_campaign import power_recipe
 from lurker_lab.suites.planning.qa_catalog import qa_catalog
+from lurker_lab.suites.planning.product_scope import require_product_scope
 from lurker_lab.suites.schema import plan_row
 from lurker_lab.suites.storage.storage_campaign import BACKENDS, FAULTS, campaign_recipe
 
@@ -41,6 +42,7 @@ def campaign_catalog(hosts, campaign, *, stress_hosts=()):
     else:
         raise ValueError("campaign unavailable on selected host")
     for recipe in recipes:
+        require_product_scope(recipe)
         stamp = hashlib.sha256(json_bytes(recipe)).hexdigest()
         catalog["recipes"][stamp] = recipe
         row = {name: recipe[name] for name in ("key", "id", "host", "suite", "requires")}

@@ -19,45 +19,26 @@ class PermissionSelection(unittest.TestCase):
         self.assertEqual({row["host"] for row in rows if row["id"] == "V04"}, set(HOST_IDS))
         self.assertTrue(all(list(required_permissions(catalog["recipes"][row["recipe_sha256"]])) == ["allow_reboot"] for row in reboots))
 
-    def test_no_assigned_disks_preserves_image_tests_and_ordinary_reboots(self):
-        hosts = {name: dict(allow_reboot=name != "macos", allow_hardware_stress_tests=name != "macos",
-                            allow_physical_device_tests=False, devices=[]) for name in HOST_IDS}
+    def test_disk_permissions_do_not_enable_disabled_procedures(self):
+        hosts = {name: dict(allow_reboot=name != "macos", allow_physical_device_tests=False, devices=[])
+                 for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
-        self.assertEqual(len(rows), 1886 - 32)
-        self.assertEqual(sum("allow_reboot" in required_permissions(r) for r in catalog["recipes"].values()), 56)
+        self.assertEqual(sum("allow_reboot" in required_permissions(r) for r in catalog["recipes"].values()), 52)
         self.assertEqual({row["host"] for row in rows if row["id"] == "V01"}, set(HOST_IDS))
-        partitions = [r for r in catalog["recipes"].values()
-                      if r["host"].endswith("bsd") and r["fixture"].startswith("assigned-")]
-        freebsd = [r for r in partitions if r["host"] == "freebsd"]
-        self.assertEqual(sorted(r["id"] for r in freebsd), ["F02"] * 4 + ["V01"] * 18)
-        from lurker_lab.suites.freebsd.freebsd_guardian_storage import freebsd_guardian_storage_recipe
-        for recipe in freebsd:
-            self.assertIn(recipe["key"].replace("/device/", "/file/"), recipe["requires"])
-            if recipe["id"] == "V01":
-                params = recipe["parameters"]
-                self.assertEqual(recipe, freebsd_guardian_storage_recipe(params["backend"], params["filesystem"], "device"))
-        other = [r for r in partitions if r["host"] != "freebsd"]
-        self.assertEqual(sorted((r["host"], r["id"]) for r in other),
-                         [("dragonflybsd", "V02")] * 3 + [("dragonflybsd", "Y07")])
-        for recipe in partitions:
-            self.assertIs(recipe["parameters"]["native_virtual_disk"], True)
-        dragonfly = hosts["dragonflybsd"]
-        with self.assertRaisesRegex(ValueError, "allow_reboot"):
-            assigned_catalog({"dragonflybsd": dragonfly | {"allow_reboot": False}}, {"cases": ["Y07"]})
-        with self.assertRaisesRegex(ValueError, "assigned disposable disk"):
-            assigned_catalog({"dragonflybsd": dragonfly}, {"cases": ["dragonflybsd/Y02/veracrypt/hammer2/inner/device/mixed/cli/passphrase/aes/default"]})
-        for name in hosts:
-            if name.endswith("bsd"):
-                hosts[name]["devices"] = [{"kind": "guest-disk"}]
-        self.assertEqual(len(assigned_catalog(hosts, {})[1]), 1886)
+        for host in hosts.values():
+            host.update(allow_physical_device_tests=True, devices=[{"kind": "guest-disk"}, {"kind": "physical-sample"}])
+        self.assertEqual((catalog, rows), assigned_catalog(hosts, {}))
+        self.assertFalse(any(r["fixture"].startswith("assigned-") for r in catalog["recipes"].values()))
+        self.assertFalse(any(r["key"].split("/")[5] in {"device", "device-backed-dir", "physical-sample"}
+                             for r in rows))
 
-    def test_all_forty_mac_refusals_and_recovery_routes_use_installed_fixtures(self):
+    def test_mac_refusals_and_recovery_use_stable_installed_fixtures(self):
         from collections import Counter
         catalog, rows = assigned_catalog({"macos": {"devices": []}}, {})
         negative = {"R07": "credential-refusals", "R08": "changed-keyfile",
-                    "M02": "apple-refusal", "M04": "cross-parent-refusal"}
+                    "M02": "apple-refusal"}
         expected = {"E10": 3, "E11": 2, "R03": 3, "R07": 1, "R08": 1, "S07": 1,
-                    "M02": 2, "M04": 1, "M06": 1, "V04": 6, "V05": 6, "V06": 6, "V07": 6, "V08": 1}
+                    "M02": 2, "V04": 6, "V05": 6, "V06": 6, "V07": 6, "V08": 1}
         seen = Counter()
         for row in rows:
             self.assertNotIn("negative-policy-blocked", row["key"])
@@ -72,7 +53,7 @@ class PermissionSelection(unittest.TestCase):
             self.assertIn("installed-artifact-match", row["assertions"])
             seen[case] += 1
         self.assertEqual(seen, expected)
-        self.assertEqual(sum(seen.values()), 40)
+        self.assertEqual(sum(seen.values()), 38)
 
     def test_private_virtual_disk_exempts_only_the_external_disk_requirement(self):
         from lurker_lab.suites.planning.permissions import missing_permission
@@ -126,19 +107,10 @@ class PackageOnlyCatalog(unittest.TestCase):
     def test_full_inventory_keeps_exercise_and_lifecycle(self):
         catalog, rows = qa_catalog(reboot_hosts=set())
         by_key = {row["key"]: row for row in rows}
-        expected = {row["key"]: row for row in self.original[1]
-                    if row["id"] not in ("B01", "B02", "B03", "B04", "R05", "Y03")}
-        omitted = expected.keys() - by_key.keys()
-        self.assertEqual(len(omitted), 19)
-        for key in omitted:
-            alias = expected[key]
-            self.assertIn(alias["id"], {"L05", "Y01"})
-            primary = key.replace("/L05/", "/V02/").replace("/Y01/", "/S03/").replace("/inner/", "/container/")
-            original = self.original[0]["recipes"][alias["recipe_sha256"]]
-            retained = catalog["recipes"][by_key[primary]["recipe_sha256"]]
-            self.assertEqual(original, retained | {k: original[k] for k in ("key", "id", "suite")})
-        self.assertEqual(set(by_key), expected.keys() - omitted)
-        self.assertEqual(len(by_key), 1886)
+        expected = {row["key"]: row for row in self.original[1]}
+        self.assertEqual(len(by_key), len(rows))
+        self.assertTrue({"E01", "E11", "V01", "V02", "V03", "S03", "S05", "S06", "S07", "R06"}
+                        <= {row["id"] for row in rows})
         for identifier in ("B05", "B06"):
             self.assertEqual({row["host"] for row in rows if row["id"] == identifier}, set(HOST_IDS))
         for row in rows:
@@ -155,18 +127,29 @@ class PackageOnlyCatalog(unittest.TestCase):
                 self.assertEqual(row["assertions"], original["assertions"])
                 self.assertTrue(set(original["requires"]).issubset(row["requires"]))
 
-    def test_single_alias_remains_selectable_and_changed_checks_are_never_merged(self):
-        from lurker_lab.suites.planning.qa_catalog import redundant_keys
-        key = next(r["key"] for r in self.original[1] if r["key"].startswith("debian/L05/cryfs/"))
-        primary = key.replace("/L05/", "/V02/")
-        catalog, rows = qa_catalog(hosts=["debian"], reboot_hosts=set(), cases=[key])
-        self.assertIn(key, {r["key"] for r in rows})
-        records = {r["key"]: (r, self.original[0]["recipes"][r["recipe_sha256"]])
-                   for r in self.original[1] if r["key"] in {key, primary}}
-        self.assertEqual(list(redundant_keys(records, set(records))), [key])
-        row, recipe = records[key]
-        records[key] = row, recipe | {"assertions": recipe["assertions"][:-1]}
-        self.assertEqual(list(redundant_keys(records, set(records))), [])
+    def test_stable_storage_and_directory_methods(self):
+        _, rows = qa_catalog(reboot_hosts=set())
+        routes = {tuple(r["key"].split("/")[i] for i in (0, 1, 2, 3)) for r in rows}
+        for host, identifier, backend, filesystem in routes:
+            if host in {"archlinux", "debian", "fedora", "gentoo", "opensuse", "ubuntu"}:
+                self.assertNotIn(filesystem, {"ufs1", "ufs2", "apfs", "hammer2"})
+            if host == "dragonflybsd":
+                self.assertNotIn(backend, {"cryptomator", "cryfs", "gocryptfs"})
+                self.assertNotIn(filesystem, {"ext4", "ntfs", "exfat"})
+            if host == "freebsd":
+                self.assertNotIn(filesystem, {"hammer2", "apfs"})
+            if host == "netbsd":
+                self.assertNotEqual(filesystem, "ext4")
+            if host == "openbsd":
+                self.assertNotIn(filesystem, {"apfs", "xfs"})
+            if host == "macos":
+                self.assertNotIn(filesystem, {"ext4", "ufs2"})
+        self.assertEqual({r for r in routes if r[1] == "V03"}, {("openbsd", "V03", "veracrypt", "ext4")})
+        self.assertIn(("netbsd", "V01", "cgd", "hammer2"), routes)
+        self.assertIn(("macos", "V01", "apple", "apfs"), routes)
+        self.assertIn(("freebsd", "V01", "geli", "ext4"), routes)
+        self.assertIn(("freebsd", "V09", "pefs", "ufs2"), routes)
+        self.assertIn(("freebsd", "V02", "cryfs", "ntfs"), routes)
 
     def test_filtered_pilots_always_finalize_installs(self):
         from lurker_lab.suites.planning.execution_order import execution_order
@@ -177,44 +160,23 @@ class PackageOnlyCatalog(unittest.TestCase):
                 ordered = execution_order([row for row in rows if row["host"] == host], catalog["recipes"])
                 self.assertEqual([row["id"] for row in ordered], ["B05", *sorted(set(selection) - {"B05", "B06"}), "B06"])
 
-    def test_mac_partition_adapter_and_planner_bind_the_same_file_prerequisite(self):
-        from lurker_lab.suites.macos.macos_partition_storage import macos_partition_storage_recipe
-        for backend in ("apfs", "veracrypt"):
-            expected = macos_partition_storage_recipe(backend)
-            catalog, rows = qa_catalog(hosts=["macos"], cases=[expected["key"]], reboot_hosts=set())
-            row = next(row for row in rows if row["key"] == expected["key"])
-            self.assertEqual(catalog["recipes"][row["recipe_sha256"]], expected)
-            paired = row["key"].replace("/device/mixed/", "/file/login-user/")
-            self.assertIn(paired, row["requires"])
-            self.assertIn(paired, {item["key"] for item in rows})
+    def test_disallowed_cases_cannot_be_selected_by_alias_or_full_key(self):
+        from lurker_lab.suites.planning.product_scope import DISABLED_SUITES, require_product_scope
 
-    def test_device_selection_keeps_file_dependency(self):
-        for host in ("openbsd", "netbsd"):
-            key = next(row["key"] for row in self.original[1]
-                       if row["host"] == host and row["id"] == "V01" and "/device/" in row["key"])
-            _, rows = qa_catalog(hosts=[host], cases=[key, key], reboot_hosts=set())
-            paired = key.replace("/device/", "/file/")
-            selected = {row["key"]: row for row in rows}
-            self.assertIn(paired, selected[key]["requires"])
-            self.assertIn(paired, selected)
-            self.assertIn("B05", {row["id"] for row in rows})
-            self.assertEqual(len(rows), len(selected))
-
-    def test_named_bsd_device_pilots_resolve_only_the_requested_file_pair(self):
-        for host, suite in (("netbsd", "netbsd"), ("netbsd", "netbsd-wedge"),
-                            ("openbsd", "openbsd-device-storage")):
-            with self.subTest(suite=suite):
-                selection = {"suites": [suite]}
-                assigned = {host: {"devices": [{"kind": "guest-disk"}]}}
-                _, rows = assigned_catalog(assigned, selection)
-                device = next(row for row in rows if row["id"] == "V01" and "/device/" in row["key"])
-                pair = device["key"].replace("/device/", "/file/")
-                self.assertIn(pair, device["requires"])
-                _, chosen = assigned_catalog(assigned, selection | {"cases": [device["key"]]})
-                self.assertEqual({r["key"] for r in chosen if r["id"] == "V01"}, {device["key"], pair})
-                self.assertEqual({r["id"] for r in chosen}, {"B05", "V01", "B06"})
-                with self.assertRaisesRegex(ValueError, "assigned disposable disk"):
-                    assigned_catalog({host: {"devices": []}}, selection | {"cases": [device["key"]]})
+        for suite in DISABLED_SUITES:
+            with self.subTest(suite=suite), self.assertRaisesRegex(ValueError, "unavailable QA suite"):
+                qa_catalog(hosts=["debian"], suites=[suite], reboot_hosts=set())
+        for identifier in ("M04", "M06", "L04", "L05", "L08", "Y01", "Y07", "Y05", "D06", "N02"):
+            with self.subTest(identifier=identifier), self.assertRaisesRegex(ValueError, "unavailable QA"):
+                qa_catalog(reboot_hosts=set(), cases=[identifier])
+        for host, token in (("macos", "/device/"), ("openbsd", "/device/"), ("netbsd", "/device/"),
+                            ("freebsd", "/device/"), ("dragonflybsd", "/device-backed-dir/"),
+                            ("debian", "/ufs1/"), ("macos", "/ext4/"), ("freebsd", "/hammer2/")):
+            item = next(r for r in self.original[0]["recipes"].values() if r["host"] == host and token in r["key"])
+            with self.subTest(key=item["key"]), self.assertRaisesRegex(ValueError, "disabled"):
+                require_product_scope(item)
+            with self.assertRaisesRegex(ValueError, "unavailable QA"):
+                qa_catalog(reboot_hosts=set(), hosts=[host], cases=[item["key"]], historical=True)
 
     def test_source_checks_are_never_selectable(self):
         for identifier in ("B01", "B02", "B03", "B04", "R05", "Y03"):
@@ -222,7 +184,7 @@ class PackageOnlyCatalog(unittest.TestCase):
                 qa_catalog(reboot_hosts=set(), cases=[identifier])
 
     def test_named_package_pilots_preserve_exercises_and_filter_build_steps(self):
-        for selection in (["smoke"], ["file", "storage"], ["policy"], ["frontend"], ["implemented"]):
+        for selection in (["smoke"], ["file", "storage"], ["frontend"], ["implemented"]):
             with self.subTest(selection=selection):
                 catalog, rows = qa_catalog(hosts=["debian"], suites=selection, reboot_hosts=set())
                 self.assertEqual({row["host"] for row in rows}, {"debian"})
