@@ -1,6 +1,4 @@
-from collections import Counter
 from pathlib import Path
-import re
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
@@ -14,24 +12,27 @@ class FullReportScopeTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         subprocess.run([sys.executable, "-B", "generate_inventory.py", "--check"], cwd=root, check=True)
 
-    def test_every_published_catalog_variant_has_one_row_before_any_host_runs(self):
-        inventory = Path(__file__).resolve().parents[4] / "docs/qa/TEST_CASES.html"
-        variants = re.findall(r'data-status="(\w+)".*?<code class="key">([^<]+)</code>',
-                              inventory.read_text(encoding="utf-8"))
+    def test_reports_use_only_installed_product_cases(self):
+        from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group
+        from lurker_lab.suites.planning.product_scope import require_product_scope
+        from lurker_lab.suites.reports.report_scope import product_catalog
+
+        catalog = product_catalog()
         scope = report_scope()
-        self.assertEqual(len(variants), len(scope))
-        self.assertEqual({key: state for state, key in variants},
-                         {key: label.lower().split()[0] for key, label in scope.items()})
+        self.assertEqual(set(catalog), set(scope))
+        self.assertEqual(set(scope.values()), {"Registered"})
         self.assertEqual({key.split("/")[0] for key in scope}, set(HOST_IDS))
+        self.assertEqual({case_group(key) for key in scope}, set(GROUPS))
+        for recipe in catalog.values():
+            require_product_scope(recipe)
+            self.assertNotIn(recipe["id"], OPERATIONS)
         labels = report_labels()
-        self.assertEqual({key.split("/")[1] for key in scope}, set(labels["procedures"]))
-        self.assertEqual({key[0] for key in labels["procedures"]}, set(labels["families"]))
-        self.assertEqual(Counter(scope.values()), {"Registered": 1960, "Optional": 2})
-        self.assertEqual([k.rsplit("/", 1)[1] for k in scope if k.startswith("macos/S05/")],
-                         ["macos-accessible-window"])
-        self.assertFalse(any("negative-policy-blocked" in k for k in scope))
+        self.assertEqual({key.split("/")[1] for key in scope}, set(labels["procedures"]) - OPERATIONS)
+        self.assertTrue({"A01", "A02", "S09"} <= set(labels["procedures"]))
+        self.assertFalse({"B01", "F03", "Y03"} & set(labels["procedures"]))
         self.assertEqual(set(labels["Coordinator controls"]), {f"T{i:02d}" for i in range(1, 20) if i != 4} | {"T04-preflight"})
         self.assertIn("prepared-host", labels["Saved package controls"])
         self.assertEqual(set(labels["Historical controls"]), {"T04", "stale-setup"})
-        self.assertEqual(len(labels["Campaigns"]), 7)
+        from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
+        self.assertEqual(set(labels["Campaigns"]), set(CAMPAIGNS))
         self.assertEqual(len(labels["Saved package controls"]), 8)

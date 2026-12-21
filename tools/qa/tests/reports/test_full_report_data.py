@@ -7,11 +7,11 @@ from lurker_lab.suites.reports.report_scope import report_labels
 
 class FullReportDataTests(unittest.TestCase):
     def test_unpublished_plan_and_newer_missing_evidence_preserve_the_first_failure(self):
-        key = key_for("debian", "B01")
-        second = key_for("debian", "B02")
-        untouched = key_for("debian", "B03")
+        key = key_for("debian", "S01")
+        second = key_for("debian", "S02")
+        untouched = key_for("debian", "S03")
         scope = dict.fromkeys([key, second, untouched], "Registered")
-        failed = {"key": key, "status": "FAIL", "reason": "assertion", "first_step": "compile"}
+        failed = {"key": key, "status": "FAIL", "reason": "assertion", "first_step": "help"}
         first = {"revision": 1, "cutoff": "2026-01-01T00:00:00Z", "cases": [failed]}
         run = {"round": "first", "kind": "pilot", "product_commit": "a" * 40, "keys": [key], "revisions": [first]}
         pending = dict(run, round="new", keys=[key, second], revisions=[])
@@ -22,7 +22,7 @@ class FullReportDataTests(unittest.TestCase):
                              for host in data["hosts"] for row in host["rows"]), 1)
         self.assertEqual(data["totals"]["counts"]["NOT RUN"], 2)
         self.assertEqual(data["totals"]["executed"], 1)
-        self.assertEqual(data["exceptions"][0]["observation"], "compile")
+        self.assertEqual(data["exceptions"][0]["observation"], "help")
         missing = dict(failed, status="MISSING", reason="no-host", first_step=None)
         pending.update(keys=[key], revisions=[dict(first, cases=[missing])])
         data = full_report_data(scope, report_labels(), [run, pending], {})
@@ -33,9 +33,9 @@ class FullReportDataTests(unittest.TestCase):
         self.assertEqual(data["totals"]["executed"], 0)
 
     def test_pilot_cannot_replace_failure_or_fill_an_unselected_case(self):
-        key, other = (key_for("debian", name) for name in ("B05", "B06"))
+        key, other = (key_for("debian", name) for name in ("S01", "S02"))
         scope = dict.fromkeys((key, other), "Registered")
-        failed = dict(key=key, status="FAIL", reason="assertion", first_step="install")
+        failed = dict(key=key, status="FAIL", reason="assertion", first_step="help")
         passed = dict(failed, status="PASS", reason="ok", first_step=None)
         first = dict(revision=1, cutoff="2026-01-01T00:00:00Z", cases=[failed])
         run = dict(round="full", kind="qualification", product_commit=None, keys=[key], revisions=[first])
@@ -53,7 +53,7 @@ class FullReportDataTests(unittest.TestCase):
         self.assertEqual(data["active"]["round"], "full")
 
     def test_unregistered_and_retired_cases_stay_outside_the_registered_counts(self):
-        planned, old = "macos/R06", key_for("ubuntu", "B01")
+        planned, old = "macos/R06", key_for("ubuntu", "S01")
         run = {"keys": [old], "round": "old", "kind": "qualification", "revisions": []}
         data = full_report_data({planned: "Planned"}, report_labels(), [run], {})
         self.assertEqual(data["totals"]["total"], 0)

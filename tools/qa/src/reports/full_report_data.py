@@ -7,6 +7,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
 from .report_data import REASONS
 from lurker_lab.suites.schema import QA_STATUSES
+from ..planning.groups import GROUPS, case_group
 
 
 COLUMNS = QA_STATUSES
@@ -43,9 +44,7 @@ def case_row(key, category, history, labels, current):
         status, observation = "NOT RUN", "Selected in a plan with no published snapshot."
     else:
         status = "NOT RUN"
-        observation = {"Registered": "Outside the supplied plans.", "Planned": "Awaiting an executable case.",
-                       "Optional": "Requires an assigned Mac USB fixture.",
-                       "Pilot only": "Development pilot only."}[category]
+        observation = "Outside the supplied plans."
     return {"key": key, "anchor": "case-" + sha256(key.encode()).hexdigest(),
             "host": host, "procedure": procedure, "title": labels["procedures"].get(procedure, procedure),
             "category": category, "dimensions": dimensions, "status": status, "observation": observation,
@@ -86,8 +85,8 @@ def full_report_data(scope, labels, rounds, supplements):
         rows = [r for r in registered if r["host"] == host]
         hosts.append({"name": PLATFORMS[host], "id": host, "rows": rows, **totals(rows)})
     families = []
-    for prefix, name in labels["families"].items():
-        rows = [r for r in registered if r["procedure"].startswith(prefix)]
+    for prefix, name in GROUPS.items():
+        rows = [r for r in registered if case_group(r["key"]) == prefix]
         families.append({"name": name, "prefix": prefix, **totals(rows),
                          "targets": {r["host"]: r["anchor"] for r in reversed(rows)}})
     snapshots = [s for r in rounds for s in r["revisions"]]
