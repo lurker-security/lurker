@@ -1153,6 +1153,16 @@ mod tests {
         let projected = choices::project(vec![field]);
         assert_eq!(projected[0].key, "key-file");
         assert_eq!(projected[0].value, "/replacement.key");
+        w.set_fields(model(vec![choices::credential(
+            "New Passphrase",
+            true,
+            None,
+        )]));
+        w.invoke_expand(0, -1);
+        choices::finish_clear(&w, 0);
+        assert_eq!(w.get_fields().row_data(0).unwrap().active, 0);
+        w.invoke_generate_into(0);
+        assert_eq!(w.get_fields().row_data(0).unwrap().value.len(), 43);
     }
 
     #[test]

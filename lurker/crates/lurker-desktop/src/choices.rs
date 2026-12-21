@@ -348,7 +348,8 @@ pub fn bind(window: &MainWindow) {
         };
         if index < 0 {
             field.value = Default::default();
-            field.pending = true;
+            // Single-method password fields are always directly editable.
+            field.pending = field.alternatives.row_count() > 1;
         } else {
             activate(&mut field, index);
         }

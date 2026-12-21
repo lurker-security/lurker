@@ -62,9 +62,10 @@ export component Expander inherits Rectangle {
     height: (stacked && field.active >= 0 && field.kind != "none" ? 85px : 39px) * Style.z;
     horizontal-stretch: 1;
     property <int> count: field.alternatives.length;
+    property <bool> plain-password: count == 1 && (field.label == "Passphrase" || field.label == "New Passphrase");
     property <length> gap: 7px * Style.z;
     property <length> available: self.width - (count - 1) * gap;
-    property <length> compact: stacked ? available / (count + 0.25)
+    property <length> compact: plain-password ? 0px : stacked ? available / (count + 0.25)
         : min(110px * Style.z, available / (count + 1));
     property <length> spare: available - compact * count;
     property <string> content;
@@ -106,7 +107,7 @@ export component Expander inherits Rectangle {
                 mouse-cursor: pointer;
                 clicked => { keys.focus(); root.expand(i); }
             }
-            Text {
+            if !root.plain-password: Text {
                 x: 0; width: segment.active && !segment.idle && !root.stacked ? root.compact : parent.width;
                 horizontal-alignment: center; vertical-alignment: center;
                 text: option.label; font-weight: 600;
@@ -122,7 +123,7 @@ export component Expander inherits Rectangle {
             border-radius: 8px * Style.z; border-width: root.stacked ? 1px : 0px;
             border-color: Style.highlight; background: root.stacked ? Style.field : transparent;
             HorizontalLayout {
-                padding-left: root.stacked ? 12px * Style.z : 0px;
+                padding-left: root.stacked || root.plain-password ? 12px * Style.z : 0px;
                 padding-top: 4px * Style.z; padding-bottom: 4px * Style.z; padding-right: 4px * Style.z;
                 spacing: 4px * Style.z;
                 Rectangle {
