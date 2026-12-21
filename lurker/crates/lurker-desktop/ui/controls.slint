@@ -17,6 +17,7 @@ export component ModeChoice inherits Rectangle {
     in property <bool> busy;
     property <bool> available: !busy && reason == "";
     callback choose;
+    callback hovered(bool);
     accessible-role: button;
     accessible-enabled: available;
     accessible-label: label + (selected ? ", selected" : "") + (reason == "" ? "" : ", " + reason);
@@ -43,9 +44,10 @@ export component ModeChoice inherits Rectangle {
         }
     }
     hit := TouchArea {
-        enabled: root.available;
-        mouse-cursor: pointer;
-        clicked => { keys.focus(); root.choose(); }
+        enabled: !root.busy;
+        mouse-cursor: root.available ? pointer : default;
+        changed has-hover => { root.hovered(self.has-hover); }
+        clicked => { if root.available { keys.focus(); root.choose(); } }
     }
 }
 
@@ -324,6 +326,7 @@ export component ChoiceRow inherits HorizontalLayout {
     in property <int> selected;
     in property <bool> busy;
     callback choose(int);
+    callback hovered(int, bool);
     height: 56px * Style.z;
     padding-left: 20px * Style.z;
     padding-right: 14px * Style.z;
@@ -340,6 +343,7 @@ export component ChoiceRow inherits HorizontalLayout {
             selected: root.selected == i;
             busy: root.busy;
             reason: i < root.reasons.length ? root.reasons[i] : "";
+            hovered(inside) => { root.hovered(i, inside); }
             choose => { if !self.selected { root.choose(i); } }
         }
     }

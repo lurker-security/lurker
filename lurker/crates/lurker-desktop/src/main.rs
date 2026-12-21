@@ -685,6 +685,17 @@ mod tests {
         w.invoke_change_tab(2);
         render(&surface);
         assert_eq!(w.get_method(), "age");
+        w.set_method_reasons(logic::strings(["", "GnuPG is unavailable.", ""]));
+        render(&surface);
+        click(&w, 860., 302.);
+        render(&surface);
+        assert_eq!(w.get_method(), "age");
+        assert_eq!(w.get_method_notice(), "GnuPG is unavailable.");
+        click(&w, 350., 110.);
+        render(&surface);
+        assert!(w.get_method_notice().is_empty());
+        w.set_method_reasons(Default::default());
+        render(&surface);
         click(&w, 860., 302.);
         render(&surface);
         assert_eq!(w.get_method(), "gnupg");
