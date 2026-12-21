@@ -23,9 +23,9 @@ Exclude it from the pass rate. This result does not prevent a `PASS` verdict.
 Run this variant on all other hosts. Keep all other GnuPG cases unchanged.
 Review the list when a host receives a GnuPG update.
 
-## TODO
+## Abort a test round
 
-### Abort a test round
+The command and the local checks are complete. Check the installed command and the report.
 
 Add this command to the coordinator.
 

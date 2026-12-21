@@ -16,7 +16,9 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Add the four host exclusion rules. Check selection, preflight and plan replay.
   The CLI plan has 1,787 product cases. The rules exclude 29. The plan has 22 installation steps.
 - [ ] Check the reported counts and reasons in the installed run.
-- [ ] Add the abort command. Check the stop request, worker identity, cleanup and partial reports.
+- [x] Add the abort command. Check the stop request, worker identity, cleanup and partial reports.
+  The local checks cover a stop before launch, a stop during a case and a second collection.
+  The worker completes the current case before it restores the installation.
 - [ ] Recover the previous interruption. Preserve unrelated work and the selected release.
 - [ ] Remove old build and test output on the six Linux and four BSD hosts. Verify free space.
 - [x] Add the complete CLI selection. Check the case order and scope on all eleven host plans.
