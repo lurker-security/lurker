@@ -21,8 +21,9 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
               patch.object(dragonfly_mount, 'read_dragonfly_mount', return_value=observed) as native):
             self.assertEqual(dragonfly_mount.observe_dragonfly_veracrypt_mount(request), observed)
             native.assert_called_once_with(path)
-            with self.assertRaisesRegex(ValueError, 'assigned native fixture'):
-                dragonfly_mount.observe_dragonfly_veracrypt_mount(request | {'path': '/tmp/foreign/mnt'})
+            for foreign in ('/tmp/foreign/mnt', '/tmp/lurker-y01-abcdefgh/mnt'):
+                with self.subTest(foreign=foreign), self.assertRaisesRegex(ValueError, 'assigned native fixture'):
+                    dragonfly_mount.observe_dragonfly_veracrypt_mount(request | {'path': foreign})
             for case_id in ('Y02', 'V01'):
                 assigned = request | {'path': path.replace('y01', case_id.lower())}
                 with self.assertRaisesRegex(ValueError, 'assigned native fixture'):

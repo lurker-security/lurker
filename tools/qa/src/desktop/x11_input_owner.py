@@ -3,6 +3,7 @@
 from copy import deepcopy
 import json
 from pathlib import Path
+import platform
 import subprocess
 import time
 
@@ -119,7 +120,10 @@ class X11InputOwner:
 
     def children_idle(self):
         """Do not bind a half-written image or a mount still in its helper operation."""
-        code, output = self._query('desktop-children', ['/bin/ps', '-ax', '-o', 'pid=', '-o', 'ppid='], timeout=5)
+        # DragonFly's full process list includes kernel threads with negative PIDs.
+        # Select the desktop and its descendants to keep strict PID checks.
+        selection = ['-R', '-p', str(self.application.pid)] if platform.system() == 'DragonFly' else ['-ax']
+        code, output = self._query('desktop-children', ['/bin/ps', *selection, '-o', 'pid=', '-o', 'ppid='], timeout=5)
         rows = [row.split() for row in output.splitlines()]
         if code or any(len(row) != 2 or not all(number.isdigit() for number in row) for row in rows):
             raise DesktopInputUnavailable('desktop-child-inventory-invalid')

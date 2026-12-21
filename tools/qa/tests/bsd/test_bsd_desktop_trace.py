@@ -1,5 +1,7 @@
 import unittest
+from unittest.mock import patch
 
+from lurker_lab.suites.bsd import bsd_desktop_trace
 from lurker_lab.suites.bsd.bsd_desktop_trace import (bsd_exec_paths, bsd_storage_interval, freebsd_mismatch_interval,
                                                  openbsd_text_matches, root_source, separate_trace_interval, trace_interval)
 
@@ -17,6 +19,27 @@ class OpenBSDPathTraceTests(unittest.TestCase):
 
 
 class DragonFlyPathTraceTests(unittest.TestCase):
+    def test_setid_policy_requires_one_valid_value_from_a_read_only_query(self):
+        with (patch.object(bsd_desktop_trace, 'administrator_file', return_value=('/sbin/sysctl', 'a' * 64)),
+              patch.object(bsd_desktop_trace.subprocess, 'run') as query):
+            for output, error, code, expected in ((b'0\n', b'', 0, 0), (b'1\n', b'', 0, 1),
+                                                  (b'1\n0\n', b'', 0, None), (b'1\n', b'error', 0, None),
+                                                  (b'1\n', b'', 1, None)):
+                with self.subTest(output=output, error=error, code=code):
+                    query.return_value.stdout = output
+                    query.return_value.stderr = error
+                    query.return_value.returncode = code
+                    proof = bsd_desktop_trace.dragonfly_setid_trace_policy()
+                    self.assertEqual(proof['observed'], expected)
+                    self.assertEqual(query.call_args.args[0], ['/sbin/sysctl', '-n', 'kern.ktrace_suid'])
+
+    def test_a_helper_exit_cannot_replace_a_missing_setid_exec_return(self):
+        trace = ('81:2 lurker-helper CALL execve(0x1,0x2,0x3)\n'
+                 '81:2 lurker-helper NAMI "/usr/local/bin/sudo"\n'
+                 '82:1 lurker-helper CALL exit(0)\n')
+        with self.assertRaisesRegex(ValueError, 'unfinished native exec syscall'):
+            bsd_exec_paths(trace, 'DragonFly')
+
     def test_exec_return_can_move_to_the_original_process_first_thread(self):
         start = ('81:2 lurker-desktop CALL execve(0x1,0x2,0x3)\n'
                  '81:2 lurker-desktop NAMI "/usr/local/bin/lurker-helper"\n')
