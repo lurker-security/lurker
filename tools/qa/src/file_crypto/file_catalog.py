@@ -1,4 +1,4 @@
-"""File qualification recipes. These do not enlarge the fixed development pilot."""
+"""Test cases for the installed file encryption commands."""
 
 import copy
 

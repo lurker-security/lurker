@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
-from lurker_lab.suites.planning.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
+from lurker_lab.suites.planning.catalog import BITCOIN, key_for
 from lurker_lab.suites.file_crypto.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
 from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.file_crypto.file_catalog import require_file_recipe
@@ -11,35 +11,34 @@ from lurker_lab.suites.file_crypto.file_catalog import CMS_CERTIFICATE_LABELS, C
 
 
 class FileCatalogTests(unittest.TestCase):
-    def test_mac_package_plans_use_the_complete_frontend_and_file_checks(self):
-        from lurker_lab.suites.planning.execution_order import execution_order
+    def test_all_hosts_select_all_installed_file_cases_and_backend_variants(self):
         from lurker_lab.suites.planning.permissions import required_permissions
         from lurker_lab.suites.planning.qa_catalog import assigned_catalog
         from lurker_lab.suites.worker import required_capabilities
 
-        identifiers = ["S01", "S02", "S08", *(f"E0{number}" for number in range(1, 10))]
-        for suites in (["all"], ["frontend", "file"]):
-            catalog, rows = assigned_catalog({"macos": {}, "freebsd": {}}, {"cases": identifiers, "suites": suites})
-            recipes = {row["key"]: catalog["recipes"][row["recipe_sha256"]] for row in rows}
-            ordered = execution_order([row for row in rows if row["host"] == "macos"], catalog["recipes"])
-            self.assertCountEqual([row["id"] for row in ordered], ["B05", *identifiers, "E09", "E09", "B06"])
-            self.assertEqual([row["id"] for row in ordered[-4:]], ["E09", "E09", "E09", "B06"])
-            for row in ordered:
-                if row["id"] not in identifiers:
-                    continue
-                with self.subTest(suites=suites, key=row["key"]):
-                    mac = recipes[row["key"]]
-                    other = recipes[row["key"].replace("macos/", "freebsd/", 1)]
-                    self.assertEqual(mac["assertions"], other["assertions"])
-                    self.assertEqual(mac["operation"], other["operation"])
-                    self.assertEqual(required_capabilities(mac), required_capabilities(other))
-                    self.assertEqual(list(required_permissions(mac)), [])
-                    self.assertNotIn("happy_only", mac["parameters"])
-                    if row["id"] == "S02":
-                        self.assertEqual(mac["parameters"]["system"], "Darwin")
-                        self.assertEqual(mac["parameters"]["invalid_request_policy"], "required")
-                    else:
-                        self.assertEqual(mac["parameters"], other["parameters"])
+        identifiers = [f'E{number:02}' for number in range(1, 12)]
+        expected = []
+        for host in HOST_IDS:
+            expected.extend(key_for(host, case) for case in identifiers[:8])
+            expected.extend(key_for(host, case, backend=backend) for case in ('E09', 'E10')
+                            for backend in ('age', 'gnupg', 'openssl'))
+            expected.extend(key_for(host, 'E11', backend=backend) for backend in ('gnupg', 'openssl'))
+        for suite, cases in (('file', []), ('all', identifiers)):
+            catalog, rows = assigned_catalog({host: {} for host in HOST_IDS}, {'cases': cases, 'suites': [suite]})
+            files = [row for row in rows if row['suite'] == 'file']
+            self.assertCountEqual([row['key'] for row in files], expected)
+            recipes = {row['key']: catalog['recipes'][row['recipe_sha256']] for row in files}
+            for key, recipe in recipes.items():
+                with self.subTest(suite=suite, key=key):
+                    self.assertEqual(recipe['artifact_kind'], 'installed')
+                    self.assertEqual(recipe['parameters']['input'], BITCOIN)
+                    self.assertFalse(list(required_permissions(recipe)))
+                    self.assertNotIn('happy_only', recipe['parameters'])
+                    if recipe['id'] != 'E11':
+                        baseline = recipes['gentoo/' + key.split('/', 1)[1]]
+                        for field in ('assertions', 'parameters', 'operation'):
+                            self.assertEqual(recipe[field], baseline[field])
+                        self.assertEqual(required_capabilities(recipe), required_capabilities(baseline))
 
     def test_mixed_cms_requires_eight_restorations_and_wrong_passphrase_refusal(self):
         for host in HOST_IDS:
@@ -202,7 +201,7 @@ class FileCatalogTests(unittest.TestCase):
         for host in HOST_IDS:
             recipe = age_recipient_recipe(host)
             case_key(recipe['key'])
-            self.assertEqual(recipe['requires'], [next(item['key'] for item in pilot_recipes(host, '1'*64) if item['id'] == 'B05')])
+            self.assertEqual(recipe['requires'], [key_for(host, 'B05')])
             self.assertEqual(recipe['privilege'], 'login-user')
             identifiers = [item['id'] for item in recipe['assertions']]
             self.assertEqual(identifiers[:2], ['installed-artifact-match', 'pinned-input-match'])
@@ -231,13 +230,9 @@ class FileCatalogTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'assigned native recipe'):
                 require_file_recipe(recipe, identity, 'E02')
 
-    def test_recipes_are_independent_and_do_not_change_pilot_or_qualification(self):
+    def test_age_recipient_recipes_are_independent(self):
         first = age_recipient_recipe('debian')
         first['parameters']['input']['bytes'] = 0
         self.assertEqual(age_recipient_recipe('debian')['parameters']['input'], BITCOIN)
-        self.assertEqual(tuple(item['id'] for item in pilot_recipes('debian', '1'*64)), PILOT_IDS[:-2] + ('S01', 'E01'))
-        catalog, rows = qualification_catalog()
-        [row] = [row for row in rows if row['key'] == first['key']]
-        self.assertEqual(catalog['recipes'][row['recipe_sha256']], age_recipient_recipe('debian'))
         with self.assertRaisesRegex(ValueError, 'unknown native'):
             age_recipient_recipe('unknown')

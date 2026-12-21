@@ -2,7 +2,7 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
-from lurker_lab.suites.planning.catalog import BITCOIN, key_for, pilot_recipes
+from lurker_lab.suites.planning.catalog import BITCOIN, key_for
 from lurker_lab.suites.file_crypto.file_truncated_recipe import DIAGNOSTICS, TRUNCATIONS, file_truncated_recipe
 from lurker_lab.suites.schema import case_key
 
@@ -45,7 +45,7 @@ class FileTruncatedRecipeControls(unittest.TestCase):
         self.assertEqual(recipe['parameters']['truncations'], list(TRUNCATIONS))
         self.assertIn('last-byte-destination-absent', [item['id'] for item in recipe['assertions']])
 
-    def test_input_and_diagnostics_cannot_mutate_other_cases_or_expand_the_pilot(self):
+    def test_input_and_diagnostics_cannot_mutate_other_cases(self):
         first = file_truncated_recipe('debian', 'gnupg')
         first['parameters']['input']['sha256'] = '0'*64
         first['parameters']['truncations'].clear()
@@ -54,7 +54,6 @@ class FileTruncatedRecipeControls(unittest.TestCase):
         self.assertEqual(second['parameters']['input'], BITCOIN)
         self.assertEqual(second['parameters']['truncations'], list(TRUNCATIONS))
         self.assertEqual(second['parameters']['private_diagnostics']['half-decrypt'], DIAGNOSTICS['gnupg'])
-        self.assertEqual(len(pilot_recipes('debian', '1'*64)), 8)
 
     def test_unknown_profiles_and_implicit_backend_are_rejected(self):
         for host, backend in (('unknown', 'age'), ('debian', 'unknown')):

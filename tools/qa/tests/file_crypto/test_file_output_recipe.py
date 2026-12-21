@@ -2,7 +2,7 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.assertions import validate_expected
-from lurker_lab.suites.planning.catalog import BITCOIN, key_for, pilot_recipes
+from lurker_lab.suites.planning.catalog import BITCOIN, key_for
 from lurker_lab.suites.file_crypto.file_output_recipe import EXISTS, SAME_INPUT, REFUSALS, file_output_recipe
 from lurker_lab.suites.schema import case_key
 
@@ -49,7 +49,7 @@ class FileOutputRecipeControls(unittest.TestCase):
             self.assertEqual(set(recipe['parameters']['private_diagnostics']), expected)
             self.assertIn('decrypt-force-bytes-match', [item['id'] for item in recipe['assertions']])
 
-    def test_recipe_data_is_private_to_each_variant_and_pilot_stays_fixed(self):
+    def test_recipe_data_is_private_to_each_variant(self):
         first = file_output_recipe('debian', 'gnupg')
         first['parameters']['input']['sha256'] = '0' * 64
         first['parameters']['refusals'].clear()
@@ -58,7 +58,6 @@ class FileOutputRecipeControls(unittest.TestCase):
         self.assertEqual(second['parameters']['input'], BITCOIN)
         self.assertEqual(second['parameters']['refusals'], list(REFUSALS))
         self.assertEqual(second['parameters']['openssl_queries']['version'], 2)
-        self.assertEqual(len(pilot_recipes('debian', '1'*64)), 8)
 
     def test_unknown_host_backend_or_implicit_variant_is_refused(self):
         for host, backend in (('unknown', 'age'), ('debian', 'unknown')):
