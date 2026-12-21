@@ -284,7 +284,7 @@ def required_tools(recipe):
         return {'python', 'cc'}
     if operation in {'cli-storage', 'helper-storage', 'desktop-storage', 'sqlite-profile', 'macos-desktop-mismatch'} and recipe['host'] == 'macos':
         return {'python'}
-    if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing",
+    if operation in {"desktop-smoke", "desktop-controls", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing",
                      "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage", "macos-partition-storage",
                      "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",

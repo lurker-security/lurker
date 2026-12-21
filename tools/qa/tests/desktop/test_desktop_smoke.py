@@ -14,7 +14,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.desktop.desktop_recipe import desktop_smoke_recipe
+from lurker_lab.suites.desktop.desktop_recipe import desktop_controls_recipe, desktop_smoke_recipe
 from lurker_lab.suites.desktop.desktop_smoke import desktop_smoke, prepare_linux_inventory
 from lurker_lab.suites.schema import case_key
 from test_schema import plan
@@ -58,8 +58,8 @@ class DesktopSmokeTests(unittest.TestCase):
         self.identity = SimpleNamespace(host_id="debian", system="Linux", uid=os.getuid())
         self.inventory = {"valid": True, "devices": ["initial"], "mounts": ["initial"]}
 
-    def case(self):
-        recipe = desktop_smoke_recipe("debian")
+    def case(self, controls=False):
+        recipe = (desktop_controls_recipe if controls else desktop_smoke_recipe)("debian")
         row = {name: recipe[name] for name in ("key", "id", "host", "suite", "requires")}
         row.update(recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(), assertions=[item["id"] for item in recipe["assertions"]])
         frozen = plan()
@@ -67,8 +67,8 @@ class DesktopSmokeTests(unittest.TestCase):
         root = self.root / uuid.uuid4().hex
         return Case(frozen, row, recipe, "1" * 64, root / "results", root / "work")
 
-    def execute(self, value=None, *, after=None, missing=False, omit=False):
-        case = self.case()
+    def execute(self, value=None, *, after=None, missing=False, omit=False, images=None):
+        case = self.case(images is not None)
         value = deepcopy(GOOD if value is None else value)
         descriptor = {"path": "/inert/test-tool", "sha256": "1" * 64}
 
@@ -85,6 +85,15 @@ class DesktopSmokeTests(unittest.TestCase):
 
         def operation(label, argv, cwd, environment, **kwargs):
             self.assertEqual(label, "desktop-run")
+            if images is not None:
+                self.assertIn("--controls", argv)
+                value["scope"] = "scripted-input"
+                from lurker_lab.suites.desktop.screenshots import encode_png, WIDTH, HEIGHT
+                png = encode_png(b"RGBBGR" * (WIDTH * HEIGHT // 2))
+                frames = case.work / "display/frames"
+                frames.mkdir(parents=True)
+                for name in images:
+                    (frames / (name + ".png")).write_bytes(png)
             if not omit:
                 atomic_json(case.work / "display/result.json", value)
             return {"status": "completed", "exit": 0 if value["status"] == "passed" else 1,
@@ -108,6 +117,17 @@ class DesktopSmokeTests(unittest.TestCase):
         self.assertEqual(capture.call_count, 2)
         self.assertEqual(case.retained, [])
         dispatched.assert_called_once()
+
+    def test_controls_require_all_approved_images_and_keep_checked_frames_on_failure(self):
+        from lurker_lab.suites.desktop.desktop_controls import SCREENSHOTS
+
+        for labels, status in [(SCREENSHOTS, "PASS"), (SCREENSHOTS[:2], "FAIL")]:
+            with self.subTest(status=status):
+                result, case, capture, _ = self.execute(images=[*labels, "unused"])
+                self.assertEqual((result["status"], result["cleanup"]), (status, "clean"))
+                self.assertEqual(capture.call_count, 2)
+                images = [item for item in case.evidence if item.startswith("screenshots/")]
+                self.assertEqual([item.split("-", 1)[1] for item in images], [n + ".png" for n in labels])
 
     def test_window_failure_is_preserved_after_normal_close_and_storage_cleanup(self):
         value = deepcopy(GOOD)

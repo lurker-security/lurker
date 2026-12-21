@@ -75,6 +75,9 @@ def additional_recipes(host):
     from lurker_lab.suites.interfaces.cli_contract import cli_contract_recipes
     from lurker_lab.suites.interfaces.cli_actions import cli_action_recipes
 
+    from ..desktop.desktop_recipe import desktop_controls_recipe
+
+    yield desktop_controls_recipe(host)
     yield from cli_contract_recipes(host)
     yield from cli_action_recipes(host)
 

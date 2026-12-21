@@ -65,7 +65,8 @@ def _vault_actions(system):
 
 
 class _Controls:
-    def __init__(self, owner, capture):
+    def __init__(self, owner, capture, save=None):
+        self.save = save
         self.owner = owner
         self.capture = capture
         self.images = {}
@@ -85,12 +86,14 @@ class _Controls:
     def observe(self, label, ready):
         # Wait for a redraw. Never repeat an input command.
         for _ in range(10):
-            self.owner.checkpoint()
-            png = self.capture()
+            state = self.owner.checkpoint()
+            png = self.capture() if self.capture else self.owner.capture(state["window"])
             rows = _pixels(png)
             if ready(rows):
                 if label in SCREENSHOTS:
                     self.images[label] = png
+                    if self.save:
+                        self.save(label, png)
                 return rows
             time.sleep(0.1)
         raise DesktopInputUnavailable("desktop-controls-" + label)
@@ -229,12 +232,12 @@ class _Controls:
         return self.images
 
 
-def exercise_controls(owner, capture):
+def exercise_controls(owner, capture=None, *, save=None):
     """Require a live form, control changes and safe window images for S09."""
     system = platform.system()
     if system not in VAULT_ROWS:
         raise DesktopInputUnavailable("desktop-controls-platform")
     try:
-        return _Controls(owner, capture).run(system)
+        return _Controls(owner, capture, save).run(system)
     except (OSError, ValueError):
         raise DesktopInputUnavailable("desktop-controls-observation") from None

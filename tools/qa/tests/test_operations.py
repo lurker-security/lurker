@@ -77,7 +77,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                      "storage-option-refusal"} | veracrypt_reboot)
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
-                         (bsd_base - {"desktop-smoke", "desktop-mismatch", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
+                         (bsd_base - {"desktop-smoke", "desktop-controls", "desktop-mismatch", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-controls", "macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
                                                         "macos-preferences", "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage",

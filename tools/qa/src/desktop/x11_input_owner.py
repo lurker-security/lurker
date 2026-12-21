@@ -118,6 +118,13 @@ class X11InputOwner:
         self.states.append(deepcopy(state))
         return state
 
+    def capture(self, window):
+        from .x11_capture import capture_window
+
+        image = capture_window(self._observer, self._environment, window, self._cwd)
+        self.checkpoint()
+        return image
+
     def children_idle(self):
         """Do not bind a half-written image or a mount still in its helper operation."""
         # DragonFly's full process list includes kernel threads with negative PIDs.

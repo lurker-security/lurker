@@ -108,7 +108,9 @@ class ControlChecks(unittest.TestCase):
             with self.subTest(system=system), patch.object(controls.platform, "system", return_value=system):
                 owner = Mock()
                 capture = Mock(side_effect=screens(system))
-                images = controls.exercise_controls(owner, capture)
+                saved = {}
+                images = controls.exercise_controls(owner, capture, save=saved.__setitem__)
+                self.assertEqual(saved, images)
                 self.assertEqual(tuple(images), controls.SCREENSHOTS)
                 self.assertEqual(len(set(images.values())), len(images))
                 requests = [c.args[0] for c in owner.dispatch.call_args_list]

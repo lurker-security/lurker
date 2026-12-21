@@ -1,4 +1,4 @@
-"""S05 native window lifecycle recipes."""
+"""Installed desktop window and control recipes."""
 
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.interfaces.helper_recipe import helper_system
@@ -8,22 +8,39 @@ def desktop_smoke_recipe(host):
     system = helper_system(host)
     if system == "Darwin":
         return macos_desktop_recipe(host)
-    parts = key_for(host, "S05").split("/")
-    parts[7], parts[-1] = "desktop", "x11-window-lifecycle"
+    return _x11_recipe(host, system, "S05", "x11-window-lifecycle", "desktop-smoke")
+
+
+def desktop_controls_recipe(host):
+    system = helper_system(host)
+    if system == "Darwin":
+        from ..macos.macos_desktop_controls import macos_controls_recipe
+        return macos_controls_recipe(host)
+    return _x11_recipe(host, system, "S09", "x11-controls", "desktop-controls")
+
+
+def _x11_recipe(host, system, identifier, variant, operation):
+    parts = key_for(host, identifier).split("/")
+    parts[7], parts[-1] = "desktop", variant
     names = ("installed-artifact-match", "installed-desktop-admitted",
              "storage-inventory-readable", "display-observer-compiled", "display-run-completed", "display-result-valid",
              "display-ready", "owned-window-visible", "owned-window-responsive",
-             "software-backend-selected", "normal-close-sent")
-    assertions = [assertion(name) for name in names]
+             "software-backend-selected")
+    parameters = {"system": system, "display": "private-authenticated-x11", "backend": "winit-software",
+                  "coverage": "window-lifecycle", "response_protocol": "_NET_WM_PING",
+                  "close_protocol": "WM_DELETE_WINDOW", "application_signals": "forbidden"}
+    if identifier == "S09":
+        from .desktop_controls import SCREENSHOTS
+        parameters.update(coverage="scripted-input", screenshots=list(SCREENSHOTS))
+        names += tuple("control-" + label for label in SCREENSHOTS)
+    assertions = [assertion(name) for name in (*names, "normal-close-sent")]
     assertions.extend([assertion("desktop-exit", 0), assertion("display-clean"), assertion("desktop-run-passed"),
                        assertion("installed-source-unchanged"), assertion("storage-unchanged")])
-    return {"schema": 1, "key": "/".join(parts), "id": "S05", "host": host, "suite": "smoke",
-            "operation": "desktop-smoke", "artifact_kind": "installed", "timeout_seconds": 600,
+    return {"schema": 1, "key": "/".join(parts), "id": identifier, "host": host, "suite": "smoke",
+            "operation": operation, "artifact_kind": "installed", "timeout_seconds": 600,
             "requires": [key_for(host, "B05")], "fixture": "installed", "privilege": "login-user", "phase": "exercise",
             "cleanup": "release-private-display-and-inventory", "assertions": assertions,
-            "parameters": {"system": system, "display": "private-authenticated-x11", "backend": "winit-software",
-                           "coverage": "window-lifecycle", "response_protocol": "_NET_WM_PING",
-                           "close_protocol": "WM_DELETE_WINDOW", "application_signals": "forbidden"}}
+            "parameters": parameters}
 
 
 def macos_desktop_recipe(host):

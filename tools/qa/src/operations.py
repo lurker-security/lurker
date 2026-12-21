@@ -165,7 +165,8 @@ def supported_operations(host_id):
                        DRAGONFLY_DIRECTORY_REBOOT, DRAGONFLY_COMBINED_REBOOT,
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
     result.update({"package-install", "package-cycle", "cli-actions", "cli-contract", "cli-smoke", "helper-smoke", "credential-smoke"})
-    result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
+    result.update({"macos-desktop-smoke", "macos-desktop-controls"} if host_id == "macos"
+                  else {"desktop-smoke", "desktop-controls"})
     if host_id in STORAGE_OPTION_HOSTS:
         result.add(STORAGE_OPTION_REFUSAL)
     if host_id in BSD_DESTINATION_ROUTES:
@@ -359,7 +360,10 @@ def execute_case(case, context):
         return helper_smoke(case, inputs, identity, state)
     if operation == 'credential-smoke':
         return credential_smoke(case, inputs, identity, state)
-    if operation == "desktop-smoke":
+    if operation == "macos-desktop-controls":
+        from .macos.macos_desktop_controls import macos_controls
+        return macos_controls(case, inputs, identity, state)
+    if operation in {"desktop-smoke", "desktop-controls"}:
         return desktop_smoke(case, inputs, identity, state)
     if operation == "macos-desktop-smoke":
         return macos_desktop_smoke(case, inputs, identity, state)

@@ -1,4 +1,4 @@
-"""S05 installed package admission, scripted X11 observations and receipts."""
+"""Use one private X11 display per installed desktop case."""
 
 import os
 from pathlib import Path
@@ -6,7 +6,7 @@ import platform
 import shutil
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from .desktop_recipe import desktop_smoke_recipe
+from .desktop_recipe import desktop_controls_recipe, desktop_smoke_recipe
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.schema import digest
@@ -32,10 +32,10 @@ def installed_desktop(case, state, *, cli=None):
     return descriptor
 
 
-def desktop_prerequisites(environment):
+def desktop_prerequisites(environment, *, controls=False):
     path = environment["PATH"] + ":/usr/X11R7/bin:/usr/X11R6/bin:/usr/pkg/bin:/usr/local/bin"
     tools = {}
-    for name in ("Xvfb", "xauth"):
+    for name in (("Xvfb", "xauth", "xdotool") if controls else ("Xvfb", "xauth")):
         selected = shutil.which(name, path=path)
         tools[name] = {"path": selected, "sha256": sha256_file(selected)} if selected else None
     return tools
@@ -64,13 +64,15 @@ def prepare_linux_inventory(case, inputs, environment):
 
 
 def desktop_smoke(case, inputs, identity, state):
-    expected = desktop_smoke_recipe(identity.host_id)
+    controls = case.recipe["id"] == "S09"
+    expected = (desktop_controls_recipe if controls else desktop_smoke_recipe)(identity.host_id)
+    labels = expected["parameters"].get("screenshots", [])
     if (identity.system != platform.system() or identity.system != expected["parameters"]["system"]
             or identity.uid != os.getuid() or os.geteuid() == 0
             or case.recipe["parameters"] != expected["parameters"] or case.planned["key"] != expected["key"]):
         raise ValueError("desktop smoke requires its assigned native login-user recipe")
     desktop = installed_desktop(case, state)
-    tools = desktop_prerequisites(inputs.environment)
+    tools = desktop_prerequisites(inputs.environment, controls=controls)
     case.add_evidence("desktop-prerequisites", {"tools": tools})
     if any(value is None for value in tools.values()):
         case.block("display", {"capability": "desktop-display-tools", "missing": sorted(name for name, value in tools.items() if value is None)})
@@ -97,7 +99,7 @@ def desktop_smoke(case, inputs, identity, state):
     request = {"schema": 1, "root": str(case.work / "display"), "binary": desktop["path"], "binary_sha256": desktop["sha256"],
                "uid": identity.uid, "observer": {name: observer[name] for name in ("path", "sha256")}, "tools": tools,
                "environment": {name: value for name, value in inputs.environment.items()
-                                                     if name in {"PATH", "USER", "LOGNAME"}}, "timeout_seconds": 180}
+                                                     if name in {"PATH", "USER", "LOGNAME"}}, "timeout_seconds": 300 if controls else 180}
     request_path = case.work / "display-request.json"
     atomic_json(request_path, request)
     code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.desktop.x11_desktop import main;raise SystemExit(main())"
@@ -106,19 +108,20 @@ def desktop_smoke(case, inputs, identity, state):
     ready = False
     try:
         result = case.operation("desktop-run", [inputs.tools["python"], "-c", code, str(inputs.tools_archive),
-                                                "--request", str(request_path)], case.work, environment, timeout_seconds=240)
+                                                "--request", str(request_path), *(["--controls"] if controls else [])],
+                                case.work, environment, timeout_seconds=request["timeout_seconds"] + 60)
         case.check("display-run-completed", result["status"] == "completed" and not case.retained,
                    exit_value=result["exit"], argv=result["argv"], duration_ms=result["duration_ms"], log=result["published_log"])
         try:
             path = case.work / "display/result.json"
-            value = read_json(path) if path.stat().st_size <= 1024 * 1024 else None
+            value = read_json(path) if path.stat().st_size <= (4 if controls else 1) * 1024**2 else None
             valid = (isinstance(value, dict) and value.get("schema") == 1 and value.get("status") in {"passed", "failed", "blocked"}
                      and value.get("cleanup") in {"clean", "retained"} and isinstance(value.get("retained"), list)
                      and all(isinstance(item, dict) and isinstance(item.get("role"), str) and type(item.get("pid")) is int
                              for item in value["retained"])
                      and isinstance(value.get("observations"), dict)
                      and isinstance(value["observations"].get("window", {}), dict)
-                     and value.get("scope") == "window-lifecycle")
+                     and value.get("scope") == expected["parameters"]["coverage"])
         except (OSError, ValueError, TypeError):
             valid = False
         if not valid:
@@ -130,11 +133,19 @@ def desktop_smoke(case, inputs, identity, state):
             case.block("display", {"capability": "native-desktop-session", "reason": value.get("reason")})
         observed = value["observations"]
         window = observed.get("window", {})
+        images = []
+        for label in labels:
+            path = case.work / "display/frames" / (label + ".png")
+            if not path.is_file() or path.is_symlink() or path.stat().st_size > 4 * 1024**2:
+                break
+            case.add_screenshot(label, path.read_bytes())
+            images.append(label)
         checks = (("display-ready", observed.get("display_ready") is True),
                   ("owned-window-visible", observed.get("pid_match") is True and window.get("visible") is True),
                   ("owned-window-responsive", observed.get("window_reply") == window
                    and window.get("completed") is True and window.get("found") is True),
                   ("software-backend-selected", observed.get("software_backend_requested") is True),
+                  *(("control-" + label, label in images) for label in labels),
                   ("normal-close-sent", observed.get("normal_close_sent") is True),
                   ("desktop-exit", observed.get("desktop_exit")),
                   ("display-clean", observed.get("display_clean") is True and value["cleanup"] == "clean" and not value["retained"]),
