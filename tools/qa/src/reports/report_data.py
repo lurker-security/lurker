@@ -16,6 +16,7 @@ from lurker_lab.suites.snapshots import results_record
 
 OUTCOMES = ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID")
 REASONS = {"AWAITING_RECEIPT": "No case start or terminal receipt is available in this snapshot.",
+           "round-aborted": "The operator stopped this round before the case started.",
            "WORKER_STOPPED": "The worker stopped without a terminal receipt. The product outcome is unknown.",
            "WORKER_ERROR": "The worker reported an automation error. The product outcome is unknown.",
            "COLLECTION_TIMEOUT": "The collection deadline expired. The product outcome is unknown.",

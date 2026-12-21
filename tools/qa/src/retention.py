@@ -22,6 +22,10 @@ def settled(root, revision):
     for entry in snapshot["inputs"]:
         name = entry["host"]
         launch = root / "launch" / name
+        if (snapshot.get("interrupted") and entry["transfer"] == "pending" and entry["reason"] == "round-aborted"
+                and not (launch / "launch-intent.json").exists()):
+            if not (launch / "owner.json").exists() or read_json(launch / "state.json").get("lock_retained") is False:
+                continue
         if entry["transfer"] == "blocked" and not (launch / "dispatch.json").exists():
             state = launch / "state.json"
             if not (launch / "owner.json").exists() or (state.exists() and read_json(state).get("lock_retained") is False):

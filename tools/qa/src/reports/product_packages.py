@@ -114,7 +114,7 @@ def prefix_links(row, prefix):
                   "report": prefix + "index.html#" + row["anchor"]}
 
 
-def consolidate(frozen, evidence, bundles):
+def consolidate(frozen, evidence, bundles, *, interrupted=False):
     """Preserve each verified host package. Report missing or changed evidence explicitly."""
     files, hosts, cases, operations, accepted, results = {}, [], [], [], [], {}
     if [e.host for e in evidence] != frozen["plan"]["hosts"]:
@@ -140,5 +140,7 @@ def consolidate(frozen, evidence, bundles):
     status = next((s for s in ("FAIL", "INCOMPLETE") if any(h["verdict"] == s for h in hosts)), "PASS")
     result = identity(frozen, "round") | dict(counts=totals, verdict=status, hosts=hosts,
                                               cases=cases, operations=operations)
+    if interrupted:
+        result["interrupted"] = True
     results["round"] = result
     return accepted, results, package(frozen, result, files)

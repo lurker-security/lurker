@@ -91,6 +91,9 @@ def main(argv=None):
     pilot.add_argument("--host", required=True, help="one configured host ID or all")
     pilot.add_argument("--suite", action="append", choices=sorted(set(DEVELOPMENT_SUITES) - DISABLED_SUITES | SELECTIONS | {"all"}))
     pilot.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
+    abort = commands.add_parser("abort", help="stop this round after each active case and publish a partial report")
+    add_site_argument(abort)
+    abort.add_argument("--round", required=True)
     collect = commands.add_parser("collect")
     add_site_argument(collect)
     collect.add_argument("--round", required=True)
@@ -178,9 +181,15 @@ def main(argv=None):
                     result = {"macos": recover_macos, "gentoo": recover_gentoo, "freebsd": recover_freebsd}[args.host](available[0], site)
                 sys.stdout.write(json_bytes(result).decode())
                 return 0
-            result = collect_round(available[0], site, wait=not args.no_wait, resume_only=True)
+            if args.action == "abort":
+                from .abort import abort_round
+                result = abort_round(available[0], site)
+            else:
+                result = collect_round(available[0], site, wait=not args.no_wait, resume_only=True)
             print("qualification_report=" + str(available[0] / "reports" / str(result["revision"]) / result.get("report", "index.html")), flush=True)
         summary = {name: result[name] for name in ("round", "revision", "verdict", "counts")}
+        if result.get("interrupted"):
+            summary["interrupted"] = True
         if "functional_verdict" in result:
             summary["functional_verdict"] = result["functional_verdict"]
         sys.stdout.write(json_bytes(summary).decode())

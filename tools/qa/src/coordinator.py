@@ -29,6 +29,7 @@ from lurker_lab.common.transport.ssh import IDENTITY_PROBE, parse_identity
 from lurker_lab.common.transport.ssh import Identity, RemoteCommandError, RemoteError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.interpreter import resolve
 from lurker_lab.common.transport.guest_reboot import same_machine
+from .abort import notify, release_idle, stopping
 from .bundles import load_json
 from .collection import collection_lock, ingest
 from lurker_lab.common.commands import utc_now, utc_text
@@ -71,7 +72,7 @@ with (path.parent/'guard').open('a+b') as guard:
 '''
 
 
-def prepare_call(transport, identity, plan, wait, action, *args):
+def prepare_call(transport, identity, plan, wait, action, *args, cancelled=None):
     """Retry only idempotent preparation and observation, never a worker launch."""
     if not wait or plan["schema"] != 3:
         return action(*args)
@@ -84,6 +85,8 @@ def prepare_call(transport, identity, plan, wait, action, *args):
         first = [error]
 
     def retry():
+        if cancelled and cancelled():
+            raise RemoteCommandError("The operator stopped the round during preparation.", 1)
         if first:
             raise first.pop()
         if parse_identity(transport.host, transport.shell(IDENTITY_PROBE).stdout) != identity:
@@ -183,6 +186,8 @@ def wait_worker(transport, request, envelope, local, plan, initial):
         nonlocal state
         progress["attempts"] += 1
         try:
+            if stopping(local.parent, plan):
+                notify(transport, request, envelope, local)
             if progress["attempts"] == 1:
                 if state["status"] == "ssh-observation-pending":
                     raise RemoteError(state["reason"])
@@ -193,6 +198,9 @@ def wait_worker(transport, request, envelope, local, plan, initial):
             raise
         except RemoteError as error:
             progress.update(connected=False, reason=str(error))
+            if stopping(local.parent, plan):
+                state = {"status": "unavailable", "cause": "SSH_UNREACHABLE", "lock_retained": True}
+                return True, state
             print(transport.host.id + " qualification waiting for SSH observation", flush=True)
             raise
         else:
@@ -235,9 +243,12 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                         raise ValueError(f"hosts.{host.id}.{flag} does not permit this frozen plan")
 
     def prepare(action, *args):
-        return prepare_call(transport, identity, plan, wait, action, *args)
+        return prepare_call(transport, identity, plan, wait, action, *args, cancelled=lambda: stopping(local.parent, plan))
 
     try:
+        intent = local / "launch-intent.json"
+        if stopping(local.parent, plan) and not intent.exists():
+            return release_idle(local, transport, identity, plan)
         if observe_only and not envelope_path.exists():
             return {"status": "unavailable", "reason": "observation only, no dispatched worker"}
         if not envelope_path.exists():
@@ -287,6 +298,8 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                     atomic_json(local / "state.json", record)
                     print(host.id + " qualification blocked. " + problem, flush=True)
                     return record
+                if stopping(local.parent, plan):
+                    return release_idle(local, transport, identity, plan)
                 HostLock(transport, identity, token, plan["round"]).acquire()
                 transferred = prepare_transfer(root)
                 request = {"schema": 1, "round": plan["round"], "host": load_json(frozen["files"]["inventory.json"])["hosts"][host.id],
@@ -304,6 +317,8 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
             envelope = {"schema": 1, "bootstrap": bootstrap, "remote_request": remote_request,
                         "request_sha256": sha256_file(request_path), "job_root": str(qa_directory(roots, plan["round"]))}
             atomic_json(envelope_path, envelope)
+        if stopping(local.parent, plan) and not intent.exists():
+            return release_idle(local, transport, identity, plan)
         state = prepare(observe_original, transport, request, envelope, plan)
         if observe_only:
             atomic_json(local / "state.json", state)
@@ -317,12 +332,14 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
         if state["status"] == "absent":
             check_launch_permission()
             if plan["schema"] == 3:
-                intent = local / "launch-intent.json"
-                if intent.exists():
-                    raise ValueError("uncertain original launch, refusing a second QA worker")
-                if timestamp(plan["deadline"]) <= utc_now():
-                    raise ValueError("round deadline expired before launch")
-                atomic_json(intent, {"request_sha256": envelope["request_sha256"]})
+                with collection_lock(local.parent / ".dispatch", wait=True):
+                    if intent.exists():
+                        raise ValueError("uncertain original launch, refusing a second QA worker")
+                    if stopping(local.parent, plan):
+                        return release_idle(local, transport, identity, plan)
+                    if timestamp(plan["deadline"]) <= utc_now():
+                        raise ValueError("round deadline expired before launch")
+                    atomic_json(intent, {"request_sha256": envelope["request_sha256"]})
             try:
                 state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "launch", envelope["job_root"],
                                    envelope["remote_request"], envelope["request_sha256"], "lurker_lab.suites.worker")
@@ -330,6 +347,9 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                 raise
             except RemoteError as error:
                 state = {"status": "ssh-observation-pending", "reason": str(error), "lock_retained": True}
+        if stopping(local.parent, plan) and (state["status"] in WAITING
+                                             or state.get("result", {}).get("status") == "reboot-pending"):
+            notify(transport, request, envelope, local)
         if not wait:
             record_progress(state, plan, host.id, local)
         if wait and state["status"] in WAITING:
@@ -394,6 +414,8 @@ def receive_archive(transport, python, arguments, incoming, plan, wait):
         except (RemoteError, subprocess.TimeoutExpired) as error:
             if raw.exists():
                 raw.rename(incoming / f"partial-{progress['attempts']}.tar.gz")
+            if stopping(incoming.parents[2] / "launch", plan):
+                raise RemoteCommandError("The interrupted transfer can be collected again.", 1) from error
             if isinstance(error, subprocess.TimeoutExpired):
                 raise RemoteError("evidence transfer timed out") from error
             raise
@@ -420,6 +442,8 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
             return read_json(previous)
         if plan["schema"] == 3:
             status = state.get("status")
+            if status == "aborted":
+                return dict(missing, transfer="pending", reason="round-aborted")
             if status == "blocked":
                 return dict(missing, transfer="blocked", reason=state["reason"])
             if status == "terminal":
@@ -489,19 +513,25 @@ def _collect_round(root, site, *, wait, resume_only=False):
     plan = frozen["plan"]
     package_round = plan["schema"] == 3
     saved = load_json(frozen["files"]["inventory.json"])["hosts"]
+    launch = Path(root) / "launch"
 
     def one(host):
         previous = Path(root) / "collection" / (host.id + ".json")
         missing = {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
         if package_round:
+            stopped = stopping(launch, plan)
             if previous.exists():
                 stored = read_json(previous)
+                if stopped and stored["transfer"] == "verified":
+                    return stored
                 if stored["transfer"] == "verified":
                     stamp = digest(stored["manifest_sha256"])
                     if read_json(Path(root) / "hosts" / host.id / stamp / "host.json")["cleanup"] == "clean":
                         return stored
+            if stopped and not any((launch / host.id / f).exists() for f in ("owner.json", "launch-intent.json")):
+                return dict(missing, transfer="pending", reason="round-aborted")
             try:
-                identity, problem = contact(host.id, wait=wait)
+                identity, problem = contact(host.id, wait=wait and not stopped, cancelled=lambda: stopping(launch, plan))
             except (RemoteError, TimeoutError):
                 if previous.exists():
                     return read_json(previous)
@@ -531,7 +561,11 @@ def _collect_round(root, site, *, wait, resume_only=False):
         order = plan["hosts"]
         if package_round:
             targets = {name: site.hosts[name] for name in order}
-            order, contact = contacts(pool, targets, plan["deadline"], SSH)
+            if stopping(launch, plan):
+                targets = {name: host for name, host in targets.items()
+                           if (launch / name / "owner.json").exists() or (launch / name / "launch-intent.json").exists()}
+            ready, contact = contacts(pool, targets, plan["deadline"], SSH)
+            order = [*ready, *(name for name in order if name not in targets)]
         else:
             identities, errors = inspect_hosts(site.selected())
         jobs = {pool.submit(one, site.hosts[name]): name for name in order}
@@ -548,7 +582,8 @@ def _collect_round(root, site, *, wait, resume_only=False):
                 inputs[host] = read_json(previous) if previous.exists() else {
                     "host": host, "manifest_sha256": None, "transfer": "error", "reason": "RESULT_INTEGRITY_ERROR"}
             print(host + " collection " + inputs[host]["transfer"], flush=True)
-    return publish_snapshot(root, [inputs[name] for name in frozen["plan"]["hosts"]], utc_text(utc_now()))
+    options = {"interrupted": True} if stopping(launch, plan) else {}
+    return publish_snapshot(root, [inputs[name] for name in frozen["plan"]["hosts"]], utc_text(utc_now()), **options)
 
 
 def collect_round(root, site, *, wait, resume_only=False):

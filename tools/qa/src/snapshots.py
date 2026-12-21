@@ -7,7 +7,12 @@ from .schema import QA_STATUSES, STATUSES, digest, fields, integer, schema, sequ
 
 def snapshot_record(value, round_record, plan_sha256):
     native = "native_host" in value
-    fields(value, "schema round revision plan_sha256 cutoff inputs" + (" native_host" if native else ""))
+    extra = " native_host" if native else ""
+    if "interrupted" in value:
+        if value["interrupted"] is not True or native or round_record.get("schema") != 3:
+            raise ValueError("Invalid interrupted round.")
+        extra += " interrupted"
+    fields(value, "schema round revision plan_sha256 cutoff inputs" + extra)
     if native and value["native_host"] not in round_record["hosts"]:
         raise ValueError("unknown native report host")
     if round_record.get("schema") == 3:
@@ -31,7 +36,10 @@ def snapshot_record(value, round_record, plan_sha256):
         text(item["host"])
         text(item["reason"])
         if round_record.get("schema") == 3 and item["transfer"] in {"pending", "error"}:
-            choice(item["reason"], COLLECTION_ERRORS if item["transfer"] == "error" else {"AWAITING_RECEIPT"})
+            allowed = {"AWAITING_RECEIPT"}
+            if value.get("interrupted") and not running:
+                allowed.add("round-aborted")
+            choice(item["reason"], COLLECTION_ERRORS if item["transfer"] == "error" else allowed)
             if item["manifest_sha256"] is not None:
                 raise ValueError("unverified input cannot claim verified evidence")
             return

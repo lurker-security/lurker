@@ -38,7 +38,7 @@ def contacts(pool, hosts, deadline, transport):
     pending = {name for name, reply in replies.items()
                if isinstance(reply, RemoteError) and not isinstance(reply, RemoteCommandError)}
 
-    def resolve(name, *, wait=True, until=None):
+    def resolve(name, *, wait=True, until=None, cancelled=None):
         if name not in pending:
             return identities.get(name), problems.get(name)
         if not wait:
@@ -46,6 +46,8 @@ def contacts(pool, hosts, deadline, transport):
         first = [replies[name]]
 
         def retry():
+            if cancelled and cancelled():
+                return True, replies[name]
             if first:
                 raise first.pop()
             response = probe(name, cutoff if until else None)

@@ -22,6 +22,7 @@ from lurker_lab.suites.freebsd.freebsd_reboot_case import REBOOT_KEYS
 from lurker_lab.suites.freebsd.freebsd_shutdown import FIXTURE_ROOT, NativeShutdown, exercise, reboot_and_observe, verify_shutdown
 from lurker_lab.suites.campaigns.power_campaign import power_key, power_recipe
 from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
+from .abort import notify, stopping
 from .progress import record_progress
 from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
 from .schema import timestamp
@@ -210,6 +211,8 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
         initial = [first]
 
         def attempt():
+            if stopping(folder.parent, plan):
+                notify(transport, request, envelope, folder)
             result = initial.pop()() if initial else observe(timeout=min(30, max(0, end - time.monotonic())))
             record_progress(result, plan, host.id, folder)
             if package and result['status'] == 'absent' and intent.exists():

@@ -3,7 +3,7 @@
 from hashlib import sha256
 from pathlib import Path
 
-from lurker_lab.common.records import atomic_json, bounded_regular_file, load_json
+from lurker_lab.common.records import atomic_json, bounded_regular_file, json_bytes, load_json, read_json
 
 
 def worker_marker(request):
@@ -39,3 +39,112 @@ def stop_worker(job, request_sha256, tools_sha256, plan_sha256, host):
     if not stop_requested(job, request):
         atomic_json(job / "abort.json", worker_marker(request))
     return True
+
+
+STOP = """
+import hashlib, json, pathlib, sys
+tools, digest, job, request, plan, host = sys.argv[1:]
+if hashlib.sha256(pathlib.Path(tools).read_bytes()).hexdigest() != digest:
+    raise ValueError("The worker tools changed.")
+sys.path.insert(0, tools)
+from lurker_lab.suites.abort import stop_worker
+print(json.dumps(stop_worker(job, request, digest, plan, host)))
+"""
+
+
+def stopping(launch, plan):
+    if plan.get("schema") != 3:
+        return False
+    try:
+        marker = load_json(bounded_regular_file(launch / "abort.json", 1024))
+    except FileNotFoundError:
+        return False
+    if marker != dict(schema=1, round=plan["round"], plan_sha256=sha256(json_bytes(plan)).hexdigest()):
+        raise ValueError("The stop request belongs to a different round.")
+    return True
+
+
+def notify(transport, request, envelope, local):
+    """Send at most one confirmed request per host. A repeated delivery is harmless."""
+    claim = {"request_sha256": envelope["request_sha256"]}
+    receipt = local / "abort-sent.json"
+    if receipt.exists() and read_json(receipt) == claim:
+        return
+    if (request["host"]["id"] != transport.host.id or request["round"] != local.parent.parent.name
+            or sha256(json_bytes(request)).hexdigest() != claim["request_sha256"]
+            or read_json(local / "launch-intent.json") != claim):
+        raise ValueError("The stop request differs from the original launch.")
+    args = [request["tools_path"], request["tools_sha256"], envelope["job_root"],
+            claim["request_sha256"], request["plan_sha256"], transport.host.id]
+    if load_json(transport.python(request["python"], STOP, args, timeout=30).stdout) is True:
+        atomic_json(receipt, claim)
+
+
+def release_idle(local, transport, identity, plan):
+    """A launch intent prevents release even if the SSH reply was lost."""
+    from lurker_lab.common.lock import HostLock
+    from lurker_lab.common.transport.guest_reboot import owner_record
+
+    if (local / "launch-intent.json").exists():
+        raise ValueError("Cannot release a dispatched worker lock.")
+    if (local / "owner.json").exists():
+        claim = read_json(local / "owner.json")
+        if claim["round"] != plan["round"] or claim["identity"] != identity.record():
+            raise ValueError("The host changed before launch.")
+        lock = HostLock(transport, identity, claim["token"], plan["round"])
+        owner = lock.inspect()
+        if owner is not None:
+            if owner != owner_record(identity, claim["token"], plan["round"]):
+                raise ValueError("Another operation owns this lock.")
+            lock.release()
+    state = {"status": "aborted", "lock_retained": False}
+    atomic_json(local / "state.json", state)
+    return state
+
+
+def abort_round(root, site):
+    """Record the stop before waiting for the original coordinator to finish."""
+    from concurrent.futures import ThreadPoolExecutor
+    from lurker_lab.common.transport.collection_lock import collection_lock
+    from lurker_lab.common.transport.ssh import SSH, RemoteError
+    from .coordinator import _collect_round
+    from .frozen import verify_archive
+    from .reports.publication import replay_snapshot, revisions
+    from .retention import release_packages
+
+    frozen = verify_archive(root)
+    plan, launch = frozen["plan"], root / "launch"
+    if plan["schema"] != 3 or root.name != plan["round"] or frozen["presentation"]["schema"] != 2:
+        raise ValueError("Abort requires an installed product round.")
+    with collection_lock(launch / ".dispatch", wait=True):
+        if not stopping(launch, plan):
+            prior = revisions(root)
+            if prior:
+                snapshot = read_json(root / "reports" / str(prior[-1]) / "snapshot.json")
+                if all(item["transfer"] == "verified" for item in snapshot["inputs"]):
+                    raise ValueError("This round has already finished.")
+            atomic_json(launch / "abort.json", dict(schema=1, round=plan["round"], plan_sha256=frozen["plan_sha256"]))
+    print("stopping_round=" + root.name, flush=True)
+
+    def send(name):
+        local = launch / name
+        if not (local / "launch-intent.json").exists() or (root / "collection" / (name + ".json")).exists():
+            return
+        try:
+            request = read_json(local / "request.json")
+            if request["plan_sha256"] != frozen["plan_sha256"]:
+                raise ValueError("The original plan changed.")
+            notify(SSH(site.hosts[name]), request, read_json(local / "dispatch.json"), local)
+        except (OSError, ValueError, KeyError, RemoteError):
+            # The collector checks the original worker and retries unconfirmed requests.
+            print(name + " stop request awaits confirmation", flush=True)
+
+    with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
+        list(pool.map(send, plan["hosts"]))
+    with collection_lock(launch, wait=True):
+        prior = revisions(root)
+        if prior and read_json(root / "reports" / str(prior[-1]) / "snapshot.json").get("interrupted"):
+            return replay_snapshot(root)
+        result = _collect_round(root, site, wait=True, resume_only=True)
+        release_packages(root, site, result["revision"])
+        return result

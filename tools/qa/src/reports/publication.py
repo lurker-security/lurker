@@ -34,7 +34,7 @@ def evidence_for(root, frozen, snapshot):
             evidence.append(classify_host(plan, plan_sha, host, bundle, frozen["catalog"]["recipes"],
                                           snapshot["cutoff"], assignment=assignment))
         elif item["transfer"] == "pending":
-            evidence.append(pending_cases(plan, host, item.get("current_key")))
+            evidence.append(pending_cases(plan, host, item.get("current_key"), item["reason"]))
         elif item["transfer"] == "error":
             evidence.append(collection_error(plan, host, item["reason"]))
         elif item["transfer"] == "blocked":
@@ -50,7 +50,7 @@ def snapshot_files(root, frozen, snapshot):
     destination = root / "reports" / str(snapshot["revision"])
     contents = {"snapshot.json": json_bytes(snapshot)}
     if frozen["presentation"]["schema"] == 2:
-        accepted, results, files = consolidate(frozen, evidence, bundles)
+        accepted, results, files = consolidate(frozen, evidence, bundles, interrupted=snapshot.get("interrupted", False))
         contents.update({"report/" + name: data for name, data in files.items()})
         for scope, product in results.items():
             prefix = "" if scope == "round" else "hosts/" + scope + "/"
@@ -83,7 +83,7 @@ def revisions(root):
     return sorted(int(path.name) for path in reports.iterdir() if re.fullmatch(r"[1-9][0-9]*", path.name))
 
 
-def publish_snapshot(root, inputs, cutoff, *, native_host=None):
+def publish_snapshot(root, inputs, cutoff, *, native_host=None, interrupted=False):
     root = Path(root)
     with collection_lock(root):
         frozen = verify_archive(root)
@@ -91,6 +91,8 @@ def publish_snapshot(root, inputs, cutoff, *, native_host=None):
         revision = existing[-1] + 1 if existing else 1
         snapshot = {"schema": 2 if frozen["plan"]["schema"] == 3 else 1, "round": frozen["plan"]["round"], "revision": revision,
                     "plan_sha256": frozen["plan_sha256"], "cutoff": cutoff, "inputs": inputs}
+        if interrupted:
+            snapshot["interrupted"] = True
         if native_host is not None:
             snapshot["native_host"] = native_host
         contents, results = snapshot_files(root, frozen, snapshot)
