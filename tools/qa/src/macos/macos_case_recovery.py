@@ -1,0 +1,119 @@
+"""Restore the private Mac installation after a closed desktop could not open its image."""
+
+import re
+from hashlib import sha256
+from inspect import getsource
+from pathlib import Path
+
+from lurker_lab.common.formats.macos_images import image_inventory
+from lurker_lab.common.records import atomic_json, json_bytes, load_json
+from lurker_lab.suites.classification import case_path
+from lurker_lab.suites.packages.retained_host import RetainedHost
+from lurker_lab.suites.schema import digest
+from .macos_guard import case_directory
+from .macos_mutation import ROOT_MUTATE
+from .macos_program import APPLE_FRAMEWORK
+from .macos_state import disk_inventory
+
+
+def closed_image(job, image, uid, sudo):
+    import os
+    from pathlib import Path
+    import stat
+    import subprocess
+
+    job = case_directory(job)
+    source = Path(image)
+    directory = source.parent
+    mount = directory / 'mnt'
+    if (source != job / 'cases' / source.parents[1].name / 'payload/image.dmg'
+            or source.resolve(strict=True) != source or mount.resolve(strict=True) != mount):
+        raise ValueError('The private Mac image path changed.')
+    for entry in (job, source.parents[1], directory, mount):
+        info = entry.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != uid or info.st_mode & 0o022:
+            raise ValueError('The Mac case directory changed.')
+    info = source.lstat()
+    if (info.st_mode != 0o100600 or info.st_nlink != 1 or info.st_uid != uid or uid != os.getuid()
+            or list(mount.iterdir()) or os.path.ismount(mount)):
+        raise ValueError('The original image must be private and detached.')
+    references = subprocess.run([sudo, '-n', '/usr/sbin/lsof', '-nP', '+D', str(job)],
+                                capture_output=True, timeout=60)
+    if references.returncode != 1 or references.stderr or references.stdout:
+        raise ValueError('The original job still has open files.')
+    return True
+
+
+def recovery_inputs(target):
+    bundle = target.bundle
+    retained = set(bundle.json('host.json')['retained'])
+    keys = {r['id']: r['key'] for r in target.plan['plan'] if r['host'] == 'macos'
+            and r['id'] in {'B05', 'B06', 'R06'}}
+    names = {name: Path(case_path(key)).stem for name, key in keys.items()}
+
+    def evidence(name, label):
+        return bundle.json('evidence/' + names[name] + '-' + label + '.json')
+
+    cases = {name: bundle.json(case_path(key)) for name, key in keys.items()}
+    transaction = sha256((target.sha + '/' + keys['B05']).encode()).hexdigest()[:32]
+    artifact = digest(cases['B05']['artifact_sha256'])
+    install = evidence('B05', 'package-install-observation')
+    probe = evidence('B06', 'package-probe-observation')
+    python = evidence('B05', 'package-install-command')['argv'][2]
+    if (cases['B05']['status'] != 'PASS' or cases['R06']['artifact_sha256'] != artifact
+            or cases['B06']['status'] != 'FAIL' or [s['id'] for s in cases['B06']['steps']] != ['all-live-resources-closed']
+            or retained != {names['R06'], names['B06'], 'package-' + transaction, 'native-process-ownership'}
+            or not re.fullmatch(re.escape(APPLE_FRAMEWORK) + r'3\.([0-9]{1,2})/bin/python3\.\1', python)
+            or probe['global_installation_sha256'] != install['global_installation_sha256']):
+        raise ValueError('The retained Mac installation is unresolved.')
+    for record, action in ((install, 'install'), (probe, 'probe')):
+        if (record['transaction'] != transaction or record['sha256'] != artifact or record['action'] != action
+                or record['exit'] != 0 or record['stage'] != 'installed' or record['candidate_processes'] != []):
+            raise ValueError('The original Mac application is unresolved.')
+    case = cases['R06']
+    desktop = evidence('R06', 'desktop-input')
+    observed = desktop['observations']
+    before = evidence('R06', 'native-before')
+    resources = evidence('R06', 'retained-resources')['resources']
+    image = resources[0]['operation']
+    if (case['status'] != 'FAIL' or case['steps'][-1]['id'] != 'open-append-input-completed'
+            or case['steps'][-1]['status'] != 'FAIL' or any(s['status'] != 'PASS' for s in case['steps'][:-1])
+            or desktop['status'] != 'failed' or desktop['cleanup'] != 'clean' or desktop['retained']
+            or observed['normal_close_sent'] is not True or observed['desktop_exit'] != 0
+            or resources != [dict(kind='macos-test-image', operation=image, reason='protocol')]
+            or not image.endswith('/cases/' + names['R06'] + '/payload/image.dmg')
+            or before['valid'] is not True or before != evidence('R06', 'before-ui-open-append')):
+        raise ValueError('The original Mac desktop must close after its CLI write.')
+    return python, transaction, probe, before, image
+
+
+def recover_image(root, site):
+    target = RetainedHost(root, site, 'macos')
+    python, transaction, probe, before, image = recovery_inputs(target)
+
+    def query(argv, data=None):
+        result = target.transport.run(argv, data=data, timeout=120, check=False)
+        if result.returncode or result.stderr:
+            raise ValueError('The Mac release check failed for ' + Path(argv[0]).name)
+        return result.stdout
+
+    with target.restore(transaction) as pending:
+        if pending:
+            program = ('import json,sys\n' + getsource(case_directory) + '\n' + getsource(closed_image)
+                       + '\nprint(json.dumps(closed_image(*json.load(sys.stdin))))')
+            request = [str(target.job), image, target.identity.uid, target.identity.sudo]
+            if load_json(query([python, '-I', '-S', '-B', '-c', program], json_bytes(request))) is not True:
+                raise ValueError('The original Mac image still has open references.')
+            images = image_inventory(query(['/usr/bin/hdiutil', 'info', '-plist']))
+            disks = disk_inventory(query(['/usr/sbin/diskutil', 'list', '-plist']))
+            if images != before['images'] or disks != before['disks']:
+                raise ValueError('The native Mac image or disk inventory changed.')
+            attempt = sha256((transaction + '/recover/restore').encode()).hexdigest()[:32]
+            request = dict(schema=1, lock=target.owner, transaction=transaction, action='restore', attempt=attempt)
+            result = load_json(query([target.identity.sudo, '-n', python, '-I', '-S', '-B', '-c', ROOT_MUTATE],
+                                     json_bytes(request)))
+            expected = probe | dict(action='restore', attempt=attempt, stage='restored', files=None, initial_restored=True)
+            if result != expected:
+                raise ValueError('The Mac installation has not returned to its initial state.')
+            atomic_json(target.output / 'restoration.json', result)
+    return target.result

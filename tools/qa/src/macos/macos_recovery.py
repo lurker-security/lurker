@@ -80,6 +80,9 @@ def recover_macos(root, site):
 
 def _recover_macos(root, site):
     frozen = verify_archive(root)
+    if frozen.get("plan", {}).get("schema") == 3:
+        from .macos_case_recovery import recover_image
+        return recover_image(root, site)
     host = round_host(frozen, 'macos')
     request, request_sha, terminal, inventory, job, prefix, transaction, build_process = original_round(root, frozen, host)
     transport = SSH(site.hosts['macos'])
