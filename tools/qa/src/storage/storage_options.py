@@ -82,17 +82,19 @@ def exercise_options(case, frontend, fixture):
     case.check('options-original-file-closed', original['state']['status'] == 'closed'
                and original['state']['next_phase'] == 0 and original['claim']['source'] is not None)
 
-    directory = fixture.directory if isinstance(fixture, MacOptionFixture) else case.work / 'payload' / 'invalid-directory'
-    directory.parent.mkdir(mode=0o700)
-    directory.mkdir(mode=0o700)
-    leaf = mount_root_metadata(directory.lstat())
-    case.check('options-directory-fixture-ready', storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid()))
     profile = case.recipe['parameters']
-    commands = (
-        ('readonly', 'removed-option', [frontend.binary, 'mount', *method_options(profile['profile']['backend']), '--readonly', image, mountpoint]),
-        ('directory-filesystem', 'invalid-selection', [frontend.binary, 'create', '--method', profile['directory_backend'],
-                                                       '--filesystem', 'ext4', str(directory)]),
-    )
+    method = method_options(profile['profile']['backend'])
+    commands = [('readonly', 'removed-option', [frontend.binary, 'mount', *method, '--readonly', image, mountpoint])]
+    directory = leaf = None
+    if profile['directory_backend']:
+        directory = fixture.directory if isinstance(fixture, MacOptionFixture) else case.work / 'payload' / 'invalid-directory'
+        directory.parent.mkdir(mode=0o700)
+        directory.mkdir(mode=0o700)
+        leaf = mount_root_metadata(directory.lstat())
+        case.check('options-directory-fixture-ready', storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid()))
+        commands.append(('directory-filesystem', 'invalid-selection',
+                         [frontend.binary, 'create', '--method', profile['directory_backend'],
+                          '--filesystem', profile['profile']['filesystem'], str(directory)]))
     for label, diagnostic, argv in commands:
         check_option_refusal(case, fixture, original['claim'], directory, leaf, label, diagnostic, argv)
 
@@ -127,8 +129,9 @@ def check_option_refusal(case, fixture, claim, directory, leaf, label, diagnosti
                 after_digest = option_image_digest(claim)
                 fixtures_preserved = (observed['claim'] == claim and observed['state']['status'] == 'closed'
                                       and after_digest == digest
-                                      and storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid())
-                                      and list(directory.parent.iterdir()) == [directory])
+                                      and (directory is None or (
+                                          storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid())
+                                          and list(directory.parent.iterdir()) == [directory])))
     except (OSError, ValueError) as error:
         case.add_evidence(label + '-observation-error', {'error_type': type(error).__name__})
     finally:

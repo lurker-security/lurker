@@ -19,6 +19,16 @@ from lurker_lab.suites.storage.storage_source_digest import storage_fixture_imag
 
 
 class StorageOptionControls(unittest.TestCase):
+    def test_directory_refusal_only_runs_for_a_supported_method(self):
+        for host in HOSTS:
+            recipe = storage_options_recipe(host)
+            parameters = recipe['parameters']
+            with self.subTest(host=host):
+                self.assertEqual(bool(parameters['directory_backend']), host != 'dragonflybsd')
+                self.assertEqual('directory-filesystem' in parameters['private_diagnostics'], host != 'dragonflybsd')
+                self.assertIn('readonly', parameters['private_diagnostics'])
+                self.assertEqual(any('directory' in step['id'] for step in recipe['assertions']), host != 'dragonflybsd')
+
     def test_selection_admits_one_exact_v08_key_per_supported_host(self):
         registry = {host: supported_operations(host) for host in HOSTS}
         catalog, rows = development_catalog(sorted(HOSTS), '1' * 64, registry, suite='storage-options')
@@ -190,7 +200,7 @@ class StorageOptionControls(unittest.TestCase):
         self.assertEqual(readonly.args[:2], ('readonly', [frontend.binary, 'mount', '--method', 'luks2', '--readonly',
                                                         str(image), str(case.work / 'mount')]))
         self.assertEqual(filesystem.args[:2], ('directory-filesystem', [frontend.binary, 'create', '--method', 'gocryptfs',
-            '--filesystem', 'ext4', str(case.work / 'payload' / 'invalid-directory')]))
+            '--filesystem', 'btrfs', str(case.work / 'payload' / 'invalid-directory')]))
         case.private_terminal_operation.assert_not_called()
         self.assertEqual([call.args[0] for call in fixture.call.call_args_list],
                          ['prepare', 'bind-source', 'verify-closed', 'verify-closed'])
