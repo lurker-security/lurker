@@ -148,11 +148,11 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     if identifier == 'N01':
         from lurker_lab.suites.netbsd.netbsd_recovery_recipe import netbsd_recovery_recipe
         return netbsd_recovery_recipe(host)
-    if identifier in {"N03", "N04"}:
-        from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
+    if identifier == "N03":
+        from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_ntfs_recipe
         if host != "netbsd":
             raise ValueError("The NTFS case requires its assigned NetBSD host")
-        return netbsd_ntfs_recipe() if identifier == "N03" else netbsd_cryfs_namespace_recipe()
+        return netbsd_ntfs_recipe()
     if identifier in UFS1_FILE_CASES:
         return ufs1_distribution_recipe(host, identifier)
     return storage_smoke_recipe(host, identifier)

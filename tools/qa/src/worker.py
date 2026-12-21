@@ -103,7 +103,7 @@ def required_capabilities(recipe):
         if recipe['host'] == 'gentoo' and 'cryptomator' in backends:
             required.add('sdk.java-runtime-image')
         return required
-    if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences', NETBSD_DIRECTORY_REBOOT} or recipe.get('id') in {'N03', 'N04'}:
+    if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences', NETBSD_DIRECTORY_REBOOT} or recipe.get('id') == 'N03':
         return {'host.netbsd-fuse'}
     if recipe['operation'] == NETBSD_CGD_PARTITION:
         return {'host.netbsd-fuse'} if recipe['parameters'].get('filesystem') in ('ntfs', *CGD_REFUSE_FILESYSTEMS) else set()

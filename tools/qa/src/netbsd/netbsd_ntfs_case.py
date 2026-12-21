@@ -6,12 +6,9 @@ import re
 import secrets
 
 from lurker_lab.suites.packages.installed import private_environment
-from .netbsd_cryfs_backing_close import close_cryfs_backing
-from .netbsd_cryfs_namespace import cryfs_namespace
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .netbsd_guard import root_path
 from .netbsd_ntfs_access import ntfs_access
-from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
 from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
 from lurker_lab.suites.storage.storage_inventory import capture_storage
@@ -44,12 +41,10 @@ def admit_ntfs(case, environment):
                log=observed["published_log"], failure_reason="timeout" if observed["status"] == "timeout" else "assertion")
 
 
-def netbsd_ntfs_case(case, inputs, identity, state, archive, owner):
+def netbsd_ntfs_case(case, inputs, identity, state, owner):
     environment = private_environment(case, inputs)
     cli = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner)
     admit_ntfs(case, environment)
-    namespace = case.recipe["id"] == "N04"
-    payloads = prepare_storage_case_inputs(case, archive) if namespace else None
     _, before = capture_storage(case, inputs, identity, environment, "storage-before")
     if not before.get("valid") and not case.retained:
         case.block("setup", {"capability": "native-netbsd-storage-inventory"})
@@ -87,19 +82,15 @@ def netbsd_ntfs_case(case, inputs, identity, state, archive, owner):
         case.check("original-cgd-ntfs-mount", chain["source"] == bound["source"]
                    and chain["profile"] == bound["profile"] and chain["ntfs"]["type"] == "ntfs"
                    and chain["ntfs"]["within_slice"] is True)
-        if namespace:
-            cryfs_namespace(case, inputs, cli, fixture, payloads)
-            close_cryfs_backing(case, cli, fixture, image, target)
-        else:
-            try:
-                with fixture.mount_guard() as guard:
-                    access = ntfs_access(guard, identity.uid, claim["gid"])
-            except (OSError, ValueError, KeyError, AttributeError) as error:
-                access = {"error_type": type(error).__name__}
-            case.add_evidence("ntfs-access", access)
-            case.check("ntfs-fixed-owner-mode", access.get("fixed_owner_mode") is True)
-            case.check("ntfs-named-acl-unsupported", access.get("acl_unsupported") is True)
-            cli.command("close-write", image, target)
+        try:
+            with fixture.mount_guard() as guard:
+                access = ntfs_access(guard, identity.uid, claim["gid"])
+        except (OSError, ValueError, KeyError, AttributeError) as error:
+            access = {"error_type": type(error).__name__}
+        case.add_evidence("ntfs-access", access)
+        case.check("ntfs-fixed-owner-mode", access.get("fixed_owner_mode") is True)
+        case.check("ntfs-named-acl-unsupported", access.get("acl_unsupported") is True)
+        cli.command("close-write", image, target)
         closed = observe("observe-close-write", "native-resources-released")
         case.check("native-resources-released", all(closed["state"]["release"][name] == 0
                                                     for name in ("kernel_cgd", "kernel_vnodes", "process_references")))

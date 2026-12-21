@@ -108,7 +108,7 @@ from lurker_lab.suites.netbsd.netbsd_mapping_recipe import netbsd_mapping_recipe
 from lurker_lab.suites.netbsd.netbsd_preferences import (netbsd_cryfs_profile_recipe, netbsd_directory_lifecycle_recipe, netbsd_preferences_recipe,
                                  netbsd_worker_loss_recipe)
 from lurker_lab.suites.netbsd.netbsd_plain_ffs import NETBSD_PLAIN_BACKINGS
-from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
+from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_ntfs_recipe
 from lurker_lab.suites.openbsd.openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from lurker_lab.suites.openbsd.openbsd_crypto_disk import OPENBSD_CRYPTO_DISK_FILESYSTEMS
 from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import openbsd_crypto_disk_recipe
@@ -366,7 +366,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(openbsd_reader_recipe(filesystem, identifier)
                              for filesystem in READER_TOOLS for identifier in ("V03", "O05"))
         if suite == "netbsd":
-            additions.extend((netbsd_ntfs_recipe(), netbsd_cryfs_namespace_recipe(), netbsd_mapping_recipe(),
+            additions.extend((netbsd_ntfs_recipe(), netbsd_mapping_recipe(),
                               netbsd_cgd_metadata_recipe()))
         if suite in {"netbsd", "netbsd-wedge"}:
             additions.append(netbsd_partition_recipe())

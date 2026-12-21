@@ -18,6 +18,12 @@ from lurker_lab.suites.worker import required_capabilities
 
 
 class NetBSDNtfsCaseTests(unittest.TestCase):
+    def test_only_the_native_ntfs_access_case_uses_the_cgd_fixture(self):
+        from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
+        self.assertEqual(storage_case_recipe("netbsd", "N03")["id"], "N03")
+        with self.assertRaises(ValueError):
+            storage_case_recipe("netbsd", "N04")
+
     def test_n03_binds_the_installed_package_and_fuse_prerequisite(self):
         recipe = netbsd_ntfs_recipe()
         self.assertEqual(storage_case_recipe("netbsd", "N03"), recipe)

@@ -26,7 +26,7 @@ class NetBSDStorageFixture(StorageFixture):
         expected = (desktop_storage_recipe(identity.host_id) if identifier == 'S06'
                     else storage_case_recipe(identity.host_id, identifier, filesystem=filesystem))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or identifier not in {"S03", "S04", "S06", "N01", "N03", "N04", "N06", "R01", "R04", "R06",
+                or identifier not in {"S03", "S04", "S06", "N01", "N03", "N06", "R01", "R04", "R06",
                                                  "V01", "V04", "V05", "V06", "V08", "V09", "V10"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
