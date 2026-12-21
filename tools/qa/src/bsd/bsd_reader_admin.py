@@ -131,11 +131,12 @@ def admin_main():
     name = request["transaction"]
     if re.fullmatch(r"[a-f0-9]{32}", name) is None:
         raise ValueError("invalid BSD reader transaction")
-    available = {"apfs"} if HOST == "freebsd" else {"apfs", "ext4", "xfs"}
+    available = {"apfs"} if HOST == "freebsd" else {"ext4"}
     if (request["filesystem"] not in available or type(request["try_create"]) is not bool
             or HOST == "freebsd" and request["try_create"]):
         raise ValueError("invalid BSD reader selection")
-    root = root_directory("/var/db/lurker/lab/" + HOST + "-reader-fixtures")
+    # OpenBSD statfs has 90 bytes for the full mount path and its terminator.
+    root = root_directory("/var/db/lurker/lab/" + ("obsd-ro" if HOST == "openbsd" else "freebsd-reader-fixtures"))
     directory = root / name
     claim = {key: value for key, value in request.items() if key != "action"}
     if request["action"] == "run":

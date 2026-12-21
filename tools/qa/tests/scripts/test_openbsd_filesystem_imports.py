@@ -23,7 +23,7 @@ SPEC.loader.exec_module(IMPORTS)
 class OpenBSDImportAssertions(unittest.TestCase):
     def test_missing_native_reader_blocks_before_any_fixture_allocation(self):
         args = ["imports", "--binary", "/binary", "--backend", "/backend", "--root", "/test",
-                "--commit", "a" * 40, "--filesystem", "apfs", "--raw-image", "/seed.img",
+                "--commit", "a" * 40, "--filesystem", "ext4", "--raw-image", "/seed.img",
                 "--seed-sha256", "a" * 64]
         with mock.patch.object(sys, "argv", args), mock.patch.object(sys, "stdout", new_callable=io.StringIO) as out, \
              mock.patch.object(IMPORTS.platform, "system", return_value="OpenBSD"), \
@@ -31,8 +31,24 @@ class OpenBSDImportAssertions(unittest.TestCase):
              mock.patch.object(IMPORTS.Path, "is_file", return_value=False), \
              mock.patch.object(IMPORTS.tempfile, "mkdtemp") as allocate:
             self.assertEqual(IMPORTS.main(), 2)
-            self.assertIn('"missing_native_reader": "/usr/local/bin/fsapfsmount"', out.getvalue())
+            self.assertIn('"missing_native_reader": "/sbin/mount_ext2fs"', out.getvalue())
             allocate.assert_not_called()
+
+    def test_long_mount_path_stops_before_the_seed_copy(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root) / ("r" * 72)
+            directory.mkdir()
+            args = ["imports", "--binary", "/binary", "--backend", "/backend", "--root", str(directory),
+                    "--commit", "a" * 40, "--filesystem", "ext4", "--raw-image", "/seed.img",
+                    "--seed-sha256", "a" * 64]
+            with mock.patch.object(sys, "argv", args), mock.patch.object(sys, "stderr", new_callable=io.StringIO) as out, \
+                 mock.patch.object(IMPORTS.platform, "system", return_value="OpenBSD"), \
+                 mock.patch.object(IMPORTS.os, "geteuid", return_value=0), \
+                 mock.patch.object(IMPORTS.Path, "is_file", return_value=True), \
+                 mock.patch.object(IMPORTS.os, "access", return_value=True), self.assertRaises(SystemExit):
+                IMPORTS.main()
+            self.assertIn("less than 90 bytes", out.getvalue())
+            self.assertEqual(list(directory.iterdir()), [])
 
     def test_seed_rejects_changed_or_symlinked_input(self):
         with tempfile.TemporaryDirectory() as root:
@@ -60,6 +76,15 @@ class OpenBSDImportAssertions(unittest.TestCase):
                 self.assertEqual(error.exception.errno, errno.ENOSPC)
             with self.assertRaisesRegex(RuntimeError, "accepted a new file"):
                 IMPORTS.refused_write(directory)
+
+    def test_reader_checks_the_mapping_type_and_flags_before_the_write_probe(self):
+        target = Path("/fixture/mount")
+        line = "/dev/vnd1a on /fixture/mount type ext2fs (local, read-only)"
+        self.assertTrue(IMPORTS.readonly_ext4(line, target))
+        for changed in (line.replace("read-only", "synchronous"), line.replace("ext2fs", "ffs"),
+                        line.replace("vnd1a", "other"), line + "\n" + line, ""):
+            with self.subTest(inventory=changed):
+                self.assertFalse(IMPORTS.readonly_ext4(changed, target))
 
     def test_reader_extent_requires_one_matching_terminal_partition(self):
         label = "bytes/sector: 512\ntotal sectors: 1024\n  a: 960 64 MSDOS\n  c: 1024 0 unused\n"
@@ -93,7 +118,7 @@ class OpenBSDImportAssertions(unittest.TestCase):
 
     def test_native_reader_closes_its_mount_after_partial_startup_failure(self):
         target = Path("/private-native-fixture/mount")
-        command = ["/usr/local/bin/fsxfsmount", target]
+        command = ["/sbin/mount", "-t", "ext2fs", "-o", "ro", "fixture", target]
         runner = mock.Mock(side_effect=[RuntimeError("Reader startup failed"), None])
         with mock.patch.object(IMPORTS.os.path, "ismount", side_effect=[False, True, False]):
             with self.assertRaisesRegex(RuntimeError, "startup failed"):
@@ -105,7 +130,7 @@ class OpenBSDImportAssertions(unittest.TestCase):
         runner = mock.Mock()
         with mock.patch.object(IMPORTS.os.path, "ismount", return_value=True):
             with self.assertRaisesRegex(RuntimeError, "newly created mountpoint"):
-                with IMPORTS.native_reader(runner, ["fsxfsmount"], Path("/existing")):
+                with IMPORTS.native_reader(runner, ["/sbin/mount_ext2fs"], Path("/existing")):
                     self.fail("Reader used an existing mount")
         runner.assert_not_called()
 

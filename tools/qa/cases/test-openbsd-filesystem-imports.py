@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""OpenBSD ordinary VeraCrypt imports using existing native reader tools.
+"""Check read-only ext4 imports on OpenBSD with VeraCrypt.
 
 Run an administrator-owned copy beside test-filesystem-cli.py. All fixture
-passwords remain in memory; receipts retain command names and content hashes.
+passwords stay in memory. Receipts contain command names and content hashes.
 """
 import argparse
 from contextlib import contextmanager
@@ -27,8 +27,7 @@ EXPECTED_PAYLOAD = {
     "bitcoin.pdf": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553",
     "page.txt": "3dd28fcbabe78fd1a6e5e0a2d5a71761328ad9680cd07eaddfce4167b07db861",
 }
-NATIVE_READERS = {"ext4": "/sbin/mount_ext2fs", "apfs": "/usr/local/bin/fsapfsmount",
-                  "xfs": "/usr/local/bin/fsxfsmount"}
+NATIVE_READER = "/sbin/mount_ext2fs"
 
 
 def verify_seed(path, expected_sha256):
@@ -99,6 +98,13 @@ def refused_write(mountpoint):
     raise RuntimeError("Read-only import accepted a new file")
 
 
+def readonly_ext4(inventory, mountpoint):
+    rows = re.findall(r"(?m)^(\S+) on " + re.escape(str(mountpoint))
+                      + r" type (\S+) \(([^)]*)\)$", inventory)
+    return (len(rows) == 1 and re.fullmatch(r"/dev/vnd[0-9]+a", rows[0][0]) is not None
+            and rows[0][1] == "ext2fs" and "read-only" in rows[0][2].split(", "))
+
+
 def refused_create(binary, filesystem, directory, password):
     target = directory / "rejected-create.img"
     if os.path.lexists(target):
@@ -119,7 +125,7 @@ def main():
     parser.add_argument("--backend", required=True, type=Path)
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--commit", required=True)
-    parser.add_argument("--filesystem", choices=NATIVE_READERS, required=True)
+    parser.add_argument("--filesystem", choices=("ext4",), required=True)
     parser.add_argument("--raw-image", required=True, type=Path)
     parser.add_argument("--seed-sha256", required=True)
     parser.add_argument("--cycles", type=int, choices=[1, 2], default=2)
@@ -127,11 +133,13 @@ def main():
     args = parser.parse_args()
     if platform.system() != "OpenBSD" or os.geteuid() != 0:
         parser.error("Run on an assigned OpenBSD host with administrator authorization")
-    tool = NATIVE_READERS[args.filesystem]
-    if not (Path(tool).is_file() and os.access(tool, os.X_OK)):
-        print(json.dumps({"filesystem": args.filesystem, "status": "blocked", "missing_native_reader": tool}))
+    if not (Path(NATIVE_READER).is_file() and os.access(NATIVE_READER, os.X_OK)):
+        print(json.dumps({"filesystem": args.filesystem, "status": "blocked", "missing_native_reader": NATIVE_READER}))
         return 2
-    directory = Path(tempfile.mkdtemp(prefix="import-" + args.filesystem + "-", dir=args.root))
+    directory = Path(tempfile.mkdtemp(prefix="import-ext4-", dir=args.root))
+    if len(os.fsencode(directory / "native")) >= 90:
+        directory.rmdir()
+        parser.error("The OpenBSD mount path must have less than 90 bytes")
     directory.chmod(0o700)
     raw_seed = directory / "seed.img"
     try:
@@ -216,12 +224,8 @@ def main():
             raise RuntimeError("VeraCrypt auxiliary fixture changed during the seed copy")
         result["reader_extent"] = extent
         result["reader_auxiliary_identity"] = before
-        if args.filesystem == "ext4":
-            native_command = ["/sbin/mount", "-t", "ext2fs", "-o", "ro", mapped, native_mount]
-            result["native_reader_source"] = "mapped block partition"
-        else:
-            native_command = [tool, "-X", "ro", "-o", str(extent["offset"]), auxiliary_image, native_mount]
-            result["native_reader_source"] = "VeraCrypt auxiliary image"
+        native_command = ["/sbin/mount", "-t", "ext2fs", "-o", "ro", mapped, native_mount]
+        result["native_reader_source"] = "mapped block partition"
         with native_reader(run, native_command, native_mount):
             observed = hashes(native_mount)
             if observed != result["expected_sha256"]:
@@ -239,13 +243,7 @@ def main():
             if status["exit_code"] or status["timed_out"]:
                 raise RuntimeError("Ordinary CLI import mount failed")
             cli_mounted = True
-            # libyal's FUSE readers do not implement statvfs. Inspect the
-            # kernel's mount flags without asking that daemon for statistics.
-            inventory = run(["/sbin/mount"])
-            rows = re.findall(r"(?m)^\S+ on " + re.escape(str(mountpoint))
-                              + r" type \S+ \(([^)]*)\)$", inventory)
-            result[f"readonly_observed_{cycle}"] = (
-                len(rows) == 1 and "read-only" in rows[0].split(", "))
+            result[f"readonly_observed_{cycle}"] = readonly_ext4(run(["/sbin/mount"]), mountpoint)
             if not result[f"readonly_observed_{cycle}"]:
                 raise RuntimeError("Native reader did not enforce read-only filesystem access")
             result[f"write_refused_{cycle}"] = refused_write(mountpoint)
