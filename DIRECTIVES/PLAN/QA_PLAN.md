@@ -54,8 +54,12 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Check the late helper exit on Debian. The original exit record matches.
   All 106 Linux checks passed. The first eight reports passed verification.
   They contain 2,454 files and 21 of the 29 planned exclusions.
+- [x] Extend the CLI, report and recovery checks. Of 747 checks, 742 passed.
+  Five require native hosts.
+- [x] Verify the Ubuntu R03 failure before the first mount. All 55 checks passed.
+  Verify the same two Linux session paths for R03. All 19 checks passed.
 - [ ] Run the installed recovery command after collection. Check Debian,
-  Fedora, FreeBSD, the Mac, NetBSD and openSUSE against the original records.
+  Fedora, FreeBSD, the Mac, NetBSD, openSUSE and Ubuntu against the original records.
 - [ ] Verify the final reports and cleanup. Record unresolved results.
 - [ ] Check the OpenBSD and RPM changes with the installed suite.
 - [ ] Check the DragonFly BSD terminal after the timeout. Keep its lock while active.
@@ -185,7 +189,8 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Check the Ubuntu V02 backing directory. The long path was incomplete with the ZFS link option.
   All 33 checks passed. The original lock and test file record match.
 - [x] Verify Ubuntu V02 release after collection.
-- [ ] Check the next Ubuntu run with the complete path.
+- [x] Check the next Ubuntu run with the complete path.
+  All three V02 cases on ZFS reached the CLI and completed cleanup.
 - [x] Check Mac FUSE-T file identity across a rename. All 46 namespace and payload controls passed.
 - [x] Check Mac R08 after a change to the system status time. All 24 controls passed.
 - [x] Limit private command errors to fixed terms. All 61 terminal, helper and report controls passed.
@@ -195,7 +200,10 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   Mac CMS cases failed to load the library. Keep these cases active.
 - [x] Check the Mac V02 rename and R08. Both R08 cases passed. V02 on
   gocryptfs and exFAT failed at child directory removal.
-- [ ] Check the NetBSD CGD errors and Ubuntu login vault errors in the next run.
+- [x] Check the NetBSD CGD errors and Ubuntu login vault errors in the next run.
+  Both NetBSD NTFS cases reported a filesystem larger than its slice.
+  Ubuntu passed all 18 mixed V01 cases. The 18 login cases failed at create.
+  Keep the recorded worker and FUSE permission errors in the report.
 - [x] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
   Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
 
