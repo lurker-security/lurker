@@ -98,6 +98,8 @@ def recovery_inputs(target):
             raise ValueError('The original R06 fixture is unresolved.')
         return python, installed, package, retired, None, before
     login = selected == 'V01'
+    if login and (claim['luks_format'] != 'tcrypt' or claim['filesystem'] != {'type': 'ext4'}):
+        raise ValueError('The original VeraCrypt filesystem changed.')
     refused = refused_login_create if login else refused_format
     kind = 'installed-storage-fixture' if login else 'desktop-storage-fixture'
     if (step != 'create-completed' or not refused(result, claim['image'])
@@ -152,7 +154,11 @@ def recover_linux(root, site, host):
             if pending:
                 def fixture(action, **extra):
                     request = dict(schema=1, lock=target.owner, transaction=claim['transaction'], action=action, **extra)
-                    return run(target, python, administrator_storage_fixture_source(), request, admin=True)
+                    options = {}
+                    if claim.get('luks_format') == 'tcrypt':
+                        options = dict(native_filesystem='ext4', luks_format='tcrypt')
+                        request['filesystem'] = {'type': 'ext4'}
+                    return run(target, python, administrator_storage_fixture_source(**options), request, admin=True)
 
                 observed = fixture('inspect')
                 helper_failure = isinstance(result, dict) and set(result) == {'failed_source'}
