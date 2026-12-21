@@ -8,6 +8,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux.linux_vault_stage import vault_stage
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from .storage_commands import (LINUX_STORAGE_FILESYSTEMS, TCRYPT_STORAGE_FILESYSTEMS, linux_explicit_create_profile,
@@ -127,34 +128,30 @@ class LinuxStoragePrompts:
             raise ValueError('force create destination no longer names its original private file')
 
     def _stage(self, path):
-        if self.staged is None:
-            image=Path(self.context['image']);prefix='.'+image.name+'.lurker-tmp-'+str(self.pid)+'-'
-            if (Path(path).parent!=image.parent or str(Path(path))!=path
-                    or not Path(path).name.startswith(prefix)):
-                raise ValueError('cryptsetup stage differs from the original CLI source and PID')
-            suffix=Path(path).name[len(prefix):]
-            match=re.fullmatch(r'([1-9][0-9]{0,29})-(0|[1-9][0-9]{0,3})',suffix)
-            if match is None or int(match[2])>=1024:
-                raise ValueError('cryptsetup stage has a different publication identity')
-        elif path!=self.staged:
-            raise ValueError('cryptsetup changed its original stage path')
-        parent=open_mount_directory(str(Path(path).parent))
-        try:
-            if self.replacement is not None:
-                self.check_replacement(parent)
-            descriptor=os.open(Path(path).name,os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent)
+        image = Path(self.context['image'])
+        if self.replacement is not None:
+            parent = open_mount_directory(str(image.parent))
             try:
-                before=os.fstat(descriptor);record=storage_source_record(before)
-                if (record['mode']!=0o100600 or record['links']!=1 or record['uid']!=os.getuid()
-                        or record['bytes']!=536870912 or (self.bound is not None and record!=self.bound)):
-                    raise ValueError('cryptsetup stage no longer has its original private source identity')
-                current=os.stat(Path(path).name,dir_fd=parent,follow_symlinks=False)
-                stable=lambda info:(storage_source_record(info),info.st_mtime_ns,info.st_ctime_ns)
-                if stable(before)!=stable(current) or stable(before)!=stable(os.fstat(descriptor)):
-                    raise ValueError('cryptsetup stage changed during source admission')
-            finally:os.close(descriptor)
-        finally:os.close(parent)
-        self.staged,self.bound=path,record
+                self.check_replacement(parent)
+            finally:
+                os.close(parent)
+        if self.next_prompt < 2:
+            descriptor = path if path.startswith('/proc/') else None
+            stage = self.staged if descriptor else path
+        else:
+            descriptor, stage = None, self.staged
+            if path.startswith('/dev/'):
+                if (not re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})', path)
+                        or not self.veracrypt and 'lease_tools' not in self.context):
+                    raise ValueError('A whole loop device requires a native observer.')
+            elif stage is not None and path != stage:
+                raise ValueError('The initialization prompt changed its staged source.')
+            elif stage is None:
+                stage = path
+        stage, source = vault_stage(image, os.getuid(), descriptor=descriptor, pid=self.pid, stage=stage)
+        if self.bound is not None and (stage != self.staged or source != self.bound):
+            raise ValueError('The staged vault changed between prompts.')
+        self.staged, self.bound, self.target = stage, source, path
 
     def _loop(self, path):
         leased='lease_tools' in self.context
@@ -185,7 +182,12 @@ class LinuxStoragePrompts:
         self.loop=path
 
     def _create_proof(self,supplied):
-        if 'lease_tools' in self.context:self.observe_loop.prove_stage(self.staged,self.bound,self.pid,supplied)
+        if 'lease_tools' in self.context:
+            self.observe_loop.prove_stage(self.staged, self.bound, self.pid, supplied, prompt=self.target)
+        elif self.veracrypt and self.target.startswith('/dev/'):
+            if self.observe_loop is None:
+                raise ValueError('The initialization loop has no observer.')
+            self.observe_loop.prove_vault_loop(self.staged, self.bound, self.target)
 
     def match(self, tail, supplied):
         if supplied!=self.next_prompt:return 'unexpected-credential-prompt'
@@ -196,7 +198,7 @@ class LinuxStoragePrompts:
             return 'unexpected-credential-prompt'
         if line==b'Verify passphrase:':
             if self.veracrypt or self.context['action']!='create' or supplied!=1:return 'unexpected-credential-prompt'
-            try:self._stage(self.staged);self._create_proof(supplied)
+            try:self._stage(self.target);self._create_proof(supplied)
             except NativeProbeTimeout:return 'storage-prompt-proof-unavailable'
             except (OSError,ValueError,TypeError):return 'storage-prompt-source-mismatch'
             return 'prompt'
@@ -235,7 +237,7 @@ class LinuxStoragePrompts:
                 os.close(parent)
             if supplied < len(VERACRYPT_ENTRY):
                 return
-        if self.context['action']=='create':self._stage(self.staged);self._create_proof(supplied)
+        if self.context['action']=='create':self._stage(self.target);self._create_proof(supplied)
         else:self._loop(self.loop)
 
     def submitted(self):

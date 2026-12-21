@@ -23,7 +23,8 @@ class StoragePromptControls(unittest.TestCase):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
         self.root=Path(temporary.name).resolve();self.image=str(self.root/'image');self.mountpoint=str(self.root/'mount')
         self.owner={'uid':os.getuid(),'host_id':'debian','boot':'original-boot'};self.pid=7391
-        self.stage=self.root/('.image.lurker-tmp-'+str(self.pid)+'-1234567890123456789-0')
+        self.stage=self.root/'.lurker-vault-7abC2B'/'container'
+        self.stage.parent.mkdir(mode=0o700)
         self.make_image(self.stage)
         self.enterContext(patch('platform.system',return_value='Linux'))
 
@@ -129,7 +130,7 @@ class StoragePromptControls(unittest.TestCase):
         self.assertEqual(terminal_prompt(self.prompt(self.stage),0,[],3,None,matcher)[0],'unexpected-credential-prompt')
 
     def test_unknown_stage_wrong_cli_pid_wrong_parent_or_invalid_publication_suffix_cannot_match(self):
-        for path in (str(self.stage).replace('-7391-','-7392-'),str(self.stage).replace('-0','-1024'),
+        for path in ('/proc/7392/fd/4',str(self.stage).replace('7abC2B','7abC-2B'),
                      str(self.root/'.image.lurker-tmp-7391-0-0'),str(self.root/'other' /self.stage.name),
                      self.image,str(self.stage)+'-extra'):
             matcher=LinuxStoragePrompts(self.context(),self.pid)
@@ -167,7 +168,7 @@ class StoragePromptControls(unittest.TestCase):
     def test_partial_large_prompt_keeps_its_path_until_the_final_colon_arrives(self):
         parent=self.root
         for index in range(8):parent=parent/(str(index)+'x'*99);parent.mkdir()
-        stage=parent/self.stage.name;self.make_image(stage)
+        stage=parent/self.stage.parent.name/'container';stage.parent.mkdir(mode=0o700);self.make_image(stage)
         context=linux_prompt_context('debian','create',str(parent/'image'),self.mountpoint,self.owner)
         matcher=LinuxStoragePrompts(context,self.pid);prompt=self.prompt(stage)
         transcript=b'progress\n'+prompt[:-2]

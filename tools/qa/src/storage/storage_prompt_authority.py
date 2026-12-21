@@ -50,7 +50,8 @@ class LinuxPromptAuthority:
     def __init__(self, context, root, deadline):
         self.context=validate_linux_prompt_context(context)
         if (platform.system()!='Linux' or os.geteuid()==0 or os.getuid()!=os.geteuid()
-                or os.getuid()!=self.context['lock']['uid'] or self.context['action']=='create'):
+                or os.getuid()!=self.context['lock']['uid'] or (self.context['action']=='create'
+                and self.context.get('create_profile', {}).get('backend') != 'veracrypt')):
             raise ValueError('loop prompt authority requires its assigned native login-user open')
         self.root=Path(root)
         if self.root!=self.root.resolve(strict=True):raise ValueError('loop proof journal path is not canonical')
@@ -62,6 +63,15 @@ class LinuxPromptAuthority:
     def __call__(self, loop):
         if 'lease_tools' in self.context:raise ValueError('installed lease authority requires its original CLI PID')
         return self._observe(loop)
+
+    def prove_vault_loop(self, stage, source, loop):
+        if self.context['action'] != 'create' or self.context['create_profile']['backend'] != 'veracrypt':
+            raise ValueError('VeraCrypt create requires its original private file.')
+        request = dict(schema=1, lock=self.context['lock'], image=stage, expected_image=source, loop=loop)
+        value = self._query(request, administrator_loop_source(), 'initialize-proof')
+        if (value['source'] != source or value['loop'] != loop or value['image'] != stage
+                or value['readonly'] or not value['autoclear'] or value['boot'] != self.context['lock']['boot']):
+            raise ValueError('The initialization loop does not hold the private file.')
 
     def _observe(self, loop, client=None, watcher=None):
         discover=loop is None and client is not None and 'lease_tools' in self.context

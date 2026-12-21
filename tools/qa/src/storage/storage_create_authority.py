@@ -45,6 +45,8 @@ class LinuxCreatePromptAuthority:
                  'client':self.client,'cli_sha256':self.context['lease_tools']['cli_sha256'],'phase':phase,
                  'watcher':watcher,'previous_format':previous}
         request.update(self.policy_options(phase))
+        if self.prompt is not None:
+            request['prompt'] = self.prompt
         source=administrator_create_policy_source(allow_confirmed_reboot=self.context.get('after_reboot', False))
         return native_storage_query(self,request,source,'create-proof')
 
@@ -105,7 +107,8 @@ class LinuxCreatePromptAuthority:
             raise ValueError('create proof changed its original crypto process, ancestry, source or executable')
         return stable
 
-    def prove_stage(self,stage,source,pid,supplied):
+    def prove_stage(self,stage,source,pid,supplied,*,prompt=None):
+        self.prompt = prompt
         if type(supplied) is not int or supplied!=self.next_prompt or not 0<=supplied<3 or type(pid) is not int or pid<=0:
             raise ValueError('create proof changed its original prompt sequence')
         current=linux_process_identity(pid);stable=lambda value:{key:item for key,item in value.items() if key!='state'}

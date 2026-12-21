@@ -97,7 +97,8 @@ def serve(root, credentials):
         if not options or intent.get('credential_mode') is not None:
             raise ValueError('native storage prompts require withheld output and ordinary credential input')
         context=intent['storage_context']
-        if context.get('action')!='create':authority=LinuxPromptAuthority(context,root,intent['deadline'])
+        if context.get('action')!='create' or context.get('create_profile', {}).get('backend') == 'veracrypt':
+            authority=LinuxPromptAuthority(context,root,intent['deadline'])
         elif 'lease_tools' in context:authority=LinuxCreatePromptAuthority(context,root,intent['deadline'])
         lease_required='lease_tools' in context
         matcher=LinuxStoragePrompts(context,1,authority)

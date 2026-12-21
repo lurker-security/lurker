@@ -28,8 +28,10 @@ tty=open('/dev/tty','r+b',buffering=0)
 flags=termios.tcgetattr(tty.fileno());flags[3]&=~(termios.ECHO|termios.ECHONL)
 termios.tcsetattr(tty.fileno(),termios.TCSANOW,flags)
 image=pathlib.Path(sys.argv[2]);marker=image.parent/'marker.txt'
-stage=image.parent/('.'+image.name+'.lurker-tmp-'+str(os.getpid())+'-1234567890123456789-0')
-fd=os.open(stage,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600);os.ftruncate(fd,536870912);os.close(fd)
+stage=image.parent/('.lurker-vault-%06d' % (os.getpid() % 1000000))/'container'
+stage.parent.mkdir(mode=0o700)
+fd=os.open(stage,os.O_RDWR|os.O_CREAT|os.O_EXCL,0o600);os.ftruncate(fd,536870912)
+pinned='/proc/'+str(os.getpid())+'/fd/'+str(fd)
 '''
 
 
@@ -71,7 +73,7 @@ class StorageTerminalControls(unittest.TestCase):
 
     def test_original_create_stage_and_all_three_prompts_complete_through_the_real_guardian(self):
         code=HIDDEN+'''values=[]
-for prompt in (b'Enter passphrase for '+os.fsencode(stage)+b': ',b'Verify passphrase: ',b'Enter passphrase for '+os.fsencode(stage)+b': '):
+for prompt in (b'Enter passphrase for '+os.fsencode(pinned)+b': ',b'Verify passphrase: ',b'Enter passphrase for '+os.fsencode(stage)+b': '):
  tty.write(prompt);values.append(tty.readline())
 tty.write(b'\\nopaque storage output\\n')
 if not (len(values[0])>16 and values[0]==values[1]==values[2]):raise SystemExit(9)
@@ -130,7 +132,7 @@ marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
         for variant in ('foreign','authorization'):
             # Each declaration has a distinct original operation journal.
             if variant=='authorization':self.root=self.directory/'authorization-terminal'
-            code=HIDDEN+('stage=pathlib.Path(str(stage).replace(str(os.getpid()),str(os.getpid()+1)))\n' if variant=='foreign' else '')
+            code=HIDDEN+('stage=pathlib.Path(\'/proc/\'+str(os.getpid()+1)+\'/fd/3\')\n' if variant=='foreign' else '')
             code+=("tty.write(b'[sudo] password for operator: ')\n" if variant=='authorization' else
                    "tty.write(b'Enter passphrase for '+os.fsencode(stage)+b': ')\n")
             code+='time.sleep(0.4);marker.write_text("input" if select.select([tty],[],[],0)[0] else "no-input")\n'
@@ -265,7 +267,7 @@ marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
         self.root.mkdir(mode=0o700)
         context=self.context|{'lease_tools':{'cli_sha256':'a'*64,'helper_sha256':'b'*64}}
         code=(HIDDEN+'''values=[]
-for prompt in (b'Enter passphrase for '+os.fsencode(stage)+b': ',b'Verify passphrase: ',b'Enter passphrase for '+os.fsencode(stage)+b': '):
+for prompt in (b'Enter passphrase for '+os.fsencode(pinned)+b': ',b'Verify passphrase: ',b'Enter passphrase for '+os.fsencode(stage)+b': '):
  tty.write(prompt);values.append(tty.readline())
 tty.write(b'\\n')
 if not (len(values[0])>16 and values[0]==values[1]==values[2]):raise SystemExit(9)
@@ -281,9 +283,9 @@ time.sleep(0.6);marker.write_text('input' if select.select([tty],[],[],0)[0] els
         atomic_json(self.root/'intent.json',intent);instances=[];test=self
         class Authority:
             def __init__(self,*args):self.retirement=None;self.calls=[];self.submissions=[];self.finishes=0;instances.append(self)
-            def prove_stage(self,stage,source,pid,index):
+            def prove_stage(self,stage,source,pid,index, *, prompt=None):
                 self.calls.append((stage,source,pid,index))
-                test.assertIn('.image.lurker-tmp-'+str(pid)+'-',stage)
+                test.assertEqual(stage,str(test.image.parent/('.lurker-vault-%06d' % (pid % 1000000))/'container'))
                 test.assertEqual((source['mode'],source['bytes']),(0o100600,536870912))
                 if outcome=='unavailable' and len(self.calls)==2:raise NativeProbeTimeout({'pid':5001})
             def stage_submitted(self,index):self.submissions.append(index)
