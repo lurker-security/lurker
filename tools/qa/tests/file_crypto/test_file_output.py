@@ -179,6 +179,17 @@ class FileOutputCaseTests(unittest.TestCase):
         result = self.control.execute('gnupg')
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'encrypt-refuse-existing-backend-unused'))
 
+    def test_early_prompt_fails_after_both_force_checks_without_a_waiting_child(self):
+        self.control.change('# REFUSAL_SUCCESS', """try:
+  with open('/dev/tty', 'rb') as tty:raise SystemExit(6)
+ except OSError:
+  print('Cannot read passphrase from terminal',file=sys.stderr)
+  raise SystemExit(1)""")
+        result = self.control.execute(host='gentoo')
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'encrypt-refuse-existing-no-prompt'))
+        self.assertIn('decrypt-force-bytes-match', [step['id'] for step in result['steps']])
+        self.assertFalse(self.control.case.retained)
+
     def test_refusal_requires_frozen_diagnostic(self):
         self.control.change('print(reason,file=sys.stderr)', "print('unclassified error',file=sys.stderr)")
         result = self.control.execute()

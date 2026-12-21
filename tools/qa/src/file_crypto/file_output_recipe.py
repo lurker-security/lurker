@@ -19,18 +19,22 @@ def file_output_recipe(host, backend):
         assertions.append(assertion('cms-provider-match'))
     diagnostics = {}
     for action in ('encrypt', 'decrypt'):
-        for kind in REFUSALS:
-            label = action + '-refuse-' + kind
-            assertions += [assertion(label + '-fixtures-ready'), assertion(label + '-terminal-protocol'),
-                           assertion(label + '-exit', {'min': 1, 'max': 255}, 'integer-range'),
-                           assertion(label + '-diagnostic'), assertion(label + '-objects-unchanged'),
-                           assertion(label + '-backend-unused'), assertion(label + '-staging-absent')]
-            diagnostics[label] = {'refusal': SAME_INPUT if kind in {'same', 'hardlink', 'symlink-input'} else EXISTS}
         label = action + '-force'
         assertions += [assertion(label + '-fixture-ready'), assertion(label + '-terminal-protocol'),
                        assertion(label + '-exit', 0), assertion(label + '-distinct-private-inode'),
                        assertion(label + '-original-inode-preserved'), assertion(label + '-bytes-match'),
                        assertion(label + '-source-unchanged'), assertion(label + '-staging-absent')]
+    for action in ('encrypt', 'decrypt'):
+        for kind in REFUSALS:
+            label = action + '-refuse-' + kind
+            assertions += [assertion(label + '-fixtures-ready'), assertion(label + '-terminal-protocol'),
+                           assertion(label + '-exit', {'min': 1, 'max': 255}, 'integer-range'),
+                           assertion(label + '-no-prompt'), assertion(label + '-diagnostic'),
+                           assertion(label + '-objects-unchanged'),
+                           assertion(label + '-backend-unused'), assertion(label + '-staging-absent')]
+            diagnostics[label] = {'refusal': SAME_INPUT if kind in {'same', 'hardlink', 'symlink-input'} else EXISTS,
+                                  'prompt': 'Cannot read passphrase from terminal',
+                                  'signal': 'Refusal command stopped by signal'}
     assertions += [assertion('backend-invocations-bound'), assertion('source-unchanged'),
                    assertion('private-services-absent'), assertion('cleanup-complete')]
     return {'schema': 1, 'key': key_for(host, 'E09', backend=backend), 'id': 'E09', 'host': host, 'suite': 'file',
