@@ -8,6 +8,17 @@ from .linux_process_identity import linux_process_identity, linux_process_stat
 from .linux_vault_stage import vault_stage
 
 
+def refused_login_create(result, image):
+    """Match the unselected VeraCrypt mode before the CLI dispatched a creator."""
+    return (result['status'] == 'protocol-error' and result['protocol_valid'] is False
+            and result['protocol_error'] == 'unexpected-credential-prompt'
+            and result['prompts'] == 0 and result['retained'] is True and result['exit'] is None
+            and result['terminal_eof'] is False and result['loop_proof_processes'] == []
+            and 'lease_retirement' not in result
+            and result['argv'] == ['/usr/lib/lurker/bin/lurker', 'create', '--method', 'veracrypt', '--cipher',
+                                   'aes', '--filesystem', 'ext4', image, '--size=512MiB'])
+
+
 def refused_format(result, image):
     """Deadlines and uncertain input never authorize cancellation."""
     return (result['status'] == 'protocol-error' and result['protocol_valid'] is False
@@ -22,8 +33,6 @@ def check_formatter(result, claim, sha):
     import hashlib
     import os
     from pathlib import Path
-    import re
-    import termios
 
     cli, guardian = result['process'], result['guardian']
     pid = cli['pid']
@@ -43,6 +52,11 @@ def check_formatter(result, claim, sha):
             or (proc / 'cmdline').read_bytes() != b''.join(os.fsencode(s) + b'\0' for s in result['argv'])):
         raise ValueError('The installed CLI changed.')
     children = (proc / 'task' / str(pid) / 'children').read_text().split()
+    if refused_login_create(result, claim['image']):
+        if children or os.listdir(claim['source_parent']) or os.listdir(claim['mountpoint']):
+            raise ValueError('The original login prompt has an active creator or file.')
+        check_terminal(proc, proc)
+        return linux_process_identity(pid), None
     if len(children) != 1:
         raise ValueError('The original CLI must have one format process.')
     child = int(children[0])
@@ -60,6 +74,15 @@ def check_formatter(result, claim, sha):
     descriptor = os.fsdecode(arguments[-1])
     cryptsetup_create_policy(arguments, descriptor, 'format')
     _, source = vault_stage(claim['image'], uid, descriptor=descriptor, pid=pid)
+    check_terminal(proc, native)
+    return crypto, source
+
+
+def check_terminal(proc, native):
+    import os
+    import re
+    import termios
+
     tty = os.readlink(proc / 'fd/0')
     if not re.fullmatch(r'/dev/pts/[0-9]+', tty) or any(os.readlink(native / 'fd' / str(n)) != tty for n in range(3)):
         raise ValueError('The format process must use the original terminal.')
@@ -69,7 +92,6 @@ def check_formatter(result, claim, sha):
             raise ValueError('The rejected password prompt is no longer active.')
     finally:
         os.close(fd)
-    return crypto, source
 
 
 def cancel_refusal(request):
@@ -81,7 +103,8 @@ def cancel_refusal(request):
 
     result, claim = request['result'], request['claim']
     folder = Path(result['log']).parent
-    if (not refused_format(result, claim['image']) or claim['source'] is not None
+    if (not (refused_format(result, claim['image']) or refused_login_create(result, claim['image']))
+            or claim['source'] is not None
             or folder.resolve(strict=True) != folder or folder.name != 'create'
             or folder.lstat().st_uid != os.getuid() or folder.lstat().st_mode & 0o077
             or os.path.lexists(claim['image'])):
@@ -104,8 +127,7 @@ def cancel_refusal(request):
         try:
             if original != check_formatter(result, claim, request['sha256']) or eventual.exists():
                 raise ValueError('The format process changed before cancellation.')
-            # Only this login user's blocked formatter receives the interrupt.
-            # The CLI owns the private stage and removes it on its normal error path.
+            # Only the original login user's blocked reader receives the interrupt.
             signal.pidfd_send_signal(fd, signal.SIGINT)
         finally:
             os.close(fd)
@@ -122,7 +144,7 @@ def cancel_refusal(request):
 
 
 def refusal_program():
-    functions = (refused_format, check_formatter, cancel_refusal)
+    functions = (refused_format, refused_login_create, check_terminal, check_formatter, cancel_refusal)
     return (cryptsetup_policy_primitives_source() + '\n'
             + '\n'.join(inspect.getsource(f) for f in functions)
             + '\nprint(json.dumps(cancel_refusal(json.load(sys.stdin))))\n')

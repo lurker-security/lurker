@@ -36,6 +36,17 @@ class RejectedFormat(unittest.TestCase):
                 self.assertFalse(refused_format(self.result | change, self.image))
         self.assertFalse(refused_format(self.result, self.image + '1'))
 
+    def test_login_create_must_have_no_input_or_dispatch(self):
+        from lurker_lab.suites.linux.linux_prompt_refusal import refused_login_create
+        record = self.result | dict(protocol_error='unexpected-credential-prompt', argv=[
+            '/usr/lib/lurker/bin/lurker', 'create', '--method', 'veracrypt', '--cipher', 'aes',
+            '--filesystem', 'ext4', self.image, '--size=512MiB'])
+        del record['lease_retirement']
+        self.assertTrue(refused_login_create(record, self.image))
+        for change in (dict(prompts=1), dict(status='timeout'), dict(lease_retirement=None),
+                       dict(argv=record['argv'] + ['--force']), dict(exit=1)):
+            self.assertFalse(refused_login_create(record | change, self.image))
+
     def test_foreign_record_or_reused_identity_never_receives_input_or_signal(self):
         with (patch('lurker_lab.suites.linux.linux_prompt_refusal.check_formatter',
                     side_effect=[({'pid': 17}, {}), ({'pid': 18}, {})]),

@@ -13,7 +13,7 @@ from lurker_lab.suites.packages import deb_transaction
 from lurker_lab.suites.packages.retained_host import RetainedHost
 from lurker_lab.suites.schema import digest
 from .linux_install import native_programs
-from .linux_prompt_refusal import refusal_program, refused_format
+from .linux_prompt_refusal import refusal_program, refused_format, refused_login_create
 from .linux_state import _unattached_loop, mount_inventory, storage_restored, storage_state
 from .linux_storage_fixture import administrator_storage_fixture_source, STORAGE_FIXTURE_BASE
 
@@ -25,7 +25,9 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
-            or r['id'] in {'R06', 'S04', 'S06'} and Path(case_path(r['key'])).stem in retained)]
+            or (r['id'] in {'R06', 'S04', 'S06'}
+                or r['key'] == f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default')
+            and Path(case_path(r['key'])).stem in retained)]
     ids = sorted(r['id'] for r in rows)
     if len(ids) != 3 or ids[:2] != ['B05', 'B06']:
         raise ValueError('One retained storage case and its installation records are required.')
@@ -59,7 +61,7 @@ def recovery_inputs(target):
     if (not re.fullmatch(r'/usr/bin/python3\.[0-9]+', python) or claim['lock'] != target.owner
             or claim['transaction'] != fixture or claim['source'] is not None or expected['state']['status'] != 'prepared'
             or claim['image'] != f'{STORAGE_FIXTURE_BASE}/{fixture}/source/image'
-            or (selected != 'S04' and evidence(selected, 'desktop-storage-cleanup')['desktop_closed'] is not True)):
+            or (selected in {'S06', 'R06'} and evidence(selected, 'desktop-storage-cleanup')['desktop_closed'] is not True)):
         raise ValueError('The retained host does not match its storage fixture.')
     before = evidence(selected, 'storage-before')
     step = cases[selected]['steps'][-1]['id']
@@ -95,11 +97,14 @@ def recovery_inputs(target):
                 or retired['state']['next_phase'] != 3 or retired['state']['current_chain'] is not None):
             raise ValueError('The original R06 fixture is unresolved.')
         return python, installed, package, retired, None, before
-    if (step != 'create-completed' or not refused_format(result, claim['image'])
+    login = selected == 'V01'
+    refused = refused_login_create if login else refused_format
+    kind = 'installed-storage-fixture' if login else 'desktop-storage-fixture'
+    if (step != 'create-completed' or not refused(result, claim['image'])
             or resources != [dict(result['guardian'], kind='terminal-guardian', reason='protocol', operation=str(job / 'create')),
                              dict(result['process'], kind='process', reason='protocol', operation=str(job / 'create')),
-                             dict(kind='desktop-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]):
-        raise ValueError('Only the rejected initial R06 format prompt can be recovered.')
+                             dict(kind=kind, reason='protocol', operation=str(job), transaction=fixture)]):
+        raise ValueError('The original create prompt is unresolved.')
     return python, installed, package, expected, result, before
 
 
