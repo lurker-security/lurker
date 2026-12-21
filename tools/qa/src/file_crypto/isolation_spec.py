@@ -3,7 +3,7 @@
 from pathlib import PurePosixPath
 
 from lurker_lab.suites.packages.elf_runtime import MAX_TOTAL, SYSTEMS
-from .file_discovery import absolute_path, discovery_candidates
+from .file_discovery import absolute_path, runtime_candidates
 from .isolation_files import validate_runtime_file
 from .isolation_input import public_input_bytes
 
@@ -25,15 +25,17 @@ def validate_isolation_spec(specification, login_uid):
     entry = absolute_path(specification['entry'])
     if entry not in {'/usr/lib/lurker/bin/lurker', '/usr/local/bin/lurker', '/usr/pkg/bin/lurker'}:
         raise ValueError('isolated root entry differs from an admitted installed CLI layout')
-    missing = discovery_candidates(specification['missing'], specification['search_path'])
-    other = 'openssl' if specification['missing'] == 'gnupg' else 'gnupg'
-    available = discovery_candidates(other, specification['search_path'])
     records = {}
     for record in specification['files']:
         path, source = validate_runtime_file(record, login_uid)
-        if path in records or path in missing:
-            raise ValueError('isolated root repeats a path or contains the missing dependency')
+        if path in records:
+            raise ValueError('isolated root repeats a path')
         records[path] = record
+    missing = runtime_candidates(specification['missing'], specification['search_path'], records)
+    if set(records).intersection(missing):
+        raise ValueError('isolated root contains the missing dependency')
+    other = 'openssl' if specification['missing'] == 'gnupg' else 'gnupg'
+    available = runtime_candidates(other, specification['search_path'], records)
     if entry not in records or not records[entry]['identity']['mode'] & 0o111:
         raise ValueError('isolated root lacks its executable installed entry')
     present = sorted(set(available) & set(records))

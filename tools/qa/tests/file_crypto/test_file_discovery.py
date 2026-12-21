@@ -2,8 +2,9 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.suites.file_crypto.file_discovery import OPENSSL_FALLBACKS, absolute_path, absent_candidates, discovery_candidates
+from lurker_lab.suites.file_crypto.file_discovery import OPENSSL_FALLBACKS, absolute_path, absent_candidates, discovery_candidates, runtime_candidates
 
 
 class FileDiscoveryControls(unittest.TestCase):
@@ -22,12 +23,42 @@ class FileDiscoveryControls(unittest.TestCase):
         self.assertFalse(any('relative' in value for value in paths))
 
     def test_openssl_includes_eopenssl_and_all_versioned_homebrew_fallbacks(self):
-        paths = discovery_candidates('openssl', '/private/tools:/usr/bin')
+        with patch('sys.platform', 'darwin'), patch('os.listdir', side_effect=[
+            FileNotFoundError(), ['openssl@4.2', 'openssl@latest'], ['openssl@5'],
+        ]):
+            paths = discovery_candidates('openssl', '/private/tools:/usr/bin')
         self.assertEqual(paths[0], '/private/tools/openssl')
+        self.assertIn('/opt/homebrew/opt/openssl@4.2/bin/openssl', paths)
+        self.assertIn('/usr/local/opt/openssl@5/bin/openssl', paths)
+        self.assertNotIn('/opt/homebrew/opt/openssl@latest/bin/openssl', paths)
         for name in ('eopenssl', 'eopenssl40', 'eopenssl35'):
             self.assertIn('/usr/local/bin/' + name, paths)
         self.assertTrue(set(OPENSSL_FALLBACKS).issubset(paths))
         self.assertEqual(len(paths), len(set(paths)))
+
+    def test_versioned_openssl_and_default_aliases_match_the_frozen_inventory(self):
+        expected = ['/usr/local/bin/eopenssl41', '/usr/local/bin/eopenssl3.6',
+                    '/opt/homebrew/opt/openssl/bin/openssl', '/usr/local/opt/openssl/bin/openssl',
+                    '/opt/homebrew/opt/openssl@4.1/bin/openssl', '/usr/local/opt/openssl@5/bin/openssl']
+        excluded = ['/usr/local/bin/eopenssl4beta', '/usr/local/bin/eopenssl2..1',
+                    '/usr/local/opt/openssl@4./bin/openssl', '/usr/local/bin/eopenssl4294967296']
+        for name in expected + excluded:
+            path = self.root / name[1:]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        observed = absent_candidates(self.root, 'openssl', '/empty')
+        frozen = runtime_candidates('openssl', '/empty', expected + excluded)
+        self.assertFalse(observed['absent'])
+        self.assertEqual(observed['candidates'], frozen)
+        self.assertCountEqual(observed['present'], expected)
+        self.assertTrue(set(excluded).isdisjoint(frozen))
+
+    def test_a_symlink_to_a_versioned_directory_cannot_escape_the_guest_root(self):
+        alias = self.root / 'usr/local/opt/openssl@5.1'
+        alias.parent.mkdir(parents=True)
+        alias.symlink_to(self.root)
+        with self.assertRaisesRegex(ValueError, 'non-directory ancestor'):
+            absent_candidates(self.root, 'openssl', '')
 
     def test_empty_path_does_not_hide_hardcoded_candidates(self):
         for backend in ('gnupg', 'openssl'):
