@@ -7,11 +7,13 @@ import re
 import stat
 import subprocess
 
+from lurker_lab.suites.bsd.bsd_mounts import parse_native_mounts
 from lurker_lab.suites.linux.linux_exfat_identity import decode_exfat_boot_sector
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector
 from lurker_lab.common.layout import qa_directory
 from lurker_lab.common.mount_paths import open_mount_directory
+from .openbsd_crypto_chain import writable_mount_flags
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity,
                                      node_identity, raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
 from .openbsd_exchange_filesystem import (OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_extent, openbsd_exchange_filesystem,
@@ -111,7 +113,7 @@ def observe_raid1c(request, *, filesystem='ufs2', allow_confirmed_reboot=False):
         packet = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=True)
         if packet.stderr or len(packet.stdout) > 65536:
             raise ValueError('RAID1C native control output is unavailable')
-        return packet.stdout.decode('ascii', 'strict')
+        return packet.stdout.decode('utf-8', 'strict')
 
     if exchange:
         if mount['source'] != 'fusefs':
@@ -168,6 +170,8 @@ def observe_raid1c(request, *, filesystem='ufs2', allow_confirmed_reboot=False):
             or observe_openbsd_mount(mount_request, **guard_options) != mount or native_chain() != chain
             or node_identity(os.lstat(provider)) != node_identity(block)):
         raise ValueError('RAID1C native volume, filesystem or members changed during observation')
+    if not exchange and case_id in {'v01', 'v10'}:
+        mount['flags'] = writable_mount_flags(mount, native)
     return {'mount': mount, 'filesystem': facts, 'array': chain} | ({'exchange': details} if exchange else {})
 
 
@@ -184,7 +188,8 @@ def administrator_raid1c_observer_source(filesystem='ufs2', *, allow_confirmed_r
     functions = (storage_source_record, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
                  raw_ffs1_identity, raw_ffs2_identity, decode_exfat_boot_sector, decode_ntfs_boot_sector,
                  openbsd_exchange_extent, openbsd_exchange_filesystem, openbsd_exchange_writer,
-                 raid1c_status, raid1c_exchange_disk, qa_directory, raid1c_member_path, observe_raid1c)
+                 parse_native_mounts, writable_mount_flags, raid1c_status, raid1c_exchange_disk,
+                 qa_directory, raid1c_member_path, observe_raid1c)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '''
 try:

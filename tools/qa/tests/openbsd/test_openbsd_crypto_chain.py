@@ -6,6 +6,8 @@ import unittest
 from unittest import mock
 
 from lurker_lab.suites.openbsd import openbsd_crypto_chain as chain
+from lurker_lab.suites.openbsd.openbsd_raid1c_observer import administrator_raid1c_observer_source
+from lurker_lab.suites.openbsd.openbsd_storage_fixture import administrator_openbsd_fixture_source
 
 
 BIOCTL = """Volume      Status               Size Device
@@ -19,6 +21,14 @@ MOUNT_PROOF = {"source": "/dev/sd2a", "mountpoint": "/fixture/mnt", "filesystem"
 
 
 class ChainObservationTests(unittest.TestCase):
+    def test_both_administrator_programs_read_the_original_mount_flags(self):
+        for program in (administrator_raid1c_observer_source, administrator_openbsd_fixture_source):
+            with self.subTest(program=program.__name__):
+                frozen = {}
+                exec(program(filesystem='ufs1').rsplit('\ntry:\n', 1)[0], frozen)
+                frozen['root_path'] = Path
+                self.assertEqual(frozen['writable_mount_flags'](MOUNT_PROOF, lambda _: MOUNT), ['local', 'synchronous'])
+
     def test_bioctl_binds_one_online_file_backed_crypto_member(self):
         self.assertEqual(chain.crypto_volume(BIOCTL, "sd2"), {
             "disk": "sd2", "member": "vnd3", "volume_bytes": 536723456, "member_bytes": 536870912,

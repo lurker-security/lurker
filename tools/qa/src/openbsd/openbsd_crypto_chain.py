@@ -51,22 +51,30 @@ def openbsd_crypto_exchange_disk(output, source, vnode_identity=vnode_backing_id
     return disks[0]
 
 
-def native_mount_record(expected, lock, query, *, allow_confirmed_reboot=False):
+def writable_mount_flags(expected, query):
     path = expected["mountpoint"]
-    request = {"schema": 1, "lock": lock, "path": path}
+    rows = parse_native_mounts(query([str(root_path("/sbin/mount"))]), "OpenBSD")
+    selected = [row for row in rows if row['target'] == path or
+                expected['filesystem'] != 'fuse' and row['source'] == expected['source']]
+    if (len(selected) != 1 or selected[0]["target"] != path or selected[0]["source"] != expected["source"]
+            or selected[0]["type"] != expected['filesystem'] or "read-only" in selected[0]["flags"]):
+        raise ValueError("OpenBSD kernel mount table does not identify the original writable mount")
+    return selected[0]["flags"]
+
+
+def synchronous_ffs(flags):
+    return isinstance(flags, list) and 'synchronous' in flags and 'read-only' not in flags
+
+
+def native_mount_record(expected, lock, query, *, allow_confirmed_reboot=False):
+    request = {"schema": 1, "lock": lock, "path": expected["mountpoint"]}
     guard_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
     observation = observe_openbsd_mount(request, **guard_options)
     names = ("source", "mountpoint", "filesystem", "readonly", "root")
     if (json_bytes({name: observation[name] for name in names}) != json_bytes({name: expected[name] for name in names})
             or expected["mount_id"] != "fsid:" + observation["fsid"]):
         raise ValueError("OpenBSD administrator FSID or root does not match the held login-user mount")
-    rows = parse_native_mounts(query([str(root_path("/sbin/mount"))]), "OpenBSD")
-    selected = [row for row in rows if row['target'] == path or
-                expected['filesystem'] != 'fuse' and row['source'] == expected['source']]
-    if (len(selected) != 1 or selected[0]["target"] != path or selected[0]["source"] != expected["source"]
-            or selected[0]["type"] != expected['filesystem'] or "read-only" in selected[0]["flags"]):
-        raise ValueError("OpenBSD kernel mount table does not identify the original writable CRYPTO mount")
-    return observation | {"flags": selected[0]["flags"]}
+    return observation | {"flags": writable_mount_flags(expected, query)}
 
 
 def observe_openbsd_crypto_chain(claim, expected_mount, query, *, boot=None):
@@ -164,8 +172,7 @@ def openbsd_chain_matches(chain, claim, boot):
         else:
             source_name = '/dev/' + crypto['disk'] + 'a'
             mount_type = 'ffs'
-            flags = chain['mount_flags']
-            matches = (isinstance(flags, list) and 'synchronous' in flags and 'read-only' not in flags
+            matches = (synchronous_ffs(chain['mount_flags'])
                        and mount['root']['device'] == chain['block_identity'][4]
                        and (version != 'ufs1' or filesystem['superblock_offset'] == FFS1_OFFSET)
                        and re.fullmatch('[a-f0-9]{8}:[a-f0-9]{8}', filesystem['id']) is not None)

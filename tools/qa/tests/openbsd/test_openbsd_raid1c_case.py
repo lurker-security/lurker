@@ -1,5 +1,6 @@
 """Check the installed RAID1C commands with synthetic observations."""
 
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -74,3 +75,20 @@ class OpenBSDRaid1cCaseTests(unittest.TestCase):
                 mirror.refuse_member_and_keyfile()
                 for label in ('duplicate-member', 'crypto-keyfile'):
                     mirror.case.check.assert_any_call(label + '-refused', accepted)
+
+    def test_storage_requires_synchronous_writes_only_for_ffs(self):
+        mirror = self.mirror
+        mirror.mountpoint = str(mirror.target)
+        mirror.identity = Mock(uid=1001)
+        mirror.terminal, mirror.probe = Mock(), Mock()
+        for filesystem, flags, accepted in (('ufs1', ['synchronous'], True), ('ufs2', ['local'], False),
+                                            ('ntfs', None, True), ('exfat', None, True)):
+            with self.subTest(filesystem=filesystem):
+                mirror.case, mirror.filesystem = Mock(), filesystem
+                mount = dict(root=dict(uid=1001, gid=os.getgid(), mode=0o40700), source='/dev/sd2a',
+                             filesystem='ffs' if flags else 'fuse', mountpoint=mirror.mountpoint, readonly=False)
+                mirror.probe.read_mount.return_value = mount | {'mount_id': 'fsid:123'}
+                mirror.observe_open = Mock(return_value={'mount': mount | dict(fsid='123', flags=flags),
+                                           'filesystem': {'filesystem': filesystem}, 'array': {'vnodes': ['0', '1']}})
+                mirror.open_storage_phase('append', b'fixture', None)
+                mirror.case.check.assert_called_once_with('append-original-filesystem-and-members', accepted)

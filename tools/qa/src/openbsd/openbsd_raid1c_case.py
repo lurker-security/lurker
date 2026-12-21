@@ -18,6 +18,7 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.storage.mount_probe import case_mount_probe
+from .openbsd_crypto_chain import synchronous_ffs
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source, create_openbsd_reboot_mountpoint
@@ -360,6 +361,7 @@ class OpenBSDRaid1c:
         root = mount['root']
         self.case.add_evidence(phase + '-raid1c-native-volume', snapshot | {'descriptor_mount': mount})
         self.case.check(phase + '-original-filesystem-and-members', facts['filesystem'] == self.filesystem
+                        and (self.filesystem in OPENBSD_EXCHANGE_TOOLS or synchronous_ffs(snapshot['mount'].get('flags')))
                         and original_fs in (None, facts) and set(snapshot['array']['vnodes']) == {'0', '1'}
                         and mount['mount_id'] == 'fsid:' + snapshot['mount']['fsid']
                         and all(mount[field] == snapshot['mount'][field]
