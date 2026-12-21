@@ -98,7 +98,7 @@ def gpg_recipient_recipe(host):
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
             'parameters': {'input': copy.deepcopy(BITCOIN),
-                           'gpg_invocations': {'alice': 4, 'bob': 1, 'empty': 1}, 'private_diagnostics': diagnostics},
+                           'recipient_key': 'cv25519', 'gpg_invocations': {'alice': 4, 'bob': 1, 'empty': 1}, 'private_diagnostics': diagnostics},
             'assertions': assertions}
 
 
@@ -133,7 +133,7 @@ def gpg_mixed_recipe(host):
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
             'parameters': {'input': copy.deepcopy(BITCOIN), 'gpg_profile': copy.deepcopy(GPG_PROFILE),
-                           'gpg_agent_exit_codes': [0, 2],
+                           'recipient_key': 'cv25519', 'gpg_agent_exit_codes': [0, 2],
                            'gpg_invocations': {'alice': 1, 'bob': 1, 'empty': 4},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}
 

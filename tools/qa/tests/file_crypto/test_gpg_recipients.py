@@ -36,7 +36,7 @@ if args[0]=='recipientList':
 source,destination=args[-2:];os.umask(0o077)
 command=[gpg,'--no-options','--batch','--no-auto-key-retrieve','--auto-key-locate','clear','--output',destination]
 if args[0]=='encrypt':
- command+=['--trust-model','always','--require-pqc-encryption','--cipher-algo','AES256','--compress-algo','none','--set-filename','']
+ command+=['--cipher-algo','AES256','--compress-algo','none','--set-filename','']
  for index,value in enumerate(args):
   if value=='--recipient':
    recipient=args[index+1];fingerprint=len(recipient) in (40,64) and all(c in '0123456789ABCDEF' for c in recipient)
@@ -53,7 +53,7 @@ CRYPTO = r'''else:
  destination=pathlib.Path(args[args.index('--output')+1]);source=pathlib.Path(args[-1]);marker=b'INERT-PAYLOAD\x00'
  if '--encrypt' in args:
   count=args.count('--recipient')+args.count('--recipient-file')
-  body=b'\x03KeyID123\x08wrapped-key'
+  body=b'\x03KeyID123\x12wrapped-key'
   prefix=(bytes([0xc1,len(body)])+body)*count+b'\xd2\xff'+(4096).to_bytes(4,'big')+b'\x01'
   # WRONG_RECIPIENT_PROFILE
   data=prefix+marker+source.read_bytes()[::-1]
@@ -128,8 +128,8 @@ class GnuPGRecipientCaseTests(unittest.TestCase):
         result = self.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'listed-primary-fingerprint'))
 
-    def test_a_classical_ciphertext_profile_cannot_claim_pq_recipient_success(self):
-        self.gpg.write_text(self.gpg.read_text().replace('# WRONG_RECIPIENT_PROFILE', "prefix=prefix.replace(b'KeyID123\\x08',b'KeyID123\\x12')"))
+    def test_an_unexpected_recipient_algorithm_fails_the_packet_check(self):
+        self.gpg.write_text(self.gpg.read_text().replace('# WRONG_RECIPIENT_PROFILE', "prefix=prefix.replace(b'KeyID123\\x12',b'KeyID123\\x08')"))
         result = self.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'fingerprint-recipient-profile'))
 

@@ -1,4 +1,4 @@
-"""Installed CLI fingerprint and two-file PQ recipient encryption in isolation."""
+"""Installed CLI fingerprint and two-file OpenPGP recipient encryption in isolation."""
 
 import hashlib
 import os
@@ -8,7 +8,7 @@ import stat
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
 from .file_catalog import require_file_recipe
-from .gpg_recipient_metadata import recipient_profile
+from .gpg_recipient_metadata import ecdh_recipients, recipient_profile
 from .gpg_recipient_restore import restore_recipient
 from .gpg_recipients_fixture import GnuPGRecipients, PRIVATE_STDOUT
 from lurker_lab.suites.packages.installed import installed_candidate
@@ -30,7 +30,7 @@ def listed_fingerprint(path, fingerprint):
 def gpg_recipients(case, inputs, identity, state, fixture):
     require_file_recipe(case.recipe, identity, 'E04')
     if os.geteuid() == 0 or not inputs.tools.get('gpg'):
-        case.block('setup', {'capability': 'login-user-gnupg-pq', 'available': False})
+        case.block('setup', {'capability': 'login-user-gnupg-recipient', 'available': False})
     binary = installed_candidate(case, state)
     expected, fixture = case.recipe['parameters']['input'], Path(fixture)
     if not fixture.is_file():
@@ -45,7 +45,7 @@ def gpg_recipients(case, inputs, identity, state, fixture):
     closed, cleanup = {'clean': False}, {'clean': False}
     case.cleanup = 'unknown'
     try:
-        recipients = GnuPGRecipients(case, inputs)
+        recipients = GnuPGRecipients(case, inputs, key_type=case.recipe['parameters']['recipient_key'])
         proof = recipients.prepare()
         case.add_evidence('recipient-fixtures', proof)
         case.check('recipient-fixtures-ready', proof['root_private'] and proof['agents_live'])
@@ -81,9 +81,8 @@ def gpg_recipients(case, inputs, identity, state, fixture):
             original[cipher] = encrypted['sha256']
             profile = recipient_profile(cipher)
             case.add_evidence(run + '-packet-profile', profile)
-            case.check(run + '-recipient-profile', profile.get('valid') is True and profile.get('all_post_quantum') is True
-                       and not profile.get('symmetric_keys') and len(profile.get('recipients', [])) == len(people)
-                       and profile.get('encrypted_data_cipher') in (None, 9))
+            case.check(run + '-recipient-profile', ecdh_recipients(profile, len(people))
+                       and not profile.get('symmetric_keys'))
             for person in people:
                 restore_recipient(case, inputs, binary, recipients, person, run + '-' + person, cipher, payload, expected, data)
         proofs = {name: realm.observation() for name, realm in recipients.realms.items()}

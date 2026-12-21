@@ -20,10 +20,14 @@ GPG = r'''import os,pathlib,sys
 args=sys.argv[1:];home=pathlib.Path(args[args.index('--homedir')+1]);name=home.parent.name
 if '--quick-generate-key' in args:
  directory=home/'private-keys-v1.d';directory.mkdir(mode=0o700)
- for name in ('primary.key','encryption.key'):
-  with os.fdopen(os.open(directory/name,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as f:f.write(b'PRIVATE-INERT-KEY-MATERIAL-291743')
+ assert args[-3:]==['ed25519','cert','0']
+ (directory/'primary.key').write_bytes(b'PRIVATE-INERT-KEY-MATERIAL-291743')
+elif '--quick-add-key' in args:
+ assert args[-4:]==[('A' if name=='alice' else 'C')*40,'cv25519','encr','0']
+ (home/'private-keys-v1.d/encryption.key').write_bytes(b'PRIVATE-INERT-KEY-MATERIAL-291743')
 elif '--list-keys' in args:
  data=LISTING if name=='alice' else LISTING.replace(b'A'*40,b'C'*40).replace(b'B'*64,b'D'*64)
+ if not (home/'private-keys-v1.d/encryption.key').exists():data=data.split(b'sub:')[0]
  sys.stdout.buffer.write(data)
 elif '--export' in args:
  path=pathlib.Path(args[args.index('--output')+1]);path.write_bytes(b'PUBLIC-RECIPIENT-'+name.encode());path.chmod(0o600)
@@ -76,8 +80,8 @@ class GnuPGRecipientFixtureTests(unittest.TestCase):
             if path.is_file():
                 self.assertNotIn(b'PRIVATE-INERT-KEY-MATERIAL-291743', path.read_bytes())
 
-    def test_a_classical_public_profile_blocks_fixture_preparation_and_closes_only_its_own_agent(self):
-        self.gpg.write_text(self.gpg.read_text().replace(':768:8:', ':768:18:'))
+    def test_a_different_subkey_blocks_fixture_preparation_and_closes_only_its_own_agent(self):
+        self.gpg.write_text(self.gpg.read_text().replace(':255:18:', ':768:8:'))
         with self.assertRaises(CaseBlocked):
             self.recipients.prepare()
         self.assertEqual(self.case.status, 'BLOCKED')
