@@ -176,8 +176,13 @@ def directory_runtime():
         import subprocess
         cache = subprocess.check_output(['/usr/bin/getconf', 'DARWIN_USER_CACHE_DIR'], text=True).strip()
         return Path(cache) / 'lurker-run/folders'
-    parent = '/run' if platform.system() == 'Linux' else '/var/run'
-    return Path(parent) / 'lurker-run' / str(os.getuid()) / 'folders'
+    uid = str(os.getuid())
+    if platform.system() == 'Linux':
+        # The private CLI environment does not set XDG_RUNTIME_DIR.
+        base = Path('/run/lurker-run')
+        root = base / uid if os.path.lexists(base) else Path('/tmp/lurker') / uid / 'lurker-run'
+        return root / 'folders'
+    return Path('/var/run/lurker-run') / uid / 'folders'
 
 
 def case_sessions(vault, point):
