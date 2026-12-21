@@ -67,6 +67,20 @@ def _page(rows, tab, *, empty=False):
             and _paint(rows, 270, 125, "1d1d1f") and max(_title(rows)) > 180)
 
 
+def _vault_actions(system):
+    # Skip Sessions. Selecting it would query the host for live volumes.
+    yield from (("open", 171), ("close", 209), ("mount", 247), ("unmount", 285))
+    if system in {"Linux", "FreeBSD"}:
+        yield from (("suspend", 323), ("resume", 361), ("add-key", 521), ("remove-key", 559),
+                    ("change-key", 597), ("test-key", 635), ("backup", 871), ("restore", 909))
+        if system == "Linux":
+            yield "repair", 947
+    if system in {"NetBSD", "OpenBSD"}:
+        # NetBSD has no Generate key file row in Vault.
+        backup = 643 if system == "NetBSD" else 681
+        yield from (("change-key", 445), ("backup", backup), ("restore", backup + 38))
+
+
 class _Controls:
     def __init__(self, owner, capture):
         self.owner = owner
@@ -128,9 +142,12 @@ class _Controls:
         self.observe("vault-options", lambda r: _paint(r, 720, filesystem - 36, "101012"))
         self.click(248, 140)
         self.observe("options-closed", lambda r: not _paint(r, 720, filesystem - 36, "101012"))
-        self.click(1090, 32)
-        rows = self.observe("normal", lambda r: _page(r, "vault") and _paint(r, 240, 35, "151517"))
-        self.actions(rows, (("open", 171), ("close", 209), ("mount", 247), ("unmount", 285)))
+        # At 80% the entire Metadata group fits without scrolling.
+        self.click(1054, 32)
+        rows = self.observe("compact", lambda r: _paint(r, 210, 120, "1d1d1f"))
+        self.actions(rows, _vault_actions(system), scale=0.8)
+        self.click(1096, 29)
+        self.observe("normal", lambda r: _paint(r, 240, 35, "151517"))
 
     def appearance(self):
         self.click(189, 36)

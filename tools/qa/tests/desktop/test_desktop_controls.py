@@ -55,8 +55,15 @@ def screens(system):
     yield image(scale=0.9, markers=[(730, position, "404044")])
     yield image(scale=0.9, markers=[(720, position - 36, "101012")])
     yield image(scale=0.9)
-    for row in (133, 171, 209, 247, 285):
-        yield image(row=row)
+    if system in {"Linux", "FreeBSD"}:
+        maintenance = [323, 361, 521, 559, 597, 635, 871, 909]
+        if system == "Linux":
+            maintenance.append(947)
+    else:
+        maintenance = {"NetBSD": [445, 643, 681], "OpenBSD": [445, 681, 719], "DragonFly": []}[system]
+    for row in [133, 171, 209, 247, 285, *maintenance]:
+        yield image(row=row, scale=0.8)
+    yield image()
     if system == "DragonFly":
         yield image("directory", None)
     else:
@@ -83,6 +90,9 @@ def screens(system):
 
 
 class ControlChecks(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(controls.platform, "system", return_value="Linux"))
+
     def test_all_native_forms_and_only_synthetic_input(self):
         window = {"pid": 1234, "height": 820, "width": 1160, "found": True,
                   "completed": True, "visible": True, "window": "0x21"}
@@ -102,7 +112,11 @@ class ControlChecks(unittest.TestCase):
                 clicks = [(req["x"], req["y"]) for req in requests if req["action"] == "click"]
                 self.assertEqual([x for x, y in clicks if y == 780], [850, 1004])
                 self.assertEqual((1020, 270) in clicks, system == "Linux")
-                self.assertEqual(clicks.count((80, 171)), 3 if system == "DragonFly" else 4)
+                self.assertEqual(clicks.count((80, 171)), 2 if system == "DragonFly" else 3)
+                self.assertEqual((80, 758) in clicks, system == "Linux")
+                sidebar = [y for x, y in clicks[:clicks.index((1096, 29))] if x == 80]
+                session = 353 if system in {"Linux", "FreeBSD"} else 292
+                self.assertTrue(all(abs(y - session) > 15 for y in sidebar))
                 self.assertEqual(owner.checkpoint.call_count, capture.call_count + len(selections))
 
     def test_wrong_window_image_and_metadata_never_reach_input(self):
@@ -117,8 +131,7 @@ class ControlChecks(unittest.TestCase):
             owner.dispatch.assert_not_called()
 
     @patch.object(controls.time, "sleep")
-    @patch.object(controls.platform, "system", return_value="Linux")
-    def test_stale_frame_stops_after_one_click(self, system, sleep):
+    def test_stale_frame_stops_after_one_click(self, sleep):
         owner, capture = Mock(), Mock(return_value=image(markers=[(832, 270, "bd2531")]))
         with self.assertRaisesRegex(DesktopInputUnavailable, "desktop-controls-unprivileged"):
             controls.exercise_controls(owner, capture)
