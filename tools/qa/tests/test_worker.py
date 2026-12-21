@@ -59,6 +59,64 @@ class NativeWorkerControlTests(unittest.TestCase):
                 "archive": str(transfer), "archive_sha256": packed["sha256"], "tools_path": str(archive / "tools.zip"),
                 "tools_sha256": sha256_file(archive / "tools.zip"), "python": sys.executable}
 
+    def test_stopped_package_round_skips_new_cases_but_restores_the_installation(self):
+        from lurker_lab.common.layout import prepare_layout
+        from lurker_lab.suites.abort import stop_worker, stop_requested
+        from lurker_lab.suites.qa_planner import prepare_qa
+        from lurker_lab.suites.reports.verify_package import verify_package
+
+        package = release(self.fixture.site.roots["package_root"], ["debian"])
+        roots = self.fixture.site.hosts["debian"].resolved_roots(self.identity.home)
+        prepare_layout(roots, "package_root")
+        shutil.copytree(package, Path(roots["package_root"]) / BUILD)
+        archive = prepare_qa(self.fixture.site, BUILD, version=fixtures.tool_identity(),
+                             pilot="debian", suites=("cli",), cases=("A01",))
+        self.job = self.job / archive.name
+        self.job.mkdir(mode=0o700)
+        request = self.packet(archive)
+        atomic_json(self.job / "request.json", request)
+        digest = sha256_file(self.job / "request.json")
+        atomic_json(self.job / "claim.json", dict(token=request["token"], module="lurker_lab.suites.worker",
+                    request_sha256=digest, tools_sha256=request["tools_sha256"]))
+        args = digest, request["tools_sha256"], request["plan_sha256"]
+        with self.assertRaisesRegex(ValueError, "claim"):
+            stop_worker(self.job, *args, "ubuntu")
+        self.assertFalse(stop_requested(self.job, request))
+        calls = []
+
+        def action(case, context):
+            calls.append(case.planned["id"])
+            if case.planned["id"] == "B05":
+                context["state"]["candidate"] = context["assignment"]
+                artifacts = context["state"]["artifacts"]
+                artifacts.append(artifacts[0] | {"name": "control", "kind": "installed"})
+                self.assertTrue(stop_worker(self.job, *args, "debian"))
+                self.assertTrue(stop_worker(self.job, *args, "debian"))
+                self.assertFalse(stop_requested(self.job, request | {"token": "2" * 32}))
+            case.artifact_sha256 = context["assignment"]["sha256"]
+            for check in case.recipe["assertions"]:
+                case.check(check["id"], check["expected"])
+
+        with (patch("lurker_lab.suites.worker.native_identity", return_value=self.identity),
+              patch("lurker_lab.suites.worker.HostLock") as lock,
+              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()),
+              patch("lurker_lab.suites.worker.observe_inputs", return_value=self.ready_observation()),
+              patch("lurker_lab.suites.worker.case_capacity", return_value={"ready": True}),
+              patch("lurker_lab.suites.worker.install_assignment", side_effect=action),
+              patch("lurker_lab.suites.worker.restore_assignment", side_effect=action),
+              patch("lurker_lab.suites.worker.execute_case", side_effect=AssertionError("case started"))):
+            result = execute(request, self.job)
+            lock.return_value.release.assert_called_once()
+        self.assertEqual(calls, ["B05", "B06"])
+        verify_package(Path(result["bundle"]) / "report")
+        report = read_json(Path(result["bundle"]) / "report/results.json")
+        self.assertTrue(report["interrupted"])
+        self.assertEqual(report["verdict"], "INCOMPLETE")
+        self.assertGreater(report["counts"]["NOT RUN"], 0)
+        self.assertEqual(report["counts"]["NOT RUN"], report["counts"]["planned"])
+        self.assertTrue(all(r["status"] == "PASS" for r in report["operations"]))
+        self.assertIn("Partial report", Path(result["report"]).read_text())
+
     def test_package_round_without_file_publishes_every_block_without_source(self):
         from lurker_lab.suites.qa_planner import prepare_qa
 

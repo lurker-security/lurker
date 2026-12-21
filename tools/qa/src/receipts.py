@@ -45,14 +45,16 @@ def receipt(value, planned, round_record, plan_sha256, assertions, *, exclusion=
             raise ValueError("receipt identity differs from its frozen plan: " + name)
     if value["artifact_sha256"] is not None:
         digest(value["artifact_sha256"])
-    if exclusion is not None:
+    if exclusion is not None or value["status"] == "NOT RUN":
         from .planning.groups import case_group
-        if (round_record.get("schema") != 3 or not case_group(planned["key"]).startswith("cli-")
-                or not text(exclusion).strip() or value["status"] != "NOT APPLICABLE"
-                or value["reason"] != "configured" or value["started"] is not None
+        if exclusion is not None and (not case_group(planned["key"]).startswith("cli-") or not text(exclusion).strip()):
+            raise ValueError("Invalid exclusion.")
+        expected = ("NOT APPLICABLE", "configured") if exclusion is not None else ("NOT RUN", "round-aborted")
+        if (round_record.get("schema") != 3 or (value["status"], value["reason"]) != expected
+                or value["started"] is not None
                 or integer(value["duration_ms"]) != 0 or value["steps"] != [] or value["evidence"] != []
                 or value["cleanup"] != "not-needed" or value["artifact_sha256"] is not None):
-            raise ValueError("The receipt differs from the planned exclusion.")
+            raise ValueError("Invalid receipt for an unstarted case.")
         timestamp(value["ended"])
         return value
     choice(value["status"], {"PASS", "FAIL", "BLOCKED"})

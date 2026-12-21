@@ -44,6 +44,7 @@ from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREE
 from lurker_lab.suites.freebsd.freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, RebootCasePending
 from lurker_lab.suites.linux.linux_reboot_recipe import OPERATION as LINUX_REBOOT
 from lurker_lab.suites.linux.linux_directory_reboot import OPERATION as LINUX_DIRECTORY_REBOOT
+from .abort import stop_requested
 from .frozen import verify_archive
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from lurker_lab.suites.freebsd.freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
@@ -591,14 +592,19 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 return execute_case(current, arguments)
         return execute_case(current, arguments)
 
+    stopped = False
     for row in rows:
         recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
+        if qa and not stopped:
+            stopped = stop_requested(job, request)
         artifact = source["sha256"] if recipe["artifact_kind"] == "source" else None
         if qa and recipe["artifact_kind"] == "package":
             artifact = assignment.get("sha256")
         continuing = checkpoint is not None and row["key"] == checkpoint["case_key"]
+        restoring = recipe["operation"] == "restore-product" and "candidate" in state
         case = Case(plan, row, recipe, plan_sha, facts, case_root / "cases", artifact,
-                    checkpoint=checkpoint["case"] if continuing else None)
+                    checkpoint=checkpoint["case"] if continuing else None,
+                    aborted=stopped and not continuing and not restoring)
 
         def run(current):
             for flag in required_permissions(recipe):
@@ -681,7 +687,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             if recipe["operation"] == "package-install":
                 record_installed_package(current, identity, profile["sha256"], state)
 
-        progress(row["key"])
+        if case.status == "PASS":
+            progress(row["key"])
         try:
             outcome = case.run(run, report_script_errors=True)
         except RebootCasePending as pending:

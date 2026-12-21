@@ -34,7 +34,7 @@ class CaseBlocked(Exception):
 
 
 class Case:
-    def __init__(self, plan, planned, recipe, plan_sha256, result_root, work_root, artifact_sha256=None, *, checkpoint=None):
+    def __init__(self, plan, planned, recipe, plan_sha256, result_root, work_root, artifact_sha256=None, *, checkpoint=None, aborted=False):
         if hashlib.sha256(json_bytes(recipe)).hexdigest() != planned["recipe_sha256"]:
             raise ValueError("native case recipe differs from its planned digest")
         if [item["id"] for item in recipe["assertions"]] != planned["assertions"]:
@@ -56,9 +56,14 @@ class Case:
         self.status, self.reason, self.cleanup = "PASS", "ok", "not-needed"
         self.artifact_sha256 = digest(artifact_sha256) if artifact_sha256 is not None else None
         claim = {"key": planned["key"], "plan_sha256": plan_sha256, "recipe_sha256": planned["recipe_sha256"]}
-        if "not_applicable" in recipe.get("parameters", {}):
+        if aborted or "not_applicable" in recipe.get("parameters", {}):
             if checkpoint is not None:
-                raise ValueError("An excluded case cannot have a checkpoint.")
+                raise ValueError("An unstarted case cannot have a checkpoint.")
+            self.artifact_sha256 = None
+            if "not_applicable" in recipe.get("parameters", {}):
+                self.status, self.reason = "NOT APPLICABLE", "configured"
+            else:
+                self.status, self.reason = "NOT RUN", "round-aborted"
         elif checkpoint is None:
             self.work.mkdir(mode=0o700)
             atomic_json(self.work / "claim.json", claim | {"started": self.started})
@@ -341,7 +346,7 @@ class Case:
                  "ended": utc_text(utc_now()), "duration_ms": self.elapsed(),
                  "steps": self.steps, "cleanup": self.cleanup, "evidence": self.evidence}
         exclusion = self.recipe.get("parameters", {}).get("not_applicable")
-        if self.status == "NOT APPLICABLE":
+        if self.status in {"NOT APPLICABLE", "NOT RUN"}:
             value.update(started=None, duration_ms=0)
         receipt(value, self.planned, self.plan, self.plan_sha256, self.recipe["assertions"], exclusion=exclusion)
         if value["status"] == "PASS" and self.recipe["artifact_kind"] != "none" and self.artifact_sha256 is None:
@@ -353,8 +358,7 @@ class Case:
         return value
 
     def run(self, operation, *, report_script_errors=False):
-        if self.recipe.get("parameters", {}).get("not_applicable") is not None:
-            self.status, self.reason = "NOT APPLICABLE", "configured"
+        if self.status in {"NOT APPLICABLE", "NOT RUN"}:
             return self.finish()
         try:
             operation(self)

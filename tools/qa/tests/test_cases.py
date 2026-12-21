@@ -31,6 +31,20 @@ class CaseExecutionTests(unittest.TestCase):
     def case(self):
         return Case(self.plan, self.row, self.recipe, "1" * 64, self.root / "results", self.root / "work")
 
+    def test_abort_writes_no_claim_steps_or_artifacts(self):
+        from lurker_lab.suites.receipts import receipt
+
+        self.plan["schema"] = 3
+        case = Case(self.plan, self.row, self.recipe, "1" * 64, self.root / "results",
+                    self.root / "work", "2" * 64, aborted=True)
+        value = case.run(lambda _: self.fail("a stopped case executed"))
+        self.assertFalse(case.work.exists())
+        self.assertEqual((value["status"], value["reason"]), ("NOT RUN", "round-aborted"))
+        for change in (dict(reason="ok"), dict(started=value["ended"]), dict(steps=[{}]), dict(evidence=["x"]),
+                       dict(artifact_sha256="2" * 64), dict(duration_ms=2), dict(cleanup="clean")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                receipt(value | change, self.row, self.plan, "1" * 64, self.recipe["assertions"])
+
     def test_exclusion_requires_a_frozen_rule_and_no_execution(self):
         from lurker_lab.suites.interfaces.cli_actions import cli_action_recipes
         from lurker_lab.suites.receipts import receipt

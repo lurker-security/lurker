@@ -66,7 +66,11 @@ def package(frozen, result, files):
         if rows:
             groups.append(dict(key=key, label=label, cases=rows))
     issues = [r for r in result["cases"] + result["operations"] if r["status"] in ("FAIL", "ERROR")]
-    context = dict(result=result, groups=groups, issues=issues, limits=frozen["presentation"]["limits"])
+    limits = frozen["presentation"]["limits"]
+    if result.get("interrupted") or any(row["reason"] == "round-aborted" for row in result["cases"] + result["operations"]):
+        result["interrupted"] = True
+        limits = [f"Partial report. The operator stopped round {result['round']}.", *limits]
+    context = dict(result=result, groups=groups, issues=issues, limits=limits)
     files["index.html"] = render(frozen["files"]["report.html.j2"], context, "summary")
     files["results.json"] = json_bytes(result)
     files["manifest.json"] = manifest(files)
