@@ -26,6 +26,56 @@ class LinuxPlainBackingTests(unittest.TestCase):
         self.assertFalse(backing.same_plain_btrfs(original, reopened | {'directory': directory | {'inode': 257}}))
         compile(backing.administrator_plain_btrfs_source(allow_reboot=True), '<reboot-btrfs>', 'exec')
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux boot record required")
+    def test_interrupted_reboot_retires_only_the_unmounted_original(self):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        transaction = 'a' * 32
+        directory = base / transaction
+        journal, target = directory / 'journal', directory / 'backing'
+        journal.mkdir(parents=True)
+        target.mkdir()
+        image = journal / 'backing.img'
+        image.write_bytes(b'private test file')
+        boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+        owner = {'uid': os.getuid()}
+        claim = dict(lock=owner, transaction=transaction, reboot=True, image=str(image), mountpoint=str(target),
+                     reboot_volumes=dict(source=os.statvfs(image).f_fsid, underlay=os.statvfs(target).f_fsid),
+                     source=backing.storage_source_record(image.lstat()), underlay=backing.mount_root_metadata(target.lstat()))
+        (journal / 'claim.json').write_text(json.dumps(claim))
+        (journal / 'mounted.json').write_text(json.dumps({'boot': 'previous'}))
+        marker = {'from': 'wrong', 'boot': boot}
+        request = dict(schema=1, action='retire-after-reboot', transaction=transaction, lock=owner)
+
+        def protected(path, *args):
+            if path.name in marker:
+                return SimpleNamespace(read_text=lambda: marker[path.name])
+            return path
+
+        with (patch.object(backing, 'PLAIN_BASE', base),
+              patch.object(backing, 'root_path', side_effect=protected),
+              patch.object(backing, 'root_directory', return_value=journal),
+              patch.object(backing, 'guard_owner', return_value=owner),
+              patch.object(backing, 'plain_mount_row', return_value=None) as mount,
+              patch.object(backing, 'encrypted_control_unreferenced', return_value={'kernel_loops': 0}) as release,
+              patch.object(backing, 'storage_native_command') as command, patch.object(backing, 'save_record')):
+            with self.assertRaises(ValueError):
+                backing.plain_btrfs_operation(request)
+            with self.assertRaisesRegex(ValueError, 'confirmed reboot'):
+                backing.plain_btrfs_operation(request, allow_reboot=True)
+            marker['from'] = 'previous'
+            mount.return_value = {'id': 7}
+            with self.assertRaisesRegex(ValueError, 'old mount'):
+                backing.plain_btrfs_operation(request, allow_reboot=True)
+            release.assert_not_called()
+            self.assertTrue(image.exists())
+            mount.return_value = None
+            result = backing.plain_btrfs_operation(request, allow_reboot=True)
+            self.assertEqual(result['status'], 'retired')
+            self.assertFalse(image.exists())
+            self.assertFalse(target.exists())
+            release.assert_called_once()
+            command.assert_not_called()
+
     def test_reopen_rebinds_device_numbers_only_on_the_original_volume(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         target, image = root / 'mnt', root / 'image'
