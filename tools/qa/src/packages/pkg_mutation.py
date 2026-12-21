@@ -24,7 +24,7 @@ def pkg_boot_matches(active, trusted, owner, observed, action, native):
             and trusted(handoff / "boot").read_text().strip() == observed)
 
 
-def mutate_pkg(data):
+def mutate_pkg(data, *, recovery_boot=None):
     import fcntl
     import os
     import subprocess
@@ -143,7 +143,8 @@ def mutate_pkg(data):
 
         boot = query(["/sbin/sysctl", "-n", "kern.boottime"])
         require(boot["exit"] == 0 and not boot["stderr"]
-                and pkg_boot_matches(active, trusted, data["lock"], boot["stdout"].strip(), action, os.uname()),
+                and ((action in {"probe", "restore"} and boot["stdout"].strip() == recovery_boot)
+                     or pkg_boot_matches(active, trusted, data["lock"], boot["stdout"].strip(), action, os.uname())),
                 "native PKG machine boot changed")
         live = active_references(["/" + name for name in candidate["files"]], query)
         require(not live["processes"], "native PKG executable or mapped-file references remain active")
@@ -202,9 +203,9 @@ def mutate_pkg(data):
         return result
 
 
-ROOT_MUTATE = AUDITOR_SOURCE + "\nimport sys\n_native_children=[]\n" + "\n".join(inspect.getsource(value) for value in (
+MUTATION_SOURCE = AUDITOR_SOURCE + "\nimport sys\n_native_children=[]\n" + "\n".join(inspect.getsource(value) for value in (
     NativeProbeTimeout, active_references, observe_files, prepare_pkg, pkg_boot_matches, mutate_pkg))
-ROOT_MUTATE += '''
+ROOT_MUTATE = MUTATION_SOURCE + '''
 try:
  result=mutate_pkg(load_json(sys.stdin.buffer.read(2*1024**2)));code=0
 except NativeProbeTimeout as error:

@@ -6,7 +6,7 @@ from .macos_fixed import BASE_SOURCE
 from .macos_processes import app_references
 
 
-def mutate_mac(data):
+def mutate_mac(data, *, recovery_boot=None):
     import fcntl
     import hashlib
     import os
@@ -23,7 +23,9 @@ def mutate_mac(data):
         if not isinstance(data[name], str) or re.fullmatch('[a-f0-9]{32}', data[name]) is None:
             raise ValueError('invalid Mac application transaction or attempt identity')
     owner, transaction, action, attempt = data['lock'], data['transaction'], data['action'], data['attempt']
-    guard_owner(owner)
+    if recovery_boot is not None and action not in {'probe', 'restore'}:
+        raise ValueError('Recovery can only check or restore an installation.')
+    guard_owner(owner, recovery_boot=recovery_boot)
     root = trusted_path('/private/var/db/lurker/lab/macos-app-transactions/' + transaction, True)
     descriptor = os.open(trusted_path(root / 'guard'), os.O_RDWR | os.O_NOFOLLOW)
     with os.fdopen(descriptor, 'a+b') as guard:
@@ -115,7 +117,7 @@ def mutate_mac(data):
         save_record(action_root / 'intent.json', {'schema': 1, 'worker_pid': os.getpid(), 'stage_before': state['stage']})
         state['pending'] = {'action': action, 'attempt': attempt}
         save_record(state_path, state)
-        guard_owner(owner)
+        guard_owner(owner, recovery_boot=recovery_boot)
         processes = []
         if observed is not None:
             query = native_query(action_root, 'live-references', ['/usr/sbin/lsof', '-nP', '-F0pfn', '+D', str(prefix)])
@@ -140,7 +142,7 @@ def mutate_mac(data):
             signed = native_query(action_root, 'verify-app', ['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)], 600)
             if signed['exit'] != 0:
                 raise ValueError('installed Mac app failed native code-signature verification')
-            guard_owner(owner)
+            guard_owner(owner, recovery_boot=recovery_boot)
             if global_installation(home) != baseline:
                 raise ValueError('existing Mac installation changed during protected app installation')
             prefix.chmod(0o755)
@@ -150,13 +152,13 @@ def mutate_mac(data):
                 # Recheck bytes immediately before deleting only this root-owned,
                 # inventoried namespace. Never touch global application paths.
                 installed()
-                guard_owner(owner)
+                guard_owner(owner, recovery_boot=recovery_boot)
                 shutil.rmtree(prefix)
             if os.path.lexists(prefix):
                 raise ValueError('owned Mac application prefix remains after removal')
             observed = None
             next_stage = 'removed' if action == 'remove' else 'restored'
-        guard_owner(owner)
+        guard_owner(owner, recovery_boot=recovery_boot)
         if global_installation(home) != baseline:
             raise ValueError('existing Mac installation changed during the application lifecycle')
         observed = verify_stage(next_stage)
@@ -171,7 +173,8 @@ def mutate_mac(data):
         return result
 
 
-ROOT_MUTATE = BASE_SOURCE + '\n' + inspect.getsource(app_references) + '\n' + inspect.getsource(mutate_mac) + '''
+MUTATION_SOURCE = BASE_SOURCE + '\n' + inspect.getsource(app_references) + '\n' + inspect.getsource(mutate_mac)
+ROOT_MUTATE = MUTATION_SOURCE + '''
 import sys
 try:
  raw=sys.stdin.buffer.read(2*1024**2+1)

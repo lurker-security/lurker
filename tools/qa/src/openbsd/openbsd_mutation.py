@@ -11,7 +11,7 @@ from .openbsd_program import AUDITOR_SOURCE
 from .openbsd_state import installed_state
 
 
-def mutate_openbsd(data):
+def mutate_openbsd(data, *, recovery_boot=None):
     import fcntl
     import os
 
@@ -24,7 +24,7 @@ def mutate_openbsd(data):
             raise ValueError('invalid native OpenBSD transaction or attempt identity')
     owner, transaction, action, attempt = data['lock'], data['transaction'], data['action'], data['attempt']
     allow_confirmed_reboot = action in {'probe', 'restore'}
-    guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
+    guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot, recovery_boot=recovery_boot)
     after_reboot = allow_confirmed_reboot and boot_identity() != owner['boot']
     os.umask(0o022)
     root = root_path('/var/db/lurker/lab/openbsd-transactions/' + transaction, True)
@@ -63,7 +63,7 @@ def mutate_openbsd(data):
                     'stderr': Path(value['stderr']['path']).read_text()}
 
         def snapshot():
-            guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
+            guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot, recovery_boot=recovery_boot)
             return installed_state(candidate, audited, query, transaction)
 
         def verify_stage(stage, observation):
@@ -164,7 +164,7 @@ def mutate_openbsd(data):
                 raise ValueError('successful OpenBSD installation did not publish its admitted payload')
         else:
             if before['installed']:
-                guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
+                guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot, recovery_boot=recovery_boot)
                 removed = query(package_command(transaction, 'remove', candidate['version']), timeout=600)
                 code, native_log = removed['exit'], removed['stdout'] + removed['stderr']
                 if code == 0:
@@ -175,7 +175,7 @@ def mutate_openbsd(data):
                 next_stage = 'removed' if action == 'remove' else 'restored'
             elif code == 0:
                 raise ValueError('successful OpenBSD removal did not restore namespace absence')
-        guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
+        guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot, recovery_boot=recovery_boot)
         if verify_context(candidate['native'], query) != context:
             raise ValueError('OpenBSD native runtime changed during the package action')
         if query(['/usr/sbin/pkg_info', '-q', '-m']) != selection:
@@ -192,7 +192,8 @@ def mutate_openbsd(data):
 
 
 FUNCTIONS = (retire_private_directories, observe_files, inspect_database, package_command, retire_directories, active_references, installed_state, mutate_openbsd)
-ROOT_MUTATE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in FUNCTIONS) + '''
+MUTATION_SOURCE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in FUNCTIONS)
+ROOT_MUTATE = MUTATION_SOURCE + '''
 import sys
 try:
  raw=sys.stdin.buffer.read(1024**2+1)

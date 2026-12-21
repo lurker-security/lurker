@@ -8,7 +8,7 @@ from .gentoo_program import AUDITOR_SOURCE
 from .gentoo_state import installation_evidence, registration_snapshot
 
 
-def mutate_gentoo(data):
+def mutate_gentoo(data, *, recovery_boot=None):
     import fcntl
     import os
 
@@ -21,7 +21,8 @@ def mutate_gentoo(data):
     owner, transaction, action, attempt = data['lock'], data['transaction'], data['action'], data['attempt']
 
     def check_owner():
-        guard_owner(owner, allow_confirmed_reboot=action != 'install')
+        guard_owner(owner, allow_confirmed_reboot=action != 'install',
+                    recovery_boot=recovery_boot if action in {'probe', 'restore'} else None)
 
     check_owner()
     root = root_path('/var/db/lurker/lab/gentoo-transactions/' + transaction, True)
@@ -196,8 +197,9 @@ def mutate_gentoo(data):
         return result
 
 
-ROOT_MUTATE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in (
-    observe_files, active_references, registration_snapshot, installation_evidence, mutate_gentoo)) + '''
+MUTATION_SOURCE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in (
+    observe_files, active_references, registration_snapshot, installation_evidence, mutate_gentoo))
+ROOT_MUTATE = MUTATION_SOURCE + '''
 import sys
 try:
  raw=sys.stdin.buffer.read(2*1024**2+1)

@@ -105,7 +105,7 @@ def save_record(path, value):
             temporary.unlink(missing_ok=True)
 
 
-def guard_owner(owner):
+def guard_owner(owner, *, recovery_boot=None):
     import hashlib
     import json
     import os
@@ -142,7 +142,7 @@ def guard_owner(owner):
         machine = 'native:' + native
     if hashlib.sha256(machine.encode()).hexdigest() != owner['machine']:
         raise ValueError('native Mac stable machine identity changed')
-    expected_boot = boot_fields(owner['boot'])
+    expected_boot = boot_fields(owner['boot'] if recovery_boot is None else recovery_boot)
     # A retained transaction must still match the form of identity it recorded.
     kernel_field = 'kern.bootsessionuuid' if isinstance(expected_boot, str) else 'kern.boottime'
     boot = subprocess.check_output(['/usr/sbin/sysctl', '-n', kernel_field],

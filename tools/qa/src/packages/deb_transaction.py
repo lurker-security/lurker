@@ -7,7 +7,7 @@ from .installed_files import observe_files
 from lurker_lab.suites.linux.linux_guard import confirmed_linux_handoff, root_path
 
 
-def prepare_transaction(data, *, read_prepared_after_reboot=False):
+def prepare_transaction(data, *, read_prepared_after_reboot=False, recovery_boot=None):
     # This function runs under the OS Python with -I -S; it imports no candidate code.
     import fcntl
     import hashlib
@@ -75,7 +75,7 @@ def prepare_transaction(data, *, read_prepared_after_reboot=False):
     changed = boot != owner["boot"]
     journal = Path("/var/db/lurker/lab/package-transactions") / data["transaction"]
     if changed:
-        require(read_prepared_after_reboot and confirmed_linux_handoff(active, owner, boot), "machine lock is stale")
+        require(read_prepared_after_reboot and (boot == recovery_boot or confirmed_linux_handoff(active, owner, boot)), "machine lock is stale")
         root = trusted(journal, True)
         trusted(root / "prepared.json")
         trusted(root / "claim.json")
@@ -149,7 +149,7 @@ PREPARE_CODE = "PUBLIC = " + repr(sorted(PUBLIC)) + "\n" + "\n".join(inspect.get
 ROOT_PREPARE = "import json,sys\n" + PREPARE_CODE + "\nprint(json.dumps(prepare_transaction(json.loads(sys.stdin.buffer.read(2*1024**2)))))\n"
 
 
-def mutate_transaction(data):
+def mutate_transaction(data, *, recovery_boot=None):
     import fcntl
     import hashlib
     import json
@@ -178,7 +178,8 @@ def mutate_transaction(data):
         require(info.st_uid == 0 and not info.st_mode & 0o022 and not stat.S_ISLNK(info.st_mode), "unsafe transaction journal")
     claim = json.loads((root / "claim.json").read_bytes())
     require(claim["lock"] == data["lock"], "package mutation has a different machine lock")
-    prepared = prepare_transaction(claim, read_prepared_after_reboot=data["action"] != "install")
+    prepared = prepare_transaction(claim, read_prepared_after_reboot=data["action"] != "install",
+                                   recovery_boot=recovery_boot if data["action"] in {"probe", "restore"} else None)
     require(prepared["ready"] is True, "initial installation is not restorable")
     candidate = Path(prepared["candidate"])
 
@@ -292,5 +293,6 @@ def mutate_transaction(data):
         return result
 
 
-ROOT_MUTATE = ("import json,sys\n" + inspect.getsource(observe_files) + "\n" + PREPARE_CODE
-               + "\n" + inspect.getsource(mutate_transaction) + "\nprint(json.dumps(mutate_transaction(json.loads(sys.stdin.buffer.read(2*1024**2)))))\n")
+MUTATION_SOURCE = ("import json,sys\n" + inspect.getsource(observe_files) + "\n" + PREPARE_CODE
+               + "\n" + inspect.getsource(mutate_transaction))
+ROOT_MUTATE = MUTATION_SOURCE + "\nprint(json.dumps(mutate_transaction(json.loads(sys.stdin.buffer.read(2*1024**2)))))\n"

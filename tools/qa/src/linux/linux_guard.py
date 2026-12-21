@@ -70,7 +70,7 @@ def confirmed_linux_handoff(active, owner, boot):
             and root_path(marker / 'boot').read_text().strip() == boot)
 
 
-def guard_owner(owner, *, allow_confirmed_reboot=False):
+def guard_owner(owner, *, allow_confirmed_reboot=False, recovery_boot=None):
     import hashlib
     import os
     from pathlib import Path
@@ -94,7 +94,7 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
     boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     confirmed = (allow_confirmed_reboot and boot != original['boot']
                  and owner in (original, original | {'boot': boot})
-                 and confirmed_linux_handoff(active, original, boot))
+                 and ((owner == original and boot == recovery_boot) or confirmed_linux_handoff(active, original, boot)))
     if (owner != original and not confirmed) or root_path(active/'token').read_text().strip() != owner['token']:
         raise ValueError('Linux administrator operation does not own the active machine lock')
     if os.path.lexists('/etc/machine-id'):

@@ -60,7 +60,7 @@ def boot_identity():
     return str(value.tv_sec)
 
 
-def guard_owner(owner, *, allow_confirmed_reboot=False):
+def guard_owner(owner, *, allow_confirmed_reboot=False, recovery_boot=None):
     import hashlib
     import os
     from pathlib import Path
@@ -90,7 +90,8 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
         machine = 'ssh-key:'+' '.join(key[:2])
     boot = boot_identity()
     if (hashlib.sha256(machine.encode()).hexdigest() != owner['machine']
-            or boot != owner['boot'] and not (allow_confirmed_reboot and confirmed_bsd_handoff(active, owner, boot, root_path))):
+            or boot != owner['boot'] and not (allow_confirmed_reboot and (
+                boot == recovery_boot or confirmed_bsd_handoff(active, owner, boot, root_path)))):
         raise ValueError('OpenBSD machine or boot identity changed')
     pwd.getpwuid(owner['uid'])
     return owner
