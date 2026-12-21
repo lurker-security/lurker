@@ -76,7 +76,7 @@ def netbsd_missing_sidecar(case, frontend, fixture, passphrase):
     case.add_evidence("missing-sidecar-fixture", {"original_image_sha256": before, "restored_image_sha256": after,
                                                  "original_sidecar": original, "restored_sidecar": restored})
     refused = (result is not None and result["status"] == "completed" and result["protocol_valid"] is True
-               and type(result["exit"]) is int and result["exit"] > 0)
+               and type(result["exit"]) is int and result["exit"] == 1)
     case.check(SIDECAR_CHECKS[1], refused, argv=result.get("argv", []) if result else None,
                exit_value=result.get("exit") if result else None, log=result.get("published_log") if result else None,
                failure_reason="timeout" if result and result["status"] in {"timeout", "observer-timeout"} else "assertion")
