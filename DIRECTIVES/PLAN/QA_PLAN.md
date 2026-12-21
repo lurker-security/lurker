@@ -145,7 +145,12 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
   and the private Shredder check. Four BSD apps closed at the credential menu. Mac capture remains blocked.
 - [x] Select the key file field without a method selector. The 27 local checks passed.
 - [x] Use the Mac window number for both mouse targets. Keep partial event counts. All 38 checks passed.
-- [ ] Check the next S10 pilot on all 11 hosts.
+- [x] Verify all 30 X11 S10 cases on the ten hosts. All passed. All 174 report files matched.
+  The Mac received all clicks. The outputs were absent. Check the preference file before entering private data.
+- [x] Verify that a missing Mac preference change stops all further input. The 48 controls and Mac run confirmed this.
+- [ ] Verify the Mac file actions with the AppKit window number and local coordinates. All 49 local checks passed.
+- [x] Update coordinator control selection. Use a product case and reject a report with a missing receipt.
+  All 19 coordinator controls and 27 report and collection checks passed.
 - [x] Correct the report, scope and installation instructions. The 42 Markdown files passed the link check.
 - [ ] Run all 1,923 product cases and 22 host operations. Verify each report copy and the final totals.
 
