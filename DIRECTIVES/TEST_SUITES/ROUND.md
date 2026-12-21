@@ -118,6 +118,11 @@ the original assignment, ownership and native resource records. It stops
 if the evidence cannot establish safe cleanup. On success it records the
 release under `recovery/HOST/`. It does not change the test verdict.
 
+For FreeBSD R02, a CryFS mount can become unreadable after the CLI exits.
+Verify the original UFS2 backing, session and mount. Check that the backend
+and supervisor have exited. Use the installed CLI to close the original
+source as the test user. If the session or mount remains, keep the lock.
+
 For a stopped worker from an earlier boot, collect its saved case records
 first. The recovery command checks the original lock, package transaction
 and resource records. A change of boot ID alone does not permit cleanup.

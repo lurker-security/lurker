@@ -50,8 +50,8 @@ def recovery_inputs(target):
             or installed["action"] != "install" or installed["exit"] != 0):
         raise ValueError("The retained FreeBSD installation records differ.")
     if selected == "R02":
-        from .freebsd_preferences_recovery import late_create
-        return late_create(target, cases[selected], evidence, install)
+        from .freebsd_preferences_recovery import preferences_inputs
+        return preferences_inputs(target, cases[selected], evidence, install)
     fixture = transaction("F02")
     result = evidence("F02", "guardian-file-native-result")
     facts = result["facts"]

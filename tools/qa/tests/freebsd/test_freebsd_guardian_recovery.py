@@ -52,6 +52,68 @@ class LateCreateTests(unittest.TestCase):
         self.assertEqual(json.loads((self.root / "retired-backing.json").read_bytes()), proof)
 
 
+@unittest.skipIf(os.getuid() == 0, "The recovery check requires a login account.")
+class FailedCryFSChecks(unittest.TestCase):
+    def setUp(self):
+        from lurker_lab.suites.freebsd.freebsd_cryfs_close import close_program
+
+        scope = {}
+        exec(close_program().split("print(json.dumps(close_failed_mount(")[0], scope)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        source, point = root / "vault", root / "mount"
+        source.mkdir()
+        point.mkdir()
+        owner = source.stat()
+        self.request = dict(uid=owner.st_uid, source=str(source), point=str(point),
+                            device=owner.st_dev, sha256="verified")
+        self.identity = f"cryfs@{source} on {point} (fusefs.cryfs, nosuid, mounted by qa)"
+        self.session = dict(source=str(source), mountpoint=str(point), backend="cryfs", readonly=False,
+                            source_identity=dict(device=owner.st_dev, inode=owner.st_ino),
+                            process=dict(pid=2), supervisor=dict(pid=3), mount_identity=self.identity)
+        cli = Mock()
+        cli.resolve.return_value = cli
+        cli.stat.return_value = SimpleNamespace(st_uid=0, st_mode=0o100755)
+        cli.__str__ = Mock(return_value="/usr/local/bin/lurker")
+        self.sessions = Mock(side_effect=[[self.session], []])
+        self.commands = Mock()
+        self.commands.check_output.side_effect = [self.identity, ""]
+        self.probe = Mock(side_effect=ProcessLookupError)
+        scope.update(Path=lambda p: cli if p == "/usr/local/bin/lurker" else Path(p),
+                     os=SimpleNamespace(getuid=os.getuid, kill=self.probe), sha256_file=lambda p: "verified",
+                     case_sessions=self.sessions, subprocess=self.commands)
+        self.close = scope["close_failed_mount"]
+
+    def test_close_uses_only_the_original_source(self):
+        self.assertTrue(self.close(self.request)["closed"])
+        self.assertEqual(self.commands.run.call_args.args[0],
+                         ["/usr/local/bin/lurker", "unmount", "--method", "cryfs", self.request["source"]])
+        self.assertEqual(self.probe.call_count, 2)
+        self.assertEqual(self.sessions.call_count, 2)
+
+    def test_replacement_session_stops_the_close(self):
+        self.session["source"] += "-other"
+        with self.assertRaises(ValueError):
+            self.close(self.request)
+        self.commands.run.assert_not_called()
+
+    def test_different_mount_stops_the_close(self):
+        self.commands.check_output.side_effect = [self.identity + " other"]
+        with self.assertRaises(ValueError):
+            self.close(self.request)
+        self.commands.run.assert_not_called()
+
+    def test_live_supervisor_stops_the_close(self):
+        self.probe.side_effect = [ProcessLookupError, None]
+        with self.assertRaisesRegex(ValueError, "still in use"):
+            self.close(self.request)
+        self.commands.run.assert_not_called()
+
+    def test_remaining_session_stops_retirement(self):
+        self.sessions.side_effect = [[self.session], [self.session]]
+        with self.assertRaisesRegex(ValueError, "remains"):
+            self.close(self.request)
+
+
 class GuardianRecoveryTests(unittest.TestCase):
     def setUp(self):
         program = recovery_program()

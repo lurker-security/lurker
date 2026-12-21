@@ -1,4 +1,4 @@
-"""Verify a late FreeBSD CryFS create before normal release of its private UFS2 file."""
+"""Verify a late create or a failed CryFS mount before release of a private UFS2 file."""
 
 import hashlib
 import inspect
@@ -11,7 +11,7 @@ from .freebsd_plain_ufs2 import administrator_plain_ufs2_source
 from .freebsd_preferences import freebsd_preferences_recipe
 
 
-def late_create(target, case, evidence, install):
+def preferences_inputs(target, case, evidence, install):
     job = target.job / case_path(case["key"]).removesuffix(".json")
     transaction = hashlib.sha256((target.owner["token"] + case["key"]).encode()).hexdigest()[:32]
     prepared = evidence("R02", "preferences-prepare-backing-observation")
@@ -19,23 +19,40 @@ def late_create(target, case, evidence, install):
     result = evidence("R02", "create-terminal")
     resources = evidence("R02", "retained-resources")["resources"]
     root = f"/var/db/lurker/lab/plain-ufs2/{transaction}/backing/data"
-    expected = [dict(result[role], kind=kind, operation=str(job / "create"), reason="timeout")
-                for role, kind in (("guardian", "terminal-guardian"), ("process", "process"))]
-    expected.append(dict(kind="freebsd-preferences-backing", reason="protocol", transaction=transaction))
-    if (case["key"] != freebsd_preferences_recipe("cryfs")["key"]
-            or case["status"] != "FAIL" or case["reason"] != "timeout"
-            or [(s["id"], s["status"]) for s in case["steps"]] != [
-                ("installed-artifact-match", "PASS"), ("native-inventory-readable", "PASS"),
-                ("plain-ufs2-backing", "PASS"), ("create-terminal-protocol", "FAIL")]
+    backing = dict(kind="freebsd-preferences-backing", reason="protocol", transaction=transaction)
+    if (case["key"] != freebsd_preferences_recipe("cryfs")["key"] or case["status"] != "FAIL"
             or not re.fullmatch(r"/usr/local/bin/python3\.[0-9]+", python)
             or prepared["transaction"] != transaction or prepared["status"] != "ready"
-            or prepared["directory"]["path"] != root or resources != expected
+            or prepared["directory"]["path"] != root
             or result["argv"] != ["/usr/local/bin/lurker", "create", "--method", "cryfs", root + "/vault"]
-            or result["log"] != str(job / "create/observed.log") or result["prompts"] != 2
-            or result["status"] != "timeout" or result["protocol_error"] != "deadline"
-            or result["retained"] is not True or result["exit"] is not None):
+            or result["log"] != str(job / "create/observed.log") or result["prompts"] != 2):
         raise ValueError("The original CryFS create and backing records differ.")
     claim = dict(transaction=transaction, terminal=result, prepared=prepared)
+    steps = [(s["id"], s["status"]) for s in case["steps"]]
+    start = ["installed-artifact-match", "native-inventory-readable", "plain-ufs2-backing"]
+    if case["reason"] == "timeout":
+        expected = [dict(result[role], kind=kind, operation=str(job / "create"), reason="timeout")
+                    for role, kind in (("guardian", "terminal-guardian"), ("process", "process"))]
+        if (steps != [(name, "PASS") for name in start] + [("create-terminal-protocol", "FAIL")]
+                or resources != expected + [backing] or result["status"] != "timeout"
+                or result["protocol_error"] != "deadline" or result["retained"] is not True or result["exit"] is not None):
+            raise ValueError("The original CryFS timeout records differ.")
+    else:
+        mount = evidence("R02", "first-terminal")
+        point = str(job / "payload/mount")
+        start += ["create-terminal-protocol", "create-exit", "ciphertext-directory-owned",
+                  "first-terminal-protocol", "first-exit"]
+        if (case["reason"] != "assertion" or resources != [backing]
+                or steps != [(name, "PASS") for name in start] + [("first-mount-identified", "FAIL")]
+                or mount["argv"] != ["/usr/local/bin/lurker", "mount", "--method", "cryfs", root + "/vault", point]
+                or mount["log"] != str(job / "first/observed.log") or mount["prompts"] != 1
+                or any(r["status"] != "completed" or r["exit"] != 0 or r["retained"] is not False
+                       or r["protocol_valid"] is not True or r["terminal_eof"] is not True for r in (result, mount))
+                or not evidence("R02", "first-mount-error")["problem"].startswith("[Errno 6]")):
+            raise ValueError("The failed CryFS mount records differ.")
+        binary = evidence("B05", "package-inventory")["files"]["usr/local/bin/lurker"]
+        claim["close"] = dict(point=point, source=root + "/vault", uid=target.owner["uid"],
+                              device=prepared["directory"]["device"], sha256=binary["sha256"])
     return python, install, claim, evidence("R02", "preferences-storage-before")
 
 
@@ -70,13 +87,22 @@ def completion(request):
 
 def release_backing(target, python, claim):
     program = "import json, sys\n" + inspect.getsource(completion) + "\nprint(json.dumps(completion(json.load(sys.stdin))))"
-    end = run(target, python, program, {"terminal": claim["terminal"]})
+    if "close" in claim:
+        end = dict(close=claim["close"])
+    else:
+        end = run(target, python, program, {"terminal": claim["terminal"]})
     packet = dict(schema=1, transaction=claim["transaction"], lock=target.owner)
     source = administrator_plain_ufs2_source()
     marker = target.output / "completed-create.json"
     if not marker.exists():
         if run(target, python, source, packet | dict(action="observe"), admin=True) != claim["prepared"]:
             raise ValueError("The UFS2 backing changed after creation.")
+        if "close" in claim:
+            from .freebsd_cryfs_close import close_program
+            closed = run(target, python, close_program(), claim["close"], timeout=420)
+            if closed != {"closed": True, "source": claim["close"]["source"]}:
+                raise ValueError("The original CryFS mount is unresolved.")
+            atomic_json(target.output / "cryfs-close.json", closed)
         atomic_json(marker, end)
     elif load_json(marker.read_bytes()) != end:
         raise ValueError("The late create record changed.")
