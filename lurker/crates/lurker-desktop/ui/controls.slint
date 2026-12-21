@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Style } from "theme.slint";
 
-export struct Field { key: string, label: string, value: string, hint: string, kind: string, unit: string, choices: [string], reasons: [string] }
+export struct Field { key: string, label: string, value: string, hint: string, kind: string, unit: string, checked: bool, choices: [string], reasons: [string] }
 
 export component Small inherits Text {
     font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
@@ -51,6 +51,7 @@ export component ModeChoice inherits Rectangle {
 export component Press inherits Rectangle {
     in property <string> label;
     in property <bool> primary;
+    in property <bool> soft;
     in property <bool> enabled: true;
     in property <image> icon;
     in property <bool> has-icon;
@@ -58,9 +59,9 @@ export component Press inherits Rectangle {
     height: 44px * Style.z;
     border-radius: 9px * Style.z;
     border-width: keys.has-focus ? 2px : 1px;
-    property <color> label-color: root.primary && (root.enabled || !Style.light) ? white : Style.ink;
+    property <color> label-color: root.soft && enabled ? Style.soft-ink : root.primary && (root.enabled || !Style.light) ? white : Style.ink;
     border-color: keys.has-focus ? Style.ink : root.primary && (root.enabled || !Style.light) ? Style.accent : Style.button-edge;
-    background: !root.enabled ? Style.disabled : root.primary ? (touch.has-hover ? Style.primary-hover : Style.primary) : (touch.has-hover ? Style.button-hover : Style.button);
+    background: !root.enabled ? Style.disabled : root.soft ? (touch.has-hover ? Style.soft-hover : Style.soft) : root.primary ? (touch.has-hover ? Style.primary-hover : Style.primary) : (touch.has-hover ? Style.button-hover : Style.button);
     accessible-role: button; accessible-label: root.label;
     HorizontalLayout {
         alignment: center; spacing: 10px * Style.z;
@@ -142,6 +143,27 @@ export component Selector inherits Rectangle {
         }
     }
 }
+export component Tick inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggle;
+    width: 22px * Style.z; height: self.width;
+    accessible-role: checkbox; accessible-label: label; accessible-checked: checked;
+    accessible-action-default => { root.toggle(); }
+    background: checked ? Style.primary : Style.field;
+    border-radius: 6px * Style.z;
+    border-width: keys.has-focus ? 2px : 1px;
+    border-color: keys.has-focus ? Style.ink : checked || touch.has-hover ? Style.highlight : Style.flag-edge;
+    if checked: Image { source: @image-url("icons/check.svg"); colorize: white; }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Space { root.toggle(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { keys.focus(); root.toggle(); } }
+}
+
 export component Editor inherits Rectangle {
     in property <Field> field;
     callback edit(string);
@@ -156,7 +178,8 @@ export component Editor inherits Rectangle {
         if root.content == "" { root.reveal = false; }
     }
     property <bool> secret: field.kind == "secret";
-    property <bool> browseable: field.kind == "file" || field.kind == "save" || field.kind == "folder";
+    property <bool> enabled: field.kind != "mount" || field.checked;
+    property <bool> browseable: field.kind == "mount" || field.kind == "file" || field.kind == "save" || field.kind == "folder";
     height: 39px * Style.z;
     if field.kind == "select": Selector { items: root.field.choices; filesystem: root.field.key == "filesystem"; reasons: root.field.reasons; value: root.field.value; choose(v) => { root.edit(v); } }
     if field.kind == "flag": HorizontalLayout {
@@ -169,13 +192,15 @@ export component Editor inherits Rectangle {
     }
     if field.kind == "flag": TouchArea { mouse-cursor: pointer; clicked => { root.edit(root.field.value == "yes" ? "" : "yes"); } }
     if field.kind != "flag" && field.kind != "select": Rectangle {
-        background: Style.field; border-color: input.has-focus ? Style.highlight : Style.field-edge; border-width: input.has-focus ? 2px : 1px;
+        opacity: root.enabled ? 1 : 0.45;
+        background: root.enabled ? Style.field : Style.disabled; border-color: input.has-focus ? Style.highlight : Style.field-edge; border-width: input.has-focus ? 2px : 1px;
         border-radius: 8px * Style.z;
         HorizontalLayout { padding-left: 13px * Style.z; padding-right: 4px * Style.z; spacing: 5px * Style.z;
             Rectangle {
                 clip: true;
                 if input.text == "": Text { width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: Style.hint; font-size: 14px * Style.z; overflow: elide; }
                 input := TextInput {
+                    enabled: root.enabled;
                     width: parent.width; height: parent.height; horizontal-alignment: left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
                     input-type: root.field.kind == "size" ? InputType.decimal
                         : root.secret && !root.reveal ? InputType.password
@@ -197,7 +222,7 @@ export component Editor inherits Rectangle {
             if root.browseable || root.secret: Rectangle {
                 width: 40px * Style.z;
                 Image { width: 18px * Style.z; x: (parent.width - self.width) / 2; source: root.secret ? (root.reveal ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg")) : @image-url("icons/folder.svg"); image-fit: contain; colorize: bt.has-hover ? Style.highlight : Style.secondary; }
-                bt := TouchArea { mouse-cursor: pointer; clicked => { if root.secret { root.reveal = !root.reveal; } else { root.browse(); } } }
+                bt := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { if root.secret { root.reveal = !root.reveal; } else { root.browse(); } } }
             }
         }
     }

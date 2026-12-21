@@ -10,7 +10,7 @@ import "fonts/JetBrainsMono-Regular.ttf";
 import "fonts/JetBrainsMono-Medium.ttf";
 
 export struct Entry { group: string, name: string, title: string, icon: image }
-import { Field, Small, Rule, ChoiceRow, ModeChoice, Press, Selector, Editor } from "controls.slint";
+import { Field, Tick, Small, Rule, ChoiceRow, ModeChoice, Press, Selector, Editor } from "controls.slint";
 export { Field }
 
 export struct SessionRow {
@@ -105,6 +105,7 @@ export component MainWindow inherits Window {
     callback choose-action(string);
     callback choose-method(string);
     callback submit(bool);
+    callback unmount-only();
     callback browse(int);
     callback reset;
     callback devices;
@@ -339,6 +340,11 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 height: (f.kind == "flag" ? 46px : 57px) * Style.z;
                                 Text { text: f.label; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
+                                if f.kind == "mount": Tick {
+                                    y: 17px * Style.z; label: "Mount"; checked: f.checked;
+                                    toggle => { f.checked = !f.checked; root.destination-edited(); }
+                                }
+                                if f.kind == "mount": Rectangle { width: 12px * Style.z; }
                                 Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f;
                                     valid-decimal(v) => { return root.valid-decimal(v); }
                                     unit(v) => { f.unit = v; }
@@ -395,6 +401,10 @@ export component MainWindow inherits Window {
                         }
                         if root.action == "session": Press { width: 110px * Style.z; enabled: !root.busy; primary: true; label: "Refresh"; clicked => { root.session-action("refresh"); } }
                         if root.action != "session": Press { y: 17px * Style.z; label: "Reset"; width: 95px * Style.z; enabled: !root.busy; clicked => { root.reset(); } }
+                        if root.action == "close": Press {
+                            y: 17px * Style.z; label: "Unmount Only"; soft: true;
+                            width: 158px * Style.z; enabled: !root.busy; clicked => { root.unmount-only(); }
+                        }
                         if root.action != "session": Press { y: 17px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; width: 205px * Style.z; clicked => { root.submit(false); } }
                     }
                 }

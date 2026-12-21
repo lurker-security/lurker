@@ -76,6 +76,9 @@ pub fn refresh(w: &MainWindow) {
     let Some(action) = Action::parse(&w.get_action()) else {
         return clear(w);
     };
+    let action = if action == Action::Open && w.get_fields().iter().any(|f| f.kind == "mount" && f.checked) {
+        Action::Mount
+    } else { action };
     let field = |key: &str| {
         w.get_fields()
             .iter()

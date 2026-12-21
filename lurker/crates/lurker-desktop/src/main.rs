@@ -332,6 +332,12 @@ fn bind(window: &MainWindow) {
         }
     });
     let w = window.as_weak();
+    window.on_unmount_only(move || {
+        if let Some(w) = w.upgrade() {
+            sessions::unmount_only(&w);
+        }
+    });
+    let w = window.as_weak();
     window.on_submit(move |confirmed| {
         if let Some(w) = w.upgrade() {
             if shredder::active(&w) {
@@ -359,7 +365,11 @@ fn bind(window: &MainWindow) {
         let kind = if shredder::active(&w) {
             "file".to_owned()
         } else if let Some(field) = w.get_fields().row_data(index) {
-            field.kind.to_string()
+            if field.kind == "mount" {
+                "folder".to_owned()
+            } else {
+                field.kind.to_string()
+            }
         } else {
             return;
         };
@@ -917,7 +927,7 @@ mod tests {
                 }
             }
         }
-        for (tab, count) in [(0, 10), (1, 6), (2, 8), (3, 5)] {
+        for (tab, count) in [(0, 8), (1, 6), (2, 8), (3, 5)] {
             assert_eq!(visible.iter().filter(|(t, _)| *t == tab).count(), count);
         }
     }

@@ -125,6 +125,8 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (Create, 1) => "Initialize an empty encrypted directory. Mount it to add files.",
         (Encrypt, 2) => "Write an encrypted copy and leave the original file intact.",
         (Decrypt, 2) => "Write a separate plaintext file using one matching credential.",
+        (Open, _) => "Unlock the vault and optionally mount its filesystem.",
+        (Close, _) => "Unmount to keep a vault unlocked, or close it to lock it.",
         (Mount, _) => "Unlock the source and expose its contents at a mountpoint.",
         (ChangeKey | MetadataBackup | MetadataRestore, 0) if os != "netbsd" => {
             "For VeraCrypt, run this action in a terminal to answer its native prompts."
@@ -133,7 +135,11 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (GeneratePassphrase, _) => "Choose a length and the characters to include.",
         _ => spec.purpose,
     };
-    window.set_button_label(heading.as_str().into());
+    window.set_button_label(match action {
+        Open => "Open Vault".into(),
+        Close => "Close Vault".into(),
+        _ => heading.as_str().into(),
+    });
     window.set_heading(if unified {
         spec.group.into()
     } else {
@@ -206,6 +212,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
                 if field.key != "filesystem" || field.choices.iter().any(|name| name == v.value) {
                     field.value = v.value;
                     field.unit = v.unit;
+                    field.checked = v.checked;
                 }
             }
         }
@@ -249,11 +256,10 @@ fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
             _ => true,
         });
     }
-    fields.sort_by_key(|field| {
-        matches!(
-            field.key.as_str(),
-            "filesystem" | "cipher" | "force" | "tag" | "degraded"
-        )
+    fields.sort_by_key(|field| match field.key.as_str() {
+        "@dest" if field.kind == "mount" => 2,
+        "filesystem" | "cipher" | "force" | "tag" | "degraded" => 1,
+        _ => 0,
     });
     window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
     window.set_filesystem_device(false);
@@ -571,6 +577,12 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             },
         ))
     }
+    if a == Open {
+        fields.push(Field {
+            checked: true,
+            ..field("@dest", "Mount", "mount", "Choose or enter a mount point")
+        });
+    }
     fields
 }
 
@@ -580,6 +592,11 @@ pub fn prepare(
     fields: Vec<Field>,
     confirmed: bool,
 ) -> Result<(Vec<String>, Secrets), String> {
+    let action = if action == "open" && fields.iter().any(|f| f.kind == "mount" && f.checked) {
+        "mount"
+    } else {
+        action
+    };
     let mut args = vec![action.to_owned()];
     let mut paths = vec![];
     if !matches!(method, "Automatic" | "") {
@@ -612,6 +629,14 @@ pub fn prepare(
         args.push("--passphrase".into())
     }
     for f in fields {
+        if f.kind == "mount" {
+            if !f.checked {
+                continue;
+            }
+            if f.value.is_empty() {
+                return Err("Choose a mount point or turn off Mount.".into());
+            }
+        }
         if f.key == "filesystem" {
             if let Some(name) = crate::filesystems::argument(&f)? {
                 args.extend(["--filesystem".to_owned(), name.to_owned()]);
@@ -678,6 +703,20 @@ pub fn drop_path(paths: &[PathBuf]) -> Result<&str, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn open_routes_to_mount_only_when_checked() {
+        let mut fields = form(Open, 0, "Automatic");
+        fields[0].value = "/vault".into();
+        assert!(prepare("open", "Automatic", fields.clone(), false).is_err());
+        let point = fields.iter().position(|f| f.kind == "mount").unwrap();
+        fields[point].value = "/view".into();
+        let (args, _) = prepare("open", "Automatic", fields.clone(), false).unwrap();
+        assert_eq!(args, ["mount", "--", "/vault", "/view"]);
+        fields[point].checked = false;
+        let (args, _) = prepare("open", "Automatic", fields, false).unwrap();
+        assert_eq!(args, ["open", "--", "/vault"]);
+    }
+
     #[test]
     fn initial_vault_matches_each_hosts_native_cli_default() {
         for (os, method) in [

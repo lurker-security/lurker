@@ -1,6 +1,6 @@
 use super::{helper, model, picker, response, show, MainWindow, SessionRow};
 use lurker_core::{ActiveVolume, SessionCommand, SessionOperation};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 use std::{path::Path, thread};
 
 fn display(v: &ActiveVolume) -> SessionRow {
@@ -84,6 +84,54 @@ fn select_rows(window: &MainWindow, rows: Vec<ActiveVolume>) {
                     show(&w, Err(error));
                 }
             });
+        });
+    });
+}
+
+// The public unmount action also locks storage. Only a matching session
+// supports detaching its filesystem while preserving the unlocked vault.
+pub(super) fn unmount_only(w: &MainWindow) {
+    if w.get_busy() || w.get_action() != "close" {
+        return;
+    }
+    let fields = w.get_fields().iter().collect();
+    let Ok((args, _)) = crate::logic::prepare("unmount", &w.get_method(), fields, false) else {
+        return show(
+            w,
+            Err("Choose a mounted vault and clear the close override.".into()),
+        );
+    };
+    w.set_busy(true);
+    let weak = w.as_weak();
+    thread::spawn(move || {
+        let result = (|| {
+            let req = lurker_core::actions::Request::parse(
+                &args.into_iter().map(Into::into).collect::<Vec<_>>(),
+            )
+            .map_err(|e| e.message)?;
+            let helper = helper::resolve_helper_path()?;
+            let live = helper::list_desktop_volumes(Some(&helper))?;
+            let mut matches = live.into_iter().filter(|row| {
+                row.directory_method().is_none()
+                    && row.mountpoint.is_some()
+                    && lurker_core::actions::matches_session(row, &req.paths[0])
+                    && req.method().is_none_or(|m| m == row.method)
+                    && req
+                        .text("tag")
+                        .is_none_or(|tag| row.mapper_name.strip_prefix("lurker_") == Some(tag))
+            });
+            let row = matches
+                .next()
+                .ok_or("Choose a mounted vault listed in Sessions.")?;
+            if matches.next().is_some() {
+                return Err("Select one vault by its mount point.".into());
+            }
+            operate(row, "unmount")?;
+            Ok("Filesystem unmounted. The vault remains open.".into())
+        })();
+        let _ = weak.upgrade_in_event_loop(move |w| {
+            w.set_busy(false);
+            show(&w, result);
         });
     });
 }

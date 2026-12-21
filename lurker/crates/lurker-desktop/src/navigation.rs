@@ -66,6 +66,7 @@ pub fn actions(tab: i32, os: &str) -> Vec<&'static Spec> {
             Session | GeneratePassphrase | GenerateKeyFile | GenerateKeyPair | Benchmark
             | Check => continue,
             Encrypt | Decrypt if tab != 2 => continue,
+            Mount | Unmount if tab == 0 => continue,
             TestKey if tab == 1 => continue,
             _ => (),
         }
