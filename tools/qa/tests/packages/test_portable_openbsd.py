@@ -75,7 +75,8 @@ class PortableOpenBSD(unittest.TestCase):
                     'desktop_runtime': {'renderer': 'software'}, 'native_dependencies': binaries,
                     'host_fuse': dict.fromkeys(('cryfs', 'veracrypt-bsd'),
                                                fuse | {'resolved_path': fuse['path'], 'build_sha256': fuse['sha256']}),
-                    'host_tools': {name: '/sbin/' + name for name in ('bioctl', 'disklabel', 'mount', 'newfs', 'umount', 'vnconfig')},
+                    'host_tools': {name: '/sbin/' + name for name in ('bioctl', 'disklabel', 'mount', 'newfs', 'umount', 'vnconfig')}
+                                  | {path.rsplit('/', 1)[1]: path for path in reader.BSD_FILESYSTEM_TOOLS['OpenBSD']},
                     'selected_backends': ['cryfs', 'raid1c', 'softraid', 'veracrypt'],
                     'bundled_artifacts': ['cryfs', 'veracrypt-bsd']}
         if change:

@@ -10,6 +10,7 @@ import zlib
 
 from .desktop_assets import verify_desktop
 from lurker_lab.common.records import atomic_json, sha256_file
+from lurker_lab.common.recipes.release_profile import BSD_FILESYSTEM_TOOLS
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.formats.elf_libraries import elf_library_names
 from lurker_lab.common.checks.native_probe import native_query
@@ -54,7 +55,9 @@ def _libraries(data):
 def _runtime(metadata, needed):
     manifest = metadata[MANIFEST]
     tools = ('bioctl', 'disklabel', 'mount', 'newfs', 'umount', 'vnconfig')
-    if manifest['host_tools'] != {name: '/sbin/' + name for name in tools}:
+    expected = {name: '/sbin/' + name for name in tools}
+    expected.update({path.rsplit('/', 1)[1]: path for path in BSD_FILESYSTEM_TOOLS['OpenBSD']})
+    if manifest['host_tools'] != expected:
         raise ValueError('OpenBSD package has missing or unexpected native tool paths')
     if not isinstance(manifest['native_dependencies'], list) or len(manifest['native_dependencies']) > 10000:
         raise ValueError('invalid or excessive OpenBSD native dependency list')

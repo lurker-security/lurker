@@ -12,6 +12,7 @@ import zlib
 from .desktop_assets import verify_desktop
 from lurker_lab.common.records import sha256_file
 
+from lurker_lab.common.recipes.release_profile import BSD_FILESYSTEM_TOOLS
 from lurker_lab.suites.bundles import load_json
 
 from lurker_lab.common.formats.elf_libraries import dynamic_strings, elf_library_names
@@ -87,6 +88,7 @@ ENGINE = 'share/lurker/provenance/cryfs.json'
 LICENSES = 'share/lurker/licenses/'
 NOTICES = LICENSES + 'rust/packages.json'
 HOST_TOOLS = {name: '/sbin/' + name for name in ('cgdconfig', 'mount', 'newfs', 'umount')}
+HOST_TOOLS.update({path.rsplit('/', 1)[1]: path for path in BSD_FILESYSTEM_TOOLS['NetBSD']})
 HOST_TOOLS['vnconfig'] = '/usr/sbin/vnconfig'
 HOST_TOOLS['ntfs-3g'] = '/usr/pkg/bin/ntfs-3g'
 HOST_TOOLS.update({name: '/usr/pkg/sbin/' + name for name in ('mkntfs', 'mkexfatfs', 'exfatfsck', 'mount.exfat-fuse')})

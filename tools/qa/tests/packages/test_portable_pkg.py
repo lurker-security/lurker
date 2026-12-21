@@ -196,10 +196,9 @@ class PortablePkgTests(unittest.TestCase):
     def test_complete_native_admission_with_unknown_revision(self):
         self.write()
         queries = ["FreeBSD:15:amd64", "freebsd:15:x86:64", "1501000",
-                   "pefs-kmod-1", "pefs-kmod\t1\tsysutils/pefs-kmod",
                    "pefs-kmod-1", "pefs-kmod\t1\tsysutils/pefs-kmod", "FreeBSD_version\t1501000"]
         with (patch.object(pkg, "_query", side_effect=queries) as query, patch.object(pkg, "administrator_file"),
-              patch.object(pkg, "dependency_paths", return_value={"/boot/modules/pefs.ko", "/usr/local/sbin/pefs"})):
+              patch.object(pkg, "dependency_paths", return_value={"/usr/local/sbin/pefs"})):
             result = self.inspect(product_commit="a" * 40)
         self.assertEqual(query.call_count, len(queries))
         self.assertIsNone(result["product_commit"])

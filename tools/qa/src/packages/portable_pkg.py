@@ -201,7 +201,7 @@ def _check_host(manifest, native):
             if dep["bundled"] is False and str(Path(dep["path"]).resolve(strict=True)) != dep["path"]:
                 raise ValueError("PKG external library path is not canonical: " + dep["path"])
     # This checks the external library digests and ownership, desktop libraries,
-    # sudo, the FreeBSD FUSE3 library and PEFS module before any installation.
+    # sudo, the FreeBSD FUSE3 library and PEFS utility before installation.
     if native["system"] == "DragonFly":
         library = manifest["host_libraries"]["tcplay"]
         if library["path"] != TCPLAY_LIBRARY:
@@ -223,8 +223,8 @@ def _check_host(manifest, native):
     if dependencies != native["dependencies"]:
         raise ValueError("PKG declares unrelated dependencies")
     if native["system"] == "FreeBSD":
-        if any(owners.get(path) != "pefs-kmod" for path in ("/usr/local/sbin/pefs", "/boot/modules/pefs.ko")):
-            raise ValueError("PEFS utility and module require one pefs-kmod package")
+        if owners.get("/usr/local/sbin/pefs") != "pefs-kmod":
+            raise ValueError("The PEFS utility requires the pefs-kmod package")
         annotations = _query(PKG, "query", "%At\t%Av", "pefs-kmod").splitlines()
         if [line for line in annotations if line.startswith("FreeBSD_version\t")] != ["FreeBSD_version\t" + release]:
             raise ValueError("PEFS module differs from the running kernel cohort")
