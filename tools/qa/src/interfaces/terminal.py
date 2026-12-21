@@ -15,7 +15,7 @@ from .terminal_worker import WITHHELD_LOG, output_options, redact
 from .terminal_credentials import TERMINAL_INPUT_ERROR, encode_terminal_credentials
 from lurker_lab.suites.storage.storage_commands import storage_cli_command
 from lurker_lab.suites.storage.storage_prompts import storage_prompt_sequence, validate_linux_prompt_context
-from lurker_lab.suites.storage.tcrypt_header import HEADER_CHECKS, TCRYPT_CIPHERS, expected_tcrypt_header
+from lurker_lab.suites.storage.tcrypt_header import COMPACT_CHECKS, HEADER_CHECKS, TCRYPT_CIPHERS, expected_tcrypt_header
 from lurker_lab.suites.storage.veracrypt_device_confirmation import verify_veracrypt_quick_format_loop
 
 
@@ -123,11 +123,11 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     if output_profile == 'tcrypt-header' and valid:
         header = result.get('tcrypt_header')
         checks = result.get('tcrypt_checks')
-        valid = (isinstance(checks, dict) and checks.keys() == HEADER_CHECKS
+        valid = (isinstance(checks, dict) and checks.keys() in (HEADER_CHECKS, COMPACT_CHECKS)
                  and all(type(v) is bool for v in checks.values()) and all(checks.values()) == (header is not None))
         valid = valid and 'tcrypt_header' in result and (header is None or (
             isinstance(header, dict) and header.get('cipher') in TCRYPT_CIPHERS
-            and json_bytes(header) == json_bytes(expected_tcrypt_header(header['cipher']))
+            and json_bytes(header) == json_bytes(expected_tcrypt_header(header['cipher'], compact=checks.keys() == COMPACT_CHECKS))
         ))
     if not valid:
         result = {"schema": 1, "status": "observer-timeout", "exit": None, "protocol_valid": False,

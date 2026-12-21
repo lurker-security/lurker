@@ -144,7 +144,9 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
     if veracrypt:
         native_header = result['tcrypt_header']
         case.add_evidence('metadata-native-header', native_header)
-        case.check('metadata-header-matches', native_header == expected_tcrypt_header(profile['cipher']))
+        expected = expected_tcrypt_header(profile['cipher'], compact=isinstance(native_header, dict)
+                                          and 'payload_bytes' not in native_header)
+        case.check('metadata-header-matches', native_header == expected)
     after = observe_metadata(case, fixture, 'verify-closed', 'metadata-closed-source-preserved')
     release = after['state']['release']
     ciphertext_unchanged = True

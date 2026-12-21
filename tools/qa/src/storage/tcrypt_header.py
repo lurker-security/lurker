@@ -14,13 +14,20 @@ HEADER_FIELDS = {
 }
 
 
-def expected_tcrypt_header(cipher):
+# cryptsetup 2.7 uses bare size numbers and omits Flags and Volume size.
+COMPACT = {key: (name, value, raw.removesuffix(b' [bytes]'))
+           for key, (name, value, raw) in HEADER_FIELDS.items() if key not in {b'Flags', b'Volume size'}}
+
+
+def expected_tcrypt_header(cipher, *, compact=False):
     if cipher not in TCRYPT_CIPHERS:
         raise ValueError('unknown fixed VeraCrypt cipher')
-    return {'format': 'veracrypt', 'cipher': cipher} | {name: value for name, value, _ in HEADER_FIELDS.values()}
+    fields = COMPACT if compact else HEADER_FIELDS
+    return {'format': 'veracrypt', 'cipher': cipher} | {name: value for name, value, _ in fields.values()}
 
 
 HEADER_CHECKS = {name for name, _, _ in HEADER_FIELDS.values()} | {'banner', 'cipher', 'unique'}
+COMPACT_CHECKS = HEADER_CHECKS - {'flags', 'payload_bytes'}
 
 
 def tcrypt_header_profile(transcript, *, checks=None):
@@ -47,11 +54,16 @@ def tcrypt_header_profile(transcript, *, checks=None):
             return None
         fields[name] = value.strip(b' \t')
     checks['unique'] = True
-    checks.update({name: fields.get(label) == raw for label, (name, _, raw) in HEADER_FIELDS.items()})
+    compact = fields.keys() == (COMPACT.keys() | {b'Cipher chain'}) and fields.get(b'Sector size') == b'512'
+    expected = COMPACT if compact else HEADER_FIELDS
+    if compact:
+        for name in HEADER_CHECKS - COMPACT_CHECKS:
+            del checks[name]
+    checks.update({name: fields.get(label) == raw for label, (name, _, raw) in expected.items()})
     checks['cipher'] = any(fields.get(b'Cipher chain') == cipher.encode('ascii') for cipher in TCRYPT_CIPHERS)
     if not all(checks.values()):
         return None
     for cipher in TCRYPT_CIPHERS:
         if fields.get(b'Cipher chain') == cipher.encode('ascii'):
-            return expected_tcrypt_header(cipher)
+            return expected_tcrypt_header(cipher, compact=compact)
     return None

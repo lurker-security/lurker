@@ -136,6 +136,20 @@ with open(sys.argv[1], 'rb') as source: tty.write(b'\\n' + source.read())
                 self.assertNotIn(b'VERACRYPT header information', path.read_bytes(), str(path))
         self.assert_private()
 
+    def test_compact_header_requires_both_unitless_sizes_and_no_extra_fields(self):
+        compact = (TCRYPT_TRANSCRIPT.replace(b'Flags:       \t0x0\r\n', b'')
+                   .replace(b'Volume size:\t536608768 [bytes]\r\n', b'').replace(b' [bytes]', b''))
+        checks = {}
+        header = tcrypt_header_profile(compact, checks=checks)
+        self.assertEqual(header, expected_tcrypt_header('aes', compact=True))
+        self.assertTrue(all(checks.values()))
+        for field in ('flags', 'payload_bytes'):
+            self.assertNotIn(field, header)
+            self.assertNotIn(field, checks)
+        for bad in (compact.replace(b'131072', b'131071'), compact + b'Flags:\t0x0\r\n',
+                    compact.replace(b'131072', b'131072 [bytes]'), compact.replace(b'512\r\n', b'4096\r\n')):
+            self.assertIsNone(tcrypt_header_profile(bad))
+
     def test_header_diagnostics_publish_only_boolean_fields(self):
         checks = {}
         self.assertIsNone(tcrypt_header_profile(TCRYPT_TRANSCRIPT.replace(b'536608768', SECRET), checks=checks))
