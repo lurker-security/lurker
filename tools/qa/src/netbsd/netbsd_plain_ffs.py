@@ -217,9 +217,18 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False
         present = ready = loaded('before')
         if not present:
             guard_owner(owner)
-            module = str(root_path('/usr/pkg/lib/modules/amd64/11.1/hammer2.kmod')) if hammer2 else filesystem
-            result = netbsd_fixture_query(journal, 'load', [str(root_path('/sbin/modload')), module])
-            ready = loaded('after') and result['exit'] == 0 and not result['stderr']
+            module = filesystem
+            if hammer2:
+                release = platform.release()
+                if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)+', release):
+                    raise ValueError('The NetBSD kernel release is invalid')
+                try:
+                    module = str(root_path(f'/usr/pkg/lib/modules/amd64/{release}/hammer2.kmod'))
+                except FileNotFoundError:
+                    module = None
+            if module is not None:
+                result = netbsd_fixture_query(journal, 'load', [str(root_path('/sbin/modload')), module])
+                ready = loaded('after') and result['exit'] == 0 and not result['stderr']
         guard_owner(owner)
         return {'schema': 1, 'transaction': transaction, 'filesystem': filesystem,
                 'initially_loaded': present, 'status': 'ready' if ready else 'blocked'}
