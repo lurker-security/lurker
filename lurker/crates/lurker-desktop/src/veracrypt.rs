@@ -227,7 +227,7 @@ pub fn start(window: &MainWindow, args: Vec<String>, secrets: Secrets) {
             w.on_console_reply(|_, _| {});
             let output = w.get_console_output();
             w.set_console_output("".into());
-            crate::show(
+            crate::sessions::finish(
                 &w,
                 match result {
                     Ok(true) => Ok(format!("VeraCrypt finished.\n{output}")),

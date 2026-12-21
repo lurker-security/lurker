@@ -1,0 +1,228 @@
+import { ScrollView } from "std-widgets.slint";
+import { Style } from "theme.slint";
+import { Press, Rule, Selector } from "controls.slint";
+import { ToolIcon } from "expander.slint";
+
+export struct SessionRow {
+    live: bool, vault: bool, mounted: bool, suspended: bool,
+    state: string, method: string, source: string, point: string,
+    actions: [string], metadata: [string], keys: [string]
+}
+
+component Column inherits Text {
+    font-size: 14px * Style.z; font-weight: 600; color: Style.secondary;
+    vertical-alignment: center;
+}
+
+component RowPath inherits Rectangle {
+    in property <string> path;
+    in property <string> label;
+    in property <bool> fixed;
+    in property <bool> vault;
+    callback edit(string);
+    callback choose(string);
+    height: 37px * Style.z;
+    property <bool> choices: vault && path == "" && !fixed;
+    property <bool> editable: !vault && !fixed;
+    border-color: fixed || choices ? transparent : input.has-focus ? Style.highlight : Style.field-edge;
+    border-width: 1px; border-radius: 8px * Style.z;
+    background: choices || fixed ? transparent : Style.field;
+    clip: true;
+    if root.choices: HorizontalLayout {
+        spacing: 5px * Style.z;
+        for item in ["Device", "Vault File"]: Press {
+            height: 37px * Style.z; label: item;
+            clicked => { root.choose(item == "Device" ? "device" : "file"); }
+        }
+    }
+    HorizontalLayout {
+        visible: !root.choices;
+        padding-left: (root.fixed ? 0px : 10px) * Style.z; padding-right: (root.fixed ? 0px : 3px) * Style.z;
+        Rectangle {
+            horizontal-stretch: 1; clip: true;
+            if root.path == "": Text {
+                width: parent.width; horizontal-alignment: left;
+                text: root.editable ? root.label : "—"; color: Style.hint;
+                font-size: 14px * Style.z; vertical-alignment: center; overflow: elide;
+            }
+            input := TextInput {
+                text: root.path; single-line: true; enabled: root.editable;
+                visible: root.editable; color: Style.ink;
+                accessible-label: root.label; font-size: 14px * Style.z;
+                vertical-alignment: center; horizontal-alignment: left;
+                edited => { root.edit(self.text); }
+            }
+            if !root.editable: Text {
+                width: parent.width; horizontal-alignment: left;
+                text: root.path; accessible-label: root.path; color: Style.ink;
+                font-size: 14px * Style.z; vertical-alignment: center; overflow: elide;
+            }
+        }
+        if root.editable: ToolIcon {
+            label: "Browse " + root.label; icon: @image-url("icons/folder.svg");
+            clicked => { root.choose("folder"); }
+        }
+        if !root.fixed && !root.choices: ToolIcon {
+            label: "Clear " + root.label; icon: @image-url("icons/x.svg");
+            enabled: root.path != ""; opacity: self.enabled ? 1 : 0.45;
+            clicked => { root.edit(""); }
+        }
+    }
+}
+
+component Menus inherits HorizontalLayout {
+    in property <SessionRow> entry;
+    callback activate(string);
+    spacing: 6px * Style.z;
+    Selector {
+        width: 85px * Style.z; value: "Action"; items: root.entry.actions;
+        primary: true; compact: true; choose(item) => { root.activate(item); }
+    }
+    Selector {
+        width: 103px * Style.z; value: "Metadata"; items: root.entry.metadata;
+        soft: true; compact: true; choose(item) => { root.activate(item); }
+    }
+    Selector {
+        width: 66px * Style.z; value: "Key"; items: root.entry.keys;
+        soft: true; compact: true; choose(item) => { root.activate(item); }
+    }
+    ToolIcon {
+        label: "Session details"; icon: @image-url("icons/info.svg");
+        enabled: root.entry.live || root.entry.source != "" || root.entry.point != "";
+        opacity: self.enabled ? 1 : 0.5;
+        clicked => { root.activate("details"); }
+    }
+}
+
+component SessionLine inherits Rectangle {
+    in property <SessionRow> entry;
+    in property <bool> compact;
+    in property <length> source-width;
+    callback edit(string, string);
+    callback activate(string);
+    height: ((entry.live ? 82px : 64px) + (compact ? 46px : 0px)) * Style.z;
+    HorizontalLayout {
+        y: 13px * Style.z; height: 37px * Style.z; spacing: 10px * Style.z;
+        Rectangle {
+            width: 108px * Style.z;
+            if !root.entry.live: Selector {
+                value: root.entry.vault ? "Vault" : "Directory"; compact: true;
+                items: ["Vault", "Directory"]; choose(kind) => { root.edit("kind", kind); }
+            }
+            if root.entry.live: HorizontalLayout {
+                alignment: start; spacing: 8px * Style.z;
+                Image {
+                    width: 16px * Style.z; image-fit: contain;
+                    source: root.entry.vault ? @image-url("icons/drive.svg") : @image-url("icons/folder.svg");
+                    colorize: Style.secondary;
+                }
+                Text {
+                    text: root.entry.vault ? "Vault" : "Directory"; font-weight: 600;
+                    color: Style.ink; font-size: 15px * Style.z; vertical-alignment: center;
+                }
+            }
+            if root.entry.live: Text {
+                x: 0; y: 35px * Style.z; height: 19px * Style.z;
+                text: root.entry.suspended ? "Suspended" : root.entry.state;
+                color: root.entry.suspended ? Style.warning : Style.secondary; font-size: 13px * Style.z;
+            }
+        }
+        Rectangle {
+            width: root.source-width;
+            RowPath {
+                path: root.entry.source; label: root.entry.vault ? "Vault file" : "Directory";
+                fixed: root.entry.live; vault: root.entry.vault;
+                edit(value) => { root.edit("source", value); }
+                choose(which) => { root.activate(which); }
+            }
+            if root.entry.live: Text {
+                x: 0; y: 35px * Style.z; height: 19px * Style.z;
+                text: root.entry.method; color: Style.secondary; font-size: 13px * Style.z;
+            }
+        }
+        RowPath {
+            path: root.entry.point; label: "Mount Point"; fixed: root.entry.mounted || root.entry.suspended || (root.entry.live && !root.entry.vault);
+            horizontal-stretch: 1;
+            edit(value) => { root.edit("point", value); }
+            choose(which) => { root.activate("point"); }
+        }
+        if !root.compact: Rectangle { width: 303px * Style.z; }
+    }
+    Menus {
+        width: 303px * Style.z; height: 37px * Style.z;
+        x: parent.width - self.width;
+        y: root.compact ? parent.height - 50px * Style.z : 13px * Style.z;
+        entry: root.entry; activate(item) => { root.activate(item); }
+    }
+}
+
+export component SessionPage inherits Rectangle {
+    in property <[SessionRow]> rows;
+    in property <int> live-count;
+    in property <bool> busy;
+    callback activate(int, string);
+    callback edit(int, string, string);
+    callback add;
+    property <length> gutter: clamp((root.width - 750px * Style.z) * 0.15, 20px * Style.z, 46px * Style.z);
+    property <length> inset: 14px * Style.z;
+    property <bool> compact: root.width - 2 * (gutter + inset) < 805px * Style.z;
+    property <length> source-width: (root.width - 2 * (gutter + inset) - (compact ? 128px : 441px) * Style.z) * 0.51;
+    VerticalLayout {
+        Rectangle {
+            height: 108px * Style.z;
+            HorizontalLayout {
+                padding-left: root.gutter; padding-right: root.gutter;
+                VerticalLayout {
+                    alignment: center; spacing: 5px * Style.z;
+                    Text {
+                        text: "Sessions"; font-weight: 700; letter-spacing: -0.65px * Style.z;
+                        color: Style.ink; font-size: 32px * Style.z;
+                    }
+                    Text {
+                        text: root.live-count == 0 ? "Open a vault or mount an encrypted directory."
+                            : root.live-count == 1 ? "1 active session" : root.live-count + " active sessions";
+                        font-size: 15px * Style.z; color: Style.secondary;
+                    }
+                }
+                Press {
+                    y: 32px * Style.z; width: 119px * Style.z;
+                    label: "Add Row"; has-icon: true; icon: @image-url("icons/plus.svg");
+                    enabled: !root.busy;
+                    clicked => { root.add(); scroll.viewport-y = min(0px, scroll.height - scroll.viewport-height); }
+                }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1; vertical-stretch: 1;
+            scroll := ScrollView {
+                viewport-width: self.width - 12px * Style.z;
+                VerticalLayout {
+                    alignment: start; padding-left: root.gutter;
+                    padding-right: root.gutter - 12px * Style.z; padding-bottom: 22px * Style.z;
+                    Rectangle {
+                        background: Style.panel; border-color: Style.panel-edge; border-width: 1px;
+                        border-radius: 13px * Style.z;
+                        VerticalLayout {
+                            padding-left: root.inset; padding-right: root.inset;
+                            HorizontalLayout {
+                                height: 44px * Style.z; spacing: 10px * Style.z;
+                                Column { text: "Kind"; width: 108px * Style.z; }
+                                Column { text: "Source"; width: root.source-width; }
+                                Column { text: "Mount Point"; horizontal-stretch: 1; }
+                            }
+                            for item[i] in root.rows: VerticalLayout {
+                                Rule { background: Style.divider; }
+                                SessionLine {
+                                    entry: item; compact: root.compact; source-width: root.source-width;
+                                    edit(key, value) => { root.edit(i, key, value); }
+                                    activate(item) => { root.activate(i, item); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        @children
+    }
+}

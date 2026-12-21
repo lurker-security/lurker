@@ -1,37 +1,13 @@
-use super::{helper, model, picker, response, show, MainWindow, SessionRow};
-use lurker_core::{ActiveVolume, SessionCommand, SessionOperation};
-use slint::{ComponentHandle, Model};
-use std::{path::Path, thread};
+//! One inventory for both tabs. The Slint model contains display values and
+//! drafts. Only an observed ActiveVolume can authorize a session operation.
+mod rows;
 
-fn display(v: &ActiveVolume) -> SessionRow {
-    let point = v.mountpoint.as_deref().unwrap_or(Path::new("—")).display();
-    let details = format!(
-        "Source    {}\nMountpoint    {point}\nMapping    {}\nFilesystem    {}\nBackend    {}\nMode    {}",
-        v.source().display(), v.mapper_path.display(), v.filesystem_type.as_deref().unwrap_or("—"),
-        v.backend.as_deref().unwrap_or("—"), v.privilege_mode.as_str(),
-    );
-    SessionRow {
-        state: v.state().into(),
-        kind: v.category().into(),
-        method: v.method.as_str().into(),
-        source: v.source().to_string_lossy().as_ref().into(),
-        point: point.to_string().into(),
-        mounted: v.mountpoint.is_some(),
-        vault: v.directory_method().is_none(),
-        details: details.into(),
-    }
-}
+use super::{helper, logic, model, picker, response, show, MainWindow, SessionRow};
+use lurker_core::{actions::Action, ActiveVolume, SessionCommand, SessionOperation};
+use slint::{ComponentHandle, Model, VecModel};
+use std::thread;
 
-fn operate(session: ActiveVolume, action: &str) -> Result<(), String> {
-    let operation = match action {
-        "mount" => match picker("folder")? {
-            Some(path) => SessionOperation::Mount(path.into()),
-            None => return Ok(()),
-        },
-        "unmount" => SessionOperation::Unmount,
-        "close" => SessionOperation::Close,
-        _ => return Err("Unknown session operation.".into()),
-    };
+fn operate(session: ActiveVolume, operation: SessionOperation) -> Result<(), String> {
     response(helper::change_session(&SessionCommand {
         session,
         operation,
@@ -40,51 +16,249 @@ fn operate(session: ActiveVolume, action: &str) -> Result<(), String> {
     .map_err(|e| e.message)
 }
 
-pub(super) fn bind(window: &MainWindow) {
-    select_rows(window, Vec::new());
+fn inventory() -> Result<Vec<ActiveVolume>, String> {
+    let helper = helper::resolve_helper_path().ok();
+    helper::list_desktop_volumes(helper.as_deref())
 }
 
-fn select_rows(window: &MainWindow, rows: Vec<ActiveVolume>) {
-    let weak = window.as_weak();
-    window.on_session_action(move |action| {
-        let Some(w) = weak.upgrade() else {
-            return;
-        };
-        if w.get_busy() || w.get_action() != "session" {
+fn refresh(w: &MainWindow, operation: Option<SessionCommand>) {
+    w.set_busy(true);
+    let weak = w.as_weak();
+    thread::spawn(move || {
+        let error = operation.and_then(|op| operate(op.session, op.operation).err());
+        let current = inventory();
+        let _ = weak.upgrade_in_event_loop(move |w| {
+            w.set_busy(false);
+            if w.get_action() != "session" {
+                return;
+            }
+            let error = match current {
+                Ok(live) => {
+                    install(&w, live);
+                    error
+                }
+                Err(e) => {
+                    install(&w, vec![]);
+                    Some(error.unwrap_or(e))
+                }
+            };
+            if let Some(error) = error {
+                show(&w, Err(error));
+            }
+        });
+    });
+}
+
+fn ready(w: &MainWindow) -> bool {
+    !w.get_busy()
+        && w.get_action() == "session"
+        && w.get_message().is_empty()
+        && w.get_device_names().row_count() == 0
+}
+
+fn add(w: &MainWindow, vault: bool) {
+    let model = w.get_session_rows();
+    if let Some(rows) = model.as_any().downcast_ref::<VecModel<SessionRow>>() {
+        rows.push(rows::entry(vault, None));
+    }
+}
+
+fn edit(w: &MainWindow, index: usize, key: &str, value: &str) {
+    if !ready(w) {
+        return;
+    }
+    let model = w.get_session_rows();
+    let Some(mut row) = model.row_data(index) else {
+        return;
+    };
+    match key {
+        "kind" if !row.live => {
+            let mut replacement = rows::entry(value == "Vault", None);
+            replacement.point = row.point;
+            row = replacement;
+        }
+        "source" if !row.live => row.source = value.into(),
+        "point" if !row.mounted && !row.suspended => row.point = value.into(),
+        _ => return,
+    }
+    let append = index + 1 == model.row_count() && !rows::empty(&row);
+    let vault = row.vault;
+    model.set_row_data(index, row);
+    if append {
+        add(w, vault);
+    }
+}
+
+fn browse(w: &MainWindow, index: usize, item: &str) {
+    if item == "device" {
+        w.set_device_row(index as i32);
+        w.invoke_devices();
+        return;
+    }
+    let destination = item == "point";
+    let kind = if item == "file" { "file" } else { "folder" };
+    w.set_busy(true);
+    let weak = w.as_weak();
+    thread::spawn(move || {
+        let result = picker(kind);
+        let _ = weak.upgrade_in_event_loop(move |w| {
+            w.set_busy(false);
+            match result {
+                Ok(Some(path)) => edit(
+                    &w,
+                    index,
+                    if destination { "point" } else { "source" },
+                    &path,
+                ),
+                Ok(None) => (),
+                Err(e) => show(&w, Err(e)),
+            }
+        });
+    });
+}
+
+fn dialog(
+    w: &MainWindow,
+    index: i32,
+    row: SessionRow,
+    live: Option<&ActiveVolume>,
+    action: Action,
+) {
+    if let Some(v) = live {
+        if v.source().to_str().is_none() {
+            return show(
+                w,
+                Err("This session path cannot be represented in a form.".into()),
+            );
+        }
+    }
+    w.set_dialog_row(index);
+    logic::select(w, action.spec().name, live.map(|v| v.method.as_str()));
+    let model = w.get_fields();
+    for (i, mut field) in model.iter().enumerate() {
+        match field.key.as_str() {
+            "@source" if !row.source.is_empty() => {
+                crate::choices::set_target(&mut field, &row.source);
+                w.set_device_target(field.kind == "device");
+            }
+            "@dest" if !row.point.is_empty() => field.value = row.point.clone(),
+            _ => continue,
+        }
+        model.set_row_data(i, field);
+    }
+    w.invoke_destination_edited();
+}
+
+fn dismiss(w: &MainWindow) {
+    w.set_dialog_row(-1);
+    logic::select(w, "session", None);
+}
+
+pub fn finish(w: &MainWindow, result: Result<String, String>) {
+    if w.get_session_dialog() && result.is_ok() {
+        dismiss(w);
+        w.invoke_session_action("refresh".into());
+    }
+    show(w, result);
+}
+
+pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
+    w.set_live_count(live.len() as i32);
+    w.set_session_rows(model(rows::merge(&live, &w.get_session_rows())));
+    let weak = w.as_weak();
+    w.on_session_activate(move |i, item| {
+        let Some(w) = weak.upgrade() else { return };
+        let mounting = w.get_dialog_live()
+            && w.get_dialog_row() == i
+            && w.get_action() == "mount"
+            && item == "Mount"
+            && !w.get_busy();
+        if !ready(&w) && !mounting {
             return;
         }
-        let selected = rows.get(w.get_session_index() as usize).cloned();
-        let operation = if action == "refresh" {
-            None
-        } else {
-            let Some(row) = selected else {
-                return;
-            };
-            Some((row, action.to_string()))
+        let index = i as usize;
+        let Some(row) = w.get_session_rows().row_data(index) else {
+            return;
         };
-        w.set_busy(true);
-        let weak = w.as_weak();
-        thread::spawn(move || {
-            let error = operation.and_then(|(row, action)| operate(row, &action).err());
-            let helper = helper::resolve_helper_path().ok();
-            let result = helper::list_desktop_volumes(helper.as_deref());
-            let _ = weak.upgrade_in_event_loop(move |w| {
-                w.set_busy(false);
-                if w.get_action() != "session" {
-                    return;
+        let snapshot = live.get(index);
+        match item.as_str() {
+            "details" => {
+                w.set_details_open(true);
+                return show(&w, Ok(rows::details(&row, snapshot)));
+            }
+            "point" if !row.mounted && !row.suspended => return browse(&w, index, &item),
+            "file" | "folder" | "device" if !row.live => return browse(&w, index, &item),
+            _ => (),
+        }
+        let Some(action) = rows::action(&row, snapshot, &item) else {
+            return;
+        };
+        if let Some(session) = snapshot {
+            let operation = match action {
+                Action::Mount if mounting => {
+                    let point = w
+                        .get_fields()
+                        .iter()
+                        .find(|f| f.key == "@dest")
+                        .unwrap()
+                        .value;
+                    if !std::path::Path::new(point.as_str()).is_absolute() {
+                        return show(&w, Err("Choose an absolute mount point.".into()));
+                    }
+                    dismiss(&w);
+                    SessionOperation::Mount(point.as_str().into())
                 }
-                let (live, error) = match result {
-                    Ok(live) => (live, error),
-                    Err(e) => (vec![], error.or(Some(e))),
-                };
-                w.set_session_index(0);
-                w.set_session_rows(model(live.iter().map(display).collect()));
-                select_rows(&w, live);
-                if let Some(error) = error {
-                    show(&w, Err(error));
+                Action::Mount if !row.point.is_empty() => {
+                    SessionOperation::Mount(row.point.as_str().into())
                 }
-            });
-        });
+                Action::Close => SessionOperation::Close,
+                Action::Unmount => SessionOperation::Unmount,
+                _ => return dialog(&w, i, row, snapshot, action),
+            };
+            refresh(
+                &w,
+                Some(SessionCommand {
+                    session: session.clone(),
+                    operation,
+                }),
+            );
+        } else {
+            dialog(&w, i, row, None, action);
+        }
+    });
+}
+
+pub(super) fn bind(window: &MainWindow) {
+    install(window, vec![]);
+    let weak = window.as_weak();
+    window.on_session_action(move |action| {
+        if let Some(w) = weak.upgrade() {
+            if ready(&w) && action == "refresh" {
+                refresh(&w, None);
+            }
+        }
+    });
+    let weak = window.as_weak();
+    window.on_session_add(move || {
+        if let Some(w) = weak.upgrade() {
+            if ready(&w) {
+                add(&w, w.get_tab() == 0);
+            }
+        }
+    });
+    let weak = window.as_weak();
+    window.on_session_edit(move |i, key, value| {
+        if let Some(w) = weak.upgrade() {
+            edit(&w, i as usize, &key, &value);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_cancel_dialog(move || {
+        if let Some(w) = weak.upgrade() {
+            if w.get_session_dialog() && !w.get_busy() {
+                dismiss(&w);
+            }
+        }
     });
 }
 
@@ -126,7 +300,7 @@ pub(super) fn unmount_only(w: &MainWindow) {
             if matches.next().is_some() {
                 return Err("Select one vault by its mount point.".into());
             }
-            operate(row, "unmount")?;
+            operate(row, SessionOperation::Unmount)?;
             Ok("Filesystem unmounted. The vault remains open.".into())
         })();
         let _ = weak.upgrade_in_event_loop(move |w| {

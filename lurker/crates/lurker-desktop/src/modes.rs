@@ -92,7 +92,7 @@ pub fn refresh(w: &MainWindow) {
     // Automatic detection recognizes only LUKS headers.
     let automatic = method == "Automatic"
         && (selectable(lurker_core::VolumeType::Luks) || selectable(lurker_core::VolumeType::Luks1));
-    if w.get_device_target() || !scope(w.get_tab(), action, Path::new(&source)) || (!typed && !automatic) {
+    if w.get_dialog_live() || w.get_device_target() || !scope(w.get_form_tab(), action, Path::new(&source)) || (!typed && !automatic) {
         return clear(w);
     }
     let fs = Fs::parse(&field("filesystem").to_ascii_lowercase());

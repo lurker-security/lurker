@@ -114,6 +114,10 @@ fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
 }
 
 fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
+    if window.get_dialog_live() && window.get_action() == "mount" {
+        window.invoke_session_activate(window.get_dialog_row(), "Mount".into());
+        return Ok(());
+    }
     if window.get_busy() {
         return Ok(());
     }
@@ -159,7 +163,7 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
                     Err(error) => show(&window, Err(error)),
                 }
             } else {
-                show(&window, result);
+                sessions::finish(&window, result);
             }
         });
     });
@@ -219,6 +223,9 @@ fn install_drop(window: &MainWindow) {
                 .upgrade_in_event_loop(|w| choices::finish_clear(&w));
         }
         if matches!(event, WindowEvent::Focused(true)) {
+            if w.get_action() == "session" {
+                w.invoke_session_action("refresh".into());
+            }
             modes::refresh(&w);
             filesystems::refresh(&w, true);
         }
@@ -323,16 +330,21 @@ fn bind(window: &MainWindow) {
     let w = window.as_weak();
     window.on_change_tab(move |i| {
         if let Some(w) = w.upgrade() {
+            if w.get_session_dialog() || w.get_busy() {
+                return;
+            }
             switch(&w, i)
         }
     });
     let w = window.as_weak();
     window.on_choose_action(move |name| {
         if let Some(w) = w.upgrade() {
+            if w.get_session_dialog() || w.get_busy() {
+                return;
+            }
             w.set_scope(0);
             select(&w, &name, None);
             if name == "session" {
-                w.set_session_rows(Default::default());
                 w.invoke_session_action("refresh".into());
             }
         }
@@ -453,7 +465,14 @@ fn bind(window: &MainWindow) {
         if let Some(w) = w.upgrade() {
             if let Some(label) = w.get_device_names().row_data(index as usize) {
                 if let Some(path) = label.split_whitespace().next() {
-                    update(&w, 0, path)
+                    let row = w.get_device_row();
+                    w.set_device_row(-1);
+                    w.set_device_names(Default::default());
+                    if row >= 0 {
+                        w.invoke_session_edit(row, "source".into(), path.into());
+                    } else {
+                        update(&w, 0, path)
+                    }
                 }
             }
             w.set_device_names(Default::default());
@@ -822,6 +841,147 @@ mod tests {
         render(surface);
         TEST_CLOCK.set(TEST_CLOCK.get() + Duration::from_millis(250));
         render(surface);
+    }
+
+    fn key(w: &MainWindow, value: impl Into<slint::SharedString>) {
+        use slint::platform::WindowEvent;
+        let text = value.into();
+        w.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        w.window().dispatch_event(WindowEvent::KeyReleased { text });
+    }
+
+    fn sample_session(method: &str, backend: &str, source: &str) -> lurker_core::ActiveVolume {
+        serde_json::from_value(serde_json::json!({
+            "mapper_name": "example", "mapper_path": "/example", "method": method,
+            "source_path": source, "privilege_mode": "privileged", "backend": backend
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn session_drafts_and_dialogs_are_shared_across_tabs() {
+        use slint::platform::Key;
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        let row = |i| w.get_session_rows().row_data(i).unwrap();
+        assert!(row(0).vault);
+        render(&surface);
+        click(&w, 385., 255.);
+        render(&surface);
+        key(&w, Key::DownArrow);
+        key(&w, Key::DownArrow);
+        key(&w, Key::Return);
+        render(&surface);
+        assert!(!row(0).vault);
+        click(&w, 466., 255.);
+        key(&w, "/example/no");
+        render(&surface);
+        key(&w, "tes");
+        render(&surface);
+        assert_eq!(row(0).source, "/example/notes");
+        assert_eq!(w.get_session_rows().row_count(), 2);
+        assert!(row(1).source.is_empty() && row(1).point.is_empty());
+        w.invoke_session_edit(0, "point".into(), "/example/view".into());
+        w.invoke_session_edit(1, "kind".into(), "Vault".into());
+        w.invoke_session_edit(1, "source".into(), "/example/box.hc".into());
+        w.invoke_change_tab(1);
+        assert_eq!(row(0).source, "/example/notes");
+        assert_eq!(row(1).source, "/example/box.hc");
+        assert_eq!(w.get_session_rows().row_count(), 3);
+        render(&surface);
+        click(&w, 970., 320.);
+        render(&surface);
+        snapshot(&surface, "actions");
+        click(&w, 946., 360.);
+        animate(&surface);
+        assert!(w.get_session_dialog());
+        assert_eq!(w.get_tab(), 1);
+        assert_eq!(w.get_form_tab(), 0);
+        assert_eq!(w.get_action(), "open");
+        assert_eq!(w.get_fields().row_data(0).unwrap().value, "/example/box.hc");
+        snapshot(&surface, "open-row");
+        key(&w, Key::Escape);
+        render(&surface);
+        assert_eq!(w.get_action(), "session");
+        if !cfg!(target_os = "dragonfly") {
+            w.invoke_change_tab(0);
+            w.invoke_session_activate(0, "Mount".into());
+            assert_eq!(w.get_form_tab(), 1);
+            assert_eq!(w.get_action(), "mount");
+            assert!(w
+                .get_fields()
+                .iter()
+                .any(|f| f.key == "@dest" && f.value == "/example/view"));
+            w.invoke_cancel_dialog();
+        }
+        w.invoke_session_edit(1, "source".into(), "".into());
+        assert!(row(1).source.is_empty());
+        w.invoke_session_add();
+        assert_eq!(w.get_session_rows().row_count(), 4);
+        w.hide().unwrap();
+    }
+
+    #[test]
+    fn live_session_rows_keep_identity_and_hide_details_until_requested() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        let mut vault = sample_session("luks2", "cryptsetup", "/example/accounts.hc");
+        let mut folder = sample_session("gocryptfs", "gocryptfs", "/example/private");
+        folder.mountpoint = Some("/example/open".into());
+        w.invoke_session_edit(0, "source".into(), "/example/accounts.hc".into());
+        sessions::install(&w, vec![vault.clone(), folder.clone()]);
+        assert_eq!(w.get_session_rows().row_count(), 3);
+        assert_eq!(w.get_live_count(), 2);
+        w.invoke_session_edit(0, "source".into(), "changed".into());
+        assert_eq!(
+            w.get_session_rows().row_data(0).unwrap().source,
+            "/example/accounts.hc"
+        );
+        render(&surface);
+        snapshot(&surface, "live");
+        surface.set_size(PhysicalSize::new(920, 620));
+        render(&surface);
+        snapshot(&surface, "compact");
+        surface.set_size(PhysicalSize::new(1280, 900));
+        render(&surface);
+        assert!(!w.get_details_open());
+        w.invoke_session_activate(1, "details".into());
+        assert!(w.get_details_open() && w.get_message().contains("gocryptfs"));
+        render(&surface);
+        snapshot(&surface, "details");
+        w.invoke_dismiss();
+        w.invoke_session_activate(0, "Mount".into());
+        render(&surface);
+        assert!(w.get_dialog_live());
+        assert_eq!(w.get_fields().row_count(), 2);
+        snapshot(&surface, "mount-row");
+        w.invoke_cancel_dialog();
+        if cfg!(target_os = "linux") {
+            w.invoke_session_activate(0, "Replace Key".into());
+            assert_eq!(w.get_method(), "luks2");
+            assert_eq!(w.get_action(), "changeKey");
+            w.invoke_cancel_dialog();
+            w.invoke_session_activate(1, "Backup".into());
+            assert_eq!(w.get_method(), "gocryptfs");
+            assert_eq!(w.get_action(), "metadataBackup");
+            w.invoke_cancel_dialog();
+        }
+        vault.suspended = true;
+        vault.mountpoint = Some("/example/accounts".into());
+        sessions::install(&w, vec![vault, folder]);
+        assert!(w.get_session_rows().row_data(0).unwrap().suspended);
+        sessions::install(&w, vec![]);
+        assert_eq!(w.get_session_rows().row_count(), 1);
+        w.hide().unwrap();
     }
 
     #[test]

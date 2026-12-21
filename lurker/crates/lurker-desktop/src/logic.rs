@@ -28,7 +28,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     let tab = match action {
         GenerateKeyPair => 2,
         Benchmark | Check => window.get_scope(),
-        _ => window.get_tab(),
+        _ => window.get_form_tab(),
     };
     if !matches!(action, Scramble | Shred) {
         shredder::clear(window);
@@ -45,7 +45,8 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         })));
     }
     let selected_tab = window.get_tab();
-    let (mut options, action) = if spec.group == "Keys" && tab == 0 {
+    let (mut options, action) = if spec.group == "Keys" && tab == 0 && !window.get_session_dialog()
+    {
         let mut choices = Vec::new();
         for variant in navigation::variants("Keys", tab, os, "") {
             for m in methods(variant.spec(), tab, os) {
@@ -140,7 +141,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         Close => "Close Vault".into(),
         _ => heading.as_str().into(),
     });
-    window.set_heading(if unified {
+    window.set_heading(if unified && !window.get_session_dialog() {
         spec.group.into()
     } else {
         heading.into()
@@ -212,6 +213,10 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
                     .iter()
                     .any(|f| f.key == "@source" && f.kind == "file"),
     );
+    if window.get_dialog_live() && action == Mount {
+        fields.retain(|f| matches!(f.key.as_str(), "@source" | "@dest"));
+        window.set_description("Expose this open vault at an empty mount point.".into());
+    }
     apply_fields(window, fields);
 }
 
