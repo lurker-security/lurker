@@ -134,13 +134,19 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Limit private command errors to fixed terms. All 61 terminal, helper and report controls passed.
 - [ ] Check the NetBSD FUSE probe, Linux L02 and Mac OpenSSL against the installed release.
 - [ ] Check the NetBSD CGD errors, Ubuntu login vault errors, Mac V02 rename and R08 in the next run.
-- [ ] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
+- [x] Check S09 images on each host. FreeBSD passed the eight forms and four appearance checks.
   Its desktop closed with code 101 at the recipient menu. Mac S07 passed. The system blocked Mac capture.
 
 ## Second complete run
 
 - [x] Start the A02, S09 and S10 pilot on all hosts from the installed coordinator command.
-- [ ] Check the pilot results and evidence before the complete run.
+- [x] Check the A02, S09 and S10 pilot. All 11 host reports matched. All 614 files passed verification.
+  The pilot delivered 166 images and 184 case results. The ten X11 hosts passed both the file round trip
+  and the private Shredder check. Four BSD apps closed at the credential menu. Mac capture remains blocked.
+- [x] Select the key file field without a method selector. The 27 local checks passed.
+- [x] Use the Mac window number for both mouse targets. Keep partial event counts. All 38 checks passed.
+- [ ] Check the next S10 pilot on all 11 hosts.
+- [x] Correct the report, scope and installation instructions. The 42 Markdown files passed the link check.
 - [ ] Run all 1,923 product cases and 22 host operations. Verify each report copy and the final totals.
 
 ## Initial checks
