@@ -345,6 +345,17 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
     return observed, temporary
 
 
+def checkpoint_outcomes(rows, checkpoint):
+    """Recover execution order after JSON sorted the keys of the outcome map."""
+    saved = checkpoint["outcomes"]
+    keys = [row["key"] for row in rows[:len(saved)]]
+    if keys != checkpoint["completed_keys"] or set(keys) != set(saved):
+        raise ValueError("the native reboot checkpoint skipped or reordered cases")
+    if len(rows) <= len(saved) or rows[len(saved)]["key"] != checkpoint["case_key"]:
+        raise ValueError("the next case differs from the original reboot checkpoint")
+    return {key: saved[key] for key in keys}
+
+
 def execute(request, job, *, resume=None, archive_inputs=None):
     fields(request, "schema round host identity token plan_sha256 archive archive_sha256 tools_path tools_sha256 python")
     schema(request["schema"])
@@ -553,12 +564,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
     outcomes = {}
     if checkpoint is not None:
         state.update(checkpoint["state"])
-        outcomes.update(checkpoint["outcomes"])
-        if [row["key"] for row in rows[:len(outcomes)]] != checkpoint["completed_keys"]:
-            raise ValueError("the native reboot checkpoint skipped or reordered cases")
+        outcomes = checkpoint_outcomes(rows, checkpoint)
         rows = rows[len(outcomes):]
-        if not rows or rows[0]["key"] != checkpoint["case_key"]:
-            raise ValueError("the next case differs from the original reboot checkpoint")
         if checkpoint["restoration"] is not None:
             restoration = (installation_check(plan, plan_sha, facts, job, host.id, state["candidate"]["version"],
                                               checkpoint=checkpoint["restoration"]), RESTORERS[host.id])

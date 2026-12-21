@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.records import atomic_bytes, atomic_json
+from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.freebsd.freebsd_shutdown import V10_KEY
 from lurker_lab.suites.storage.payload_spec import payload_expectations
@@ -54,6 +54,32 @@ class RoundRebootTests(unittest.TestCase):
                 continue_reboot_case(*args, wait=True)
         self.assertEqual([call.args[0] for call in sleep.call_args_list], [30, 60])
         self.assertEqual([(c.args[4], c.args[6]) for c in job.call_args_list], [('observe-claim', digest)] * 4)
+
+    def test_multiple_reboots_preserve_execution_order_through_sorted_json(self):
+        from lurker_lab.suites.worker import checkpoint_outcomes
+
+        keys = ["B05", "A01", "S01", "V10-cryfs", "V10-cryptomator", "B06"]
+        rows = [{"key": key} for key in keys]
+        outcomes = dict.fromkeys(keys[:3], "PASS")
+        for key in keys[3:5]:
+            path = self.root / (key + ".json")
+            atomic_json(path, {"outcomes": outcomes, "completed_keys": list(outcomes), "case_key": key})
+            saved = read_json(path)
+            self.assertNotEqual(list(saved["outcomes"]), list(outcomes))
+            restored = checkpoint_outcomes(rows, saved)
+            self.assertEqual(list(restored.items()), list(outcomes.items()))
+            outcomes = restored
+            outcomes[key] = "PASS"
+
+    def test_checkpoint_keys_and_next_case_must_match_the_plan(self):
+        from lurker_lab.suites.worker import checkpoint_outcomes
+
+        rows = [{"key": key} for key in ("B05", "A01", "V10", "B06")]
+        checkpoint = {"outcomes": {"A01": "FAIL", "B05": "PASS"}, "completed_keys": ["B05", "A01"], "case_key": "V10"}
+        for changed in ({"case_key": "B06"}, {"completed_keys": ["A01", "B05"]},
+                        {"outcomes": {"B05": "PASS", "B06": "PASS"}}, {"outcomes": {"B05": "PASS"}}):
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, "checkpoint"):
+                checkpoint_outcomes(rows, checkpoint | changed)
 
     def test_netbsd_shutdown_requires_the_original_per_case_checkpoint(self):
         from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
