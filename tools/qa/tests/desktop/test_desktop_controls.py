@@ -33,7 +33,7 @@ def image(tab="vault", row=133, *, scale=1, light=False, markers=()):
     rect({"vault": 420, "directory": 545, "file": 670, "shredder": 795}[tab], 20, 110, 32, "414145")
     if row is not None:
         rect(12, round(row * scale) - 15, 180, 30, "891e29")
-    rect(round(300 * scale), round(105 * scale), 50 + (row or 0) // 5, 12, "f7f6f5")
+        rect(round(300 * scale), round(105 * scale), 50 + row // 5, 12, "f7f6f5")
     if tab in {"file", "shredder"}:
         rect(295, 188, 750, 68, "321d21")
     if tab == "shredder":
@@ -78,6 +78,7 @@ def screens(system):
     yield image("file", light=True)
     yield image("file", light=True, markers=[(172, 119, "3c3c41")])
     yield image("file", markers=[(172, 82, "3c3c41")])
+    yield image("file", markers=[(172, 157, "3c3c41")])
     yield image("file")
     yield image("file", markers=[(1030, 438, "101012")])
     yield image("file", markers=[(900, 360, "f7f6f5")])
@@ -174,7 +175,8 @@ class ControlChecks(unittest.TestCase):
     def test_form_must_reset_before_a_refusal_check(self, sleep):
         owner = Mock()
         frames = [image("file", light=True), image("file", light=True, markers=[(172, 119, "3c3c41")]),
-                  image("file", markers=[(172, 82, "3c3c41")]), image("file"),
+                  image("file", markers=[(172, 82, "3c3c41")]), image("file", markers=[(172, 157, "3c3c41")]),
+                  image("file"),
                   image("file", markers=[(1030, 438, "101012")]), image("file", markers=[(900, 360, "f7f6f5")])]
         retained = image("file", markers=[(580, 440, "f7f6f5")])
         ui = controls._Controls(owner, Mock(side_effect=frames + [retained] * 10))

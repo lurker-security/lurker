@@ -64,7 +64,7 @@ def _title(rows, scale=1):
 def _page(rows, tab, *, row=133, empty=False):
     return (_paint(rows, TABS[tab], 25, "414145")
             and _paint(rows, 22, row, "151517" if empty else "891e29")
-            and _paint(rows, 270, 125, "1d1d1f") and max(_title(rows)) > 180)
+            and _paint(rows, 270, 125, "1d1d1f") and (empty or max(_title(rows)) > 180))
 
 
 def _warning(rows):
@@ -166,6 +166,7 @@ class _Controls:
         self.observe("system-choice", lambda r: _paint(r, 172, 82, "3c3c41"))
         self.key("down")
         self.key("down")
+        self.observe("dark-choice", lambda r: _paint(r, 172, 157, "3c3c41"))
         self.key("return")
         self.observe("dark", lambda r: _page(r, "file") and not _paint(r, 172, 157, "3c3c41"))
 
