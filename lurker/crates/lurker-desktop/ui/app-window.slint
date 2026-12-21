@@ -104,6 +104,8 @@ export component MainWindow inherits Window {
     in-out property <bool> device-target;
     in-out property <bool> mount-target;
     callback expand(int, int);
+    callback generate-into(int);
+    in-out property <bool> upgrade;
     callback change-tab(int);
     callback choose-action(string);
     callback choose-method(string);
@@ -339,8 +341,8 @@ export component MainWindow inherits Window {
                                 selected: root.variant-index; busy: root.busy;
                                 choose(index) => { root.choose-variant(index); }
                             }
-                            if i > 0 && !(f.kind == "size" && root.device-target): Rule { background: Style.divider; }
-                            if !(f.kind == "size" && root.device-target): HorizontalLayout {
+                            if i > 0 && !((f.kind == "size" && root.device-target) || (f.key == "$new" && root.upgrade)): Rule { background: Style.divider; }
+                            if !((f.kind == "size" && root.device-target) || (f.key == "$new" && root.upgrade)): HorizontalLayout {
                                 height: (f.kind == "flag" ? 46px : 57px) * Style.z;
                                 Text { text: f.label; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                                 if f.kind == "mount": Tick {
@@ -351,7 +353,11 @@ export component MainWindow inherits Window {
                                 if f.alternatives.length > 0: Expander {
                                     y: 9px * Style.z; field: f;
                                     expand(index) => { root.expand(i, index); }
-                                    edit(v) => { f.value = v; f.pending = false; root.destination-edited(); }
+                                    edit(v) => {
+                                        f.value = v; f.pending = false;
+                                        if f.key == "@source" { root.destination-edited(); }
+                                    }
+                                    generate => { root.generate-into(i); }
                                     browse => { root.browse(i); }
                                 }
                                 if f.alternatives.length == 0: Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f;
@@ -359,6 +365,7 @@ export component MainWindow inherits Window {
                                     unit(v) => { f.unit = v; }
                                     edit(v) => {
                                     f.value = v;
+                                    if f.key == "upgrade-kdf" { root.upgrade = v != ""; }
                                     if f.key == "@source" || f.key == "filesystem" || f.key == "cipher" || f.key == "tag" { root.destination-edited(); }
                                 } browse => { root.browse(i); } }
                             }

@@ -32,11 +32,32 @@ export component ToolIcon inherits Rectangle {
     }
 }
 
+component GeneratePill inherits Rectangle {
+    callback clicked;
+    width: 84px * Style.z;
+    accessible-role: button; accessible-label: "Generate";
+    accessible-action-default => { root.clicked(); }
+    property <color> ink: hit.has-hover || keys.has-focus ? Style.highlight : Style.secondary;
+    Image { source: @image-url("icons/generate-pill.svg"); image-fit: contain; colorize: root.ink; }
+    Text {
+        text: "Generate"; color: root.ink; font-size: 13px * Style.z; font-weight: 600;
+        vertical-alignment: center; horizontal-alignment: center;
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { keys.focus(); root.clicked(); } }
+}
+
 export component Expander inherits Rectangle {
     in property <Field> field;
     callback expand(int);
     callback edit(string);
     callback browse;
+    callback generate;
     height: 39px * Style.z;
     horizontal-stretch: 1;
     property <int> count: field.alternatives.length;
@@ -52,6 +73,11 @@ export component Expander inherits Rectangle {
 
     for option[i] in field.alternatives: segment := Rectangle {
         property <bool> active: root.field.active == i;
+        property <bool> secret: option.kind == "secret";
+        property <bool> reveal;
+        changed active => { if !active { reveal = false; } }
+        property <bool> empty: root.field.value == "";
+        changed empty => { if empty { reveal = false; } }
         property <bool> idle: root.field.active < 0;
         x: i * (root.gap + (idle ? root.available / root.count : root.compact))
             + (!idle && i > root.field.active ? root.spare : 0px);
@@ -77,7 +103,7 @@ export component Expander inherits Rectangle {
             clicked => { keys.focus(); root.expand(i); }
         }
         Text {
-            width: segment.active ? root.compact : parent.width;
+            x: 0; width: segment.active ? root.compact : parent.width;
             horizontal-alignment: center; vertical-alignment: center;
             text: option.label; font-weight: 600; font-size: 14px * Style.z;
             color: segment.active ? Style.highlight : Style.ink;
@@ -89,19 +115,27 @@ export component Expander inherits Rectangle {
             Rectangle {
                 clip: true;
                 if input.text == "": Text {
-                    text: root.field.hint; vertical-alignment: center; color: Style.hint;
+                    x: 0; width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: Style.hint;
                     font-size: 14px * Style.z; overflow: elide;
                 }
                 input := TextInput {
                     width: parent.width; height: parent.height;
                     single-line: true; text <=> root.content; font-size: 15px * Style.z;
+                    input-type: segment.secret && !segment.reveal ? InputType.password : InputType.text;
+                    init => { if segment.secret && root.count > 1 { self.focus(); } }
                     color: Style.ink; vertical-alignment: center; horizontal-alignment: left;
                     selection-background-color: Style.accent; selection-foreground-color: white;
                     accessible-label: root.field.label + " " + option.label;
                     edited => { root.edit(self.text); }
                 }
             }
-            ToolIcon {
+            if option.generate: GeneratePill { clicked => { root.generate(); } }
+            if segment.secret: ToolIcon {
+                icon: segment.reveal ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg");
+                label: segment.reveal ? "Hide passphrase" : "Show passphrase";
+                clicked => { segment.reveal = !segment.reveal; }
+            }
+            if !segment.secret: ToolIcon {
                 icon: option.kind == "device" ? @image-url("icons/drive.svg") : @image-url("icons/folder.svg");
                 label: "Choose " + option.label; clicked => { root.browse(); }
             }

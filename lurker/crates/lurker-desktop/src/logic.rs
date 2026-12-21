@@ -192,11 +192,6 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (Decrypt, 2, "gnupg") => &["Keyring", "Passphrase", "Passphrase file"],
         (Encrypt, 2, "openssl") => &["Recipient", "Passphrase", "Key file", "Combined"],
         (Decrypt, 2, "openssl") => &["Private key", "Passphrase", "Key file"],
-        (Create | Mount | Open | TestKey | Resume, _, _)
-            if fields.iter().any(|f| f.key == "key-file") =>
-        {
-            &["Passphrase", "Key file"]
-        }
         _ => &[],
     };
     let auth = choices.first().copied().unwrap_or("");
@@ -260,10 +255,12 @@ fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
         });
     }
     fields.sort_by_key(|field| match field.key.as_str() {
-        "@dest" if field.kind == "mount" => 2,
-        "filesystem" | "cipher" | "force" | "tag" | "degraded" => 1,
+        "@dest" if field.kind == "mount" => 3,
+        "filesystem" | "cipher" | "force" | "tag" | "degraded" => 2,
+        "key-slot" | "new-key-slot" | "upgrade-kdf" => 1,
         _ => 0,
     });
+    window.set_upgrade(false);
     window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
     window.set_filesystem_device(false);
     window.set_mount_target(
@@ -535,44 +532,62 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     } else {
         matches!(a, Create | ChangeKey | AddKey)
     };
-    if current {
-        fields.push(field(
-            "$current",
-            "Passphrase",
-            "secret",
-            "Enter the current passphrase",
-        ))
-    }
-    if new {
-        fields.push(field(
-            "$new",
-            "New passphrase",
-            "secret",
-            "Enter a new passphrase",
-        ));
-    }
-    if a.spec().accepts("key-file")
+    let keyfile = a.spec().accepts("key-file")
         && (a != Check || file || m == "veracrypt")
-        && (cms || luks || matches!(m, "veracrypt" | "Automatic" | "pefs" | "geli"))
-    {
-        fields.push(field(
-            "key-file",
-            "Key file",
-            "file",
-            if cms {
-                "32-byte AES key"
+        && (cms
+            || luks
+            || matches!(m, "veracrypt" | "pefs" | "geli")
+            || m == "Automatic" && (!directory || cfg!(target_os = "freebsd")));
+    if file {
+        if current {
+            fields.push(field(
+                "$current",
+                "Passphrase",
+                "secret",
+                "Enter the current passphrase",
+            ));
+        }
+        if new {
+            fields.push(field(
+                "$new",
+                "New passphrase",
+                "secret",
+                "Enter a new passphrase",
+            ));
+        }
+        if keyfile {
+            fields.push(field("key-file", "Key file", "file", "32-byte AES key"));
+        }
+    } else {
+        if current {
+            fields.push(crate::choices::credential(
+                if directory && a == ChangeKey {
+                    "Passphrase"
+                } else {
+                    "Credential"
+                },
+                false,
+                keyfile.then_some("key-file"),
+            ));
+        }
+        if new {
+            let label = match (directory, a, m) {
+                (true, _, _) if !keyfile => "New Passphrase",
+                (_, Create, _) => "Credential",
+                (_, _, "veracrypt") => "New Credential",
+                _ => "Additional Credential",
+            };
+            let file_key = if a == Create {
+                "key-file"
             } else {
-                "Optional alternative to a passphrase"
-            },
-        ))
-    }
-    if a.spec().accepts("new-key-file") && (luks || matches!(m, "veracrypt" | "pefs" | "geli")) {
-        fields.push(field(
-            "new-key-file",
-            "New key file",
-            "file",
-            "Optional replacement credential",
-        ))
+                "new-key-file"
+            };
+            fields.push(crate::choices::credential(
+                label,
+                true,
+                keyfile.then_some(file_key),
+            ));
+        }
     }
     if a.spec().accepts("force") && !directory {
         fields.push(field(
@@ -604,6 +619,7 @@ pub fn prepare(
     fields: Vec<Field>,
     confirmed: bool,
 ) -> Result<(Vec<String>, Secrets), String> {
+    let fields = crate::choices::project(fields);
     let action = if action == "open" && fields.iter().any(|f| f.kind == "mount" && f.checked) {
         "mount"
     } else {
@@ -796,6 +812,9 @@ mod tests {
         for (action, name) in [(Create, "create")] {
             let mut fields = form(action, 0, "luks2");
             for f in &mut fields {
+                if f.key == "$new" {
+                    crate::choices::activate(f, 1);
+                }
                 f.value = match f.key.as_str() {
                     "@source" => "input".into(),
                     "@dest" => "output".into(),

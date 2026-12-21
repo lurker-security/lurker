@@ -132,11 +132,14 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
     window.set_busy(true);
     let fields = window.get_fields();
     for (i, mut f) in fields.iter().enumerate() {
-        if f.kind == "secret" || f.kind == "flag" && window.get_action() != "generatePassphrase" {
+        if choices::clear_credentials(&mut f)
+            || f.kind == "flag" && window.get_action() != "generatePassphrase"
+        {
             f.value = "".into();
             fields.set_row_data(i, f)
         }
     }
+    window.set_upgrade(false);
     let weak = window.as_weak();
     thread::spawn(move || {
         let result = execute(args, secrets).map_err(|e| e.message);
@@ -604,7 +607,8 @@ mod tests {
         w.set_mode_blocked(false);
         modes::apply(&w, &mut args).unwrap();
         assert_eq!(args[1], "--mode=privileged");
-        w.invoke_credential("Key file".into());
+        let row = w.get_fields().iter().position(|f| f.key == "$new").unwrap();
+        w.invoke_expand(row as i32, 1);
         assert_eq!(w.get_requested_mode(), "privileged");
         w.invoke_change_tab(2);
         assert!(!w.get_mode_visible());
@@ -674,12 +678,12 @@ mod tests {
         fields.set_row_data(index, fs);
         render(&surface);
         snapshot(&surface, "create");
-        click(&w, 815., 695.);
+        click(&w, 815., 639.);
         render(&surface);
-        click(&w, 815., 539.);
+        click(&w, 815., 483.);
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "Btrfs");
-        click(&w, 815., 463.);
+        click(&w, 815., 407.);
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "ext4");
 
@@ -803,6 +807,76 @@ mod tests {
             drop(events);
             render(surface);
         }
+    }
+
+    fn animate(surface: &Rc<MinimalSoftwareWindow>) {
+        render(surface);
+        TEST_CLOCK.set(TEST_CLOCK.get() + Duration::from_millis(250));
+        render(surface);
+    }
+
+    #[test]
+    fn expanding_credentials_keep_drafts_and_submit_only_the_visible_choice() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        // Use a deterministic two-credential form on every platform.
+        w.set_action("addKey".into());
+        w.set_group("Keys".into());
+        w.set_methods(Default::default());
+        w.set_fields(model(vec![
+            choices::target(lurker_core::actions::Action::AddKey),
+            choices::credential("Credential", false, Some("key-file")),
+            choices::credential("Additional Credential", true, Some("new-key-file")),
+        ]));
+        update(&w, 0, "/vault");
+        let weak = w.as_weak();
+        w.on_browse(move |row| {
+            let w = weak.unwrap();
+            update(&w, row as usize, "/selected.key");
+        });
+        let fields = w.get_fields();
+        w.invoke_expand(1, 0);
+        w.invoke_expand(2, 1);
+        animate(&surface);
+        snapshot(&surface, "credentials");
+        let prepare = || logic::prepare("addKey", "luks2", fields.iter().collect(), false).unwrap();
+        w.invoke_generate_into(2);
+        let first = fields.row_data(2).unwrap().value;
+        assert_eq!(first.len(), 43);
+        w.invoke_generate_into(2);
+        assert!(first != fields.row_data(2).unwrap().value);
+        w.invoke_expand(1, 1);
+        update(&w, 1, "draft");
+        w.invoke_expand(2, 0);
+        animate(&surface);
+        let (args, secrets) = prepare();
+        assert!(args.iter().all(|v| v != "draft" && v != "--key-file"));
+        assert!(args.iter().any(|v| v == "--new-key-file"));
+        assert!(secrets.current.as_deref() == Some("draft") && secrets.new.is_none());
+        w.on_browse(|_| panic!("switching back must reuse the selected path"));
+        w.invoke_expand(1, 0);
+        w.invoke_expand(2, 1);
+        animate(&surface);
+        let (args, secrets) = prepare();
+        assert!(args.iter().any(|v| v == "--key-file"));
+        assert!(args.iter().all(|v| v != "--new-key-file"));
+        assert!(secrets.current.is_none() && secrets.new.as_ref().unwrap().len() == 43);
+        w.invoke_expand(1, -1);
+        animate(&surface);
+        assert_eq!(fields.row_data(1).unwrap().active, 0);
+        assert!(fields.row_data(1).unwrap().value.is_empty());
+        choices::finish_clear(&w);
+        assert_eq!(fields.row_data(1).unwrap().active, -1);
+        w.invoke_expand(1, 1);
+        assert!(fields.row_data(1).unwrap().value == "draft");
+        let mut field = fields.row_data(2).unwrap();
+        assert!(choices::clear_credentials(&mut field));
+        assert!(field.value.is_empty() && field.alternatives.iter().all(|o| o.draft.is_empty()));
+        w.hide().unwrap();
     }
 
     #[test]

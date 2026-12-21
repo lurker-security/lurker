@@ -98,7 +98,7 @@ pub fn refresh(w: &MainWindow) {
     let fs = Fs::parse(&field("filesystem").to_ascii_lowercase());
     let tagged = !field("tag").is_empty();
     let requested = Mode::parse(&w.get_requested_mode());
-    let credential = vault_modes::Credential::from_keyfile(w.get_auth() == "Key file");
+    let credential = vault_modes::Credential::from_keyfile(w.get_auth() == "Keyfile");
     let cipher = matches!(action, Action::Create | Action::Encrypt)
         .then(|| CreateCipher::parse(&field("cipher").to_ascii_lowercase()).unwrap_or_default());
     w.set_mode_visible(typed);

@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Style } from "theme.slint";
 
-export struct Alternative { label: string, kind: string, hint: string, draft: string }
+export struct Alternative { key: string, generate: bool, label: string, kind: string, hint: string, draft: string }
 export struct Field { alternatives: [Alternative], active: int, pending: bool, key: string, label: string, value: string, hint: string, kind: string, unit: string, checked: bool, choices: [string], reasons: [string] }
 
 export component Small inherits Text {

@@ -1,7 +1,7 @@
 //! Expanding path and credential choices. Only the active value is projected
 //! into a request. Inactive drafts belong to this form, never the session.
 use crate::{logic, Alternative, Field, MainWindow};
-use lurker_core::actions::Action;
+use lurker_core::actions::{Action, Request};
 use slint::{ComponentHandle, Model};
 
 pub fn alternative(label: &str, kind: &str, hint: &str) -> Alternative {
@@ -32,6 +32,93 @@ pub fn target(action: Action) -> Field {
         active: -1,
         ..Default::default()
     }
+}
+
+fn credential_option(
+    key: &str,
+    label: &str,
+    kind: &str,
+    hint: &str,
+    generate: bool,
+) -> Alternative {
+    Alternative {
+        key: key.into(),
+        generate,
+        ..alternative(label, kind, hint)
+    }
+}
+
+pub fn credential(label: &str, new: bool, file: Option<&str>) -> Field {
+    let secret = if new { "$new" } else { "$current" };
+    let mut options = Vec::new();
+    if let Some(key) = file {
+        options.push(credential_option(
+            key,
+            "Keyfile",
+            "file",
+            "Select a key file",
+            new,
+        ));
+    }
+    options.push(credential_option(
+        secret,
+        "Passphrase",
+        "secret",
+        if new {
+            "Enter a new passphrase"
+        } else {
+            "Enter the current passphrase"
+        },
+        new,
+    ));
+    let mut field = Field {
+        key: secret.into(),
+        label: label.into(),
+        alternatives: logic::model(options),
+        active: -1,
+        ..Default::default()
+    };
+    if file.is_none() {
+        activate(&mut field, 0);
+    }
+    field
+}
+
+pub fn selected(f: &Field) -> Option<Alternative> {
+    f.alternatives.row_data(f.active as usize)
+}
+
+pub fn project(fields: Vec<Field>) -> Vec<Field> {
+    let upgrade = fields
+        .iter()
+        .any(|f| f.key == "upgrade-kdf" && !f.value.is_empty());
+    fields
+        .into_iter()
+        .filter_map(|mut f| {
+            if upgrade && f.key == "$new" {
+                return None;
+            }
+            if f.alternatives.row_count() > 0 && f.key != "@source" {
+                let selected = selected(&f)?;
+                f.key = selected.key;
+                f.kind = selected.kind;
+            }
+            Some(f)
+        })
+        .collect()
+}
+
+// Clear both the visible credential and its collapsed alternatives.
+pub fn clear_credentials(f: &mut Field) -> bool {
+    if !matches!(f.key.as_str(), "$current" | "$new") {
+        return false;
+    }
+    f.value = Default::default();
+    for (i, mut option) in f.alternatives.iter().enumerate() {
+        option.draft = Default::default();
+        f.alternatives.set_row_data(i, option);
+    }
+    true
 }
 
 pub fn activate(field: &mut Field, index: i32) {
@@ -76,6 +163,14 @@ fn refresh(w: &MainWindow) {
             .is_some_and(|f| f.kind == "folder" && f.alternatives.row_count() > 0),
     );
     w.set_device_target(target.as_ref().is_some_and(|f| f.kind == "device"));
+    let auth = fields
+        .iter()
+        .find(|f| matches!(f.key.as_str(), "$current" | "$new") && f.alternatives.row_count() > 0)
+        .and_then(|field| selected(&field))
+        .map(|a| a.label);
+    if w.get_tab() != 2 {
+        w.set_auth(auth.unwrap_or_default());
+    }
     w.invoke_destination_edited();
 }
 
@@ -92,7 +187,51 @@ pub fn finish_clear(w: &MainWindow) {
     }
 }
 
+fn generate(row: usize, window: &MainWindow) {
+    if window.get_busy() {
+        return;
+    }
+    let Some(field) = window.get_fields().row_data(row) else {
+        return;
+    };
+    let Some(option) = selected(&field).filter(|a| a.generate) else {
+        return;
+    };
+    if option.kind == "secret" {
+        match lurker_core::generate_passphrase() {
+            Ok(value) => crate::update(window, row, &value),
+            Err(e) => crate::show(window, Err(e.message)),
+        }
+        return;
+    }
+    window.set_busy(true);
+    let weak = window.as_weak();
+    std::thread::spawn(move || {
+        let result = crate::picker("save").and_then(|path| {
+            let Some(path) = path else { return Ok(None) };
+            Request::parse(&["generateKeyFile".into(), "--".into(), path.clone().into()])
+                .and_then(|req| req.generate())
+                .map_err(|e| e.message)?;
+            Ok(Some(path))
+        });
+        let _ = weak.upgrade_in_event_loop(move |w| {
+            w.set_busy(false);
+            match result {
+                Ok(Some(path)) => crate::update(&w, row, &path),
+                Ok(None) => (),
+                Err(e) => crate::show(&w, Err(e)),
+            }
+        });
+    });
+}
+
 pub fn bind(window: &MainWindow) {
+    let weak = window.as_weak();
+    window.on_generate_into(move |row| {
+        if let Some(w) = weak.upgrade() {
+            generate(row as usize, &w);
+        }
+    });
     let weak = window.as_weak();
     window.on_expand(move |row, index| {
         let Some(w) = weak.upgrade() else { return };
