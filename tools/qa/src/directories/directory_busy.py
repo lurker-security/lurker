@@ -24,6 +24,8 @@ def directory_busy_recipe(preferences):
               assertion('busy-source-and-mount-unchanged'), assertion('busy-payload-unchanged'),
               assertion('busy-consumer-released')]
     diagnostic = 'Device busy' if preferences['parameters']['backend'] == 'pefs' else DIAGNOSTIC
+    if preferences['host'] == 'freebsd' and preferences['parameters']['backend'] == 'cryptomator':
+        diagnostic = 'Managed close was not confirmed'
     parameters = preferences['parameters'] | {'private_diagnostics': {'busy': {'busy-close-refused': diagnostic}}}
     return preferences | {'id': 'V06', 'suite': 'storage', 'key': preferences['key'].replace('/R02/', '/V06/'),
                           'parameters': parameters, 'assertions': original[:offset] + checks + original[offset:]}

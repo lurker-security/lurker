@@ -1161,6 +1161,10 @@ class QualificationCandidateTests(unittest.TestCase):
             if '/pefs/' in route['key']:
                 recipe = catalog['recipes'][route['recipe_sha256']]
                 self.assertEqual(recipe['parameters']['private_diagnostics'], {'busy': {'busy-close-refused': 'Device busy'}})
+            if route['key'].startswith('freebsd/V06/cryptomator/'):
+                recipe = catalog['recipes'][route['recipe_sha256']]
+                self.assertEqual(recipe['parameters']['private_diagnostics']['busy']['busy-close-refused'],
+                                 'Managed close was not confirmed')
 
     def test_round_contains_platform_and_regression_recipes_with_their_dependencies(self):
         catalog, rows = qualification_candidates("1" * 64, self.registered)
