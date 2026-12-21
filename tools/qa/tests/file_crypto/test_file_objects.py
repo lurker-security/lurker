@@ -19,6 +19,7 @@ class FileObjectControls(unittest.TestCase):
         from lurker_lab.suites.file_crypto.file_objects import same_protected_object
         original = object_snapshot(self.path)
         changed = original | dict(ctime_ns=original['ctime_ns'] + 1)
+        self.assertTrue(same_protected_object(original, changed))
         self.assertTrue(same_protected_object(original, changed, 'freebsd'))
         self.assertFalse(same_protected_object(original, changed, 'debian'))
         for name in ('inode', 'device', 'mtime_ns', 'mode', 'uid', 'gid', 'links', 'bytes', 'sha256', 'valid'):
