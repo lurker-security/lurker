@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from dataclasses import dataclass
+from io import BytesIO
 import os
 from pathlib import Path
 import secrets
@@ -10,6 +11,7 @@ import stat
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json
 from lurker_lab.suites.file_crypto.cms_certificates import native_command
 from lurker_lab.suites.file_crypto.cms_selection import select_provider, verified_selection
+from lurker_lab.suites.file_crypto.gpg_recipient_metadata import observe_recipient_prefix
 from lurker_lab.suites.file_crypto.gpg_recipients_fixture import GnuPGRecipients, PRIVATE_STDOUT
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
@@ -77,6 +79,12 @@ PROFILES = {
     )),
     "gnupg-signatures": ("gnupg", (
         "recipient-fixtures-ready", *_signature_steps("Unexpected signer."), "keyrings-confined", "agents-closed",
+    )),
+    "gnupg-add": ("gnupg", (
+        "recipient-fixtures-ready", ("encrypt-original", 0, "encrypt complete."), "private-cipher",
+        ("add-recipient", 0, "Recipients added."), "same-encrypted-payload",
+        ("decrypt-old", 0, "decrypt complete."), ("decrypt-new", 0, "decrypt complete."),
+        "both-restore-input", "source-preserved", "keyrings-confined", "agents-closed",
     )),
 }
 for action, message in (("scramble", "File overwritten and verified."),
@@ -239,6 +247,14 @@ def _metadata(path, method, size):
     return set(header) == {"armor", "passphrase"} and header["armor"] is False and header["passphrase"] is False
 
 
+def _encrypted_body(data, count):
+    stream = BytesIO(data)
+    profile = observe_recipient_prefix(stream)
+    if not profile["valid"] or profile["symmetric_keys"] or len(profile["recipients"]) != count:
+        return b""
+    return stream.read()
+
+
 @dataclass
 class _Files:
     case: object
@@ -311,13 +327,23 @@ class _Files:
         keys = GnuPGRecipients(self.case, self.inputs)
         try:
             proof = keys.prepare()
+            self.environment = keys.realms["alice"].environment
+            if variant == "gnupg-add":
+                options = root / "available"
+                native = keys.native("alice")
+                keys.command("add-options", [*native, "--dump-options"], self.environment, output=options)
+                if b"--add-recipients" not in _private(options).splitlines():
+                    self.case.block("setup", {"capability": "gpg-add-recipients", "available": False})
+                keys.command("import-bob", [*native, "--import", keys.public["bob"]], self.environment)
             self.case.check("recipient-fixtures-ready", all(proof[name] for name in
                             ("root_private", "agents_live", "private_keys", "distinct")))
             old, new = (keys.profiles[name]["fingerprint"] for name in ("alice", "bob"))
-            self.environment = keys.realms["alice"].environment
+            users = ("alice", "bob")
             if variant == "gnupg-signatures":
                 self.sign(root, old, new)
                 users = ("alice",)
+            elif variant == "gnupg-add":
+                self.add_recipient(root, old, new, keys.realms["bob"].environment)
             else:
                 listing = root / "recipients"
                 self.run("list-recipients", "recipientList", "--json", capture=listing)
@@ -325,7 +351,6 @@ class _Files:
                 self.case.check("listed-fingerprint", isinstance(rows, list) and len(rows) == 1
                                 and isinstance(rows[0], str) and rows[0].split("\t", 1)[0] == old)
                 self.replace(root, old, new, other_environment=keys.realms["bob"].environment)
-                users = ("alice", "bob")
             records = {name: keys.realms[name].observation() for name in users}
             self.case.add_evidence("gnupg-invocations", records)
             self.case.check("keyrings-confined", all(item["valid"] and item["all_confined"] and item["all_match"]
@@ -334,6 +359,21 @@ class _Files:
             closed = keys.close()
             self.case.add_evidence("recipient-agent-close", closed)
         self.case.check("agents-closed", closed["clean"])
+
+    def add_recipient(self, root, old, new, other_environment):
+        source, encrypted, copy = root / "plain", root / "original", root / "added"
+        original, restored = root / "old.out", root / "new.out"
+        atomic_bytes(source, SAMPLE)
+        self.run("encrypt-original", "encrypt", "--recipient", old, source, encrypted)
+        cipher = _private(encrypted)
+        body = _encrypted_body(cipher, 1)
+        self.case.check("private-cipher", bool(body))
+        self.run("add-recipient", "recipientSet", "--add", "--recipient", new, encrypted, copy)
+        self.case.check("same-encrypted-payload", _encrypted_body(_private(copy), 2) == body)
+        self.run("decrypt-old", "decrypt", copy, original)
+        self.run("decrypt-new", "decrypt", copy, restored, environment=other_environment)
+        self.case.check("both-restore-input", _private(original) == SAMPLE == _private(restored))
+        self.case.check("source-preserved", _private(encrypted) == cipher and _private(source) == SAMPLE)
 
     def sign(self, root, signer, other, *, key=None):
         source, changed, signature = root / "plain", root / "changed", root / "detached"

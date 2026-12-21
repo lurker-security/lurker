@@ -77,6 +77,7 @@ gpg = method == 'gnupg'
 if gpg:
     first = Path(os.environ['HOME']).name == 'alice'
     fingerprint = ('A' if first else 'B') * 40
+    packet = b'\xc1\x0b\x03' + fingerprint[:8].encode() + b'\x01x'
 if cms:
     provider = Path.cwd() / 'cms-tools' / 'openssl'
     subprocess.run([provider, 'version'], check=True, stdout=subprocess.DEVNULL)
@@ -129,6 +130,20 @@ elif action == 'metadataDump':
         header = {'packets': ['pubkey enc', 'encrypted data']}
     print(json.dumps(dict(bytes=Path(args[-1]).stat().st_size, method=method, verified=False,
                           header=header)))
+elif action == 'encrypt' and gpg and str(option('recipient')) == fingerprint:
+    data = Path(args[-2]).read_bytes()
+    Path(args[-1]).write_bytes(packet + b'\xd2\xff' + (len(data)+1).to_bytes(4, 'big') + b'\x01' + data)
+    print('encrypt complete.')
+elif action == 'recipientSet' and '--add' in args:
+    assert str(option('recipient')) == 'B' * 40
+    added = packet.replace(b'A' * 8, b'B' * 8)
+    Path(args[-1]).write_bytes(added + Path(args[-2]).read_bytes())
+    print('Recipients added.')
+elif action == 'decrypt' and gpg and Path(args[-2]).name == 'added':
+    data = Path(args[-2]).read_bytes()
+    assert packet in data
+    Path(args[-1]).write_bytes(data.split(b'\xd2\xff', 1)[1][5:])
+    print('decrypt complete.')
 elif action in ('encrypt', 'recipientSet'):
     source, dest = map(Path, args[-2:])
     data = source.read_bytes()
@@ -170,8 +185,11 @@ else:
 
 
 class PrivateKeyrings:
+    options = b"--add-recipients\n"
+
     def __init__(self, case, inputs):
         self.profiles = {"alice": {"fingerprint": "A" * 40}, "bob": {"fingerprint": "B" * 40}}
+        self.public = {"bob": case.work / "payload" / "bob.pub"}
         self.realms = {}
         for person in self.profiles:
             home = case.work / "home" / person
@@ -183,6 +201,17 @@ class PrivateKeyrings:
 
     def prepare(self):
         return {"root_private": True, "agents_live": True, "private_keys": True, "distinct": True}
+
+    def native(self, person):
+        return ["synthetic", person]
+
+    def command(self, label, argv, environment, *, output=None):
+        assert environment == self.realms["alice"].environment
+        if label == "add-options":
+            assert argv == ["synthetic", "alice", "--dump-options"]
+            actions.atomic_bytes(output, self.options)
+        else:
+            assert argv == ["synthetic", "alice", "--import", self.public["bob"]]
 
     def close(self):
         return {"clean": True}
@@ -317,6 +346,19 @@ class ActionTests(unittest.TestCase):
             failure = self.execute("gnupg-recipients", FILES.replace("json.dumps([fingerprint +", "json.dumps(['X' +"))
         close.assert_called_once()
         self.assertEqual((failure["status"], failure["steps"][-1]["id"]), ("FAIL", "listed-fingerprint"))
+
+    def test_add_recipient_keeps_payload_and_both_can_read(self):
+        self.assertEqual(self.execute("gnupg-add", FILES)["status"], "PASS")
+
+    def test_add_recipient_cannot_replace_encrypted_payload(self):
+        changed = FILES.replace("added + Path(args[-2]).read_bytes()", "added + Path(args[-2]).read_bytes() + b'!'")
+        result = self.execute("gnupg-add", changed)
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "same-encrypted-payload"))
+
+    def test_missing_add_option_skips_no_other_operations(self):
+        with patch.object(PrivateKeyrings, "options", b"--other\n"):
+            result = self.execute("gnupg-add", FILES)
+        self.assertEqual(result["status"], "BLOCKED")
 
 
 if __name__ == "__main__":
