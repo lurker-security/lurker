@@ -1,482 +1,256 @@
 {
   "actions": {
-    "B01": [
-      "Run cargo check --manifest-path lurker/Cargo.toml --locked --workspace.",
-      "All four workspace members compile on this host. Record the compiler, target triple and lockfile digest."
-    ],
-    "B02": [
-      "Run cargo test --manifest-path lurker/Cargo.toml --locked --workspace.",
-      "Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit."
-    ],
-    "B03": [
-      "Run script unit tests from tools/{build,environment,qa}/tests/scripts/ with the recipe Python.",
-      "Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection."
-    ],
-    "B04": [
-      "Build the full release with all applicable private backends.",
-      "Record the CLI, helper, desktop, private engines, native dependencies, notices and source digests. Match each file against the build manifest."
-    ],
-    "V03": [
-      "Open each reader-only import by ordinary CLI mount. Use a sealed image with known files.",
-      "Read the expected hashes. Verify read-only native flags and a refused write. Close normally. Preserve the fixture content."
-    ],
-    "V04": [
-      "For each admitted file backend, open with a wrong credential. Then open with the original credential.",
-      "Wrong input creates no mount or additional session. Correct input restores the payload."
-    ],
-    "V05": [
-      "With a vault open, try a second open of the same source and its filesystem alias.",
-      "Both requests refuse duplicate ownership. The first mount retains its identity and data."
-    ],
-    "V06": [
-      "Keep a process in an owned mount. Request normal close. Release the process. Request normal close again.",
-      "Busy close preserves the mount and source. After release, normal close succeeds. No forced detach occurs."
-    ],
-    "V07": [
-      "Create at an existing protected destination without replacement permission.",
-      "Creation fails. The sentinel bytes, owner and mode remain intact. No new lease remains."
-    ],
-    "V08": [
-      "Request a user-selected read-only mount and an invalid filesystem selection.",
-      "Both requests fail. There is no format, new mount, new lease or added credential prompt."
-    ],
-    "V09": [
-      "For each admitted file backend, inspect its create profile on its default filesystem.",
-      "Match the native header, engine configuration or equivalent independent metadata to the frozen encryption directive. Record the actual fields."
-    ],
-    "V10": [
-      "On a disposable guest, reboot with a test vault open after the append phase.",
-      "Observe a new boot ID. Reopen normally and match five hashes. Record shutdown configuration and clean final resource inventory."
-    ],
-    "R01": [
-      "On each host, use the default native file vault as a profile directory. Create a SQLite WAL database. Commit a fixed row. Close the application before locking the vault.",
-      "Reopen normally. Require the original row and a successful integrity check. Insert another row, close, reopen and verify both rows in order."
-    ],
-    "R02": [
-      "On each default directory vault, replace a small preferences file through write, fsync, rename and parent sync. Repeat after reopen.",
-      "Read exactly the last committed bytes. Verify an unrelated file and the file count. No temporary plaintext remains."
-    ],
-    "R03": [
-      "On each supervised directory engine, stop only the identified test worker after a committed write. Request an ordinary close.",
-      "Report the abnormal exit or missing terminal result. Preserve the failed session evidence. After documented recovery, verify the committed bytes."
-    ],
-    "R04": [
-      "On each Linux distribution and BSD, invoke close --timeout 30 on the default native file backend. Supply its explicit method and absolute source.",
-      "With consumers stopped, the authorized hook exits zero without a prompt. A busy attempt gives an error and preserves the mount."
-    ],
-    "R05": [
-      "Build only. Run the bounded-close control from lurker/crates/lurker-cli/src/session_close.rs on the R04 hosts.",
-      "A deadline expires with the worker still alive. The CLI contract reserves 124 for an unfinished close. Record the worker observation."
-    ],
-    "R06": [
-      "On each host, use the desktop to reopen a default file vault made by the CLI. Append through the mounted filesystem. Close in the desktop.",
-      "The CLI reopens the same bytes. Verify actual helper identity and normal close at both boundaries."
-    ],
-    "R07": [
-      "On each host, supply a password with leading/trailing spaces and Unicode. Test empty input and cancellation in the applicable prompt.",
-      "The exact valid password unlocks the vault. Invalid or cancelled input leaves no new published target. Logs contain no secret."
-    ],
-    "R08": [
-      "On each keyfile-capable disk backend, create with a binary keyfile. Use a clone of the keyfile, then a changed keyfile.",
-      "Identical bytes unlock. Changed bytes within the consumed range fail. Verify payload and final inventory."
-    ],
-    "S01": [
-      "Run lurker --help. Run an unknown subcommand.",
-      "Help exits zero and lists all 30 actions in the frozen CLI catalog. The unknown subcommand exits nonzero. Neither command changes storage."
-    ],
-    "S02": [
-      "Run lurker-helper capabilities. Send one invalid JSON request to lurker-helper run.",
-      "The capabilities match this OS. The invalid request returns an operation error. No resource appears."
-    ],
-    "S03": [
-      "Use the installed CLI to create, mount, write, close and reopen the default file container.",
-      "The native backend matches the OS default. The login user reads the original bytes after reopen. The final close releases only the test resources."
-    ],
-    "S04": [
-      "Send create, mount and unmount actions to the installed helper through JSON on stdin. Repeat the mount and close.",
-      "Decode each OperationResponse. Require ok=true for each valid action. Match the native mount, payload and final inventory."
-    ],
-    "S05": [
-      "Open the installed desktop in a native graphical session as the login user.",
-      "Observe a visible window from the expected PID and binary. Verify an X11 event loop reply or Mac Accessibility focus. Check the Slint software renderer. Close the window normally."
-    ],
-    "S06": [
-      "Use the Vault tab to create, mount and unmount an image. Repeat Mount and Unmount to verify persistence.",
-      "Verify each native storage transition and the volume list. Verify mounted bytes before final close. Observe the installed helper and its path."
-    ],
-    "S07": [
-      "Enter unequal password confirmation values in the desktop create form. Then cancel.",
-      "The form prevents creation. No target, create action or new session appears."
-    ],
-    "S08": [
-      "Create a keyfile with generateKeyFile. Run generatePassphrase through a private capture.",
-      "Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output."
-    ],
-    "E01": [
-      "age passphrase",
-      "Restore with the passphrase. Reject the wrong passphrase."
-    ],
-    "E02": [
-      "Two age post-quantum recipient files",
-      "Restore once with each private identity. Reject a classical recipient for new encryption."
-    ],
-    "E03": [
-      "GnuPG passphrase, then a passphrase file in a separate run",
-      "Restore each output with its passphrase. Restore the second output with the keyfile. Use only its first line."
-    ],
-    "E04": [
-      "GnuPG fingerprint, then two public files",
-      "Check the fingerprint in recipientList --method gnupg. Restore with each enrolled keyring in isolation."
-    ],
-    "E05": [
-      "GnuPG with two recipients and a passphrase file",
-      "Restore with each recipient and with the shared credential. Reject the wrong passphrase."
-    ],
-    "E06": [
-      "OpenSSL CMS passphrase, then shared key in a separate run",
-      "Restore with each matching credential. Test the 32-byte raw key and its 64-digit hex encoding. Reject an invalid key length."
-    ],
-    "E07": [
-      "Two CMS recipient certificates",
-      "Use one ML-KEM-768 and one ML-KEM-1024 key. Restore independently with each private key and its certificate."
-    ],
-    "E08": [
-      "CMS passphrase, shared key and two certificates",
-      "Restore four times, once per credential. Reject the wrong passphrase."
-    ],
-    "E09": [
-      "Each backend with an existing output file",
-      "Without --force, require rejection and the original bytes. With --force, require replacement of a distinct regular file only. Check for private staging files after failure."
-    ],
-    "E10": [
-      "Truncated ciphertext from each backend",
-      "Require a decryption error. Require an absent destination and no partial plaintext. Check that the source digest is unchanged."
-    ],
-    "E11": [
-      "Missing GnuPG, then missing OpenSSL in isolated tool configurations",
-      "The affected backend returns its dependency error. Embedded age still restores its payload."
-    ],
-    "B05": [
-      "Verify the supplied package. Install it if required or inspect the matching installation.",
-      "Check the digest, installation prefix, owners and installed files. Record the path taken."
-    ],
-    "B06": [
-      "For a suite-owned installation, remove and reinstall the same package after product tests. Preserve a matching pre-existing installation.",
-      "Verify removal, reinstalled digests and restoration. For in-place reuse report the unexercised lifecycle as BLOCKED."
-    ],
-    "L01": [
-      "Run metadataDump --json, addKey and removeKey on LUKS1 and LUKS2. Try an occupied slot, wrong survivor credential and last usable slot.",
-      "Only authorized changes occur. Each surviving slot opens the same data. A removed credential fails. Preserve the cipher and KDF profile."
-    ],
-    "L02": [
-      "Open one VeraCrypt file across privileged and login-user modes. Run the simultaneous-open control.",
-      "Only one owner obtains the source. Both modes reopen it sequentially. Verify bytes and the loop backing device/inode before release."
-    ],
-    "L03": [
-      "Exercise --force on a closed test file and on an attached file. Test password and binary keyfile routes.",
-      "Replacement publishes only after successful creation. Refusal preserves the attached source and mount."
-    ],
-    "L04": [
-      "Create a fresh NTFS root through LUKS2. Test owner and unrelated-user access through both opens.",
-      "Owner access succeeds. Unrelated access fails at the mounted root. Existing metadata survives reopen."
-    ],
-    "L05": [
-      "Run the namespace sequence on UFS2 separately through LUKS2 and each directory engine on plain UFS2.",
-      "Each unlink, rename, directory listing and normal close succeeds. The driver exits normally. All five reopened hashes match."
-    ],
-    "L06": [
-      "Open a tagged LUKS mapping. Inspect its native identity. Close it by its supported identifier.",
-      "The tag selects only the test mapping. A separate control mapping remains available."
-    ],
-    "L07": [
-      "Run the installed desktop on a private Wayland display.",
-      "The expected login-user process maps a software-rendered window. Native input and normal window close succeed."
-    ],
-    "L08": [
-      "Request VeraCrypt creation on APFS, UFS1, UFS2 and HAMMER2. Check rejection of the removed --unprivileged device option.",
-      "Each request fails without a new session or a write to the device."
-    ],
-    "D01": [
-      "Use the distribution package on Arch Linux.",
-      "Inspect the pacman package files. Verify installed hashes. Run the writable UFS1 payload on the matching configured kernel."
-    ],
-    "D02": [
-      "Use the distribution package on Debian.",
-      "Verify the installed DEB payload. Use the installed CLI and makefs-freebsd to create a LUKS2 vault with UFS2. Use the installed helper to open and close the vault. Verify the corrected UFS2 driver and the caller's file operations after each reopen."
-    ],
-    "D03": [
-      "Use the distribution package on Ubuntu.",
-      "Verify the installed DEB payload and booted UFS write module. Verify a LUKS2 UFS1 root after normal close and reopen."
-    ],
-    "D04": [
-      "Use the distribution package on Fedora.",
-      "Verify the installed RPM. Rename, list and unlink a file on corrected UFS2. Check the worker exit and preserved siblings."
-    ],
-    "D05": [
-      "Use the distribution package on openSUSE.",
-      "Verify the Leap RPM and UFS module selection. Check owner and unrelated UID/GID access on UFS2 after the vault reopens."
-    ],
-    "D06": [
-      "Use the distribution package on Gentoo.",
-      "Install the Portage artifact from its verified distfile. Record USE flags and kernel configuration. Run the UFS1 device payload."
-    ],
-    "F01": [
-      "Inspect a new GELI provider for each of XFS, Btrfs and UFS2.",
-      "Require 512-byte sectors for XFS/Btrfs and 4096 for UFS2. Verify AES-XTS and the fixed password iteration count."
-    ],
-    "F02": [
-      "Close GELI and VeraCrypt XFS/Btrfs through guardian marker5. Test files before partitions.",
-      "The live guardian confirms release before outer detach. Partition identity and geometry match. VeraCrypt uses the device-flush protocol for a partition."
-    ],
-    "F05": [
-      "Keep a Cryptomator mount busy, then release it and close normally.",
-      "Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal."
-    ],
-    "F06": [
-      "On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file.",
-      "Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes."
-    ],
-    "N01": [
-      "Create a CGD image. Move its parameter file aside after close. Restore it after a failed open.",
-      "Open requires the original sidecar. After restoration, the FFS verifier and five hashes match. Preserve both original files."
-    ],
-    "N02": [
-      "Create on the assigned wedge. Reopen with its recorded GPT UUID and geometry.",
-      "The root-owned recovery record under /var/db/lurker/cgd/ binds that UUID. Revalidate the wedge before close."
-    ],
-    "N03": [
-      "Try permission and named ACL changes on a CGD NTFS fixture.",
-      "Mounted files retain the fixed caller UID/GID and mode policy. The driver cannot grant the requested named ACL."
-    ],
-    "N04": [
-      "Run the CryFS namespace workload on NTFS. Close CryFS first, then request normal backing close once.",
-      "Require a successful first close. Record an actual EBUSY as failure. A later ordinary close can release the fixture. Preserve both observations."
-    ],
-    "N05": [
-      "Test the documented shared writable mapping limit on a disposable CryFS mount.",
-      "Verify ordinary file writes and reads. Record the unavailable shared writable mapping separately. Give no application WAL credit."
-    ],
-    "N06": [
-      "Reboot an assigned guest with a CGD/ZFS fixture under the documented graceful pool-export configuration.",
-      "Match the pool GUID, recovery parameters, new boot identity and five reopened hashes. Forced import fails this case."
-    ],
-    "O01": [
-      "Create a two-member RAID1C array. Reopen with both files.",
-      "Both distinct members and the published descriptor identify one array. The native status is healthy. Caller bytes survive a normal close."
-    ],
-    "O02": [
-      "On separate closed fixture copies, remove one member from each pair. Test ordinary and explicit degraded open.",
-      "Ordinary open refuses the incomplete pair. The explicit surviving member opens with native degraded status. Verify the payload in both directions."
-    ],
-    "O03": [
-      "Supply the same file as both RAID1C members. Supply a regular keyfile to CRYPTO.",
-      "Both requests refuse the inputs. Existing members and the native resource inventory remain intact."
-    ],
-    "O04": [
-      "Initialize CryFS through the authorized helper. Check the published vault and caller-visible list.",
-      "The configured native confinement applies. The invoking user owns the private vault. An unrelated account cannot read its plaintext."
-    ],
-    "O05": [
-      "Mount each V03 fixture through the ordinary CLI. Try creation with that inner filesystem on a new file.",
-      "Read and hash the imported bytes without an access-mode prompt. Creation fails. No new formatted target remains."
-    ],
-    "Y01": [
-      "Inspect LUKS1 and VeraCrypt profiles after create. Open each by explicit type and by Auto.",
-      "LUKS1 uses PBKDF2/SHA-256. VeraCrypt uses the tcplay profile. Confirm the actual filesystem and five hashes after normal close."
-    ],
-    "Y02": [
-      "Create a default VeraCrypt HAMMER2 file. Use ordinary sync, rename, reopen and append. Repeat on a data partition if the guest has an assignment.",
-      "Verify the DATA label, owner, private root and native HAMMER2 mount. Preserve normal clustering settings."
-    ],
-    "Y03": [
-      "Build source validation only. Build the pinned gocryptfs and Go-FUSE with the active DragonFly patches. Run the named native adapter tests.",
-      "Match header layout, directory cookies, INIT size, padded writes, error replies and statfs units to native controls. Record each test name and exit."
-    ],
-    "Y04": [
-      "Mount the installed Go engine on each of the five backings. Compare statfs capacity with the backing capacity.",
-      "Observe page-rounded capacity, caller UID for engine I/O and authorized native mount/close. Verify file and directory sync and all five reopened hashes."
-    ],
-    "Y05": [
-      "Run the Go source/target replacement controls on disposable directories.",
-      "The held source and FSID still identify the original mount. The replacement sentinel remains intact. Refused startup creates no live mount."
-    ],
-    "Y06": [
-      "For each directory engine, observe the worker during an installed helper lifecycle. Then test worker loss and monitor loss on separate owned fixtures.",
-      "Go and Cryptomator use the login UID. CryFS uses its trusted root engine and upstream allocator. An abnormal exit retains its failure evidence. Recover committed bytes."
-    ],
-    "Y07": [
-      "Reboot a permitted guest with all three directory engines on one plain HAMMER2 partition.",
-      "Verify the new boot identity. Reopen each original vault and verify five hashes per engine."
-    ],
-    "Y08": [
-      "Create a FAT32 exchange file of at least 260 MiB. Reopen with the installed wrapper.",
-      "Verify the FAT capacity, cluster size of at least 4 KiB, aligned data region and caller ownership."
-    ],
-    "M01": [
-      "Inspect a new Apple image and a new native APFS vault. Lock each and reopen it.",
-      "The Apple image requires hdiutil authentication. The APFS data volume requires diskutil unlock. Check the volume UUID before lock and image detach."
-    ],
-    "M02": [
-      "Create VeraCrypt Btrfs and XFS regular files with the native guardian. Try an ineligible Apple image on each route.",
-      "Require native mount identity and normal guardian completion. Reject the Apple route. No VM or network mount supplies the result."
-    ],
-    "M03": [
-      "Run the gocryptfs ext4 namespace and AppleDouble checks. Run CryFS mkdir and chmod on exFAT.",
-      "Verify actual file names, bytes and reopen. Use native macFUSE for these ciphertext backings and local FSKit for plaintext."
-    ],
-    "M04": [
-      "Try a cross-parent directory move on UFS2. Perform a same-parent rename on a fresh fixture.",
-      "The first operation refuses the move and preserves contents. The second succeeds. Close and verify both fixtures."
-    ],
-    "M05": [
-      "Repeat the final normal close and reopen for each admitted backend.",
-      "Verify all five hashes and the same boot identity. Record the extra reopen as its own case."
-    ],
-    "M06": [
-      "Request a device create without force on the owned virtual partition. Test whole-disk and mounted-partition refusal with disposable images.",
-      "Each request fails before publication or formatting. The partition table and sentinel bytes match the baseline."
+    "A01": [
+      "Request help. Check the action with missing, invalid and unsupported arguments.",
+      "The help, syntax and exit codes agree with the action specification. Invalid input creates no files."
+    ],
+    "A02": [
+      "Run the specified CLI action with disposable input files.",
+      "Check the command result, output data and error handling for this action."
     ],
     "V01": [
-      "Create an encrypted disk vault. Write four files, exercise file operations, close, reopen, append, close and reopen again.",
-      "Check the filesystem, access, five final file hashes and release of test resources."
+      "Create a vault file. Mount it, write data, close it and open it again.",
+      "Check the filesystem, access rights and file contents. Check that close releases the mount."
     ],
     "V02": [
-      "Create a directory vault on the selected backing filesystem. Write, close, reopen, append, close and reopen again.",
-      "Verify mount identity, file operations and five final hashes. Close the vault and its fixture."
-    ]
-  },
-  "reuse": [
-    [
-      "Run the full selection once. Replay the reports offline. Additional runs with the same packages are optional.",
-      "Every run uses the same package digest per host. Verify zero checkouts, source tests, builds, package creation and prerequisite installs. For a suite-owned installation, verify removal, reinstallation of the same bytes and restoration. For a matching installation retained in place, verify the files and report B05 and B06 as BLOCKED."
+      "Create an encrypted directory on a plain filesystem. Write data, close the directory and open it again.",
+      "Check file operations and data after each open. Verify that the worker stops on close."
     ],
-    [
-      "Give each of the three tools only its own inputs. Disable model access and close standard input.",
-      "Apply the unattended controls. Check command traces for no calls to another tool or model. Verify each report, evidence and exit code."
+    "V03": [
+      "Mount a reference image with known data. Read the files and try to write.",
+      "Read-only access must preserve the image and all file hashes. The write must fail."
     ],
-    [
-      "Select two overlapping groups, then retry one case in a new run.",
-      "Each case key appears once per plan. Each executed case uses the original package digest and a fresh fixture. Subsequent runs execute zero Lurker source checks, product builds and package creation commands."
+    "V04": [
+      "Try to open the vault or directory with an incorrect credential. Repeat with the correct credential.",
+      "The first request leaves no new mount. The second request gives access to the original data."
     ],
-    [
-      "Run an ordinary vault case and an applicable fault and recovery case with one saved candidate.",
-      "Both cases use the original installation. Each verifies the committed data on its own fixture. Recovery or retirement applies to the affected fixture. There are no Lurker build commands."
+    "V05": [
+      "Try to open a mounted source a second time. Include the specified alias.",
+      "The second open must fail. The first mount must keep its identity and data."
     ],
-    [
-      "Provide enough space for the installation and fixtures but less than the release-build estimate.",
-      "The product cases can run. A shortage on a path actually used stops its dependent work and reports required and available bytes."
+    "V06": [
+      "Keep a process in the mount. Request a normal close. Release the process and close again.",
+      "The busy mount stays open. The last close releases it."
     ],
-    [
-      "Remove the saved package file, alter its bytes, change an installed helper, or select the wrong target.",
-      "Test each condition separately. The affected host reports the cause and starts no product case or fallback build. A valid second host can continue. A malformed manifest is invalid input before dispatch."
+    "V07": [
+      "Request creation at an existing file or directory without permission to replace it.",
+      "Lurker must refuse creation and preserve the original object."
     ],
-    [
-      "Select a saved candidate on an independently prepared host. Repeat with an unrelated package change and with a missing driver.",
-      "Reuse the same package with zero builds. The unrelated change has no effect. The missing driver blocks only the cases that need it."
+    "V08": [
+      "Request an invalid mount option or an invalid filesystem selection.",
+      "The CLI must give the specified error and preserve the source and mount state."
     ],
-    [
-      "Interrupt collection after a product case finishes. Replay the closed report offline.",
-      "Collection recovers the original receipt. Offline replay identifies the candidate and reproduces the report bytes. The later report counts only its own planned cases."
-    ]
-  ],
-  "campaigns": [
-    [
-      "Full backing store and I/O faults",
-      "Run tools/qa/cases/test-folder-fault.py for a full backing store. Run tools/qa/cases/test-folder-io-error.py for a native Linux I/O error. Record the operation that failed and verify the committed data after reopen. Record failed worker exits and final cleanup. Exclude DragonFly full-storage workloads."
+    "V09": [
+      "Inspect the encryption settings of a new vault file or directory.",
+      "Compare the stored settings with the required encryption profile."
     ],
-    [
-      "Abrupt power loss",
-      "The administrator supplies an isolated disposable host and the external power cut. The suite writes and commits test data on that host, then verifies the data after restart. Record ordinary reopen and any copied-image repair separately."
+    "V10": [
+      "Restart the assigned guest with the test vault or directory open. Open it after restart.",
+      "Check for a new boot and verify the saved file hashes."
     ],
-    [
-      "Browser profile",
-      "On supported Linux and BSD fixtures run the installed CLI with tools/qa/cases/test-backends.py --firefox or OpenBSD RAID1C's tools/qa/cases/test-openbsd-raid1c.py --owner-user --firefox, supplying the browser path. As the invoking user write a generated value from a loopback page, close and reopen the vault, then read it in a second Firefox process."
+    "R01": [
+      "Use a vault for a SQLite database with a write-ahead log. Close the vault and open it again.",
+      "Verify the committed records and check database integrity."
     ],
-    [
-      "OpenBSD RAID1C descriptor",
-      "Remove only the descriptor on a closed fixture. Auto must refuse without changing either member. Reopen with explicit membership, restore the private descriptor, then verify Auto and both payload reads."
+    "R02": [
+      "Replace a preferences file in an encrypted directory. Synchronize it and open the directory again.",
+      "Verify the complete replacement and check for temporary files."
     ],
-    [
-      "macOS Cryptomator mountpoint",
-      "On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use C07."
-    ]
-  ],
-  "controls": {
-    "T01": [
-      "Parse the inventory example. Change every SSH alias and all four Mac tool paths.",
-      "Produce eleven host plans with the same case keys. Dispatch to the new aliases. Invoke the configured tool paths."
+    "R03": [
+      "Stop the test directory worker after a write. Open the directory again.",
+      "Verify the recovery state and committed data."
     ],
-    "T02": [
-      "Remove one host, repeat an alias, overlap two roots or give an unknown key. Test each separately.",
-      "Exit 64 before SSH. Report the invalid field. No host changes."
+    "R04": [
+      "Close the configured vault with the specified timeout.",
+      "Verify that close releases the selected session and preserves the data."
     ],
-    "T03": [
-      "Resolve two aliases to one native host identity. Then supply a Linux host with the wrong distribution.",
-      "Refuse work on the conflicting hosts before installation. Verify that other hosts' results are unchanged."
+    "R06": [
+      "Create a vault with the CLI. Open it in the desktop app and add data. Open it again with the CLI.",
+      "The CLI must read the original and added data. Verify each close."
     ],
-    "T04-preflight": [
-      "Check the supplied package on prepared development hosts. Leave existing checkouts and build tools in place. Simulate missing worker Python and a missing case-specific tool separately.",
-      "With the supplied package and required runtime tools, run product cases. When Python is absent, report BLOCKED with the cause for that host even without a worker receipt. A missing case tool blocks only its cases. Never install prerequisites. Continue other hosts."
+    "R07": [
+      "Use a password with spaces and Unicode characters. Test empty input and cancellation.",
+      "Check exact password handling. A cancelled request must leave no new vault or mount."
     ],
-    "T05": [
-      "Disconnect after the host accepts a launch token but before the coordinator reads the reply.",
-      "Reconnect automatically in the original command. Collect 11 PASS. Count one launch per host, zero builds and one terminal receipt per case key."
+    "R08": [
+      "Use a binary key file, a copy and a changed copy.",
+      "The original and its copy must work. The changed file must fail and preserve the ciphertext."
     ],
-    "T06": [
-      "Withhold one host at the collection deadline. Give the other ten one passing case each.",
-      "Show all eleven rows. Count 10 PASS and 1 ERROR. Show the collection deadline and cause. Return INCOMPLETE and exit 2."
+    "S01": [
+      "Request CLI help. Supply an unknown command.",
+      "Compare the action list, diagnostic and exit codes with the specified values."
     ],
-    "T07": [
-      "Deliver the eleventh passing receipt later. Repeat the same transfer twice.",
-      "The new snapshot has 11 PASS and exit 0. Count the new case once."
+    "S02": [
+      "Request helper capabilities. Send an invalid request.",
+      "Check both replies. The helper must reject the invalid request."
     ],
-    "T08": [
-      "Change one evidence byte, swap host IDs, supply a duplicate JSON key or change the product revision.",
-      "Reject the affected input. Record ERROR with RESULT_INTEGRITY_ERROR. Preserve unrelated results."
+    "S03": [
+      "Use the installed CLI to create, mount, write, close and open a reference vault.",
+      "Check access to the original data and verify release."
     ],
-    "T09": [
-      "Mark a partial assertion list PASS. Then use a valid FAIL prefix in a separate round.",
-      "The incomplete PASS gives ERROR with RESULT_INTEGRITY_ERROR. The second case is FAIL with its first failed assertion."
+    "S04": [
+      "Send create, mount and close requests to the desktop helper.",
+      "Verify the replies and stored data. Check the native mount state after close."
     ],
-    "T10": [
-      "Block a required driver. Fail an independent product assertion on another host.",
-      "Keep both causes. Return FAIL and exit 1. Continue unrelated cases."
+    "S05": [
+      "Open the desktop app as the login user. Use the native window controls.",
+      "Check window display, input and normal close."
     ],
-    "T11": [
-      "Exceed the storage action deadline while its native worker is still live.",
-      "For a verified product timeout, record FAIL. For loss of observation alone, record ERROR at the collection deadline. Retain the resource and lock. Never start a replacement worker."
+    "S06": [
+      "Use the desktop vault form to create a vault. Mount it, close it and open it again.",
+      "Check the helper requests, mounted data and final release."
     ],
-    "T12": [
-      "Change a verified case receipt after terminal publication. Replay the earlier snapshot.",
-      "Detect the conflict. Replay the verified input and require identical HTML."
+    "S07": [
+      "Enter two different passwords in the desktop creation form. Cancel the request.",
+      "The form must prevent creation. No vault or helper request can remain."
     ],
-    "T13": [
-      "Supply markup, Unicode, a long case key and a redacted multiline log larger than 4096 bytes.",
-      "Display literal text. End the excerpt on a complete character. Verify the full log length and link."
+    "S08": [
+      "Generate a key file and a passphrase. Repeat the request for the same key file.",
+      "Check the length, encoding and access mode. Preserve the first file. Keep secrets out of the report."
     ],
-    "T14": [
-      "Supply a traversal path, absolute path, symbolic link or external URL in an evidence manifest.",
-      "Reject the bundle before copying or linking its contents. No reference leaves the evidence root."
+    "S09": [
+      "Use the specified desktop controls and capture the visible window at each required step.",
+      "Check the window, control changes and image content. Save only the approved frames."
     ],
-    "T15": [
-      "Render 101 cases on each of eleven hosts. Assign three hosts PASS and two each FAIL, BLOCKED, MISSING and INVALID.",
-      "In the new view, count 303 PASS, 202 FAIL, 202 BLOCKED and 404 ERROR from the legacy inputs. Show 20 exceptions and 788 additional exceptions. Preserve 1111 detail rows."
+    "E01": [
+      "Encrypt a file with an age passphrase and decrypt it.",
+      "The decrypted bytes must match the input."
     ],
-    "T16": [
-      "Change only the baseline recipe digest for one formerly passing case. Fail that case.",
-      "The current case is FAIL. Mark the comparison incomparable. Never label it a new regression from that baseline."
+    "E02": [
+      "Encrypt for two age recipients with post-quantum keys.",
+      "Verify access with each assigned identity and compare the output bytes."
     ],
-    "T17": [
-      "Make host scratch space smaller than the recipe reserve. Leave adequate space on another host.",
-      "Refuse allocation on the first host. Record its measured bytes and required reserve. The other host continues."
+    "E03": [
+      "Run GnuPG with a passphrase. Repeat with a passphrase file.",
+      "Each method must restore the input bytes."
     ],
-    "T18": [
-      "Render an empty presentation scope, then a host with one BLOCKED case and no log.",
-      "Show “No cases” for the empty scope. Use no zero-denominator bar. The blocked case has a reason and no broken log link."
+    "E04": [
+      "Select GnuPG recipients by fingerprint and by public key file.",
+      "Verify recipient access and compare the restored bytes."
     ],
-    "T19": [
-      "Run the fixed eleven-host round with no model credentials, model client, agent executable or inference endpoint.",
-      "All eleven workers finish the passing fixture. Compare the event trace to the fixed command list. Require zero model calls and the same report bytes on replay."
+    "E05": [
+      "Combine two GnuPG recipients with a passphrase file.",
+      "Check each access method against the original file."
+    ],
+    "E06": [
+      "Use OpenSSL CMS with a passphrase and then with a shared key.",
+      "Each method must restore the original file."
+    ],
+    "E07": [
+      "Use two CMS recipient certificates with post-quantum keys.",
+      "Check access with both recipient keys and compare the restored bytes."
+    ],
+    "E08": [
+      "Combine CMS certificates, a passphrase and a shared key.",
+      "Check each access method against the original file."
+    ],
+    "E09": [
+      "Select an existing output. Repeat with forced replacement.",
+      "Check refusal before a prompt. Replace only the permitted regular file and check for temporary files."
+    ],
+    "E10": [
+      "Remove bytes from the end of an encrypted file. Request decryption.",
+      "Check the failure, the original source and the output path."
+    ],
+    "E11": [
+      "Hide one external file tool in a private test environment. Run the affected action and an age control.",
+      "Check the missing tool diagnostic. The independent age action must still work."
+    ],
+    "L01": [
+      "Add a second LUKS key. Open the vault with each key. Remove the first key.",
+      "The removed key must fail. The second key must still give access to the original data."
+    ],
+    "L02": [
+      "Open the same VeraCrypt file as the login user and with administrator rights. Repeat both requests at the same time.",
+      "Verify the same data in both modes. Only one simultaneous open can own the mount."
+    ],
+    "L03": [
+      "Use forced replacement on a closed LUKS file. Check the open file separately.",
+      "Check the original file, the replacement, the rename and the active mount."
+    ],
+    "L06": [
+      "Open two tagged LUKS files. Close one by source name.",
+      "The other mount must stay open and readable until its own close."
+    ],
+    "L07": [
+      "Open the desktop app on a private Wayland display. Send native input and close the window.",
+      "Check the window, the login user and normal exit."
+    ],
+    "F01": [
+      "Inspect a GELI file for Btrfs or XFS.",
+      "Check 512-byte sectors, AES-XTS and the password iteration count."
+    ],
+    "F02": [
+      "Mount and close a GELI or VeraCrypt file with Btrfs or XFS.",
+      "Verify the data. The guardian must confirm release before the outer device detaches."
+    ],
+    "F05": [
+      "Keep a Cryptomator mount busy during close. Release it and close again.",
+      "Check the original filesystem and Java process. Verify final release."
+    ],
+    "F06": [
+      "Request a normal guest restart with a GELI vault and XFS mounted.",
+      "Check service shutdown, the new boot and the saved file hashes."
+    ],
+    "N01": [
+      "Move the CGD parameter file after close. Try an open. Restore the parameter file and open again.",
+      "The first open must fail. The second open must restore access to the original data."
+    ],
+    "N03": [
+      "Request permission and access control list changes on a CGD vault with NTFS.",
+      "Check the owner, group, mode and refusal of unsupported access rules."
+    ],
+    "N05": [
+      "Write to a CryFS file. Request a shared writable mapping.",
+      "Verify normal file access and the specified mapping limit."
+    ],
+    "N06": [
+      "Restart the guest with a CGD vault and a mounted ZFS pool.",
+      "Verify export, pool identity, the new boot and the saved file hashes."
+    ],
+    "O01": [
+      "Create a RAID1C mirror with two separate files. Open it again.",
+      "Check both members, the array identity and the healthy state."
+    ],
+    "O02": [
+      "Remove one member from a closed test pair. Try a normal open and an explicit open of the remaining member.",
+      "The normal open must fail. Check the degraded state and data on the remaining member."
+    ],
+    "O03": [
+      "Select the same file twice for RAID1C or supply a key file to CRYPTO.",
+      "Check refusal. Preserve the files and the original native state."
+    ],
+    "O04": [
+      "Use the authorized helper to initialize CryFS. Check access as the caller and another user.",
+      "Verify native confinement, ownership and access controls."
+    ],
+    "O05": [
+      "Read a reference image. Request a write. Try to create a new vault with the same filesystem.",
+      "Verify the file hashes. The write and create requests must fail."
+    ],
+    "Y02": [
+      "Create a VeraCrypt file with HAMMER2. Write, rename, close, open and add data.",
+      "Check the DATA label, the caller access and the saved file hashes."
+    ],
+    "Y08": [
+      "Create a VeraCrypt exchange file with FAT32. Open it again.",
+      "Verify capacity, cluster size, alignment and caller access."
+    ],
+    "M01": [
+      "Create and close the specified Apple image or APFS vault. Open it again.",
+      "Check the native authentication method and the unlocked volume."
+    ],
+    "M02": [
+      "Use the native guardian for a VeraCrypt file with Btrfs or XFS. Check the Apple restriction where specified.",
+      "Verify native mount identity, close and refusal of an unsupported route."
+    ],
+    "M03": [
+      "Create a directory and change its permissions in CryFS on exFAT.",
+      "Check names, access modes and data after the next open."
+    ],
+    "M05": [
+      "Close the specified vault and open it one more time without a restart.",
+      "Check the boot identity and all five file hashes."
     ]
   }
 }

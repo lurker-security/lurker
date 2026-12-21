@@ -1,8 +1,38 @@
+from html.parser import HTMLParser
+import json
 from pathlib import Path
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.reports.report_scope import report_labels, report_scope
+
+
+class InventoryPage(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.rows = []
+        self.section = self.route = self.capture = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "section":
+            self.section = attrs["id"]
+        elif tag == "article":
+            self.route = (attrs["data-group"], int(attrs["data-check"]))
+        elif tag == "code":
+            self.capture = "key"
+        elif tag == "script" and attrs.get("id") == "checks":
+            self.capture = "checks"
+
+    def handle_data(self, data):
+        if self.capture == "key":
+            self.rows.append((data, self.section, *self.route))
+        elif self.capture == "checks":
+            self.checks = json.loads(data)
+
+    def handle_endtag(self, tag):
+        if tag in {"code", "script"}:
+            self.capture = None
 
 
 class FullReportScopeTests(unittest.TestCase):
@@ -11,6 +41,23 @@ class FullReportScopeTests(unittest.TestCase):
         import sys
         root = Path(__file__).resolve().parents[2]
         subprocess.run([sys.executable, "-B", "generate_inventory.py", "--check"], cwd=root, check=True)
+
+    def test_each_key_has_its_own_host_group_and_ordered_results(self):
+        from collections import Counter
+        from lurker_lab.suites.planning.groups import case_group
+        from lurker_lab.suites.reports.report_scope import product_catalog
+
+        page = InventoryPage()
+        page.feed((Path(__file__).resolve().parents[4] / "docs/qa/TEST_CASES.html").read_text(encoding="utf-8"))
+        catalog = product_catalog()
+        counts = Counter(key.split("/", 1)[1] for key in catalog)
+        self.assertCountEqual([row[0] for row in page.rows], list(catalog))
+        for key, section, group, index in page.rows:
+            count = counts[key.split("/", 1)[1]]
+            self.assertEqual(section, "common" if count == len(HOST_IDS) else "unique" if count == 1 else "shared")
+            self.assertEqual(group, case_group(key))
+            expected = [[s["id"], s["comparison"], s["expected"]] for s in catalog[key]["assertions"]]
+            self.assertEqual(page.checks[index], expected, key)
 
     def test_reports_use_only_installed_product_cases(self):
         from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group

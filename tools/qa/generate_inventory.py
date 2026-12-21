@@ -1,4 +1,4 @@
-"""Render the static QA inventory from QA descriptions and the executable catalog."""
+"""Render the case inventory from the installed product plan."""
 
 from argparse import ArgumentParser
 from collections import Counter, defaultdict
@@ -14,102 +14,66 @@ DEFAULT_OUTPUT = ROOT.parents[1] / "docs/qa/TEST_CASES.html"
 sys.path.insert(0, str(ROOT.parent / "common/src"))
 
 from lurker_lab.common.inventory import HOST_IDS, default_site_path, load_site
-from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
-from lurker_lab.suites.planning.development_catalog import DEVELOPMENT_SUITES, development_catalog
-from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.planning.permissions import missing_permission
-from lurker_lab.suites.planning.qa_catalog import SOURCE_IDS, assigned_catalog, qa_catalog
-from lurker_lab.suites.planning.qualification_candidates import SELECTION_HOSTS
+from lurker_lab.suites.planning.catalog import DIMENSIONS
+from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group
+from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
-from lurker_lab.suites.reports.report_scope import report_labels, report_scope
+from lurker_lab.suites.reports.report_scope import product_catalog, report_labels
 
 
-FILES = {
-    "V": "STORAGE", "R": "REGRESSION", "S": "FRONTENDS", "E": "FILE_CRYPTO",
-    "B": "PACKAGE_INSTALLATION", "L": "platforms/LINUX", "D": "platforms/LINUX",
-    "F": "platforms/FREEBSD", "N": "platforms/NETBSD", "O": "platforms/OPENBSD",
-    "Y": "platforms/DRAGONFLYBSD", "M": "platforms/MACOS",
-}
-FILTERS = {
-    "selected": "Selected", "excluded": "Excluded", "build": "Build only", "alias": "Alias",
-    "optional": "Optional USB", "planned": "Planned",
-}
+SECTIONS = {"common": "All hosts", "shared": "Some hosts", "unique": "One host"}
 
 
-def variants(site, checks):
+def selected_cases(config):
+    if config is None:
+        return product_catalog()
+    site = load_site(config, package_qa=True)
     hosts = {h.id: asdict(h) | {"devices": h.test_devices} for h in site.selected()}
-    _, chosen = assigned_catalog(hosts, {})
-    selected = {row["key"] for row in chosen}
-    catalog, rows = qa_catalog(reboot_hosts=set(HOST_IDS) - {"macos"})
-    available = {r["key"]: catalog["recipes"][r["recipe_sha256"]] for r in rows}
-    scope = report_scope()
-    if not selected <= available.keys() <= scope.keys():
-        raise ValueError("the QA plan and published scope disagree")
+    catalog, rows = assigned_catalog(hosts, {})
+    return {row["key"]: catalog["recipes"][row["recipe_sha256"]] for row in rows if row["id"] not in OPERATIONS}
 
-    operations = {host: supported_operations(host) for host in HOST_IDS}
-    names, recipes = defaultdict(list), {}
-    for suite in sorted(DEVELOPMENT_SUITES):
-        targets = sorted(SELECTION_HOSTS.get(suite, HOST_IDS))
-        pilot, rows = development_catalog(targets, "0" * 64, operations, suite=suite)
-        for row in rows:
-            names[row["key"]].append(suite)
-            recipes[row["key"]] = pilot["recipes"][row["recipe_sha256"]]
 
-    for key, label in scope.items():
-        host, case, *_ = key.split("/")
-        recipe = available.get(key, recipes.get(key))
-        status = label.lower().split()[0]
-        category = status
-        if key in selected:
-            category, note = "selected", "Selected for package QA."
-        elif key in available:
-            reason = missing_permission(recipe, hosts[host])
-            if not reason:
-                raise ValueError("unexplained exclusion of " + key)
-            category, note = "excluded", f"Requires {reason}."
-        elif case in SOURCE_IDS:
-            category, note = "build", "Runs separately from package QA."
-        elif status == "registered":
-            primary = {"L05": "V02", "Y01": "S03"}[case]
-            category, note = "alias", f"Covered by {primary} in the full selection."
-        elif status == "optional":
-            note = "Planned USB case. Requires explicit permission and assigned media."
-        else:
-            note = "No executable case yet."
-        if not recipe and status == "registered":
-            raise ValueError("missing executable recipe for " + key)
-        index, assertions = None, []
-        if recipe:
-            assertions = [[a["id"], a["comparison"], a["expected"]] for a in recipe["assertions"]]
-            encoded = json.dumps(assertions, sort_keys=True, separators=(",", ":"))
-            index = checks.setdefault(encoded, len(checks))
-        yield dict(key=key, case=case, host=host, status=status, category=category,
-                   recipe=recipe, index=index, count=len(assertions), note=note, suites=names[key])
+def inventory(cases):
+    """Keep host-specific groups and ordered checks within each common case key."""
+    routes = defaultdict(lambda: defaultdict(list))
+    checks, totals = {}, Counter()
+    for key, recipe in sorted(cases.items()):
+        host, variant = key.split("/", 1)
+        if host not in PLATFORMS or key != recipe["key"] or recipe["host"] != host:
+            raise ValueError("The recipe and its host must match the case key.")
+        steps = [[step["id"], step["comparison"], step["expected"]] for step in recipe["assertions"]]
+        encoded = json.dumps(steps, sort_keys=True, separators=(",", ":"))
+        index = checks.setdefault(encoded, len(checks))
+        routes[variant][case_group(key), index].append(host)
+        totals[host] += 1
+
+    sections = {name: [] for name in SECTIONS}
+    for key, sets in routes.items():
+        code, *values = key.split("/")
+        parameters = dict(zip(DIMENSIONS, values, strict=True))
+        hosts = sorted(host for group in sets.values() for host in group)
+        name = "common" if len(hosts) == len(HOST_IDS) else "unique" if len(hosts) == 1 else "shared"
+        entries = [dict(group=group, check=index, hosts=members) for (group, index), members in sorted(sets.items())]
+        sections[name].append(dict(key=key, code=code, hosts=hosts, parameters=parameters, routes=entries))
+    for name, rows in sections.items():
+        rows.sort(key=lambda row: (row["hosts"] if name == "unique" else [], row["key"]))
+    return sections, [json.loads(data) for data in checks], totals
 
 
 def render(config=None):
-    labels = report_labels()
-    site = load_site(config or ROOT.parent / "conf/site.toml.example", package_qa=True)
-    checks, groups, totals = {}, defaultdict(list), Counter()
-    for row in variants(site, checks):
-        groups[row["case"]].append(row)
-        totals[row["category"]] += 1
-    if groups.keys() != labels["procedures"].keys():
-        raise ValueError("inventory and report procedures disagree")
-    descriptions = json.loads((ROOT / "cases/inventory.json").read_text(encoding="utf-8"))
-    if descriptions["actions"].keys() != groups.keys():
-        raise ValueError("inventory procedures differ from the executable catalog")
-    controls = descriptions["controls"]
-    if controls.keys() != labels["Coordinator controls"].keys():
-        raise ValueError("inventory controls differ from the report labels")
+    labels = report_labels()["procedures"]
+    descriptions = json.loads((ROOT / "cases/inventory.json").read_text(encoding="utf-8"))["actions"]
+    cases = selected_cases(config)
+    procedures = {r["id"] for r in cases.values()}
+    if (set(descriptions) != set(labels) - OPERATIONS or not procedures <= set(descriptions)
+            or (not config and procedures != set(descriptions))):
+        raise ValueError("The inventory, report labels and product cases differ.")
+    sections, checks, totals = inventory(cases)
     template = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=True, undefined=StrictUndefined,
                            keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
     return template.get_template("test-cases.html.j2").render(
-        labels=labels, files=FILES, actions=descriptions["actions"], hosts=PLATFORMS, groups=groups,
-        filters=FILTERS, totals=totals, custom=config is not None,
-        controls=[[key, *row] for key, row in controls.items()],
-        reuse=descriptions["reuse"], campaigns=descriptions["campaigns"],
-        commands=CAMPAIGNS, checks=[json.loads(value) for value in checks],
+        labels=labels, actions=descriptions, hosts=PLATFORMS, groups=GROUPS, sections=sections, titles=SECTIONS,
+        totals=totals, count=len(cases), procedures=len(procedures), custom=config is not None, checks=checks,
     )
 
 
