@@ -6,6 +6,8 @@ or complete key. The report uses the same groups.
 ## Selection rules
 
 Use `lurker-test all --build BUILD_ID` for all eleven hosts.
+Add `--suite cli` to run all seven CLI groups without desktop or helper cases.
+Both selections include B05 and B06.
 Use `lurker-test pilot --build BUILD_ID --host HOST --suite GROUP` for a group.
 Use `all` as the host for all eleven. A pilot can select `cli` or `desktop`.
 Repeat `--suite` to combine groups. Keep group selection separate from named
@@ -50,6 +52,33 @@ and [experimental format module](../../tools/qa/src/planning/experimental_filesy
 are disabled. A suite name, key, host permission or campaign cannot override
 these exclusions. B05 and B06 are automatic operations. A user cannot select
 them as product cases. Source validation and package creation belong to Build.
+
+## Host exclusions
+
+Use [test-exclusions.toml](../../tools/conf/test-exclusions.toml) next to
+the site file. If you use `--config`, put the exclusion file in the same
+directory as that site file. Review the rules after a change to the
+packages or kernel. A new round reads the file once. The worker and report
+use the saved rules. A change cannot alter an earlier round.
+
+Each `[[exclusions]]` table needs `hosts`, `cases` and a short `reason`.
+Select at least one field from `variant`, `filesystem` and `backend`.
+All fields must match the key. Use exact values. The planner rejects
+unknown hosts, duplicate matches and rules that match no case in the
+full host plan. A rule can select only CLI product cases.
+
+For example, select A02 with `variant = "gnupg-add"` to exclude only
+recipient addition. A rule with V01 and V02 and a `filesystem` value
+applies to all matching vault methods on the listed hosts.
+
+A rule keeps the key in the plan. The worker skips the case before it
+prepares the fixture. The [report](REPORT.md#classify-each-planned-key)
+shows the reason. The planner does not query GnuPG for recipient support.
+The other GnuPG cases still run. Keep product failures in the report.
+
+For an old site with a GnuPG rule, move the rule to the new file and
+remove the old setting. The planner accepts the old rule only if the
+exclusion file is absent.
 
 ## Execution order
 

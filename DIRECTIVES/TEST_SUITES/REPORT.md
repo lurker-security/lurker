@@ -50,12 +50,22 @@ product key once. Show B05 and B06 separately as host operations.
 
 | Status | Meaning |
 | --- | --- |
-| NOT RUN | No execution result is available yet. |
+| NOT RUN | The case has no result. A stop request can prevent it from starting. |
+| NOT APPLICABLE | A saved host rule excludes this case. The report shows the reason. |
 | RUNNING | The worker has started this case. |
 | PASS | The required checks passed. |
 | FAIL | A required check failed. |
 | BLOCKED | A prerequisite or dependency prevented the check. |
 | ERROR | The script, transfer, evidence or worker could not provide a valid result. |
+
+The pass rate is the number of passes divided by the sum of passes and
+failures. If that sum is zero, report no completed cases. An excluded
+case stays in the planned count. It cannot prevent a `PASS` verdict.
+
+An [abort](ROUND.md#stop-a-round) gives a partial report. The report
+shows the round ID and sets `interrupted` to `true` in `results.json`.
+Keep completed results. Use `NOT RUN` for cases that the stop request
+prevented. Use `ERROR` for a case that started but lost its result.
 
 Add the counts across the selected hosts. A product failure gives `FAIL`.
 Otherwise, any unresolved case, failed host operation, missing cleanup or

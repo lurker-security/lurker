@@ -6,14 +6,21 @@ Run this command in Bash on the coordinator. Use the ID of a published release.
 lurker-test all --build BUILD_ID
 ```
 
-The command selects the applicable product cases on 11 hosts. It waits for
-the workers, collects their reports and prints `qualification_report`.
+For a CLI round on all 11 hosts, use this command instead.
+
+```bash
+lurker-test all --build BUILD_ID --suite cli
+```
+
+Both commands use the [host exclusions](CASE_SELECTION.md#host-exclusions).
+The coordinator prints the round ID. It waits for the workers, collects
+their reports and prints `qualification_report`.
 Open that file. Copy its parent directory to keep the report and all its
 evidence together. Use `lurker-test verify-report DIRECTORY` to check the copy.
 
 Use the [tool guide](../../tools/README.md) for installation and
 [site settings](../ENVIRONMENT_SETUP/INVENTORY.md). See the
-[round procedure](ROUND.md) for a pilot, recovery or offline replay.
+[round procedure](ROUND.md) to stop a round, run a pilot, recover a host or check a report.
 
 ## Scope
 

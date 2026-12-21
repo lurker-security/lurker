@@ -98,6 +98,15 @@ It tests the installed CLI and desktop on all 11 hosts and waits for their repor
 lurker-test all --build BUILD_ID
 ```
 
+For a CLI round on all 11 hosts, use
+`lurker-test all --build BUILD_ID --suite cli`. Check
+[the host exclusions](../DIRECTIVES/TEST_SUITES/CASE_SELECTION.md#host-exclusions)
+after package or kernel changes.
+
+To [stop a round](../DIRECTIVES/TEST_SUITES/ROUND.md#stop-a-round), run
+`lurker-test abort --round ROUND_ID` from a second shell. Wait for the
+current cases to finish and the coordinator to publish the partial report.
+
 The last `qualification_report` line gives the path to `report/index.html`.
 Open the file in a browser. Copy the complete `report/` directory to keep
 the host reports, screenshots, test logs, results and manifests together.

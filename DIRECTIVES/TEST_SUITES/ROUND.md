@@ -14,7 +14,11 @@ the ID of the [published release](../BUILD_AND_PACKAGING/packaging/package-inter
 lurker-test all --build BUILD_ID
 ```
 
-The command reads `tools/conf/site.toml`. Use `--config PATH` for another
+Add `--suite cli` for a complete CLI round on the same hosts. This selection
+omits desktop and helper cases. B05 and B06 still run.
+
+The command reads `tools/conf/site.toml` and the adjacent
+[exclusion file](CASE_SELECTION.md#host-exclusions). Use `--config PATH` for another
 site file. Use the 11 assigned hosts. The scripts select the product cases,
 run them, restore the installation when safe, collect the host packages
 and publish the consolidated report. No operator or model supplies input
@@ -68,6 +72,25 @@ product cases. A pilot without a selection uses the smoke suite. The
 planner adds dependencies, B05 and B06. It refuses direct selection of
 host operations, physical disk tests and experimental filesystem tests.
 
+## Stop a round
+
+In a second shell on the coordinator, use the ID from `qualification_round`.
+Use the same site file.
+
+```bash
+lurker-test abort --round ROUND_ID
+```
+
+The command saves the stop request for that round. It stops new launches.
+A worker finishes the current case and its cleanup. This can include a
+planned restart. It skips the remaining product cases and attempts B06
+if it installed or checked the product. It keeps the lock if it cannot
+prove that release is safe.
+
+Wait for the partial report. It identifies the stopped round and keeps
+completed results and evidence. Use `collect` if a host was unavailable.
+Collection keeps the stop request active. Use a new round to run cases again.
+
 ## Resume collection
 
 After a coordinator interruption, use the original round ID.
@@ -94,6 +117,11 @@ The recovery command accepts specific recorded failure states. It checks
 the original assignment, ownership and native resource records. It stops
 if the evidence cannot establish safe cleanup. On success it records the
 release under `recovery/HOST/`. It does not change the test verdict.
+
+For a stopped worker from an earlier boot, collect its saved case records
+first. The recovery command checks the original lock, package transaction
+and resource records. A change of boot ID alone does not permit cleanup.
+Keep the lock and records if a check fails.
 Do not remove a lock, change a running job or retry a product step by hand.
 
 ## Automatic cleanup
@@ -348,7 +376,7 @@ Commit the job identity on the host before launch. Use one launch token per host
 On reconnect, read the persisted token and worker state before any dispatch decision.
 Follow the [adaptive polling rules](ROUND.md#adaptive-ssh-polling). Keep the last observed case state while SSH is unavailable.
 Each worker writes a receipt on its host when a case finishes. During normal polling, the coordinator prints the last reported case, count and time and saves them in `launch/HOST/progress.json`.
-A pending snapshot can show RUNNING for that case. Only verified evidence can establish a completed result. If a worker dies before it publishes the bundle, local receipts may be absent from the central report. Apply the [six case statuses](REPORT.md#classify-each-planned-key).
+A pending snapshot can show RUNNING for that case. Only verified evidence can establish a completed result. If a worker dies before it publishes the bundle, local receipts may be absent from the central report. Apply the [case statuses](REPORT.md#classify-each-planned-key).
 If the coordinator exits, use `collect` with the same round ID.
 Collect terminal receipts without rerunning tests. Preserve the first failed observation.
 Use a new round ID for a new test attempt.
