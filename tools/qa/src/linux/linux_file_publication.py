@@ -17,15 +17,15 @@ DELETE_SELF = 0x0400
 MOVE_SELF = 0x0800
 OVERFLOW = 0x4000
 IGNORED = 0x8000
+ISDIR = 0x40000000
 WATCH_MASK = MODIFY | ATTRIB | CLOSE_WRITE | MOVED_FROM | MOVED_TO | CREATE | DELETE | DELETE_SELF | MOVE_SELF
 INOTIFY_EVENT = struct.Struct('=iIII')
 
 
-def publish_events(data, watch, name, pid):
-    """Require the paired rename and an already written stage. Reject writes to the destination."""
-    if type(pid) is not int or pid < 1 or len(data) > 32768:
+def publish_events(data, watch, name):
+    """Observe one rename into the parent of a private staging directory."""
+    if len(data) > 32768:
         raise ValueError('replacement publication event data is outside its bound')
-    stage_pattern = rb'\.' + re.escape(name) + rb'\.lurker-tmp-' + str(pid).encode() + rb'-[1-9][0-9]{0,29}-(?:0|[1-9][0-9]{0,3})'
     events = []
     cursor = 0
     while cursor < len(data):
@@ -41,15 +41,16 @@ def publish_events(data, watch, name, pid):
             raise ValueError('replacement publication has an invalid event name')
         events.append((leaf, mask, cookie))
         cursor += length
-    destinations = [(index, mask, cookie) for index, (leaf, mask, cookie) in enumerate(events) if leaf == name]
-    if len(destinations) != 1:
+    # The CLI renames container from a child directory. This watch can see
+    # only MOVED_TO. Require the directory to appear and disappear in order.
+    if len(events) < 3:
         return False
-    index, mask, cookie = destinations[0]
-    if mask != MOVED_TO or cookie == 0 or index == 0:
+    stage = events[0][0]
+    if (not re.fullmatch(rb'\.lurker-vault-[A-Za-z0-9]{6}', stage)
+            or events[0] != (stage, CREATE | ISDIR, 0) or events[-1] != (stage, DELETE | ISDIR, 0)):
         return False
-    stage, stage_move, stage_cookie = events[index - 1]
-    return (stage_move == MOVED_FROM and stage_cookie == cookie and re.fullmatch(stage_pattern, stage) is not None
-            and (stage, CLOSE_WRITE, 0) in events[:index - 1])
+    changes = [event for event in events[1:-1] if event != (stage, ATTRIB | ISDIR, 0)]
+    return len(changes) == 1 and changes[0][:2] == (name, MOVED_TO) and changes[0][2] != 0
 
 
 class ReplacementWatch:
@@ -74,7 +75,7 @@ class ReplacementWatch:
     def close(self):
         os.close(self.descriptor)
 
-    def published(self, name, pid):
+    def published(self, name):
         try:
             first = os.read(self.descriptor, 32768)
         except BlockingIOError:
@@ -82,5 +83,5 @@ class ReplacementWatch:
         try:
             os.read(self.descriptor, 32768)
         except BlockingIOError:
-            return publish_events(first, self.watch, os.fsencode(name), pid)
+            return publish_events(first, self.watch, os.fsencode(name))
         raise ValueError('replacement publication event data exceeded its bound')

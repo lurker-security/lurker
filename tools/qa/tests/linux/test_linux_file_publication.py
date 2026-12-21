@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.linux.linux_file_publication import (CLOSE_WRITE, CREATE, INOTIFY_EVENT, MODIFY, MOVED_FROM, MOVED_TO,
+from lurker_lab.suites.linux.linux_file_publication import (CREATE, DELETE, INOTIFY_EVENT, ISDIR, MODIFY, MOVED_TO,
                                                       OVERFLOW, ReplacementWatch, publish_events)
 from lurker_lab.suites.linux.linux_force import fresh_source_names
 
@@ -14,18 +14,22 @@ def event(leaf, mask, cookie=0, descriptor=3):
 
 
 class FilePublicationTests(unittest.TestCase):
-    def test_replacement_requires_one_paired_rename_after_the_stage_has_closed(self):
-        stage = b'.image.lurker-tmp-12-123456789-0'
-        written = event(stage, CLOSE_WRITE)
-        moved = event(stage, MOVED_FROM, 5) + event(b'image', MOVED_TO, 5)
-        self.assertTrue(publish_events(written + moved, 3, b'image', 12))
-        for data in (moved, written + moved + event(b'image', MODIFY), event(b'image', CREATE) + written + moved,
-                     written + event(stage, MOVED_FROM, 6) + event(b'image', MOVED_TO, 5)):
-            self.assertFalse(publish_events(data, 3, b'image', 12))
-        self.assertFalse(publish_events(written + moved, 3, b'image', 13))
-        for data in (written + moved[:-1], written + moved + event(b'', OVERFLOW, descriptor=-1)):
+    def test_replacement_requires_one_rename_from_a_private_directory(self):
+        stage = b'.lurker-vault-D4x19T'
+        created = event(stage, CREATE | ISDIR)
+        moved = event(b'image', MOVED_TO, 5)
+        deleted = event(stage, DELETE | ISDIR)
+        valid = created + moved + deleted
+        self.assertTrue(publish_events(valid, 3, b'image'))
+        for data in (moved, created + moved, moved + deleted, valid + event(b'image', MODIFY),
+                     created + event(b'image', MODIFY) + moved + deleted, created + moved * 2 + deleted,
+                     created + event(b'image', MOVED_TO) + deleted, created + moved + event(stage, DELETE),
+                     created + moved + event(stage[:-1] + b'A', DELETE | ISDIR),
+                     valid.replace(b'.lurker-vault-', b'.lurker-fault-')):
+            self.assertFalse(publish_events(data, 3, b'image'))
+        for data in (valid[:-1], valid + event(b'', OVERFLOW, descriptor=-1)):
             with self.assertRaises(ValueError):
-                publish_events(data, 3, b'image', 12)
+                publish_events(data, 3, b'image')
 
     @unittest.skipUnless(os.path.isdir('/proc/self/fd') and os.uname().sysname == 'Linux', 'requires Linux inotify')
     def test_native_inotify_reports_write_then_atomic_rename(self):
@@ -37,10 +41,13 @@ class FilePublicationTests(unittest.TestCase):
             try:
                 with ReplacementWatch(descriptor) as watch:
                     self.assertEqual(os.listdir(descriptor), ['image'])
-                    stage = parent / f'.image.lurker-tmp-{os.getpid()}-123456789-0'
+                    directory = parent / '.lurker-vault-H025yb'
+                    directory.mkdir(mode=0o700)
+                    stage = directory / 'container'
                     stage.write_bytes(b'replacement')
                     os.replace(stage, target)
-                    self.assertTrue(watch.published('image', os.getpid()))
+                    directory.rmdir()
+                    self.assertTrue(watch.published('image'))
                     self.assertEqual(fresh_source_names(descriptor), {'image'})
             finally:
                 os.close(descriptor)

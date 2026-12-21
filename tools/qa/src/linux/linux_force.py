@@ -72,7 +72,7 @@ def replace_closed_image(case, frontend, fixture, passphrase, keyfile, baseline)
                                                          prompts, [passphrase] * len(prompts), timeout_seconds=600, **options)
                 terminal_check(case, 'force-closed-terminal-protocol', result)
                 case.check('force-closed-exit', result['exit'])
-                atomic = watch.published('image', result['process']['pid'])
+                atomic = watch.published('image')
             new = os.stat('image', dir_fd=parent, follow_symlinks=False)
             original.seek(0)
             prior_unchanged = hashlib.file_digest(original, 'sha256').hexdigest() == prior
