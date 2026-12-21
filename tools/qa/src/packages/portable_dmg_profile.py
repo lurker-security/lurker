@@ -8,7 +8,7 @@ from lurker_lab.common.records import json_bytes
 from .desktop_assets import icon_digests
 from lurker_lab.suites.bundles import load_json, regular_bytes
 from lurker_lab.common.formats.mach_o import inspect_macho
-from lurker_lab.common.formats.macos_app import PRODUCTS, inspect_app, resolve_member, tree_files
+from lurker_lab.common.formats.macos_app import GENERATED, PRODUCTS, inspect_app, resolve_member, tree_files
 from lurker_lab.common.formats.macos_images import native_plist
 from lurker_lab.suites.macos.macos_tree import validate_app_files
 from lurker_lab.suites.schema import digest, evidence_path
@@ -136,7 +136,9 @@ def app_inputs(root, files, provenance):
             code.add(path)
         else:
             data[path] = sha
-    expected = {}
+    # The Java runtime can contain empty directories. File digests never list them.
+    expected = {name: record for name, record in files.items()
+                if record == {"directory": True} and name.startswith(CRYPTO + "runtime/")}
     for name, sha in data.items():
         target = files[resolve_member(name, files)]
         mode = 0o755 if name == CRYPTO + "lurker-cryptomator" else 0o644
@@ -171,6 +173,9 @@ def audit_app(root: Path, product_commit):
     provenance = {name: load_json(read(path, 16 * 1024**2)) for name, path in MANIFESTS.items()}
     check_provenance(provenance)
     expected = app_inputs(root, files, provenance)
+    extra = sorted(set(files) - set(expected) - GENERATED - {"Contents/Frameworks"})
+    if extra:
+        raise ValueError("Unexpected app payload entries " + ", ".join(extra[:3])[:240])
     audited = inspect_app(root, "arm64", version, expected)
     if audited["files"] != files:
         raise ValueError("Mac app changed during admission")

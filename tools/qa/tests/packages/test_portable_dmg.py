@@ -102,6 +102,15 @@ class DistributionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "link"):
             profile.audit_app(self.root, None)
 
+    def test_empty_java_directories_do_not_authorize_unlisted_files(self):
+        folder = self.root / profile.CRYPTO / "runtime/lib/empty"
+        folder.mkdir()
+        _, inputs = profile.audit_app(self.root, None)
+        self.assertEqual(inputs["files"][profile.CRYPTO + "runtime/lib/empty"], {"directory": True})
+        (folder / "unlisted").write_bytes(b"unlisted")
+        with self.assertRaisesRegex(ValueError, "app payload"):
+            profile.audit_app(self.root, None)
+
     def test_missing_java_and_wrong_cpu_are_rejected(self):
         path = self.root / profile.CRYPTO / "runtime/bin/java"
         path.unlink()
