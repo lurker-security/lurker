@@ -26,7 +26,7 @@ class PreparedHostTests(unittest.TestCase):
                                         set(tools), set(), building)
 
     def test_existing_host_needs_no_receipt_package_manager_or_development_clone(self):
-        with patch("lurker_lab.environment.packages.package_adapter", side_effect=AssertionError("no package database needed")):
+        with patch("lurker_lab.environment.packages.inventory", side_effect=AssertionError("no package database needed")):
             result = self.observe()
         self.assertTrue(result["ready"])
         self.assertEqual(result["tool_ready"], {"python": True})
