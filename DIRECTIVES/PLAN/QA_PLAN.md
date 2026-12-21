@@ -14,9 +14,9 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Check CLI help, subcommands, options, arguments and errors against fixed expectations.
 - [x] Register desktop controls, forms, rendering and actions. Check the drivers with private test data.
 - [ ] Verify the controls on the installed desktop. Check the storage and mismatch forms.
-- [ ] Save safe screenshots and test logs. Check the evidence and reject invalid files.
-- [ ] Generate a separate report package on each host. Use a fixed template.
-- [ ] Collect each package in its own directory. Generate one report on the coordinator.
+- [x] Save safe screenshots and test logs. Check the evidence and reject invalid files.
+- [x] Generate a separate report package on each host. Use a fixed template.
+- [x] Collect each package in its own directory. Generate one report on the coordinator.
 - [ ] Update the specifications, inventory and shell instructions. Check the suite and report tools.
 - [ ] Run the command on all 11 hosts with the supplied release. Wait for collection and report generation.
 - [ ] Check the reports and final status. Fix suite defects. Repeat the command as necessary.
@@ -48,8 +48,12 @@ Keep product failures in the report. Use Setup only for a critical prerequisite.
 - [x] Verify S05, S06, S07 and R06 on DragonFly BSD. The original kernel settings stayed in use.
 - [x] Verify S09 and the nine images on each Linux host in the second pilot.
 - [ ] Separate desktop cases after an early application exit on BSD. Keep the original exit code in the evidence.
-- [ ] Check the Mac files against the assigned manifest. The 16 local checks passed.
-- [ ] Check the Linux vault changes on the installed CLI. The 95 prompt and terminal controls passed.
+- [x] Check the Mac files against the assigned manifest. The 18 local checks passed. The Mac pilot installed and restored the release.
+- [x] Check the Linux vault changes on the installed CLI. The 95 controls passed. Debian passed S03 and R06.
+- [x] Run 22 report and planner checks. Replay both host reports. All 22 Fedora files and 47 Mac files matched.
+- [ ] Check consolidation in a single run on all hosts.
+- [ ] Check S06 on Debian. The desktop closed with a private staged file. Keep the original failure.
+- [ ] Check the Mac fixture records, S07 and window capture. The first Mac report has no screenshot.
 
 ## Initial checks
 
