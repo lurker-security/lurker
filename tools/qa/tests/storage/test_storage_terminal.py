@@ -88,7 +88,7 @@ stage.rename(image)
         context = linux_prompt_context(
             'debian', 'create', str(self.image), str(self.mountpoint), self.owner, create_profile=profile,
         )
-        argv = [str(self.binary), 'create', '--method', 'veracrypt', '--cipher', 'serpent', str(self.image), '--size=512MiB']
+        argv = [str(self.binary), 'create', '--method', 'veracrypt', '--mode', 'privileged', '--cipher', 'serpent', str(self.image), '--size=512MiB']
         header = HIDDEN.replace('sys.argv[2]', 'sys.argv[-2]')
         return self.execute(header + code, argv=argv, storage_context=context, prompts=storage_prompt_sequence(context))
 

@@ -82,6 +82,13 @@ class StorageCommandControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             storage_cli_command('dragonflybsd', *command, filesystem='ufs1', create_profile=profile)
 
+    def test_linux_veracrypt_pins_the_mode_for_every_open(self):
+        for host in LINUX:
+            for phase in ('write', 'append', 'verify'):
+                argv = storage_cli_command(host, '/installed/lurker', 'open-' + phase,
+                                           '/private/image', '/fixture/mount', open_backend='veracrypt')
+                self.assertEqual(argv[2:-2], ['--method', 'veracrypt', '--mode', 'privileged'])
+
     def test_unsafe_paths_unknown_actions_and_invalid_credentials_are_refused(self):
         for image,point in (('/dev/loop0','/mount'),('/tmp/../vault','/mount'),('/vault','/vault/mount'),
                             ('relative','/mount'),('//vault','/mount'),('/vault','/'),('/vault\n','/mount')):
