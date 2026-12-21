@@ -38,9 +38,12 @@ elif action in ('scramble', 'shred'):
     path = Path(args[0]).absolute()
     assert path.parent == Path.cwd() / 'payload'
     if path.is_symlink() or path.stat().st_nlink != 1:
+        assert os.ttyname(0) == os.ttyname(1)
         print('Choose one regular file without symbolic or additional hard links.')
         sys.exit(1)
+    import termios
     assert sys.stdin.isatty()
+    assert not termios.tcgetattr(0)[3] & (termios.ECHO | termios.ECHONL)
     if input('Type the action name to continue: ') != action:
         print('Cancelled.')
         sys.exit(1)

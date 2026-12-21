@@ -179,7 +179,7 @@ def _idle_sessions(case, inputs, identity, environment):
 
 # Give stdin a private terminal with one public answer. Keep the original
 # process and output channels under the existing terminal observer.
-_PUBLIC_ANSWER = """import os,stat,sys
+_PUBLIC_ANSWER = """import os,stat,sys,termios
 answer,binary,action,path,*identity=sys.argv[1:]
 if (action not in ('scramble','shred') or answer not in ('cancel',action)
         or path not in ('payload/link','payload/target') or os.path.islink('payload')):
@@ -191,6 +191,10 @@ if answer==action:
             or [file.st_dev,file.st_ino,file.st_size]!=list(map(int,identity))):
         raise SystemExit(126)
 master,slave=os.openpty()
+# No reader drains echo from this input-only terminal.
+settings=termios.tcgetattr(slave)
+settings[3]&=~(termios.ECHO|termios.ECHONL)
+termios.tcsetattr(slave,termios.TCSANOW,settings)
 os.dup2(slave,0)
 os.close(slave)
 os.set_inheritable(master,True)
@@ -206,9 +210,12 @@ def _shredder(case, inputs, binary, environment, action):
     data = bytes(range(256)) * 528
     atomic_bytes(source, data)
 
-    def run(label, path, answer="cancel"):
-        argv = [inputs.tools["python"], "-c", _PUBLIC_ANSWER, answer, binary, action,
-                str(path.relative_to(case.work)), str(original.st_dev), str(original.st_ino), str(original.st_size)]
+    def run(label, path, answer=None):
+        name = str(path.relative_to(case.work))
+        argv = [binary, action, name]
+        if answer is not None:
+            argv = [inputs.tools["python"], "-c", _PUBLIC_ANSWER, answer, *argv,
+                    str(original.st_dev), str(original.st_ino), str(original.st_size)]
         result = case.private_operation(label, argv, case.work, environment, inputs, timeout_seconds=30)
         _check_result(case, label, result)
 
@@ -221,7 +228,7 @@ def _shredder(case, inputs, binary, environment, action):
         os.link(source, link)
         run("refuse-hard-link", source)
         link.unlink()
-        run("cancel", source)
+        run("cancel", source, "cancel")
         case.check("original-preserved", os.path.lexists(source) and os.path.samestat(original, source.lstat())
                    and source.lstat().st_nlink == 1 and stream.read(len(data) + 1) == data)
         run("confirm", source, action)
