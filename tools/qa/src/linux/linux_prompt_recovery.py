@@ -48,7 +48,8 @@ def recovery_inputs(target):
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
             or (r['id'] in {'L02', 'R06', 'S04', 'S06', 'V02'}
-                or r['key'] == f'{host}/L03/luks/btrfs/inner/file/mixed/cli/keyfile/aes/default'
+                or r['key'] in {f'{host}/L03/luks/btrfs/inner/file/mixed/cli/{method}/aes/default'
+                                for method in ('keyfile', 'passphrase')}
                 or r['key'] == f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default')
             and Path(case_path(r['key'])).stem in retained)]
     ids = sorted(r['id'] for r in rows)
@@ -95,6 +96,10 @@ def recovery_inputs(target):
         raise ValueError('The retained host does not match its storage fixture.')
     before = evidence(selected, 'storage-before')
     step = cases[selected]['steps'][-1]['id']
+    if selected == 'L03' and step == 'open-write-completed':
+        from .linux_open_refusal import open_inputs
+        bound, request = open_inputs(cases[selected], evidence, expected, job, package)
+        return python, installed, package, bound, request, before
     if selected == 'S04':
         helper = evidence(selected, 'create-private-json')
         source = failed_create_source(helper)
@@ -219,7 +224,10 @@ def recover_linux(root, site, host):
 
                 observed = fixture('inspect')
                 helper_failure = isinstance(result, dict) and set(result) == {'failed_source'}
-                if isinstance(result, dict) and set(result) == {'replacement', 'job'}:
+                if isinstance(result, dict) and 'open_refusal' in result:
+                    from .linux_open_refusal import release_open
+                    release_open(target, python, result, fixture, expected, observed)
+                elif isinstance(result, dict) and set(result) == {'replacement', 'job'}:
                     from .linux_force_recovery import keyfile_cleanup_program, retire_replacement
                     if run(target, python, inventory_program(), dict(action='inventory', before=before)) is not True:
                         raise ValueError('The original inventory differs before retirement.')

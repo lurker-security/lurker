@@ -1,11 +1,13 @@
 """Reject recovery of ambiguous prompts. These controls never access a real process."""
 
 from pathlib import Path
+from types import SimpleNamespace
 import json
 import tempfile
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.suites.linux import linux_open_refusal as opening
 from lurker_lab.suites.linux.linux_prompt_refusal import cancel_refusal, refusal_program, refused_format
 
 
@@ -65,6 +67,55 @@ class RejectedFormat(unittest.TestCase):
         self.assertTrue(scope['storage_restored'](before, before))
         self.assertFalse(scope['storage_restored'](before, before | dict(mounts=[{'device': '7:9'}])))
         self.assertFalse(scope['storage_restored'](before, before | dict(devices=[{'name': 'new-disk'}])))
+
+    def test_l03_requires_an_unchanged_source_and_no_input(self):
+        job = self.dir.parent
+        case = dict(key='fedora/L03/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default',
+                    steps=[dict(id='open-write-completed', status='FAIL')])
+        binary = '/usr/lib/lurker/bin/lurker'
+        package = dict(files={binary[1:] + suffix: dict(sha256='a' * 64) for suffix in ('', '-helper')})
+        claim = self.claim | dict(transaction='fixture', mountpoint='/private/mnt', profile=None)
+        image = dict(uid=1000, gid=1000, device=1, inode=2, bytes=536870912, links=1, mode=0o100600)
+        bound = dict(claim=claim | dict(source=image, profile={'test': True}),
+                     state=dict(status='closed', next_phase=0, current_chain=None))
+        result = self.result | dict(log=str(job / 'open-write/observed.log'),
+                                    argv=[binary, 'mount', '--method', 'luks2', self.image, claim['mountpoint']])
+        resources = [dict(pid=pid, kind=kind, reason='protocol', operation=str(job / 'open-write'))
+                     for pid, kind in ((100, 'terminal-guardian'), (101, 'process'))]
+        resources.append(dict(kind='installed-storage-fixture', operation=str(job), reason='protocol',
+                              transaction='fixture'))
+
+        def evidence(identifier, name):
+            return {'storage-fixture-2-bind-source-observation': bound, 'open-write-terminal': result,
+                    'retained-resources': dict(resources=resources)}[name]
+
+        args = case, evidence, dict(claim=claim), job, package
+        self.assertEqual(opening.open_inputs(*args)[0], bound)
+        for change in (dict(prompts=1), dict(exit=0), dict(argv=['other']), dict(terminal_eof=True),
+                       dict(protocol_error='deadline'), dict(retained=False), dict(process=dict(pid=4))):
+            with self.subTest(change=change), patch.dict(result, change), self.assertRaises(ValueError):
+                opening.open_inputs(*args)
+        with patch.dict(image, uid=1001), self.assertRaises(ValueError):
+            opening.open_inputs(*args)
+
+    def test_inspection_cannot_interrupt_and_a_changed_reader_is_refused(self):
+        self.assertNotIn('pidfd_send_signal', opening.reader_program(inspect_only=True))
+        scope = {}
+        exec(opening.reader_program().rsplit('\nprint(', 1)[0], scope)
+        records = iter([dict(pid=3, start_ticks=5), dict(pid=3, start_ticks=6)])
+        scope['blocked_reader'] = lambda _: next(records)
+        with (patch('os.pidfd_open', return_value=11, create=True), patch('os.close') as close,
+              patch('signal.pidfd_send_signal', create=True) as send):
+            with self.assertRaisesRegex(ValueError, 'changed'):
+                scope['interrupt_reader']({})
+            send.assert_not_called()
+            close.assert_called_once_with(11)
+
+    def test_a_changed_fixture_never_dispatches_a_command(self):
+        changed = dict(claim={'changed': True}, state=dict(status='closed', release={}))
+        with (patch.object(opening, 'run') as run, self.assertRaises(ValueError)):
+            opening.release_open(SimpleNamespace(output=self.dir), 'python', {}, None, dict(claim={}), changed)
+        run.assert_not_called()
 
     def test_private_interpreter_can_load_the_observer_without_the_suite(self):
         source = refusal_program()
