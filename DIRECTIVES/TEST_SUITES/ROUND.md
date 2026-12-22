@@ -136,6 +136,8 @@ If the terminal reports a protocol error, wait for both processes to exit.
 Match the refusal receipt and both names to the original private file.
 Verify the session, both mounts, the vnode and the UFS2 filesystem ID.
 Use the installed CLI to close the image. Keep the original failure.
+For a late OpenBSD V07 refusal, verify the terminal exit, original
+destination, timestamps, bytes, file lock and storage inventory.
 
 OpenBSD can omit the start time of a zombie process. Accept the short
 row only for state `Z`. After a failed read-only package check, verify

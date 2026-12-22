@@ -27,6 +27,15 @@ class DestinationRecoveryTests(unittest.TestCase):
         self.path.write_bytes(b'X' * len(SENTINEL))
         self.assertFalse(self.verify())
 
+    def test_refusal_requires_the_original_inode_and_timestamps(self):
+        info = self.path.stat()
+        original = dict(device=info.st_dev, inode=info.st_ino, gid=info.st_gid,
+                        mtime_ns=info.st_mtime_ns, ctime_ns=info.st_ctime_ns)
+        self.assertTrue(verify_destination(self.work, os.getuid(), SENTINEL, original))
+        for key, value in original.items():
+            with self.subTest(field=key):
+                self.assertFalse(verify_destination(self.work, os.getuid(), SENTINEL, original | {key: value+1}))
+
     def test_another_file_link_or_lease_stops_release(self):
         other = self.work / 'elsewhere'
         other.hardlink_to(self.path)

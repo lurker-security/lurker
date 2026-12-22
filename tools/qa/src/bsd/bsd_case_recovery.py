@@ -11,6 +11,7 @@ from ..classification import case_path
 from ..collection import collection_lock
 from ..netbsd import netbsd_mutation
 from ..openbsd import openbsd_mutation
+from ..openbsd.openbsd_veracrypt_recovery import close_exchange, verify_refusal_exit
 from ..packages import pkg_mutation
 from ..packages.retained_host import RetainedHost, run
 from ..schema import digest
@@ -73,6 +74,27 @@ def recovery_inputs(target):
         from ..openbsd.openbsd_desktop_recovery import desktop_inputs
         return python, transaction, artifact, work, *desktop_inputs(target, case, work, evidence)
     before = evidence('V07', 'before-storage')
+    if host == 'openbsd' and case['key'] == bsd_destination_recipe(host, 'veracrypt')['key'] and any(
+            path.endswith('-refuse-terminal.json') for path in case['evidence']):
+        terminal = evidence('V07', 'refuse-terminal')
+        op = work / 'refuse'
+        original = evidence('V07', 'destination-before')
+        args = [target.identity.sudo, '-n', '--', '/usr/local/bin/lurker', 'create', '--method', 'veracrypt',
+                '--filesystem', 'ufs2', str(work / 'payload/existing-container'), '--size=512MiB']
+        expected = [dict(terminal[role], kind=kind, reason='protocol', operation=str(op))
+                    for role, kind in (('guardian', 'terminal-guardian'), ('process', 'process'))]
+        if (case['reason'] != 'assertion' or before['valid'] is not True
+                or [(s['id'], s['status']) for s in case['steps']] != [
+                    ('installed-artifact-match', 'PASS'), ('native-state-readable', 'PASS'),
+                    ('fixture-ready', 'PASS'), ('refuse-terminal-protocol', 'FAIL')]
+                or terminal['argv'] != args or terminal['log'] != str(op / 'observed.log')
+                or terminal['status'] != 'protocol-error' or terminal['protocol_error'] != 'authorization-prompt'
+                or terminal['prompts'] != 0 or terminal['diagnostics'] != {'existing-destination': True}
+                or terminal['exit'] is not None or terminal['retained'] is not True
+                or original['sha256'] != hashlib.sha256(SENTINEL).hexdigest()
+                or evidence('V07', 'retained-resources')['resources'] != expected):
+            raise ValueError('The original destination refusal differs.')
+        return python, transaction, artifact, work, before, None, dict(terminal=terminal, destination=original)
     if (case['key'] != bsd_destination_recipe(host, case['key'].split('/')[2])['key']
             or [(s['id'], s['status']) for s in case['steps']] != [
                 ('installed-artifact-match', 'PASS'), ('native-state-readable', 'PASS'), ('fixture-ready', 'FAIL')]
@@ -85,7 +107,7 @@ def recovery_inputs(target):
     return python, transaction, artifact, work, before, None, []
 
 
-def verify_destination(work, uid, marker):
+def verify_destination(work, uid, marker, original=None):
     """Keep the original marker. Check its private parent, bytes and lease."""
     import fcntl
     import os
@@ -104,6 +126,10 @@ def verify_destination(work, uid, marker):
         if (info.st_mode != 0o100600 or info.st_nlink != 1 or info.st_size != len(marker)
                 or info.st_uid != uid or info.st_gid not in {os.getgid(), parent.st_gid}):
             return False
+        if original is not None and any(original[field] != value for field, value in (
+                ('device', info.st_dev), ('inode', info.st_ino), ('gid', info.st_gid),
+                ('mtime_ns', info.st_mtime_ns), ('ctime_ns', info.st_ctime_ns))):
+            return False
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return os.read(fd, len(marker) + 1) == marker and os.path.samestat(info, path.lstat())
     finally:
@@ -117,6 +143,8 @@ def verify_state(request):
     import sys
     import tempfile
 
+    if 'destination' in request:
+        verify_refusal_exit(request['terminal'], request['uid'])
     if request['pids']:
         import os
         for pid in request['pids']:
@@ -125,7 +153,7 @@ def verify_state(request):
             except ProcessLookupError:
                 continue
             raise ValueError('A retained desktop process ID is still in use.')
-    elif not request.get('released') and not verify_destination(request['work'], request['uid'], SENTINEL):
+    elif not request.get('released') and not verify_destination(request['work'], request['uid'], SENTINEL, request.get('destination')):
         raise ValueError('The destination changed.')
     archive = Path(request['archive'])
     if archive.is_symlink() or hashlib.sha256(archive.read_bytes()).hexdigest() != request['sha256']:
@@ -166,9 +194,13 @@ def recover_bsd(root, site, host):
                         return run(target, launch['python'], program, request, timeout=180)
 
                     if host == 'openbsd' and isinstance(resource, dict):
-                        from ..openbsd.openbsd_veracrypt_recovery import close_exchange
-                        request.update(pids=[], released=True)
-                        close_exchange(target, python, resource, observe, before)
+                        request.update(pids=[])
+                        if 'destination' in resource:
+                            program = inspect.getsource(verify_refusal_exit) + '\n' + program
+                            request.update(resource)
+                        else:
+                            request.update(released=True)
+                            close_exchange(target, python, resource, observe, before)
                     if observe() != before:
                         raise ValueError('The original BSD storage inventory changed.')
                 if desktop:

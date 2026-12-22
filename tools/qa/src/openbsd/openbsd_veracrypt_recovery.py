@@ -88,12 +88,35 @@ def exchange_inputs(target, case, work, evidence):
                              source=source, hashes=hashes, uid=target.identity.uid, **extra)
 
 
+def verify_refusal_exit(terminal, uid):
+    import json
+    import os
+    from pathlib import Path
+
+    for role in ("process", "guardian"):
+        pid = terminal[role]["pid"]
+        if type(pid) is not int or pid <= 1:
+            raise ValueError("Invalid terminal process.")
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            continue
+        raise ValueError("An original process ID is still in use.")
+    receipt = Path(terminal["log"]).with_name("eventual.json")
+    meta = receipt.lstat()
+    if (receipt.resolve(strict=True) != receipt or meta.st_mode != 0o100600 or meta.st_uid != uid
+            or meta.st_nlink != 1 or meta.st_size > 4096):
+        raise ValueError("The terminal exit receipt changed.")
+    end = json.loads(receipt.read_bytes())
+    if (end["schema"] != 1 or end["process"] != terminal["process"] or end["exit"] != 1
+            or end["ended"] < terminal["ended"]):
+        raise ValueError("The original CLI refusal did not finish.")
+
+
 def check_files(request):
     import hashlib
     import os
     from pathlib import Path
-
-    import json
 
     source = Path(request["source"])
     terminal = request.get("terminal")
@@ -106,24 +129,7 @@ def check_files(request):
         alias = source.with_name("duplicate-source")
         if not os.path.samestat(info, alias.lstat()):
             raise ValueError("The hard link no longer names the original image.")
-        for role in ("process", "guardian"):
-            pid = terminal[role]["pid"]
-            if type(pid) is not int or pid <= 1:
-                raise ValueError("Invalid terminal process.")
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                continue
-            raise ValueError("An original process ID is still in use.")
-        receipt = Path(terminal["log"]).with_name("eventual.json")
-        meta = receipt.lstat()
-        if (receipt.resolve(strict=True) != receipt or meta.st_mode != 0o100600 or meta.st_uid != info.st_uid
-                or meta.st_nlink != 1 or meta.st_size > 4096):
-            raise ValueError("The terminal exit receipt changed.")
-        end = json.loads(receipt.read_bytes())
-        if (end["schema"] != 1 or end["process"] != terminal["process"] or end["exit"] != 1
-                or end["ended"] < terminal["ended"]):
-            raise ValueError("The original CLI refusal did not finish.")
+        verify_refusal_exit(terminal, info.st_uid)
     for name, digest in request["hashes"].items():
         path = Path(name).resolve(strict=True)
         if any(p.stat().st_uid != 0 or p.stat().st_mode & 0o022 for p in (path, *path.parents)):
@@ -136,7 +142,7 @@ def check_files(request):
 
 def close_exchange(target, python, claim, observe, before):
     admin = [target.identity.sudo, "-n", "--"]
-    program = "import json,sys\n" + getsource(check_files) + "\nprint(json.dumps(check_files(json.load(sys.stdin))))"
+    program = "import json,sys\n" + getsource(verify_refusal_exit) + "\n" + getsource(check_files) + "\nprint(json.dumps(check_files(json.load(sys.stdin))))"
     info = run(target, python, program, claim)
 
     def sessions():
