@@ -152,6 +152,16 @@ sys.exit(1)
             self.assertNotIn(b"private-name", (self.root / name).read_bytes())
         self.assert_private()
 
+    def test_authorization_text_cannot_trigger_a_reply_or_publish_a_hostname(self):
+        code = HIDDEN + "tty.write(b'sudo: unable to resolve host private-name\\n');sys.exit(1)\n"
+        result = self.execute(code, prompts=[], credentials=[], withhold_output=True)
+        self.assertEqual((result['protocol_error'], result['prompts'], result['exit']), ('authorization-prompt', 0, 1))
+        self.assertFalse(result['protocol_valid'])
+        self.assertEqual(result['error_terms'], ['sudo:', 'unable to resolve host'])
+        for name in ('result.json', 'terminal.log'):
+            self.assertNotIn(b'private-name', (self.root / name).read_bytes())
+        self.assert_private()
+
     def test_native_header_transcript_is_withheld_with_only_metadata_published(self):
         transcript = self.base / 'native-header-output'
         transcript.write_bytes(TCRYPT_TRANSCRIPT)

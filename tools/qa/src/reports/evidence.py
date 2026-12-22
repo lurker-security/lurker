@@ -81,8 +81,12 @@ def command_diagnosis(case, bundle, stem):
                 return None
             messages = []
             if suffix in {"-terminal-protocol", "-completed"} and exited_during_prompts(result):
-                when = "before the first reply" if result["prompts"] == 0 else "after two replies"
-                messages.append(f"The command exited with code {result['exit']} {when}.")
+                if result["protocol_error"] == "authorization-prompt":
+                    messages.append("The terminal check detected authorization text. The suite sent no reply.")
+                    messages.append(f"The command exited with code {result['exit']}.")
+                else:
+                    when = "before the first reply" if result["prompts"] == 0 else "after two replies"
+                    messages.append(f"The command exited with code {result['exit']} {when}.")
             elif result.get("protocol_valid") is not True:
                 return None
             record = result.get("response") if source == "private-json" else result

@@ -116,6 +116,18 @@ class PublicEvidenceTests(unittest.TestCase):
             with patch.dict(record, change):
                 self.assertIsNone(command_diagnosis(case, bundle, "test"))
 
+    def test_authorization_text_is_not_proof_that_a_password_was_requested(self):
+        from lurker_lab.suites.reports.evidence import command_diagnosis
+        case = SimpleNamespace(first_step="refuse-terminal-protocol", observation={"evidence": ["evidence/test-refuse-terminal.json"]})
+        record = dict(status="protocol-error", protocol_valid=False, protocol_error="authorization-prompt",
+                      terminal_eof=True, retained=False, prompts=0, exit=1, error_terms=["sudo:", "a password is required"])
+        bundle = SimpleNamespace(json=lambda _: record)
+        message = command_diagnosis(case, bundle, "test")
+        self.assertIn("detected authorization text", message)
+        self.assertIn("a password is required", message)
+        record["prompts"] = 1
+        self.assertIsNone(command_diagnosis(case, bundle, "test"))
+
     def test_failed_format_requires_proof_of_formatter_exit(self):
         from lurker_lab.suites.reports.evidence import command_diagnosis
         case = SimpleNamespace(first_step="create-completed", observation={"evidence": ["evidence/test-create-terminal.json"]})
