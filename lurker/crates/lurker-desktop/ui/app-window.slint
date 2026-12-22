@@ -392,12 +392,14 @@ export component MainWindow inherits Window {
                                         width: field-row.label-width; wrap: word-wrap;
                                         vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
                                     }
-                                    if f.kind == "mount": Tick {
-                                        y: (parent.height - self.height) / 2;
-                                        label: "Mount"; checked: f.checked;
-                                        toggle => { f.checked = !f.checked; root.destination-edited(); }
+                                    if f.kind == "mount": Rectangle {
+                                        width: 34px * Style.z; height: Style.control-height;
+                                        Tick {
+                                            x: 0; y: (parent.height - self.height) / 2;
+                                            label: "Mount"; checked: f.checked;
+                                            toggle => { f.checked = !f.checked; root.destination-edited(); }
+                                        }
                                     }
-                                    if f.kind == "mount": Rectangle { width: 12px * Style.z; }
                                     property <bool> locked: root.dialog-live && f.key == "@source";
                                     if locked: PathPreview { height: Style.control-height; path: f.value; directory: root.form-tab == 1; }
                                     if !locked && f.alternatives.length > 0: Expander {
