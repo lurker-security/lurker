@@ -37,6 +37,18 @@ def directory_id(path):
     return {'device': info.st_dev, 'inode': info.st_ino, 'uid': info.st_uid}
 
 
+def completed_workload(entry, result):
+    """A mounted file workload records its actions inside the command that ran it."""
+    intent = load_json(bounded_regular_file(entry / 'intent.json', 1024 * 1024))
+    claim = bounded_regular_file(entry / 'claim.json', 1024 * 1024)
+    if ('argv' in intent or not {'phase', 'mount', 'pid', 'actions'} <= intent.keys()
+            or result['claim_sha256'] != hashlib.sha256(claim).hexdigest()):
+        return False
+    recorded = load_json(claim)
+    return (all(recorded.get(key) == value for key, value in intent.items())
+            and result['phase'] == intent['phase'] and result['mount'] == intent['mount'])
+
+
 def commands_closed(work, supervisors=()):
     """Every launch must have a final observation. Do not follow private trees."""
     for entry in work.iterdir():
@@ -48,7 +60,11 @@ def commands_closed(work, supervisors=()):
             continue
         try:
             result = load_json(bounded_regular_file(entry / 'result.json', 4 * 1024 * 1024))
-        except FileNotFoundError:
+            if result.get('status') in {'PASS', 'FAIL'} and 'claim_sha256' in result:
+                if not completed_workload(entry, result):
+                    return False
+                continue
+        except (FileNotFoundError, ValueError, TypeError, KeyError):
             return False
         stopped = (result.get('status') == 'timeout' and 'exit' in result and result['exit'] is None
                    and result.get('log') == str(entry / 'observed.log'))
@@ -62,6 +78,7 @@ class CaseResources:
         self.case = case
         self.inputs = context.get('inputs') if context else None
         self.recipients = self.isolation = None
+        self.closed_supervisors = set()
         self.directory = None
         self.storage = self.vault = None
         self.isolated = False
@@ -118,7 +135,7 @@ class CaseResources:
 
     def commands_closed(self):
         scopes = self.recipients.scopes.values() if self.recipients else ()
-        return commands_closed(self.case.work, {scope.root for scope in scopes})
+        return commands_closed(self.case.work, self.closed_supervisors | {scope.root for scope in scopes})
 
     def run_granted(self, grant, actions):
         """Run actions only after recording the original fixture identity."""

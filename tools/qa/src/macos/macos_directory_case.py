@@ -197,6 +197,8 @@ class MacDirectoryLifecycle(MacImageLifecycle):
                     self.native('close-owned-vault', self.close_arguments(), cleanup=True)
                 if not self.retire_backing('directory-cleanup-retire', cleanup=True):
                     return {'clean': False, 'problem': 'native backing release unresolved'}
+                if self.launch is not None and 'resources' in vars(self.case):
+                    self.case.resources.closed_supervisors.add(self.case.work / 'backing-driver')
             return cleanup_private_trees(self.case)
         except (OSError, ValueError, TypeError, KeyError) as error:
             return {'clean': False, 'problem': str(error)}

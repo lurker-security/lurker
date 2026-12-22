@@ -15,6 +15,7 @@ from lurker_lab.suites.cases import Case
 from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.interfaces.private_cleanup import grant_directories, private_payload
 from lurker_lab.suites.planning.catalog import assertion, key_for
+from lurker_lab.suites.resources import commands_closed
 
 
 class ResourceTests(unittest.TestCase):
@@ -37,6 +38,21 @@ class ResourceTests(unittest.TestCase):
                 (payload / 'secret-name').write_text('secret-bytes')
                 action(case)
         return self.case.run(lambda case: execute_child(case, procedure), report_script_errors=True)
+
+    def test_workload_receipt_is_not_a_second_command(self):
+        root = self.work / 'mounted-write'
+        root.mkdir(mode=0o700)
+        intent = dict(phase='write', pid=os.getpid(), mount={'id': 5}, actions=['create'])
+        claim = json_bytes(intent | dict(signature='original'))
+        receipt = dict(phase='write', mount=intent['mount'], claim_sha256=hashlib.sha256(claim).hexdigest())
+        (root / 'intent.json').write_bytes(json_bytes(intent))
+        (root / 'claim.json').write_bytes(claim)
+        self.assertFalse(commands_closed(self.work))
+        for status in ('PASS', 'FAIL'):
+            (root / 'result.json').write_bytes(json_bytes(receipt | dict(status=status)))
+            self.assertTrue(commands_closed(self.work))
+        (root / 'claim.json').write_bytes(json_bytes(intent | dict(signature='replacement')))
+        self.assertFalse(commands_closed(self.work))
 
     def test_allocation_and_removal_run_only_in_the_executor(self):
         parent = os.getpid()
