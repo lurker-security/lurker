@@ -65,10 +65,14 @@ Setup, Build and packaging tests outside this work.
   crash, timeout or abort. Verify ownership again before each operation.
   Close a vault before its backing filesystem. Verify release with the OS.
   Never detach a resource on the basis of a name or process ID alone.
-- [ ] Save the ownership records on the host. Use the same release procedure
+- [x] Save the ownership records on the host. Use the same release procedure
   after interruption. Repeat recovery without releasing a resource twice.
   For a planned reboot, preserve the active case until readback finishes.
   Verify the host, boot and original case before resuming.
+  The 106 process, recovery and restart controls passed. The original
+  tool archive processed two recovery requests for one grant. The second
+  call verified the saved release. A changed grant or a new directory
+  blocked removal. The 26 process and resource controls passed again.
 - [x] Check for resource conflicts before each case. Use the rules below
   to decide which cases can run.
   The 28 worker checks and 44 resource checks passed. A protected
@@ -163,6 +167,7 @@ Setup, Build and packaging tests outside this work.
 - [ ] Check `lurker-test abort --round ROUND_ID`, restart and repeated
   recovery. Verify that no completed case runs twice. Restore the installation
   and release the host lock only after the executor verifies resource release.
+  The local controls passed. Check the installed command in a separate pilot.
 - [ ] Use a new round and a verified release.
   Check FreeBSD V04, OpenBSD V10, the DragonFly BSD terminal timeout and
   V05. Keep FAT32 sync and busy mount failures visible. Distinguish missing
@@ -173,6 +178,9 @@ Setup, Build and packaging tests outside this work.
   the same recorded observations and rules give the same results and totals.
   Check partial reports after abort. Keep each host package, logs and
   evidence in its own directory. Keep temporary data outside reports.
+  The 34 executor and console checks passed. The published inventory
+  contains the new mount and session checks. All three inventory checks
+  passed. Check the actual report packages after the installed run.
 - [ ] Update the [Test Suites specifications](../TEST_SUITES/README.md)
   and operator instructions. Verify the links and report templates.
 

@@ -276,6 +276,13 @@ original device, inode, owner and mode before removal. An incomplete
 command record or a changed identity prevents removal. A planned restart
 keeps the grant and its digest in the checkpoint.
 
+If a case retains a grant, the executor includes its digest in the evidence.
+After an interruption, collection records the digest of the stopped case.
+Recovery checks the original host, lock and native release before it uses
+the original tools to remove private files. It checks the saved grant and
+the case directory again. A second call checks the release record. A new
+directory at a released path prevents a second removal.
+
 | Resource | Owner and release check |
 | --- | --- |
 | Host lock and installed package | The executor checks the original host and transaction before B06. It releases the lock after it verifies restoration and publishes the host package. |
