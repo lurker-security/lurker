@@ -13,7 +13,7 @@ from lurker_lab.common.records import atomic_json, json_bytes, load_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.resources import directory_id
 from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
-from lurker_lab.suites.storage.storage_recovery import release_program, resume_release
+from lurker_lab.suites.storage.storage_recovery import release_program, resume_directory, resume_release
 
 
 class StorageRecoveryTests(unittest.TestCase):
@@ -44,7 +44,8 @@ class StorageRecoveryTests(unittest.TestCase):
         fixture.state = dict(status='open', next_phase=0, current_chain={'mount': 'original'})
         fixture.mount_guard.return_value.__enter__.return_value.check.return_value = 'original'
         original = dict(claim=fixture.claim, state=fixture.state)
-        self.request = dict(grant=grant, row=row, recipe=recipe, before={'valid': True}, original=original, identity=identity,
+        self.request = dict(grant=grant, transaction=storage['transaction'], owner=fixture.claim['lock'],
+                            row=row, recipe=recipe, before={'valid': True}, original=original, identity=identity,
                             preflight=dict(selected={}, environment={}), tools=str(job / 'tools.zip'), tools_sha256='', installed={})
 
         def native(action, cleanup):
@@ -116,3 +117,40 @@ class StorageRecoveryTests(unittest.TestCase):
             resume_release(self.request)
         self.close.assert_not_called()
         self.assertEqual(self.fixture.call.call_count, 1)
+
+    def test_only_the_observed_directory_session_can_close(self):
+        point = self.work / 'payload/mount'
+        point.parent.mkdir(mode=0o700)
+        intent = self.work / 'release-storage'
+        backing = {'directory': {'path': str(self.work / 'data')}}
+        grant = dict(transaction='original', backend='cryfs', filesystem='ufs2', backing=backing['directory'],
+                     mountpoint=str(point), underlay={'inode': 23}, cipher={'inode': 24}, mount={'id': 7}, processes=[3, 4])
+        record = dict(trees={'payload': directory_id(point.parent)}, directory=grant)
+        fixture = MagicMock(transaction='original', backend='cryfs', filesystem='ufs2')
+        fixture.cli_argv.return_value = ['inert']
+        fixture.backing_action.return_value = backing
+        fixture.observe_mount.return_value = grant['mount']
+        fixture.adapter.directory_processes.return_value = grant['processes']
+        fixture.cleanup.return_value = (True, True)
+        request = self.request | dict(phase='append', directory=backing, mount=grant['mount'], terminal={'argv': ['inert']})
+        atomic_json(self.work / 'append/observation.json', request['terminal'])
+        identity = MagicMock(system='NetBSD')
+        self.enterContext(patch('lurker_lab.suites.netbsd.netbsd_preferences.NetBSDPreferences', return_value=fixture))
+
+        def release():
+            resume_directory(request, self.work, record, None, identity, None, intent)
+
+        for key, changed in [('mount', {'id': 8}), ('processes', [5, 6]), ('mountpoint', '/other')]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                record['directory'] = grant | {key: changed}
+                release()
+        record['directory'] = grant
+        close = self.work / 'append-close-exit'
+        close.mkdir()
+        with self.assertRaises(ValueError):
+            release()
+        fixture.cleanup.assert_not_called()
+        close.rmdir()
+        release()
+        fixture.cleanup.assert_called_once_with(request['before'])
+        self.assertTrue(intent.is_dir())
