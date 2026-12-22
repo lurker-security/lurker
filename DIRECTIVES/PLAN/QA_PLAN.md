@@ -107,11 +107,13 @@ Setup, Build and packaging tests outside this work.
   The case returns the exit code. The adapter reports the mount state.
   If the command returns zero but the mount remains, the executor must
   record a failure. Successful cleanup must preserve that failure.
-- [ ] Start with the shared [directory cases](../../tools/qa/src/directories/directory_preferences.py)
+- [x] Start with the shared [directory cases](../../tools/qa/src/directories/directory_preferences.py)
   and [FreeBSD cleanup](../../tools/qa/src/freebsd/freebsd_preferences.py).
   Reuse the native checks and release functions in the adapters.
   The executor owns the shared directory backing, mount point and native
-  close. The 44 controls passed. Check FreeBSD startup failures next.
+  close. The 44 controls passed. The 37 FreeBSD and directory controls
+  passed after the removal of the case ID list. A failed startup requires
+  the original backing, session and mount evidence for a close.
 - [ ] Migrate the remaining CLI cases. Verify each replacement before
   removing duplicate resource management, OS checks and recovery code.
   Keep tests of Lurker's own recovery behavior.

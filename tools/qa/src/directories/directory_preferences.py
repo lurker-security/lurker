@@ -433,19 +433,22 @@ class DirectoryPreferences:
         _, after = capture_storage(case, self.inputs, self.identity, self.environment, 'wrong-storage-after')
         case.check('wrong-native-resources-absent', self.storage_restored(before, after) and not self.session_remains())
 
+    def close_owned_mount(self):
+        observed = self.observe_mount()
+        if self.original_mount is not None and observed != self.original_mount:
+            return False
+        case = self.case
+        result = case.cleanup_operation('preferences-close-owned', self.close_argv(), case.work, self.environment)
+        return result['exit'] == 0 and not case.retained
+
     def cleanup(self, before):
         case = self.case
         retired, stable = False, False
         try:
             if case.retained:
                 return retired, stable
-            if self.mounted():
-                observed = self.observe_mount()
-                if self.original_mount is not None and observed != self.original_mount:
-                    return retired, stable
-                result = case.cleanup_operation('preferences-close-owned', self.close_argv(), case.work, self.environment)
-                if result['exit'] != 0 or case.retained or self.mounted():
-                    return retired, stable
+            if self.mounted() and (not self.close_owned_mount() or self.mounted()):
+                return retired, stable
             if self.session_remains():
                 return retired, stable
             if self.underlay is not None and mount_root_metadata(self.point.lstat()) != self.underlay:

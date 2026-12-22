@@ -118,35 +118,22 @@ class FreeBSDPreferences(DirectoryPreferences):
         command = super().cli_argv(action, operands)
         return [self.sudo, '-n', '--', *command] if self.backend == 'pefs' else command
 
-    def cleanup(self, before):
-        case = self.case
-        phase = {"V02": "write", "R03": "write", "R02": "first", "V04": "first",
-                 "V05": "first", "V06": "first", "R07": "credential-open", "V09": "cryfs-profile"}.get(case.recipe["id"])
-        if not phase or case.retained or case.status != "FAIL" or not case.steps:
-            return super().cleanup(before)
-        last = case.steps[-1]
-        if self.backend == "cryfs" and phase == "cryfs-profile" and last["id"] == "cryfs-profile-exit":
-            try:
-                if self.probe.mount_present(str(self.point)) and not self.close_failed_mount(profile=True):
-                    return False, False
-            except (OSError, ValueError):
-                return False, False
-        if self.backend == "cryptomator" and last["id"] == phase + "-exit" and last["observed"] == 1:
-            try:
-                sessions = case_sessions(self.vault, self.point)
-                if sessions and sessions[0]["mount_identity"] is None and not self.close_failed_mount():
-                    return False, False
-            except (OSError, ValueError, KeyError, TypeError):
-                return False, False
-        if self.backend == "cryfs" and last["id"] == phase + "-mount-identified":
+    def close_owned_mount(self):
+        # A startup failure can leave a mount before the CLI records its identity.
+        if self.original_mount is None and self.backend == 'cryptomator':
+            sessions = case_sessions(self.vault, self.point)
+            if len(sessions) == 1 and sessions[0]['mount_identity'] is None:
+                return self.close_failed_mount()
+        if self.backend == 'cryfs':
+            if f'evidence/{self.case.prefix}-cryfs-profile-terminal.json' in self.case.evidence:
+                return self.close_failed_mount(profile=True)
             try:
                 self.probe.read_mount(str(self.point))
             except OSError as error:
-                if error.errno == errno.ENXIO and not self.close_failed_mount():
-                    return False, False
-            except (ValueError, KeyError, TypeError):
-                return False, False
-        return super().cleanup(before)
+                if error.errno != errno.ENXIO or self.original_mount is not None:
+                    raise
+                return self.close_failed_mount()
+        return super().close_owned_mount()
 
     def close_failed_mount(self, *, profile=False):
         from .freebsd_folder_close import close_program
