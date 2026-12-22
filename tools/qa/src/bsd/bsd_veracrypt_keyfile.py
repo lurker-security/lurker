@@ -111,7 +111,7 @@ class BSDVeraCryptKeyfile:
         finally:
             os.close(descriptor)
 
-    def observe(self, label, *, cleanup=False, alias=None):
+    def mounted_session(self, label, *, cleanup=False, alias=None):
         links = 1 if alias is None else 2
         current_source = self.source_record(links=links)
         expected_source = self.original
@@ -125,6 +125,10 @@ class BSDVeraCryptKeyfile:
                                      dragonfly_filesystem=self.dragonfly_filesystem, freebsd_filesystem=self.freebsd_filesystem,
                                      openbsd_filesystem=self.openbsd_filesystem)
         listing = self.sessions(label + '-sessions', cleanup=cleanup)
+        return volume, listing
+
+    def observe(self, label, *, cleanup=False, alias=None):
+        volume, listing = self.mounted_session(label, cleanup=cleanup, alias=alias)
         if not owned_native_session(self.baseline, listing, self.source, self.mountpoint):
             raise ValueError('The installed session does not bind the original image and native mount')
         return volume

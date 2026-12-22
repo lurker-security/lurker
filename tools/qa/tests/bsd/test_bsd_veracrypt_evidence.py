@@ -15,6 +15,37 @@ from lurker_lab.suites.storage.veracrypt_listing import veracrypt_listing
 
 
 class BSDVeraCryptEvidenceTests(unittest.TestCase):
+    def test_wrong_openbsd_session_path_fails_but_can_prove_the_original_close(self):
+        from pathlib import Path
+        from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import BSDVeraCryptLifecycle, bsd_veracrypt_lifecycle_recipe
+
+        life = BSDVeraCryptLifecycle.__new__(BSDVeraCryptLifecycle)
+        life.case = Mock(recipe=bsd_veracrypt_lifecycle_recipe("openbsd", filesystem="ntfs"))
+        life.openbsd_filesystem = "ntfs"
+        life.volume, life.baseline, life.owner = None, [], {}
+        life.source, life.mountpoint = Path("/job/image"), "/tmp/point"
+        life.binary, life.sudo, life.admin = "/cli", ["sudo"], "/python"
+        life.original = {"bytes": 512 * 1024**2}
+        life.mounted_session = Mock(side_effect=lambda *a, **kw: (
+            dict(mountpoint=life.mountpoint, auxiliary="/tmp/aux"), [(str(life.source), "/tmp/aux")]))
+        life.engine_volume = Mock(return_value=dict(device="/dev/vnd1c", auxiliary="/tmp/aux"))
+        life.native = Mock(return_value=b'{"mount_id":"one"}')
+        with self.assertRaisesRegex(ValueError, "auxiliary mount"):
+            life.observe("write-mounted")
+        life.case.add_evidence.assert_called_once()
+        self.assertEqual(life.volume["reported_mountpoint"], "/tmp/aux")
+        self.assertEqual(life.observe("cleanup-owned", cleanup=True), life.volume)
+        self.assertEqual(life.close_argv(), ["sudo", "/cli", "unmount", "--method", "veracrypt", str(life.source)])
+        life.native.return_value = b'{"mount_id":"other"}'
+        self.assertNotEqual(life.observe("cleanup-owned", cleanup=True), life.volume)
+        life.engine_volume.return_value["auxiliary"] = "/tmp/other"
+        with self.assertRaisesRegex(ValueError, "auxiliary provider"):
+            life.observe("cleanup-owned", cleanup=True)
+        life.mounted_session.side_effect = None
+        life.mounted_session.return_value = dict(auxiliary="/tmp/aux"), [("/other", "/tmp/aux")]
+        with self.assertRaisesRegex(ValueError, "different VeraCrypt"):
+            life.observe("cleanup-owned", cleanup=True)
+
     def test_openbsd_reboot_superblock_probe_requires_the_private_persistent_mountpoint(self):
         home = self.enterContext(tempfile.TemporaryDirectory())
         uid = os.getuid()

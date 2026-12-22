@@ -8,6 +8,7 @@ from uuid import UUID
 
 from lurker_lab.common.records import json_bytes
 from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS
+from .bsd_veracrypt_evidence import owned_native_session
 from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from .bsd_veracrypt_filesystem import (administrator_dragonfly_veracrypt_fuse_source,
                                       administrator_openbsd_veracrypt_provider_source, native_veracrypt_filesystem)
@@ -106,7 +107,17 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         return self.header_digests()
 
     def observe(self, label, *, cleanup=False, alias=None):
-        volume = super().observe(label, cleanup=cleanup, alias=alias)
+        exchange = (self.openbsd_filesystem in OPENBSD_EXCHANGE_TOOLS and alias is None
+                    and self.case.recipe['key'] == bsd_veracrypt_lifecycle_recipe(
+                        'openbsd', filesystem=self.openbsd_filesystem)['key'])
+        wrong_path = False
+        if exchange:
+            volume, listing = self.mounted_session(label, cleanup=cleanup)
+            wrong_path = not owned_native_session(self.baseline, listing, self.source, self.mountpoint)
+            if wrong_path and not owned_native_session(self.baseline, listing, self.source, volume['auxiliary']):
+                raise ValueError('The session belongs to a different VeraCrypt mount.')
+        else:
+            volume = super().observe(label, cleanup=cleanup, alias=alias)
         if self.openbsd_filesystem is None:
             return volume
         row = self.engine_volume(label + '-private-engine', cleanup=cleanup, include_auxiliary=True)
@@ -119,7 +130,20 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         request = {'schema': 1, 'lock': self.owner, 'path': self.mountpoint, 'provider': provider,
                    'auxiliary': volume['auxiliary'], 'source_bytes': self.original['bytes'], 'gid': os.getgid()}
         mapping = load_json(self.native(label + '-openbsd-provider', argv, cleanup=cleanup, control_input=json_bytes(request)))
-        return volume | {'provider': provider, 'openbsd_mapping': mapping, 'profile': row.get('profile')}
+        volume.update(provider=provider, openbsd_mapping=mapping, profile=row.get('profile'))
+        if wrong_path:
+            volume['reported_mountpoint'] = volume['auxiliary']
+            if not cleanup:
+                self.case.add_evidence(label + '-incorrect-session-path', volume)
+                if self.volume is None and label == 'write-mounted':
+                    self.volume = volume
+                raise ValueError('The CLI listed the auxiliary mount instead of the requested mount.')
+        return volume
+
+    def close_argv(self):
+        if self.volume and 'reported_mountpoint' in self.volume:
+            return [*self.sudo, self.binary, 'unmount', '--method', 'veracrypt', str(self.source)]
+        return super().close_argv()
 
     def read_mount_as_administrator(self, path):
         if path != self.mountpoint:
