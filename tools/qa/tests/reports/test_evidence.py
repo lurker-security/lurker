@@ -177,6 +177,18 @@ class PublicEvidenceTests(unittest.TestCase):
             results["open-page-write"] = False
             self.assertIsNone(access_diagnosis(case, bundle, "test"))
 
+    def test_busy_directory_does_not_imply_successful_cleanup(self):
+        from lurker_lab.suites.reports.evidence import directory_diagnosis
+        record = {"session_preserved": True}
+        bundle = SimpleNamespace(json=lambda _: record)
+        receipt = {"evidence": ["evidence/test-fault-busy.json"], "cleanup": "retained"}
+        case = SimpleNamespace(first_step="fault-session-removed", observation=receipt)
+        self.assertTrue(directory_diagnosis(case, bundle, "test").endswith("It kept the session."))
+        receipt["cleanup"] = "clean"
+        self.assertIn("verified release", directory_diagnosis(case, bundle, "test"))
+        record["session_preserved"] = "private"
+        self.assertIsNone(directory_diagnosis(case, bundle, "test"))
+
     def test_directory_failure_requires_the_matching_evidence_and_safe_values(self):
         from lurker_lab.suites.reports.evidence import directory_diagnosis
         labels = ["evidence/test-fault-sqlite-commit.json", "evidence/test-fault-sqlite-readback.json",

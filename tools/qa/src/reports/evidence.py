@@ -114,6 +114,15 @@ def access_diagnosis(case, bundle, stem):
 
 def directory_diagnosis(case, bundle, stem):
     receipt = case.observation
+    if case.first_step == "fault-session-removed":
+        name = f"evidence/{stem}-fault-busy.json"
+        if name in receipt["evidence"]:
+            record = bundle.json(name)
+            if isinstance(record, dict) and record.get("session_preserved") is True:
+                message = "The CLI reported a busy directory or an unmount failure. It kept the session."
+                if receipt.get("cleanup") == "clean":
+                    message += " The executor then verified release."
+                return message
     if case.first_step == "wrong-native-resources-absent":
         name = f"evidence/{stem}-retired-session.json"
         if name in receipt["evidence"]:
