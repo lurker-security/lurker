@@ -249,7 +249,7 @@ def resume_vault(request, work, record, case, identity, inputs, intent):
     fixture.sequence = storage['sequence']
     if fixture.transaction != transaction or fixture.call('inspect', cleanup=True) != original:
         raise ValueError('The native fixture changed after the original observation')
-    reconcile_storage(SimpleNamespace(work=work), fixture, frontend)
+    reconcile_storage(SimpleNamespace(work=work), fixture, frontend, netbsd_probe=request.get('netbsd_probe'))
     if fixture.state['status'] != 'open' or not frontend.binding:
         raise ValueError('The original open cannot authorize a close')
     intent.mkdir(mode=0o700)
@@ -277,6 +277,13 @@ from lurker_lab.suites.storage.storage_smoke_cleanup import completed_command
 
 
 def release_open_grant(target, request):
+    from ..netbsd.netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
+
+    # The retained archive can predate the detached CGD observation.
+    claim = request.get('original', {}).get('claim', {})
+    if target.identity.system == 'NetBSD' and claim.get('filesystem') in CGD_REFUSE_FILESYSTEMS:
+        from ..netbsd.netbsd_storage_fixture import administrator_netbsd_fixture_source
+        request = dict(request, netbsd_probe=administrator_netbsd_fixture_source())
     proof = run(target, target.request['python'], release_program(), request, timeout=480)
     if proof != dict(sha256=request['grant']['sha256'], transaction=request['transaction'], retired=True):
         raise ValueError('The storage release proof differs from the original grant')

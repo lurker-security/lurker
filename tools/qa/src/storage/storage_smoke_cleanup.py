@@ -54,8 +54,10 @@ def completed_command(case, frontend, claim, action):
     return result['status'] == 'completed' and result['exit'] == 0 and result['protocol_valid'] is True
 
 
-def reconcile_storage(case, fixture, frontend):
+def reconcile_storage(case, fixture, frontend, *, netbsd_probe=None):
     """Observe a completed transition once. Do not repeat a product command."""
+    from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
+
     state = fixture.state
     if state['status'] == 'prepared':
         if completed_command(case, frontend, fixture.claim, 'create'):
@@ -76,10 +78,14 @@ def reconcile_storage(case, fixture, frontend):
             raise ValueError('An earlier close did not succeed')
         fixture.call('observe-' + closed, cleanup=True)
         return
-    with fixture.mount_guard() as guard:
-        if guard.check() != fixture.state['current_chain']['mount']:
-            raise ValueError('The original storage mount changed')
-        verify_mounted_source(fixture)
+    if (fixture.identity.system == 'NetBSD' and fixture.claim.get('filesystem') in CGD_REFUSE_FILESYSTEMS
+            and fixture.probe.mount_present(fixture.claim['mountpoint']) is False):
+        verify_mounted_source(fixture, detached_program=netbsd_probe or fixture.source_program())
+    else:
+        with fixture.mount_guard() as guard:
+            if guard.check() != fixture.state['current_chain']['mount']:
+                raise ValueError('The original storage mount changed')
+            verify_mounted_source(fixture)
     frontend.binding = (fixture.claim['image'], fixture.claim['mountpoint'])
     frontend.last_dispatched = opened
     frontend.next_action = STORAGE_COMMANDS.index(closed)

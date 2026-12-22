@@ -8,10 +8,42 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json
+from lurker_lab.suites.netbsd import netbsd_storage_fixture as fixture
 from lurker_lab.suites.netbsd.netbsd_storage_fixture import administrator_netbsd_fixture_source, netbsd_fixture_operation
 
 
 class NetBSDStorageFixtureTests(unittest.TestCase):
+    def test_detached_filesystem_requires_original_cgd_and_empty_mountpoint(self):
+        claim = dict(filesystem="exfat", lock={"boot": 7}, image="image")
+        chain = dict(image="image", boot=7, cgd={"unit": "cgd0"}, source={"inode": 10}, profile={"sidecar": "original"})
+        rows = self.enterContext(patch.object(fixture, "netbsd_fixture_mounts", return_value=[]))
+        image = self.enterContext(patch.object(fixture, "netbsd_fixture_source", return_value=(chain["source"], chain["profile"])))
+        mapping = self.enterContext(patch.object(fixture, "cgd_source_chain", return_value=chain["cgd"]))
+        self.enterContext(patch.object(fixture, "root_path", side_effect=str))
+        self.enterContext(patch.object(fixture, "guard_owner"))
+
+        def verify():
+            return fixture.detached_cgd_source(claim, chain, lambda argv: dict(exit=0, stderr="", stdout="mapping"))
+
+        self.assertEqual(verify(), dict(cgd=chain["cgd"], source=chain["source"], profile=chain["profile"], mount=None))
+        rows.assert_called_once()
+        self.assertEqual(rows.call_args.kwargs, {})
+        mapping.assert_called_once_with("mapping", "cgd0", chain["source"])
+        rows.return_value = [{"source": "/dev/puffs", "type": "puffs|/dev/cgd0a"}]
+        with self.assertRaisesRegex(ValueError, "still mounted"):
+            verify()
+        rows.return_value = []
+        mapping.return_value = {"unit": "cgd1"}
+        with self.assertRaisesRegex(ValueError, "vnode changed"):
+            verify()
+        mapping.return_value = chain["cgd"]
+        image.return_value = (chain["source"], {"sidecar": "different"})
+        with self.assertRaisesRegex(ValueError, "sidecar changed"):
+            verify()
+        rows.side_effect = ValueError("mountpoint changed")
+        with self.assertRaisesRegex(ValueError, "mountpoint changed"):
+            verify()
+
     def test_fixed_os_python_source_runs_without_importing_the_tool_package(self):
         script = administrator_netbsd_fixture_source()
         result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", script],

@@ -28,10 +28,11 @@ class StorageFixtureFailure(ValueError):
         self.result=result
 
 
-def verify_mounted_source(fixture):
+def verify_mounted_source(fixture, *, detached_program=None):
     """Check the saved image, device chain and filesystem before an executor close."""
     case = fixture.case
     chain = fixture.state['current_chain']
+    expected = chain
     if fixture.identity.system == 'FreeBSD':
         from lurker_lab.suites.freebsd.freebsd_storage_identity import administrator_freebsd_storage_source
         program = administrator_freebsd_storage_source(filesystem=fixture.filesystem,
@@ -39,8 +40,13 @@ def verify_mounted_source(fixture):
         request = dict(schema=1, lock=fixture.owner, image=fixture.claim['image'], expected_image=fixture.claim['source'],
                        md=chain['md']['unit'], mountpoint=fixture.claim['mountpoint'], expected_mount=chain['mount'])
     elif fixture.identity.system in {'NetBSD', 'OpenBSD', 'DragonFly'}:
-        program = fixture.source_program()
+        program = detached_program or fixture.source_program()
         action = 'observe-payload'
+        if detached_program:
+            if fixture.identity.system != 'NetBSD':
+                raise ValueError('A detached CGD check requires NetBSD')
+            action = 'observe-detached'
+            expected = dict(cgd=chain['cgd'], source=chain['source'], profile=chain['profile'], mount=None)
         request = dict(schema=1, lock=fixture.owner, transaction=fixture.transaction, action=action,
                        expected_mount=chain['mount'], **fixture.request_extra(action))
     else:
@@ -49,7 +55,7 @@ def verify_mounted_source(fixture):
     result = case.cleanup_operation('mounted-source', argv, case.work, fixture.environment,
                                     timeout_seconds=120, control_input=json_bytes(request))
     if (result['status'] != 'completed' or result['exit'] != 0 or case.retained
-            or load_json(bounded_regular_file(Path(result['log']), 65536)) != chain):
+            or load_json(bounded_regular_file(Path(result['log']), 65536)) != expected):
         raise ValueError('The original mounted source changed')
 
 

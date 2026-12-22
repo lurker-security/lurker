@@ -210,6 +210,12 @@ mount identity, match the managed session, source and native FUSE mount.
 Use the installed CLI to close that source. Require the same directory
 after close. Keep the failure. Retain the lock if a check fails.
 
+On NetBSD, a FUSE driver can exit before the executor closes a CGD file
+vault. Keep the case failure. If the mount is absent, verify the original
+empty mount point, image, sidecar, CGD mapping and vnode. Reject a mount
+of the same filesystem at another path. Only then use the normal CLI
+close. Check the release of both devices before the next case.
+
 On FreeBSD, verify the compiled mount observer before the first grant.
 Check its identity again for each observation. If the first mount succeeds
 but the observation fails, keep the failure. Recovery must match the

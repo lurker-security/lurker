@@ -61,12 +61,26 @@ class StorageRecoveryTests(unittest.TestCase):
         path = 'lurker_lab.suites.storage.'
         self.enterContext(patch(path + 'storage_smoke.OpenBSDStorageFixture', return_value=fixture))
         self.enterContext(patch(path + 'storage_smoke_cleanup.capture_storage', return_value=(None, {'valid': True})))
-        self.enterContext(patch(path + 'storage_smoke_cleanup.verify_mounted_source'))
+        self.verify_source = self.enterContext(patch(path + 'storage_smoke_cleanup.verify_mounted_source'))
         cli = self.enterContext(patch(path + 'storage_cli_frontend.CliStorageFrontend')).return_value
         cli.binary_keyfile = False
         cli.command_argv.return_value = ['inert']
         self.close = cli.cleanup_close
         self.close.return_value = dict(status='completed', exit=0, retained=False, protocol_valid=True)
+
+    def test_missing_netbsd_view_requires_provider_proof_before_close(self):
+        self.fixture.identity.system = 'NetBSD'
+        self.fixture.claim['filesystem'] = 'exfat'
+        self.fixture.probe.mount_present.return_value = False
+        self.request['netbsd_probe'] = 'coordinator probe'
+        self.verify_source.side_effect = ValueError('changed provider')
+        with self.assertRaisesRegex(ValueError, 'changed provider'):
+            resume_release(self.request)
+        self.verify_source.assert_called_once_with(self.fixture, detached_program='coordinator probe')
+        self.close.assert_not_called()
+        self.verify_source.side_effect = None
+        resume_release(self.request)
+        self.close.assert_called_once_with('write')
 
     def test_repeat_uses_the_saved_proof_in_the_frozen_tools(self):
         tools = Path(self.request['tools'])

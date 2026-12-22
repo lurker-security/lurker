@@ -68,6 +68,7 @@ def netbsd_fixture_mounts(claim, query, *, mounted=False):
                 raise ValueError("NetBSD fixture mountpoint is not empty after normal close")
         finally:
             os.close(descriptor)
+    return rows
 
 
 def netbsd_fixture_source(claim):
@@ -102,7 +103,27 @@ def netbsd_fixture_query(journal, label, argv):
             "stderr": Path(observed["stderr"]["path"]).read_text()}
 
 
-def observe_netbsd_fixture_payload(journal, claim, state, expected_mount, *, boot=None):
+def detached_cgd_source(claim, chain, query):
+    """Verify the original provider after a userspace filesystem has exited."""
+    unit = chain["cgd"]["unit"]
+    if (claim.get("filesystem") not in CGD_REFUSE_FILESYSTEMS
+            or chain["boot"] != claim["lock"]["boot"] or chain["image"] != claim["image"]):
+        raise ValueError("Expected an original NetBSD file-backed FUSE volume")
+    rows = netbsd_fixture_mounts(claim, query)
+    source, kind = cgd_mount_names(unit, claim["filesystem"])
+    if any((row["source"], row["type"]) == (source, kind) for row in rows):
+        raise ValueError("The CGD filesystem is still mounted")
+    image, profile = netbsd_fixture_source(claim)
+    result = query([str(root_path("/sbin/cgdconfig")), "-lv", unit])
+    if result["exit"] or result["stderr"] or cgd_source_chain(result["stdout"], unit, image) != chain["cgd"]:
+        raise ValueError("The original CGD mapping or vnode changed")
+    if (image, profile) != (chain["source"], chain["profile"]):
+        raise ValueError("The original CGD image or sidecar changed")
+    guard_owner(claim["lock"])
+    return {"cgd": chain["cgd"], "source": image, "profile": profile, "mount": None}
+
+
+def observe_netbsd_fixture_payload(journal, claim, state, expected_mount, *, boot=None, detached=False):
     if (state["status"] != "open" or state["pending_action"] is not None
             or state["current_chain"]["mount"] != expected_mount):
         raise ValueError("NetBSD payload observation requires the original open fixture")
@@ -114,6 +135,8 @@ def observe_netbsd_fixture_payload(journal, claim, state, expected_mount, *, boo
         counter += 1
         return netbsd_fixture_query(directory, "read-" + str(counter), argv)
 
+    if detached:
+        return detached_cgd_source(claim, state["current_chain"], query)
     netbsd_fixture_mounts(claim, query, mounted=True)
     netbsd_fixture_source(claim)
     chain = observe_mounted_cgd(claim, expected_mount, query, filesystem=claim.get("filesystem", "ffs"), boot=boot)
@@ -153,7 +176,7 @@ def shutdown_export_record(owner, boot, chain, *, observe=False):
 
 
 def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, allow_reboot=False, recheck=None):
-    actions = {"prepare", "inspect", "bind-source", "verify-closed", "retire", "observe-payload"}
+    actions = {"prepare", "inspect", "bind-source", "verify-closed", "retire", "observe-payload", "observe-detached"}
     actions.update(prefix + phase for prefix in ("observe-open-", "observe-close-") for phase in NETBSD_FIXTURE_PHASES)
     if allow_reboot:
         actions.update({"reboot-ready", "observe-reboot"})
@@ -173,7 +196,7 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
         if filesystem not in {'ufs1', *CGD_DISKLABEL_MOUNTS} or configured_close:
             raise ValueError("NetBSD fixture requires its planned filesystem")
         expected_fields.add("filesystem")
-    if action.startswith("observe-open-") or action == "observe-payload":
+    if action.startswith("observe-open-") or action in {"observe-payload", "observe-detached"}:
         expected_fields.add("expected_mount")
     if set(request) != expected_fields:
         raise ValueError("NetBSD fixture request has unexpected fields")
@@ -231,8 +254,9 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
         if allow_reboot and action != "observe-reboot":
             if state["boot"] != boot or ("reboot_from" in state and "reboot_after" not in state):
                 raise ValueError("NetBSD fixture is waiting for its original reboot")
-        if action == "observe-payload":
-            return observe_netbsd_fixture_payload(journal, claim, state, request["expected_mount"], boot=boot)
+        if action in {"observe-payload", "observe-detached"}:
+            return observe_netbsd_fixture_payload(journal, claim, state, request["expected_mount"], boot=boot,
+                                                  detached=action == "observe-detached")
         index = state["next_phase"]
         phase = NETBSD_FIXTURE_PHASES[index] if index < len(NETBSD_FIXTURE_PHASES) else None
         if state["status"] == "prepared":
@@ -364,7 +388,7 @@ def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False, a
         cgd_slice_extent, cgd_hammer2_identity, cgd_ext4_identity, cgd_partition_identity,
         observe_mounted_cgd, cgd_parameters, read_cgd_sidecar,
         ffs_mount_record, ffs_superblock_identity, device_units, netbsd_storage_released, netbsd_fixture_mounts,
-        netbsd_fixture_source, netbsd_fixture_query, observe_netbsd_fixture_payload, shutdown_export_record,
+        netbsd_fixture_source, netbsd_fixture_query, detached_cgd_source, observe_netbsd_fixture_payload, shutdown_export_record,
         netbsd_fixture_operation))
     source += """
 try:
