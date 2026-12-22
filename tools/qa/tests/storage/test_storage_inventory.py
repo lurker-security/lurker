@@ -2,10 +2,26 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.storage.storage_inventory import CleanupInventory, capture_storage
+from lurker_lab.suites.storage.storage_inventory import ADAPTERS, CleanupInventory, capture_storage
 
 
 class StorageInventoryControls(unittest.TestCase):
+    def test_only_an_observed_process_exit_counts_as_absence(self):
+        for name, adapter in ADAPTERS.items():
+            with self.subTest(system=name):
+                with patch("os.kill", side_effect=ProcessLookupError):
+                    self.assertEqual(adapter.process(42), {"absent": True})
+                with patch("os.kill", side_effect=PermissionError), self.assertRaises(PermissionError):
+                    adapter.process(42)
+                with patch("os.kill") as check, self.assertRaises(ValueError):
+                    adapter.process(-42)
+                check.assert_not_called()
+
+    def test_linux_rejects_multiple_mounts_at_the_same_target(self):
+        table = "1 0 0:1 / /point rw - tmpfs tmpfs rw\n2 1 0:2 / /point rw - fuse.cryfs vault rw\n"
+        with patch("pathlib.Path.read_text", return_value=table), self.assertRaises(ValueError):
+            ADAPTERS["Linux"].mount_present("/point")
+
     def test_linux_uses_native_mount_and_block_observations_without_a_command(self):
         case=SimpleNamespace(add_evidence=Mock())
         identity=SimpleNamespace(host_id='debian',system='Linux')

@@ -27,7 +27,9 @@ from lurker_lab.suites.netbsd.netbsd_cryfs_mapping import cryfs_mount_matches
 from lurker_lab.suites.openbsd.openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
-from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_inventory import (
+    adapter_for, capture_storage, case_sessions, directory_runtime, registered_native_mount_matches,
+)
 
 
 PHASES = ('first', 'second', 'verify')
@@ -40,7 +42,7 @@ def directory_preferences_recipe(host, backend, filesystem, operation):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
                        assertion(phase + '-mount-identified'), assertion(phase + '-preferences-match'),
                        assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
-                       assertion(phase + '-detached')))
+                       assertion(phase + '-detached', {'mounted': False, 'sessions': 0})))
     checks.extend((assertion(f'plain-{filesystem}-retired'), assertion('native-inventory-restored'), assertion('cleanup-complete')))
     return {'schema': 1, 'key': f'{host}/R02/{backend}/{filesystem}/backing/file-backed-dir/mixed/cli/passphrase/none/default',
             'id': 'R02', 'host': host, 'suite': 'regression', 'operation': operation, 'artifact_kind': 'installed',
@@ -92,20 +94,6 @@ def writable_freebsd_preferences_mount(mount, backend):
     else:
         return False
     return mount['filesystem'] in filesystems and mount['readonly'] is False
-
-
-def registered_native_mount_matches(identity, mount, system):
-    prefix = f'{system}-fsid:'
-    if not isinstance(identity, str) or not identity.startswith(prefix):
-        return False
-    try:
-        native = load_json(identity.removeprefix(prefix).encode())
-        fsid = native['fsid']
-        return (isinstance(fsid, list) and len(fsid) == 8 and all(type(value) is int and 0 <= value <= 255 for value in fsid)
-                and mount['mount_id'] == 'fsid:' + bytes(fsid).hex() and native['source'] == mount['source']
-                and native['target'] == mount['mountpoint'] and native['filesystem'] == mount['filesystem'])
-    except (KeyError, TypeError, ValueError):
-        return False
 
 
 def directory_request_fields(system):
@@ -171,38 +159,6 @@ def main():
     return 0
 
 
-def directory_runtime():
-    if platform.system() == 'Darwin':
-        import subprocess
-        cache = subprocess.check_output(['/usr/bin/getconf', 'DARWIN_USER_CACHE_DIR'], text=True).strip()
-        return Path(cache) / 'lurker-run/folders'
-    uid = str(os.getuid())
-    if platform.system() == 'Linux':
-        # The private CLI environment does not set XDG_RUNTIME_DIR.
-        base = Path('/run/lurker-run')
-        root = base / uid if os.path.lexists(base) else Path('/tmp/lurker') / uid / 'lurker-run'
-        return root / 'folders'
-    return Path('/var/run/lurker-run') / uid / 'folders'
-
-
-def case_sessions(vault, point):
-    root = directory_runtime()
-    if not os.path.lexists(root):
-        return []
-    info = root.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise ValueError('Directory runtime has unsafe ownership')
-    selected = []
-    for path in root.glob('session-*/session.json'):
-        parent = path.parent.lstat()
-        if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.getuid() or parent.st_mode & 0o077:
-            raise ValueError('Directory session has unsafe ownership')
-        record = load_json(bounded_regular_file(path, 65536))
-        if record.get('source') == str(vault) or record.get('mountpoint') == str(point):
-            selected.append(record)
-    return selected
-
-
 def credential_refusals(lifecycle, vault, point, secret, cli_argv, released):
     case = lifecycle.case
     cancelled = vault.with_name('cancelled')
@@ -227,6 +183,7 @@ class DirectoryPreferences:
 
     def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
         self.case, self.inputs, self.identity = case, inputs, identity
+        self.adapter = adapter_for(identity)
         self.backend = case.recipe['parameters']['backend']
         self.cli = installed_candidate(case, state, after_reboot=after_reboot)
         self.environment = private_environment(case, inputs, after_reboot=after_reboot)
@@ -242,6 +199,12 @@ class DirectoryPreferences:
         backend = 'auto' if action == 'mount' and self.reopen else self.backend
         options = [] if backend == 'auto' else ['--method', backend]
         return [self.cli, action, *options, *map(str, operands)]
+
+    def directory_state(self):
+        return self.adapter.directory_state(self.vault, self.point, self.probe)
+
+    def mounted(self):
+        return self.adapter.mount_present(self.point, self.probe)
 
     def session_remains(self):
         return self.vault is not None and bool(case_sessions(self.vault, self.point))
@@ -355,7 +318,7 @@ class DirectoryPreferences:
                 volume_matches = False
             case.check(phase + '-volume-before-close', volume_matches)
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
-            case.check(phase + '-detached', not os.path.ismount(self.point) and not self.session_remains())
+            case.check(phase + '-detached', self.directory_state())
             if phase == 'first' and after_first_close is not None:
                 after_first_close(secret)
 
@@ -379,7 +342,7 @@ class DirectoryPreferences:
             same = False
         case.check('credential-open-volume-before-close', same)
         case.command('credential-open-close-exit', self.close_argv(), case.work, self.environment)
-        case.check('credential-open-detached', not os.path.ismount(self.point) and not self.session_remains()
+        case.check('credential-open-detached', not self.mounted() and not self.session_remains()
                    and mount_root_metadata(self.point.lstat()) == underlay)
 
         def released(_name):
@@ -417,7 +380,7 @@ class DirectoryPreferences:
         # operation must preserve the original identity, mode, and contents.
         unchanged = all(same_protected_object(original, after[name]) for name, original in before.items())
         case.check('destination-unchanged', unchanged and self.backing_action('observe', 'refusal-backing') == self.backing)
-        case.check('no-active-create-session', not self.session_remains() and not os.path.ismount(self.point))
+        case.check('no-active-create-session', not self.session_remains() and not self.mounted())
 
     def exercise_create_profile(self, secret):
         self.create_vault(secret)
@@ -427,7 +390,7 @@ class DirectoryPreferences:
             profile = {'error_type': type(error).__name__, 'problem': str(error) if isinstance(error, ValueError) else 'native-read'}
         self.case.add_evidence('directory-create-profile', profile)
         self.case.check('native-create-profile-match', profile.get('format') == self.backend)
-        self.case.check('created-vault-closed', not os.path.ismount(self.point) and not self.session_remains()
+        self.case.check('created-vault-closed', not self.mounted() and not self.session_remains()
                         and self.backing_action('observe', 'profile-backing') == self.backing)
 
     def wrong_passphrase(self, correct):
@@ -442,7 +405,7 @@ class DirectoryPreferences:
         terminal_check(case, 'wrong-terminal-protocol', result)
         case.check('wrong-exit', result['exit'])
         try:
-            same = (not os.path.ismount(self.point) and mount_root_metadata(self.point.lstat()) == underlay
+            same = (not self.mounted() and mount_root_metadata(self.point.lstat()) == underlay
                     and mount_root_metadata(self.vault.lstat()) == self.cipher
                     and self.backing_action('observe', 'wrong-backing') == self.backing)
         except (OSError, ValueError, TypeError, KeyError) as error:
@@ -458,10 +421,10 @@ class DirectoryPreferences:
         try:
             if case.retained:
                 return retired, stable
-            if os.path.ismount(self.point):
+            if self.mounted():
                 self.observe_mount()
                 result = case.cleanup_operation('preferences-close-owned', self.close_argv(), case.work, self.environment)
-                if result['exit'] != 0 or case.retained or os.path.ismount(self.point):
+                if result['exit'] != 0 or case.retained or self.mounted():
                     return retired, stable
             if self.session_remains():
                 return retired, stable

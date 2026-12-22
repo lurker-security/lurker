@@ -1,7 +1,5 @@
 """Run the normal directory create, write, close, reopen and verify lifecycle."""
 
-import os
-
 from lurker_lab.suites.planning.catalog import assertion
 from .directory_payload import directory_payload_actions
 from .directory_payload_case import execute_directory_payload
@@ -24,7 +22,7 @@ def directory_lifecycle_assertions(filesystem, names, *, mount_checks=()):
             checks.extend(assertion(name) for name in ('directory-owner-access', 'directory-unrelated-access-denied',
                                                        'directory-feature-observations-recorded'))
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
-                       assertion(phase + '-detached')))
+                       assertion(phase + '-detached', {'mounted': False, 'sessions': 0})))
     checks.extend(assertion(name) for name in (f'plain-{filesystem}-retired', 'native-inventory-restored', 'cleanup-complete'))
     return checks
 
@@ -60,4 +58,4 @@ def exercise_directory_lifecycle(lifecycle, secret, access_observations, *, rebo
             return
         case.check(phase + '-volume-before-close', matches)
         case.command(phase + '-close-exit', lifecycle.close_argv(), case.work, lifecycle.environment)
-        case.check(phase + '-detached', not os.path.ismount(lifecycle.point) and not lifecycle.session_remains())
+        case.check(phase + '-detached', lifecycle.directory_state())

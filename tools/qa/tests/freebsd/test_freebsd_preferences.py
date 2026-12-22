@@ -164,6 +164,7 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         lifecycle.observe_mount = Mock(return_value={'mountpoint': str(point)})
         lifecycle.cli_argv = Mock(side_effect=lambda action, operands: [action, *operands])
         lifecycle.session_remains = Mock(return_value=False)
+        lifecycle.mounted = Mock(return_value=False)
         lifecycle.cipher = mount_root_metadata(vault.lstat())
         with patch('lurker_lab.suites.directories.directory_preferences.credential_entry_secret', return_value=secret):
             lifecycle.exercise_credentials()
@@ -204,7 +205,7 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         lifecycle.observe_mount = Mock(side_effect=ValueError('unverified native mount'))
         lifecycle.payload = Mock()
         with (patch('lurker_lab.suites.directories.directory_preferences.capture_storage', return_value=(None, {'valid': True})),
-              patch('lurker_lab.suites.directories.directory_preferences.os.path.ismount', return_value=True),
+              patch.object(lifecycle, 'mounted', return_value=True),
               self.assertRaisesRegex(CaseFailed, 'first-mount-identified')):
             lifecycle.run()
         case.add_evidence.assert_any_call('first-mount-error', {'problem': 'unverified native mount'})

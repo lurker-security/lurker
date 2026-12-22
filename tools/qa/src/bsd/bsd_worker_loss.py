@@ -29,7 +29,7 @@ def bsd_worker_loss_recipe(preferences):
         if phase == 'write':
             checks.extend(assertion(name) for name in ('fault-target-exited', 'fault-close-reported', 'fault-session-removed'))
         else:
-            checks.extend((assertion(phase + '-close-exit', 0), assertion(phase + '-detached')))
+            checks.extend((assertion(phase + '-close-exit', 0), assertion(phase + '-detached', {'mounted': False, 'sessions': 0})))
     checks.extend(assertion(name) for name in (f'plain-{filesystem}-retired', 'native-inventory-restored', 'cleanup-complete'))
     return preferences | {'id': 'R03', 'key': preferences['key'].replace('/R02/', '/R03/'),
                           'parameters': preferences['parameters'] | {'inputs': storage_sources()}, 'assertions': checks}
@@ -114,7 +114,7 @@ class BSDWorkerLoss:
                 self.exercise_worker_loss(mount)
             else:
                 case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
-                case.check(phase + '-detached', not self.probe.mount_present(str(self.point)) and not self.session_remains())
+                case.check(phase + '-detached', self.directory_state())
 
     def interrupt_worker(self, binding, mount):
         worker, monitor = binding['worker'], binding['monitor']

@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.records import json_bytes, read_json
@@ -15,16 +15,17 @@ from lurker_lab.suites.cases import Case
 from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
 from lurker_lab.suites.planning.catalog import assertion, key_for
+from lurker_lab.suites.storage.storage_inventory import ADAPTERS
 
 
 class ExecutorTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
 
-    def case(self, *, operation="cli-smoke", deadline=60, checkpoint=None, aborted=False):
+    def case(self, *, operation="cli-smoke", deadline=60, checkpoint=None, aborted=False, detached=True):
         key = key_for("debian", "S01")
         recipe = dict(operation=operation, key=key, timeout_seconds=10, artifact_kind="installed",
-                      assertions=[assertion("exit", 0), assertion("detached")])
+                      assertions=[assertion("exit", 0), assertion("detached", detached)])
         row = dict(key=key, host="debian", recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(),
                    assertions=["exit", "detached"])
         plan = dict(schema=3, round="control", deadline=utc_text(utc_now() + timedelta(seconds=deadline)))
@@ -106,6 +107,40 @@ class ExecutorTests(unittest.TestCase):
 
     def test_missing_step_cannot_pass(self):
         self.assertEqual(self.execute(lambda case: None)["reason"], "script-error")
+
+    def test_unmount_requires_native_absence_on_both_platforms(self):
+        root = self.root
+        table = "1 0 0:1 / / rw - tmpfs tmpfs rw\n"
+        mounted = table + "2 1 0:2 / /point rw - fuse.cryfs vault rw\n"
+        detached = {"mounted": False, "sessions": 0}
+        for system in ("Linux", "FreeBSD"):
+            for index, (present, sessions, verdict) in enumerate((
+                (False, [], "PASS"), (True, [], "FAIL"), (False, [{}], "FAIL"), (None, [], "FAIL"),
+            )):
+                self.root = root / system / str(index)
+
+                def actions(case):
+                    case.check("exit", 0, argv=["lurker", "unmount", "/vault"], exit_value=0)
+                    probe = Mock()
+                    probe.mount_present.return_value = present
+                    if present is None:
+                        probe.mount_present.side_effect = OSError()
+                    try:
+                        with (patch.object(Path, "read_text", return_value={None: "", False: table, True: mounted}[present]),
+                              patch("lurker_lab.suites.storage.storage_inventory.case_sessions", return_value=sessions)):
+                            case.check("detached", ADAPTERS[system].directory_state("/vault", "/point", probe))
+                    finally:
+                        case.cleanup = "clean"
+
+                with self.subTest(system=system, present=present, sessions=sessions):
+                    result = self.execute(actions, detached=detached)
+                    self.assertEqual((result["status"], result["cleanup"]), (verdict, "clean"))
+                    self.assertEqual(result["steps"][0]["exit"], 0)
+                    if present is None:
+                        self.assertEqual(result["reason"], "script-error")
+                    else:
+                        self.assertEqual(result["steps"][-1]["observed"],
+                                         {"mounted": present, "sessions": len(sessions)})
 
     def test_cleanup_error_does_not_replace_a_failed_product_step(self):
         def actions(case):

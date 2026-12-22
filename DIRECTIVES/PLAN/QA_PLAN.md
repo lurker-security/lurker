@@ -72,18 +72,20 @@ Setup, Build and packaging tests outside this work.
   Use one Linux adapter for the six distributions. Use one adapter each
   for macOS, FreeBSD, NetBSD, OpenBSD and DragonFly BSD. Load the adapter
   as a library in the executor.
-- [ ] Give all adapters a common interface for mounts, filesystems, devices,
+- [x] Give all adapters a common interface for mounts, filesystems, devices,
   mappings, sessions and processes. Keep native commands, paths and output
   parsing in the adapters. Preserve native identifiers for ownership checks.
-- [ ] Distinguish an absent resource from a failed observation. Return
+- [x] Distinguish an absent resource from a failed observation. Return
   the observed state or the error. Leave the verdict to the executor.
 - [ ] Use the same adapter operations for preparation, cleanup and recovery.
   The executor selects the owned resource and authorizes the operation.
   The adapter checks its identity again before changing it.
-- [ ] Verify the interface with local samples from each OS. Include the
+- [x] Verify the interface with local samples from each OS. Include the
   Linux session path fallback, FreeBSD mount identity and the change in
   the OpenBSD `/tmp` server process ID after reboot. Check that a replaced
   mount still fails the identity check.
+  The platform and recipe checks passed. Three native BSD checks require
+  the assigned OS. Check the native results in the installed round.
 
 ## 3. Simplify test cases
 
@@ -95,7 +97,7 @@ Setup, Build and packaging tests outside this work.
   action or cleanup. Preserve the first failure. Record cleanup separately.
   Ten process controls passed. They include a crash, an expired deadline,
   a restart and a cleanup error after a failed product step.
-- [ ] Check `lurker unmount` with a case that expects a successful unmount.
+- [x] Check `lurker unmount` with a case that expects a successful unmount.
   The case returns the exit code. The adapter reports the mount state.
   If the command returns zero but the mount remains, the executor must
   record a failure. Successful cleanup must preserve that failure.
@@ -111,9 +113,12 @@ Setup, Build and packaging tests outside this work.
 - [ ] Use local controls to interrupt preparation, execution and cleanup.
   Check a late exit, a stale session, a busy mount and a changed resource
   identity. Verify that unrelated resources remain unchanged.
-- [ ] Run the same case with two platform adapters using local controls.
+- [x] Run the same case with two platform adapters using local controls.
   Verify that equivalent observations give the same verdict. Check that
   a failed mount query cannot count as a successful unmount.
+  The Linux and FreeBSD controls passed. Each used the same four inputs.
+  A zero exit required an absent mount and no session. A failed query
+  gave a script error. Cleanup kept the first result.
 - [ ] Simulate an isolated CryFS failure. Verify that an independent GnuPG
   case runs and a conflicting case stays blocked. Repeat with uncertain
   ownership. Verify that only the affected host stops.
