@@ -15,7 +15,9 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   The previous round held six locks across a restart.
 - [x] Add the four host exclusion rules. Check selection, preflight and plan replay.
   The CLI plan has 1,787 product cases. The rules exclude 29. The plan has 22 installation steps.
-- [ ] Check the reported counts and reasons in the installed run.
+- [x] Check the reported counts and reasons in the installed run.
+  All 29 exclusions match the saved rules. No excluded action has a start
+  time, a step or fixture evidence. All 121 A02 keys remain in the reports.
 - [x] Add the abort command. Check the stop request, worker identity, cleanup and partial reports.
   The local checks cover a stop before launch, a stop during a case and a second collection.
   The worker completes the current case before it restores the installation.
@@ -58,11 +60,19 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   Five require native hosts.
 - [x] Verify the Ubuntu R03 failure before the first mount. All 55 checks passed.
   Verify the same two Linux session paths for R03. All 19 checks passed.
-- [ ] Run the installed recovery command after collection. Check Debian,
+- [x] Run the installed recovery command after collection. Check Debian,
   Fedora, FreeBSD, the Mac, NetBSD, openSUSE and Ubuntu against the original records.
-- [ ] Verify the final reports and cleanup. Record unresolved results.
+  All seven release records match the original round and host manifests.
+  All 39 audit and recovery checks and all 23 Mac checks passed.
+- [x] Verify the final reports and cleanup. The replay gave the same result.
+  All 3,654 files passed verification. The suite reported 892 passes, 134 failures,
+  732 blocked cases and 29 exclusions. The 22 installation steps are separate.
+- [x] Check the DragonFly BSD terminal after the timeout. The CLI and its
+  terminal process are still active. Keep the lock and the original evidence.
+- [ ] Release DragonFly BSD only after the original terminal exits and the
+  recovery checks establish that the host is safe.
 - [ ] Check the OpenBSD and RPM changes with the installed suite.
-- [ ] Check the DragonFly BSD terminal after the timeout. Keep its lock while active.
+- [ ] Verify Debian V01 and Ubuntu R03 with the corrected checks.
 
 ## Earlier work
 
@@ -83,7 +93,7 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [ ] Update the detailed specifications. Check the suite and report tools.
 - [x] Install the current tool in the coordinator virtual environment. Check the installed command.
   The installed command reports the expected tool commit. Use the same check after each update.
-- [ ] Run the command on all 11 hosts with the supplied release. Wait for collection and report generation.
+- [x] Run the CLI on all 11 hosts with the supplied release. All eleven reports arrived.
 - [ ] Check the reports and final status. Fix suite defects. Repeat the command as necessary.
 
 ## Verified selection
@@ -122,7 +132,7 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Run 22 report and planner checks. Replay both host reports. All 22 Fedora files and 47 Mac files matched.
 - [x] Generate a single report with eleven host directories. Replay the first report with its original wheel.
   All 2,654 files passed the copy check. Eight hosts supplied complete packages. Three had worker errors.
-- [ ] Verify all eleven host packages in one complete run.
+- [x] Verify all eleven host report packages in one complete CLI run.
 - [x] Preserve the failed file. Verify the recorded owner and the absence of active references.
   The recovery command released Debian. All 24 local checks passed. The original report did not change.
 - [x] Check S06 on Debian. The helper rejected creation. The suite verified cleanup and kept the failure.
@@ -178,7 +188,8 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Verify the interrupted second reboot on Arch Linux, Debian and Gentoo. Restore each original installation.
   All 81 backing and reboot controls and 32 recovery checks passed. Each release record shows zero active references.
   All 11 host locks have release records. The first report retains its original results.
-- [ ] Check successive reboots on the next run.
+- [x] Check successive reboots on the next run. Arch Linux and Gentoo each
+  recorded seven boot IDs. All twelve V10 cases passed.
 - [x] Check the last S06 open and desktop close on OpenBSD. The display deadline expired during input.
   Verify the new time limit on the next run. The 49 display checks and eight recovery checks passed.
 - [x] Record file tool errors with fixed labels. All 125 checks passed.
@@ -231,7 +242,8 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Run the local unit tests on the coordinator. See the open failures below.
 - [x] Check the four GnuPG capability records in the pilot. All four lack the add option.
 - [x] Check the GnuPG rule, action, receipt and pass rate with 17 site, 69 report and 48 selection controls.
-- [ ] Verify the [GnuPG rule](USER_FEEDBACK.md) on the next installed run. Check each report and the action count.
+- [x] Verify the [GnuPG rule](USER_FEEDBACK.md) on the installed run.
+  Each host has eleven A02 keys. Four hosts excluded only recipient addition.
 - [x] Check the 30 CLI action names. All four Linux help controls passed.
 - [x] Check that the NetBSD and OpenBSD disk cases stay disabled. All 22 controls passed.
 - [x] Remove the unused interpreter selection from the OpenBSD fixed programs.
