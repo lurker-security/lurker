@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.suites.directories.session_program import session_program
 from lurker_lab.suites.linux.linux_folder_recovery import (
-    PAYLOAD_DIGEST, failed_create_request, linux_folder_recovery_recipe, recovery_matches, unused_folder,
+    PAYLOAD_DIGEST, early_failure_request, linux_folder_recovery_recipe, recovery_matches, unused_folder,
 )
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
@@ -29,9 +29,12 @@ class LinuxFolderRecoveryTests(unittest.TestCase):
                   "ordinary_cleanup_error": "lurker: Target must identify exactly one directory session owned by you.\n"}
 
         def check(change):
-            return failed_create_request(job, report | change, 1001, "commit", "digest")
+            return early_failure_request(job, report | change, "cryfs", 1001, "commit", "digest")
 
         self.assertEqual(check({})["root"], report["retained"])
+        mount = report | dict(failed_stage="mount", backend="cryptomator", error="mount exit=1: refused",
+                              retained=report["retained"].replace("cryfs", "cryptomator"))
+        self.assertEqual(early_failure_request(job, mount, "cryptomator", 1001, "commit", "digest")["phase"], "mount")
         for change in ({"retained": report["retained"].replace("job", "other")}, {"backend": "other"},
                        {"cli_sha256": "other"}, {"failed_stage": "mount"}, {"killed": {}},
                        {"ordinary_cleanup_error": "Timed out"}):
@@ -45,7 +48,7 @@ class LinuxFolderRecoveryTests(unittest.TestCase):
             root = Path(temp).resolve()
             source = root / "encrypted vault"
             source.mkdir(mode=0o700)
-            request = {"uid": os.getuid(), "root": str(root)}
+            request = {"uid": os.getuid(), "root": str(root), "phase": "create"}
             self.assertEqual(unused_folder(request), {"clean": True, "preserved": str(source)})
             self.assertTrue(source.is_dir())
             compile(session_program(unused_folder), "folder-check", "exec")
@@ -57,6 +60,15 @@ class LinuxFolderRecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "mount"):
                 unused_folder(request)
             mountinfo.return_value = "unrelated"
+            point = root / "mounted vault"
+            point.mkdir(mode=0o700)
+            with self.assertRaisesRegex(ValueError, "other output"):
+                unused_folder(request)
+            request["phase"] = "mount"
+            self.assertTrue(unused_folder(request)["clean"])
+            (point / "unknown").touch()
+            with self.assertRaisesRegex(ValueError, "other output"):
+                unused_folder(request)
             source.chmod(0o755)
             with self.assertRaisesRegex(ValueError, "mode changed"):
                 unused_folder(request)

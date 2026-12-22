@@ -80,8 +80,8 @@ def recovery_inputs(target):
                                                            'native-process-ownership'}):
         raise ValueError('The retained installation and case records differ.')
     if selected == 'R03':
-        from .linux_folder_recovery import failed_create_inputs
-        python, request, before = failed_create_inputs(target.owner, cases[selected], job, evidence, package)
+        from .linux_folder_recovery import early_failure_inputs
+        python, request, before = early_failure_inputs(target.owner, cases[selected], job, evidence, package)
         return python, installed, package, None, request, before
     if selected == 'R02':
         from .linux_cryfs_recovery import mount_inputs
@@ -208,7 +208,7 @@ def recover_linux(root, site, host):
                     proof = run(target, python, session_program(unused_folder), result)
                     if (proof != dict(clean=True, preserved=str(Path(result['root']) / 'encrypted vault'))
                             or run(target, python, inventory_program(), dict(action='inventory', before=before)) is not True):
-                        raise ValueError('The original failed directory create remains unresolved.')
+                        raise ValueError('The original directory case remains unresolved.')
                     atomic_json(target.output / 'unused-folder.json', target.binding | proof)
                     restore_package(target, python, installed, package)
                     atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=package['sha256']))

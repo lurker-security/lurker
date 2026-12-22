@@ -126,10 +126,10 @@ For Linux R02, check the original Btrfs backing and the private session.
 Use the runtime directory that the CLI selected. Match both process IDs,
 the mount record and both directory identities before normal close.
 
-For Linux R03, CryFS can fail before the first mount. Keep the failure
-and the private source. A failed close can mean there is no session.
-Check the original create result, the directory owner, the storage
-inventory and the absence of a session and mount before release.
+For Linux R03, creation or the first mount can fail before the workload.
+Keep the failure and the private source. Check the command and close
+results, directory owner and storage inventory. Require no session or
+mount. A remaining mount directory must be private and empty.
 
 For FreeBSD R02, a CryFS mount can become unreadable after the CLI exits.
 Verify the original UFS2 backing, session and mount. Check that the backend
