@@ -5,6 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.directories.directory_preferences import case_sessions
+from lurker_lab.suites.interfaces.private_cleanup import grant_directories
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from .macos_guardian_evidence import registry_sessions
 from .macos_image_case import HDIUTIL, image_identity
@@ -41,7 +42,7 @@ class MacOptionFixture:
 
     def call(self, action):
         if action == 'prepare':
-            self.root.mkdir(mode=0o700)
+            grant_directories(self.case, 'payload')
             self.source.parent.mkdir(mode=0o700)
             self.point.mkdir(mode=0o700)
             self.baseline = self.resources()

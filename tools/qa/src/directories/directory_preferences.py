@@ -177,6 +177,7 @@ def credential_refusals(lifecycle, vault, point, secret, cli_argv, released):
 
 
 class DirectoryPreferences:
+    dispatch = None
     compiled = None
     probe = None
     reopen = False
@@ -203,13 +204,13 @@ class DirectoryPreferences:
         return [self.cli, action, *options, *map(str, operands)]
 
     def directory_state(self):
-        if self.underlay is not None:
-            return self.case.request('directory-state')
+        if self.dispatch:
+            return self.dispatch('directory-state')
         return self.adapter.directory_state(self.vault, self.point, self.probe)
 
     def record_mount(self, label, mount):
-        if self.underlay is not None:
-            self.case.request('directory-mount', mount)
+        if self.dispatch:
+            self.dispatch('directory-mount', mount)
         self.case.add_evidence(label, mount)
 
     def mounted(self):
@@ -268,6 +269,8 @@ class DirectoryPreferences:
             expected = {'path': str(self.point.parent), **mount_root_metadata(self.point.parent.lstat())}
             if self.backing['payload'] != expected:
                 raise ValueError('Preferences mount parent differs from its native fixture')
+            if 'resources' in vars(self.case) and self.point.parent == self.case.work / 'payload':
+                self.case.resources.adopt_payload()
         elif 'resources' in vars(self.case) and self.point.parent == self.case.work / 'payload':
             self.case.resources.grant(['payload'])
         else:
@@ -304,13 +307,13 @@ class DirectoryPreferences:
         case = self.case
         self.vault = Path(self.backing['directory']['path']) / 'vault'
         self.terminal('create', 'create', [self.vault], secret)
-        if self.underlay is None:
+        if not self.dispatch:
             self.cipher = mount_root_metadata(self.vault.lstat())
         else:
-            self.cipher = case.request('directory-source')
+            self.cipher = self.dispatch('directory-source')
         case.check('ciphertext-directory-owned', stat.S_ISDIR(self.cipher['mode']) and self.cipher['uid'] == self.identity.uid
                    and self.cipher['device'] == self.backing['directory']['device'])
-        if self.underlay is None:
+        if not self.dispatch:
             self.prepare_mountpoint()
 
     def exercise(self, secret, *, after_first_payload=None, after_first_close=None):

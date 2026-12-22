@@ -102,6 +102,13 @@ class CaseResources:
             self.record['pending'].remove(name)
         self.save('active')
 
+    def adopt_payload(self):
+        """Record a payload after the native adapter verifies its owner."""
+        if 'payload' in self.record['trees'] or self.record['pending']:
+            raise ValueError('Unexpected native payload')
+        self.record['trees']['payload'] = directory_id(self.case.work / 'payload')
+        self.save('active')
+
     def private_files(self, label):
         if (self.binding['cleanup'] != 'private-files-removed' or 'files' in self.record
                 or label not in {'private-file-cleanup', 'cli-cleanup', 'credential-cleanup', 'keyslot-control-cleanup'}):
@@ -246,17 +253,20 @@ class CaseResources:
             'mountpoint': str(fixture.point), 'inventory': 'preferences-storage-before',
         }
         self.save('preparing')
+
+        def product(child):
+            fixture.dispatch = child.request
+            fixture.actions(child)
+
         try:
             fixture.prepare_backing()
             fixture.vault = Path(fixture.backing['directory']['path']) / 'vault'
             grant['backing'] = fixture.backing['directory']
             fixture.prepare_mountpoint()
-            if fixture.point.parent == case.work / 'payload' and 'payload' in fixture.backing:
-                self.record['trees']['payload'] = directory_id(fixture.point.parent)
             fixture.underlay = grant['underlay'] = mount_root_metadata(fixture.point.lstat())
             self.granted_inventory = fixture.inventory('preferences-storage-granted')
             self.save('active')
-            self.run_actions(fixture.actions)
+            self.run_actions(product)
         finally:
             if case.cleanup != 'not-needed':
                 self.begin_release()

@@ -140,8 +140,8 @@ class BSDWorkerLoss:
         try:
             binding = self.session_binding()
             self.interrupted_mount = mount
-            if self.underlay is not None:
-                case.request('directory-interrupt')
+            if self.dispatch:
+                self.dispatch('directory-interrupt')
             sent = self.interrupt_worker(binding, mount)
             case.add_evidence('fault-worker', binding | {'signal': sent})
         except (OSError, ValueError, KeyError, TypeError) as error:

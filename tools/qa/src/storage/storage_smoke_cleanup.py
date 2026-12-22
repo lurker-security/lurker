@@ -17,7 +17,7 @@ from .storage_inventory import capture_storage, restored
 def run_storage(case, inputs, identity, environment, frontend, fixture, before, actions, *, private=None):
     resources = vars(case).get('resources')
     try:
-        if resources:
+        if resources and identity.system != 'Darwin':
             resources.run_storage(fixture, frontend, actions)
         else:
             actions(case)
@@ -111,7 +111,7 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
             if not unused:
                 state=fixture.state
                 if state is None:raise ValueError('storage fixture has no certain original state')
-                if 'resources' in vars(case) and frontend is not None:
+                if 'resources' in vars(case) and case.resources.storage is fixture and frontend is not None:
                     reconcile_storage(case, fixture, frontend)
                     state = fixture.state
                 if state['status']=='open':

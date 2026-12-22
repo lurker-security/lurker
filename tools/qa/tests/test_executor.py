@@ -4,7 +4,9 @@ from datetime import timedelta
 import hashlib
 import os
 from pathlib import Path
+import sys
 import tempfile
+from types import SimpleNamespace
 import time
 import unittest
 from unittest.mock import Mock, patch
@@ -22,10 +24,12 @@ class ExecutorTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
 
-    def case(self, *, operation="cli-smoke", deadline=60, checkpoint=None, aborted=False, detached=True):
+    def case(self, *, operation="cli-smoke", deadline=60, checkpoint=None, aborted=False, detached=True, cleanup=None):
         key = key_for("debian", "S01")
         recipe = dict(operation=operation, key=key, timeout_seconds=10, artifact_kind="installed",
                       assertions=[assertion("exit", 0), assertion("detached", detached)])
+        if cleanup:
+            recipe["cleanup"] = cleanup
         row = dict(key=key, host="debian", recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(),
                    assertions=["exit", "detached"])
         plan = dict(schema=3, round="control", deadline=utc_text(utc_now() + timedelta(seconds=deadline)))
@@ -168,12 +172,67 @@ class ExecutorTests(unittest.TestCase):
                          ("FAIL", "assertion", "retained"))
         self.assertEqual([step["observed"] for step in result["steps"]], [1])
 
+    def test_native_adapter_keeps_handles_and_runs_commands_in_one_child(self):
+        parent = os.getpid()
+        seen = []
+
+        def adapter(case):
+            self.assertEqual(os.getpid(), parent)
+            for label in ("first", "second"):
+                argv = [sys.executable, "-I", "-c", "import sys,os; print(os.getppid(),sys.stdin.buffer.read().hex())"]
+                result = case.operation(label, argv, case.work, {}, control_input=b"\xff\x00")
+                pid, data = Path(result["log"]).read_text().split()
+                self.assertEqual(data, "ff00")
+                seen.append(int(pid))
+            case.check("exit", result["exit"])
+            case.check("detached", True)
+            case.cleanup = "clean"
+
+        result = self.execute(adapter, cleanup="release-owned-storage")
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(len(set(seen)), 1)
+        self.assertNotEqual(seen[0], parent)
+
+    def test_native_adapter_terminal_keeps_credentials_out_of_all_records(self):
+        from lurker_lab.common.source import package_tools
+
+        archive = self.root / "tools.zip"
+        inputs = SimpleNamespace(tools={"python": sys.executable}, tools_archive=archive,
+                                 tools_sha256=package_tools(archive)["sha256"])
+        secret = b"private-control-credential"
+
+        def adapter(case):
+            program = ("import sys,termios; f=termios.tcgetattr(0); f[3]&=~termios.ECHO; "
+                       "termios.tcsetattr(0,termios.TCSANOW,f); print('Passphrase: ',end='',flush=True); "
+                       "v=input(); sys.exit(0 if len(v)==26 else 1)")
+            result = case.private_terminal_operation("test", [sys.executable, "-I", "-c", program],
+                                                     case.work, {}, inputs, ["Passphrase: "], [secret])
+            case.check("exit", result["exit"])
+            case.check("detached", result["protocol_valid"])
+            case.cleanup = "clean"
+
+        result = self.execute(adapter, cleanup="release-owned-storage")
+        self.assertEqual(result["status"], "PASS")
+        for root in ("work", "facts"):
+            for path in (self.root / root).rglob("*"):
+                if path.is_file():
+                    self.assertNotIn(secret, path.read_bytes())
+
+    def test_unexpected_command_child_exit_preserves_the_grant(self):
+        def adapter(case):
+            case.command("exit", [sys.executable, "-V"], case.work, {})
+
+        with patch("lurker_lab.suites.executor.execute", side_effect=lambda *a, **kw: os._exit(3)):
+            result = self.execute(adapter, cleanup="release-owned-storage")
+        self.assertEqual((result["status"], result["cleanup"]), ("FAIL", "unknown"))
+        self.assertTrue(any(name.endswith("-retained-resources.json") for name in result["evidence"]))
+
     def test_reboot_continues_the_same_case_without_repeating_the_prefix(self):
         def stage(case):
             case.check("exit", 0)
             case.cleanup = "unknown"
             raise RebootCasePending({"target": "control"})
-        case = self.case(operation="linux-storage-reboot")
+        case = self.case(operation="linux-storage-reboot", cleanup="release-owned-storage")
         with self.assertRaises(RebootCasePending) as pending:
             execute_child(case, stage)
         self.assertEqual(pending.exception.request, {"target": "control"})
@@ -183,6 +242,6 @@ class ExecutorTests(unittest.TestCase):
         def readback(case):
             case.check("detached", True)
             case.cleanup = "clean"
-        result = self.execute(readback, operation="linux-storage-reboot", checkpoint=checkpoint)
+        result = self.execute(readback, operation="linux-storage-reboot", cleanup="release-owned-storage", checkpoint=checkpoint)
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(len(result["steps"]), 2)

@@ -7,13 +7,15 @@ import signal
 import socket
 import time
 
-from lurker_lab.common.commands import utc_now
+from lurker_lab.common.commands import execute, utc_now
 from lurker_lab.common.records import load_json
 from .cases import Case, CaseBlocked, CaseFailed
 from .freebsd.freebsd_reboot_case import RebootCasePending
+from .interfaces.terminal import execute_terminal
+from .interfaces.terminal_credentials import decode_terminal_credentials, encode_terminal_credentials
 from .planning.execution_order import REBOOT_OPERATIONS
 from .resources import CaseResources
-from .schema import CLEANUP, digest, timestamp
+from .schema import CLEANUP, digest, slug, timestamp
 
 
 # The private channel carries JSON observations. It never accepts executable objects.
@@ -171,7 +173,75 @@ def collect(case, channel, resources):
             send(channel, reply)
 
 
-def supervise(case, operation, resources):
+def command_child(channel, work, deadline):
+    """Run the granted commands for an adapter that holds a live native session."""
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    with channel.makefile("rb") as stream:
+        while True:
+            job = receive(stream)
+            if job is None:
+                return
+            argv, cwd, environment, label, limit, control, terminal = job
+            args = (argv, cwd, environment, work / slug(label), limit, deadline)
+            try:
+                if terminal is None:
+                    data = bytes.fromhex(control) if control is not None else None
+                    result = execute(*args, data, stop_on_timeout=True)
+                else:
+                    terminal["credentials"] = decode_terminal_credentials(
+                        terminal["credentials"], terminal.get("credential_mode"), terminal.get("withhold_output", False))
+                    result = execute_terminal(*args, **terminal)
+            except Exception as error:
+                send(channel, {"error": Case.error_location(error)})
+            else:
+                send(channel, {"result": result})
+
+
+def drive_commands(case, channel, operation):
+    """Keep native handles in the executor and send only command inputs to the child."""
+    with channel.makefile("rb") as stream:
+        def run(argv, cwd, environment, root, limit, deadline, control_input=None, **options):
+            if root.parent != case.work or deadline != case.plan["deadline"]:
+                raise ValueError("The command is outside the case grant")
+            terminal = None
+            if "credentials" in options:
+                terminal = options
+                terminal["credentials"] = encode_terminal_credentials(
+                    options["credentials"], options.get("credential_mode"), options.get("withhold_output", False))
+                terminal["tools_archive"] = str(terminal["tools_archive"])
+            control = control_input.hex() if control_input is not None else None
+            remaining = (timestamp(deadline) - utc_now()).total_seconds()
+            if remaining <= 0:
+                raise TimeoutError("The command deadline has passed")
+            channel.settimeout(min(limit, remaining) + 15)
+            try:
+                send(channel, [argv, str(cwd), environment, root.name, limit, control, terminal])
+                reply = receive(stream)
+            except (OSError, ValueError):
+                case.retained.append(dict(kind="case-work", operation=str(root), reason="protocol"))
+                case.cleanup = "unknown"
+                raise
+            if "error" in reply:
+                case.add_evidence(root.name + "-observer-error", reply["error"])
+                raise ValueError("The product action did not return a result")
+            return reply["result"]
+
+        case.run_command = run
+        try:
+            operation(case)
+        except (CaseBlocked, CaseFailed):
+            pass
+        except RebootCasePending as pending:
+            return "reboot", [pending.request]
+        except Exception as error:
+            return "error", [case.error_location(error)]
+        finally:
+            del case.run_command
+            send(channel, None)
+    return "done", []
+
+
+def supervise(case, operation, resources, *, commands=False):
     """The single-threaded Unix worker forks once per active product case."""
     result = None
     parent, child = socket.socketpair()
@@ -180,13 +250,16 @@ def supervise(case, operation, resources):
         if pid == 0:
             try:
                 parent.close()
-                run_child(case, child, operation)
+                if commands:
+                    command_child(child, case.work, case.plan["deadline"])
+                else:
+                    run_child(case, child, operation)
             except BaseException:
                 os._exit(1)
             os._exit(0)
         child.close()
         try:
-            result = collect(case, parent, resources)
+            result = drive_commands(case, parent, operation) if commands else collect(case, parent, resources)
         finally:
             parent.close()
             code = reap(pid, stop=result is None)
@@ -212,11 +285,11 @@ def execute_child(case, operation, *, context=None):
     kind, values = None, None
     reboot = False
 
-    def run_actions(actions):
+    def run_actions(actions, *, commands=False):
         nonlocal kind, values, reboot
         if kind is not None:
             raise ValueError("A case can start only one child per boot")
-        kind, values = supervise(case, actions, resources)
+        kind, values = supervise(case, actions, resources, commands=commands)
         if kind == "error":
             raise CaseFailed("script-error")
         if kind == "reboot":
@@ -235,6 +308,9 @@ def execute_child(case, operation, *, context=None):
             case.resources = resources
             resources.run_actions = run_actions
             operation(case)
+        elif case.recipe.get("cleanup") in {"release-owned-storage", "inventory-unchanged"}:
+            case.resources = resources
+            run_actions(operation, commands=True)
         else:
             run_actions(operation)
     except CaseFailed:

@@ -167,8 +167,9 @@ class Case:
     def _operation(self, label, argv, cwd, environment, timeout_seconds, control_input):
         limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
         owned = hasattr(type(self), "request") or "resources" in vars(self)
-        result = execute(argv, cwd, environment, self.work / slug(label), limit, self.plan["deadline"], control_input,
-                         **({"stop_on_timeout": True} if owned else {}))
+        run = vars(self).get("run_command", execute)
+        result = run(argv, cwd, environment, self.work / slug(label), limit, self.plan["deadline"], control_input,
+                     **({"stop_on_timeout": True} if owned else {}))
         self.add_evidence(label + "-command", result)
         log = self.add_log(label, Path(result["log"]).read_bytes())
         if result["retained"]:
@@ -299,9 +300,10 @@ class Case:
         operation_root = self.work / slug(label)
         if hasattr(type(self), "request") or "resources" in vars(self):
             options = options | {"managed": True}
-        result = execute_terminal(argv, cwd, environment, operation_root, limit, self.plan["deadline"],
-                                  prompts=prompts, credentials=credentials, python=inputs.tools["python"],
-                                  tools_archive=inputs.tools_archive, tools_sha256=inputs.tools_sha256, **options)
+        run = vars(self).get("run_command", execute_terminal)
+        result = run(argv, cwd, environment, operation_root, limit, self.plan["deadline"],
+                     prompts=prompts, credentials=credentials, python=inputs.tools["python"],
+                     tools_archive=inputs.tools_archive, tools_sha256=inputs.tools_sha256, **options)
         self.add_evidence(label + "-terminal", result)
         log = self.add_log(label, Path(result["log"]).read_bytes())
         if result["retained"]:
