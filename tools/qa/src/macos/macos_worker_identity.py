@@ -155,8 +155,10 @@ def worker_tokens(native, binding, installed, root):
         args = ['--foreground', '-o', 'backend=fskit']
     else:
         args = ['-fg', '-q', '-passfile', '/dev/stdin']
-    if (ppid != parent or child != binding['worker']['pid'] or monitor == token
-            or argv != [worker, *args, binding['source'], binding['mountpoint']]
+    expected = [worker, *args, binding['source'], binding['mountpoint']]
+    if binding['backend'] == 'cryptomator':
+        expected.append('--fenced-mountpoint')
+    if (ppid != parent or child != binding['worker']['pid'] or monitor == token or argv != expected
             or native.token(parent) != monitor or native.token(child) != token):
         raise ValueError('native child does not own the mounted test vault')
     return monitor, token

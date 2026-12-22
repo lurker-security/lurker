@@ -39,6 +39,8 @@ class MacWorkerIdentityTests(unittest.TestCase):
         else:
             child.extend(['-fg', '-q', '-passfile', '/dev/stdin'])
         child.extend([self.binding['source'], self.binding['mountpoint']])
+        if backend == 'cryptomator':
+            child.append('--fenced-mountpoint')
         self.native.observe.side_effect = [(b'monitor', 1, monitor), (b'child', 99, child)]
         return monitor, child
 
@@ -53,7 +55,7 @@ class MacWorkerIdentityTests(unittest.TestCase):
             self.native.observe.assert_called_with(101, self.binding['worker'], self.paths.return_value[1])
 
     def test_reject_changed_monitor_child_and_mount_arguments_before_signal(self):
-        for command, position in ((0, 2), (0, 3), (0, 5), (1, 0), (1, 3), (1, 6), (1, -1), (1, -2)):
+        for command, position in ((0, 2), (0, 3), (0, 5), (1, 0), (1, 3), (1, 6), (1, -1), (1, -2), (1, -3)):
             with self.subTest(command=command, position=position), self.assertRaises(ValueError):
                 self.commands('cryptomator')[command][position] = '/other'
                 self.observe()
@@ -65,6 +67,12 @@ class MacWorkerIdentityTests(unittest.TestCase):
         self.binding['worker']['pid'] = 101
         self.native.token.side_effect = [b'monitor', b'reused']
         with self.assertRaises(ValueError):
+            self.observe()
+        self.native.interrupt.assert_not_called()
+
+    def test_cryptomator_requires_the_fence_option_after_the_mountpoint(self):
+        self.commands('cryptomator')[1].pop()
+        with self.assertRaisesRegex(ValueError, 'does not own'):
             self.observe()
         self.native.interrupt.assert_not_called()
 
