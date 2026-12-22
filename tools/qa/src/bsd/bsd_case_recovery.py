@@ -29,6 +29,7 @@ def recovery_inputs(target):
             (r['id'] in {'B05', 'B06'} or Path(case_path(r['key'])).stem in retained)]
     ids = sorted(r['id'] for r in rows)
     if (ids != ['B05', 'B06', 'V07'] and not (host == 'openbsd' and ids == ['B05', 'B06', 'S06'])
+            and not (host == 'openbsd' and ids == ['B05', 'B06', 'V01'])
             and not (host == 'netbsd' and ids == ['B05', 'B06', 'V05'])
             and not (host == 'dragonflybsd' and ids == ['A02', 'B05', 'B06'])):
         raise ValueError('One retained BSD case and its installation records are required.')
@@ -61,6 +62,9 @@ def recovery_inputs(target):
     if selected == 'A02':
         from ..dragonfly.dragonfly_cli_recovery import refusal_inputs
         return python, transaction, artifact, work, None, None, refusal_inputs(case, work, evidence)
+    if selected == 'V01':
+        from ..openbsd.openbsd_veracrypt_recovery import exchange_inputs
+        return python, transaction, artifact, work, *exchange_inputs(target, case, work, evidence)
     if selected == 'V05':
         from ..netbsd.netbsd_close_recovery import pending_close
         check = pending_close(target, case, work, evidence)
@@ -158,7 +162,14 @@ def recover_bsd(root, site, host):
                     request = dict(action='check-storage', work=str(work), uid=target.identity.uid, module=module,
                                    pids=[] if check is not None else resource, released=check is not None,
                                    archive=launch['tools_path'], sha256=sha256_file(root / 'tools.zip'), sudo=target.identity.sudo)
-                    if run(target, launch['python'], program, request, timeout=180) != before:
+                    def observe():
+                        return run(target, launch['python'], program, request, timeout=180)
+
+                    if host == 'openbsd' and isinstance(resource, dict):
+                        from ..openbsd.openbsd_veracrypt_recovery import close_exchange
+                        request.update(pids=[], released=True)
+                        close_exchange(target, python, resource, observe, before)
+                    if observe() != before:
                         raise ValueError('The original BSD storage inventory changed.')
                 if desktop:
                     from ..openbsd.openbsd_desktop_recovery import retire_desktop
