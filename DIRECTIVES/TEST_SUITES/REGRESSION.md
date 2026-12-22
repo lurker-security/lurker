@@ -107,6 +107,10 @@ runtime removal and a matching signal or missing result diagnostic.
 Check the original mount directory and release of both processes before
 reopen. Use Auto to verify and append the fixed bytes. Reopen again and
 compare all five hashes. Close normally and release the backing image.
+If the CLI reports a busy directory and keeps the session, fail the
+case. Do not reopen the directory. The executor waits for FSKit to
+remove the mount. It can then use the [verified release procedure](ROUND.md)
+once. The report shows the failed check and the release result separately.
 Keep the [Cryptomator fence campaign](CAMPAIGNS.md) separate.
 Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 

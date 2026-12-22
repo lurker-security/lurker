@@ -252,6 +252,12 @@ Setup, Build and packaging tests outside this work.
 - [ ] Check the installed release of the empty openSUSE fixture.
   Repeat S03 and the blocked cases. Keep the original failure and
   the 127 blocked cases in the second report.
+- [x] Use the same macOS session checks for executor release and recovery.
+  The 51 macOS checks and 38 report and session checks passed.
+  A busy close kept its failure. A changed session or an active mount
+  prevented release.
+- [ ] Check all three macOS R03 cases in the installed pilot.
+  Verify the failed close, the following case and the host release.
 - [ ] Check the last directory release and report changes in installed
   CLI pilots. Check the original failure, the next case and host release.
   The 44 local controls passed. The report checks used the saved
