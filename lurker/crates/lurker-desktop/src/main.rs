@@ -346,9 +346,9 @@ fn bind(window: &MainWindow) {
             modes::refresh(&w);
         }
     });
-    window.on_valid_number(|value, limit| logic::valid_number(&value, limit));
-    window.on_step_value(|value, limit, delta| {
-        logic::stepped(&value, limit, delta)
+    window.on_valid_number(|value, min, max| logic::valid_number(&value, min, max));
+    window.on_step_value(|value, min, max, delta| {
+        logic::stepped(&value, min, max, delta)
             .unwrap_or_default()
             .into()
     });
@@ -789,12 +789,12 @@ mod tests {
                 .into_iter()
                 .find(|f| f.key == "key-slot")
                 .unwrap();
-            assert_eq!(slot.slot_limit, limit);
-            assert_eq!(logic::stepped("", limit, 1).as_deref(), Some("0"));
-            assert_eq!(logic::stepped("0", limit, -1), None);
-            assert_eq!(logic::stepped(&limit.to_string(), limit, 1), None);
-            assert!(!logic::valid_number("1.2", limit));
-            assert!(!logic::valid_number("a", limit));
+            assert_eq!(slot.maximum, limit);
+            assert_eq!(logic::stepped("", 0, limit, 1).as_deref(), Some("0"));
+            assert_eq!(logic::stepped("0", 0, limit, -1), None);
+            assert_eq!(logic::stepped(&limit.to_string(), 0, limit, 1), None);
+            assert!(!logic::valid_number("1.2", 0, limit));
+            assert!(!logic::valid_number("a", 0, limit));
             w.set_fields(model(vec![slot]));
             render(&surface);
         }

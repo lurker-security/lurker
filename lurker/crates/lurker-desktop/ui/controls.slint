@@ -2,7 +2,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Style } from "theme.slint";
 
 export struct Alternative { key: string, generate: bool, label: string, kind: string, hint: string, draft: string }
-export struct Field { slot-limit: int, depends: string, alternatives: [Alternative], active: int, pending: bool, key: string, label: string, value: string, hint: string, kind: string, unit: string, checked: bool, choices: [string], reasons: [string] }
+export struct Field { minimum: int, maximum: int, depends: string, alternatives: [Alternative], active: int, pending: bool, key: string, label: string, value: string, hint: string, kind: string, unit: string, checked: bool, choices: [string], reasons: [string] }
 
 export component Small inherits Text {
     font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
@@ -307,7 +307,7 @@ export component Editor inherits Rectangle {
             TouchArea { mouse-cursor: pointer; clicked => { tick.toggle(); } }
         }
     }
-    property <bool> numeric: field.kind == "size" || field.kind == "slot";
+    property <bool> numeric: field.kind == "size" || field.kind == "number";
     property <length> offset: Style.control-height + 8px * Style.z;
     property <length> number-width: (field.kind == "size" ? 166px : 96px) * Style.z;
     if root.numeric: Rectangle {
@@ -341,7 +341,7 @@ export component Editor inherits Rectangle {
                     width: parent.width; height: parent.height; horizontal-alignment: root.numeric ? center : left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
                     input-type: root.field.kind == "size" ? InputType.decimal
                         : root.secret && !root.reveal ? InputType.password
-                        : root.field.kind == "number" || root.field.kind == "slot" ? InputType.number : InputType.text;
+                        : root.numeric ? InputType.number : InputType.text;
                     selection-background-color: Style.accent; selection-foreground-color: white;
                     accessible-label: root.field.label;
                     edited => {

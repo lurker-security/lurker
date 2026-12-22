@@ -266,7 +266,9 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
         return Vec::new();
     }
     if a == GeneratePassphrase {
-        let mut length = field("length", "Length", "number", "1–4096 characters");
+        let mut length = field("length", "Length", "number", "1–4096");
+        length.minimum = 1;
+        length.maximum = 4096;
         length.value = "43".into();
         let mut fields = vec![length];
         for (key, label, sample) in [
@@ -567,8 +569,8 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     for (key, label) in [("key-slot", "Key Slot"), ("new-key-slot", "New Key Slot")] {
         if slot_limit > 0 && a.spec().accepts(key) {
             fields.push(Field {
-                slot_limit,
-                ..field(key, label, "slot", &format!("0 to {slot_limit}"))
+                maximum: slot_limit,
+                ..field(key, label, "number", &format!("0 to {slot_limit}"))
             });
         }
     }
@@ -584,24 +586,31 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     fields
 }
 
-pub fn valid_number(value: &str, slot_limit: i32) -> bool {
-    if slot_limit > 0 {
+pub fn valid_number(value: &str, minimum: i32, maximum: i32) -> bool {
+    if maximum > 0 {
         return value.is_empty()
             || (value.bytes().all(|c| c.is_ascii_digit())
-                && value.parse::<i32>().is_ok_and(|n| n <= slot_limit));
+                && value
+                    .parse::<i32>()
+                    .is_ok_and(|n| (minimum..=maximum).contains(&n)));
     }
     value.bytes().all(|c| c.is_ascii_digit() || c == b'.') && value.matches('.').count() <= 1
 }
 
-// Adjust only the integer part so repeated clicks never round a fractional size.
-// None disables that direction. An empty slot remains an optional selection.
-pub fn stepped(value: &str, slot_limit: i32, delta: i32) -> Option<String> {
-    if !valid_number(value, slot_limit) {
+pub fn stepped(value: &str, minimum: i32, maximum: i32, delta: i32) -> Option<String> {
+    if !valid_number(value, minimum, maximum) {
         return None;
     }
-    if value.is_empty() && slot_limit > 0 {
-        return (delta > 0).then(|| "0".into());
+    if maximum > 0 {
+        if value.is_empty() {
+            return (delta > 0).then(|| minimum.to_string());
+        }
+        let next = value.parse::<i32>().ok()?.checked_add(delta)?;
+        return (minimum..=maximum)
+            .contains(&next)
+            .then(|| next.to_string());
     }
+    // Adjust only the integer part so repeated clicks never round a fractional size.
     let (whole, suffix) = value.split_at(value.find('.').unwrap_or(value.len()));
     let n = if whole.is_empty() {
         0u64
@@ -609,10 +618,7 @@ pub fn stepped(value: &str, slot_limit: i32, delta: i32) -> Option<String> {
         whole.parse().ok()?
     };
     let next = n.checked_add_signed(i64::from(delta))?;
-    if slot_limit > 0 && next > slot_limit as u64 {
-        return None;
-    }
-    if slot_limit == 0 && next == 0 && !suffix.bytes().any(|c| c.is_ascii_digit() && c != b'0') {
+    if next == 0 && !suffix.bytes().any(|c| c.is_ascii_digit() && c != b'0') {
         return None;
     }
     let suffix = if suffix == "." { "" } else { suffix };

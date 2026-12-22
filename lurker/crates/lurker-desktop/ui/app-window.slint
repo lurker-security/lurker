@@ -51,8 +51,8 @@ export component MainWindow inherits Window {
     callback cancel-dialog();
     callback session-action(string);
     callback hide-details();
-    pure callback valid-number(string, int) -> bool;
-    pure callback step-value(string, int, int) -> string;
+    pure callback valid-number(string, int, int) -> bool;
+    pure callback step-value(string, int, int, int) -> string;
     callback destination-edited;
     callback choose-mode(string);
     in-out property <bool> mode-visible;
@@ -418,8 +418,8 @@ export component MainWindow inherits Window {
                                     choose => { root.browse(i); }
                                 }
                                 if !locked && !unmount-path && f.alternatives.length == 0: Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f;
-                                    valid-number(v) => { return root.valid-number(v, f.slot-limit); }
-                                    step-value(delta) => { return root.step-value(f.value, f.slot-limit, delta); }
+                                    valid-number(v) => { return root.valid-number(v, f.minimum, f.maximum); }
+                                    step-value(delta) => { return root.step-value(f.value, f.minimum, f.maximum, delta); }
                                     unit(v) => { f.unit = v; }
                                     edit(v) => {
                                     f.value = v;
