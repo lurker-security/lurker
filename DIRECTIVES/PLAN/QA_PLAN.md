@@ -239,10 +239,14 @@ Setup, Build and packaging tests outside this work.
   The third round stopped at V02 on gocryptfs and ext4. The library
   digest matched. The file status time changed after compilation.
   Verify the loaded file and keep the identity check for each observation.
+  The 51 local controls passed. Check the loaded file on FreeBSD.
 - [ ] Verify a directory grant if the command completed before the first
   mount observation failed. Use the original command, session, mount,
   backing and process records. Verify release and repeat the check.
   Keep the failure and the 69 blocked cases in the third report.
+  The 75 local controls passed. The release check matched the original
+  grant in each of the three FreeBSD reports. The stopped command
+  record matched the session name and creation time.
 - [x] Verify the OpenBSD V10 results in the second round. All four
   cases failed. The RAID1C check confirmed release after restart.
   All 117 cases finished without a block. Both host operations passed.
