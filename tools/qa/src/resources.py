@@ -8,7 +8,6 @@ import stat
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import atomic_json, bounded_regular_file, json_bytes, load_json
 from .interfaces.private_cleanup import TREES, cleanup_private_trees, record_release
-from .storage.storage_inventory import adapter_for
 
 
 def resource_conflict(recipe, state, isolated):
@@ -80,7 +79,6 @@ class CaseResources:
         self.storage = self.vault = None
         self.isolated = False
         self.granted_inventory = None
-        self.adapter = adapter_for(context['identity']) if context and 'identity' in context else None
         self.path = case.work / 'resources.json'
         self.binding = dict(schema=1, host=case.planned['host'], key=case.planned['key'],
                             plan_sha256=case.plan_sha256, recipe_sha256=case.planned['recipe_sha256'],

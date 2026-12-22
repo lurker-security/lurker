@@ -76,7 +76,6 @@ class Actions(Case):
 
 
 def run_child(case, channel, operation):
-    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     with channel.makefile("rb") as stream:
         actions = Actions(case, channel, stream)
         try:
@@ -175,7 +174,6 @@ def collect(case, channel, resources):
 
 def command_child(channel, work, deadline):
     """Run the granted commands for an adapter that holds a live native session."""
-    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     with channel.makefile("rb") as stream:
         while True:
             job = receive(stream)
@@ -250,6 +248,7 @@ def supervise(case, operation, resources, *, commands=False):
         if pid == 0:
             try:
                 parent.close()
+                resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
                 if commands:
                     command_child(child, case.work, case.plan["deadline"])
                 else:

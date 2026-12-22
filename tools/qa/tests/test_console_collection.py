@@ -13,7 +13,7 @@ import shlex
 import socket
 import subprocess
 import sys
-from threading import Lock, local
+from threading import Lock, Thread, local
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -82,7 +82,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertEqual(packages, BUILD)
             options = dict(version=fixtures.tool_identity(), identifier=round_id)
             if qualification:
-                self.assertEqual(selection, {})
+                self.assertEqual(selection, {"suites": ("all",)})
                 actual = prepare_qualification(selected_site, planner.source, "HEAD", **options)
             else:
                 self.assertEqual(selection, {"pilot": "all", "suites": ["smoke"], "cases": []})
@@ -512,10 +512,27 @@ class ConsoleCollectionControls(unittest.TestCase):
             case.command(identifier, program, inputs.source, inputs.environment,
                          observe=lambda result: {'exit': result['exit'], 'output': Path(result['log']).read_text()})
 
+        def simulate_child(case, operation, resources, *, commands):
+            # The console models eleven hosts in threads. Keep the command channel
+            # and shared launch counter without forking the threaded coordinator.
+            from lurker_lab.suites.executor import command_child, drive_commands
+            self.assertTrue(commands)
+            parent, child = socket.socketpair()
+            with parent, child:
+                runner = Thread(target=command_child, args=(child, case.work, case.plan["deadline"]))
+                runner.start()
+                try:
+                    return drive_commands(case, parent, operation)
+                finally:
+                    parent.close()
+                    runner.join(5)
+                    self.assertFalse(runner.is_alive())
+
         withheld = {'netbsd'} if late else set()
         cutoff = started + timedelta(hours=12, seconds=-60)
         with self.console_round(started, lambda: cutoff, withheld.__contains__,
                                 run_host, catalog, drop_launch_reply='debian', qualification=True, package=True) as control, ExitStack() as context:
+            context.enter_context(patch('lurker_lab.suites.executor.supervise', simulate_child))
             if mixed:
                 context.enter_context(patch("lurker_lab.suites.coordinator.resolve",
                     lambda ssh: {"python": None if ssh.host.id == "ubuntu" else sys.executable}))
