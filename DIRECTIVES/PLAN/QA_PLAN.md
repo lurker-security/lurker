@@ -71,8 +71,17 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   terminal process are still active. Keep the lock and the original evidence.
 - [ ] Release DragonFly BSD only after the original terminal exits and the
   recovery checks establish that the host is safe.
-- [ ] Check the OpenBSD and RPM changes with the installed suite.
-- [ ] Verify Debian V01 and Ubuntu R03 with the corrected checks.
+- [x] Check the OpenBSD and RPM changes with the installed suite.
+  Both hosts installed and restored the selected release. Fedora passed
+  with one exclusion. OpenBSD failed two GnuPG actions.
+- [x] Verify Debian V01 and Ubuntu R03 with the corrected checks.
+  Debian passed. Ubuntu kept the failure and proved the directory was idle.
+  All five pilot reports passed the check for 102 files.
+- [x] Select cases that the first round could not run. The five pilots
+  checked 22 of 732 blocked keys. The DragonFly BSD lock protects 59.
+  The coordinator started eight CLI pilots for the other 651 keys.
+- [ ] Verify the eight pilot reports and check cleanup. Keep the original
+  report and each pilot result separate.
 
 ## Earlier work
 
@@ -90,7 +99,7 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   All three checks passed. Check the filters at desktop and phone widths after a template change.
 - [x] Update the Bash instructions and the suite index. Check links in 42 Markdown files.
 - [x] Verify a report copy without the test archive. All 36 checks and the eight available host reports passed.
-- [ ] Update the detailed specifications. Check the suite and report tools.
+- [x] Update the detailed CLI specifications. Check the suite and report tools.
 - [x] Install the current tool in the coordinator virtual environment. Check the installed command.
   The installed command reports the expected tool commit. Use the same check after each update.
 - [x] Run the CLI on all 11 hosts with the supplied release. All eleven reports arrived.
@@ -259,7 +268,7 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Verify that the recovery script restored and released Arch Linux, FreeBSD, Fedora and openSUSE.
 - [x] Check the new L02, L03 and R02 procedures in the next run.
   Debian passed all six. Both L03 cases passed on openSUSE.
-- [ ] Check R02 again on openSUSE with the corrected session path.
+- [x] Check R02 again on openSUSE with the corrected session path. R02 and R03 passed.
 - [x] Verify the six collected reports. All 2,176 files passed verification. The reports contain 1,059 case results.
   The user stopped the run before the coordinator could produce a complete report.
 
