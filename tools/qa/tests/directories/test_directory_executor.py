@@ -1,0 +1,129 @@
+"""Exercise real case processes with a private, file-backed mount table control."""
+
+from datetime import timedelta
+import hashlib
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+from lurker_lab.common.commands import utc_now, utc_text
+from lurker_lab.common.records import json_bytes, read_json
+from lurker_lab.suites.cases import Case
+from lurker_lab.suites.directories.directory_preferences import DirectoryPreferences
+from lurker_lab.suites.executor import execute_child
+from lurker_lab.suites.interfaces.private_cleanup import grant_directories
+from lurker_lab.suites.planning.catalog import assertion, key_for
+
+
+class DirectoryExecutorTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.table = self.root / 'mount-table'
+        self.events = []
+        self.pid = os.getpid()
+        key = key_for('debian', 'R02')
+        checks = [assertion('native-inventory-readable'), assertion('plain-btrfs-backing'),
+                  assertion('close-exit', 0), assertion('detached', {'mounted': False, 'sessions': 0}),
+                  assertion('plain-btrfs-retired'), assertion('native-inventory-restored'), assertion('cleanup-complete')]
+        recipe = dict(key=key, operation='linux-preferences', timeout_seconds=5, cleanup='release-owned-storage',
+                      artifact_kind='installed', assertions=checks)
+        row = dict(host='debian', key=key, assertions=[item['id'] for item in checks],
+                   recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest())
+        plan = dict(schema=3, round='control', deadline=utc_text(utc_now() + timedelta(seconds=30)))
+        self.case = Case(plan, row, recipe, '1' * 64, self.root / 'facts', self.root / 'work', '2' * 64)
+        self.case.cleanup_operation = Mock(side_effect=self.close)
+        self.life = life = DirectoryPreferences.__new__(DirectoryPreferences)
+        life.inputs, life.environment, life.identity = None, {}, SimpleNamespace(host_id='debian')
+        life.cli, life.backend, life.filesystem = 'lurker', 'cryfs', 'btrfs'
+        life.transaction = 'fixture'
+        life.private_trees = ('home', 'tmp', 'payload')
+        life.case, life.point = self.case, self.case.work / 'payload/mount'
+        life.vault = life.cipher = life.backing = None
+        life.backing_action = self.backing
+        life.adapter = Mock()
+        life.adapter.mount_present.side_effect = lambda *_: self.table.exists()
+        life.adapter.directory_state.side_effect = lambda *_: {'mounted': self.table.exists(), 'sessions': 0}
+        life.session_remains = Mock(return_value=False)
+        life.observe_mount = lambda: dict(mount_id=self.table.read_text(), mountpoint=str(life.point))
+        life.storage_restored = lambda before, after: before == after
+        self.enterContext(patch('lurker_lab.suites.directories.directory_preferences.capture_storage',
+                                return_value=(None, {'valid': True})))
+
+    def backing(self, action, *args, **kwargs):
+        self.assertEqual(os.getpid(), self.pid)
+        self.events.append(action)
+        if action == 'prepare':
+            return {'status': 'ready', 'directory': {'path': str(self.root), 'device': self.root.stat().st_dev}}
+        self.assertFalse(self.table.exists())
+        return {'status': 'retired'}
+
+    def close(self, *args):
+        self.assertEqual(os.getpid(), self.pid)
+        self.events.append('close')
+        self.table.unlink()
+        return {'exit': 0}
+
+    def execute(self, fault):
+        life = self.life
+
+        def actions(case):
+            life.case = case
+            self.assertNotEqual(os.getpid(), self.pid)
+            life.vault.mkdir(mode=0o700)
+            case.request('directory-source')
+            self.table.write_text('original')
+            if fault == 'crash':
+                os._exit(8)
+            life.record_mount('native-mount', life.observe_mount())
+            if fault == 'replace':
+                self.table.write_text('replacement')
+            if fault == 'success':
+                self.table.unlink()
+            case.check('close-exit', 0, argv=['lurker', 'unmount', str(life.point)], exit_value=0)
+            case.check('detached', life.directory_state())
+
+        def prepare(case):
+            grant_directories(case, 'home', 'tmp')
+            life.actions = actions
+            life.run()
+
+        return self.case.run(lambda case: execute_child(case, prepare), report_script_errors=True)
+
+    def test_parent_releases_before_the_final_assertions(self):
+        result = self.execute('success')
+        self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
+        self.assertEqual(self.events, ['prepare', 'retire'])
+        self.assertFalse(self.life.point.exists())
+
+    def test_crash_before_an_observation_rechecks_native_identity_and_closes_first(self):
+        result = self.execute('crash')
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
+        self.assertEqual(self.events, ['prepare', 'close', 'retire'])
+        self.assertEqual(read_json(self.case.work / 'resources.json')['phase'], 'closed')
+
+    def test_zero_exit_with_a_busy_mount_fails_even_when_cleanup_succeeds(self):
+        result = self.execute('busy')
+        self.assertEqual((result['reason'], result['cleanup']), ('assertion', 'clean'))
+        self.assertEqual(result['steps'][-1]['observed'], {'mounted': True, 'sessions': 0})
+        self.assertEqual(self.events, ['prepare', 'close', 'retire'])
+
+    def test_a_replacement_is_never_closed_or_retired(self):
+        result = self.execute('replace')
+        self.assertEqual((result['reason'], result['cleanup']), ('assertion', 'retained'))
+        self.assertEqual(self.events, ['prepare'])
+        self.assertEqual(self.table.read_text(), 'replacement')
+
+    def test_failed_preparation_runs_the_same_release(self):
+        original = self.life.prepare_mountpoint
+
+        def fail():
+            original()
+            raise OSError()
+
+        self.life.prepare_mountpoint = fail
+        result = self.execute(None)
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
+        self.assertEqual(self.events, ['prepare', 'retire'])

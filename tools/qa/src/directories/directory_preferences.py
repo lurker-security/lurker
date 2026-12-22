@@ -180,6 +180,8 @@ class DirectoryPreferences:
     compiled = None
     probe = None
     reopen = False
+    underlay = None
+    original_mount = None
 
     def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
         self.case, self.inputs, self.identity = case, inputs, identity
@@ -201,7 +203,14 @@ class DirectoryPreferences:
         return [self.cli, action, *options, *map(str, operands)]
 
     def directory_state(self):
+        if self.underlay is not None:
+            return self.case.request('directory-state')
         return self.adapter.directory_state(self.vault, self.point, self.probe)
+
+    def record_mount(self, label, mount):
+        if self.underlay is not None:
+            self.case.request('directory-mount', mount)
+        self.case.add_evidence(label, mount)
 
     def mounted(self):
         return self.adapter.mount_present(self.point, self.probe)
@@ -256,6 +265,8 @@ class DirectoryPreferences:
             expected = {'path': str(self.point.parent), **mount_root_metadata(self.point.parent.lstat())}
             if self.backing['payload'] != expected:
                 raise ValueError('Preferences mount parent differs from its native fixture')
+        elif 'resources' in vars(self.case) and self.point.parent == self.case.work / 'payload':
+            self.case.resources.grant(['payload'])
         else:
             self.point.parent.mkdir(mode=0o700)
         self.point.mkdir(mode=0o700)
@@ -290,10 +301,14 @@ class DirectoryPreferences:
         case = self.case
         self.vault = Path(self.backing['directory']['path']) / 'vault'
         self.terminal('create', 'create', [self.vault], secret)
-        self.cipher = mount_root_metadata(self.vault.lstat())
+        if self.underlay is None:
+            self.cipher = mount_root_metadata(self.vault.lstat())
+        else:
+            self.cipher = case.request('directory-source')
         case.check('ciphertext-directory-owned', stat.S_ISDIR(self.cipher['mode']) and self.cipher['uid'] == self.identity.uid
                    and self.cipher['device'] == self.backing['directory']['device'])
-        self.prepare_mountpoint()
+        if self.underlay is None:
+            self.prepare_mountpoint()
 
     def exercise(self, secret, *, after_first_payload=None, after_first_close=None):
         case = self.case
@@ -302,7 +317,7 @@ class DirectoryPreferences:
             self.terminal(phase, 'mount', [self.vault, self.point], secret)
             try:
                 native = self.observe_mount()
-                case.add_evidence(phase + '-native-mount', native)
+                self.record_mount(phase + '-native-mount', native)
                 backing_matches = self.backing_action('observe', phase + '-backing') == self.backing
             except (OSError, ValueError, TypeError, KeyError) as error:
                 case.add_evidence(phase + '-mount-error', {'problem': str(error)})
@@ -330,7 +345,7 @@ class DirectoryPreferences:
         self.terminal('credential-open', 'mount', [self.vault, self.point], secret)
         try:
             native = self.observe_mount()
-            case.add_evidence('credential-open-native-mount', native)
+            self.record_mount('credential-open-native-mount', native)
             bound = self.backing_action('observe', 'credential-open-backing') == self.backing
         except (OSError, ValueError, TypeError, KeyError) as error:
             case.add_evidence('credential-open-mount-error', {'problem': str(error)})
@@ -422,11 +437,15 @@ class DirectoryPreferences:
             if case.retained:
                 return retired, stable
             if self.mounted():
-                self.observe_mount()
+                observed = self.observe_mount()
+                if self.original_mount is not None and observed != self.original_mount:
+                    return retired, stable
                 result = case.cleanup_operation('preferences-close-owned', self.close_argv(), case.work, self.environment)
                 if result['exit'] != 0 or case.retained or self.mounted():
                     return retired, stable
             if self.session_remains():
+                return retired, stable
+            if self.underlay is not None and mount_root_metadata(self.point.lstat()) != self.underlay:
                 return retired, stable
             retired = self.backing_action('retire', 'preferences-retire-backing', cleanup=True)['status'] == 'retired'
             _, after = capture_storage(case, self.inputs, self.identity, self.environment, 'preferences-storage-after', cleanup=True)
@@ -452,11 +471,36 @@ class DirectoryPreferences:
     def finish_cleanup(self, before):
         case = self.case
         retired, stable = self.cleanup(before)
-        clean = retired and stable and cleanup_private_trees(case, self.private_trees)['clean'] is True
+        if 'resources' in vars(case):
+            clean = retired and stable and case.resources.release_trees(self.private_trees)['clean']
+        else:
+            clean = retired and stable and cleanup_private_trees(case, self.private_trees)['clean']
         case.cleanup = 'clean' if clean else 'retained'
         if not clean:
             case.retained.append({'kind': f'{self.identity.host_id}-preferences-backing', 'transaction': self.transaction, 'reason': 'protocol'})
         return retired, stable
+
+    def actions(self, case):
+        self.case = case
+        if case.recipe['id'] == 'R07':
+            self.exercise_credentials()
+        elif case.recipe['id'] == 'V07':
+            self.exercise_destination_refusal()
+        elif case.recipe['id'] == 'V09':
+            self.exercise_create_profile(secrets.token_urlsafe(24).encode('ascii'))
+        elif case.recipe['id'] == 'V04':
+            self.exercise(secrets.token_urlsafe(24).encode('ascii'), after_first_close=self.wrong_passphrase)
+        elif case.recipe['id'] == 'V05':
+            self.exercise(secrets.token_urlsafe(24).encode('ascii'),
+                          after_first_payload=lambda secret, native: exercise_duplicate_opens(self, secret, native))
+        elif case.recipe['id'] == 'V06':
+            self.exercise(secrets.token_urlsafe(24).encode('ascii'),
+                          after_first_payload=lambda _secret, native: exercise_busy_close(self, native))
+        elif case.recipe['id'] == 'V02' and self.identity.system != 'Linux':
+            from lurker_lab.suites.bsd.bsd_directory_lifecycle import exercise_bsd_directory_lifecycle
+            exercise_bsd_directory_lifecycle(self, secrets.token_urlsafe(24).encode('ascii'))
+        else:
+            self.exercise(secrets.token_urlsafe(24).encode('ascii'))
 
     def run(self):
         case = self.case
@@ -464,30 +508,18 @@ class DirectoryPreferences:
         if before.get('valid') is not True:
             case.block('setup', {'capability': 'native-storage-inventory'})
         case.check('native-inventory-readable', True)
+        if 'resources' in vars(case):
+            return case.resources.run_directory(self, before)
         try:
             self.prepare_backing()
-            if case.recipe['id'] == 'R07':
-                self.exercise_credentials()
-            elif case.recipe['id'] == 'V07':
-                self.exercise_destination_refusal()
-            elif case.recipe['id'] == 'V09':
-                self.exercise_create_profile(secrets.token_urlsafe(24).encode('ascii'))
-            elif case.recipe['id'] == 'V04':
-                self.exercise(secrets.token_urlsafe(24).encode('ascii'), after_first_close=self.wrong_passphrase)
-            elif case.recipe['id'] == 'V05':
-                self.exercise(secrets.token_urlsafe(24).encode('ascii'),
-                              after_first_payload=lambda secret, native: exercise_duplicate_opens(self, secret, native))
-            elif case.recipe['id'] == 'V06':
-                self.exercise(secrets.token_urlsafe(24).encode('ascii'),
-                              after_first_payload=lambda _secret, native: exercise_busy_close(self, native))
-            elif case.recipe['id'] == 'V02' and self.identity.system != 'Linux':
-                from lurker_lab.suites.bsd.bsd_directory_lifecycle import exercise_bsd_directory_lifecycle
-                exercise_bsd_directory_lifecycle(self, secrets.token_urlsafe(24).encode('ascii'))
-            else:
-                self.exercise(secrets.token_urlsafe(24).encode('ascii'))
+            self.actions(case)
         finally:
             if case.cleanup != 'not-needed':
                 retired, stable = self.finish_cleanup(before)
+        self.check_release(retired, stable)
+
+    def check_release(self, retired, stable):
+        case = self.case
         case.check(f'plain-{self.filesystem}-retired', retired)
         case.check('native-inventory-restored', stable)
         case.check('cleanup-complete', case.cleanup == 'clean')

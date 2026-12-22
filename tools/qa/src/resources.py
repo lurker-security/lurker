@@ -2,8 +2,10 @@
 
 import hashlib
 import os
+from pathlib import Path
 import stat
 
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import atomic_json, bounded_regular_file, json_bytes, load_json
 from .interfaces.private_cleanup import cleanup_private_trees, record_release
 from .storage.storage_inventory import adapter_for
@@ -43,6 +45,7 @@ class CaseResources:
         self.case = case
         self.inputs = context.get('inputs') if context else None
         self.recipients = None
+        self.directory = None
         self.adapter = adapter_for(context['identity']) if context and 'identity' in context else None
         self.path = case.work / 'resources.json'
         self.binding = dict(schema=1, host=case.planned['host'], key=case.planned['key'],
@@ -89,6 +92,59 @@ class CaseResources:
     def commands_closed(self):
         scopes = self.recipients.scopes.values() if self.recipients else ()
         return commands_closed(self.case.work, {scope.root for scope in scopes})
+
+    def run_directory(self, fixture, before):
+        """Prepare and retire the backing here, even if the product case dies."""
+        case = self.case
+        self.directory = fixture
+        grant = self.record['directory'] = {
+            'transaction': fixture.transaction, 'filesystem': fixture.filesystem, 'backend': fixture.backend,
+            'mountpoint': str(fixture.point), 'inventory': 'preferences-storage-before',
+        }
+        self.save('preparing')
+        try:
+            fixture.prepare_backing()
+            fixture.vault = Path(fixture.backing['directory']['path']) / 'vault'
+            grant['backing'] = fixture.backing['directory']
+            fixture.prepare_mountpoint()
+            if fixture.point.parent == case.work / 'payload' and 'payload' in fixture.backing:
+                self.record['trees']['payload'] = directory_id(fixture.point.parent)
+            fixture.underlay = grant['underlay'] = mount_root_metadata(fixture.point.lstat())
+            self.save('active')
+            self.run_actions(fixture.actions)
+        finally:
+            if case.cleanup != 'not-needed':
+                self.save('releasing')
+                if not case.retained and not self.commands_closed():
+                    case.retained.append({'kind': 'case-work', 'operation': str(case.work), 'reason': 'protocol'})
+                retired, stable = fixture.finish_cleanup(before)
+        fixture.check_release(retired, stable)
+
+    def directory_source(self):
+        fixture = self.directory
+        if fixture is None or fixture.cipher is not None:
+            raise ValueError('Unexpected directory source')
+        fixture.cipher = mount_root_metadata(fixture.vault.lstat())
+        self.record['directory']['cipher'] = fixture.cipher
+        self.save('active')
+        return fixture.cipher
+
+    def directory_mount(self, mount):
+        fixture = self.directory
+        if fixture.cipher is None or mount['mountpoint'] != str(fixture.point):
+            raise ValueError('The mount does not belong to the directory grant')
+        fixture.original_mount = self.record['directory']['mount'] = mount
+        self.save('active')
+
+    def directory_state(self):
+        fixture = self.directory
+        state = fixture.adapter.directory_state(fixture.vault, fixture.point, fixture.probe)
+        if not state['mounted'] and not state['sessions']:
+            if mount_root_metadata(fixture.point.lstat()) != fixture.underlay:
+                state['underlay_changed'] = True
+            else:
+                fixture.original_mount = None
+        return state
 
     def recipient(self, request, *values):
         from .file_crypto.gpg_recipients_fixture import GnuPGRecipients

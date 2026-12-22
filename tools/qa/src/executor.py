@@ -40,6 +40,7 @@ class Actions(Case):
 
     def __init__(self, case, channel, stream):
         self.__dict__.update(vars(case))
+        self.__dict__.pop("resources", None)
         self.channel, self.stream = channel, stream
 
     def request(self, kind, *values):
@@ -141,6 +142,14 @@ def collect(case, channel, resources):
                 resources.grant(*values)
             elif kind == "private-files":
                 resources.private_files(*values)
+            elif kind == "directory-source":
+                reply = resources.directory_source()
+            elif kind == "directory-mount":
+                resources.directory_mount(*values)
+            elif kind == "directory-state":
+                reply = resources.directory_state()
+            elif kind == "directory-interrupt":
+                resources.directory.interrupted_mount = resources.directory.original_mount
             elif kind.startswith("recipient-"):
                 reply = resources.recipient(kind, *values)
             elif kind == "block":
@@ -186,22 +195,45 @@ def supervise(case, operation, resources):
 
 
 def execute_child(case, operation, *, context=None):
+    from .operations import DIRECTORY_CASES
+
     if context is not None and case.recipe["artifact_kind"] == "installed":
         installed = digest(context["state"]["installed"]["sha256"])
         if case.artifact_sha256 not in {None, installed}:
             raise ValueError("Installed product differs from the original checkpoint")
         case.artifact_sha256 = installed
     resources = CaseResources(case, context)
-    complete = reboot = False
-    try:
-        kind, values = supervise(case, operation, resources)
-        complete = kind == "done"
+    kind, values = None, None
+    reboot = False
+
+    def run_actions(actions):
+        nonlocal kind, values, reboot
+        if kind is not None:
+            raise ValueError("A case can start only one child per boot")
+        kind, values = supervise(case, actions, resources)
+        if kind == "error":
+            raise CaseFailed("script-error")
         if kind == "reboot":
             if case.recipe["operation"] not in REBOOT_OPERATIONS or case.status != "PASS" or case.retained:
                 raise ValueError("Unexpected reboot request")
             reboot = True
+        if case.status == "FAIL":
+            raise CaseFailed(case.reason)
+        if case.status == "BLOCKED":
+            raise CaseBlocked(case.reason)
+
+    try:
+        if case.recipe["operation"] in DIRECTORY_CASES:
+            case.resources = resources
+            resources.run_actions = run_actions
+            operation(case)
+        else:
+            run_actions(operation)
+    except CaseFailed:
+        if kind != "error":
+            raise
     finally:
-        resources.finish(complete=complete, reboot=reboot)
+        resources.finish(complete=kind == "done", reboot=reboot)
     if reboot:
         raise RebootCasePending(values[0])
     if kind == "error":

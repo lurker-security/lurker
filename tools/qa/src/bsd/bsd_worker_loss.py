@@ -102,7 +102,7 @@ class BSDWorkerLoss:
             try:
                 mount = self.observe_mount()
                 identified = self.backing_action('observe', phase + '-backing') == self.backing
-                case.add_evidence(phase + '-mount', mount)
+                self.record_mount(phase + '-mount', mount)
             except (OSError, ValueError, KeyError, TypeError) as error:
                 case.add_evidence(phase + '-mount-error', {'problem': str(error)})
                 identified = False
@@ -140,6 +140,8 @@ class BSDWorkerLoss:
         try:
             binding = self.session_binding()
             self.interrupted_mount = mount
+            if self.underlay is not None:
+                case.request('directory-interrupt')
             sent = self.interrupt_worker(binding, mount)
             case.add_evidence('fault-worker', binding | {'signal': sent})
         except (OSError, ValueError, KeyError, TypeError) as error:
@@ -169,7 +171,7 @@ class BSDWorkerLoss:
             if self.case.retained:
                 return False, False
             try:
-                if not self.fault_close_attempted:
+                if not self.fault_close_attempted and not (self.case.work / 'fault-close-cli/intent.json').exists():
                     self.bound_close(cleanup=True)
                 if self.case.retained or self.probe.mount_present(str(self.point)) or self.session_remains():
                     return False, False

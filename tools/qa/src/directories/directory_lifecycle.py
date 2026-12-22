@@ -36,7 +36,7 @@ def exercise_directory_lifecycle(lifecycle, secret, access_observations, *, rebo
         lifecycle.terminal(phase, 'mount', [lifecycle.vault, lifecycle.point], secret)
         try:
             native = lifecycle.observe_mount()
-            case.add_evidence(phase + '-native-mount', native)
+            lifecycle.record_mount(phase + '-native-mount', native)
             matches = lifecycle.backing_action('observe', phase + '-backing') == lifecycle.backing
         except (OSError, ValueError, TypeError, KeyError) as error:
             case.add_evidence(phase + '-mount-error', {'problem': str(error)})

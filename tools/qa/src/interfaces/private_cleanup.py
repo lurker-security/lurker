@@ -12,6 +12,8 @@ def grant_directories(case, *names):
     paths = [case.work / name for name in names]
     if hasattr(type(case), 'request'):
         case.request('directories', names)
+    elif 'resources' in vars(case):
+        case.resources.grant(names)
     else:
         for path in paths:
             path.mkdir(mode=0o700)

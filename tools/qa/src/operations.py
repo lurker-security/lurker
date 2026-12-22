@@ -139,6 +139,11 @@ from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount
 
 
 SOURCE = {"workspace-check", "workspace-tests", "script-tests", "release-build"}
+DIRECTORY_CASES = {
+    LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE, LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL,
+    LINUX_DIRECTORY_DUPLICATE, LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE,
+    FREEBSD_PREFERENCES, NETBSD_PREFERENCES, OPENBSD_PREFERENCES,
+}
 FILE = {"age-passphrase": age_passphrase, "age-recipients": age_recipients, "gpg-passphrase": gpg_passphrase,
         "gpg-recipients": gpg_recipients, "gpg-mixed": gpg_mixed, "cms-shared": cms_shared, "cms-recipients": cms_recipients,
         "cms-mixed": cms_mixed, "file-output": file_output, "file-truncated": file_truncated,
