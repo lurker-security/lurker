@@ -13,9 +13,8 @@ from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.records import json_bytes, read_json
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.executor import execute_child
-from lurker_lab.suites.directories.session_program import session_program
 from lurker_lab.suites.linux.linux_folder_recovery import (
-    LinuxWorkerLoss, close_observation, early_failure_request, linux_folder_recovery_recipe, unused_folder,
+    LinuxWorkerLoss, close_observation, linux_folder_recovery_recipe,
 )
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
@@ -27,59 +26,6 @@ class LinuxFolderRecoveryTests(unittest.TestCase):
         self.assertEqual(required_tools(recipe), {'python'})
         self.assertEqual(recipe['artifact_kind'], 'installed')
         self.assertEqual(recipe['requires'][0].split('/')[:2], ['debian', 'B05'])
-
-    def test_failed_create_requires_the_original_directory_and_no_later_action(self):
-        job = Path("/private/job")
-        report = {"retained": str(job / "lurker-folder-crash-cryfs-012abc_d"),
-                  "os": "Linux", "backend": "cryfs", "status": "failed", "source_commit": "commit",
-                  "cli_sha256": "digest", "failed_stage": "create", "error": "create exit=1: refused",
-                  "ordinary_cleanup_exit": 1,
-                  "ordinary_cleanup_error": "lurker: Target must identify exactly one directory session owned by you.\n"}
-
-        def check(change):
-            return early_failure_request(job, report | change, "cryfs", 1001, "commit", "digest")
-
-        self.assertEqual(check({})["root"], report["retained"])
-        mount = report | dict(failed_stage="mount", backend="cryptomator", error="mount exit=1: refused",
-                              retained=report["retained"].replace("cryfs", "cryptomator"))
-        self.assertEqual(early_failure_request(job, mount, "cryptomator", 1001, "commit", "digest")["phase"], "mount")
-        for change in ({"retained": report["retained"].replace("job", "other")}, {"backend": "other"},
-                       {"cli_sha256": "other"}, {"failed_stage": "mount"}, {"killed": {}},
-                       {"ordinary_cleanup_error": "Timed out"}):
-            with self.subTest(change=change), self.assertRaises(ValueError):
-                check(change)
-
-    def test_private_source_survives_and_a_mount_or_session_stops_release(self):
-        with (tempfile.TemporaryDirectory() as temp,
-              patch("lurker_lab.suites.linux.linux_folder_recovery.case_sessions", return_value=[]) as sessions,
-              patch.object(Path, "read_text", return_value="unrelated") as mountinfo):
-            root = Path(temp).resolve()
-            source = root / "encrypted vault"
-            source.mkdir(mode=0o700)
-            request = {"uid": os.getuid(), "root": str(root), "phase": "create"}
-            self.assertEqual(unused_folder(request), {"clean": True, "preserved": str(source)})
-            self.assertTrue(source.is_dir())
-            compile(session_program(unused_folder), "folder-check", "exec")
-            sessions.return_value = [{}]
-            with self.assertRaisesRegex(ValueError, "session"):
-                unused_folder(request)
-            sessions.return_value = []
-            mountinfo.return_value = str(root) + "/mounted\\040vault"
-            with self.assertRaisesRegex(ValueError, "mount"):
-                unused_folder(request)
-            mountinfo.return_value = "unrelated"
-            point = root / "mounted vault"
-            point.mkdir(mode=0o700)
-            with self.assertRaisesRegex(ValueError, "other output"):
-                unused_folder(request)
-            request["phase"] = "mount"
-            self.assertTrue(unused_folder(request)["clean"])
-            (point / "unknown").touch()
-            with self.assertRaisesRegex(ValueError, "other output"):
-                unused_folder(request)
-            source.chmod(0o755)
-            with self.assertRaisesRegex(ValueError, "mode changed"):
-                unused_folder(request)
 
     def test_failed_close_must_explain_the_exit(self):
         expected = dict(close_error=True, exit_explained=True)

@@ -11,7 +11,8 @@ The destination identifies the required evidence class. Review each assertion be
 | file-encryption-cli | E01–E10. Select each backend independently. Extend the vectors for E07, E09 and E10. |
 | desktop-window, desktop-wayland, linux-desktop, linux-frontends | S04–S07, L07 and R06. Label callback evidence separately from actual desktop input. |
 | folder-backends, cryptomator | V02 and R02. Select only the declared engines and backing types. |
-| folder-crash, cryptomator-child-crash, cryptomator-fence | R03 and platform close checks. Observe the actual worker and protected mountpoint. |
+| folder-crash | R03 SQLite writer. The executor controls the worker and checks the close and readback. |
+| cryptomator-child-crash, cryptomator-fence | Platform close checks. Observe the actual worker and protected mountpoint. |
 | linux-bundled, linux-creator, linux-package, macos-package | B04–B06. Match packaged engines and installed bytes. Use the installed path for runtime checks. |
 | linux-block-package, linux-cross-mode, linux-force-package, linux-loop-lease | Linux V01, V09 and L01–L03. Prove loop ownership before any device change. |
 | linux-userspace-extra | Login-user VeraCrypt and filesystem compatibility. Development overrides give component evidence only. |

@@ -47,7 +47,7 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
-            or (r['id'] in {'L02', 'R02', 'R03', 'R06', 'S04', 'S06', 'V02'}
+            or (r['id'] in {'L02', 'R02', 'R06', 'S04', 'S06', 'V02'}
                 or r['key'] in {f'{host}/L03/luks/btrfs/inner/file/mixed/cli/{method}/aes/default'
                                 for method in ('keyfile', 'passphrase')}
                 or r['key'] in {f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default',
@@ -79,10 +79,6 @@ def recovery_inputs(target):
             or set(retained) != {prefix[selected], prefix['B06'], 'package-' + installed,
                                                            'native-process-ownership'}):
         raise ValueError('The retained installation and case records differ.')
-    if selected == 'R03':
-        from .linux_folder_recovery import early_failure_inputs
-        python, request, before = early_failure_inputs(target.owner, cases[selected], job, evidence, package)
-        return python, installed, package, None, request, before
     if selected == 'R02':
         from .linux_cryfs_recovery import mount_inputs
         python, request, before = mount_inputs(target.owner, cases[selected], job, evidence, package)
@@ -200,19 +196,6 @@ def recover_linux(root, site, host):
                 raise ValueError('The incomplete RPM job is not a retained initial audit.')
             return target.result
         python, installed, package, expected, result, before = recovery_inputs(target)
-        if expected is None and result['action'] == 'check-folder':
-            from ..directories.session_program import session_program
-            from .linux_folder_recovery import unused_folder
-            with target.restore(installed) as pending:
-                if pending:
-                    proof = run(target, python, session_program(unused_folder), result)
-                    if (proof != dict(clean=True, preserved=str(Path(result['root']) / 'encrypted vault'))
-                            or run(target, python, inventory_program(), dict(action='inventory', before=before)) is not True):
-                        raise ValueError('The original directory case remains unresolved.')
-                    atomic_json(target.output / 'unused-folder.json', target.binding | proof)
-                    restore_package(target, python, installed, package)
-                    atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=package['sha256']))
-            return target.result
         if expected is None and result['action'] == 'retire':
             from .linux_plain_btrfs import administrator_plain_btrfs_source
             with target.restore(installed) as pending:

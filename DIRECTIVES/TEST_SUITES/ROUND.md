@@ -146,10 +146,10 @@ For Linux R02, check the original Btrfs backing and the private session.
 Use the runtime directory that the CLI selected. Match both process IDs,
 the mount record and both directory identities before normal close.
 
-For Linux R03, creation or the first mount can fail before the workload.
-Keep the failure and the private source. Check the command and close
-results, directory owner and storage inventory. Require no session or
-mount. A remaining mount directory must be private and empty.
+For Linux R03, use the same directory grant for a failed start and for a
+completed test. Keep the first failure. Before removing the private files,
+verify the original directory, command exits and storage inventory.
+Require the mount and session to be absent.
 
 On OpenBSD V05, a second file name can refer to the same VeraCrypt image.
 If the terminal reports a protocol error, wait for both processes to exit.
