@@ -235,6 +235,14 @@ Setup, Build and packaging tests outside this work.
   matched the grant and the native mount row.
 - [ ] Repeat FreeBSD V09 and the blocked cases. Verify the original
   result, release of the private backing and the next case.
+- [ ] Check the FreeBSD mount observer before the first resource grant.
+  The third round stopped at V02 on gocryptfs and ext4. The library
+  digest matched. The file status time changed after compilation.
+  Verify the loaded file and keep the identity check for each observation.
+- [ ] Verify a directory grant if the command completed before the first
+  mount observation failed. Use the original command, session, mount,
+  backing and process records. Verify release and repeat the check.
+  Keep the failure and the 69 blocked cases in the third report.
 - [x] Verify the OpenBSD V10 results in the second round. All four
   cases failed. The RAID1C check confirmed release after restart.
   All 117 cases finished without a block. Both host operations passed.
