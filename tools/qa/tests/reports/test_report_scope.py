@@ -11,6 +11,7 @@ class InventoryPage(HTMLParser):
     def __init__(self):
         super().__init__()
         self.rows = []
+        self.statuses = {}
         self.section = self.route = self.capture = None
 
     def handle_starttag(self, tag, attrs):
@@ -19,6 +20,10 @@ class InventoryPage(HTMLParser):
             self.section = attrs["id"]
         elif tag == "article":
             self.route = (attrs["data-group"], int(attrs["data-check"]))
+            self.status = attrs["data-status"]
+            self.notice = ""
+        elif tag == "p" and self.route and self.status == "excluded":
+            self.capture = "notice"
         elif tag == "code":
             self.capture = "key"
         elif tag == "script" and attrs.get("id") == "checks":
@@ -27,11 +32,16 @@ class InventoryPage(HTMLParser):
     def handle_data(self, data):
         if self.capture == "key":
             self.rows.append((data, self.section, *self.route))
+            self.statuses[data] = (self.status, self.notice)
+        elif self.capture == "notice":
+            self.notice += data
         elif self.capture == "checks":
             self.checks = json.loads(data)
 
     def handle_endtag(self, tag):
-        if tag in {"code", "script"}:
+        if tag == "article":
+            self.route = None
+        if tag in {"code", "script", "p"}:
             self.capture = None
 
 
@@ -58,6 +68,25 @@ class FullReportScopeTests(unittest.TestCase):
             self.assertEqual(group, case_group(key))
             expected = [[s["id"], s["comparison"], s["expected"]] for s in catalog[key]["assertions"]]
             self.assertEqual(page.checks[index], expected, key)
+
+    def test_inventory_distinguishes_exclusions_from_disabled_modules(self):
+        from lurker_lab.common.inventory import load_site
+        from lurker_lab.suites.planning.exclusions import load_exclusions
+        from lurker_lab.suites.planning.qa_catalog import qa_catalog
+
+        root = Path(__file__).resolve().parents[4]
+        site = load_site(root / "tools/conf/site.toml.example", package_qa=True)
+        catalog, rows = qa_catalog(reboot_hosts=set(HOST_IDS) - {"macos"}, dispatch=True,
+                                   exclusions=load_exclusions(site))
+        page = InventoryPage()
+        page.feed((root / "docs/qa/TEST_CASES.html").read_text(encoding="utf-8"))
+        planned = {}
+        for row in rows:
+            recipe = catalog["recipes"][row["recipe_sha256"]]
+            if recipe["phase"] == "exercise":
+                reason = recipe["parameters"].get("not_applicable")
+                planned[row["key"]] = ("excluded", "NOT APPLICABLE · " + reason) if reason else ("eligible", "")
+        self.assertEqual({key: value for key, value in page.statuses.items() if value[0] != "disabled"}, planned)
 
     def test_reports_use_only_installed_product_cases(self):
         from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group

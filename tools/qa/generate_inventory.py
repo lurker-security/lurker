@@ -15,28 +15,29 @@ sys.path.insert(0, str(ROOT.parent / "common/src"))
 
 from lurker_lab.common.inventory import HOST_IDS, default_site_path, load_site
 from lurker_lab.suites.planning.catalog import DIMENSIONS
+from lurker_lab.suites.planning.exclusions import load_exclusions
 from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group
+from lurker_lab.suites.planning.product_scope import DISABLED_GROUPS
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
-from lurker_lab.suites.reports.report_scope import product_catalog, report_labels
+from lurker_lab.suites.reports.report_scope import report_labels
 
 
 SECTIONS = {"common": "All hosts", "shared": "Some hosts", "unique": "One host"}
 
 
 def selected_cases(config):
-    if config is None:
-        return product_catalog()
-    site = load_site(config, package_qa=True)
+    # Keep disabled groups for reference only in the public catalog.
+    site = load_site(config or ROOT.parent / "conf/site.toml.example", package_qa=True)
     hosts = {h.id: asdict(h) | {"devices": h.test_devices} for h in site.selected()}
-    catalog, rows = assigned_catalog(hosts, {})
+    catalog, rows = assigned_catalog(hosts, {}, load_exclusions(site), dispatch=config is not None)
     return {row["key"]: catalog["recipes"][row["recipe_sha256"]] for row in rows if row["id"] not in OPERATIONS}
 
 
 def inventory(cases):
     """Keep host-specific groups and ordered checks within each common case key."""
     routes = defaultdict(lambda: defaultdict(list))
-    checks, totals = {}, Counter()
+    checks, totals, counts = {}, Counter(), Counter()
     for key, recipe in sorted(cases.items()):
         host, variant = key.split("/", 1)
         if host not in PLATFORMS or key != recipe["key"] or recipe["host"] != host:
@@ -44,7 +45,11 @@ def inventory(cases):
         steps = [[step["id"], step["comparison"], step["expected"]] for step in recipe["assertions"]]
         encoded = json.dumps(steps, sort_keys=True, separators=(",", ":"))
         index = checks.setdefault(encoded, len(checks))
-        routes[variant][case_group(key), index].append(host)
+        group = case_group(key)
+        reason = recipe["parameters"].get("not_applicable", "")
+        status = "disabled" if group in DISABLED_GROUPS else "excluded" if reason else "eligible"
+        routes[variant][group, index, status, reason].append(host)
+        counts[status] += 1
         totals[host] += 1
 
     sections = {name: [] for name in SECTIONS}
@@ -53,11 +58,12 @@ def inventory(cases):
         parameters = dict(zip(DIMENSIONS, values, strict=True))
         hosts = sorted(host for group in sets.values() for host in group)
         name = "common" if len(hosts) == len(HOST_IDS) else "unique" if len(hosts) == 1 else "shared"
-        entries = [dict(group=group, check=index, hosts=members) for (group, index), members in sorted(sets.items())]
+        entries = [dict(group=group, check=index, status=status, reason=reason, hosts=members)
+                   for (group, index, status, reason), members in sorted(sets.items())]
         sections[name].append(dict(key=key, code=code, hosts=hosts, parameters=parameters, routes=entries))
     for name, rows in sections.items():
         rows.sort(key=lambda row: (row["hosts"] if name == "unique" else [], row["key"]))
-    return sections, [json.loads(data) for data in checks], totals
+    return sections, [json.loads(data) for data in checks], totals, counts
 
 
 def render(config=None):
@@ -68,12 +74,12 @@ def render(config=None):
     if (set(descriptions) != set(labels) - OPERATIONS or not procedures <= set(descriptions)
             or (not config and procedures != set(descriptions))):
         raise ValueError("The inventory, report labels and product cases differ.")
-    sections, checks, totals = inventory(cases)
+    sections, checks, totals, counts = inventory(cases)
     template = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=True, undefined=StrictUndefined,
                            keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
     return template.get_template("test-cases.html.j2").render(
         labels=labels, actions=descriptions, hosts=PLATFORMS, groups=GROUPS, sections=sections, titles=SECTIONS,
-        totals=totals, count=len(cases), procedures=len(procedures), custom=config is not None, checks=checks,
+        totals=totals, counts=counts, procedures=len(procedures), custom=config is not None, checks=checks,
     )
 
 

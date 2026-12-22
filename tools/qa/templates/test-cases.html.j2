@@ -24,7 +24,7 @@ h2{font-size:23px;letter-spacing:-.02em}
 nav{justify-content:flex-start;gap:10px 26px;margin:18px 0 28px}
 nav a{display:inline-flex;gap:8px;align-items:center;font-weight:600}
 nav span{color:var(--ink);font-variant-numeric:tabular-nums}
-.filters{display:grid;grid-template-columns:1.1fr .78fr 1.18fr auto;gap:12px;align-items:end;padding:16px;background:var(--tint);border-radius:8px}
+.filters{display:grid;grid-template-columns:1.1fr .85fr 1.2fr .95fr auto;gap:12px;align-items:end;padding:16px;background:var(--tint);border-radius:8px}
 label{font-size:13px;font-weight:650}
 select,input,button{margin-top:5px;font:400 14px system-ui,sans-serif;color:var(--ink);border:1px solid #92a5b9;border-radius:5px;height:40px;padding:0 10px;background:white;width:100%}
 button,summary{cursor:pointer}
@@ -35,7 +35,7 @@ output{display:block;margin:10px 0;font-size:14px}
 section{margin:36px 0;scroll-margin-top:16px}
 .heading{padding-bottom:10px;border-bottom:2px solid var(--ink)}
 details{border-bottom:1px solid var(--line)}
-summary{display:grid;align-items:center;grid-template-columns:24px 46px minmax(200px,1fr) minmax(200px,1.1fr) 128px;gap:8px;padding:13px 8px;list-style:none}
+summary{display:grid;align-items:center;grid-template-columns:24px 46px minmax(200px,1fr) minmax(200px,1.1fr) 158px;gap:8px;padding:13px 8px;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary:before{content:"+";font-size:20px;line-height:1;color:var(--blue)}
 details[open]>summary:before{content:"−"}
@@ -44,6 +44,11 @@ summary b{font:600 14px ui-monospace,monospace;color:var(--blue)}
 summary strong{font-weight:600}
 summary span,summary small{font-size:14px;color:var(--sub);overflow-wrap:anywhere}
 summary small{text-align:right}
+summary em{display:block;font:600 12px/1.5 system-ui,sans-serif}
+summary em,[data-status="excluded"] p{color:#864007}
+article[data-status="excluded"]{border-color:#b35b13;background:#fff8ef}
+article[data-status="disabled"]{border-color:var(--sub)}
+article p{margin-bottom:6px}
 .body{padding:18px 24px 24px 86px;max-width:100%}
 .body p+p{margin-top:6px}
 .body strong{font-weight:650}
@@ -56,7 +61,7 @@ li+li{border-top:1px solid #e6ebf1}
 li{padding:4px 0}
 li span{color:var(--sub)}
 footer{border-top:1px solid var(--line);border-bottom:0}
-@media(max-width:840px){
+@media(max-width:1000px){
 .filters{grid-template-columns:1fr 1fr}
 summary{grid-template-columns:18px 40px 1fr auto}
 summary span{grid-row:2;grid-column:3/-1}
@@ -73,11 +78,14 @@ article{padding:12px 8px}
 </style>
 </head>
 <body>
-<header id="top"><strong>Lurker Test Suites</strong><span>{% if custom %}Site selection{% else %}Product catalog{% endif %} · {{ totals|length }} build hosts</span></header>
+<header id="top"><strong>Lurker Test Suites</strong><span>{% if custom %}Site selection{% else %}Product catalog{% endif %} · {{ procedures }} procedures · {{ totals|length }} build hosts</span></header>
 <main>
 <h1>Test case inventory</h1>
-<p class="intro">{{ procedures }} procedures cover {{ "{:,}".format(count) }} host assignments. Each row shows one case variant.
-Open a row to see the test keys and the checks in execution order.</p>
+{% set planned = counts.eligible + counts.excluded %}
+<p class="intro">The plan has <strong>{{ "{:,}".format(planned) }} host assignments</strong>.
+{{ "{:,}".format(counts.eligible) }} are eligible and {{ counts.excluded }} are not applicable.
+{% if counts.disabled %}The catalog also lists {{ counts.disabled }} disabled assignments for reference.{% endif %}</p>
+<p class="intro">Open a variant to see its case keys, exclusion reasons and checks in execution order.</p>
 <nav aria-label="Host coverage">
 {% for name, rows in sections.items() %}
 <a href="#{{ name }}">{{ titles[name] }} <span>{{ rows|length }}</span></a>
@@ -90,6 +98,13 @@ Open a row to see the test keys and the checks in execution order.</p>
 </select></label>
 <label>Test group<select id="group"><option value="">All groups</option>
 {% for group,title in groups.items() %}<option value="{{ group }}">{{ title }}</option>{% endfor %}
+</select></label>
+<label>Assignment status<select id="status">
+<option value="">All assignments</option>
+<option value="planned">Planned ({{ "{:,}".format(planned) }})</option>
+<option value="eligible">Eligible ({{ "{:,}".format(counts.eligible) }})</option>
+<option value="excluded">Not applicable ({{ counts.excluded }})</option>
+{% if counts.disabled %}<option value="disabled">Disabled ({{ counts.disabled }})</option>{% endif %}
 </select></label>
 <button type="button" id="reset">Reset</button>
 </div>
@@ -108,9 +123,12 @@ Open a row to see the test keys and the checks in execution order.</p>
 <p><strong>Action</strong> &nbsp;{{ actions[row.code][0] }}</p>
 <p><strong>Expected result</strong> &nbsp;{{ actions[row.code][1] }}</p>
 {% for route in row.routes %}
-<article data-group="{{ route.group }}" data-check="{{ route.check }}">
+<article data-group="{{ route.group }}" data-check="{{ route.check }}" data-status="{{ route.status }}">
 <strong>{{ groups[route.group] }}</strong>
 <small><span>{% for host in route.hosts %}{{ hosts[host] }}{% if not loop.last %}, {% endif %}{% endfor %}</span> · {{ checks[route.check]|length }} checks</small>
+{% if route.reason %}<p><strong>NOT APPLICABLE</strong> · {{ route.reason }}</p>
+{% elif route.status == "disabled" %}<p><strong>Disabled</strong> · This module is outside the current plan.</p>
+{% endif %}
 {% for host in route.hosts %}<code data-host="{{ host }}">{{ host }}/{{ row.key }}</code>{% endfor %}
 </article>
 {% endfor %}
@@ -128,7 +146,7 @@ Open a row to see the test keys and the checks in execution order.</p>
 const byId = id => document.getElementById(id);
 const names = {{ hosts|tojson }};
 const steps = JSON.parse(byId("checks").textContent);
-const search = byId("search"), host = byId("host"), group = byId("group");
+const search = byId("search"), host = byId("host"), group = byId("group"), scope = byId("status");
 const rows = Array.from(document.querySelectorAll("details"));
 for (const row of rows) {
   row.addEventListener("toggle", () => {
@@ -155,9 +173,13 @@ function filter() {
     for (const row of section.querySelectorAll("details")) {
       const summary = row.dataset.key + " " + row.querySelector("summary strong").textContent.toLowerCase();
       const targets = [];
+      let excluded = 0, disabled = 0;
       for (const route of row.querySelectorAll("article")) {
-        const ok = !group.value || route.dataset.group === group.value;
-        const description = summary + " " + route.querySelector("strong").textContent.toLowerCase();
+        const status = route.dataset.status;
+        const ok = (!group.value || route.dataset.group === group.value) &&
+          (!scope.value || status === scope.value || (scope.value === "planned" && status !== "disabled"));
+        const reason = route.querySelector("p")?.textContent || "";
+        const description = summary + " " + (route.querySelector("strong").textContent + " " + reason).toLowerCase();
         const keys = [];
         for (const key of route.querySelectorAll("code")) {
           const title = names[key.dataset.host];
@@ -167,11 +189,19 @@ function filter() {
         }
         route.hidden = keys.length === 0;
         route.querySelector("small span").textContent = keys.join(", ");
+        if (status === "excluded") excluded += keys.length;
+        if (status === "disabled") disabled += keys.length;
         targets.push(...keys);
       }
       const matches = targets.length;
       row.hidden = matches === 0;
-      row.querySelector("summary small").textContent = matches === 1 ? targets[0] : matches + " hosts";
+      const coverage = row.querySelector("summary small");
+      coverage.textContent = matches === 1 ? targets[0] : matches + " hosts";
+      if (excluded || disabled) {
+        const note = document.createElement("em");
+        note.textContent = disabled ? "Disabled" : excluded + " not applicable";
+        coverage.append(note);
+      }
       if (matches) visible++;
       assignments += matches;
     }
@@ -186,9 +216,9 @@ function filter() {
     "No matching cases. Change the filters or select Reset.";
 }
 search.addEventListener("input", filter);
-for (const input of [host,group]) input.addEventListener("change", filter);
+for (const input of [host,group,scope]) input.addEventListener("change", filter);
 byId("reset").addEventListener("click", () => {
-  search.value = host.value = group.value = "";
+  search.value = host.value = group.value = scope.value = "";
   for (const row of rows) row.open = false;
   filter();
   search.focus();
