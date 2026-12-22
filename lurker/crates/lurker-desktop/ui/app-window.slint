@@ -16,8 +16,8 @@ import { Alternative, Field, Tick, Small, Rule, ChoiceRow, ModeChoice, Press, Se
 export { Field, Alternative }
 
 import { CloseAll } from "close-all.slint";
-import { SessionPage, SessionRow, Detail } from "sessions.slint";
-export { SessionRow, Detail }
+import { SessionPage, SessionRow, SessionKind, Detail } from "sessions.slint";
+export { SessionRow, SessionKind, Detail }
 
 export component MainWindow inherits Window {
     title: "Lurker";
@@ -44,7 +44,7 @@ export component MainWindow inherits Window {
     in-out property <int> device-row: -1;
     out property <bool> session-dialog: dialog-row >= 0;
     out property <bool> dialog-live: session-dialog && dialog-row < live-count;
-    out property <int> form-tab: session-dialog ? (session-rows[dialog-row].vault ? 0 : 1) : tab;
+    out property <int> form-tab: session-dialog ? (session-rows[dialog-row].kind == SessionKind.directory ? 1 : 0) : tab;
     callback session-edit(int, string, string);
     callback session-activate(int, string);
     callback session-add();

@@ -4,7 +4,7 @@ mod bulk;
 mod details;
 mod rows;
 
-use super::{helper, logic, model, picker, response, show, MainWindow, SessionRow};
+use super::{helper, logic, model, picker, response, show, MainWindow, SessionKind, SessionRow};
 use lurker_core::{actions::Action, ActiveVolume, SessionCommand, SessionOperation};
 use slint::{ComponentHandle, Model, VecModel};
 use std::thread;
@@ -62,7 +62,14 @@ fn ready(w: &MainWindow) -> bool {
 fn add(w: &MainWindow, vault: bool) {
     let model = w.get_session_rows();
     if let Some(rows) = model.as_any().downcast_ref::<VecModel<SessionRow>>() {
-        rows.push(rows::entry(vault, None));
+        rows.push(rows::entry(
+            if vault {
+                SessionKind::VaultFile
+            } else {
+                SessionKind::Directory
+            },
+            None,
+        ));
     }
 }
 
@@ -76,7 +83,13 @@ fn edit(w: &MainWindow, index: usize, key: &str, value: &str) {
     };
     match key {
         "kind" if !row.live => {
-            let mut replacement = rows::entry(value == "Vault", None);
+            let kind = match value {
+                "Device" => SessionKind::Device,
+                "Vault File" => SessionKind::VaultFile,
+                "Directory" => SessionKind::Directory,
+                _ => return,
+            };
+            let mut replacement = rows::entry(kind, None);
             replacement.point = row.point;
             row = replacement;
         }
@@ -151,8 +164,14 @@ fn dialog(
     let model = w.get_fields();
     for (i, mut field) in model.iter().enumerate() {
         match field.key.as_str() {
-            "@source" if !row.source.is_empty() => {
-                crate::choices::set_target(&mut field, &row.source);
+            "@source" => {
+                if field.alternatives.row_count() > 0 {
+                    crate::choices::activate(
+                        &mut field,
+                        i32::from(row.kind != SessionKind::Device),
+                    );
+                }
+                field.value = row.source.clone();
                 w.set_device_target(field.kind == "device");
             }
             "@dest" if !row.point.is_empty() => field.value = row.point.clone(),
@@ -207,10 +226,7 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
             .row_data(index)
             .zip(next.get(index))
             .is_some_and(|(a, b)| {
-                a.live == b.live
-                    && a.vault == b.vault
-                    && a.source == b.source
-                    && a.method == b.method
+                a.live == b.live && a.kind == b.kind && a.source == b.source && a.method == b.method
             })
         {
             details::close(w);
@@ -254,7 +270,14 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
                 return details::open(&w, i, &row, snapshot);
             }
             "point" if !row.mounted && !row.suspended => return browse(&w, index, &item),
-            "file" | "folder" | "device" if !row.live => return browse(&w, index, &item),
+            "source" if !row.live => {
+                let picker = match row.kind {
+                    SessionKind::Device => "device",
+                    SessionKind::VaultFile => "file",
+                    SessionKind::Directory => "folder",
+                };
+                return browse(&w, index, picker);
+            }
             _ => (),
         }
         let Some(action) = rows::action(&row, snapshot, &item) else {

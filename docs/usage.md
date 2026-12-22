@@ -133,8 +133,8 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 ### Desktop App
 
 Lurker opens on **Sessions**. **Vault** and **Directory** share the same
-rows. In an empty row, pick a kind and a source, then choose **Action**.
-Enter a mount point in the row or in the dialog. Use **Add Row** for
+rows. Select **Device**, **Vault File** or **Directory** under **Kind**.
+Type or browse for the source and mount point, then choose **Action**. Use **Add Row** for
 another target. The **×** at the end of an empty row removes it, even
 when it is the last row. Closing a session removes its row.
 

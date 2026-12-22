@@ -941,15 +941,18 @@ mod tests {
         w.show().unwrap();
         w.invoke_change_tab(0);
         let row = |i| w.get_session_rows().row_data(i).unwrap();
-        assert!(row(0).vault);
+        assert_eq!(row(0).kind, SessionKind::VaultFile);
         render(&surface);
-        click(&w, 455., 260.);
+        click(&w, 375., 260.);
+        render(&surface);
+        snapshot(&surface, "kinds");
+        key(&w, Key::DownArrow);
         render(&surface);
         key(&w, Key::DownArrow);
         key(&w, Key::DownArrow);
         key(&w, Key::Return);
         render(&surface);
-        assert!(!row(0).vault);
+        assert_eq!(row(0).kind, SessionKind::Directory);
         click(&w, 605., 260.);
         key(&w, "/example/no");
         render(&surface);
@@ -962,7 +965,7 @@ mod tests {
         assert_eq!(w.get_session_rows().row_count(), 2);
         assert!(row(1).source.is_empty() && row(1).point.is_empty());
         w.invoke_session_edit(0, "point".into(), "/example/view".into());
-        w.invoke_session_edit(1, "kind".into(), "Vault".into());
+        w.invoke_session_edit(1, "kind".into(), "Vault File".into());
         w.invoke_session_edit(1, "source".into(), "/example/box.hc".into());
         w.invoke_change_tab(1);
         assert_eq!(row(0).source, "/example/notes");
@@ -1018,7 +1021,7 @@ mod tests {
         render(&surface);
         snapshot(&surface, "empty");
         w.invoke_session_add();
-        assert_eq!(row(0).vault, w.get_tab() == 0);
+        assert_eq!(row(0).kind == SessionKind::VaultFile, w.get_tab() == 0);
         w.hide().unwrap();
     }
 

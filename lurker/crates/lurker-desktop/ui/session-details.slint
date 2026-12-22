@@ -4,8 +4,9 @@ import { Press, Rule, Small } from "controls.slint";
 import { ToolIcon } from "expander.slint";
 
 export struct Detail { label: string, value: string }
+export enum SessionKind { vault-file, device, directory }
 export struct SessionRow {
-    live: bool, vault: bool, mounted: bool, suspended: bool,
+    live: bool, kind: SessionKind, mounted: bool, suspended: bool,
     state: string, method: string, source: string, point: string,
     actions: [string], metadata: [string], keys: [string], observations: [Detail]
 }
@@ -72,7 +73,7 @@ export component SessionDetails inherits Rectangle {
                 viewport-width: self.visible-width;
                 VerticalLayout {
                     alignment: start; padding: 18px * Style.z; spacing: 13px * Style.z;
-                    Small { text: (root.entry.vault ? "VAULT" : "DIRECTORY") + (root.entry.live ? "  /  " + root.entry.method : "  /  DRAFT"); }
+                    Small { text: (root.entry.kind == SessionKind.directory ? "DIRECTORY" : root.entry.kind == SessionKind.device ? "DEVICE" : "VAULT FILE") + (root.entry.live ? "  /  " + root.entry.method : "  /  DRAFT"); }
                     Fact { label: "State"; value: root.entry.live ? root.entry.state : "Draft"; }
                     Fact { label: "Source"; value: root.entry.source == "" ? "—" : root.entry.source; }
                     Fact { label: "Mount Point"; value: root.entry.point == "" ? "—" : root.entry.point; }

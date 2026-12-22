@@ -1,6 +1,6 @@
 //! Build the menus from the same platform catalog as the sidebar. A draft
 //! has no known encryption method. A live row only offers its own backend.
-use crate::{logic::strings, navigation, SessionRow};
+use crate::{logic::strings, navigation, SessionKind, SessionRow};
 use lurker_core::{
     actions::Action::{self, *},
     ActiveVolume, PrivilegeMode,
@@ -68,14 +68,24 @@ fn options(tab: i32, live: Option<&ActiveVolume>, os: &str) -> Vec<Action> {
 }
 
 pub fn action(row: &SessionRow, live: Option<&ActiveVolume>, item: &str) -> Option<Action> {
-    let tab = i32::from(!row.vault);
+    let tab = i32::from(row.kind == SessionKind::Directory);
     options(tab, live, std::env::consts::OS)
         .into_iter()
         .find(|&a| label(a, tab) == item)
 }
 
-pub fn entry(vault: bool, live: Option<&ActiveVolume>) -> SessionRow {
-    let tab = i32::from(!vault);
+fn kind(v: &ActiveVolume) -> SessionKind {
+    if v.directory_method().is_some() {
+        SessionKind::Directory
+    } else if v.source().starts_with("/dev") {
+        SessionKind::Device
+    } else {
+        SessionKind::VaultFile
+    }
+}
+
+pub fn entry(kind: SessionKind, live: Option<&ActiveVolume>) -> SessionRow {
+    let tab = i32::from(kind == SessionKind::Directory);
     let options = options(tab, live, std::env::consts::OS);
     let menu = |group: &str| {
         strings(
@@ -86,7 +96,7 @@ pub fn entry(vault: bool, live: Option<&ActiveVolume>) -> SessionRow {
         )
     };
     let mut row = SessionRow {
-        vault,
+        kind,
         actions: menu("Core"),
         keys: menu("Keys"),
         metadata: menu("Metadata"),
@@ -116,11 +126,11 @@ pub fn merge(live: &[ActiveVolume], old: &slint::ModelRc<SessionRow>) -> Vec<Ses
     let mut rows: Vec<_> = live
         .iter()
         .map(|v| {
-            let mut row = entry(v.directory_method().is_none(), Some(v));
+            let mut row = entry(kind(v), Some(v));
             if !row.mounted {
                 if let Some(draft) = previous
                     .iter()
-                    .find(|r| !r.mounted && row.vault == r.vault && row.source == r.source)
+                    .find(|r| !r.mounted && row.kind == r.kind && row.source == r.source)
                 {
                     row.point = draft.point.clone();
                 }
@@ -131,8 +141,7 @@ pub fn merge(live: &[ActiveVolume], old: &slint::ModelRc<SessionRow>) -> Vec<Ses
     rows.extend(previous.into_iter().filter(|row| {
         !row.live
             && !live.iter().any(|v| {
-                v.source() == std::path::Path::new(row.source.as_str())
-                    && v.directory_method().is_none() == row.vault
+                v.source() == std::path::Path::new(row.source.as_str()) && kind(v) == row.kind
             })
     }));
     rows

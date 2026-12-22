@@ -3,8 +3,8 @@ import { Style } from "theme.slint";
 import { Press, Rule, Selector } from "controls.slint";
 import { ToolIcon } from "expander.slint";
 
-import { SessionRow, SessionDetails, Detail } from "session-details.slint";
-export { SessionRow, Detail }
+import { SessionRow, SessionKind, SessionDetails, Detail } from "session-details.slint";
+export { SessionRow, SessionKind, Detail }
 
 component Column inherits Text {
     font-size: 14px * Style.z; font-weight: 600; color: Style.secondary;
@@ -15,53 +15,42 @@ component RowPath inherits Rectangle {
     in property <string> path;
     in property <string> label;
     in property <bool> fixed;
-    in property <bool> vault;
+    in property <SessionKind> kind: SessionKind.directory;
     callback edit(string);
-    callback choose(string);
+    callback choose;
     height: Style.control-height;
-    property <bool> choices: vault && path == "" && !fixed;
-    property <bool> editable: !vault && !fixed;
-    border-color: fixed || choices ? transparent : input.has-focus ? Style.highlight : Style.field-edge;
+    border-color: input.has-focus ? Style.highlight : fixed ? Style.divider : Style.field-edge;
     border-width: 1px; border-radius: 8px * Style.z;
-    background: choices || fixed ? transparent : Style.field;
+    background: fixed ? Style.paper : Style.field;
     clip: true;
-    if root.choices: HorizontalLayout {
-        alignment: start; spacing: 6px * Style.z;
-        for item in ["Device", "Vault File"]: Press {
-            height: Style.control-height; width: (item == "Device" ? 74px : 88px) * Style.z; label: item;
-            clicked => { root.choose(item == "Device" ? "device" : "file"); }
-        }
-    }
+    property <string> content;
+    init => { content = path; }
+    changed path => { if content != path { content = path; } }
     HorizontalLayout {
-        visible: !root.choices;
-        padding-left: (root.fixed ? 0px : 10px) * Style.z; padding-right: (root.fixed ? 0px : 3px) * Style.z;
+        padding-left: 10px * Style.z; padding-right: 3px * Style.z;
         Rectangle {
             horizontal-stretch: 1; clip: true;
-            if root.path == "": Text {
+            if input.text == "": Text {
                 width: parent.width; horizontal-alignment: left;
-                text: root.editable ? root.label : "—"; color: Style.hint;
+                text: root.fixed ? "—" : root.label; color: Style.hint;
                 font-size: 14px * Style.z; vertical-alignment: center; overflow: elide;
             }
             input := TextInput {
-                text: root.path; single-line: true; enabled: root.editable;
-                visible: root.editable; color: Style.ink;
-                accessible-label: root.label; font-size: 14px * Style.z;
+                text <=> root.content; single-line: true; read-only: root.fixed;
+                color: Style.ink; accessible-label: root.label; font-size: 14px * Style.z;
                 vertical-alignment: center; horizontal-alignment: left;
                 edited => { root.edit(self.text); }
             }
-            if !root.editable: Text {
-                width: parent.width; horizontal-alignment: left;
-                text: root.path; accessible-label: root.path; color: Style.ink;
-                font-size: 14px * Style.z; vertical-alignment: center; overflow: elide;
-            }
         }
-        if root.editable: ToolIcon {
-            label: "Browse " + root.label; icon: @image-url("icons/folder.svg");
-            clicked => { root.choose("folder"); }
+        if !root.fixed: ToolIcon {
+            label: "Browse " + root.label;
+            icon: root.kind == SessionKind.device ? @image-url("icons/drive.svg")
+                : root.kind == SessionKind.vault-file ? @image-url("icons/file.svg") : @image-url("icons/folder.svg");
+            clicked => { root.choose(); }
         }
-        if !root.fixed && !root.choices: ToolIcon {
-            label: "Clear " + root.label; icon: @image-url("icons/x.svg");
-            enabled: root.path != ""; opacity: self.enabled ? 1 : 0.45;
+        if !root.fixed: ToolIcon {
+            label: "Clear " + root.label;
+            icon: @image-url("icons/x.svg"); enabled: root.path != ""; opacity: self.enabled ? 1 : 0.45;
             clicked => { root.edit(""); }
         }
     }
@@ -79,54 +68,54 @@ component SessionLine inherits Rectangle {
     property <bool> empty: !entry.live && entry.source == "" && entry.point == "";
     property <length> top: 16px * Style.z;
     property <length> paths-y: top + (compact ? 56px * Style.z : 0px);
-    height: paths-y + Style.control-height + top + (stacked ? 56px * Style.z : 0px);
+    height: paths-y + Style.control-height + top + (stacked ? 56px * Style.z : 0px)
+        + (entry.live ? 21px * Style.z : 0px);
     background: selected ? Style.option-selected : transparent;
     border-radius: 8px * Style.z;
     if root.selected: Rectangle { x: 0; y: 12px * Style.z; height: parent.height - 24px * Style.z; width: 3px * Style.z; background: Style.highlight; }
-    Text {
-        x: 10px * Style.z; y: root.top; height: Style.control-height;
-        text: !root.entry.live ? "Draft" : root.entry.suspended ? "Suspended" : root.entry.state;
-        font-size: 14px * Style.z; font-weight: 600;
-        color: root.entry.suspended ? Style.warning : root.entry.live ? Style.ink : Style.hint;
-        vertical-alignment: center;
-    }
+    property <string> kind-name: entry.kind == SessionKind.directory ? "Directory"
+        : entry.kind == SessionKind.device ? "Device" : "Vault File";
     Rectangle {
-        x: (root.stacked ? 87px : 94px) * Style.z + root.gap; y: root.top;
-        width: 106px * Style.z; height: Style.control-height;
+        x: 10px * Style.z; y: root.top;
+        width: 112px * Style.z; height: Style.control-height;
         if !root.entry.live: Selector {
-            value: root.entry.vault ? "Vault" : "Directory"; compact: true;
-            items: ["Vault", "Directory"]; choose(kind) => { root.edit("kind", kind); }
+            value: root.kind-name; compact: true;
+            items: ["Device", "Vault File", "Directory"]; choose(kind) => { root.edit("kind", kind); }
         }
         if root.entry.live: VerticalLayout {
             alignment: center; spacing: 2px * Style.z;
+            Text { text: root.kind-name; font-weight: 600; color: Style.ink; font-size: 15px * Style.z; }
             Text {
-                text: root.entry.vault ? "Vault" : "Directory"; font-weight: 600;
-                color: Style.ink; font-size: 15px * Style.z;
+                text: root.entry.suspended ? "Suspended" : root.entry.state;
+                color: root.entry.suspended ? Style.warning : Style.secondary; font-size: 13px * Style.z;
             }
-            Text { text: root.entry.method; color: Style.secondary; font-size: 13px * Style.z; }
         }
     }
     source := RowPath {
-        x: root.compact ? 10px * Style.z : 200px * Style.z + 2 * root.gap;
+        x: root.compact ? 10px * Style.z : 122px * Style.z + root.gap;
         y: root.paths-y; width: root.path-width;
-        path: root.entry.source; label: root.entry.vault ? "Vault file" : "Directory";
-        fixed: root.entry.live; vault: root.entry.vault;
+        path: root.entry.source; label: "Source";
+        fixed: root.entry.live; kind: root.entry.kind;
         edit(value) => { root.edit("source", value); }
-        choose(which) => { root.activate(which); }
+        choose => { root.activate("source"); }
+    }
+    if root.entry.live: Text {
+        x: source.x + 5px * Style.z; y: source.y + source.height + 4px * Style.z;
+        text: root.entry.method; color: Style.secondary; font-size: 13px * Style.z;
     }
     RowPath {
         x: source.x + (root.stacked ? 0px : root.path-width + root.gap);
-        y: root.paths-y + (root.stacked ? 56px * Style.z : 0px);
+        y: root.paths-y + (root.stacked ? (root.entry.live ? 77px : 56px) * Style.z : 0px);
         width: root.path-width;
-        path: root.entry.point; label: "Mount Point"; fixed: root.entry.mounted || root.entry.suspended || (root.entry.live && !root.entry.vault);
+        path: root.entry.point; label: "Mount Point"; fixed: root.entry.mounted || root.entry.suspended || (root.entry.live && root.entry.kind == SessionKind.directory);
         edit(value) => { root.edit("point", value); }
-        choose(which) => { root.activate("point"); }
+        choose => { root.activate("point"); }
     }
     HorizontalLayout {
         x: parent.width - self.width; y: root.top;
-        height: Style.control-height; width: (root.stacked ? 136px : 168px) * Style.z; spacing: (root.stacked ? 1px : 9px) * Style.z;
+        height: Style.control-height; width: 168px * Style.z; spacing: 9px * Style.z;
         Selector {
-            width: (root.stacked ? 72px : 88px) * Style.z; value: "Action"; items: root.entry.actions;
+            width: 88px * Style.z; value: "Action"; items: root.entry.actions;
             primary: true; compact: true; choose(item) => { root.activate(item); }
         }
         ToolIcon {
@@ -152,12 +141,12 @@ component SessionList inherits Rectangle {
     callback add;
     property <length> gutter: clamp((self.width - 720px * Style.z) * 0.15, 16px * Style.z, 42px * Style.z);
     property <length> available: self.width - 2 * gutter - 20px * Style.z;
-    property <bool> compact: available < 770px * Style.z;
+    property <bool> compact: available < 688px * Style.z;
     property <bool> stacked: available < 403px * Style.z;
-    property <length> gap: clamp((available - 714px * Style.z) / 6, 12px * Style.z, 28px * Style.z);
+    property <length> gap: clamp((available - 580px * Style.z) / 6, 14px * Style.z, 36px * Style.z);
     property <length> path-width: stacked ? available - 20px * Style.z
         : compact ? (available - 20px * Style.z - gap) / 2
-        : (available - 368px * Style.z - 4 * gap) / 2;
+        : (available - 290px * Style.z - 3 * gap) / 2;
 
     VerticalLayout {
         Rectangle {
@@ -196,10 +185,9 @@ component SessionList inherits Rectangle {
                         padding-left: 10px * Style.z; padding-right: 10px * Style.z;
                         if root.rows.length > 0: Rectangle {
                             height: 46px * Style.z;
-                            Column { text: "State"; x: 10px * Style.z; }
-                            Column { text: "Kind"; x: (root.stacked ? 87px : 94px) * Style.z + root.gap; }
-                            if !root.compact: Column { text: "Source"; x: 200px * Style.z + 2 * root.gap; }
-                            if !root.compact: Column { text: "Mount Point"; x: 200px * Style.z + 3 * root.gap + root.path-width; }
+                            Column { text: "Kind"; x: 10px * Style.z; }
+                            if !root.compact: Column { text: "Source"; x: 122px * Style.z + root.gap; }
+                            if !root.compact: Column { text: "Mount Point"; x: 122px * Style.z + 2 * root.gap + root.path-width; }
                         }
                         if root.rows.length == 0: Text {
                             height: 80px * Style.z; text: "Add a row to get started.";
