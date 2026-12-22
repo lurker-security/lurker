@@ -14,6 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
+from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.file_crypto.file_dependencies import file_dependencies
 from lurker_lab.suites.file_crypto.file_dependencies_recipe import FILE_DEPENDENCY_FACTS, file_dependencies_recipe
 from lurker_lab.suites.file_crypto.file_discovery import discovery_candidates
@@ -113,7 +114,10 @@ class DependencyControl:
             self.freeze_call = stack.enter_context(patch(module+'freeze_file_root',return_value=copy.deepcopy(self.spec)))
             stack.enter_context(patch(module+'FileIsolationTransaction',side_effect=self.transaction))
             stack.enter_context(patch(module+'observe_files',return_value=self.post))
-            return self.case.run(lambda case:file_dependencies(case,self.inputs,self.identity,self.state,self.payload,self.lock))
+            def run(case):
+                file_dependencies(case, self.inputs, self.identity, self.state, self.payload, self.lock)
+
+            return self.case.run(lambda case: execute_child(case, run))
 
 
 class FileDependencyAdapterControls(unittest.TestCase):

@@ -13,7 +13,7 @@ from lurker_lab.suites.file_crypto.file_output import staging_observation
 from lurker_lab.suites.file_crypto.file_truncated import private_regular
 from lurker_lab.suites.packages.installed import macos_candidate, private_environment
 from .macos_file_isolation import discovery_scope, executable_record, sandbox_prefix
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, observe_tree
+from lurker_lab.suites.interfaces.private_cleanup import private_payload, observe_tree
 
 
 def prepare_isolation(case, inputs, environment, control, retained):
@@ -47,10 +47,8 @@ def macos_file_dependencies(case, inputs, state, fixture, binary):
     payload = case.work / 'payload'
     source, failed, cipher, restored = (payload / name for name in ('input.pdf', 'missing.out', 'encrypted.age', 'restored.pdf'))
     cli, control = payload / 'lurker', payload / 'deny-control'
-    case.cleanup = 'unknown'
-    try:
-        environment = private_environment(case, inputs)
-        payload.mkdir(mode=0o700)
+    environment = private_environment(case, inputs)
+    with private_payload(case):
         atomic_bytes(control, b'E11 sandbox visibility check')
         prefix, scope = prepare_isolation(case, inputs, environment, control, tool)
         data = bounded_regular_file(fixture, expected['bytes'])
@@ -127,10 +125,3 @@ def macos_file_dependencies(case, inputs, state, fixture, binary):
         case.add_evidence('installed-source-post', after)
         case.check('installed-source-unchanged', after['bytes_match'] and after['admin_owned']
                    and file_observation(fixture).get('sha256') == expected['sha256'])
-    finally:
-        cleanup = cleanup_private_trees(case)
-        case.add_evidence('private-file-cleanup', cleanup)
-        case.cleanup = 'clean' if cleanup['clean'] else 'unknown'
-        if not cleanup['clean'] and not case.retained:
-            case.retained.append({'kind': 'private-fixture', 'path': str(case.work), 'reason': 'ownership'})
-    case.check('cleanup-complete', cleanup['clean'])

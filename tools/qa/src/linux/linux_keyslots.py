@@ -12,7 +12,7 @@ from . import linux_keyslot_control
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_keyslots_recipe import linux_keyslots_recipe
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import private_payload
 
 
 def linux_keyslots(case, inputs, identity, state):
@@ -29,10 +29,7 @@ def linux_keyslots(case, inputs, identity, state):
     trusted_path(cryptsetup)
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)
-    payload = case.work / "payload"
-    payload.mkdir(mode=0o700)
-    case.cleanup = "unknown"
-    try:
+    with private_payload(case, label="keyslot-control-cleanup") as payload:
         runner = files("lurker_lab.suites.linux").joinpath("linux_keyslot_control.py").read_text(encoding="utf-8")
         argv = [sys.executable, "-I", "-S", "-B", "-c", runner, binary, str(cryptsetup), str(payload),
                 str(expected["parameters"]["format_version"])]
@@ -50,8 +47,3 @@ def linux_keyslots(case, inputs, identity, state):
         match = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", match)
         case.check("installed-source-unchanged", match.get("bytes_match") is True and match.get("admin_owned") is True)
-    finally:
-        cleanup = cleanup_private_trees(case)
-        case.add_evidence("keyslot-control-cleanup", cleanup)
-        case.cleanup = "clean" if cleanup["clean"] else "retained"
-    case.check("cleanup-complete", cleanup["clean"])

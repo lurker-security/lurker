@@ -61,7 +61,7 @@ class CaseResources:
     def __init__(self, case, context):
         self.case = case
         self.inputs = context.get('inputs') if context else None
-        self.recipients = None
+        self.recipients = self.isolation = None
         self.directory = None
         self.storage = self.vault = None
         self.isolated = False
@@ -104,7 +104,7 @@ class CaseResources:
 
     def private_files(self, label):
         if (self.binding['cleanup'] != 'private-files-removed' or 'files' in self.record
-                or label not in {'private-file-cleanup', 'cli-cleanup', 'credential-cleanup'}):
+                or label not in {'private-file-cleanup', 'cli-cleanup', 'credential-cleanup', 'keyslot-control-cleanup'}):
             raise ValueError('The case does not have a private file grant')
         self.record['files'] = label
         self.grant(['payload'])
@@ -112,6 +112,23 @@ class CaseResources:
     def commands_closed(self):
         scopes = self.recipients.scopes.values() if self.recipients else ()
         return commands_closed(self.case.work, {scope.root for scope in scopes})
+
+    def run_isolated(self, transaction, specification, actions):
+        self.isolation = transaction
+        self.record['isolation'] = {'transaction': transaction.transaction, 'path': transaction.resource['path']}
+        self.save('preparing')
+        try:
+            _, prepared, valid = transaction.prepare(specification)
+            self.save('active')
+            self.run_actions(lambda child: actions(child, prepared, valid))
+        finally:
+            self.begin_release()
+
+    def isolated_commands(self):
+        if self.isolation is None or self.record['phase'] != 'active':
+            raise ValueError('Missing isolated file root')
+        _, result, valid = self.isolation.execute()
+        return result, valid, self.case.retained
 
     def begin_release(self):
         ready = False

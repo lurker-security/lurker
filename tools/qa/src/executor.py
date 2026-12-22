@@ -142,6 +142,8 @@ def collect(case, channel, resources):
                 resources.grant(*values)
             elif kind == "private-files":
                 resources.private_files(*values)
+            elif kind == "isolated-commands":
+                reply = resources.isolated_commands()
             elif kind == "vault":
                 reply = resources.vault_action(*values)
             elif kind == "storage":
@@ -199,7 +201,7 @@ def supervise(case, operation, resources):
 
 
 def execute_child(case, operation, *, context=None):
-    from .operations import DIRECTORY_CASES, PRIVATE_VAULT_CASES, STORAGE_CASES
+    from .operations import DIRECTORY_CASES, PRIVATE_VAULT_CASES, NATIVE_CASES
 
     if context is not None and case.recipe["artifact_kind"] == "installed":
         installed = digest(context["state"]["installed"]["sha256"])
@@ -229,7 +231,7 @@ def execute_child(case, operation, *, context=None):
     try:
         operation_id = case.recipe["operation"]
         if (operation_id in DIRECTORY_CASES or operation_id in PRIVATE_VAULT_CASES
-                or operation_id in STORAGE_CASES and case.planned["host"] != "macos"):
+                or operation_id in NATIVE_CASES and case.planned["host"] != "macos"):
             case.resources = resources
             resources.run_actions = run_actions
             operation(case)

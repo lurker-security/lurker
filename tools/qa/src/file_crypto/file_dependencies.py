@@ -109,8 +109,8 @@ def file_dependencies(case, inputs, identity, state, fixture, lock):
     case.add_evidence('isolation-runtime', specification)
     transaction = FileIsolationTransaction(case, inputs, identity, state, lock, python)
     case.cleanup = 'unknown'
-    try:
-        _, prepared, valid = transaction.prepare(specification)
+
+    def actions(case, prepared, valid):
         public = prepared.get('public_input', {})
         public = public if isinstance(public, dict) else {}
         case.check('isolation-prepared', valid and prepared.get('state') == 'prepared-unstarted'
@@ -136,7 +136,10 @@ def file_dependencies(case, inputs, identity, state, fixture, lock):
         case.check('copied-cli-match', len(copies) == 1 and copies[0].get('sha256') == cli['sha256']
                    and copies[0].get('bytes') == cli['identity']['bytes'] and type(copies[0].get('uid')) is int
                    and copies[0]['uid'] == 0 and copies[0].get('mode') == 0o755)
-        _, result, valid = transaction.execute()
+        if hasattr(type(case), 'request'):
+            result, valid, case.retained = case.request('isolated-commands')
+        else:
+            _, result, valid = transaction.execute()
         commands = result.get('commands', {})
         complete = (valid and result.get('state') == 'file-case-terminal' and result.get('specification_sha256') == spec_sha
                     and isinstance(commands, dict) and set(commands) == {'backend-version', 'missing-backend', 'age-encrypt', 'age-decrypt'})
@@ -162,6 +165,13 @@ def file_dependencies(case, inputs, identity, state, fixture, lock):
             source, fixture_unchanged = {'bytes_match': False, 'admin_owned': False, 'error_type': type(error).__name__}, False
         case.add_evidence('installed-source-post', source)
         case.check('installed-source-unchanged', source['bytes_match'] and source['admin_owned'] and fixture_unchanged)
+
+    try:
+        if 'resources' in vars(case):
+            case.resources.run_isolated(transaction, specification, actions)
+        else:
+            _, prepared, valid = transaction.prepare(specification)
+            actions(case, prepared, valid)
     finally:
         cleanup = transaction.cleanup()
     case.check('cleanup-complete', cleanup['clean'])
