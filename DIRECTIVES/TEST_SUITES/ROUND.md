@@ -139,8 +139,8 @@ release failed only this check, compare the original retirement record
 and the final native inventory with the current values. Restore the
 installation only if both match. Do not repeat a file operation.
 
-For FreeBSD R02, a CryFS mount can become unreadable after the CLI exits.
-Verify the original UFS2 backing, session and mount. Check that the backend
+For FreeBSD R02 and V02, a CryFS mount can become unreadable after the CLI exits.
+Verify the original backing file, filesystem, session and mount. Check that the backend
 and supervisor have exited. Use the installed CLI to close the original
 source as the test user. If the session or mount remains, keep the lock.
 

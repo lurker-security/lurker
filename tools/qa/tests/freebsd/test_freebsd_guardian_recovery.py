@@ -37,6 +37,46 @@ class LateCreateTests(unittest.TestCase):
             completion(self.request)
         self.probe.assert_called_once_with(2, 0)
 
+    def test_directory_case_binds_the_original_filesystem_before_close(self):
+        from hashlib import sha256
+        from lurker_lab.suites.classification import case_path
+        from lurker_lab.suites.freebsd.freebsd_preferences import freebsd_directory_lifecycle_recipe
+        from lurker_lab.suites.freebsd.freebsd_preferences_recovery import preferences_inputs
+
+        key = freebsd_directory_lifecycle_recipe("cryfs", "exfat")["key"]
+        target = SimpleNamespace(job=Path("/job"), owner={"token": "token", "uid": 17})
+        transaction = sha256(("token" + key).encode()).hexdigest()[:32]
+        root = f"/var/db/lurker/lab/plain-exfat/{transaction}/backing/data"
+        job = target.job / case_path(key).removesuffix(".json")
+        names = ["installed-artifact-match", "pinned-inputs-match", "native-inventory-readable", "plain-exfat-backing",
+                 "create-terminal-protocol", "create-exit", "ciphertext-directory-owned", "write-terminal-protocol", "write-exit"]
+        steps = [dict(id=name, status="PASS") for name in names] + [dict(id="write-mount-identified", status="FAIL")]
+        case = dict(key=key, status="FAIL", reason="assertion", steps=steps)
+        terminal = dict(status="completed", exit=0, retained=False, protocol_valid=True, terminal_eof=True)
+        cli = "/usr/local/bin/lurker"
+        prepared = dict(transaction=transaction, status="ready", directory=dict(path=root, device=7))
+        backing = dict(kind="freebsd-preferences-backing", reason="protocol", transaction=transaction)
+        records = {
+            "preferences-prepare-backing-observation": prepared, "preferences-storage-before": {},
+            "preferences-prepare-backing-command": dict(argv=["sudo", "-n", "--", "/usr/local/bin/python3.15"]),
+            "retained-resources": dict(resources=[backing]),
+            "write-mount-error": dict(problem="[Errno 6] Device not configured"),
+            "package-inventory": dict(files={"usr/local/bin/lurker": dict(sha256="original")}),
+            "create-terminal": terminal | dict(log=str(job / "create/observed.log"), prompts=2,
+                                               argv=[cli, "create", "--method", "cryfs", root + "/vault"]),
+            "write-terminal": terminal | dict(log=str(job / "write/observed.log"), prompts=1,
+                                              argv=[cli, "mount", "--method", "cryfs", root + "/vault", str(job / "payload/mount")]),
+        }
+        def inputs():
+            return preferences_inputs(target, case, lambda _, label: records[label], "install")[2]
+
+        self.assertEqual(inputs()["filesystem"], "exfat")
+        self.assertEqual(inputs()["close"]["device"], 7)
+        for row, change in ((prepared["directory"], dict(path=root.replace("exfat", "ufs2"))),
+                            (records["write-terminal"], dict(exit=1)), (steps[1], dict(status="FAIL"))):
+            with patch.dict(row, change), self.assertRaises(ValueError):
+                inputs()
+
     def test_backing_must_match_before_retirement(self):
         target = SimpleNamespace(owner={}, output=self.root)
         claim = self.request | dict(prepared={"original": True}, transaction="original")

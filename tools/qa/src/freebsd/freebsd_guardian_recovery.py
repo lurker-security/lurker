@@ -55,7 +55,7 @@ def recovery_inputs(target):
     rows = [r for r in target.plan["plan"] if r["host"] == "freebsd" and
             (r["id"] in {"B05", "B06"} or Path(case_path(r["key"])).stem in retained)]
     ids = sorted(r["id"] for r in rows)
-    if ids not in (["B05", "B06", "F02"], ["B05", "B06", "R02"], ["B05", "B06", "V01"]):
+    if ids not in (["B05", "B06", "F02"], ["B05", "B06", "R02"], ["B05", "B06", "V01"], ["B05", "B06", "V02"]):
         raise ValueError("Recovery requires one retained FreeBSD fixture.")
     selected = ids[-1]
     cases = {r["id"]: bundle.json(case_path(r["key"])) for r in rows}
@@ -82,7 +82,7 @@ def recovery_inputs(target):
         raise ValueError("The retained FreeBSD installation records differ.")
     if selected == "V01":
         return retired_zfs(target, cases[selected], evidence, transaction(selected), install)
-    if selected == "R02":
+    if selected in {"R02", "V02"}:
         from .freebsd_preferences_recovery import preferences_inputs
         return preferences_inputs(target, cases[selected], evidence, install)
     fixture = transaction("F02")
