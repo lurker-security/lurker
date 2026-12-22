@@ -5,13 +5,29 @@ from pathlib import Path
 import re
 
 from lurker_lab.common.packages import release_path
-from lurker_lab.common.records import read_json, sha256_file
+from lurker_lab.common.records import load_json, read_json, sha256_file
 from lurker_lab.common.retention import archives, attempt, expire, remove_tree
 from lurker_lab.common.transport.collection_lock import collection_lock
+from .bundles import regular_bytes
 from .reports.publication import revisions
 
 
-def settled(root, revision):
+def recovered(root, entry):
+    """Require both records from the release of this host and this exact bundle."""
+    folder = f"recovery/{entry['host']}"
+    try:
+        proof = load_json(regular_bytes(root, folder + "/proof.json"))
+        released = load_json(regular_bytes(root, folder + "/released.json"))
+    except (OSError, ValueError):
+        return False
+    expected = dict(schema=1, round=root.name, host=entry["host"], manifest_sha256=entry["manifest_sha256"])
+    return (isinstance(proof, dict) and isinstance(released, dict)
+            and all(proof.get(key) == value for key, value in expected.items())
+            and isinstance(proof.get("transaction"), str) and re.fullmatch("[0-9a-f]{32}", proof["transaction"]) is not None
+            and released.get("released") is True and released == proof | {"released": True})
+
+
+def settled(root, revision, *, for_packages=False):
     snapshot = read_json(root / "reports" / str(revision) / "snapshot.json")
     plan = read_json(root / "round.json")
     if (plan["round"] != root.name or sorted(plan["hosts"]) != sorted(item["host"] for item in snapshot["inputs"])):
@@ -33,18 +49,25 @@ def settled(root, revision):
         if entry["transfer"] != "verified" or not re.fullmatch("[0-9a-f]{64}", entry["manifest_sha256"]):
             return False
         host = read_json(root / "hosts" / name / entry["manifest_sha256"] / "host.json")
-        if (host["round"] != root.name or host["host"] != name or host["cleanup"] != "clean"
-                or host["retained"] or host["plan_sha256"] != snapshot["plan_sha256"]):
+        if host["round"] != root.name or host["host"] != name or host["plan_sha256"] != snapshot["plan_sha256"]:
             return False
+        if host["cleanup"] != "clean" or host["retained"]:
+            if not for_packages or not recovered(root, entry):
+                return False
     return True
 
 
-def release_packages(root, site, revision):
+def release_packages(root, site, revision=None):
     root = Path(root)
     if not (root / "packages.json").is_file():
         return
+    if revision is None:
+        published = revisions(root)
+        if not published:
+            return
+        revision = published[-1]
     build = read_json(root / "inventory.json").get("build")
-    if build and settled(root, revision):
+    if build and settled(root, revision, for_packages=True):
         if not site.roots["package_root"].is_dir():
             return
         release = release_path(site.roots["package_root"], build)

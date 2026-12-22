@@ -218,7 +218,10 @@ Do not remove a lock, change a running job or retry a product step by hand.
 ## Automatic cleanup
 
 Keep the original package available during execution and unresolved
-recovery. After transfer, the coordinator retains the verified host
+recovery. After recovery, the coordinator checks the release records
+against the round, host, transaction and original bundle. When all hosts
+have released the package, it removes only this round's package claim.
+The original report keeps the cleanup result. The coordinator retains the verified host
 bundle for offline replay. The site setting `keep_test_rounds` limits
 completed full rounds. It counts all revisions of a round once. The
 coordinator protects pending rounds, retained resources and the baseline.

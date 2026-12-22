@@ -9,7 +9,7 @@ from unittest.mock import patch
 from lurker_lab.common.inventory import Host, LAYOUT
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.suites.retention import after_collection
+from lurker_lab.suites.retention import after_collection, release_packages, settled
 from release_fixture import BUILD, release
 
 
@@ -52,6 +52,26 @@ class RoundRetention(unittest.TestCase):
         atomic_json(result / "debian/bundle/host.json", receipt)
         private_directory(self.native / "work/qualification-transfers" / name)
         return root
+
+    def test_recovery_releases_only_the_package_claim_after_both_records_match(self):
+        root = self.add(1, cleanup="retained")
+        other = self.add(2)
+        marker = self.release / (".using-" + root.name)
+        folder = root / "recovery/debian"
+        proof = dict(schema=1, round=root.name, host="debian", manifest_sha256="b"*64, transaction="c"*32)
+        atomic_json(folder / "proof.json", proof)
+        release_packages(root, self.site)
+        self.assertTrue(marker.exists())
+        for change in (dict(round=other.name), dict(host="fedora"), dict(manifest_sha256="d"*64), dict(released=False)):
+            atomic_json(folder / "released.json", proof | {"released": True} | change)
+            release_packages(root, self.site)
+            self.assertTrue(marker.exists())
+        atomic_json(folder / "released.json", proof | {"released": True})
+        release_packages(root, self.site)
+        self.assertFalse(marker.exists())
+        self.assertTrue((self.release / (".using-" + other.name)).exists())
+        self.assertFalse(settled(root, 2))
+        self.assertTrue((root / "reports/2/snapshot.json").exists())
 
     def test_two_revisions_count_once_and_protect_pending_and_retained(self):
         pending, retained = self.add(1, "pending"), self.add(2, cleanup="retained")

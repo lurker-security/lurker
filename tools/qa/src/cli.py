@@ -173,6 +173,7 @@ def main(argv=None):
                 raise ValueError("round archive is missing or ambiguous")
             if args.action == "recover":
                 from .packages.interrupted_recovery import recover_interrupted, needs_boot_recovery
+                from .retention import release_packages
                 if needs_boot_recovery(available[0], args.host):
                     result = recover_interrupted(available[0], site, args.host)
                 elif interrupted_reboot(available[0], args.host):
@@ -183,6 +184,7 @@ def main(argv=None):
                     result = recover_bsd(available[0], site, args.host)
                 else:
                     result = {"macos": recover_macos, "gentoo": recover_gentoo, "freebsd": recover_freebsd}[args.host](available[0], site)
+                release_packages(available[0], site)
                 sys.stdout.write(json_bytes(result).decode())
                 return 0
             if args.action == "abort":
