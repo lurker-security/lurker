@@ -61,6 +61,7 @@ class CaseResources:
         self.inputs = context.get('inputs') if context else None
         self.recipients = None
         self.directory = None
+        self.storage = None
         self.isolated = False
         self.granted_inventory = None
         self.adapter = adapter_for(context['identity']) if context and 'identity' in context else None
@@ -109,6 +110,47 @@ class CaseResources:
     def commands_closed(self):
         scopes = self.recipients.scopes.values() if self.recipients else ()
         return commands_closed(self.case.work, {scope.root for scope in scopes})
+
+    def run_storage(self, fixture, frontend, actions):
+        self.storage = fixture
+        self.record['storage'] = {'transaction': fixture.transaction, 'inventory': 'storage-before'}
+        self.save('preparing')
+
+        def product(child):
+            fixture.case, fixture.dispatch = child, child.request
+            if frontend is not None:
+                frontend.case = child
+            actions(child)
+
+        try:
+            self.run_actions(product)
+        finally:
+            self.save('releasing')
+            if not self.case.retained and not self.commands_closed():
+                fixture.uncertain = True
+
+    def storage_action(self, action):
+        from .storage.storage_fixture_case import STORAGE_OBSERVATIONS, StorageFixtureFailure
+
+        fixture = self.storage
+        if fixture is None or self.record['phase'] not in {'active', 'preparing'}:
+            raise ValueError('Missing storage grant')
+        if action == 'uncertain':
+            fixture.uncertain = True
+            return
+        if action not in STORAGE_OBSERVATIONS:
+            raise ValueError('Unauthorized storage request')
+        grant = self.record['storage']
+        grant.update(action=action, sequence=fixture.sequence + 1, observed=False)
+        self.save('preparing')
+        try:
+            reply = {'value': fixture.call(action)}
+            grant.update(observed=True, status=fixture.state['status'], next_phase=fixture.state['next_phase'])
+        except StorageFixtureFailure as error:
+            reply = {'error': error.result}
+        self.save('active')
+        return dict(reply, sequence=fixture.sequence, uncertain=fixture.uncertain,
+                    cleanup=self.case.cleanup, retained=self.case.retained)
 
     def run_directory(self, fixture, before):
         """Prepare and retire the backing here, even if the product case dies."""

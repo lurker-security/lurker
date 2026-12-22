@@ -8,7 +8,80 @@ from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAG
 from lurker_lab.suites.linux.linux_metadata_recipe import VERACRYPT_OPERATION
 from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
+from lurker_lab.common.records import bounded_regular_file, load_json
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from .storage_commands import STORAGE_COMMANDS
 from .storage_inventory import capture_storage, restored
+
+
+def run_storage(case, inputs, identity, environment, frontend, fixture, before, actions, *, private=None):
+    resources = vars(case).get('resources')
+    try:
+        if resources:
+            if private == 'keyfile':
+                resources.grant(['payload'])
+            resources.run_storage(fixture, frontend, actions)
+        else:
+            actions(case)
+    finally:
+        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, frontend, fixture, before)
+        if private:
+            files = {'clean': False}
+            if cleanup['clean']:
+                files = resources.release_trees(('payload', 'home', 'tmp')) if resources else cleanup_private_trees(case)
+            case.add_evidence(private + '-private-cleanup', files)
+            if not files['clean'] and case.cleanup == 'clean':
+                case.cleanup = 'retained'
+                case.retained.append({'kind': private + '-private-files', 'operation': str(case.work), 'reason': 'protocol'})
+    case.check('native-inventory-restored', cleanup['inventory_restored'] and not case.retained)
+    case.check('cleanup-complete', cleanup['clean'] and (not private or files['clean']))
+
+
+def completed_command(case, frontend, claim, action):
+    """Match a finished command to the original grant, including a lost child reply."""
+    root = case.work / action
+    if not os.path.lexists(root):
+        return False
+    intent = load_json(bounded_regular_file(root / 'intent.json', 65536))
+    result = load_json(bounded_regular_file(root / 'result.json', 4 * 1024 * 1024))
+    argv = frontend.command_argv(action, claim['image'], claim['mountpoint'])
+    if frontend.binary_keyfile and not action.startswith('close-'):
+        name = 'original.bin' if action == 'create' else 'clone.bin'
+        argv = [*argv[:-2], '--key-file', str(case.work / 'payload' / 'keyfiles' / name), *argv[-2:]]
+    if (intent.get('managed') is not True or intent['argv'] != argv or intent['cwd'] != str(case.work)
+            or result['retained'] is not False or result['terminal_eof'] is not True):
+        raise ValueError('The terminal differs from the owned storage command')
+    return result['status'] == 'completed' and result['exit'] == 0 and result['protocol_valid'] is True
+
+
+def reconcile_storage(case, fixture, frontend):
+    """Observe a completed transition once. Do not repeat a product command."""
+    state = fixture.state
+    if state['status'] == 'prepared':
+        if completed_command(case, frontend, fixture.claim, 'create'):
+            fixture.call('bind-source', cleanup=True)
+        return
+    if state['next_phase'] == 3:
+        return
+    phase = ('write', 'append', 'verify')[state['next_phase']]
+    opened, closed = 'open-' + phase, 'close-' + phase
+    if not completed_command(case, frontend, fixture.claim, opened):
+        if state['status'] == 'open':
+            raise ValueError('Missing original storage open')
+        return
+    if state['status'] == 'closed':
+        fixture.call('observe-' + opened, cleanup=True)
+    if os.path.lexists(case.work / closed):
+        if not completed_command(case, frontend, fixture.claim, closed):
+            raise ValueError('An earlier close did not succeed')
+        fixture.call('observe-' + closed, cleanup=True)
+        return
+    with fixture.mount_guard() as guard:
+        if guard.check() != fixture.state['current_chain']['mount']:
+            raise ValueError('The original storage mount changed')
+    frontend.binding = (fixture.claim['image'], fixture.claim['mountpoint'])
+    frontend.last_dispatched = opened
+    frontend.next_action = STORAGE_COMMANDS.index(closed)
 
 
 def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,before):
@@ -39,6 +112,9 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
             if not unused:
                 state=fixture.state
                 if state is None:raise ValueError('storage fixture has no certain original state')
+                if 'resources' in vars(case) and frontend is not None:
+                    reconcile_storage(case, fixture, frontend)
+                    state = fixture.state
                 if state['status']=='open':
                     if frontend is None:
                         raise ValueError('closed-file cleanup cannot own an open mount')
@@ -76,5 +152,7 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
     case.cleanup='clean' if facts['clean'] else 'retained'
     if not facts['clean']:
         case.retained.append({'kind':'installed-storage-fixture','transaction':transaction,'operation':str(case.work),'reason':'protocol'})
+    if 'resources' in vars(case) and 'storage' in case.resources.record:
+        case.resources.record['storage']['retired'] = facts['retired']
     case.add_evidence('storage-cleanup',facts)
     return facts

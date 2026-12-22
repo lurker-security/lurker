@@ -139,6 +139,7 @@ from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount
 
 
 SOURCE = {"workspace-check", "workspace-tests", "script-tests", "release-build"}
+STORAGE_CASES = {'cli-storage', 'sqlite-profile'}
 DIRECTORY_CASES = {
     LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE, LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL,
     LINUX_DIRECTORY_DUPLICATE, LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE,

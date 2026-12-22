@@ -1,4 +1,4 @@
-"""Case-owned fixture protocol; administrator execution uses frozen stdlib only."""
+"""Native fixture operations for the host executor."""
 
 import hashlib
 import os
@@ -17,6 +17,11 @@ from .storage_recipe import storage_case_recipe
 from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 
 
+STORAGE_OBSERVATIONS = {'prepare', 'inspect', 'bind-source', 'verify-closed',
+                        'observe-open-write', 'observe-close-write', 'observe-open-append',
+                        'observe-close-append', 'observe-open-verify', 'observe-close-verify'}
+
+
 class StorageFixtureFailure(ValueError):
     def __init__(self,result):
         super().__init__('installed storage fixture authority did not complete its fixed observation')
@@ -24,6 +29,18 @@ class StorageFixtureFailure(ValueError):
 
 
 class StorageFixture:
+    dispatch = None
+
+    @property
+    def uncertain(self):
+        return self._uncertain
+
+    @uncertain.setter
+    def uncertain(self, value):
+        if self.dispatch and value:
+            self.dispatch('storage', 'uncertain')
+        self._uncertain = value
+
     def source_program(self):
         raise NotImplementedError('native fixture source is not selected')
 
@@ -41,18 +58,33 @@ class StorageFixture:
             raise ValueError('original fixture source binding changed')
 
     def call(self,action,*,cleanup=False):
+        if self.dispatch:
+            if cleanup:
+                raise ValueError('Only the executor can release a storage grant')
+            reply = self.dispatch('storage', action)
+            self.case.cleanup, self.case.retained = reply['cleanup'], reply['retained']
+            self.sequence, self._uncertain = reply['sequence'], reply['uncertain']
+            if 'error' in reply:
+                raise StorageFixtureFailure(reply['error'])
+            value = reply['value']
+            self.claim, self.state = value['claim'], value['state']
+            return value
         self.case.guard()
-        actions={'prepare','inspect','bind-source','verify-closed','observe-open-write','observe-close-write','observe-open-append',
-                 'observe-close-append','observe-open-verify','observe-close-verify','retire'}
+        actions = STORAGE_OBSERVATIONS | {'retire'}
         preserve = (action == 'preserve-stage' and cleanup and self.identity.system == 'Linux'
                     and self.case.recipe['id'] in {'S04', 'S06'} and self.case.status == 'FAIL')
         if preserve:
             actions.add(action)
         if getattr(self, 'allow_reboot', False):
             actions.update({'reboot-ready', 'observe-reboot'})
+        resources = vars(self.case).get('resources')
+        observing_exit = (resources is not None and resources.storage is self
+                          and resources.record['phase'] == 'releasing'
+                          and action in {'bind-source', 'observe-open-write', 'observe-open-append', 'observe-open-verify'})
         if (action not in actions or (self.uncertain and action!='inspect') or self.case.retained
                 or self.case.status not in ({'PASS','FAIL'} if cleanup else {'PASS'})
-                or (cleanup and not preserve and action not in {'inspect','verify-closed','observe-close-write','observe-close-append','observe-close-verify','retire'})):
+                or (cleanup and not preserve and not observing_exit and action not in {
+                    'inspect', 'verify-closed', 'observe-close-write', 'observe-close-append', 'observe-close-verify', 'retire'})):
             raise ValueError('installed storage fixture cannot change or replay an uncertain operation')
         if self.state is None and action!='prepare' and not (action=='inspect' and self.sequence>0):
             raise ValueError('installed storage fixture has not been prepared')

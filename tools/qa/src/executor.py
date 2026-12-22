@@ -142,6 +142,8 @@ def collect(case, channel, resources):
                 resources.grant(*values)
             elif kind == "private-files":
                 resources.private_files(*values)
+            elif kind == "storage":
+                reply = resources.storage_action(*values)
             elif kind == "directory-source":
                 reply = resources.directory_source()
             elif kind == "directory-mount":
@@ -195,7 +197,7 @@ def supervise(case, operation, resources):
 
 
 def execute_child(case, operation, *, context=None):
-    from .operations import DIRECTORY_CASES
+    from .operations import DIRECTORY_CASES, STORAGE_CASES
 
     if context is not None and case.recipe["artifact_kind"] == "installed":
         installed = digest(context["state"]["installed"]["sha256"])
@@ -223,7 +225,8 @@ def execute_child(case, operation, *, context=None):
             raise CaseBlocked(case.reason)
 
     try:
-        if case.recipe["operation"] in DIRECTORY_CASES:
+        operation_id = case.recipe["operation"]
+        if operation_id in DIRECTORY_CASES or (operation_id in STORAGE_CASES and case.planned["host"] != "macos"):
             case.resources = resources
             resources.run_actions = run_actions
             operation(case)

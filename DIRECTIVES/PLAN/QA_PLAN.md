@@ -52,6 +52,10 @@ Setup, Build and packaging tests outside this work.
   platform adapter when the child exits. Handle a crash after
   Lurker creates a resource but before the child reports it. Verify
   ownership against the initial state and the case records.
+  The shared Linux and BSD vault controls passed all 86 checks. The
+  executor verified a lost create, open or close reply against the
+  original command and native state. It kept a replaced mount and
+  did not repeat a failed close.
 - [ ] Use one release procedure after success, failure, partial preparation,
   crash, timeout or abort. Verify ownership again before each operation.
   Close a vault before its backing filesystem. Verify release with the OS.

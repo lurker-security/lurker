@@ -39,7 +39,6 @@ from lurker_lab.common.openbsd_guard import root_path as openbsd_root_path
 from lurker_lab.suites.linux.opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 from lurker_lab.suites.linux.opensuse_ufs2_access import unrelated_account, verify_reopened_access
 from lurker_lab.suites.packages.pkg_guard import root_path as freebsd_root_path
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from .storage_busy import observe_busy_close
 from .storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
 from .storage_cli_frontend import CliStorageFrontend
@@ -53,7 +52,7 @@ from .storage_helper_frontend import HelperStorageFrontend
 from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
 from .storage_recipe import storage_case_recipe
-from .storage_smoke_cleanup import cleanup_storage_smoke
+from .storage_smoke_cleanup import run_storage
 from lurker_lab.suites.linux.linux_ntfs_case import require_native_ntfs
 from lurker_lab.suites.linux.linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter, read_ufs_module
 
@@ -241,7 +240,6 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         case.check('ufs-formatter-ready',True)
     frontend = (HelperStorageFrontend(case,inputs,identity,state,environment,owner=owner,
                                       **({'creator': cli} if d02 else {})) if helper else cli)
-    profile_identity = None
     if sqlite:
         require_sqlite_runtime(case, inputs, environment)
         payloads = None
@@ -257,15 +255,18 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     try:fixture=fixtures[identity.system](case,inputs,identity,environment,owner,**fixture_options)
     except (OSError,ValueError):
         case.block('setup',{'capability':'protected-os-python','problem':'native-storage-authority-unavailable'})
-    ready=False;secret=None;cleanup=None
-    def observe(action,assertion):
-        try:return fixture.call(action)
-        except StorageFixtureFailure as error:
-            result=error.result
-            case.check(assertion,False,argv=result.get('argv',[]),exit_value=result.get('exit'),
-                       duration_ms=result.get('duration_ms',0),log=result.get('published_log'),
-                       failure_reason='timeout' if result.get('status') in {'timeout','observer-timeout'} else 'assertion')
-    try:
+    def actions(case):
+        profile_identity = secret = None
+
+        def observe(action, assertion):
+            try:
+                return fixture.call(action)
+            except StorageFixtureFailure as error:
+                result = error.result
+                case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
+                           duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
+                           failure_reason='timeout' if result.get('status') in {'timeout', 'observer-timeout'} else 'assertion')
+
         prepared=observe('prepare','source-parent-admitted');claim=prepared['claim']
         parent = claim['source_parent_identity']
         if configured_close and not linux:
@@ -394,20 +395,9 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         except (OSError,ValueError,KeyError,TypeError):installed={'bytes_match':False,'admin_owned':False}
         case.add_evidence('installed-source-final',installed)
         case.check('installed-source-unchanged',installed.get('bytes_match') is True and installed.get('admin_owned') is True)
-        ready=True
-    finally:
-        # The generated credential stays in the private frontend calls only.
-        secret=None
-        cleanup=cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,before)
-        if binary_keyfiles:
-            private = cleanup_private_trees(case) if cleanup['clean'] else {'clean': False}
-            case.add_evidence('keyfile-private-cleanup', private)
-            if not private['clean'] and case.cleanup == 'clean':
-                case.cleanup = 'retained'
-                case.retained.append({'kind': 'binary-keyfile-inputs', 'operation': str(case.work), 'reason': 'protocol'})
-    if ready:
-        case.check('native-inventory-restored',cleanup['inventory_restored'] and not case.retained)
-        case.check('cleanup-complete',cleanup['clean'] and (not binary_keyfiles or private['clean']))
+
+    run_storage(case, inputs, identity, environment, frontend, fixture, before, actions,
+                private='keyfile' if binary_keyfiles else None)
 
 
 def linux_storage_smoke(case,inputs,identity,state,archive,owner):
