@@ -180,8 +180,8 @@ session protocol to detach a vault filesystem while keeping the vault open.
 Both close-all actions target the displayed tracked sessions after five
 seconds. Close All requests normal session closes. FORCE Close All checks
 the current inventory again and asks the storage backend to force close.
-Escape or Cancel stops the force countdown. A second click starts it
-immediately. Both actions report failures and refresh the inventory.
+Escape or Cancel stops either countdown. Clicking FORCE Close All again
+starts the force request immediately. Both actions report failures and refresh the inventory.
 
 Backend journals and worker files live in `lurker-run/`. Linux uses
 `/run/{lurker-run,lurker-session}/UID/` and the BSDs use `/var/run/` with the

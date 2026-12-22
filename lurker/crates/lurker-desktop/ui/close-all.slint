@@ -3,7 +3,7 @@ import { Press, Rule } from "controls.slint";
 
 export component CloseAll inherits Rectangle {
     in property <bool> enabled;
-    // A force countdown can be cancelled or completed by a second click.
+    // Either countdown can be cancelled. Only a force request can be expedited.
     in-out property <int> pending;
     property <duration> started;
     property <float> remaining: pending == 0 ? -1 : clamp(1 - (animation-tick() - started) / 5s, 0, 1);
@@ -31,7 +31,7 @@ export component CloseAll inherits Rectangle {
     }
     keys := FocusScope {
         key-pressed(event) => {
-            if event.text == Key.Escape && root.pending == 2 {
+            if event.text == Key.Escape && root.pending != 0 {
                 root.pending = 0;
                 return accept;
             }
@@ -47,21 +47,21 @@ export component CloseAll inherits Rectangle {
                     wrap: word-wrap; vertical-alignment: center;
                 }
             }
+            if root.pending != 0: Press {
+                y: 17px * Style.z; width: 132px * Style.z;
+                label: "Cancel"; shortcut: "ESC";
+                clicked => { root.pending = 0; }
+            }
             if root.pending != 2: Press {
                 y: 17px * Style.z; width: (root.pending == 1 ? 155px : 120px) * Style.z;
                 enabled: root.enabled; soft: true; label: "Close All";
                 remaining: root.pending == 1 ? root.remaining : -1;
                 clicked => { root.start(false); }
             }
-            if root.pending == 2: Press {
-                y: 17px * Style.z; width: 132px * Style.z;
-                label: "Cancel"; shortcut: "ESC";
-                clicked => { root.pending = 0; }
-            }
-            Press {
+            if root.pending != 1: Press {
                 y: 17px * Style.z; width: (root.pending == 2 ? 205px : 165px) * Style.z;
                 animate width { duration: 180ms; easing: ease-out; }
-                enabled: root.enabled && root.pending != 1; primary: true; label: "FORCE Close All";
+                enabled: root.enabled; primary: true; label: "FORCE Close All";
                 remaining: root.pending == 2 ? root.remaining : -1;
                 clicked => { root.start(true); }
             }

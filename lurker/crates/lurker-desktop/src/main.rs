@@ -212,8 +212,8 @@ fn install_window_events(window: &MainWindow) {
             return EventResult::Propagate;
         };
         // A Tab press can move focus outside the footer during the countdown.
-        // Escape must still cancel the force request from anywhere in the window.
-        if w.get_bulk_mode() == 2 {
+        // Escape must still cancel either request from anywhere in the window.
+        if w.get_bulk_mode() != 0 {
             use slint::winit_030::winit::keyboard::{Key, NamedKey};
             if let WindowEvent::KeyboardInput { event, .. } = event {
                 if event.state.is_pressed() && event.logical_key == Key::Named(NamedKey::Escape) {
@@ -1091,8 +1091,15 @@ mod tests {
         tick(2000);
         snapshot(&surface, "gentle");
         key(&w, Key::Escape);
-        force();
-        tick(2999);
+        tick(5000);
+        assert_eq!(w.get_bulk_mode(), 0);
+        click(&w, 1025., 860.);
+        tick(0);
+        click(&w, 1025., 860.);
+        tick(5000);
+        assert_eq!(w.get_bulk_mode(), 0);
+        click(&w, 1025., 860.);
+        tick(4999);
         assert_eq!(*calls.borrow(), [true, true]);
         tick(1);
         assert_eq!(*calls.borrow(), [true, true, false]);
