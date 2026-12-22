@@ -7,6 +7,7 @@ import secrets
 import stat
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
+from lurker_lab.suites.interfaces.private_cleanup import private_payload
 from .file_catalog import require_file_recipe
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 
@@ -29,33 +30,6 @@ def file_observation(path):
     return record
 
 
-def private_entries(descriptor):
-    # Some filesystems snapshot the directory stream at open. Keep the
-    # original identity pinned but always enumerate a fresh stream.
-    current = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
-    try:
-        return os.listdir(current)
-    finally:
-        os.close(current)
-
-
-def remove_private_files(descriptor):
-    removed, retained = 0, 0
-    for name in private_entries(descriptor):
-        try:
-            info = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
-            if stat.S_ISDIR(info.st_mode):
-                retained += 1
-            else:
-                os.unlink(name, dir_fd=descriptor)
-                removed += 1
-        except OSError:
-            retained += 1
-    retained = max(retained, len(private_entries(descriptor)))
-    # Report counts only. A candidate can put credential bytes in a filename.
-    return {"clean": retained == 0, "removed": removed, "retained": retained}
-
-
 def terminal_check(case, identifier, result):
     case.check(identifier, result["protocol_valid"] and result["status"] == "completed",
                argv=result["argv"], exit_value=result["exit"], duration_ms=result["duration_ms"], log=result["published_log"],
@@ -74,15 +48,8 @@ def age_passphrase(case, inputs, identity, state, fixture):
     valid = observed.get("regular") is True and observed.get("bytes") == expected["bytes"] and observed.get("sha256") == expected["sha256"]
     case.check("pinned-input-match", valid)
     environment = private_environment(case, inputs)
-    payload = case.work / "payload"
-    payload.mkdir(mode=0o700)
-    payload_fd = os.open(payload, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    temporary_fd = os.open(environment["TMPDIR"], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    home_fd = os.open(environment["HOME"], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    source, cipher, restored, wrong = (payload / name for name in ("input.pdf", "encrypted.age", "restored.pdf", "wrong.pdf"))
-    cleanup = {"clean": False}
-    case.cleanup = "unknown"
-    try:
+    with private_payload(case) as payload:
+        source, cipher, restored, wrong = (payload / name for name in ("input.pdf", "encrypted.age", "restored.pdf", "wrong.pdf"))
         data = fixture.read_bytes()
         if len(data) != expected["bytes"] or hashlib.sha256(data).hexdigest() != expected["sha256"]:
             raise ValueError("pinned input changed before private staging")
@@ -119,16 +86,3 @@ def age_passphrase(case, inputs, identity, state, fixture):
         case.add_evidence("wrong-private-staging", {"count": staging})
         case.check("wrong-private-staging-absent", staging == 0)
         case.check("source-unchanged", file_observation(source).get("sha256") == expected["sha256"] and sha256_file(fixture) == expected["sha256"])
-    finally:
-        if not case.retained:
-            payload_cleanup, temporary_cleanup, home_cleanup = (remove_private_files(descriptor) for descriptor in (payload_fd, temporary_fd, home_fd))
-            cleanup = {"clean": all(item["clean"] for item in (payload_cleanup, temporary_cleanup, home_cleanup)),
-                       "payload": payload_cleanup, "temporary": temporary_cleanup, "home": home_cleanup}
-        else:
-            cleanup = {"clean": False, "reason": "retained process ownership requires reconciliation"}
-        os.close(payload_fd)
-        os.close(temporary_fd)
-        os.close(home_fd)
-        case.add_evidence("private-file-cleanup", cleanup)
-        case.cleanup = "clean" if cleanup["clean"] else "unknown"
-    case.check("cleanup-complete", cleanup["clean"])

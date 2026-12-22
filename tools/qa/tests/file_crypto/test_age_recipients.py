@@ -106,7 +106,7 @@ class AgeRecipientCaseTests(unittest.TestCase):
                     data = path.read_bytes()
                     self.assertNotIn(PRIVATE_PREFIX.encode(), data, str(path))
                     self.assertNotIn(PRIVATE_PREFIX.encode().hex().encode(), data, str(path))
-        self.assertFalse(list((self.case.work / 'payload').iterdir()))
+        self.assertFalse((self.case.work / 'payload').exists())
         return result, operations.call_args_list
 
     def test_two_distinct_recipients_restore_using_one_identity_at_a_time_in_both_implementations(self):

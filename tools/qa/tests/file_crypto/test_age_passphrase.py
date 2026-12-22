@@ -78,7 +78,7 @@ class NativeAgeCaseTests(unittest.TestCase):
                     self.assertNotIn(WRONG.encode(), data, str(path))
                     self.assertNotIn(RIGHT.encode().hex().encode(), data, str(path))
                     self.assertNotIn(WRONG.encode().hex().encode(), data, str(path))
-        self.assertFalse(list((case.work / "payload").iterdir()))
+        self.assertFalse((case.work / "payload").exists())
         return result
 
     def test_hidden_credentials_byte_comparison_rejection_and_cleanup_are_all_required(self):

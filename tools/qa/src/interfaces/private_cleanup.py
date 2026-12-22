@@ -30,9 +30,18 @@ def private_payload(case, *, label='private-file-cleanup'):
         yield payload
     finally:
         result = cleanup_private_trees(case)
-        case.add_evidence(label, result)
-        case.cleanup = 'clean' if result['clean'] else 'retained'
+        record_release(case, label, result)
     case.check('cleanup-complete', result['clean'])
+
+
+def record_release(case, label, result):
+    case.add_evidence(label, result)
+    case.cleanup = 'clean'
+    if not result['clean']:
+        uncertain = case.retained or result.get('problem') == 'private-tree-ownership-unresolved'
+        case.cleanup = 'unknown' if uncertain else 'retained'
+        if not case.retained:
+            case.retained.append({'kind': 'private-fixture', 'path': str(case.work), 'reason': 'ownership'})
 
 
 def observe_tree(path):

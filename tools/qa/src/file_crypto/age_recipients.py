@@ -5,8 +5,9 @@ import os
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
+from lurker_lab.suites.interfaces.private_cleanup import private_payload
 from .age_metadata import recipient_profile
-from .age_passphrase import file_observation, remove_private_files, terminal_check
+from .age_passphrase import file_observation, terminal_check
 from .file_catalog import require_file_recipe
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 
@@ -45,16 +46,10 @@ def age_recipients(case, inputs, identity, state, fixture):
     case.check('pinned-input-match', observation.get('regular') is True and observation.get('bytes') == expected['bytes']
                and observation.get('sha256') == expected['sha256'])
     environment = private_environment(case, inputs)
-    payload = case.work / 'payload'
-    payload.mkdir(mode=0o700)
-    descriptors = [os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-                   for path in (payload, Path(environment['TMPDIR']), Path(environment['HOME']))]
-    source, cipher, rejected = (payload / name for name in ('input.pdf', 'encrypted.age', 'rejected.age'))
-    identities = [payload / (name + '.identity') for name in ('alice', 'bob')]
-    recipients = [payload / (name + '.recipient') for name in ('alice', 'bob')]
-    cleanup = {'clean': False}
-    case.cleanup = 'unknown'
-    try:
+    with private_payload(case) as payload:
+        source, cipher, rejected = (payload / name for name in ('input.pdf', 'encrypted.age', 'rejected.age'))
+        identities = [payload / (name + '.identity') for name in ('alice', 'bob')]
+        recipients = [payload / (name + '.recipient') for name in ('alice', 'bob')]
         data = fixture.read_bytes()
         if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
             raise ValueError('pinned input changed before private staging')
@@ -131,14 +126,3 @@ def age_recipients(case, inputs, identity, state, fixture):
         case.check('private-staging-absent', staging == 0)
         case.check('source-unchanged', all(file_observation(path).get('sha256') == value for path, value in original.items())
                    and sha256_file(fixture) == expected['sha256'])
-    finally:
-        if not case.retained:
-            parts = [remove_private_files(descriptor) for descriptor in descriptors]
-            cleanup = {'clean': all(item['clean'] for item in parts), 'payload': parts[0], 'temporary': parts[1], 'home': parts[2]}
-        else:
-            cleanup = {'clean': False, 'reason': 'retained process ownership requires reconciliation'}
-        for descriptor in descriptors:
-            os.close(descriptor)
-        case.add_evidence('private-file-cleanup', cleanup)
-        case.cleanup = 'clean' if cleanup['clean'] else 'unknown'
-    case.check('cleanup-complete', cleanup['clean'])

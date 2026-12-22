@@ -9,7 +9,7 @@ from .credential_recipe import credential_smoke_recipe
 from .helper_recipe import helper_system
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
-from .private_cleanup import cleanup_private_trees
+from .private_cleanup import private_payload
 
 
 def fields(item):
@@ -45,12 +45,8 @@ def credential_smoke(case, inputs, identity, state):
         raise ValueError("credential generation requires its frozen native recipe")
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)
-    payload = case.work / "payload"
-    payload.mkdir(mode=0o700)
-    keyfile = payload / "generated.key"
-    case.cleanup = "unknown"
-    ready = False
-    try:
+    with private_payload(case, label="credential-cleanup") as payload:
+        keyfile = payload / "generated.key"
         result = case.private_operation("keyfile-create", [binary, "generateKeyFile", str(keyfile)],
                                         case.work, environment, inputs)
         terminal_check(case, "keyfile-create-terminal-protocol", result)
@@ -84,10 +80,3 @@ def credential_smoke(case, inputs, identity, state):
         observed = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", observed)
         case.check("installed-source-unchanged", observed.get("bytes_match") is True and observed.get("admin_owned") is True)
-        ready = True
-    finally:
-        cleanup = cleanup_private_trees(case)
-        case.add_evidence("credential-cleanup", cleanup)
-        case.cleanup = "clean" if cleanup["clean"] else "retained"
-        if ready and case.status == "PASS":
-            case.check("cleanup-complete", cleanup["clean"])

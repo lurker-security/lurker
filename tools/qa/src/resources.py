@@ -5,7 +5,7 @@ import os
 import stat
 
 from lurker_lab.common.records import atomic_json, bounded_regular_file, json_bytes, load_json
-from .interfaces.private_cleanup import cleanup_private_trees
+from .interfaces.private_cleanup import cleanup_private_trees, record_release
 from .storage.storage_inventory import adapter_for
 
 
@@ -79,7 +79,7 @@ class CaseResources:
 
     def private_files(self, label):
         if (self.binding['cleanup'] != 'private-files-removed' or 'files' in self.record
-                or label not in {'private-file-cleanup', 'cli-cleanup'}):
+                or label not in {'private-file-cleanup', 'cli-cleanup', 'credential-cleanup'}):
             raise ValueError('The case does not have a private file grant')
         self.record['files'] = label
         self.grant(['payload'])
@@ -105,8 +105,7 @@ class CaseResources:
                 pending.clear()
             if files:
                 result = self.release_trees(('payload', 'home', 'tmp'))
-                case.add_evidence(files, result)
-                case.cleanup = 'clean' if result['clean'] else 'retained'
+                record_release(case, files, result)
             elif trees and not case.retained and (case.cleanup in {'clean', 'not-needed'} or
                                                  private and not complete and not case.steps):
                 if not self.release_trees(tuple(trees))['clean']:
