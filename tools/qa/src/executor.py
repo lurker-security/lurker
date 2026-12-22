@@ -12,7 +12,7 @@ from lurker_lab.common.records import load_json
 from .cases import Case, CaseBlocked, CaseFailed
 from .freebsd.freebsd_reboot_case import RebootCasePending
 from .planning.execution_order import REBOOT_OPERATIONS
-from .schema import CLEANUP, timestamp
+from .schema import CLEANUP, digest, timestamp
 
 
 # The private channel carries JSON observations. It never accepts executable objects.
@@ -147,8 +147,13 @@ def collect(case, channel):
             send(channel, reply)
 
 
-def execute_child(case, operation):
+def execute_child(case, operation, *, context=None):
     """The single-threaded Unix worker forks once per active product case."""
+    if context is not None and case.recipe["artifact_kind"] == "installed":
+        installed = digest(context["state"]["installed"]["sha256"])
+        if case.artifact_sha256 not in {None, installed}:
+            raise ValueError("Installed product differs from the original checkpoint")
+        case.artifact_sha256 = installed
     result = None
     parent, child = socket.socketpair()
     with parent, child:

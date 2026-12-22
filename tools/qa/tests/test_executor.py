@@ -57,6 +57,19 @@ class ExecutorTests(unittest.TestCase):
         self.assertNotEqual(read_json(self.root/"facts"/result["evidence"][0])["pid"], parent)
         self.assertEqual((self.root/"facts"/result["steps"][0]["log"]).read_bytes(), b"exit 0")
 
+    def test_executor_binds_the_installed_product_before_starting_the_case(self):
+        case = self.case()
+        case.artifact_sha256 = None
+        context = {"state": {"installed": {"sha256": "5"*64}}}
+
+        def actions(child):
+            child.check("exit", 0 if child.artifact_sha256 == "5"*64 else 1)
+            child.artifact_sha256 = "4"*64
+            child.check("detached", True)
+
+        receipt = case.run(lambda parent: execute_child(parent, actions, context=context))
+        self.assertEqual((receipt["status"], receipt["artifact_sha256"]), ("PASS", "5"*64))
+
     def test_failed_observation_stops_actions_and_survives_cleanup(self):
         def actions(case):
             try:
