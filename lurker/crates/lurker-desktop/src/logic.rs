@@ -261,7 +261,7 @@ fn select_field(key: &str, label: &str, options: &[&str]) -> Field {
         ..field(key, label, "select", "")
     }
 }
-fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
+pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     if matches!(a, Scramble | Shred | Session) {
         return Vec::new();
     }
@@ -342,22 +342,6 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
         && (luks || m == "Automatic")
     {
         add("tag", "Mapping tag", "text", "Optional, for Linux LUKS")
-    }
-    for (key, label) in [("key-slot", "Key slot"), ("new-key-slot", "New slot")] {
-        if a.spec().accepts(key) && (luks || m == "geli") {
-            add(
-                key,
-                label,
-                "text",
-                if m == "luks1" {
-                    "0 to 7"
-                } else if luks {
-                    "0 to 31"
-                } else {
-                    "0 or 1"
-                },
-            )
-        }
     }
     if file {
         if a == GenerateKeyPair && gpg {
@@ -573,6 +557,20 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             },
         ))
     }
+    let slot_limit = match m {
+        "luks1" => 7,
+        "luks2" => 31,
+        "geli" => 1,
+        _ => 0,
+    };
+    for (key, label) in [("key-slot", "Key Slot"), ("new-key-slot", "New Key Slot")] {
+        if slot_limit > 0 && a.spec().accepts(key) {
+            fields.push(Field {
+                slot_limit,
+                ..field(key, label, "slot", &format!("0 to {slot_limit}"))
+            });
+        }
+    }
     if tab == 0 && fields.first().is_some_and(|f| f.key == "@source") {
         fields[0] = crate::choices::target(a);
     }
@@ -583,6 +581,41 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
         });
     }
     fields
+}
+
+pub fn valid_number(value: &str, slot_limit: i32) -> bool {
+    if slot_limit > 0 {
+        return value.is_empty()
+            || (value.bytes().all(|c| c.is_ascii_digit())
+                && value.parse::<i32>().is_ok_and(|n| n <= slot_limit));
+    }
+    value.bytes().all(|c| c.is_ascii_digit() || c == b'.') && value.matches('.').count() <= 1
+}
+
+// Adjust only the integer part so repeated clicks never round a fractional size.
+// None disables that direction. An empty slot remains an optional selection.
+pub fn stepped(value: &str, slot_limit: i32, delta: i32) -> Option<String> {
+    if !valid_number(value, slot_limit) {
+        return None;
+    }
+    if value.is_empty() && slot_limit > 0 {
+        return (delta > 0).then(|| "0".into());
+    }
+    let (whole, suffix) = value.split_at(value.find('.').unwrap_or(value.len()));
+    let n = if whole.is_empty() {
+        0u64
+    } else {
+        whole.parse().ok()?
+    };
+    let next = n.checked_add_signed(i64::from(delta))?;
+    if slot_limit > 0 && next > slot_limit as u64 {
+        return None;
+    }
+    if slot_limit == 0 && next == 0 && !suffix.bytes().any(|c| c.is_ascii_digit() && c != b'0') {
+        return None;
+    }
+    let suffix = if suffix == "." { "" } else { suffix };
+    Some(format!("{next}{suffix}"))
 }
 
 pub fn prepare(

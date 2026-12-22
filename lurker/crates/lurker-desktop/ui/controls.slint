@@ -2,7 +2,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Style } from "theme.slint";
 
 export struct Alternative { key: string, generate: bool, label: string, kind: string, hint: string, draft: string }
-export struct Field { depends: string, alternatives: [Alternative], active: int, pending: bool, key: string, label: string, value: string, hint: string, kind: string, unit: string, checked: bool, choices: [string], reasons: [string] }
+export struct Field { slot-limit: int, depends: string, alternatives: [Alternative], active: int, pending: bool, key: string, label: string, value: string, hint: string, kind: string, unit: string, checked: bool, choices: [string], reasons: [string] }
 
 export component Small inherits Text {
     font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
@@ -270,7 +270,8 @@ export component Tick inherits Rectangle {
 export component Editor inherits Rectangle {
     in property <Field> field;
     callback edit(string);
-    callback valid-decimal(string) -> bool;
+    pure callback valid-number(string) -> bool;
+    pure callback step-value(int) -> string;
     callback unit(string);
     callback browse;
     property <bool> reveal;
@@ -301,32 +302,45 @@ export component Editor inherits Rectangle {
             TouchArea { mouse-cursor: pointer; clicked => { tick.toggle(); } }
         }
     }
-    property <length> unit-width: 96px * Style.z;
+    property <bool> numeric: field.kind == "size" || field.kind == "slot";
+    property <length> offset: Style.control-height + 8px * Style.z;
+    property <length> number-width: (field.kind == "size" ? 166px : 96px) * Style.z;
+    if root.numeric: Rectangle {
+        for delta in [-1, 1]: Press {
+            x: delta < 0 ? 0px : root.offset + root.number-width + 8px * Style.z;
+            width: Style.control-height; height: Style.control-height;
+            label: delta < 0 ? "−" : "+";
+            accessible-label: (delta < 0 ? "Decrease " : "Increase ") + root.field.label;
+            property <string> next: root.step-value(delta);
+            enabled: self.next != "";
+            clicked => { root.edit(self.next); }
+        }
+    }
     if field.kind == "size": Selector {
-        x: parent.width - self.width; width: root.unit-width;
+        x: 2 * root.offset + root.number-width + 12px * Style.z; width: 96px * Style.z;
         value: root.field.unit; items: ["MiB", "GiB", "TiB"];
         choose(v) => { root.unit(v); }
     }
     if field.kind != "flag" && field.kind != "select": Rectangle {
-        x: 0;
-        width: parent.width - (root.field.kind == "size" ? root.unit-width + 12px * Style.z : 0px);
+        x: root.numeric ? root.offset : 0px;
+        width: root.numeric ? root.number-width : parent.width;
         opacity: root.enabled ? 1 : 0.45;
         background: root.enabled ? Style.field : Style.disabled; border-color: input.has-focus ? Style.highlight : Style.field-edge; border-width: input.has-focus ? 2px : 1px;
         border-radius: 8px * Style.z;
-        HorizontalLayout { padding-left: 13px * Style.z; padding-right: 4px * Style.z; spacing: 5px * Style.z;
+        HorizontalLayout { padding-left: 13px * Style.z; padding-right: (root.numeric ? 13px : 4px) * Style.z; spacing: 5px * Style.z;
             Rectangle {
                 clip: true;
-                if input.text == "": Text { width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: Style.hint; font-size: 14px * Style.z; overflow: elide; }
+                if input.text == "": Text { width: parent.width; horizontal-alignment: root.numeric ? center : left; text: root.field.hint; vertical-alignment: center; color: Style.hint; font-size: 14px * Style.z; overflow: elide; }
                 input := TextInput {
                     enabled: root.enabled;
-                    width: parent.width; height: parent.height; horizontal-alignment: left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
+                    width: parent.width; height: parent.height; horizontal-alignment: root.numeric ? center : left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
                     input-type: root.field.kind == "size" ? InputType.decimal
                         : root.secret && !root.reveal ? InputType.password
-                        : root.field.kind == "number" ? InputType.number : InputType.text;
+                        : root.field.kind == "number" || root.field.kind == "slot" ? InputType.number : InputType.text;
                     selection-background-color: Style.accent; selection-foreground-color: white;
                     accessible-label: root.field.label;
                     edited => {
-                        if root.field.kind == "size" && !root.valid-decimal(self.text) {
+                        if root.numeric && !root.valid-number(self.text) {
                             self.text = root.field.value;
                         } else { root.edit(self.text); }
                     }

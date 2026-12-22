@@ -346,8 +346,11 @@ fn bind(window: &MainWindow) {
             modes::refresh(&w);
         }
     });
-    window.on_valid_decimal(|value| {
-        value.bytes().all(|c| c.is_ascii_digit() || c == b'.') && value.matches('.').count() <= 1
+    window.on_valid_number(|value, limit| logic::valid_number(&value, limit));
+    window.on_step_value(|value, limit, delta| {
+        logic::stepped(&value, limit, delta)
+            .unwrap_or_default()
+            .into()
     });
     let w = window.as_weak();
     window.on_change_tab(move |i| {
@@ -743,10 +746,16 @@ mod tests {
         click(&w, 610., 465.);
         key(&w, "1.5");
         render(&surface);
-        click(&w, 1164., 465.);
+        click(&w, 720., 465.);
+        render(&surface);
+        assert_eq!(size().value, "2.5");
+        click(&w, 509., 465.);
+        render(&surface);
+        assert_eq!(size().value, "1.5");
+        click(&w, 808., 465.);
         render(&surface);
         snapshot(&surface, "size-units");
-        click(&w, 1164., 580.);
+        click(&w, 808., 580.);
         render(&surface);
         assert_eq!(size().value, "1.5");
         assert_eq!(size().unit, "TiB");
@@ -759,6 +768,46 @@ mod tests {
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "ext4");
 
+        w.hide().unwrap();
+    }
+
+    #[test]
+    fn key_slot_stepper_filters_input_and_stops_at_method_limits() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.set_action("testKey".into());
+        for (method, limit) in [("geli", 1), ("luks1", 7), ("luks2", 31)] {
+            let slot = logic::form(lurker_core::actions::Action::TestKey, 0, method)
+                .into_iter()
+                .find(|f| f.key == "key-slot")
+                .unwrap();
+            assert_eq!(slot.slot_limit, limit);
+            assert_eq!(logic::stepped("", limit, 1).as_deref(), Some("0"));
+            assert_eq!(logic::stepped("0", limit, -1), None);
+            assert_eq!(logic::stepped(&limit.to_string(), limit, 1), None);
+            assert!(!logic::valid_number("1.2", limit));
+            assert!(!logic::valid_number("a", limit));
+            w.set_fields(model(vec![slot]));
+            render(&surface);
+        }
+        click(&w, 605., 220.);
+        key(&w, "3");
+        render(&surface);
+        key(&w, "x");
+        key(&w, ".");
+        render(&surface);
+        let value = || w.get_fields().row_data(0).unwrap().value;
+        assert_eq!(value(), "3");
+        click(&w, 650., 220.);
+        render(&surface);
+        assert_eq!(value(), "4");
+        click(&w, 510., 220.);
+        render(&surface);
+        assert_eq!(value(), "3");
+        snapshot(&surface, "key-slot");
         w.hide().unwrap();
     }
 
