@@ -345,6 +345,8 @@ Setup, Build and packaging tests outside this work.
   Revision `eb833f1d6` passed the extended set of 1,478 local checks
   and the inventory check.
   Revision `ee4a266da` passed all 1,482 local checks and the inventory check.
+  The third round uses revision `dcdd1d2bc`. All 1,505 selected local
+  checks and the inventory check passed on this revision.
 
 ## Deferred work
 
