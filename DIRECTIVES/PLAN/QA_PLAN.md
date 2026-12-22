@@ -203,6 +203,11 @@ Setup, Build and packaging tests outside this work.
   Check FreeBSD V04, OpenBSD V10, the DragonFly BSD terminal timeout and
   V05. Keep FAT32 sync and busy mount failures visible. Distinguish missing
   openSUSE NTFS support from a resource conflict.
+- [ ] Check the Ubuntu directory cases with `test_in_home = true`.
+  AppArmor rejected mount points under the original job directory.
+  The 40 layout and package checks passed. The setting changes only
+  the host test job path. The 78 terminal and report checks passed.
+  Keep failures for private mounts that Lurker selects under `/run`.
 - [ ] Run the CLI suite on all 11 hosts from the coordinator. Verify each
   case result and cleanup result, including exclusions and blocked cases.
   The coordinator started all 11 workers. The 172 worker, coordinator
