@@ -290,6 +290,13 @@ def serve(root, credentials):
             failure = "incomplete-prompt-sequence"
         if failure and intent.get('managed') is True and child_status is None:
             finish_child()
+        stopped_format = False
+        if (isinstance(authority, LinuxCreatePromptAuthority) and failure == 'incomplete-prompt-sequence'
+                and child_status is not None and eof and os.waitstatus_to_exitcode(child_status) == 1):
+            try:
+                stopped_format = authority.finish_failed_format()
+            except (OSError, ValueError, TypeError):
+                pass  # Keep the protocol failure and the unconfirmed lease.
         if lease_required and child_status is not None and eof and not failure:
             try:authority.finish()
             except NativeProbeTimeout:failure='storage-lease-release-unavailable'
@@ -311,7 +318,7 @@ def serve(root, credentials):
         if options:
             result.update(output_policy='withhold', diagnostics=terminal_diagnostics(transcript, options['diagnostics']))
             from .product_errors import error_terms, exited_before_reply
-            if (not failure and result['exit'] and eof) or exited_before_reply(result):
+            if (not failure and result['exit'] and eof) or exited_before_reply(result) or stopped_format:
                 terms = error_terms(visible_terminal_text(transcript))
                 if terms:
                     result['error_terms'] = terms

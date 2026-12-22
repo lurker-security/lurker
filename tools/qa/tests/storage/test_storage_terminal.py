@@ -275,6 +275,14 @@ stage.rename(image)
 ''' if outcome!='unavailable' else HIDDEN+'''tty.write(b'Enter passphrase for '+os.fsencode(stage)+b': ')
 time.sleep(0.6);marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
 ''')
+        if outcome == 'failed-format':
+            code = HIDDEN + """tty.write(b'Enter passphrase for '+os.fsencode(pinned)+b': ')
+tty.readline()
+tty.write(b'Verify passphrase: ')
+tty.readline()
+tty.write(b'Permission denied')
+raise SystemExit(1)
+"""
         self.binary.write_text('#!'+sys.executable+'\n'+code);self.binary.chmod(0o700)
         intent={'argv':['/usr/lib/lurker/bin/lurker','create',str(self.image),'--size=512MiB'],'cwd':str(self.directory),
                 'environment':{'HOME':str(self.directory),'PATH':'/usr/bin:/bin'},
@@ -297,6 +305,10 @@ time.sleep(0.6);marker.write_text('input' if select.select([tty],[],[],0)[0] els
                                               for index,role in enumerate(('format','initialize'))}}
                 if outcome=='present':raise ValueError('original crypto process remains present')
                 return self.retirement
+            def finish_failed_format(self):
+                test.assertEqual(self.submissions, [0, 1])
+                self.retirement = {'processes': {'format': {'original_absent': True}}}
+                return True
             def retirement_complete(self):return self.retirement is not None and all(v['original_absent'] for v in self.retirement['processes'].values())
             def retirement_pending(self):return [] if self.retirement_complete() else [{'pid':7001,'authority':'proc-start-ticks','original_absence':'unconfirmed'}]
             def active(self):return []
@@ -308,6 +320,15 @@ time.sleep(0.6);marker.write_text('input' if select.select([tty],[],[],0)[0] els
         with patch('lurker_lab.suites.interfaces.terminal_worker.LinuxCreatePromptAuthority',Authority),patch('os.execve',new=inert_exec):
             terminal_worker.serve(self.root,[SECRET]*3)
         self.assert_private();return read_json(self.root/'result.json'),instances[0]
+
+    def test_failed_format_keeps_the_failure_and_releases_the_stopped_formatter(self):
+        result, authority = self.serve_installed_create_control('failed-format')
+        self.assertEqual((result['protocol_error'], result['exit'], result['prompts']),
+                         ('incomplete-prompt-sequence', 1, 2))
+        self.assertEqual(result['error_terms'], ['Permission denied'])
+        self.assertEqual(authority.finishes, 0)
+        self.assertFalse(result['retained'])
+        self.assertTrue(result['lease_retirement']['complete'])
 
     def test_installed_create_control_checks_six_policy_observations_before_three_private_inputs(self):
         result,authority=self.serve_installed_create_control('absent')

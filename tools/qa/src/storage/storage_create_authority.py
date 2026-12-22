@@ -10,7 +10,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import private_directory
 from lurker_lab.suites.linux.linux_create_retirement import administrator_create_absence_source
 from lurker_lab.suites.linux.linux_cryptsetup_policy import administrator_create_policy_source, expected_cryptsetup_create
-from lurker_lab.suites.linux.linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux.linux_process_identity import linux_original_process_absence, linux_process_identity
 from lurker_lab.suites.linux.linux_process_watch import LinuxProcessWatch
 from lurker_lab.suites.schema import timestamp
 from .storage_prompt_authority import native_storage_query
@@ -129,6 +129,22 @@ class LinuxCreatePromptAuthority:
     def stage_submitted(self,supplied):
         if supplied!=self.next_prompt or self.ready!=supplied:raise ValueError('create input has no current admitted native proof')
         self.next_prompt+=1;self.ready=None
+
+    def finish_failed_format(self):
+        """Check the login formatter after the client failed before initialization."""
+        if (self.retirement_attempted or self.next_prompt != 2 or self.ready is not None
+                or set(self.watches) != {'format'}):
+            return False
+        self.retirement_attempted = True
+        watch = self.watches['format']
+        if not watch.bound or watch.active():
+            return False
+        observed = linux_original_process_absence(watch.original)
+        if not create_absence_matches(observed, watch.original):
+            return False
+        self.retirement = dict(schema=1, system='Linux', boot=self.context['lock']['boot'],
+                               processes={'format': observed})
+        return True
 
     def finish(self):
         if (self.retirement_attempted or self.next_prompt!=3 or set(self.watches)!={'format','initialize'}

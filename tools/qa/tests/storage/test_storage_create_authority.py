@@ -125,6 +125,45 @@ class CreateAuthorityControls(unittest.TestCase):
         self.assertEqual(self.authority.active()[0]['pid'],4001)
         with self.assertRaises(ValueError):self.authority.stage_submitted(0)
 
+    def test_failed_format_requires_two_replies_and_the_original_formatter_exit(self):
+        self.submit(0)
+        self.assertFalse(self.authority.finish_failed_format())
+        self.submit(1)
+        watch = self.authority.watches['format']
+        watch.live = False
+        result = self.absence_value('format', watch.original)
+        with patch('lurker_lab.suites.storage.storage_create_authority.linux_original_process_absence',
+                   return_value=result) as check:
+            self.assertTrue(self.authority.finish_failed_format())
+            self.assertFalse(self.authority.finish_failed_format())
+            check.assert_called_once_with(watch.original)
+        self.assertEqual(self.authority.retirement_pending(), [])
+        self.assertEqual(self.authority.retirement['processes'], {'format': result})
+        with self.assertRaises(ValueError):
+            self.authority.finish()
+
+    def test_live_handle_keeps_a_failed_format(self):
+        self.through_verify()
+        with patch('lurker_lab.suites.storage.storage_create_authority.linux_original_process_absence') as check:
+            self.assertFalse(self.authority.finish_failed_format())
+            check.assert_not_called()
+        self.assertFalse(self.authority.retirement_complete())
+
+    def test_failed_format_keeps_a_zombie_after_the_process_handle_closes(self):
+        self.through_verify()
+        watch = self.authority.watches['format']
+        watch.live = False
+        self.absence['format'] = 'present'
+        with patch('lurker_lab.suites.storage.storage_create_authority.linux_original_process_absence',
+                   return_value=self.absence_value('format', watch.original)):
+            self.assertFalse(self.authority.finish_failed_format())
+        self.assertFalse(self.authority.retirement_complete())
+
+    def test_failed_format_proof_cannot_release_an_initializer(self):
+        self.through_initialize()
+        self.assertFalse(self.authority.finish_failed_format())
+        self.assertFalse(self.authority.retirement_complete())
+
     def test_zombie_retirement_keeps_original_uncertainty_and_cannot_be_retried(self):
         self.through_initialize();self.absence['initialize']='present'
         with self.assertRaises(ValueError):self.authority.finish()
