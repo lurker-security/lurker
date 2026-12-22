@@ -14,7 +14,7 @@ from lurker_lab.common.records import atomic_json, json_bytes, load_json, read_j
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.planning.catalog import assertion, key_for
-from lurker_lab.suites.storage.storage_fixture_case import StorageFixture
+from lurker_lab.suites.storage.storage_fixture_case import StorageFixture, verify_mounted_source
 from lurker_lab.suites.storage.storage_smoke_cleanup import run_storage
 
 
@@ -149,7 +149,7 @@ class StorageExecutorTests(unittest.TestCase):
         labels = []
 
         def operation(cleanup, label, *args, **kwargs):
-            if label == 'cleanup-mounted-source':
+            if label == 'mounted-source':
                 self.assertTrue(cleanup)
                 request = load_json(kwargs['control_input'])
                 self.assertEqual(request['action'], 'observe-payload')
@@ -194,6 +194,23 @@ class StorageExecutorTests(unittest.TestCase):
 
     def test_same_mount_with_a_changed_device_chain_prevents_close(self):
         self.check_administrator_probe('OpenBSD', changed=True)
+
+    def test_freebsd_rechecks_the_original_image_and_md_provider(self):
+        fixture = self.fixture
+        fixture.identity = SimpleNamespace(system='FreeBSD', sudo='inert')
+        fixture.filesystem, fixture.keyfile_lifecycle = 'exfat', False
+        fixture.claim = self.claim | {'source': {'inode': 231}}
+        chain = {'mount': {'mount_id': 'original'}, 'md': {'unit': 'md7'}}
+        fixture.state = {'current_chain': chain}
+        log = self.root / 'observation'
+        atomic_json(log, chain)
+        self.case.cleanup_operation = Mock(return_value=dict(status='completed', exit=0, log=str(log)))
+        verify_mounted_source(fixture)
+        request = load_json(self.case.cleanup_operation.call_args.kwargs['control_input'])
+        self.assertEqual((request['md'], request['expected_image']), ('md7', {'inode': 231}))
+        atomic_json(log, chain | {'md': {'unit': 'md8'}})
+        with self.assertRaises(ValueError):
+            verify_mounted_source(fixture)
 
     def test_lost_create_reply_with_a_changed_intent_keeps_the_image(self):
         self.assertEqual(self.execute('change-intent')['cleanup'], 'retained')
