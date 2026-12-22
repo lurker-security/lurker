@@ -79,6 +79,23 @@ class FailedCloseTests(unittest.TestCase):
         self.close()
         self.assertEqual(self.command.call_args.args[0], ["/cli", "unmount", "--method", "gocryptfs", str(self.source)])
 
+    def test_lsof_accepts_only_the_recorded_monitor(self):
+        from lurker_lab.suites.macos.macos_folder_recovery import check_references
+
+        prefix = "/usr/local/share/lurker-lab/macos-apps/" + "1" * 32
+        probe = dict(prefix=prefix, path=prefix + "/Lurker.app/Contents/MacOS/lurker")
+        target = Mock()
+        reference = ("p44\x00\nftxt\x00n" + probe["path"] + "\x00\n").encode()
+        for code, data, error, accepted in ((0, reference, b"", True), (1, reference, b"", True),
+                                            (1, b"", b"", False), (1, reference, b"warning", False),
+                                            (0, reference + reference.replace(b"p44", b"p49"), b"", False)):
+            target.transport.run.return_value = CompletedProcess([], code, data, error)
+            if accepted:
+                check_references(target, "1" * 32, probe, 44)
+            else:
+                with self.assertRaises(ValueError):
+                    check_references(target, "1" * 32, probe, 44)
+
     def fence(self):
         from hashlib import sha256
         import os

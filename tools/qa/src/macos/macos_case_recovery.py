@@ -132,16 +132,9 @@ def recover_image(root, site):
     with target.restore(transaction) as pending:
         if pending:
             if isinstance(image, dict):
-                from .macos_folder_recovery import release_mount
+                from .macos_folder_recovery import check_references, release_mount
                 if 'fence' in image:
-                    from .macos_processes import app_references
-                    prefix = '/usr/local/share/lurker-lab/macos-apps/' + transaction
-                    if probe['prefix'] != prefix or probe['path'] != prefix + '/Lurker.app/Contents/MacOS/lurker':
-                        raise ValueError('The Mac CLI path changed.')
-                    data = query([target.identity.sudo, '-n', '/usr/sbin/lsof', '-nP', '-F0pfn', '+D', prefix])
-                    references = app_references(dict(exit=0, stdout=data.decode(), stderr=''), prefix)
-                    if references != [image['binding']['monitor']['pid']]:
-                        raise ValueError('The Mac application has other references.')
+                    check_references(target, transaction, probe, image['binding']['monitor']['pid'])
                 image = release_mount(target, root, image)
             program = ('import json,sys\n' + getsource(case_directory) + '\n' + getsource(closed_image)
                        + '\nprint(json.dumps(closed_image(*json.load(sys.stdin))))')

@@ -46,6 +46,19 @@ def retained_mount(case, evidence, probe):
     return request
 
 
+def check_references(target, transaction, probe, monitor):
+    from .macos_processes import app_references
+
+    prefix = "/usr/local/share/lurker-lab/macos-apps/" + transaction
+    if probe["prefix"] != prefix or probe["path"] != prefix + "/Lurker.app/Contents/MacOS/lurker":
+        raise ValueError("The Mac CLI path changed.")
+    argv = [target.identity.sudo, "-n", "/usr/sbin/lsof", "-nP", "-F0pfn", "+D", prefix]
+    result = target.transport.run(argv, timeout=120, check=False)
+    observed = dict(exit=result.returncode, stdout=result.stdout.decode(), stderr=result.stderr.decode())
+    if app_references(observed, prefix) != [monitor]:
+        raise ValueError("The Mac application has other references.")
+
+
 def verified_fence(request, root, point, processes):
     """Check the one Cryptomator monitor that must restore its own directory."""
     from hashlib import sha256
