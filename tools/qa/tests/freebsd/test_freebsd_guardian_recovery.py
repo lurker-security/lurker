@@ -93,9 +93,9 @@ class LateCreateTests(unittest.TestCase):
 
 
 @unittest.skipIf(os.getuid() == 0, "The recovery check requires a login account.")
-class FailedCryFSChecks(unittest.TestCase):
+class FailedFolderChecks(unittest.TestCase):
     def setUp(self):
-        from lurker_lab.suites.freebsd.freebsd_cryfs_close import close_program
+        from lurker_lab.suites.freebsd.freebsd_folder_close import close_program
 
         scope = {}
         exec(close_program().split("print(json.dumps(close_failed_mount(")[0], scope)
@@ -104,7 +104,7 @@ class FailedCryFSChecks(unittest.TestCase):
         source.mkdir()
         point.mkdir()
         owner = source.stat()
-        self.request = dict(uid=owner.st_uid, source=str(source), point=str(point),
+        self.request = dict(backend="cryfs", uid=owner.st_uid, source=str(source), point=str(point),
                             device=owner.st_dev, sha256="verified")
         self.identity = f"cryfs@{source} on {point} (fusefs.cryfs, nosuid, mounted by qa)"
         self.session = dict(source=str(source), mountpoint=str(point), backend="cryfs", readonly=False,
@@ -122,6 +122,46 @@ class FailedCryFSChecks(unittest.TestCase):
                      os=SimpleNamespace(getuid=os.getuid, kill=self.probe), sha256_file=lambda p: "verified",
                      case_sessions=self.sessions, subprocess=self.commands)
         self.close = scope["close_failed_mount"]
+
+    def set_managed(self):
+        import pwd
+
+        self.request["backend"] = "cryptomator"
+        point = Path(self.request["point"])
+        info = point.stat()
+        self.session.update(backend="cryptomator", schema=2, managed=dict(protocol=1), mount_identity=None,
+                            mounted_directory=None, managed_underlay=dict(device=info.st_dev, inode=info.st_ino))
+        user = pwd.getpwuid(os.getuid()).pw_name
+        row = "lurker-cryptomator-" + "a" * 32 + f" on {point} (fusefs, nosuid, mounted by {user})"
+        self.commands.check_output.side_effect = [row, ""]
+
+    def test_managed_close_uses_the_installed_cli_without_signals(self):
+        self.set_managed()
+        self.assertTrue(self.close(self.request)["closed"])
+        self.assertEqual(self.commands.run.call_args.args[0],
+                         ["/usr/local/bin/lurker", "unmount", "--method", "cryptomator", self.request["source"]])
+        self.probe.assert_not_called()
+
+    def test_managed_close_rejects_a_changed_mount_or_lease(self):
+        for change in (dict(managed=dict(protocol=2)), dict(mount_identity="other"), dict(process=None),
+                       dict(managed_underlay=dict(device=-1, inode=1))):
+            self.set_managed()
+            self.sessions.side_effect = [[self.session]]
+            with patch.dict(self.session, change), self.assertRaises(ValueError):
+                self.close(self.request)
+        self.set_managed()
+        self.sessions.side_effect = [[self.session]]
+        self.commands.check_output.side_effect = [self.identity]
+        with self.assertRaises(ValueError):
+            self.close(self.request)
+        self.commands.run.assert_not_called()
+
+    def test_managed_close_checks_the_original_directory_after_exit(self):
+        self.set_managed()
+        self.session["managed_underlay"]["inode"] += 1
+        with self.assertRaisesRegex(ValueError, "not restored"):
+            self.close(self.request)
+        self.commands.run.assert_called_once()
 
     def test_close_uses_only_the_original_source(self):
         self.assertTrue(self.close(self.request)["closed"])

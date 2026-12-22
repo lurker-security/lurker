@@ -133,13 +133,13 @@ class FreeBSDPreferences(DirectoryPreferences):
         return super().cleanup(before)
 
     def close_unreadable(self):
-        from .freebsd_cryfs_close import close_program
+        from .freebsd_folder_close import close_program
 
         try:
             if (self.backing_action("observe", "unreadable-backing", cleanup=True) != self.backing
                     or mount_root_metadata(self.vault.lstat()) != self.cipher or not self.session_remains()):
                 return False
-            request = dict(point=str(self.point), source=str(self.vault), uid=self.identity.uid,
+            request = dict(backend=self.backend, point=str(self.point), source=str(self.vault), uid=self.identity.uid,
                            device=self.backing["directory"]["device"],
                            sha256=self.installed["files"]["usr/local/bin/lurker"]["sha256"])
             result = self.case.cleanup_operation("unreadable-cryfs", [self.admin, "-I", "-S", "-B", "-c", close_program()],

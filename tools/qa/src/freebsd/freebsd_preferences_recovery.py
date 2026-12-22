@@ -61,7 +61,7 @@ def preferences_inputs(target, case, evidence, install):
                 or not evidence(code, phase + "-mount-error")["problem"].startswith("[Errno 6]")):
             raise ValueError("The failed CryFS mount records differ.")
         binary = evidence("B05", "package-inventory")["files"]["usr/local/bin/lurker"]
-        claim["close"] = dict(point=point, source=root + "/vault", uid=target.owner["uid"],
+        claim["close"] = dict(backend="cryfs", point=point, source=root + "/vault", uid=target.owner["uid"],
                               device=prepared["directory"]["device"], sha256=binary["sha256"])
     return python, install, claim, evidence(code, "preferences-storage-before")
 
@@ -108,7 +108,7 @@ def release_backing(target, python, claim):
         if run(target, python, source, packet | dict(action="observe"), admin=True) != claim["prepared"]:
             raise ValueError("The original backing changed after creation.")
         if "close" in claim:
-            from .freebsd_cryfs_close import close_program
+            from .freebsd_folder_close import close_program
             closed = run(target, python, close_program(), claim["close"], timeout=420)
             if closed != {"closed": True, "source": claim["close"]["source"]}:
                 raise ValueError("The original CryFS mount is unresolved.")

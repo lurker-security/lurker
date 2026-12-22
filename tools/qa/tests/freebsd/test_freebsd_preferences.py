@@ -47,6 +47,7 @@ class FreeBSDPreferencesTests(unittest.TestCase):
 
         life = FreeBSDPreferences.__new__(FreeBSDPreferences)
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        life.backend = "cryfs"
         life.vault, life.point = root / "vault", root / "point"
         life.vault.mkdir()
         life.cipher = mount_root_metadata(life.vault.stat())
