@@ -14,7 +14,7 @@ export struct SessionRow {
 component DetailText inherits TextInput {
     read-only: true; single-line: false;
     font-size: 14px * Style.z; color: Style.ink;
-    wrap: char-wrap; horizontal-alignment: left; vertical-alignment: top;
+    wrap: char-wrap; horizontal-alignment: left; vertical-alignment: center;
     selection-background-color: Style.accent; selection-foreground-color: white;
 }
 
@@ -38,7 +38,7 @@ component Actions inherits Rectangle {
     callback choose(string);
     property <length> gap: 8px * Style.z;
     property <int> columns: self.width >= 520px * Style.z ? 4 : 2;
-    height: ceil(items.length / columns) * (Style.control-height + gap);
+    height: max(0px, ceil(items.length / columns) * (Style.control-height + gap) - gap);
     for item[i] in root.items: Press {
         width: min(130px * Style.z, (root.width + root.gap) / root.columns - root.gap); height: Style.control-height;
         x: mod(i, root.columns) * (self.width + root.gap);

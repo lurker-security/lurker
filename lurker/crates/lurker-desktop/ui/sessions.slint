@@ -185,6 +185,7 @@ component SessionList inherits Rectangle {
                 border-radius: 13px * Style.z;
                 VerticalLayout {
                     padding-left: 10px * Style.z; padding-right: 10px * Style.z;
+                    padding-top: 1px; padding-bottom: 1px;
                     if root.rows.length > 0 && !root.compact: Rectangle {
                         height: 46px * Style.z;
                         Column { text: "Kind"; x: 10px * Style.z; }
