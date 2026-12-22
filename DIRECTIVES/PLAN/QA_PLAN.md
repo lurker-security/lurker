@@ -142,9 +142,22 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Verify 2,048 files in 24 reports. Remove the temporary files on
   Debian and DragonFly BSD. All five host reports passed verification
   again. A separate job has the openSUSE lock.
-- [ ] Verify the other pilot reports and cleanup. Keep the original
-  report and each pilot result separate. Remove spare copies and scratch
-  files only after verification.
+- [x] Verify all 2,572 files in 27 pilot reports. Keep each report separate.
+  Of the 732 cases that the first round blocked, 610 passed, 80 failed
+  and 42 remain blocked. Keep the original results.
+- [x] Check the OpenBSD restart comparison with the saved inventories.
+  Only the process ID of the memory filesystem at `/tmp` changed.
+  Of 18 local checks, 17 passed. One requires OpenBSD.
+- [ ] Keep the FreeBSD and OpenBSD locks until the suite can verify release.
+  FreeBSD V04 left a Cryptomator session record. Both processes exited.
+  The mount is absent. The test backing store remains. This blocks 33 cases.
+  OpenBSD V10 stopped after the restart check. Two cases remain blocked.
+  Six openSUSE NTFS cases and one DragonFly BSD session case also remain blocked.
+- [ ] Remove the remaining temporary copies after verification. Keep the
+  reports and all files from other jobs. Fedora and openSUSE have build locks.
+
+Work is paused at the user request. Both BSD pilots ended. No test is running.
+Do not start another run until the user resumes work.
 
 ## Earlier work
 
