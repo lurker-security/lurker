@@ -42,6 +42,32 @@ def backing_inputs(owner, case, evidence):
     return python, dict(schema=1, action='retire', lock=owner, transaction=transaction), before
 
 
+def retired_vault(case, job, prepared, evidence, before):
+    """Match a finished vault that failed only the native inventory comparison."""
+    code = case['key'].split('/')[1]
+    claim = prepared['claim']
+    cleanup = evidence(code, 'storage-cleanup')
+    closed = evidence(code, 'storage-fixture-9-verify-closed-observation')
+    retired = evidence(code, 'storage-fixture-10-retire-observation')
+    state = retired['state']
+    release = state['release']
+    after = evidence(code, 'storage-after')
+    resource = dict(kind='installed-storage-fixture', reason='protocol', operation=str(job), transaction=claim['transaction'])
+    if (case['cleanup'] != 'retained' or case['steps'][-1]['id'] != 'native-inventory-restored'
+            or any(step['status'] != 'PASS' for step in case['steps'][:-1])
+            or evidence(code, 'retained-resources')['resources'] != [resource]
+            or cleanup['transaction'] != claim['transaction'] or cleanup['retired'] is not True
+            or cleanup['inventory_restored'] is not False or cleanup['close_attempted'] is not False
+            or closed['claim'] != retired['claim'] or retired['claim']['source'] is None
+            or retired['claim'] != claim | {field: retired['claim'][field] for field in ('source', 'profile')}
+            or closed['state']['status'] != 'closed' or state['next_phase'] != 3 or state['current_chain'] is not None
+            or state != closed['state'] | dict(status='retired', release=release)
+            or release['kernel_loops'] != 0 or release['process_references'] != 0
+            or before == after or before['devices'] != after['devices'] or not storage_restored(before, after)):
+        raise ValueError('The recorded vault release or native inventory is unresolved')
+    return retired
+
+
 def recovery_inputs(target):
     host = target.owner['host_id']
     bundle = target.bundle
@@ -51,8 +77,7 @@ def recovery_inputs(target):
                 or r['key'] == f'{host}/S03/luks/btrfs/container/file/mixed/cli/passphrase/aes/default'
                 or r['key'] in {f'{host}/L03/luks/btrfs/inner/file/mixed/cli/{method}/aes/default'
                                 for method in ('keyfile', 'passphrase')}
-                or r['key'] in {f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default',
-                                f'{host}/V01/luks1/xfs/inner/file/mixed/cli/passphrase/aes/default'})
+                or r['id'] == 'V01' and '/mixed/cli/' in r['key'])
             and Path(case_path(r['key'])).stem in retained)]
     ids = sorted(r['id'] for r in rows)
     if len(ids) != 3 or ids[:2] != ['B05', 'B06']:
@@ -102,6 +127,13 @@ def recovery_inputs(target):
         raise ValueError('The retained host does not match its storage fixture.')
     before = evidence(selected, 'storage-before')
     step = cases[selected]['steps'][-1]['id']
+    if selected in {'S03', 'V01'} and step == 'native-inventory-restored':
+        grant, = target.grants
+        if (grant['key'] != cases[selected]['key'] or target.recipes[grant['recipe_sha256']]['operation'] != 'cli-storage'
+                or evidence('B06', 'package-probe-observation')['candidate_processes']):
+            raise ValueError('The original installed vault grant changed')
+        retired = retired_vault(cases[selected], job, expected, evidence, before)
+        return python, installed, package, retired, None, before
     if selected == 'V01' and step == 'open-verify-completed':
         from .linux_lease_recovery import late_exit
         previous, request = late_exit(cases[selected], evidence, expected, job, package)
@@ -151,7 +183,7 @@ def recovery_inputs(target):
         source = replacement_source(claim, job, result, evidence(selected, 'force-closed-terminal'),
                                     evidence(selected, 'force-closed-publication'))
         return python, installed, package, expected, {'replacement': source, 'job': str(job)}, before
-    if step == 'native-inventory-restored':
+    if selected == 'R06' and step == 'native-inventory-restored':
         retired = evidence('R06', 'storage-fixture-12-retire-observation')
         if (resources != [dict(kind='desktop-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]
                 or not evidence('R06', 'desktop-storage-cleanup')['retired']
@@ -261,13 +293,13 @@ def recover_linux(root, site, host):
             if pending:
                 def fixture(action, **extra):
                     request = dict(schema=1, lock=target.owner, transaction=claim['transaction'], action=action, **extra)
-                    options = {}
-                    if claim.get('luks_format') == 'luks1':
-                        options = dict(native_filesystem='xfs', luks_format='luks1')
-                        request['filesystem'] = {'type': 'xfs'}
-                    elif claim.get('luks_format') == 'tcrypt':
-                        options = dict(native_filesystem='ext4', luks_format='tcrypt')
-                        request['filesystem'] = {'type': 'ext4'}
+                    options = dict(luks_format=claim.get('luks_format', 'luks2'))
+                    if 'filesystem' in claim:
+                        request['filesystem'] = claim['filesystem']
+                        kind = claim['filesystem']['type']
+                        options['allow_ufs'] = kind in {'ufs1', 'ufs2'}
+                        if not options['allow_ufs'] or options['luks_format'] == 'tcrypt':
+                            options['native_filesystem'] = kind
                     return run(target, python, administrator_storage_fixture_source(**options), request, admin=True)
 
                 observed = fixture('inspect')

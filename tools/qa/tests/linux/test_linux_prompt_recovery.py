@@ -128,6 +128,42 @@ class RejectedFormat(unittest.TestCase):
             self.assertIn(function, scope)
 
 
+class RetiredVault(unittest.TestCase):
+    def test_inventory_difference_requires_a_matching_retired_fixture_and_no_references(self):
+        from lurker_lab.suites.linux.linux_prompt_recovery import retired_vault
+
+        case = dict(key='archlinux/V01/veracrypt/xfs', cleanup='retained',
+                    steps=[dict(id='native-inventory-restored', status='FAIL')])
+        original = dict(transaction='tx', image='/image', source=None, profile=None)
+        bound = original | dict(source={'inode': 2}, profile={'format': 'tcrypt'})
+        closed = dict(status='closed', next_phase=3, current_chain=None)
+        release = dict(kernel_loops=0, process_references=0)
+        retired = dict(claim=bound, state=closed | dict(status='retired', release=release))
+        path = '/proc/sys/fs/binfmt_misc'
+        parent = dict(id=2, device='0:3', mountpoint=path, filesystem='autofs', source='systemd-1', root='/')
+        child = dict(parent=2, mountpoint=path, filesystem='binfmt_misc', source='binfmt_misc', root='/',
+                     device='0:53', options=['nodev', 'noexec', 'nosuid'])
+        before = dict(valid=True, mounts=[parent], devices=[])
+        data = {
+            'storage-cleanup': dict(transaction='tx', retired=True, inventory_restored=False, close_attempted=False),
+            'storage-fixture-9-verify-closed-observation': dict(claim=bound, state=closed),
+            'storage-fixture-10-retire-observation': retired,
+            'storage-after': before | dict(mounts=[parent, child]),
+            'retained-resources': dict(resources=[dict(kind='installed-storage-fixture', transaction='tx',
+                                                        reason='protocol', operation='/job')]),
+        }
+
+        def check():
+            return retired_vault(case, Path('/job'), dict(claim=original), lambda _, key: data[key], before)
+
+        self.assertEqual(check(), retired)
+        for record, change in ((release, {'kernel_loops': 1}), (release, {'process_references': 1}),
+                               (retired['state'], {'status': 'open'}), (child, {'parent': 7}),
+                               (data['storage-after'], {'devices': [{'name': 'other'}]}), (original, {'image': '/other'})):
+            with self.subTest(**change), patch.dict(record, change), self.assertRaises(ValueError):
+                check()
+
+
 class PlainZfsRecovery(unittest.TestCase):
     def test_only_the_original_failed_backing_can_retire(self):
         import hashlib
