@@ -7,7 +7,8 @@ from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 
 from lurker_lab.suites.bsd.bsd_process_exit import bsd_process_matches, observe_bsd_sigkill
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
-from lurker_lab.suites.bsd.bsd_worker_loss import BSDWorkerLoss, bound_worker_session, private_session_directory, private_session_record
+from lurker_lab.suites.bsd.bsd_worker_loss import BSDWorkerLoss
+from ..directories.worker_loss import bound_worker_session, private_session_directory, private_session_record
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.directories.directory_preferences import registered_native_mount_matches
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory

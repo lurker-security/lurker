@@ -30,9 +30,36 @@ def linux_preferences_recipe(host, backend):
     return directory_preferences_recipe(host, backend, 'btrfs', OPERATION)
 
 
-class LinuxPreferences(DirectoryPreferences):
-    filesystem = 'btrfs'
+class LinuxDirectory(DirectoryPreferences):
     storage_restored = staticmethod(storage_restored)
+
+    def mount_identity(self):
+        descriptor = open_mount_directory(str(self.point))
+        try:
+            return linux_mount_identity(str(self.point), descriptor)
+        finally:
+            os.close(descriptor)
+
+    def observe_mount(self):
+        current = self.mount_identity()
+        if (self.cipher is None or mount_root_metadata(self.vault.lstat()) != self.cipher
+                or current['root']['uid'] != self.identity.uid or current['root']['device'] == self.cipher['device']
+                or not writable_fuse(current)):
+            raise ValueError('Linux plaintext mount differs from the assigned ciphertext fixture')
+        [session] = case_sessions(self.vault, self.point)
+        raw = session['mount_identity']
+        if (session['backend'] != self.backend or session['source'] != str(self.vault) or session['mountpoint'] != str(self.point)
+                or session['source_identity'] != {name: self.cipher[name] for name in ('device', 'inode')}
+                or raw not in Path('/proc/self/mountinfo').read_text().splitlines()):
+            raise ValueError('Installed directory session differs from the assigned native mount')
+        [row] = mount_inventory(raw)
+        if str(row['id']) != current['mount_id'] or mount_unescape(row['mountpoint']) != str(self.point):
+            raise ValueError('Installed directory session refers to a different native mount ID')
+        return current
+
+
+class LinuxPreferences(LinuxDirectory):
+    filesystem = 'btrfs'
     reboot_backing = False
 
     def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
@@ -78,29 +105,6 @@ class LinuxPreferences(DirectoryPreferences):
         self.program = administrator_plain_btrfs_source(self.filesystem, native_filesystem=driver,
                                                          allow_reboot=self.reboot_backing)
 
-    def mount_identity(self):
-        descriptor = open_mount_directory(str(self.point))
-        try:
-            return linux_mount_identity(str(self.point), descriptor)
-        finally:
-            os.close(descriptor)
-
-    def observe_mount(self):
-        current = self.mount_identity()
-        if (self.cipher is None or mount_root_metadata(self.vault.lstat()) != self.cipher
-                or current['root']['uid'] != self.identity.uid or current['root']['device'] == self.cipher['device']
-                or not writable_fuse(current)):
-            raise ValueError('Linux plaintext mount differs from the assigned ciphertext fixture')
-        [session] = case_sessions(self.vault, self.point)
-        raw = session['mount_identity']
-        if (session['backend'] != self.backend or session['source'] != str(self.vault) or session['mountpoint'] != str(self.point)
-                or session['source_identity'] != {name: self.cipher[name] for name in ('device', 'inode')}
-                or raw not in Path('/proc/self/mountinfo').read_text().splitlines()):
-            raise ValueError('Installed directory session differs from the assigned native mount')
-        [row] = mount_inventory(raw)
-        if str(row['id']) != current['mount_id'] or mount_unescape(row['mountpoint']) != str(self.point):
-            raise ValueError('Installed directory session refers to a different native mount ID')
-        return current
 
 def linux_preferences_case(case, inputs, identity, state, owner):
     expected = linux_preferences_recipe(identity.host_id, case.recipe['parameters']['backend'])
