@@ -1,0 +1,108 @@
+import { ScrollView } from "std-widgets.slint";
+import { Style } from "theme.slint";
+import { Press, Rule, Small } from "controls.slint";
+import { ToolIcon } from "expander.slint";
+
+export struct Detail { label: string, value: string }
+export struct SessionRow {
+    live: bool, vault: bool, mounted: bool, suspended: bool,
+    state: string, method: string, source: string, point: string,
+    actions: [string], metadata: [string], keys: [string], observations: [Detail]
+}
+
+component Fact inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 8px * Style.z;
+    Text {
+        text: root.label; font-size: 14px * Style.z; color: Style.secondary;
+        width: 90px * Style.z; vertical-alignment: top; wrap: word-wrap;
+    }
+    Text {
+        text: root.value; color: Style.ink; font-size: 14px * Style.z;
+        horizontal-stretch: 1; wrap: char-wrap; horizontal-alignment: left;
+    }
+}
+
+component Actions inherits Rectangle {
+    in property <[string]> items;
+    in property <bool> refresh;
+    callback choose(string);
+    property <length> gap: 8px * Style.z;
+    height: ceil(items.length / 2) * (Style.control-height + gap);
+    for item[i] in root.items: Press {
+        width: min(130px * Style.z, (root.width - root.gap) / 2); height: Style.control-height;
+        x: mod(i, 2) * (self.width + root.gap);
+        y: floor(i / 2) * (self.height + root.gap);
+        label: root.refresh && item == "Information" ? "Refresh" : item;
+        clicked => { root.choose(item); }
+    }
+}
+
+export component SessionDetails inherits Rectangle {
+    in property <SessionRow> entry;
+    in property <[Detail]> metadata;
+    in property <[Detail]> slots;
+    in property <string> status;
+    callback dismiss;
+    callback activate(string);
+    background: Style.panel;
+    Rectangle { x: 0; width: 1px; background: Style.panel-edge; }
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.dismiss(); return accept; }
+            return reject;
+        }
+        VerticalLayout {
+            HorizontalLayout {
+                height: 64px * Style.z; padding-left: 20px * Style.z; padding-right: 12px * Style.z;
+                Text {
+                    text: "Session details"; font-size: 20px * Style.z; font-weight: 600;
+                    color: Style.ink; vertical-alignment: center; horizontal-stretch: 1;
+                }
+                ToolIcon {
+                    y: 16px * Style.z; height: 32px * Style.z;
+                    icon: @image-url("icons/x.svg"); label: "Close session details";
+                    clicked => { root.dismiss(); }
+                }
+            }
+            Rule { background: Style.divider; }
+            scroll := ScrollView {
+                viewport-width: self.visible-width;
+                VerticalLayout {
+                    alignment: start; padding: 18px * Style.z; spacing: 13px * Style.z;
+                    Small { text: (root.entry.vault ? "VAULT" : "DIRECTORY") + (root.entry.live ? "  /  " + root.entry.method : "  /  DRAFT"); }
+                    Fact { label: "State"; value: root.entry.live ? root.entry.state : "Draft"; }
+                    Fact { label: "Source"; value: root.entry.source == "" ? "—" : root.entry.source; }
+                    Fact { label: "Mount Point"; value: root.entry.point == "" ? "—" : root.entry.point; }
+                    for item in root.entry.observations: Fact { label: item.label; value: item.value; }
+                    Rule { background: Style.divider; }
+                    Small { text: "METADATA"; }
+                    if root.entry.metadata.length > 0: Actions {
+                        items: root.entry.metadata; refresh: root.entry.live && root.entry.method != "Apple Image";
+                        choose(item) => { root.activate(item); }
+                    }
+                    if root.status != "": Text {
+                        text: root.status; wrap: word-wrap; color: Style.secondary; font-size: 14px * Style.z;
+                    }
+                    for item in root.metadata: VerticalLayout {
+                        if item.label != "Volume properties" && item.label != "Volume information": Fact {
+                            label: item.label; value: item.value;
+                        }
+                        if item.label == "Volume properties" || item.label == "Volume information": Text {
+                            text: item.value; font-size: 14px * Style.z; color: Style.ink; wrap: char-wrap;
+                        }
+                    }
+                    if root.entry.keys.length > 0 || root.slots.length > 0: Rule { background: Style.divider; }
+                    if root.entry.keys.length > 0 || root.slots.length > 0: Small { text: root.slots.length > 0 ? "KEY SLOTS" : "KEYS"; }
+                    if root.entry.keys.length > 0: Actions {
+                        items: root.entry.keys; choose(item) => { root.activate(item); }
+                    }
+                    for item in root.slots: Fact { label: item.label; value: item.value; }
+                }
+            }
+        }
+    }
+    changed entry => { scroll.viewport-y = 0px; }
+}

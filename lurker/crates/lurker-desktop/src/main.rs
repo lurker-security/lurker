@@ -132,6 +132,12 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
         fields,
         confirmed,
     )?;
+    if window.get_dialog_live()
+        && window.get_action() == "metadataDump"
+        && window.get_dialog_row() == window.get_detail_index()
+    {
+        args.insert(1, "--json".into());
+    }
     modes::apply(window, &mut args)?;
     let req = Request::parse(&args.iter().map(OsString::from).collect::<Vec<_>>())
         .map_err(|e| e.message)?;
@@ -357,6 +363,9 @@ fn bind(window: &MainWindow) {
         if let Some(w) = w.upgrade() {
             if w.get_session_dialog() || w.get_busy() || w.get_bulk_mode() != 0 {
                 return;
+            }
+            if name != "session" && w.get_details_open() {
+                w.invoke_hide_details();
             }
             w.set_scope(0);
             select(&w, &name, None);
@@ -691,6 +700,7 @@ mod tests {
         assert_eq!(w.get_method(), "age");
         w.set_method_reasons(logic::strings(["", "GnuPG is unavailable.", ""]));
         render(&surface);
+        snapshot(&surface, "file-methods");
         click(&w, 610., 302.);
         render(&surface);
         assert_eq!(w.get_method(), "age");
@@ -752,7 +762,7 @@ mod tests {
         for step in 10..=25 {
             render(&surface);
             let z = w.get_zoom();
-            assert!((z * 10. - step as f32).abs() < 0.01);
+            assert!((z * 10. - step as f32).abs() < 0.01, "step {step}, got {z}");
             let gutter = if 450. * z > 888. { 12. } else { 0. };
             click(&w, 1280. - gutter - 38. * z, 36. * z);
         }
@@ -875,7 +885,7 @@ mod tests {
         // or treating a fixed number of renders as a filesystem deadline.
         let deadline = std::time::Instant::now() + Duration::from_secs(60);
         render(surface);
-        while w.get_busy() {
+        while w.get_busy() || w.get_inspection_status() == "Reading metadata…" {
             let remaining = deadline
                 .checked_duration_since(std::time::Instant::now())
                 .expect("Desktop worker did not finish");
@@ -922,19 +932,22 @@ mod tests {
         let row = |i| w.get_session_rows().row_data(i).unwrap();
         assert!(row(0).vault);
         render(&surface);
-        click(&w, 385., 255.);
+        click(&w, 455., 260.);
         render(&surface);
         key(&w, Key::DownArrow);
         key(&w, Key::DownArrow);
         key(&w, Key::Return);
         render(&surface);
         assert!(!row(0).vault);
-        click(&w, 466., 255.);
+        click(&w, 605., 260.);
         key(&w, "/example/no");
         render(&surface);
         key(&w, "tes");
         render(&surface);
         assert_eq!(row(0).source, "/example/notes");
+        w.invoke_session_activate(0, "remove".into());
+        assert_eq!(w.get_session_rows().row_count(), 1);
+        w.invoke_session_add();
         assert_eq!(w.get_session_rows().row_count(), 2);
         assert!(row(1).source.is_empty() && row(1).point.is_empty());
         w.invoke_session_edit(0, "point".into(), "/example/view".into());
@@ -943,19 +956,19 @@ mod tests {
         w.invoke_change_tab(1);
         assert_eq!(row(0).source, "/example/notes");
         assert_eq!(row(1).source, "/example/box.hc");
-        assert_eq!(w.get_session_rows().row_count(), 3);
-        w.invoke_session_activate(0, "details".into());
+        assert_eq!(w.get_session_rows().row_count(), 2);
+        click(&w, 1180., 260.);
         render(&surface);
-        assert!(w.get_details_open() && !w.get_short_message());
-        assert!(w.get_message().contains("/example/view"));
-        click(&w, 435., 403.);
+        assert_eq!(w.get_detail_index(), 0);
+        assert!(w.get_message().is_empty());
+        snapshot(&surface, "draft-details");
         key(&w, Key::Escape);
         render(&surface);
         assert!(!w.get_details_open() && w.get_message().is_empty());
-        click(&w, 970., 320.);
+        click(&w, 1100., 332.);
         render(&surface);
         snapshot(&surface, "actions");
-        click(&w, 946., 360.);
+        click(&w, 1100., 376.);
         animate(&surface);
         assert!(w.get_session_dialog());
         assert_eq!(w.get_tab(), 1);
@@ -980,7 +993,21 @@ mod tests {
         w.invoke_session_edit(1, "source".into(), "".into());
         assert!(row(1).source.is_empty());
         w.invoke_session_add();
-        assert_eq!(w.get_session_rows().row_count(), 4);
+        assert_eq!(w.get_session_rows().row_count(), 3);
+        w.invoke_session_activate(2, "remove".into());
+        w.invoke_session_activate(1, "remove".into());
+        w.invoke_session_edit(0, "source".into(), "".into());
+        w.invoke_session_activate(0, "remove".into());
+        assert_eq!(w.get_session_rows().row_count(), 1);
+        w.invoke_session_edit(0, "point".into(), "".into());
+        render(&surface);
+        click(&w, 1205., 260.);
+        sessions::install(&w, vec![]);
+        assert_eq!(w.get_session_rows().row_count(), 0);
+        render(&surface);
+        snapshot(&surface, "empty");
+        w.invoke_session_add();
+        assert_eq!(row(0).vault, w.get_tab() == 0);
         w.hide().unwrap();
     }
 
@@ -996,6 +1023,7 @@ mod tests {
         let mut folder = sample_session("gocryptfs", "gocryptfs", "/example/private");
         folder.mountpoint = Some("/example/open".into());
         w.invoke_session_edit(0, "source".into(), "/example/accounts.hc".into());
+        w.invoke_session_add();
         sessions::install(&w, vec![vault.clone(), folder.clone()]);
         assert_eq!(w.get_session_rows().row_count(), 3);
         assert_eq!(w.get_live_count(), 2);
@@ -1013,10 +1041,18 @@ mod tests {
         render(&surface);
         assert!(!w.get_details_open());
         w.invoke_session_activate(1, "details".into());
-        assert!(w.get_details_open() && w.get_message().contains("gocryptfs"));
+        assert!(w.get_details_open() && w.get_message().is_empty());
+        assert_eq!(w.get_detail_index(), 1);
         render(&surface);
         snapshot(&surface, "details");
-        w.invoke_dismiss();
+        w.invoke_session_activate(0, "details".into());
+        assert_eq!(w.get_detail_index(), 0);
+        surface.set_size(PhysicalSize::new(920, 620));
+        render(&surface);
+        snapshot(&surface, "compact-details");
+        surface.set_size(PhysicalSize::new(1280, 900));
+        w.invoke_session_activate(0, "details".into());
+        assert!(!w.get_details_open());
         w.invoke_session_activate(0, "Mount".into());
         render(&surface);
         assert!(w.get_dialog_live());
@@ -1055,8 +1091,52 @@ mod tests {
         vault.mountpoint = Some("/example/accounts".into());
         sessions::install(&w, vec![vault, folder]);
         assert!(w.get_session_rows().row_data(0).unwrap().suspended);
+        w.invoke_session_activate(0, "details".into());
         sessions::install(&w, vec![]);
+        assert!(!w.get_details_open());
         assert_eq!(w.get_session_rows().row_count(), 1);
+        w.hide().unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn sidebar_inspects_public_folder_metadata_and_rejects_late_results() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window_with_proxy(true);
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("gocryptfs.conf"),
+            br#"{"Version":2,"EncryptedKey":"placeholder","ScryptObject":{"N":65536},"FeatureFlags":["HKDF"]}"#,
+        ).unwrap();
+        let folder = sample_session("gocryptfs", "gocryptfs", dir.path().to_str().unwrap());
+        sessions::install(&w, vec![folder]);
+        w.invoke_session_activate(0, "details".into());
+        settle(&w, &surface);
+        assert_eq!(w.get_inspection_status(), "");
+        assert!(w
+            .get_metadata_fields()
+            .iter()
+            .any(|f| f.label == "scrypt N" && f.value == "65536"));
+        assert_eq!(w.get_slot_fields().row_count(), 0);
+        render(&surface);
+        snapshot(&surface, "folder-metadata");
+        w.invoke_session_activate(0, "Information".into());
+        w.invoke_session_activate(1, "details".into());
+        let (events, _) = EVENT_QUEUED
+            .wait_timeout_while(TEST_EVENTS.lock().unwrap(), Duration::from_secs(10), |q| {
+                q.is_empty()
+            })
+            .unwrap();
+        assert!(!events.is_empty());
+        drop(events);
+        render(&surface);
+        assert_eq!(w.get_detail_index(), 1);
+        assert_eq!(w.get_metadata_fields().row_count(), 0);
+        assert_eq!(w.get_inspection_status(), "");
         w.hide().unwrap();
     }
 

@@ -172,9 +172,11 @@ Backend operations and filesystem remounts remain independent of tracking.
 
 The desktop starts on a shared Sessions page for Vault and Directory.
 Live rows carry the observed session identity. Draft sources and mount
-points stay in the window, with an empty row at the end. Row menus follow
-the session state and the supported methods for the host. The details
-button opens the selected row's information. Unmount Only uses the
+points stay in the window. Users can add rows or remove any empty draft.
+The Action menu follows session state. The details sidebar shows the
+selected row, method-specific metadata and key actions. Live inspection
+runs the existing metadata action off the UI thread and discards stale
+results when the selection changes. Unmount Only uses the
 session protocol to detach a vault filesystem while keeping the vault open.
 
 Both close-all actions target the displayed tracked sessions after five

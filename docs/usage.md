@@ -134,16 +134,18 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 
 Lurker opens on **Sessions**. **Vault** and **Directory** share the same
 rows. In an empty row, pick a kind and a source, then choose **Action**.
-Enter a mount point in the row or in the dialog. A fresh row appears as
-you fill in the last one. **Add Row** adds another blank row.
+Enter a mount point in the row or in the dialog. Use **Add Row** for
+another target. The **×** at the end of an empty row removes it, even
+when it is the last row. Closing a session removes its row.
 
-Use **Action**, **Metadata** or **Key** in a row to work on that target.
-Menus depend on the method and session state. The circled **i** shows
-details, including the mode that owns the session. Closing a session
-removes its row.
+Choose the circled **i** to open the details sidebar. It shows the session
+owner mode, public metadata and available key slots. Metadata and key
+buttons depend on the method and platform. Some operations require closed
+storage. You can also open a form from a draft row. Use the zoom controls
+to adjust the view from 80% to 250%. Click the percentage to reset it.
 
 - **Close All** waits five seconds and requests a normal close for each
-  tracked session. Busy sessions can stay open.
+  tracked session. Escape or **Cancel** stops the countdown. Busy sessions can stay open.
 - **FORCE Close All** starts a five-second countdown without a confirmation
   dialog. Press Escape or click **Cancel** to stop it. Click the force
   button again to start immediately. **A double-click skips the wait.**

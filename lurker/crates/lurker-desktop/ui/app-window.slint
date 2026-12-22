@@ -16,8 +16,8 @@ import { Alternative, Field, Tick, Small, Rule, ChoiceRow, ModeChoice, Press, Se
 export { Field, Alternative }
 
 import { CloseAll } from "close-all.slint";
-import { SessionPage, SessionRow } from "sessions.slint";
-export { SessionRow }
+import { SessionPage, SessionRow, Detail } from "sessions.slint";
+export { SessionRow, Detail }
 
 export component MainWindow inherits Window {
     title: "Lurker";
@@ -34,7 +34,12 @@ export component MainWindow inherits Window {
     in-out property <int> live-count;
     in-out property <int> bulk-mode;
     callback close-all(bool);
-    in-out property <bool> details-open;
+    in-out property <int> detail-index: -1;
+    out property <bool> details-open: detail-index >= 0;
+    in-out property <int> inspection-revision;
+    in-out property <string> inspection-status;
+    in-out property <[Detail]> metadata-fields;
+    in-out property <[Detail]> slot-fields;
     in-out property <int> dialog-row: -1;
     in-out property <int> device-row: -1;
     out property <bool> session-dialog: dialog-row >= 0;
@@ -45,6 +50,7 @@ export component MainWindow inherits Window {
     callback session-add();
     callback cancel-dialog();
     callback session-action(string);
+    callback hide-details();
     callback valid-decimal(string) -> bool;
     callback destination-edited;
     callback choose-mode(string);
@@ -87,7 +93,6 @@ export component MainWindow inherits Window {
         root.message = "";
         root.result-heading = "";
         root.device-names = [];
-        root.details-open = false;
         root.device-row = -1;
         root.confirm = false;
     }
@@ -236,6 +241,9 @@ export component MainWindow inherits Window {
                 horizontal-stretch: 1;
                 if root.action == "session" || root.session-dialog: SessionPage {
                     rows: root.session-rows; live-count: root.live-count;
+                    selected: root.detail-index; metadata: root.metadata-fields;
+                    status: root.inspection-status; slots: root.slot-fields;
+                    dismiss => { root.hide-details(); }
                     busy: root.busy || root.session-dialog || root.bulk-mode != 0;
                     edit(index, key, value) => { root.session-edit(index, key, value); }
                     activate(index, item) => { root.session-activate(index, item); }
@@ -480,8 +488,8 @@ export component MainWindow inherits Window {
             width: min(parent.width - 100px,660px * Style.z); height: (root.countdown > 0 ? 420px : root.short-message && root.device-names.length == 0 ? 258px : 386px) * Style.z;
             background: Style.dialog; border-radius: 17px; border-color: Style.dialog-edge; border-width: 1px; drop-shadow-color: Style.dialog-shadow; drop-shadow-blur: 22px;
             VerticalLayout { padding: 30px * Style.z; spacing: 20px * Style.z;
-                Small { text: root.details-open ? "SESSION" : root.device-names.length > 0 ? "SELECT DEVICE" : root.confirm ? "CONFIRM OPERATION" : root.error ? "ACTION STOPPED" : "RESULT"; color: root.error || root.confirm ? Style.warning : Style.highlight; }
-                Text { text: root.details-open ? "Session details" : root.result-heading != "" ? root.result-heading : root.heading; color: Style.ink; font-weight: 600; font-size: 25px * Style.z; }
+                Small { text: root.device-names.length > 0 ? "SELECT DEVICE" : root.confirm ? "CONFIRM OPERATION" : root.error ? "ACTION STOPPED" : "RESULT"; color: root.error || root.confirm ? Style.warning : Style.highlight; }
+                Text { text: root.result-heading != "" ? root.result-heading : root.heading; color: Style.ink; font-weight: 600; font-size: 25px * Style.z; }
                 ScrollView {
                     VerticalLayout { alignment: start;
                         if root.countdown > 0: Text { text: root.selected-file; font-family: Style.mono; font-size: 14px * Style.z; color: Style.ink; wrap: char-wrap; }

@@ -1,6 +1,7 @@
 //! One inventory for both tabs. The Slint model contains display values and
 //! drafts. Only an observed ActiveVolume can authorize a session operation.
 mod bulk;
+mod details;
 mod rows;
 
 use super::{helper, logic, model, picker, response, show, MainWindow, SessionRow};
@@ -83,11 +84,22 @@ fn edit(w: &MainWindow, index: usize, key: &str, value: &str) {
         "point" if !row.mounted && !row.suspended => row.point = value.into(),
         _ => return,
     }
-    let append = index + 1 == model.row_count() && !rows::empty(&row);
-    let vault = row.vault;
     model.set_row_data(index, row);
-    if append {
-        add(w, vault);
+}
+
+fn remove_empty(w: &MainWindow, index: usize) {
+    let model = w.get_session_rows();
+    if !model.row_data(index).is_some_and(|row| rows::empty(&row)) {
+        return;
+    }
+    if let Some(rows) = model.as_any().downcast_ref::<VecModel<SessionRow>>() {
+        let selected = w.get_detail_index();
+        if selected == index as i32 {
+            details::close(w);
+        } else if selected > index as i32 {
+            w.set_detail_index(selected - 1);
+        }
+        rows.remove(index);
     }
 }
 
@@ -165,17 +177,47 @@ fn dismiss(w: &MainWindow) {
 }
 
 pub fn finish(w: &MainWindow, result: Result<String, String>) {
+    if w.get_dialog_live()
+        && w.get_action() == "metadataDump"
+        && w.get_dialog_row() == w.get_detail_index()
+        && result.is_ok()
+    {
+        dismiss(w);
+        return details::display(w, result);
+    }
     if w.get_session_dialog() && result.is_ok() {
+        let reload = w.get_dialog_live() && w.get_group() == "Keys" && w.get_details_open();
         w.set_result_heading(w.get_heading());
         dismiss(w);
+        if reload {
+            w.invoke_session_activate(w.get_detail_index(), "reload".into());
+        }
         w.invoke_session_action("refresh".into());
     }
     show(w, result);
 }
 
 pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
+    let old = w.get_session_rows();
+    let next = rows::merge(&live, &old);
+    if w.get_details_open() {
+        let index = w.get_detail_index() as usize;
+        // Never let an inventory update redirect the selected row's controls.
+        if !old
+            .row_data(index)
+            .zip(next.get(index))
+            .is_some_and(|(a, b)| {
+                a.live == b.live
+                    && a.vault == b.vault
+                    && a.source == b.source
+                    && a.method == b.method
+            })
+        {
+            details::close(w);
+        }
+    }
     w.set_live_count(live.len() as i32);
-    w.set_session_rows(model(rows::merge(&live, &w.get_session_rows())));
+    w.set_session_rows(model(next));
     let weak = w.as_weak();
     let targets = live.clone();
     w.on_close_all(move |force| {
@@ -203,9 +245,13 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
         };
         let snapshot = live.get(index);
         match item.as_str() {
-            "details" => {
-                w.set_details_open(true);
-                return show(&w, Ok(rows::details(&row, snapshot)));
+            "remove" => return remove_empty(&w, index),
+            "details" if w.get_detail_index() == i => return details::close(&w),
+            "details" | "reload" => return details::open(&w, i, &row, snapshot),
+            "Information"
+                if snapshot.is_some_and(|v| v.method != "apple") && w.get_detail_index() == i =>
+            {
+                return details::open(&w, i, &row, snapshot);
             }
             "point" if !row.mounted && !row.suspended => return browse(&w, index, &item),
             "file" | "folder" | "device" if !row.live => return browse(&w, index, &item),
@@ -246,6 +292,13 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
 
 pub(super) fn bind(window: &MainWindow) {
     install(window, vec![]);
+    add(window, true);
+    let weak = window.as_weak();
+    window.on_hide_details(move || {
+        if let Some(w) = weak.upgrade() {
+            details::close(&w);
+        }
+    });
     let weak = window.as_weak();
     window.on_session_action(move |action| {
         if let Some(w) = weak.upgrade() {

@@ -5,17 +5,18 @@ export component ToolIcon inherits Rectangle {
     in property <image> icon;
     in property <string> label;
     in property <bool> enabled: true;
+    in property <bool> selected;
     callback clicked;
     width: 31px * Style.z;
     accessible-role: button; accessible-label: label; accessible-enabled: enabled;
     accessible-action-default => { if enabled { root.clicked(); } }
     border-radius: 6px * Style.z;
-    background: touch.has-hover || keys.has-focus ? Style.button-hover : transparent;
+    background: selected ? Style.soft : touch.has-hover || keys.has-focus ? Style.button-hover : transparent;
     Image {
         width: 17px * Style.z; height: self.width;
         x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
         source: root.icon; image-fit: contain;
-        colorize: touch.has-hover ? Style.highlight : Style.secondary;
+        colorize: root.selected ? Style.soft-ink : touch.has-hover ? Style.highlight : Style.secondary;
     }
     keys := FocusScope {
         enabled: root.enabled;

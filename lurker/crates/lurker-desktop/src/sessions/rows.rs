@@ -94,6 +94,7 @@ pub fn entry(vault: bool, live: Option<&ActiveVolume>) -> SessionRow {
     };
     if let Some(v) = live {
         row.live = true;
+        row.observations = super::details::observations(v);
         row.mounted = v.mountpoint.is_some();
         row.suspended = v.suspended;
         row.state = v.state().into();
@@ -104,28 +105,6 @@ pub fn entry(vault: bool, live: Option<&ActiveVolume>) -> SessionRow {
         }
     }
     row
-}
-
-pub fn details(row: &SessionRow, live: Option<&ActiveVolume>) -> String {
-    let path = |s: &slint::SharedString| {
-        if s.is_empty() {
-            "—".to_owned()
-        } else {
-            s.to_string()
-        }
-    };
-    let kind = if row.vault { "Vault" } else { "Directory" };
-    let details = format!(
-        "{kind}    {}\nSource    {}\nMount Point    {}",
-        live.map_or("Draft", ActiveVolume::state),
-        path(&row.source),
-        path(&row.point)
-    );
-    let Some(v) = live else { return details };
-    format!("{details}\nMethod    {}\nMapping    {}\nFilesystem    {}\nBackend    {}\nMode    {}\nAccess    {}",
-        row.method, v.mapper_path.display(), v.filesystem_type.as_deref().unwrap_or("—"),
-        v.backend.as_deref().unwrap_or("—"), v.privilege_mode.as_str(),
-        if v.readonly { "Read-only" } else { "Read and write" })
 }
 
 pub fn empty(row: &SessionRow) -> bool {
@@ -156,9 +135,6 @@ pub fn merge(live: &[ActiveVolume], old: &slint::ModelRc<SessionRow>) -> Vec<Ses
                     && v.directory_method().is_none() == row.vault
             })
     }));
-    if !rows.last().is_some_and(empty) {
-        rows.push(entry(true, None));
-    }
     rows
 }
 
