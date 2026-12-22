@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import platform
 
-from lurker_lab.common.records import json_bytes
+from lurker_lab.common.records import bounded_regular_file, json_bytes
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.linux.linux_guard import administrator_python
 from lurker_lab.suites.linux.linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, VERACRYPT_OPERATION, linux_metadata_recipe
@@ -40,6 +40,30 @@ def observe_fixture(case, fixture, action, assertion):
 
 class StorageFixture:
     dispatch = None
+    mount_observations = 0
+
+    def observe_mount_as_administrator(self, path):
+        if self.claim is None or path != self.claim['mountpoint']:
+            raise ValueError('The mount observer requires the granted mount point')
+        if self.dispatch:
+            return self.request_observation('mount-fsid')
+        name, argv, request = self.mount_command(path)
+        self.mount_observations += 1
+        label = f'{self.observation_prefix}storage-{name}-fsid-{self.mount_observations}'
+        operation = self.case.cleanup_operation if self.case.status == 'FAIL' else self.case.operation
+        result = operation(label, argv, self.case.work, self.environment,
+                           timeout_seconds=30, control_input=json_bytes(request))
+        if result['status'] != 'completed' or result['exit'] != 0 or self.case.retained:
+            raise StorageFixtureFailure(result)
+        return load_json(bounded_regular_file(result['log'], 65536))
+
+    def request_observation(self, action):
+        reply = self.dispatch('storage', action)
+        self.case.cleanup, self.case.retained = reply['cleanup'], reply['retained']
+        self.sequence, self._uncertain = reply['sequence'], reply['uncertain']
+        if 'error' in reply:
+            raise StorageFixtureFailure(reply['error'])
+        return reply['value']
 
     @property
     def uncertain(self):
@@ -71,12 +95,7 @@ class StorageFixture:
         if self.dispatch:
             if cleanup:
                 raise ValueError('Only the executor can release a storage grant')
-            reply = self.dispatch('storage', action)
-            self.case.cleanup, self.case.retained = reply['cleanup'], reply['retained']
-            self.sequence, self._uncertain = reply['sequence'], reply['uncertain']
-            if 'error' in reply:
-                raise StorageFixtureFailure(reply['error'])
-            value = reply['value']
+            value = self.request_observation(action)
             self.claim, self.state = value['claim'], value['state']
             return value
         self.case.guard()

@@ -6,7 +6,6 @@ from pathlib import Path
 import platform
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 from .dragonfly_luks1_chain import dragonfly_chain_matches
@@ -67,7 +66,7 @@ class DragonFlyStorageFixture(StorageFixture):
         self.base, self.scope = DRAGONFLY_FIXTURE_BASE, DRAGONFLY_FIXTURE_SCOPE
         self.python = administrator_python()
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
-        self.mount_observations, self.observed_mount = 0, None
+        self.observed_mount = None
         _, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         self.probe.dragonfly_authority = self.observe_mount_as_administrator
 
@@ -75,19 +74,11 @@ class DragonFlyStorageFixture(StorageFixture):
         return administrator_dragonfly_fixture_source(configured_close=self.configured_close, profile_cipher=self.profile_cipher,
                                                       filesystem=self.filesystem, allow_reboot=self.allow_reboot)
 
-    def observe_mount_as_administrator(self, path):
-        if self.claim is None or path != self.claim['mountpoint']:
-            raise ValueError('DragonFly native mount observation requires the original fixture target')
-        self.mount_observations += 1
+    def mount_command(self, path):
         program = administrator_dragonfly_mount_source(filesystem=self.filesystem, allow_confirmed_reboot=self.allow_reboot)
         argv = [self.identity.sudo, '-n', '--', self.python, '-I', '-S', '-B', '-c', program]
         request = {'schema': 1, 'lock': self.owner, 'transaction': self.transaction, 'path': path}
-        label = f'{self.observation_prefix}storage-dragonfly-fsid-{self.mount_observations}'
-        result = self.case.operation(label, argv, self.case.work,
-                                     self.environment, timeout_seconds=30, control_input=json_bytes(request))
-        if result['status'] != 'completed' or result['exit'] != 0 or self.case.retained:
-            raise StorageFixtureFailure(result)
-        return load_json(bounded_regular_file(result['log'], 65536))
+        return 'dragonfly', argv, request
 
     def request_extra(self, action):
         if not action.startswith('observe-open-'):

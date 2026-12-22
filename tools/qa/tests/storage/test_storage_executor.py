@@ -114,6 +114,9 @@ class StorageExecutorTests(unittest.TestCase):
             if fault == 'open':
                 os._exit(8)
             fixture.call('observe-open-write')
+            if fault == 'fsid':
+                value = fixture.observe_mount_as_administrator(fixture.claim['mountpoint'])
+                child.check('payload', value['fsid'] != 'original')
             if fault == 'replace':
                 self.table.write_text('new')
             if fault == 'uncertain':
@@ -137,6 +140,44 @@ class StorageExecutorTests(unittest.TestCase):
         self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
         self.assertEqual(self.events, ['prepare', 'bind-source', 'observe-open-write', 'observe-close-write', 'retire'])
         self.assertTrue(read_json(self.case.work / 'resources.json')['storage']['retired'])
+
+    def check_administrator_probe(self, system):
+        fixture = self.fixture
+        fixture.identity = SimpleNamespace(system=system, sudo='inert')
+        fixture.observation_prefix = ''
+        fixture.mount_command = lambda path: (system.lower(), ['probe'], {'path': path})
+        labels = []
+
+        def operation(cleanup, label, *args, **kwargs):
+            if 'fsid' not in label:
+                return self.native(label, *args, **kwargs)
+            self.assertEqual(os.getpid(), self.pid)
+            self.assertEqual(cleanup, self.case.status == 'FAIL')
+            self.assertEqual(load_json(kwargs['control_input']), {'path': self.claim['mountpoint']})
+            labels.append(label)
+            path = self.root / label
+            self.assertFalse(path.exists())
+            atomic_json(path, {'fsid': self.table.read_text()})
+            return dict(status='completed', exit=0, log=str(path))
+
+        def probe():
+            doc = fixture.observe_mount_as_administrator(fixture.claim['mountpoint'])
+            return {'mount_id': doc['fsid']}
+
+        self.case.operation = lambda *args, **kw: operation(False, *args, **kw)
+        self.case.cleanup_operation = lambda *args, **kw: operation(True, *args, **kw)
+        fixture.request_extra = lambda action: {'mount': probe()} if action == 'observe-open-write' else {}
+        fixture.mount_guard.return_value.__enter__.return_value.check = probe
+        result = self.execute('fsid')
+        self.assertEqual((result['reason'], result['cleanup']), ('assertion', 'clean'))
+        self.assertEqual(labels, [f'storage-{system.lower()}-fsid-{i}' for i in range(1, 4)])
+        self.assertEqual(self.events[-3:], ['cleanup-close-write', 'observe-close-write', 'retire'])
+
+    def test_dragonfly_mount_queries_share_one_executor_sequence(self):
+        self.check_administrator_probe('DragonFly')
+
+    def test_openbsd_mount_queries_share_one_executor_sequence(self):
+        self.check_administrator_probe('OpenBSD')
 
     def test_lost_create_reply_with_a_changed_intent_keeps_the_image(self):
         self.assertEqual(self.execute('change-intent')['cleanup'], 'retained')

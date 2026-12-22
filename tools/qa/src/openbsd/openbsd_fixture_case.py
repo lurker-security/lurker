@@ -6,7 +6,6 @@ from pathlib import Path
 import platform
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 from lurker_lab.common.mount_paths import open_mount_directory
@@ -15,7 +14,7 @@ from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE, OPENBSD_FIXTURE_SCOPE, administrator_openbsd_fixture_source
-from lurker_lab.suites.storage.storage_fixture_case import StorageFixture, StorageFixtureFailure
+from lurker_lab.suites.storage.storage_fixture_case import StorageFixture
 from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 
 
@@ -50,7 +49,7 @@ class OpenBSDStorageFixture(StorageFixture):
         self.python = administrator_python()
         self.base, self.scope = OPENBSD_FIXTURE_BASE, OPENBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
-        self.mount_probes, self.observed_mount = 0, None
+        self.observed_mount = None
         _, probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
         probe.openbsd_authority = self.observe_mount_as_administrator
         self.probe = probe
@@ -59,19 +58,11 @@ class OpenBSDStorageFixture(StorageFixture):
         return administrator_openbsd_fixture_source(configured_close=self.configured_close, filesystem=self.filesystem,
                                                     allow_reboot=self.allow_reboot)
 
-    def observe_mount_as_administrator(self, path):
-        if self.claim is None or path != self.claim['mountpoint']:
-            raise ValueError('OpenBSD administrator mount observer requires the original fixture mountpoint')
-        self.mount_probes += 1
+    def mount_command(self, path):
         program = administrator_mount_source(allow_confirmed_reboot=self.allow_reboot)
         argv = [self.identity.sudo, '-n', self.python, '-I', '-S', '-B', '-c', program]
         request = {'schema': 1, 'lock': self.owner, 'path': path}
-        label = f'{self.observation_prefix}storage-openbsd-fsid-{self.mount_probes}'
-        result = self.case.operation(label, argv, self.case.work, self.environment,
-                                     timeout_seconds=30, control_input=json_bytes(request))
-        if result['status'] != 'completed' or result['exit'] != 0 or self.case.retained:
-            raise StorageFixtureFailure(result)
-        return load_json(bounded_regular_file(result['log'], 65536))
+        return 'openbsd', argv, request
 
     def request_extra(self, action):
         if not action.startswith('observe-open-'):

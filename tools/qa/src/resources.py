@@ -279,13 +279,19 @@ class CaseResources:
         if action == 'uncertain':
             fixture.uncertain = True
             return
-        if action not in STORAGE_OBSERVATIONS:
+        mount = action == 'mount-fsid'
+        if mount:
+            if (not fixture.state or fixture.state['status'] != 'open' or fixture.uncertain
+                    or fixture.identity.system not in {'OpenBSD', 'DragonFly'}):
+                raise ValueError('A native FSID requires the original open mount')
+        elif action not in STORAGE_OBSERVATIONS:
             raise ValueError('Unauthorized storage request')
         grant = self.record['storage']
-        grant.update(action=action, sequence=fixture.sequence + 1, observed=False)
+        grant.update(action=action, sequence=fixture.sequence if mount else fixture.sequence + 1, observed=False)
         self.save('preparing')
         try:
-            reply = {'value': fixture.call(action)}
+            value = fixture.observe_mount_as_administrator(fixture.claim['mountpoint']) if mount else fixture.call(action)
+            reply = {'value': value}
             grant.update(observed=True, status=fixture.state['status'], next_phase=fixture.state['next_phase'])
         except StorageFixtureFailure as error:
             reply = {'error': error.result}
