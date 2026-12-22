@@ -16,6 +16,62 @@ from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class FreeBSDPreferencesTests(unittest.TestCase):
+    def test_unreadable_first_mount_requires_cryfs_and_no_retained_command(self):
+        import errno
+        from lurker_lab.suites.freebsd.freebsd_preferences import FreeBSDPreferences
+
+        life = FreeBSDPreferences.__new__(FreeBSDPreferences)
+        life.backend = "cryfs"
+        life.case = Mock(status="FAIL", retained=[], recipe={"id": "V02"}, steps=[{"id": "write-mount-identified"}])
+        life.point, life.probe = Path("/mnt/test"), Mock()
+        life.probe.read_mount.side_effect = OSError(errno.ENXIO, "unreadable")
+        life.close_unreadable = Mock(return_value=False)
+        with patch.object(DirectoryPreferences, "cleanup", return_value=(True, True)) as cleanup:
+            self.assertEqual(life.cleanup({}), (False, False))
+            cleanup.assert_not_called()
+            life.close_unreadable.return_value = True
+            self.assertEqual(life.cleanup({}), (True, True))
+            cleanup.assert_called_once()
+            for change in (dict(retained=["terminal"]), dict(status="PASS"), dict(steps=[{"id": "other"}])):
+                with patch.multiple(life.case, **change):
+                    life.cleanup({})
+            life.backend = "gocryptfs"
+            life.cleanup({})
+            life.backend = "cryfs"
+            life.probe.read_mount.side_effect = OSError(errno.EPERM, "denied")
+            life.cleanup({})
+            self.assertEqual(life.close_unreadable.call_count, 2)
+
+    def test_unreadable_close_requires_the_same_backing_and_session(self):
+        from lurker_lab.suites.freebsd.freebsd_preferences import FreeBSDPreferences
+
+        life = FreeBSDPreferences.__new__(FreeBSDPreferences)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        life.vault, life.point = root / "vault", root / "point"
+        life.vault.mkdir()
+        life.cipher = mount_root_metadata(life.vault.stat())
+        life.case = Mock(work=root, retained=[])
+        life.admin, life.identity, life.environment = "/bin/python", SimpleNamespace(uid=23), {}
+        life.installed = {"files": {"usr/local/bin/lurker": {"sha256": "original"}}}
+        life.backing = {"directory": {"device": life.cipher["device"]}}
+        life.backing_action = Mock(return_value={})
+        life.session_remains = Mock(return_value=False)
+        self.assertFalse(life.close_unreadable())
+        life.backing_action.return_value = life.backing
+        self.assertFalse(life.close_unreadable())
+        life.case.cleanup_operation.assert_not_called()
+        life.session_remains.return_value = True
+        log = root / "log"
+        log.write_text(json.dumps(dict(closed=True, source=str(life.vault))))
+        life.case.cleanup_operation.return_value = dict(status="completed", exit=0, log=str(log))
+        self.assertTrue(life.close_unreadable())
+        request = json.loads(life.case.cleanup_operation.call_args.kwargs["control_input"])
+        self.assertEqual(request["source"], str(life.vault))
+        self.assertEqual(request["point"], str(life.point))
+        self.assertEqual(request["sha256"], "original")
+        life.case.cleanup_operation.return_value["exit"] = 1
+        self.assertFalse(life.close_unreadable())
+
     def test_cryfs_create_allows_for_the_temporary_mount_and_close(self):
         lifecycle = DirectoryPreferences.__new__(DirectoryPreferences)
         lifecycle.identity = SimpleNamespace(system="FreeBSD")

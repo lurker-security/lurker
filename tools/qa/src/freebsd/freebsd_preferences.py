@@ -1,5 +1,6 @@
 """Run installed directory engines on their assigned plain FreeBSD backing."""
 
+import errno
 import os
 from pathlib import Path
 import platform
@@ -21,6 +22,7 @@ from .freebsd_plain_ufs2 import (FREEBSD_EXT4_FORMAT, FREEBSD_FUSE_BACKINGS, FRE
                                 administrator_plain_ufs2_source)
 from .freebsd_state import storage_restored
 from lurker_lab.common.mount_paths import mount_root_metadata
+from lurker_lab.common.records import bounded_regular_file, json_bytes, load_json
 from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
@@ -115,6 +117,39 @@ class FreeBSDPreferences(DirectoryPreferences):
     def cli_argv(self, action, operands):
         command = super().cli_argv(action, operands)
         return [self.sudo, '-n', '--', *command] if self.backend == 'pefs' else command
+
+    def cleanup(self, before):
+        case = self.case
+        failed = {"V02": "write-mount-identified", "R02": "first-mount-identified"}
+        if (self.backend == "cryfs" and not case.retained and case.status == "FAIL" and case.steps
+                and case.steps[-1]["id"] == failed.get(case.recipe["id"])):
+            try:
+                self.probe.read_mount(str(self.point))
+            except OSError as error:
+                if error.errno == errno.ENXIO and not self.close_unreadable():
+                    return False, False
+            except (ValueError, KeyError, TypeError):
+                return False, False
+        return super().cleanup(before)
+
+    def close_unreadable(self):
+        from .freebsd_cryfs_close import close_program
+
+        try:
+            if (self.backing_action("observe", "unreadable-backing", cleanup=True) != self.backing
+                    or mount_root_metadata(self.vault.lstat()) != self.cipher or not self.session_remains()):
+                return False
+            request = dict(point=str(self.point), source=str(self.vault), uid=self.identity.uid,
+                           device=self.backing["directory"]["device"],
+                           sha256=self.installed["files"]["usr/local/bin/lurker"]["sha256"])
+            result = self.case.cleanup_operation("unreadable-cryfs", [self.admin, "-I", "-S", "-B", "-c", close_program()],
+                                                 self.case.work, self.environment, timeout_seconds=420,
+                                                 control_input=json_bytes(request))
+            return (result["status"] == "completed" and result["exit"] == 0 and not self.case.retained
+                    and load_json(bounded_regular_file(result["log"], 4096)) == dict(closed=True, source=str(self.vault)))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            self.case.add_evidence("unreadable-cryfs-error", {"problem": str(error)})
+            return False
 
     def observe_mount(self):
         current = self.probe.read_mount(str(self.point))
