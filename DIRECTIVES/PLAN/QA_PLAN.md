@@ -271,12 +271,14 @@ Setup, Build and packaging tests outside this work.
   passed. All 11 host packages and the combined report passed verification.
   An offline replay produced the same files and totals for the complete
   round and for the interrupted pilot.
-- [ ] Update the [Test Suites specifications](../TEST_SUITES/README.md)
+- [x] Update the [Test Suites specifications](../TEST_SUITES/README.md)
   and operator instructions. Verify the links and report templates.
-  The 296 local links in 44 documents passed the check. The 29 access
+  The 297 local links in 44 documents passed the check. The 29 access
   and report controls passed. The report distinguishes read and write
   access to the test file.
   The 19 refusal checks and 64 cross-mode and report checks passed.
+  Revision `20507803d` passed all 1,467 selected local checks and the
+  inventory check. The installed command options matched the guide.
 
 ## Deferred work
 
