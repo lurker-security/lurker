@@ -122,9 +122,9 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         valid = (result.get('output_policy') == 'withhold' and isinstance(matches, dict)
                  and matches.keys() == options['diagnostics'].keys() and all(type(value) is bool for value in matches.values()))
         if 'error_terms' in result:
-            from .product_errors import exited_before_reply, valid_terms
+            from .product_errors import exited_during_prompts, valid_terms
             valid = valid and valid_terms(result['error_terms']) and (
-                (result.get('protocol_valid') is True and bool(result.get('exit'))) or exited_before_reply(result))
+                (result.get('protocol_valid') is True and bool(result.get('exit'))) or exited_during_prompts(result))
     if output_profile == 'generated-passphrase' and valid:
         valid = type(result.get('generated_passphrase_valid')) is bool
     if output_profile == 'tcrypt-header' and valid:

@@ -62,7 +62,7 @@ def file_diagnosis(case, bundle, stem):
 
 
 def command_diagnosis(case, bundle, stem):
-    from ..interfaces.product_errors import exited_before_reply, valid_terms
+    from ..interfaces.product_errors import exited_during_prompts, valid_terms
     step = case.first_step or ""
     failure = f"evidence/{stem}-{step}-command-failure.json"
     if failure in case.observation["evidence"]:
@@ -70,7 +70,7 @@ def command_diagnosis(case, bundle, stem):
         if (isinstance(record, dict) and type(record.get("exit")) is int and record["exit"] != 0
                 and record.get("error_terms") and valid_terms(record["error_terms"])):
             return "The command reported " + ", ".join(record["error_terms"]) + "."
-    for suffix, source in (("-exit", "terminal"), ("-refused", "terminal"),
+    for suffix, source in (("-exit", "terminal"), ("-refused", "terminal"), ("-completed", "terminal"),
                            ("-terminal-protocol", "terminal"), ("-response-ok", "private-json")):
         if not step.endswith(suffix):
             continue
@@ -80,8 +80,9 @@ def command_diagnosis(case, bundle, stem):
             if not isinstance(result, dict):
                 return None
             messages = []
-            if suffix == "-terminal-protocol" and exited_before_reply(result):
-                messages.append(f"The command exited with code {result['exit']} before the first reply.")
+            if suffix in {"-terminal-protocol", "-completed"} and exited_during_prompts(result):
+                when = "before the first reply" if result["prompts"] == 0 else "after two replies"
+                messages.append(f"The command exited with code {result['exit']} {when}.")
             elif result.get("protocol_valid") is not True:
                 return None
             record = result.get("response") if source == "private-json" else result

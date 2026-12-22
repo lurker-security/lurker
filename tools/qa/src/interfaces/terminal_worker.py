@@ -290,11 +290,10 @@ def serve(root, credentials):
             failure = "incomplete-prompt-sequence"
         if failure and intent.get('managed') is True and child_status is None:
             finish_child()
-        stopped_format = False
         if (isinstance(authority, LinuxCreatePromptAuthority) and failure == 'incomplete-prompt-sequence'
                 and child_status is not None and eof and os.waitstatus_to_exitcode(child_status) == 1):
             try:
-                stopped_format = authority.finish_failed_format()
+                authority.finish_failed_format()
             except (OSError, ValueError, TypeError):
                 pass  # Keep the protocol failure and the unconfirmed lease.
         if lease_required and child_status is not None and eof and not failure:
@@ -315,10 +314,14 @@ def serve(root, credentials):
                   "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)), "guardian": guardian,
                   "process": child_identity, "retained": retained or resource_retained, "captured_native_bytes": len(transcript), "log": str(root / "terminal.log")}
         result['terminal_eof']=eof
+        if authority is not None:result['loop_proof_processes']=authority.active()
+        if lease_required:
+            result['lease_retirement']={'required':True,'complete':not resource_retained,'observation':authority.retirement}
+            if resource_retained:result['loop_proof_processes']+=authority.retirement_pending()
         if options:
             result.update(output_policy='withhold', diagnostics=terminal_diagnostics(transcript, options['diagnostics']))
-            from .product_errors import error_terms, exited_before_reply
-            if (not failure and result['exit'] and eof) or exited_before_reply(result) or stopped_format:
+            from .product_errors import error_terms, exited_during_prompts
+            if (not failure and result['exit'] and eof) or exited_during_prompts(result):
                 terms = error_terms(visible_terminal_text(transcript))
                 if terms:
                     result['error_terms'] = terms
@@ -330,10 +333,6 @@ def serve(root, credentials):
             valid_read = not failure and result['exit'] == 0 and eof
             result['tcrypt_header'] = tcrypt_header_profile(transcript if valid_read else b'', checks=checks)
             result['tcrypt_checks'] = checks
-        if authority is not None:result['loop_proof_processes']=authority.active()
-        if lease_required:
-            result['lease_retirement']={'required':True,'complete':not resource_retained,'observation':authority.retirement}
-            if resource_retained:result['loop_proof_processes']+=authority.retirement_pending()
         atomic_json(root / "result.json", result)
         # A closed observation is immutable. Keep draining without persisting late
         # bytes so the retained child can finish without a HUP or a full PTY buffer.

@@ -116,6 +116,24 @@ class PublicEvidenceTests(unittest.TestCase):
             with patch.dict(record, change):
                 self.assertIsNone(command_diagnosis(case, bundle, "test"))
 
+    def test_failed_format_requires_proof_of_formatter_exit(self):
+        from lurker_lab.suites.reports.evidence import command_diagnosis
+        case = SimpleNamespace(first_step="create-completed", observation={"evidence": ["evidence/test-create-terminal.json"]})
+        processes = {"format": {"original_absent": True}}
+        lease = dict(required=True, complete=True, observation=dict(processes=processes))
+        record = dict(status="protocol-error", protocol_valid=False, protocol_error="incomplete-prompt-sequence",
+                      terminal_eof=True, retained=False, prompts=2, exit=1, lease_retirement=lease,
+                      loop_proof_processes=[], error_terms=["Permission denied"])
+        bundle = SimpleNamespace(json=lambda _: record)
+        message = "The command exited with code 1 after two replies. The command reported Permission denied."
+        self.assertEqual(command_diagnosis(case, bundle, "test"), message)
+        for change in (dict(lease_retirement=None), dict(lease_retirement=lease | dict(complete=False)),
+                       dict(loop_proof_processes=[{}]), dict(retained=True), dict(exit=0), dict(prompts=3)):
+            with patch.dict(record, change):
+                self.assertIsNone(command_diagnosis(case, bundle, "test"))
+        processes["format"]["original_absent"] = False
+        self.assertIsNone(command_diagnosis(case, bundle, "test"))
+
     def test_only_fixed_file_diagnostics_can_enter_a_report(self):
         from lurker_lab.suites.reports.evidence import file_diagnosis
         case = SimpleNamespace(first_step="encrypt-exit", observation={"evidence": [

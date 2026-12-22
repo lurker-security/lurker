@@ -26,9 +26,20 @@ def valid_terms(items):
             and items == [term for term in TERMS if term in items])
 
 
-def exited_before_reply(result):
-    return (result.get('status') == 'protocol-error' and result.get('protocol_valid') is False
+def exited_during_prompts(result):
+    if not (result.get('status') == 'protocol-error' and result.get('protocol_valid') is False
             and result.get('protocol_error') == 'incomplete-prompt-sequence'
             and result.get('terminal_eof') is True and result.get('retained') is False
-            and type(result.get('prompts')) is int and result['prompts'] == 0
-            and type(result.get('exit')) is int and 1 <= result['exit'] <= 255)
+            and type(result.get('prompts')) is int
+            and type(result.get('exit')) is int and 1 <= result['exit'] <= 255):
+        return False
+    if result['prompts'] == 0:
+        return True
+    lease = result.get('lease_retirement')
+    if not isinstance(lease, dict) or not isinstance(lease.get('observation'), dict):
+        return False
+    processes = lease['observation'].get('processes')
+    return (result['prompts'] == 2 and result['exit'] == 1 and result.get('loop_proof_processes') == []
+            and lease.get('required') is True and lease.get('complete') is True
+            and isinstance(processes, dict) and set(processes) == {'format'}
+            and isinstance(processes['format'], dict) and processes['format'].get('original_absent') is True)
