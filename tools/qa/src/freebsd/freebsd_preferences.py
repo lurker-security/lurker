@@ -18,6 +18,7 @@ from lurker_lab.suites.directories.directory_preferences import (DirectoryPrefer
                                     registered_native_mount_matches,
                                     writable_freebsd_preferences_mount)
 from .freebsd_backing_case import PEFS_TOOLS
+from .freebsd_folder_close import retire_stopped_session
 from .freebsd_plain_ufs2 import (FREEBSD_EXT4_FORMAT, FREEBSD_FUSE_BACKINGS, FREEBSD_PLAIN_BACKINGS,
                                 administrator_plain_ufs2_source)
 from .freebsd_state import storage_restored
@@ -73,9 +74,10 @@ def registered_mount_matches(identity, mount):
     return registered_native_mount_matches(identity, mount, 'freebsd')
 
 
-def close_pending_session(fixture, intent=None):
-    """Ask the installed CLI to close a managed startup with no native mount."""
+def close_pending_session(fixture, intent=None, terminal=None):
+    """Release a verified managed startup with no native mount."""
     from lurker_lab.common.mount_paths import mount_root_metadata
+    from lurker_lab.common.records import bounded_regular_file, load_json
     from lurker_lab.suites.storage.storage_inventory import case_sessions
 
     if (fixture.backend != 'cryptomator' or fixture.original_mount is not None or fixture.case.retained
@@ -91,6 +93,14 @@ def close_pending_session(fixture, intent=None):
             or not fixture.adapter.directory_processes(fixture.vault, fixture.point, fixture.backend, fixture.cipher)
             or fixture.mounted() or case_sessions(fixture.vault, fixture.point) != [session]):
         return False
+    if all(fixture.adapter.process(session[role]['pid'], fixture.probe) == {'absent': True}
+           for role in ('process', 'supervisor')):
+        if terminal is None:
+            name = next((path for path in reversed(fixture.case.evidence) if path.endswith('-terminal.json')), None)
+            if name is None:
+                return False
+            terminal = load_json(bounded_regular_file(fixture.case.result_root / name, 4 * 1024 * 1024))
+        return retire_stopped_session(fixture, session, terminal, intent)
     if intent is not None:
         intent.mkdir(mode=0o700)
     result = fixture.case.cleanup_operation('preferences-close-owned', fixture.cli_argv('unmount', [fixture.vault]),

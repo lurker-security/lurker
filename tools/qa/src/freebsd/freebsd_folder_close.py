@@ -10,6 +10,62 @@ from ..directories.directory_preferences import case_sessions
 from ..directories.session_program import session_program
 
 
+def retire_stopped_session(fixture, session, terminal, intent):
+    """Remove only the journal of a failed startup after both processes exited."""
+    import errno
+    import socket
+    from lurker_lab.suites.directories.worker_loss import bound_worker_session, private_session_record
+    from lurker_lab.suites.storage.storage_inventory import directory_runtime
+
+    uid = os.getuid()
+    root = directory_runtime()
+    binding = bound_worker_session(root, uid, fixture.vault, fixture.point, fixture.backend, fixture.cipher)
+    directory = root / binding['name']
+    if (terminal['argv'] != fixture.cli_argv('mount', [fixture.vault, fixture.point])
+            or terminal['status'] != 'completed' or terminal['exit'] != 1 or terminal['retained'] is not False
+            or terminal['protocol_valid'] is not True or terminal['terminal_eof'] is not True
+            or not binding['name'].startswith(f"session-{terminal['process']['pid']}-")):
+        return False
+    result = private_session_record(directory / 'backend-result.json', uid)
+    if (result['code'] != 1 or result['signal'] is not None or result['closed_ack'] is not False
+            or private_session_record(directory / 'session.json', uid) != session):
+        return False
+    names = ('control.sock', 'backend-process.json', 'backend-result.json', 'session.json')
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        if binding['journal'] != dict(device=info.st_dev, inode=info.st_ino) or set(os.listdir(fd)) != set(names):
+            return False
+        files = {name: os.stat(name, dir_fd=fd, follow_symlinks=False) for name in names}
+        if any(f.st_uid != uid or f.st_nlink != 1 or f.st_mode != (0o140600 if name == 'control.sock' else 0o100600)
+               for name, f in files.items()):
+            return False
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(1)
+            if client.connect_ex(str(directory / 'control.sock')) != errno.ECONNREFUSED:
+                return False
+        if (fixture.mounted() or bound_worker_session(root, uid, fixture.vault, fixture.point, fixture.backend,
+                                                     fixture.cipher) != binding
+                or any(fixture.adapter.process(binding[role]['pid'], fixture.probe) != {'absent': True}
+                       for role in ('worker', 'monitor'))):
+            return False
+        if intent is not None:
+            intent.mkdir(mode=0o700, exist_ok=True)
+            (intent / 'retire-session').mkdir(mode=0o700)
+        for name, entry in files.items():
+            current = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            if not os.path.samestat(current, entry) or current.st_ctime_ns != entry.st_ctime_ns:
+                raise ValueError('The stopped session changed')
+            os.unlink(name, dir_fd=fd)
+        if not os.path.samestat(directory.lstat(), info):
+            raise ValueError('The stopped session directory changed')
+        directory.rmdir()
+    finally:
+        os.close(fd)
+    fixture.case.add_evidence('retired-session', dict(journal=binding['journal'], exit=1, processes=0, mounted=False))
+    return True
+
+
 def close_failed_mount(request):
     import pwd
     import re

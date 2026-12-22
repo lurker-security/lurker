@@ -30,6 +30,8 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         fixture.cli, fixture.backend = '/usr/local/bin/lurker', 'cryptomator'
         fixture.case, fixture.environment = Mock(work=root, retained=[]), {}
         fixture.adapter = ADAPTERS['FreeBSD']
+        fixture.probe = Mock()
+        fixture.probe.process.return_value = {'pid': 21}
         fixture.mounted = Mock(return_value=False)
         fixture.backing = {'transaction': 'original'}
         fixture.backing_action = Mock(return_value=fixture.backing)
@@ -61,6 +63,49 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         fixture.case.cleanup_operation.assert_called_once_with(
             'preferences-close-owned', [fixture.cli, 'unmount', '--method', 'cryptomator', str(fixture.vault)],
             root, {}, timeout_seconds=120)
+
+    def test_stopped_session_requires_a_failed_command_dead_socket_and_absent_processes(self):
+        import os
+        import socket
+        from lurker_lab.common.records import atomic_json
+        from lurker_lab.suites.freebsd.freebsd_folder_close import retire_stopped_session
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch('lurker_lab.suites.storage.storage_inventory.directory_runtime', return_value=root))
+        folder = root / 'session-72-1234'
+        folder.mkdir(mode=0o700)
+        vault, point = root / 'vault', root / 'point'
+        cipher = dict(device=10, inode=50)
+        session = dict(backend='cryptomator', source=str(vault), mountpoint=str(point), readonly=False,
+                       process={'pid': 31}, supervisor={'pid': 32}, source_identity=cipher)
+        atomic_json(folder / 'session.json', session)
+        atomic_json(folder / 'backend-process.json', session['process'])
+        atomic_json(folder / 'backend-result.json', dict(code=1, signal=None, closed_ack=False))
+        fixture = Mock(vault=vault, point=point, backend='cryptomator', cipher=cipher)
+        fixture.mounted.return_value = False
+        terminal = dict(argv=fixture.cli_argv(), status='completed', exit=1, retained=False, protocol_valid=True,
+                        terminal_eof=True, process={'pid': 72})
+        intent = root / 'release-storage'
+        intent.mkdir(mode=0o700)
+        fixture.adapter.process.return_value = {'absent': True}
+        with socket.socket(socket.AF_UNIX) as listener:
+            listener.bind(str(folder / 'control.sock'))
+            os.chmod(folder / 'control.sock', 0o600)
+            listener.listen()
+            self.assertFalse(retire_stopped_session(fixture, session, terminal, intent))
+        for changed in (dict(exit=0), dict(process={'pid': 7}), dict(retained=True)):
+            self.assertFalse(retire_stopped_session(fixture, session, terminal | changed, intent))
+        fixture.adapter.process.return_value = {'pid': 31}
+        self.assertFalse(retire_stopped_session(fixture, session, terminal, intent))
+        fixture.adapter.process.return_value = {'absent': True}
+        (folder / 'unexpected').touch()
+        self.assertFalse(retire_stopped_session(fixture, session, terminal, intent))
+        (folder / 'unexpected').unlink()
+        self.assertEqual(len(list(folder.iterdir())), 4)
+        self.assertTrue(retire_stopped_session(fixture, session, terminal, intent))
+        self.assertFalse(folder.exists())
+        self.assertTrue((intent / 'retire-session').is_dir())
+        fixture.case.cleanup_operation.assert_not_called()
 
     def test_unreadable_unbound_mount_requires_cryfs_and_no_retained_command(self):
         import errno

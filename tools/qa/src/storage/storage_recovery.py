@@ -5,6 +5,7 @@ from inspect import getsource
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_json, load_json
+from ..freebsd.freebsd_folder_close import retire_stopped_session
 from ..freebsd.freebsd_preferences import close_pending_session
 from ..packages.retained_host import run
 from ..resources import retained_grant
@@ -132,7 +133,7 @@ def resume_directory(request, work, record, case, identity, inputs, intent):
             or grant['mount'] != request['mount']):
         raise ValueError('The original directory grant changed')
     if grant['mount'] is None:
-        if (identity.system != 'FreeBSD' or terminal['exit'] != 1 or not close_pending_session(fixture, intent)
+        if (identity.system != 'FreeBSD' or terminal['exit'] != 1 or not close_pending_session(fixture, intent, terminal)
                 or fixture.mounted() or fixture.session_remains()):
             raise ValueError('The pending folder session is unresolved')
     elif (fixture.observe_mount() != grant['mount'] or not grant['processes']
@@ -162,9 +163,15 @@ def resume_release(request):
     intent = work / 'release-storage'
     if os.path.lexists(intent):
         directory_id(intent)
-        if load_json(bounded_regular_file(intent / 'proof.json', 1024)) != proof:
+        if os.path.lexists(intent / 'proof.json'):
+            if load_json(bounded_regular_file(intent / 'proof.json', 1024)) != proof:
+                raise ValueError('The release proof changed')
+            return proof
+        # A failed normal close cannot repeat. Only the stopped journal can remain.
+        previous = list(work.glob('release-*/work/' + work.name))
+        if ('directory' not in request or request['mount'] is not None or any(intent.iterdir()) or not previous
+                or not all(commands_closed(path) for path in previous)):
             raise ValueError('A previous cleanup close is unresolved')
-        return proof
     identity = Identity(**request['identity'])
     inputs = SimpleNamespace(tools=request['preflight']['selected'], environment=request['preflight']['environment'],
                              tools_archive=Path(request['tools']), tools_sha256=request['tools_sha256'])
@@ -234,7 +241,8 @@ from lurker_lab.suites.resources import TREES, commands_closed, directory_id
 from lurker_lab.suites.storage.storage_commands import STORAGE_COMMANDS
 from lurker_lab.suites.storage.storage_smoke_cleanup import completed_command
 ''', getsource(retained_grant), getsource(verify_mounted_source), getsource(reconcile_storage),
-                      getsource(close_pending_session), getsource(resume_directory), getsource(resume_vault), getsource(resume_release),
+                      getsource(retire_stopped_session), getsource(close_pending_session),
+                      getsource(resume_directory), getsource(resume_vault), getsource(resume_release),
                       'print(json.dumps(resume_release(request)))'))
 
 
