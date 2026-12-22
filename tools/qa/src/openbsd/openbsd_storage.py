@@ -14,8 +14,15 @@ from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
 def reboot_inventory_matches(before, after):
+    def mount(row):
+        # The OpenBSD memory filesystem reports the PID of its new server after boot.
+        if row['type'] == 'mfs' and row['target'] == '/tmp' and re.fullmatch('mfs:[1-9][0-9]*', row['source']):
+            return row | {'source': None}
+        return row
+
     return (before.get('valid') is True and after.get('valid') is True
-            and all(before[name] == after[name] for name in ('mounts', 'disks', 'vnodes', 'softraid')))
+            and all(before[name] == after[name] for name in ('disks', 'vnodes', 'softraid'))
+            and list(map(mount, before['mounts'])) == list(map(mount, after['mounts'])))
 
 
 def parse_disks(content):
