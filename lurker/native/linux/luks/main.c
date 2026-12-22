@@ -20,6 +20,7 @@
 #include <linux/seccomp.h>
 #include <poll.h>
 #include <sched.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -139,9 +140,14 @@ static bool loop_safe(int dir, const char *name, const struct stat *source)
 }
 
 /* A native opener can have completed between core preflight and flock. */
-static bool unattached(const struct stat *source)
+static bool unattached(int fd, const struct stat *source, const char *block_dir)
 {
-    DIR *dir = opendir("/sys/class/block");
+    /* A loop retains an open file. A brief write lease excludes all aliases.
+     * Use ignored SIGURG for racing opens. Keep flock through close. */
+    if (!fcntl(fd, F_SETSIG, SIGURG) && !fcntl(fd, F_SETLEASE, F_WRLCK))
+        return !fcntl(fd, F_SETLEASE, F_UNLCK);
+
+    DIR *dir = opendir(block_dir);
     if (!dir)
         return false;
     struct statfs fs;
@@ -706,7 +712,8 @@ static const char *serve(char **args, int *diagnostic)
 
     v.fd = lock_source(source, dev, ino, v.readonly);
     struct stat st;
-    if (v.fd < 0 || fstat(v.fd, &st) || st.st_size <= 0 || !unattached(&st))
+    if (v.fd < 0 || fstat(v.fd, &st) || st.st_size <= 0 ||
+        !unattached(v.fd, &st, "/sys/class/block"))
         return "source unavailable, changed or in use";
     v.source_size = st.st_size;
     if (!still_named(raw, path) || !still_named(parent, parent_path) || !empty(raw))

@@ -231,6 +231,9 @@ static void aliases(const char *base, int fd)
     assert(lock_source(file, st.st_dev, st.st_ino + 1, false) < 0);
     int lock = lock_source(file, st.st_dev, st.st_ino, false);
     assert(lock >= 0 && lock_source(linkpath, st.st_dev, st.st_ino, true) < 0);
+    /* The fixture's original fd is still open, so unavailable loop
+     * information must prevent an ambiguous open. */
+    assert(!unattached(lock, &st, "missing-sysfs"));
     assert(!rename("image", "renamed") && !still_named(lock, file));
     assert(!rename("renamed", "image") && still_named(lock, file));
     assert(!close(lock));
@@ -383,6 +386,14 @@ int main(void)
     int fd = open("image", O_RDWR | O_CREAT | O_EXCL, 0600);
     assert(fd >= 0 && !empty(dir));
     aliases(base, fd);
+    struct stat source;
+    assert(!fstat(fd, &source) && !flock(fd, LOCK_EX | LOCK_NB));
+    assert(unattached(fd, &source, "missing-sysfs"));
+    assert(fcntl(fd, F_GETLEASE) == F_UNLCK);
+    int rival = open("image", O_RDONLY | O_NONBLOCK);
+    assert(rival >= 0 && flock(rival, LOCK_EX | LOCK_NB) && errno == EWOULDBLOCK);
+    assert(!close(rival));
+    assert(!flock(fd, LOCK_UN));
     notices(dir);
     boundaries(fd, 512);
     boundaries(fd, 4096);
