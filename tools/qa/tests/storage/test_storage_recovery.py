@@ -13,7 +13,7 @@ from lurker_lab.common.records import atomic_json, json_bytes, load_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.resources import directory_id
 from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
-from lurker_lab.suites.storage.storage_recovery import release_program, resume_directory, resume_release
+from lurker_lab.suites.storage.storage_recovery import directory_observation, release_program, resume_directory, resume_release
 
 
 class StorageRecoveryTests(unittest.TestCase):
@@ -117,6 +117,29 @@ class StorageRecoveryTests(unittest.TestCase):
             resume_release(self.request)
         self.close.assert_not_called()
         self.assertEqual(self.fixture.call.call_count, 1)
+
+    def test_later_failed_start_does_not_reuse_the_first_mount(self):
+        target = MagicMock(owner={'token': 'token'})
+        key = 'freebsd/directory'
+        transaction = hashlib.sha256(('token' + key).encode()).hexdigest()[:32]
+        backing = dict(transaction=transaction)
+        terminal = dict(exit=1, argv=['lurker', 'mount', '--method', 'cryptomator', 'vault', 'point'])
+        retained = dict(kind='freebsd-preferences-backing', transaction=transaction, reason='protocol')
+        records = {'preferences-prepare-backing-observation': backing, 'first-terminal': {'exit': 0},
+                   'first-native-mount': {'mountpoint': str(self.work / 'payload/mount')},
+                   'first-backing-observation': backing, 'wrong-terminal': terminal,
+                   'wrong-backing-observation': backing, 'retained-resources': {'resources': [retained]}}
+        case = dict(key=key, steps=[{'id': 'first-mount-identified', 'status': 'PASS'}],
+                    evidence=['evidence/abc-' + label + '.json' for label in records])
+
+        def read():
+            return directory_observation(target, case, self.work, lambda _, label: records[label], 'V04', 'freebsd')
+
+        self.assertEqual(read(), dict(transaction=transaction, directory=backing, mount=None, phase='wrong', terminal=terminal))
+        case['evidence'].append('evidence/abc-cleanup-preferences-close-owned-command.json')
+        self.assertIsNone(read())
+        case['evidence'] = case['evidence'][:4]
+        self.assertEqual(read()['mount'], records['first-native-mount'])
 
     def test_only_the_observed_directory_session_can_close(self):
         point = self.work / 'payload/mount'

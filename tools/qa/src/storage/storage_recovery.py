@@ -5,6 +5,7 @@ from inspect import getsource
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_json, load_json
+from ..freebsd.freebsd_preferences import close_pending_session
 from ..packages.retained_host import run
 from ..resources import retained_grant
 from .storage_fixture_case import verify_mounted_source
@@ -32,11 +33,12 @@ def open_grant(target, row, case, work, evidence):
         return None
     grant, = target.grants
     package = evidence('B05', 'package-inventory')
+    expected_exit = 1 if 'directory' in original and original['mount'] is None else 0
     if (grant['key'] != case['key'] or case['key'] != row['key'] or case['cleanup'] != 'retained' or case['status'] != 'FAIL'
             or package['sha256'] != case['artifact_sha256'] or before['valid'] is not True
-            or recipe['cleanup'] != 'release-owned-storage' or terminal['exit'] != 0 or terminal['status'] != 'completed'
+            or recipe['cleanup'] != 'release-owned-storage' or terminal['exit'] != expected_exit or terminal['status'] != 'completed'
             or terminal['retained'] is not False or terminal['protocol_valid'] is not True or terminal['terminal_eof'] is not True):
-        raise ValueError('The retained grant requires a completed open and the original installation')
+        raise ValueError('The retained grant requires a completed command and the original installation')
     layout = 'pkg' if host in {'dragonflybsd', 'freebsd'} else host
     binary = '/usr/pkg/bin/lurker' if host == 'netbsd' else '/usr/local/bin/lurker'
     installed = dict(path=binary, layout=layout, sha256=package['sha256'], files=package['files'])
@@ -46,21 +48,30 @@ def open_grant(target, row, case, work, evidence):
 
 
 def directory_observation(target, case, work, evidence, name, host):
-    labels = [Path(path).stem.partition('-')[2] for path in case['evidence'] if path.endswith('-mount.json')]
-    if not labels or any(path.endswith('-preferences-close-owned-command.json') for path in case['evidence']):
+    labels = [Path(path).stem.partition('-')[2] for path in case['evidence']]
+    terminals = [label for label in labels if label.endswith('-terminal')]
+    if not terminals or {'cleanup-preferences-close-owned-command', 'cleanup-failed-mount-close-command'} & set(labels):
         return None
-    phase = labels[-1].removesuffix('-mount').removesuffix('-native')
-    if not any(s['id'] == phase + '-mount-identified' and s['status'] == 'PASS' for s in case['steps']):
+    phase = terminals[-1].removesuffix('-terminal')
+    terminal = evidence(name, terminals[-1])
+    if phase + '-backing-observation' not in labels:
+        return None
+    if host == 'freebsd' and terminal['exit'] == 1 and terminal['argv'][1:4] == ['mount', '--method', 'cryptomator']:
+        mount = None
+    elif any(s['id'] == phase + '-mount-identified' and s['status'] == 'PASS' for s in case['steps']):
+        mount = evidence(name, phase + ('-native-mount' if phase + '-native-mount' in labels else '-mount'))
+        if mount['mountpoint'] != str(work / 'payload/mount'):
+            raise ValueError('The directory mount point changed')
+    else:
         return None
     transaction = hashlib.sha256((target.owner['token'] + case['key']).encode()).hexdigest()[:32]
     retained = dict(kind=host + '-preferences-backing', transaction=transaction, reason='protocol')
-    mount, backing = evidence(name, labels[-1]), evidence(name, phase + '-backing-observation')
-    if (mount['mountpoint'] != str(work / 'payload/mount') or backing['transaction'] != transaction
+    backing = evidence(name, phase + '-backing-observation')
+    if (backing['transaction'] != transaction
             or backing != evidence(name, 'preferences-prepare-backing-observation')
             or evidence(name, 'retained-resources')['resources'] != [retained]):
         raise ValueError('The directory mount or its backing changed')
-    return dict(transaction=transaction, directory=backing, mount=mount, phase=phase,
-                terminal=evidence(name, phase + '-terminal'))
+    return dict(transaction=transaction, directory=backing, mount=mount, phase=phase, terminal=terminal)
 
 
 def vault_observation(target, case, work, evidence, name, recipe):
@@ -118,11 +129,18 @@ def resume_directory(request, work, record, case, identity, inputs, intent):
             or terminal['argv'] != fixture.cli_argv('mount', [fixture.vault, fixture.point])
             or load_json(bounded_regular_file(work / phase / 'observation.json', 4 * 1024 * 1024)) != terminal
             or fixture.backing_action('observe', 'release-backing') != fixture.backing
-            or grant['mount'] != request['mount'] or fixture.observe_mount() != grant['mount']
-            or not grant['processes'] or fixture.adapter.directory_processes(
-                fixture.vault, fixture.point, fixture.backend, fixture.cipher) != grant['processes']):
+            or grant['mount'] != request['mount']):
+        raise ValueError('The original directory grant changed')
+    if grant['mount'] is None:
+        if (identity.system != 'FreeBSD' or terminal['exit'] != 1 or not close_pending_session(fixture, intent)
+                or fixture.mounted() or fixture.session_remains()):
+            raise ValueError('The pending folder session is unresolved')
+    elif (fixture.observe_mount() != grant['mount'] or not grant['processes']
+          or fixture.adapter.directory_processes(fixture.vault, fixture.point, fixture.backend, fixture.cipher)
+          != grant['processes']):
         raise ValueError('The current directory session differs from the grant')
-    intent.mkdir(mode=0o700)
+    else:
+        intent.mkdir(mode=0o700)
     if fixture.cleanup(request['before']) != (True, True):
         raise ValueError('The directory mount or its backing remains')
 
@@ -216,7 +234,7 @@ from lurker_lab.suites.resources import TREES, commands_closed, directory_id
 from lurker_lab.suites.storage.storage_commands import STORAGE_COMMANDS
 from lurker_lab.suites.storage.storage_smoke_cleanup import completed_command
 ''', getsource(retained_grant), getsource(verify_mounted_source), getsource(reconcile_storage),
-                      getsource(resume_directory), getsource(resume_vault), getsource(resume_release),
+                      getsource(close_pending_session), getsource(resume_directory), getsource(resume_vault), getsource(resume_release),
                       'print(json.dumps(resume_release(request)))'))
 
 
