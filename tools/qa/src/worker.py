@@ -25,6 +25,7 @@ from lurker_lab.suites.packages.candidate_installation import RESTORERS, admit_c
 from lurker_lab.suites.packages.candidates import record_installed_package
 from .cases import Case
 from .executor import execute_child
+from .resources import resource_conflict
 from lurker_lab.suites.campaigns.power_campaign import power_key
 from lurker_lab.common.packages import release_path, verify_package
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
@@ -599,6 +600,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 return execute_child(current, actions, context=arguments)
         return execute_child(current, actions, context=arguments)
 
+    isolated = {}
     stopped = False
     for row in rows:
         recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
@@ -635,8 +637,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 current.block("dependency")
             if not observed["ready"]:
                 current.block("setup", {"issues": observed["issues"]})
-            if state["retained"] and recipe["phase"] != "finalize":
-                current.block("setup", {"capability": "exclusive-native-resources", "retained": len(state["retained"])})
+            if conflict := resource_conflict(recipe, state, isolated):
+                current.block("setup", conflict)
             if recipe["operation"] in REBOOT_OPERATIONS and state["pending_cleanup"]:
                 current.block("setup", {"capability": "reboot-without-pending-cleanup"})
             missing = sorted(name for name in required_tools(recipe) if not observed["tool_ready"].get(name))
@@ -716,6 +718,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         state["retained"].extend(case.retained)
         if case.cleanup in {"unknown", "retained"}:
             state["pending_cleanup"].append(case.prefix)
+            if len(case.retained) == 1 and getattr(case, "resources", None) and case.resources.isolated:
+                isolated[case.prefix] = case.retained[0]
     progress(None)
     if restoration is not None:
         case, restore = restoration

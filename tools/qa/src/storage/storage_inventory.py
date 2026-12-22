@@ -81,6 +81,8 @@ def case_sessions(vault, point):
             record = load_json(bounded_regular_file(directory / 'session.json', 65536))
         except FileNotFoundError:
             continue
+        if not isinstance(record, dict):
+            raise ValueError('Invalid directory session record')
         if record.get('source') == str(vault) or record.get('mountpoint') == str(point):
             selected.append(record)
     return selected
@@ -145,6 +147,20 @@ class PlatformAdapter:
 
     def directory_state(self, vault, point, probe=None):
         return {'mounted': self.mount_present(point, probe), 'sessions': len(case_sessions(vault, point))}
+
+    def directory_processes(self, vault, point, backend, cipher):
+        sessions = case_sessions(vault, point)
+        if not sessions:
+            return []
+        [session] = sessions
+        if (session['source'] != str(vault) or session['mountpoint'] != str(point)
+                or session['backend'] != backend
+                or session['source_identity'] != {key: cipher[key] for key in ('device', 'inode')}):
+            raise ValueError('The directory session changed')
+        pids = [session[role]['pid'] for role in ('process', 'supervisor')]
+        if any(type(pid) is not int or not 1 < pid < 2**31 for pid in pids) or pids[0] == pids[1]:
+            raise ValueError('Invalid directory process identity')
+        return pids
 
     def process(self, pid, probe=None):
         if type(pid) is not int or not 1 < pid < 2**31:

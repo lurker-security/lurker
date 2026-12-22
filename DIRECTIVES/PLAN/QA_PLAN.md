@@ -60,8 +60,11 @@ Setup, Build and packaging tests outside this work.
   after interruption. Repeat recovery without releasing a resource twice.
   For a planned reboot, preserve the active case until readback finishes.
   Verify the host, boot and original case before resuming.
-- [ ] Check for resource conflicts before each case. Use the rules below
+- [x] Check for resource conflicts before each case. Use the rules below
   to decide which cases can run.
+  The 28 worker checks and 44 resource checks passed. A protected
+  directory backing permits only independent private cases. Any other
+  unresolved ownership stops new cases on that host.
 
 | State after a case | Executor action |
 | --- | --- |
@@ -130,9 +133,11 @@ Setup, Build and packaging tests outside this work.
   The Linux and FreeBSD controls passed. Each used the same four inputs.
   A zero exit required an absent mount and no session. A failed query
   gave a script error. Cleanup kept the first result.
-- [ ] Simulate an isolated CryFS failure. Verify that an independent GnuPG
+- [x] Simulate an isolated CryFS failure. Verify that an independent GnuPG
   case runs and a conflicting case stays blocked. Repeat with uncertain
   ownership. Verify that only the affected host stops.
+  The control admitted GnuPG after verified isolation. A changed session
+  or an unavailable process query stopped work on the affected host.
 - [ ] Check `lurker-test abort --round ROUND_ID`, restart and repeated
   recovery. Verify that no completed case runs twice. Restore the installation
   and release the host lock only after the executor verifies resource release.

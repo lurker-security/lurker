@@ -16,6 +16,7 @@ from lurker_lab.suites.directories.directory_preferences import DirectoryPrefere
 from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.interfaces.private_cleanup import grant_directories
 from lurker_lab.suites.planning.catalog import assertion, key_for
+from lurker_lab.suites.resources import resource_conflict
 
 
 class DirectoryExecutorTests(unittest.TestCase):
@@ -44,6 +45,8 @@ class DirectoryExecutorTests(unittest.TestCase):
         life.vault = life.cipher = life.backing = None
         life.backing_action = self.backing
         life.adapter = Mock()
+        life.adapter.directory_processes.return_value = [101, 102]
+        life.adapter.process.return_value = {'absent': True}
         life.adapter.mount_present.side_effect = lambda *_: self.table.exists()
         life.adapter.directory_state.side_effect = lambda *_: {'mounted': self.table.exists(), 'sessions': 0}
         life.session_remains = Mock(return_value=False)
@@ -57,6 +60,8 @@ class DirectoryExecutorTests(unittest.TestCase):
         self.events.append(action)
         if action == 'prepare':
             return {'status': 'ready', 'directory': {'path': str(self.root), 'device': self.root.stat().st_dev}}
+        if action == 'observe':
+            return self.life.backing
         self.assertFalse(self.table.exists())
         return {'status': 'retired'}
 
@@ -127,3 +132,34 @@ class DirectoryExecutorTests(unittest.TestCase):
         result = self.execute(None)
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
         self.assertEqual(self.events, ['prepare', 'retire'])
+
+    def retained_case(self):
+        self.life.session_remains.return_value = True
+        result = self.execute('busy')
+        self.assertEqual((result['reason'], result['cleanup']), ('assertion', 'retained'))
+        held = {self.case.prefix: self.case.retained[0]} if self.case.resources.isolated else {}
+        state = dict(pending_cleanup=[self.case.prefix], retained=self.case.retained)
+        gpg = dict(operation='gpg-recipients', phase='exercise', cleanup='private-files-removed')
+        return state, held, gpg
+
+    def test_inactive_cryfs_session_allows_private_gpg_but_blocks_storage(self):
+        state, isolated, gpg = self.retained_case()
+        self.assertTrue(isolated)
+        self.assertIsNone(resource_conflict(gpg, state, isolated))
+        storage = dict(operation='cli-storage', phase='exercise', cleanup='release-owned-storage')
+        self.assertEqual(resource_conflict(storage, state, isolated)['capability'], 'protected-storage')
+        state['retained'].append({'kind': 'unknown'})
+        self.assertEqual(resource_conflict(gpg, state, isolated)['capability'], 'exclusive-native-resources')
+
+    def test_unknown_process_stops_only_the_affected_host(self):
+        self.life.adapter.process.side_effect = PermissionError()
+        state, isolated, gpg = self.retained_case()
+        self.assertFalse(isolated)
+        self.assertEqual(resource_conflict(gpg, state, isolated)['capability'], 'exclusive-native-resources')
+        self.assertIsNone(resource_conflict(gpg, dict(pending_cleanup=[], retained=[]), {}))
+
+    def test_changed_session_cannot_be_isolated(self):
+        self.life.adapter.directory_processes.side_effect = [[101, 102], [101, 103]]
+        state, isolated, gpg = self.retained_case()
+        self.assertFalse(isolated)
+        self.assertIsNotNone(resource_conflict(gpg, state, isolated))

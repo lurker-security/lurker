@@ -215,6 +215,9 @@ class DirectoryPreferences:
     def mounted(self):
         return self.adapter.mount_present(self.point, self.probe)
 
+    def inventory(self, label, *, cleanup=False):
+        return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
+
     def session_remains(self):
         return self.vault is not None and bool(case_sessions(self.vault, self.point))
 
@@ -448,7 +451,7 @@ class DirectoryPreferences:
             if self.underlay is not None and mount_root_metadata(self.point.lstat()) != self.underlay:
                 return retired, stable
             retired = self.backing_action('retire', 'preferences-retire-backing', cleanup=True)['status'] == 'retired'
-            _, after = capture_storage(case, self.inputs, self.identity, self.environment, 'preferences-storage-after', cleanup=True)
+            after = self.inventory('preferences-storage-after', cleanup=True)
             stable = self.storage_restored(before, after) and not case.retained
             return retired, stable
         except (OSError, ValueError, TypeError, KeyError) as error:
@@ -475,9 +478,11 @@ class DirectoryPreferences:
             clean = retired and stable and case.resources.release_trees(self.private_trees)['clean']
         else:
             clean = retired and stable and cleanup_private_trees(case, self.private_trees)['clean']
-        case.cleanup = 'clean' if clean else 'retained'
         if not clean:
+            if not retired and 'resources' in vars(case):
+                case.resources.check_isolation()
             case.retained.append({'kind': f'{self.identity.host_id}-preferences-backing', 'transaction': self.transaction, 'reason': 'protocol'})
+        case.cleanup = 'clean' if clean else 'retained'
         return retired, stable
 
     def actions(self, case):
@@ -504,7 +509,7 @@ class DirectoryPreferences:
 
     def run(self):
         case = self.case
-        _, before = capture_storage(case, self.inputs, self.identity, self.environment, 'preferences-storage-before')
+        before = self.inventory('preferences-storage-before')
         if before.get('valid') is not True:
             case.block('setup', {'capability': 'native-storage-inventory'})
         case.check('native-inventory-readable', True)

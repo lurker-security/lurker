@@ -272,6 +272,13 @@ original device, inode, owner and mode before removal. An incomplete
 command record or a changed identity prevents removal. A planned restart
 keeps the grant and its digest in the checkpoint.
 
+If a directory backing remains, the executor checks the original source,
+mount point, session process IDs, command exits and native inventory.
+It permits separate file and syntax cases only if both session processes
+have exited, the mount is absent and the original backing is unchanged.
+It records `protected-storage` for conflicting cases. An unknown owner
+stops new cases on that host. Keep the host lock until release is verified.
+
 | Phase | Required result |
 | --- | --- |
 | Preflight | Record OS, release, architecture, boot ID, UID, tools, mounts, devices, packages, and current sessions. Verify the host profile. |

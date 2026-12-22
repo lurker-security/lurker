@@ -14,6 +14,21 @@ from .storage.storage_inventory import adapter_for
 TREES = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp')
 
 
+def resource_conflict(recipe, state, isolated):
+    """A verified storage hold permits only independent, private file operations."""
+    retained, pending = state['retained'], state['pending_cleanup']
+    if recipe['phase'] == 'finalize' or not (retained or pending):
+        return None
+    if not isolated or pending != list(isolated) or retained != list(isolated.values()):
+        return {'capability': 'exclusive-native-resources', 'retained': len(retained)}
+    if (recipe['cleanup'] == 'private-files-removed'
+            and recipe['operation'] in {'age-passphrase', 'age-recipients', 'gpg-passphrase', 'gpg-recipients',
+                                        'gpg-mixed', 'cms-shared', 'cms-recipients', 'cms-mixed',
+                                        'file-output', 'file-truncated', 'cli-contract', 'credential-smoke'}):
+        return None
+    return {'capability': 'protected-storage', 'cases': pending}
+
+
 def directory_id(path):
     info = path.lstat()
     if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
@@ -46,6 +61,8 @@ class CaseResources:
         self.inputs = context.get('inputs') if context else None
         self.recipients = None
         self.directory = None
+        self.isolated = False
+        self.granted_inventory = None
         self.adapter = adapter_for(context['identity']) if context and 'identity' in context else None
         self.path = case.work / 'resources.json'
         self.binding = dict(schema=1, host=case.planned['host'], key=case.planned['key'],
@@ -110,6 +127,7 @@ class CaseResources:
             if fixture.point.parent == case.work / 'payload' and 'payload' in fixture.backing:
                 self.record['trees']['payload'] = directory_id(fixture.point.parent)
             fixture.underlay = grant['underlay'] = mount_root_metadata(fixture.point.lstat())
+            self.granted_inventory = fixture.inventory('preferences-storage-granted')
             self.save('active')
             self.run_actions(fixture.actions)
         finally:
@@ -134,7 +152,37 @@ class CaseResources:
         if fixture.cipher is None or mount['mountpoint'] != str(fixture.point):
             raise ValueError('The mount does not belong to the directory grant')
         fixture.original_mount = self.record['directory']['mount'] = mount
+        try:
+            owners = fixture.adapter.directory_processes(fixture.vault, fixture.point, fixture.backend, fixture.cipher)
+        except (KeyError, OSError, TypeError, ValueError):
+            owners = None
+        self.record['directory']['processes'] = owners
         self.save('active')
+
+    def check_isolation(self):
+        fixture = self.directory
+        if (self.case.retained or not self.granted_inventory or not fixture.cipher
+                or self.granted_inventory.get('valid') is not True):
+            return
+        try:
+            if (not self.commands_closed() or fixture.mounted()
+                    or mount_root_metadata(fixture.point.lstat()) != fixture.underlay
+                    or mount_root_metadata(fixture.vault.lstat()) != fixture.cipher):
+                return
+            current = fixture.adapter.directory_processes(fixture.vault, fixture.point, fixture.backend, fixture.cipher)
+            original = self.record['directory'].get('processes', current)
+            if (not original or current and current != original
+                    or any(fixture.adapter.process(pid, fixture.probe) != {'absent': True} for pid in original)):
+                return
+            if fixture.backing_action('observe', 'protected-backing', cleanup=True) != fixture.backing:
+                return
+            after = fixture.inventory('protected-storage', cleanup=True)
+            if not self.case.retained and fixture.storage_restored(self.granted_inventory, after):
+                self.record['isolated'] = {'scope': 'storage', 'inactive_processes': original}
+                self.case.add_evidence('isolated-resources', self.record['isolated'])
+                self.isolated = True
+        except (OSError, ValueError, KeyError, TypeError):
+            return
 
     def directory_state(self):
         fixture = self.directory
