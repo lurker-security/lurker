@@ -11,17 +11,24 @@ export struct SessionRow {
     actions: [string], metadata: [string], keys: [string], observations: [Detail]
 }
 
+component DetailText inherits TextInput {
+    read-only: true; single-line: false;
+    font-size: 14px * Style.z; color: Style.ink;
+    wrap: char-wrap; horizontal-alignment: left; vertical-alignment: top;
+    selection-background-color: Style.accent; selection-foreground-color: white;
+}
+
 component Fact inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
     spacing: 8px * Style.z;
-    Text {
-        text: root.label; font-size: 14px * Style.z; color: Style.secondary;
-        width: 90px * Style.z; vertical-alignment: top; wrap: word-wrap;
+    DetailText {
+        text: root.label; color: Style.secondary;
+        width: 90px * Style.z; wrap: word-wrap;
     }
-    Text {
-        text: root.value; color: Style.ink; font-size: 14px * Style.z;
-        horizontal-stretch: 1; wrap: char-wrap; horizontal-alignment: left;
+    DetailText {
+        text: root.value; accessible-label: root.label;
+        horizontal-stretch: 1;
     }
 }
 
@@ -74,7 +81,11 @@ export component SessionDetails inherits Rectangle {
                 viewport-width: self.visible-width;
                 VerticalLayout {
                     alignment: start; padding: 18px * Style.z; spacing: 13px * Style.z;
-                    Small { text: (root.entry.kind == SessionKind.directory ? "DIRECTORY" : root.entry.kind == SessionKind.device ? "DEVICE" : "VAULT FILE") + (root.entry.live ? "  /  " + root.entry.method : "  /  DRAFT"); }
+                    DetailText {
+                        font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
+                        letter-spacing: 1.35px * Style.z; color: Style.highlight;
+                        text: (root.entry.kind == SessionKind.directory ? "DIRECTORY" : root.entry.kind == SessionKind.device ? "DEVICE" : "VAULT FILE") + (root.entry.live ? "  /  " + root.entry.method : "  /  DRAFT");
+                    }
                     Fact { label: "State"; value: root.entry.live ? root.entry.state : "Draft"; }
                     Fact { label: "Source"; value: root.entry.source == "" ? "—" : root.entry.source; }
                     Fact { label: "Mount Point"; value: root.entry.point == "" ? "—" : root.entry.point; }
@@ -85,15 +96,15 @@ export component SessionDetails inherits Rectangle {
                         items: root.entry.metadata; refresh: root.entry.live && root.entry.method != "Apple Image";
                         choose(item) => { root.activate(item); }
                     }
-                    if root.status != "": Text {
-                        text: root.status; wrap: word-wrap; color: Style.secondary; font-size: 14px * Style.z;
+                    if root.status != "": DetailText {
+                        text: root.status; wrap: word-wrap; color: Style.secondary;
                     }
                     for item in root.metadata: VerticalLayout {
                         if item.label != "Volume properties" && item.label != "Volume information": Fact {
                             label: item.label; value: item.value;
                         }
-                        if item.label == "Volume properties" || item.label == "Volume information": Text {
-                            text: item.value; font-size: 14px * Style.z; color: Style.ink; wrap: char-wrap;
+                        if item.label == "Volume properties" || item.label == "Volume information": DetailText {
+                            text: item.value;
                         }
                     }
                     if root.entry.keys.length > 0 || root.slots.length > 0: Rule { background: Style.divider; }
