@@ -66,6 +66,19 @@ def retire_stopped_session(fixture, session, terminal, intent):
     return True
 
 
+def profile_failure(terminal):
+    """Identify a failed read-only profile after the supervisor closed the terminal."""
+    if (terminal.get('retained') is not False or terminal.get('terminal_eof') is not True
+            or terminal.get('prompts') != 1 or type(terminal.get('exit')) is not int):
+        return None
+    if terminal['status'] == 'completed' and terminal['exit'] == 1 and terminal.get('protocol_valid') is True:
+        return 'assertion'
+    if (terminal['status'] == 'timeout' and terminal['exit'] in {-15, -9}
+            and terminal.get('protocol_error') == 'deadline' and terminal.get('protocol_valid') is False):
+        return 'timeout'
+    return None
+
+
 def close_failed_mount(request):
     import pwd
     import re

@@ -209,7 +209,7 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         life.case = Mock(work=work, retained=[], status="FAIL", result_root=work, evidence=[name], prefix="case",
                          recipe={"id": "V09"}, steps=[{"id": "cryfs-profile-exit"}])
         (work / "evidence").mkdir()
-        result = dict(status="completed", exit=1, retained=False, terminal_eof=True,
+        result = dict(status="completed", exit=1, retained=False, terminal_eof=True, protocol_valid=True, prompts=1,
                       argv=["-o", "ro", str(life.vault), str(life.point)], guardian={"pid": 2}, process={"pid": 3})
         log = work / "log"
         log.write_text(json.dumps(dict(closed=True, source=str(life.vault))))
@@ -223,6 +223,15 @@ class FreeBSDPreferencesTests(unittest.TestCase):
             (work / name).write_text(json.dumps(result))
             self.assertTrue(life.close_owned_mount())
             self.assertEqual(json.loads(life.case.cleanup_operation.call_args.kwargs["control_input"])["profile"], [2, 3])
+            timeout = result | dict(status="timeout", exit=-15, protocol_error="deadline", protocol_valid=False)
+            for change in (dict(exit=None), dict(retained=True), dict(terminal_eof=False), dict(prompts=0),
+                           dict(protocol_valid=True), dict(protocol_error="changed")):
+                (work / name).write_text(json.dumps(timeout | change))
+                self.assertFalse(life.close_owned_mount())
+            life.case.cleanup_operation.assert_called_once()
+            (work / name).write_text(json.dumps(timeout))
+            self.assertTrue(life.close_owned_mount())
+            self.assertEqual(life.case.cleanup_operation.call_count, 2)
             life.probe.read_mount.assert_not_called()
 
     def test_cryfs_create_allows_for_the_temporary_mount_and_close(self):

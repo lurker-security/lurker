@@ -172,7 +172,7 @@ class FreeBSDPreferences(DirectoryPreferences):
         return super().close_owned_mount()
 
     def close_failed_mount(self, *, profile=False):
-        from .freebsd_folder_close import close_program
+        from .freebsd_folder_close import close_program, profile_failure
 
         expect_session = not profile
         try:
@@ -188,8 +188,7 @@ class FreeBSDPreferences(DirectoryPreferences):
                     return False
                 terminal = load_json(bounded_regular_file(self.case.result_root / name, 65536))
                 if (terminal["argv"][-4:] != ["-o", "ro", str(self.vault), str(self.point)]
-                        or terminal["status"] != "completed" or terminal["exit"] != 1
-                        or terminal["retained"] is not False or terminal["terminal_eof"] is not True):
+                        or profile_failure(terminal) is None):
                     return False
                 request["profile"] = [terminal["guardian"]["pid"], terminal["process"]["pid"]]
             result = self.case.cleanup_operation("failed-mount-close", [self.admin, "-I", "-S", "-B", "-c", close_program()],
