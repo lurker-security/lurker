@@ -28,7 +28,7 @@ class NativeELFRuntimeControls(unittest.TestCase):
                 self.assertGreaterEqual(len(manifest['files']), 1)
                 self.assertEqual(len({item['path'] for item in manifest['files']}), len(manifest['files']))
                 for item in manifest['files']:
-                    self.assertEqual(item, observe_elf(item['path']))
+                    self.assertEqual(item, observe_elf(item['source']) | {'path': item['path']})
                 interpreter = original['elf']['interpreter']
                 if interpreter is not None:
                     self.assertIn(interpreter, {item['path'] for item in manifest['files']})

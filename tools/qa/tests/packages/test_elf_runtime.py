@@ -81,18 +81,20 @@ class ELFRuntimeControls(unittest.TestCase):
 
     def test_linux_loader_paths_include_loader_alias_targets_and_skip_only_vdso(self):
         text = '\tlinux-vdso.so.1 (0x123)\nlibc.so.6 => /usr/lib/libc.so.6 (0x456)\n/lib64/ld-linux.so.2 => /usr/lib64/ld-linux.so.2 (0x789)\n'
-        self.assertEqual(parse_ldd('Linux', '/usr/bin/program', text), ['/usr/lib/libc.so.6', '/usr/lib64/ld-linux.so.2'])
+        paths = ['/usr/lib/libc.so.6', '/usr/lib64/ld-linux.so.2']
+        self.assertEqual(parse_ldd('Linux', '/usr/bin/program', text), {p: p for p in paths})
 
     def test_bsd_loader_headers_and_indirect_objects_are_preserved(self):
         for system, suffix in (('FreeBSD', ' (0x123)'), ('DragonFly', ' (0x123)'), ('NetBSD', '')):
             text = '/usr/bin/program:\n\tlibc.so.7 => /lib/libc.so.7' + suffix + '\n'
             if system == 'FreeBSD':
                 text += '\t[vdso] (0xabc)\n'
-            self.assertEqual(parse_ldd(system, '/usr/bin/program', text), ['/lib/libc.so.7'])
+            self.assertEqual(parse_ldd(system, '/usr/bin/program', text), {'/lib/libc.so.7': '/lib/libc.so.7'})
 
     def test_openbsd_table_requires_complete_numeric_fields_and_absolute_names(self):
         text = '/usr/bin/program:\n Start End Type Open Ref GrpRef Name\n000001 000002 exe 2 0 0 /usr/bin/program\n000003 000004 rlib 0 1 0 /usr/lib/libc.so.104.0\n000005 000006 ld.so 0 1 0 /usr/libexec/ld.so\n'
-        self.assertEqual(parse_ldd('OpenBSD', '/usr/bin/program', text), ['/usr/lib/libc.so.104.0', '/usr/libexec/ld.so'])
+        paths = ['/usr/lib/libc.so.104.0', '/usr/libexec/ld.so']
+        self.assertEqual(parse_ldd('OpenBSD', '/usr/bin/program', text), {p: p for p in paths})
         with self.assertRaisesRegex(ValueError, 'complete object'):
             parse_ldd('OpenBSD', '/usr/bin/program', text.replace('rlib 0 1 0', 'rlib ? 1 0'))
 
@@ -115,6 +117,23 @@ class ELFRuntimeControls(unittest.TestCase):
         self.assertEqual(calls, [['/usr/bin/ldd', str(self.executable)]])
         self.assertEqual([item['path'] for item in result['files']], sorted(map(str, (self.executable, loader, library))))
         self.assertIsNotNone(result['loader_output_sha256'])
+
+    def test_linux_loader_keeps_the_requested_name_and_pins_the_versioned_source(self):
+        loader = write_elf(self.root / 'loader', interpreter=None)
+        write_elf(self.executable, interpreter=os.fsencode(loader) + b'\x00')
+        directory = self.root / 'glibc-hwcaps/x86-64-v3'
+        directory.mkdir(parents=True)
+        source = write_elf(directory / 'libsqlite3.so.3.54.1', interpreter=None)
+        target = directory / 'libsqlite3.so.0'
+        line = f'{target.name} => {source} (0x123)\n'
+        runtime = runtime_manifest(str(self.executable), 'Linux', lambda _: dict(exit=0, stdout=line, stderr=''))
+        [record] = [item for item in runtime['files'] if item['path'] == str(target)]
+        self.assertEqual(record, observe_elf(str(source)) | {'path': str(target)})
+        self.assertFalse(target.exists())
+        for invalid in (line.replace(target.name, '../libsqlite3.so.0'), line.replace(target.name, 'libssl.so.3'),
+                        line + line.replace('3.54.1', '3.54.2')):
+            with self.assertRaises(ValueError):
+                parse_ldd('Linux', str(self.executable), invalid)
 
     def test_failed_or_stderr_loader_query_cannot_supply_a_manifest(self):
         for result in ({'exit': 1, 'stdout': '', 'stderr': ''}, {'exit': 0, 'stdout': '', 'stderr': 'warning'}):

@@ -51,6 +51,9 @@ Accept only the defined Linux, FreeBSD, DragonFly, NetBSD, and OpenBSD loader fo
 Reject an unresolved dependency, an unknown diagnostic, stderr, or a nonzero loader exit.
 Keep every resolved object and the ELF interpreter. Exclude only the known synthetic VDSO entries.
 Record each required in-root path and its canonical host source.
+For a Linux library in `glibc-hwcaps`, use the library name that the
+program requests. Copy the exact file that the host loader selected.
+Reject a different library or two sources for the same target name.
 Bind each source to its byte length, SHA-256, inode, owner, mode, link count, and modification times.
 Require one machine ABI for the complete runtime. Recheck every source after loader observation.
 Limit the runtime to 256 files and 512 MiB. Limit each file to 128 MiB.

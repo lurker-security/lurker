@@ -39,6 +39,6 @@ class NativeIsolationFileControls(unittest.TestCase):
                     self.assertEqual(copied.stat().st_nlink, 1)
                     self.assertEqual(copied.stat().st_uid, os.getuid())
                     self.assertEqual(observe_elf(str(copied))['sha256'], record['sha256'])
-                    self.assertEqual(observe_elf(record['path']), record)
+                    self.assertEqual(observe_elf(record['source']) | {'path': path}, record)
             finally:
                 os.close(descriptor)

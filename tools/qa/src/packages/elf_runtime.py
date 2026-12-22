@@ -82,11 +82,11 @@ def observe_elf(value):
 
 
 def parse_ldd(system, executable, output):
-    """Accept only known complete native formats; never ignore an unknown line."""
+    """Map each required path in the isolated root to the file that the loader selected."""
     if system not in SYSTEMS or not isinstance(output, str) or len(output.encode('utf-8')) > 1024 * 1024:
         raise ValueError('unsupported native loader system or output bound')
     executable = absolute_path(str(executable))
-    result, lines, heading = set(), output.splitlines(), False
+    result, lines, heading = {}, output.splitlines(), False
     if len(lines) > 512:
         raise ValueError('native loader output exceeds its line bound')
     for raw in lines:
@@ -105,24 +105,34 @@ def parse_ldd(system, executable, output):
                 raise ValueError('native OpenBSD loader line is not a complete object record')
             path = absolute_path(values[6])
             if path != executable:
-                result.add(path)
+                result[path] = path
             continue
         synthetic = 'linux-vdso.so.1' if system == 'Linux' else '[vdso]' if system == 'FreeBSD' else None
         if synthetic and re.fullmatch(re.escape(synthetic) + r' \(0x[a-fA-F0-9]+\)', line):
             continue
-        dependency = re.fullmatch(r'[^\s]+ => (/[^\s]+)(?: \(0x[a-fA-F0-9]+\))?', line)
+        dependency = re.fullmatch(r'([^\s]+) => (/[^\s]+)(?: \(0x[a-fA-F0-9]+\))?', line)
         loader = re.fullmatch(r'(/[^\s]+) \(0x[a-fA-F0-9]+\)', line) if system == 'Linux' else None
         if dependency:
-            result.add(absolute_path(dependency[1]))
+            name = dependency[1]
+            source = target = absolute_path(dependency[2])
+            # glibc can select a fully versioned file through the host cache.
+            # The isolated root has no cache. Keep the requested library name.
+            if system == 'Linux' and '/glibc-hwcaps/' in source and name != Path(source).name:
+                soname = re.fullmatch(r'(lib[A-Za-z0-9_.+-]+\.so)(?:\.[0-9]+)*', name)
+                if not soname or not Path(source).name.startswith(soname[1] + '.'):
+                    raise ValueError('The loader name differs from the selected library')
+                target = str(Path(source).with_name(name))
         elif loader:
-            result.add(absolute_path(loader[1]))
+            source = target = absolute_path(loader[1])
         else:
             raise ValueError('native loader output contains an unresolved or unknown line')
+        if result.setdefault(target, source) != source:
+            raise ValueError('The loader reported conflicting files for the same library')
     if system != 'Linux' and not heading:
         raise ValueError('native loader output lacks its executable heading')
     if not result:
         raise ValueError('dynamic native loader output has no resolved objects')
-    return sorted(result)
+    return result
 
 
 def runtime_manifest(executable, system, query):
@@ -133,7 +143,7 @@ def runtime_manifest(executable, system, query):
     if not entry['identity']['mode'] & 0o111:
         raise ValueError('ELF runtime entry has no executable permission')
     interpreter = entry['elf']['interpreter']
-    paths, loader_output_sha256 = [], None
+    paths, loader_output_sha256 = {}, None
     if interpreter is not None:
         observed = query(['/usr/bin/ldd', entry['source']])
         if (not isinstance(observed, dict) or set(observed) != {'exit', 'stdout', 'stderr'}
@@ -141,13 +151,14 @@ def runtime_manifest(executable, system, query):
             raise ValueError('native loader did not complete with an unambiguous output')
         paths = parse_ldd(system, entry['source'], observed['stdout'])
         loader_output_sha256 = hashlib.sha256(observed['stdout'].encode('utf-8')).hexdigest()
-        paths.append(interpreter)
+        if paths.setdefault(interpreter, interpreter) != interpreter:
+            raise ValueError('A library conflicts with the ELF interpreter')
     records = {entry['path']: entry}
-    pending = sorted(set(paths))
+    pending = sorted(paths)
     while pending:
         path = pending.pop(0)
         if path not in records:
-            records[path] = observe_elf(path)
+            records[path] = observe_elf(paths.get(path, path))
             # A shared object can also declare an interpreter. Preserve its
             # exact path even when the loader trace reports only another alias.
             additional = records[path]['elf']['interpreter']
@@ -160,5 +171,6 @@ def runtime_manifest(executable, system, query):
             raise ValueError('ELF runtime closure contains a different machine ABI')
         if observe_elf(record['path']) != record:
             raise ValueError('ELF runtime source changed during native loader observation')
-    return {'schema': 1, 'system': system, 'entry': entry['path'], 'files': [records[name] for name in sorted(records)],
+    return {'schema': 1, 'system': system, 'entry': entry['path'],
+            'files': [records[name] | {'path': name} for name in sorted(records)],
             'loader_output_sha256': loader_output_sha256}
