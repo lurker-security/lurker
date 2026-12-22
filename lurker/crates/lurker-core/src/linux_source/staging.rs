@@ -170,12 +170,25 @@ impl Staged {
         Ok(())
     }
 
+    // Keep the inode pinned without counting as a second reader or writer
+    // during the login-user worker's exclusive-open check.
+    pub(crate) fn pin_for_worker(&mut self) -> AppResult<()> {
+        self.file = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_PATH)
+            .open(descriptor(&self.file))
+            .map_err(|e| AppError::io("Pin container during initialization", e))?;
+        Ok(())
+    }
+
     pub(crate) fn prepare_publication(
-        &self,
+        &mut self,
         path: &Path,
         session_id: (u64, u64),
         timeout: Duration,
     ) -> AppResult<()> {
+        self.file = File::open(descriptor(&self.file))
+            .map_err(|e| AppError::io("Reopen pinned container for publication", e))?;
         let deadline = Instant::now() + timeout;
         loop {
             // SAFETY: the descriptor stays open through publication and directory sync.
@@ -230,7 +243,8 @@ mod tests {
         let m = file.metadata().unwrap();
         let id = (m.dev(), m.ino());
         drop(file);
-        let staged = Staged::from_creator(&path, None, 1).unwrap();
+        let mut staged = Staged::from_creator(&path, None, 1).unwrap();
+        staged.pin_for_worker().unwrap();
         let worker = crate::linux_source::lock_file_source(&path).unwrap();
         assert!(staged
             .prepare_publication(&path, id, Duration::from_millis(10))
@@ -258,7 +272,8 @@ mod tests {
         file.set_len(1024 * 1024).unwrap();
         let m = file.metadata().unwrap();
         let id = (m.dev(), m.ino());
-        let staged = Staged::from_creator(&path, Some(file), 1).unwrap();
+        let mut staged = Staged::from_creator(&path, Some(file), 1).unwrap();
+        staged.pin_for_worker().unwrap();
         let worker = crate::linux_source::lock_file_source(&path).unwrap();
         assert!(staged
             .prepare_publication(&path, id, Duration::ZERO)

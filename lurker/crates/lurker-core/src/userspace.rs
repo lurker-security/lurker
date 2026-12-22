@@ -1442,7 +1442,7 @@ fn close_session(tools: &Tools, dir: &Path, session: &Session) -> AppResult<()> 
     fs::remove_dir_all(dir).map_err(|e| AppError::io("Failed to remove closed session", e))
 }
 
-fn validate_source(source: &Path, kind: VolumeType) -> AppResult<PathBuf> {
+fn validate_source(source: &Path, kind: VolumeType) -> AppResult<(PathBuf, File)> {
     let source = fs::canonicalize(expand(source)?)
         .map_err(|e| AppError::io("Failed to resolve container file", e))?;
     if !source.is_file() {
@@ -1465,7 +1465,7 @@ fn validate_source(source: &Path, kind: VolumeType) -> AppResult<PathBuf> {
     if !matches {
         return Err(AppError::new("Vault header does not match the selected login-user provider."));
     }
-    Ok(source)
+    Ok((source, file))
 }
 
 #[test]
@@ -1494,8 +1494,55 @@ fn expand(path: &Path) -> AppResult<PathBuf> {
     Ok(path.into())
 }
 
-fn assert_unused(runtime: &Runtime, source: &Path) -> AppResult<()> {
-    let identity = fs::metadata(source).ok().map(|m| (m.dev(), m.ino()));
+// A loop retains an open backing file, even after rename or unlink. A write
+// lease proves this fresh open is the only one. Release it immediately and
+// let the worker repeat the check under its lifetime flock.
+fn sole_open(file: &File) -> AppResult<bool> {
+    const F_SETSIG: libc::c_int = 10; // Linux x86-64 <asm/fcntl.h>
+    let fd = file.as_raw_fd();
+    // SAFETY: all calls take integer arguments on our live descriptor. Route
+    // racing lease breaks to normally ignored SIGURG instead of fatal SIGIO.
+    unsafe {
+        if libc::fcntl(fd, F_SETSIG, libc::SIGURG) < 0
+            || libc::fcntl(fd, libc::F_SETLEASE, libc::F_WRLCK) < 0
+        {
+            return Ok(false);
+        }
+        if libc::fcntl(fd, libc::F_SETLEASE, libc::F_UNLCK) < 0 {
+            return Err(AppError::io("Release container lease", std::io::Error::last_os_error()));
+        }
+    }
+    Ok(true)
+}
+
+#[test]
+fn exclusive_probe_sees_open_aliases_even_after_unlink() {
+    let dir = crate::temporary_fixture().unwrap();
+    let path = dir.path().join("container");
+    let alias = dir.path().join("alias");
+    let file = File::create_new(&path).unwrap();
+    file.set_len(1024 * 1024).unwrap();
+    let mut staged = staging::Staged::from_creator(&path, Some(file), 1).unwrap();
+    staged.pin_for_worker().unwrap();
+    let source = crate::linux_source::lock_file_source(&path).unwrap();
+    assert!(sole_open(&source).unwrap());
+    for writable in [false, true] {
+        fs::hard_link(&path, &alias).unwrap();
+        let other = OpenOptions::new().read(true).write(writable)
+            .custom_flags(libc::O_NONBLOCK).open(&alias).unwrap();
+        assert!(!sole_open(&source).unwrap());
+        fs::remove_file(&alias).unwrap();
+        assert!(!sole_open(&source).unwrap());
+        drop(other);
+        assert!(sole_open(&source).unwrap());
+    }
+    assert!(crate::linux_source::lock_file_source(&path).is_err());
+}
+
+fn assert_unused(runtime: &Runtime, source: &Path, file: Option<&File>) -> AppResult<()> {
+    let identity = file.map(File::metadata).transpose()
+        .map_err(|e| AppError::io("Inspect container identity", e))?
+        .map(|m| (m.dev(), m.ino()));
     for (_, session) in runtime.sessions()? {
         if session.source == source
             || identity == Some((session.source_device, session.source_inode))
@@ -1505,7 +1552,12 @@ fn assert_unused(runtime: &Runtime, source: &Path) -> AppResult<()> {
             ));
         }
     }
-    if identity.is_some() {
+    if let Some(file) = file {
+        if sole_open(file)? {
+            return Ok(());
+        }
+        // A backup reader, shared ownership or lack of lease support can
+        // prevent the proof. Require the full loop identity check in that case.
         let entries = fs::read_dir("/sys/class/block")
             .map_err(|e| AppError::io("Failed to inspect active file devices", e))?;
         for entry in entries {
@@ -1528,7 +1580,10 @@ fn assert_unused(runtime: &Runtime, source: &Path) -> AppResult<()> {
             if path.ends_with(" (deleted)") {
                 return Err(AppError::new("An active loop backing file was deleted or is ambiguous. Cannot prove the container is unused."));
             }
-            let metadata = fs::metadata(path).map_err(|error| AppError::io("Cannot identify an active loop backing file. Refusing an ambiguous userspace open", error))?;
+            let metadata = fs::metadata(path).map_err(|error| AppError::io(
+                format!("Cannot rule out a container attachment on {}", entry.file_name().to_string_lossy()),
+                error,
+            ))?;
             if Some((metadata.dev(), metadata.ino())) == identity {
                 return Err(AppError::new(
                     "Container is already attached to a kernel loop device. Unmount it first.",
@@ -1540,8 +1595,9 @@ fn assert_unused(runtime: &Runtime, source: &Path) -> AppResult<()> {
 }
 
 fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) -> AppResult<()> {
-    let source = validate_source(&c.source, c.volume_type)?;
-    assert_unused(runtime, &source)?;
+    let (source, file) = validate_source(&c.source, c.volume_type)?;
+    assert_unused(runtime, &source, Some(&file))?;
+    drop(file);
     let secret = if c.keyfile.is_some() {
         Zeroizing::new(String::new())
     } else {
@@ -1845,7 +1901,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
     } else {
         None
     };
-    assert_unused(runtime, &target)?;
+    assert_unused(runtime, &target, existing_source_guard.as_ref())?;
     let secret = if c.keyfile.is_some() {
         Zeroizing::new(String::new())
     } else {
@@ -1884,7 +1940,8 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             credential = Some(bytes);
             Some(file)
         };
-        let pinned = staging::Staged::from_creator(&temporary, formatted, size)?;
+        let mut pinned = staging::Staged::from_creator(&temporary, formatted, size)?;
+        pinned.pin_for_worker()?;
         let (dir, mut session) = runtime.reserve(
             &temporary, None, false, Provider::for_method(c.volume_type)?, None,
         )?;
@@ -1939,7 +1996,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
         }
         // Both names can change during the wait. Hold the staged lock through
         // these final checks, atomic publication and the parent directory sync.
-        assert_unused(runtime, &target)?;
+        assert_unused(runtime, &target, existing_source_guard.as_ref())?;
         assert_create_target(&target, c.force)?;
         pinned.verify(&temporary, Some(identity))?;
         area.publish(&pinned.file, &target, c.force, existing_source_guard.as_ref())
