@@ -8,52 +8,48 @@ import re
 import signal
 
 from lurker_lab.suites.campaigns.campaign_assets import stage_scripts
-from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
-from lurker_lab.suites.bundles import load_json
+from lurker_lab.common.mount_paths import mount_root_metadata
+from lurker_lab.common.records import atomic_bytes, bounded_regular_file, sha256_file
+from lurker_lab.suites.directories.worker_loss import DirectoryWorkerLoss
 from lurker_lab.suites.directories.directory_preferences import case_sessions
 from lurker_lab.suites.planning.catalog import assertion, key_for
-from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES, linux_worker_loss_key
-from lurker_lab.suites.storage.storage_inventory import capture_storage
+from .linux_directory_worker import interrupt_with_writer
+from .linux_preferences import LinuxDirectory
 
 
 OPERATION = "linux-folder-recovery"
 SCRIPTS = ("test-folder-crash.py", "test-folder-backends.py")
 RUNTIME = ("import os,signal,sqlite3\nfd=os.pidfd_open(os.getpid())\n"
            "try: signal.pidfd_send_signal(fd,0)\nfinally: os.close(fd)\n")
-PAYLOAD_DIGEST = hashlib.sha256(bytes(range(256)) * 32).hexdigest()
+PAYLOAD = bytes(range(256)) * 32
+PAYLOAD_DIGEST = hashlib.sha256(PAYLOAD).hexdigest()
 
 
 def linux_folder_recovery_recipe(host, backend):
+    checks = [assertion('installed-artifact-match'), assertion('linux-recovery-runtime-ready'),
+              assertion('native-inventory-readable'), assertion('plain-private-backing'),
+              assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('ciphertext-directory-owned')]
+    for phase in ('write', 'verify'):
+        checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
+                       assertion(phase + '-mount-identified')))
+        if phase == 'write':
+            checks.extend((assertion('committed-file', PAYLOAD_DIGEST), assertion('fault-target-exited', int(signal.SIGKILL)),
+                           assertion('fault-close-exit', {'min': 1, 'max': 255}, 'integer-range'),
+                           assertion('fault-close-reported', {'close_error': True, 'exit_explained': True}),
+                           assertion('fault-session-removed', {'mounted': False, 'sessions': 0, 'journal': False, 'archive': False})))
+        else:
+            checks.extend((assertion('reopened-file', PAYLOAD_DIGEST), assertion('database-integrity'),
+                           assertion('committed-row', PAYLOAD_DIGEST), assertion('verify-volume-before-close'),
+                           assertion('verify-close-exit', 0), assertion('verify-detached', {'mounted': False, 'sessions': 0})))
+    checks.extend(assertion(name) for name in ('installed-source-unchanged', 'plain-private-retired',
+                                               'native-inventory-restored', 'cleanup-complete'))
     return {"schema": 1, "key": linux_worker_loss_key(host, backend),
             "id": "R03", "host": host, "suite": "regression", "operation": OPERATION, "artifact_kind": "installed",
             "timeout_seconds": 1800, "requires": [key_for(host, "B05")], "fixture": "encrypted-directory",
             "privilege": "login-user", "phase": "exercise", "cleanup": "release-owned-storage",
-            "parameters": {"backend": backend}, "assertions": [assertion(name) for name in (
-                "installed-artifact-match", "linux-recovery-runtime-ready", "storage-inventory-readable",
-                "worker-loss-recovery", "installed-source-unchanged", "native-inventory-restored", "cleanup-complete")]}
-
-
-def recovery_matches(report, backend, uid, release, commit, cli_sha256):
-    try:
-        worker = report["killed"]
-        terminal = report["backend_terminal_result"]
-        exited = (terminal == "signaled" and report.get("backend_exit_signal") == signal.SIGKILL
-                  or terminal == "unavailable" and "backend_exit_signal" not in report)
-        return (report["status"] == "passed" and report["backend"] == backend
-                and report["os"] == "Linux" and report["kernel"] == release
-                and report["source_commit"] == commit and report["cli_sha256"] == cli_sha256
-                and report["committed_sha256"] == PAYLOAD_DIGEST and report["fsync_complete"] is True
-                and report["wal"] == "FULL/uncheckpointed-before-kill" and report["repair"] is False
-                and type(worker["pid"]) is int and worker["pid"] > 1 and worker["uid"] == uid
-                and re.fullmatch(r"[1-9][0-9]*", worker["birth"]) is not None
-                and worker["signal"] == "SIGKILL" and worker["pidfd"] is True
-                and type(report["normal_close_exit"]) is int and report["normal_close_exit"] > 0
-                and report["unclean_close_reported"] is True and exited and "retained" not in report
-                and report["runtime_removed"] is True)
-    except (KeyError, TypeError, ValueError):
-        return False
+            "parameters": {"backend": backend}, "assertions": checks}
 
 
 def early_failure_request(job, report, backend, uid, commit, cli_sha):
@@ -114,7 +110,80 @@ def early_failure_inputs(owner, case, job, evidence, package):
     return python, request, before
 
 
-def linux_folder_recovery_case(case, inputs, identity, state):
+def close_observation(output):
+    return {'close_error': b'backend close failed' in output,
+            'exit_explained': (b'Backend exit result is unavailable' in output
+                               or f'signal Some({int(signal.SIGKILL)})'.encode() in output)}
+
+
+def readback(case, point):
+    from contextlib import closing
+    import sqlite3
+
+    case.check('reopened-file', sha256_file(point / 'durable data'))
+    database = point / 'profile.sqlite'
+    with closing(sqlite3.connect(database.as_uri() + '?mode=rw', uri=True)) as connection:
+        case.check('database-integrity', database.stat().st_size > 0
+                   and connection.execute('PRAGMA integrity_check').fetchall() == [('ok',)])
+        row = connection.execute('SELECT value FROM committed WHERE id=1').fetchone()
+        case.check('committed-row', hashlib.sha256(row[0]).hexdigest() if row and type(row[0]) is bytes else None)
+
+
+class LinuxWorkerLoss(DirectoryWorkerLoss, LinuxDirectory):
+    """Use the private case directory as the plain backing. No image is necessary."""
+
+    filesystem = 'private'
+    interrupt_worker = interrupt_with_writer
+
+    def backing_action(self, action, label, *, cleanup=False):
+        parent = self.point.parent
+        if action == 'prepare':
+            self.case.resources.grant(['payload'])
+            parent.mkdir(mode=0o700)
+        directory = dict(path=str(parent), **mount_root_metadata(parent.lstat()))
+        if action == 'retire':
+            if (directory != self.backing['directory']
+                    or self.cipher is not None and mount_root_metadata(self.vault.lstat()) != self.cipher):
+                raise ValueError('The private directory changed before release')
+            return {'status': 'retired'}
+        return {'status': 'ready', 'directory': directory}
+
+    def prepare_mountpoint(self):
+        self.point.mkdir(mode=0o700)
+
+    def exercise(self, secret):
+        case = self.case
+        self.create_vault(secret)
+        for phase in ('write', 'verify'):
+            self.terminal(phase, 'mount', [self.vault, self.point], secret)
+            mount = self.observe_mount()
+            self.record_mount(phase + '-mount', mount)
+            case.check(phase + '-mount-identified', self.backing_action('observe', phase) == self.backing)
+            if phase == 'write':
+                file = self.point / 'durable data'
+                atomic_bytes(file, PAYLOAD)
+                case.check('committed-file', sha256_file(file))
+                binding, sent = self.request_worker_exit()
+                case.check('fault-target-exited', sent)
+                result = self.bound_close()
+                case.check('fault-close-exit', result['exit'], argv=result['argv'], exit_value=result['exit'],
+                           duration_ms=result['duration_ms'], log=result['published_log'],
+                           failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
+                case.check('fault-close-reported', close_observation(bounded_regular_file(result['log'], 65536)))
+                root, name = self.session_root(), binding['name']
+                case.check('fault-session-removed', self.directory_state() | {
+                    'journal': os.path.lexists(root / name), 'archive': os.path.lexists(root / ('failed-' + name))})
+            else:
+                readback(case, self.point)
+                case.check('verify-volume-before-close', self.observe_mount() == mount)
+                case.command('verify-close-exit', [self.cli, 'unmount', str(self.point)], case.work, self.environment)
+                case.check('verify-detached', self.directory_state())
+        installed = installed_package_unchanged(self.state)
+        case.add_evidence('folder-recovery-installed-final', installed)
+        case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
+
+
+def linux_folder_recovery_case(case, inputs, identity, state, owner):
     case.guard()
     backend = case.recipe["parameters"]["backend"]
     expected = linux_folder_recovery_recipe(identity.host_id, backend)
@@ -122,54 +191,13 @@ def linux_folder_recovery_case(case, inputs, identity, state):
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned["key"] != expected["key"]):
         raise ValueError("Linux recovery requires its frozen Linux login-user case")
-    cli = installed_candidate(case, state)
-    cli_sha = state["installed"]["files"][cli.lstrip("/")]["sha256"]
-    environment = private_environment(case, inputs)
-    python = inputs.tools["python"]
-    runtime = case.operation("folder-recovery-runtime", [python, "-I", "-S", "-B", "-c", RUNTIME],
-                             case.work, environment, timeout_seconds=30)
+    fixture = LinuxWorkerLoss(case, inputs, identity, state, owner)
+    fixture.state = state
+    fixture.point = case.work / 'payload' / f'lurker-folder-crash-{backend}-{fixture.transaction}' / 'mounted vault'
+    runtime = case.operation("folder-recovery-runtime", [inputs.tools["python"], "-I", "-S", "-B", "-c", RUNTIME],
+                             case.work, fixture.environment, timeout_seconds=30)
     if runtime["status"] == "completed" and runtime["exit"] != 0 and not case.retained:
         case.block("setup", {"capability": "linux.sqlite3-pidfd"})
     case.check("linux-recovery-runtime-ready", runtime["status"] == "completed" and runtime["exit"] == 0 and not case.retained)
-    _, before = capture_storage(case, inputs, identity, environment, "folder-recovery-before")
-    if before.get("valid") is not True and not case.retained:
-        case.block("setup", {"capability": "native-storage-inventory"})
-    case.check("storage-inventory-readable", before.get("valid") is True and not case.retained)
-    script = stage_scripts(inputs, case.work, "linux-recovery", SCRIPTS)
-    argv = [python, "-I", "-S", "-B", str(script), "--runtime-tests", "--source-commit", inputs.product["commit"],
-            "--work-root", str(case.work), cli, backend]
-    report, result = {}, {}
-    case.cleanup = "unknown"
-    try:
-        result = case.operation("folder-worker-loss", argv, case.work, environment, timeout_seconds=1500)
-        if result["status"] == "completed" and not case.retained:
-            try:
-                report = load_json(bounded_regular_file(result["log"], 65536))
-            except (OSError, ValueError):
-                pass
-        case.add_evidence("folder-worker-loss-result", report)
-        matched = (result["exit"] == 0 and not case.retained
-                   and recovery_matches(report, backend, identity.uid, identity.release, inputs.product["commit"], cli_sha))
-        case.check("worker-loss-recovery", matched, argv=argv, exit_value=result["exit"],
-                   duration_ms=result["duration_ms"], log=result["published_log"])
-        installed = installed_package_unchanged(state)
-        case.add_evidence("folder-recovery-installed-final", installed)
-        case.check("installed-source-unchanged", installed.get("bytes_match") is True and installed.get("admin_owned") is True)
-    finally:
-        _, after = capture_storage(case, inputs, identity, environment, "folder-recovery-after", cleanup=True)
-        stable = after == before and not case.retained
-        closed = isinstance(report, dict) and (report.get("status") == "passed" or report.get("ordinary_cleanup_exit") == 0)
-        if stable and not closed and result.get("exit") == 1 and result["status"] == "completed":
-            try:
-                request = early_failure_request(case.work, report, backend, identity.uid, inputs.product["commit"], cli_sha)
-                proof = unused_folder(request)
-            except (OSError, AttributeError, KeyError, TypeError, ValueError):
-                pass
-            else:
-                case.add_evidence("unused-folder", proof)
-                closed = True
-        case.cleanup = "clean" if stable and closed else "retained"
-        if case.cleanup == "retained":
-            case.retained.append({"kind": "linux-folder-recovery", "operation": str(case.work), "reason": "protocol"})
-    case.check("native-inventory-restored", stable)
-    case.check("cleanup-complete", case.cleanup == "clean")
+    fixture.script = stage_scripts(inputs, case.work, "linux-recovery", SCRIPTS)
+    fixture.run()

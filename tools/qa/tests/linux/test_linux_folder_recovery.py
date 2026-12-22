@@ -1,13 +1,21 @@
+from datetime import timedelta
+import hashlib
 import os
 from pathlib import Path
-import signal
+import sqlite3
+import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.commands import utc_now, utc_text
+from lurker_lab.common.records import json_bytes, read_json
+from lurker_lab.suites.cases import Case
+from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.directories.session_program import session_program
 from lurker_lab.suites.linux.linux_folder_recovery import (
-    PAYLOAD_DIGEST, early_failure_request, linux_folder_recovery_recipe, recovery_matches, unused_folder,
+    LinuxWorkerLoss, close_observation, early_failure_request, linux_folder_recovery_recipe, unused_folder,
 )
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
@@ -73,22 +81,82 @@ class LinuxFolderRecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "mode changed"):
                 unused_folder(request)
 
-    def test_receipt_requires_a_fixed_payload_and_a_verified_failed_close(self):
-        product, cli = '2' * 40, '3' * 64
-        report = {'status': 'passed', 'backend': 'cryfs', 'os': 'Linux', 'kernel': '6.12',
-                  'source_commit': product, 'cli_sha256': cli, 'committed_sha256': PAYLOAD_DIGEST,
-                  'fsync_complete': True, 'wal': 'FULL/uncheckpointed-before-kill', 'repair': False,
-                  'killed': {'pid': 900, 'uid': 1001, 'birth': '105', 'signal': 'SIGKILL', 'pidfd': True},
-                  'normal_close_exit': 1, 'unclean_close_reported': True, 'backend_terminal_result': 'signaled',
-                  'runtime_removed': True,
-                  'backend_exit_signal': signal.SIGKILL}
-        inputs = ('cryfs', 1001, '6.12', product, cli)
-        self.assertTrue(recovery_matches(report, *inputs))
-        for change in ({'normal_close_exit': 0}, {'committed_sha256': '0' * 64}, {'backend_exit_signal': 0},
-                       {'runtime_removed': False},
-                       {'killed': report['killed'] | {'birth': '0'}}):
-            with self.subTest(change=change):
-                self.assertFalse(recovery_matches(report | change, *inputs))
-        without_terminal = report | {'backend_terminal_result': 'unavailable'}
-        without_terminal.pop('backend_exit_signal')
-        self.assertTrue(recovery_matches(without_terminal, *inputs))
+    def test_failed_close_must_explain_the_exit(self):
+        expected = dict(close_error=True, exit_explained=True)
+        for message in (b"signal Some(9)", b"Backend exit result is unavailable"):
+            self.assertEqual(close_observation(b"Directory backend close failed. " + message), expected)
+        self.assertFalse(close_observation(b"backend close failed. signal Some(1)")['exit_explained'])
+        self.assertFalse(close_observation(b"signal Some(9)")['close_error'])
+
+    def run_case(self, fault):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        recipe = linux_folder_recovery_recipe('debian', 'cryfs')
+        row = dict(key=recipe['key'], host='debian', assertions=[a['id'] for a in recipe['assertions']],
+                   recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest())
+        plan = dict(schema=3, round='control', deadline=utc_text(utc_now() + timedelta(seconds=40)))
+        case = Case(plan, row, recipe, 'a'*64, root / 'facts', root / 'work', 'b'*64)
+        life = LinuxWorkerLoss.__new__(LinuxWorkerLoss)
+        life.case, life.identity = case, SimpleNamespace(host_id='debian', uid=os.getuid())
+        life.transaction, life.backend, life.environment = '1'*32, 'cryfs', {'PATH': '/usr/bin:/bin'}
+        life.point = case.work / 'payload' / 'lurker-folder-crash-cryfs-abc' / 'mounted vault'
+        life.private_trees, life.state, life.cipher, life.vault = ('payload',), {}, None, None
+        table = case.work / 'mounted'
+        life.inventory = lambda *a, **k: {'valid': True}
+        life.storage_restored = lambda before, after: before == after
+        life.mounted, life.session_remains = table.exists, table.exists
+        life.adapter = SimpleNamespace(directory_state=lambda *args: dict(mounted=table.exists(), sessions=int(table.exists())),
+                                       directory_processes=lambda *args: [101, 102])
+        life.observe_mount = lambda: {'mountpoint': str(life.point), 'mount_id': table.read_text()}
+        life.session_root = lambda: root
+        life.session_binding = lambda: {'name': 'session-101-1'}
+        life.cli = str(root / 'close')
+        Path(life.cli).write_text(f"#!{sys.executable}\nimport os,sys\nos.unlink('mounted')\n"
+                                  "if '--method' in sys.argv and 'vault' == os.path.basename(sys.argv[-1]):\n"
+                                  " print('Directory backend close failed. signal Some(9)')\n sys.exit(1)\n")
+        Path(life.cli).chmod(0o700)
+        parent = os.getpid()
+
+        def terminal(label, action, operands, secret):
+            self.assertNotEqual(os.getpid(), parent)
+            if action == 'create':
+                life.vault.mkdir(mode=0o700)
+            else:
+                table.write_text(label)
+            life.case.check(label + '-terminal-protocol', True)
+            life.case.check(label + '-exit', 0)
+
+        def interrupt(binding, mount):
+            self.assertEqual(os.getpid(), parent)
+            value = (life.point / 'durable data').read_bytes()
+            connection = sqlite3.connect(life.point / 'profile.sqlite')
+            try:
+                connection.execute('CREATE TABLE committed (id INTEGER PRIMARY KEY, value BLOB)')
+                connection.execute('INSERT INTO committed VALUES (1, ?)', (b'changed' if fault else value,))
+                connection.commit()
+            finally:
+                connection.close()
+            return 9
+
+        life.terminal, life.interrupt_worker = terminal, interrupt
+
+        def prepare(current):
+            current.check('installed-artifact-match', True)
+            current.check('linux-recovery-runtime-ready', True)
+            life.run()
+
+        with patch('lurker_lab.suites.linux.linux_folder_recovery.installed_package_unchanged',
+                   return_value={'admin_owned': True, 'bytes_match': True}):
+            result = case.run(lambda parent_case: execute_child(parent_case, prepare), report_script_errors=True)
+        self.assertFalse(table.exists())
+        self.assertFalse((case.work / 'payload').exists())
+        grant = read_json(case.work / 'resources.json')
+        self.assertTrue(grant['directory']['interruption']['released'])
+        self.assertEqual(grant['phase'], 'closed')
+        return result
+
+    def test_reopen_and_failed_readback_both_release_the_private_grant(self):
+        result = self.run_case(False)
+        self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
+        result = self.run_case(True)
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
+        self.assertEqual(result['steps'][-1]['id'], 'committed-row')

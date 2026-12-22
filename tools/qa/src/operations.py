@@ -149,7 +149,7 @@ NATIVE_CASES = {
     FREEBSD_GELI_PROFILE, NETBSD_CGD_METADATA, OPENBSD_SOFTRAID_METADATA, DRAGONFLY_LUKS1_PROFILE,
 }
 DIRECTORY_CASES = {
-    LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE, LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL,
+    LINUX_PREFERENCES, LINUX_FOLDER_RECOVERY, LINUX_DIRECTORY_LIFECYCLE, LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL,
     LINUX_DIRECTORY_DUPLICATE, LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE,
     FREEBSD_PREFERENCES, NETBSD_PREFERENCES, OPENBSD_PREFERENCES,
 }
@@ -300,7 +300,7 @@ def execute_case(case, context):
         return netbsd_partition_case(case, inputs, identity, state, context['archive'], context['lock'],
                                      context['assigned_devices'])
     if operation == LINUX_FOLDER_RECOVERY:
-        return linux_folder_recovery_case(case, inputs, identity, state)
+        return linux_folder_recovery_case(case, inputs, identity, state, context['lock'])
     if operation == LINUX_PREFERENCES:
         return linux_preferences_case(case, inputs, identity, state, context['lock'])
     if operation == LINUX_DIRECTORY_LIFECYCLE:
