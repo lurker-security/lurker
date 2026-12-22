@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from io import BytesIO
 import math
 import os
-from pathlib import Path
 import secrets
 import stat
 
 from lurker_lab.suites.cases import matches_recipe
+from lurker_lab.suites.storage.storage_inventory import adapter_for
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json
 from lurker_lab.suites.file_crypto.cms_certificates import native_command
 from lurker_lab.suites.file_crypto.cms_selection import select_provider, verified_selection
@@ -149,41 +149,6 @@ def _check_result(case, label, result):
     observed = {name: result[name] for name in ("status", "protocol_valid", "exit", "diagnostics")}
     case.check(label, observed, argv=result["argv"], exit_value=result["exit"], duration_ms=result["duration_ms"],
                log=result["published_log"], failure_reason="timeout" if result["status"] == "timeout" else "assertion")
-
-
-def _idle_sessions(case, inputs, identity, environment):
-    # Listing can remove stale entries. Require an empty or absent directory.
-    if identity.system == "Darwin":
-        path = case.work / "tmp" / "tracking-root"
-        result = case.private_operation("tracking-root", [inputs.tools["python"], "-c", PRIVATE_STDOUT, str(path),
-                                        "/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"], case.work, environment, inputs)
-        if case.retained:
-            case.check("list-text", False, failure_reason="timeout")
-        if not result["protocol_valid"] or result["exit"] != 0:
-            return False
-        value = _private(path)
-        if (not value.startswith(b"/") or not value.endswith(b"\n") or value.count(b"\n") != 1
-                or len(value) > 4096 or b"\0" in value):
-            return False
-        root = Path(os.fsdecode(value[:-1])) / "lurker-session"
-    else:
-        base = Path("/run" if identity.system == "Linux" else "/var/run") / "lurker-session"
-        if base.is_symlink():
-            return False
-        root = base / str(identity.uid) if os.path.lexists(base) else Path("/tmp/lurker") / str(identity.uid) / "lurker-session"
-    try:
-        descriptor = os.open(root, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
-        try:
-            info = os.fstat(descriptor)
-            with os.scandir(descriptor) as entries:
-                return (info.st_uid == identity.uid and stat.S_IMODE(info.st_mode) == 0o700
-                        and next(entries, None) is None)
-        finally:
-            os.close(descriptor)
-    except FileNotFoundError:
-        return True
-    except OSError:
-        return False
 
 
 # Give stdin a private terminal with one public answer. Keep the original
@@ -509,8 +474,9 @@ def cli_actions(case, inputs, identity, state):
     environment = private_environment(case, inputs)
     with private_payload(case) as payload:
         if variant == "session":
-            if not _idle_sessions(case, inputs, identity, environment):
-                case.block("setup", {"capability": "idle-session-tracking", "available": False})
+            tracking = adapter_for(identity).session_tracking()
+            if tracking not in {"empty", "absent"}:
+                case.block("setup", {"capability": "idle-session-tracking", "available": False, "state": tracking})
             for label, args in (("list-text", []), ("list-json", ["list", "--json"]),
                                 ("status-unknown", ["status", str(payload / "absent"), "--json"])):
                 result = case.private_operation(label, [binary, "session", *args], case.work, environment, inputs)

@@ -1,11 +1,58 @@
+import os
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.storage.storage_inventory import ADAPTERS, CleanupInventory, capture_storage
+from lurker_lab.suites.storage.storage_inventory import ADAPTERS, CleanupInventory, capture_storage, directory_runtime, runtime_root
 
 
 class StorageInventoryControls(unittest.TestCase):
+    def test_private_environment_uses_the_system_root_or_the_login_fallback(self):
+        system_root = SimpleNamespace(st_uid=0, st_mode=0o041777)
+        user = SimpleNamespace(st_uid=1001, st_mode=0o040700)
+        for name in ADAPTERS.keys() - {"Darwin"}:
+            with (self.subTest(system=name), patch("platform.system", return_value=name),
+                  patch("os.getuid", return_value=1001), patch.object(Path, "lstat") as query):
+                base = Path("/run" if name == "Linux" else "/var/run")
+                query.return_value = system_root
+                self.assertEqual(directory_runtime(), base / "lurker-run/1001/folders")
+                self.assertEqual(runtime_root("lurker-session"), base / "lurker-session/1001")
+                query.side_effect = [FileNotFoundError, system_root, user] * 2
+                self.assertEqual(directory_runtime(), Path("/tmp/lurker/1001/lurker-run/folders"))
+                self.assertEqual(runtime_root("lurker-session"), Path("/tmp/lurker/1001/lurker-session"))
+                query.side_effect = [FileNotFoundError, system_root, system_root]
+                with self.assertRaises(ValueError):
+                    directory_runtime()
+                query.side_effect = PermissionError
+                self.assertEqual(ADAPTERS[name].session_tracking(), "unavailable")
+
+    def test_mac_tracking_requires_an_empty_private_directory_or_an_absent_one(self):
+        with (tempfile.TemporaryDirectory() as name, patch("platform.system", return_value="Darwin"),
+              patch("subprocess.check_output", return_value=os.fsencode(name) + b"\n") as query):
+            check = ADAPTERS["Darwin"].session_tracking
+            self.assertEqual(directory_runtime(), Path(name) / "lurker-run/folders")
+            self.assertEqual(query.call_args.args[0][-1], "DARWIN_USER_CACHE_DIR")
+            self.assertEqual(check(), "absent")
+            self.assertEqual(query.call_args.args[0][-1], "DARWIN_USER_TEMP_DIR")
+            directory = Path(name) / "lurker-session"
+            directory.mkdir(mode=0o700)
+            self.assertEqual(check(), "empty")
+            (directory / "other").touch()
+            self.assertEqual(check(), "occupied")
+            (directory / "other").unlink()
+            directory.chmod(0o755)
+            self.assertEqual(check(), "unsafe")
+            directory.rmdir()
+            directory.symlink_to(name)
+            self.assertEqual(check(), "unavailable")
+            directory.unlink()
+            query.return_value = b"missing\n"
+            self.assertEqual(check(), "unavailable")
+            query.side_effect = FileNotFoundError
+            self.assertEqual(check(), "unavailable")
+
     def test_only_an_observed_process_exit_counts_as_absence(self):
         for name, adapter in ADAPTERS.items():
             with self.subTest(system=name):

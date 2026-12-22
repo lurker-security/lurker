@@ -268,7 +268,8 @@ class ActionTests(unittest.TestCase):
                 patch.object(actions, "installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}), \
                 patch.object(actions, "GnuPGRecipients", PrivateKeyrings), \
                 patch.object(actions, "secrets", SimpleNamespace(token_urlsafe=lambda _: "private-test-content")), \
-                patch.object(actions, "_idle_sessions", return_value=idle):
+                patch("lurker_lab.suites.storage.storage_inventory.PlatformAdapter.session_tracking",
+                      return_value="empty" if idle else "occupied"):
             result = case.run(lambda current: actions.cli_actions(current, inputs, identity, {}))
         self.assertEqual(result["cleanup"], "clean")
         self.assertFalse(any((case.work / name).exists() for name in ("payload", "tmp", "home")))
@@ -296,27 +297,6 @@ class ActionTests(unittest.TestCase):
     def test_sessions_do_not_reconcile_an_active_directory(self):
         result = self.execute("session", "raise AssertionError()", idle=False)
         self.assertEqual((result["status"], len(result["steps"])), ("BLOCKED", 1))
-
-    def test_mac_tracking_probe_refuses_links_nonempty_directories_and_bad_paths(self):
-        with tempfile.TemporaryDirectory() as name:
-            root = Path(name)
-            inputs = SimpleNamespace(tools={"python": sys.executable})
-            identity = SimpleNamespace(system="Darwin", uid=os.getuid())
-            case = SimpleNamespace(work=root, retained=[], private_operation=lambda *args: {"protocol_valid": True, "exit": 0})
-            path = root / "tmp" / "tracking-root"
-            actions.atomic_bytes(path, os.fsencode(root) + b"\n")
-            directory = root / "lurker-session"
-            directory.mkdir(mode=0o700)
-            self.assertTrue(actions._idle_sessions(case, inputs, identity, {}))
-            (directory / "other").touch()
-            self.assertFalse(actions._idle_sessions(case, inputs, identity, {}))
-            (directory / "other").unlink()
-            directory.rmdir()
-            directory.symlink_to(root)
-            self.assertFalse(actions._idle_sessions(case, inputs, identity, {}))
-            directory.unlink()
-            actions.atomic_bytes(path, b"missing\n")
-            self.assertFalse(actions._idle_sessions(case, inputs, identity, {}))
 
     def test_unexpected_session_list_fails(self):
         result = self.execute("session", CLI.replace("print('[]')", "print('{}')"))

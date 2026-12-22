@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.planning.development_catalog import development_catalog
-from lurker_lab.suites.directories.directory_preferences import directory_runtime, login_preferences
+from lurker_lab.suites.directories.directory_preferences import login_preferences
 from lurker_lab.suites.linux.linux_preferences import OPERATION
 from lurker_lab.suites.storage.mounted_preferences import preferences_expected
 from lurker_lab.suites.operations import supported_operations
@@ -14,13 +14,6 @@ from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class LinuxPreferencesTests(unittest.TestCase):
-    def test_private_cli_uses_the_temporary_session_root_only_without_the_system_root(self):
-        with (patch('platform.system', return_value='Linux'), patch('os.getuid', return_value=1001),
-              patch('os.path.lexists', side_effect=[True, False]) as present):
-            self.assertEqual(directory_runtime(), Path('/run/lurker-run/1001/folders'))
-            self.assertEqual(directory_runtime(), Path('/tmp/lurker/1001/lurker-run/folders'))
-            present.assert_called_with(Path('/run/lurker-run'))
-
     def test_selects_every_declared_linux_route_with_installed_candidate_and_native_capabilities(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64,
                                             {host: supported_operations(host) for host in LINUX},
