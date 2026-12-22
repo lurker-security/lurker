@@ -25,10 +25,12 @@ Setup, Build and packaging tests outside this work.
 - [x] Disable the desktop, physical disk and experimental filesystem modules.
   The 32 selection, report and package checks passed. The plan contains
   1,787 CLI cases and 22 host operations. Check the installed run below.
-- [ ] Use the existing [worker](../../tools/qa/src/worker.py) as the executor.
+- [x] Use the existing [worker](../../tools/qa/src/worker.py) as the executor.
   Run all 11 hosts in parallel. Run one executor per host per round.
   Start one case at a time in a child process. Preserve the planned order
   and prerequisites. Skip excluded cases before allocation.
+  The worker, process, receipt and terminal controls passed. The installed
+  run in the acceptance checks must confirm all 11 hosts.
 - [ ] Identify who creates each resource and how to verify ownership and
   release. Keep the resource manager in the executor.
 - [ ] Separate round resources from case resources. Keep the host lock,
@@ -89,8 +91,10 @@ Setup, Build and packaging tests outside this work.
   Give the [case runner](../../tools/qa/src/cases.py) only the inputs and
   resources for its actions. Return the exit status, output and observed
   values for each step. Keep secrets out of logs and evidence.
-- [ ] Have the executor apply the rules to each step before the next
+- [x] Have the executor apply the rules to each step before the next
   action or cleanup. Preserve the first failure. Record cleanup separately.
+  Ten process controls passed. They include a crash, an expired deadline,
+  a restart and a cleanup error after a failed product step.
 - [ ] Check `lurker unmount` with a case that expects a successful unmount.
   The case returns the exit code. The adapter reports the mount state.
   If the command returns zero but the mount remains, the executor must

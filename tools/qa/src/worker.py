@@ -24,6 +24,7 @@ from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
 from lurker_lab.suites.packages.candidate_installation import RESTORERS, admit_candidate, installation_check
 from lurker_lab.suites.packages.candidates import record_installed_package
 from .cases import Case
+from .executor import execute_child
 from lurker_lab.suites.campaigns.power_campaign import power_key
 from lurker_lab.common.packages import release_path, verify_package
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
@@ -586,11 +587,17 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             "last_key": next(reversed(outcomes), None)})
 
     def dispatch(current, arguments):
-        if qa and identity.system in {"Darwin", "FreeBSD"}:
+        if not qa:
+            return execute_case(current, arguments)
+
+        def actions(child):
+            return execute_case(child, arguments)
+
+        if identity.system in {"Darwin", "FreeBSD"}:
             from .interfaces.private_temporary import private_temporary
             with private_temporary(current, identity, resume="reboot_result" in arguments):
-                return execute_case(current, arguments)
-        return execute_case(current, arguments)
+                return execute_child(current, actions)
+        return execute_child(current, actions)
 
     stopped = False
     for row in rows:

@@ -159,5 +159,13 @@ private control pipe while output is withheld. Keep the echo and prompt checks.
 Record only predefined diagnostic matches as Boolean observations.
 Use a string for a literal substring match. Use `{"line": "literal"}` for exactly
 one complete status line. Embedded or duplicate status text cannot satisfy that match.
-After an observation timeout, do not retry or terminate a live process or terminal.
+The executor waits for a child observation for the command time limit
+plus 15 seconds, up to the round deadline. It keeps completed observations
+if the channel closes or the child stops responding. It checks the exit
+status of its own child. It allows five seconds for normal exit after the
+last message. On a broken channel or timeout it sends TERM to the direct
+child if it still runs. After five more seconds it can send KILL. It waits
+up to five seconds for the exit status. It never signals a saved process ID.
+Record an incomplete case and protect resources of uncertain ownership.
+Do not retry the product command or signal an unrelated process.
 For an oversized log, include its byte count and digest in the manifest.

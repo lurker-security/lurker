@@ -250,6 +250,17 @@ A live or uncertain owner blocks a new job.
 
 ## Host sequence
 
+The coordinator runs the hosts in parallel. One Test Executor controls
+each host. It keeps the host lock, installation and reports for the round.
+It checks the case order, exclusions and prerequisites before it starts
+a child process. Each child runs one CLI case. A restart continues the
+same case from its verified checkpoint.
+
+The child sends each observation to the executor over a private socket.
+The executor checks it against the next rule in the saved recipe.
+It saves the first failure and allows cleanup. It writes one receipt for
+the case. The receipt shows the test result and the cleanup result.
+
 | Phase | Required result |
 | --- | --- |
 | Preflight | Record OS, release, architecture, boot ID, UID, tools, mounts, devices, packages, and current sessions. Verify the host profile. |

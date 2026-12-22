@@ -1,4 +1,4 @@
-"""One native case owns its work, ordered observations and terminal receipt."""
+"""The host executor checks ordered observations and issues one receipt per case."""
 
 import hashlib
 from pathlib import Path
@@ -357,6 +357,25 @@ class Case:
         atomic_json(destination, value)
         return value
 
+    @staticmethod
+    def error_location(error):
+        """Keep code locations. Exception messages can contain credentials."""
+        trace = error.__traceback__
+        while trace.tb_next is not None:
+            trace = trace.tb_next
+        code = trace.tb_frame.f_code
+        return {"type": type(error).__name__, "file": Path(code.co_filename).name,
+                "function": code.co_name, "line": trace.tb_lineno}
+
+    def script_error(self, location):
+        self.guard()
+        remaining = self.planned["assertions"][len(self.steps):]
+        self.add_evidence("script-error", location | {"next_assertion": remaining[0] if remaining else None})
+        if self.cleanup in {"unknown", "retained"} and not self.retained:
+            self.retained.append({"kind": "case-work", "operation": str(self.work), "reason": "protocol"})
+        if self.status != "FAIL":
+            self.status, self.reason = "FAIL", "script-error"
+
     def run(self, operation, *, report_script_errors=False):
         if self.status in {"NOT APPLICABLE", "NOT RUN"}:
             return self.finish()
@@ -367,17 +386,5 @@ class Case:
         except (ObserverError, OSError, ValueError, KeyError, TypeError, RuntimeError, SubprocessError) as error:
             if not report_script_errors:
                 raise
-            self.guard()
-            trace = error.__traceback__
-            while trace.tb_next is not None:
-                trace = trace.tb_next
-            implementation = trace.tb_frame.f_code
-            remaining = self.planned['assertions'][len(self.steps):]
-            self.add_evidence('script-error', {'type': type(error).__name__, 'file': Path(implementation.co_filename).name,
-                                                'function': implementation.co_name, 'line': trace.tb_lineno,
-                                                'next_assertion': remaining[0] if remaining else None})
-            if self.cleanup in {'unknown', 'retained'} and not self.retained:
-                self.retained.append({'kind': 'case-work', 'operation': str(self.work), 'reason': 'protocol'})
-            if self.status != 'FAIL':
-                self.status, self.reason = 'FAIL', 'script-error'
+            self.script_error(self.error_location(error))
         return self.finish()
