@@ -742,6 +742,30 @@ mod tests {
     }
 
     #[test]
+    fn zoom_reaches_250_percent_and_resets_in_the_same_window() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        for step in 10..=25 {
+            render(&surface);
+            let z = w.get_zoom();
+            assert!((z * 10. - step as f32).abs() < 0.01);
+            let gutter = if 450. * z > 888. { 12. } else { 0. };
+            click(&w, 1280. - gutter - 38. * z, 36. * z);
+        }
+        render(&surface);
+        assert_eq!(w.get_zoom(), 2.5);
+        snapshot(&surface, "zoom");
+        click(&w, 1268. - 78. * 2.5, 90.);
+        render(&surface);
+        assert_eq!(w.get_zoom(), 1.);
+        w.hide().unwrap();
+    }
+
+    #[test]
     fn theme_button_changes_only_the_workspace_on_all_tabs() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let surface = setup_test_window();

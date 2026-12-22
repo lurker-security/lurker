@@ -24,7 +24,8 @@ export component MainWindow inherits Window {
     in-out property <Appearance> appearance <=> Style.appearance;
     callback save-appearance(Appearance);
     preferred-width: 1160px; preferred-height: 820px;
-    min-width: 920px * Style.z; min-height: 620px * Style.z;
+    min-width: 920px; min-height: 620px;
+    in-out property <float> zoom <=> Style.z;
     background: Style.paper; default-font-family: "Inter Tight";
     in-out property <int> tab;
     in-out property <[Entry]> actions;
@@ -147,6 +148,18 @@ export component MainWindow inherits Window {
     changed action => { form.viewport-y = 0; root.hovered-method = -1; }
     changed method => { form.viewport-y = 0; }
 
+    // Keep the window on screen even when the zoomed workspace is wider.
+    canvas := ScrollView {
+        property <bool> tall: 450px * Style.z > root.height - 12px;
+        property <bool> wide: 920px * Style.z > root.width - (tall ? 12px : 0px);
+        width: root.width + (tall ? 0px : 12px);
+        height: root.height + (wide ? 0px : 12px);
+        viewport-width: max(self.visible-width, 920px * Style.z);
+        viewport-height: max(self.visible-height, 450px * Style.z);
+        changed viewport-width => { self.viewport-x = clamp(self.viewport-x, self.visible-width - self.viewport-width, 0px); }
+        changed viewport-height => { self.viewport-y = clamp(self.viewport-y, self.visible-height - self.viewport-height, 0px); }
+    workspace := Rectangle {
+        width: canvas.viewport-width; height: canvas.viewport-height;
     VerticalLayout {
         Rectangle { height: 72px * Style.z; background: Style.bar;
             Rectangle { x: 0; width: root.rail; background: Style.rail;
@@ -186,7 +199,7 @@ export component MainWindow inherits Window {
                     y: 21px * Style.z; height: 30px * Style.z; width: (i == 1 ? 44px : 28px) * Style.z;
                     background: zt.has-hover ? Style.zoom-hover : transparent; border-radius: 7px;
                     Text { text: i == 1 ? round(Style.z * 100) + "%" : label; font-weight: 500; font-size: (i == 1 ? 13px : 19px) * Style.z; color: Style.zoom; horizontal-alignment: center; vertical-alignment: center; }
-                    zt := TouchArea { mouse-cursor: pointer; clicked => { Style.z = i == 1 ? 1 : min(1.4,max(0.8,Style.z + (i == 0 ? -0.1 : 0.1))); } }
+                    zt := TouchArea { mouse-cursor: pointer; clicked => { Style.z = i == 1 ? 1 : clamp(round(Style.z * 10) + (i == 0 ? -1 : 1), 8, 25) / 10; canvas.viewport-x = canvas.visible-width - canvas.viewport-width; } }
                 }
             }
             Rule { x: root.rail; width: parent.width - root.rail; y: parent.height - 1px; }
@@ -232,7 +245,7 @@ export component MainWindow inherits Window {
             }
         }
     }
-    if root.bulk-mode != 0: TouchArea { y: 0; height: root.height - 78px * Style.z; }
+    if root.bulk-mode != 0: TouchArea { y: 0; height: workspace.height - 78px * Style.z; }
     if root.session-dialog: Rectangle { background: Style.overlay; TouchArea {} }
     property <length> form-height: (258px + root.fields.length * 58px
         + (root.dialog-live ? 0px : 76px)
@@ -240,10 +253,10 @@ export component MainWindow inherits Window {
     form-keys := FocusScope {
         visible: root.action != "session";
         enabled: self.visible;
-        x: root.session-dialog ? (root.width - self.width) / 2 : root.rail;
-        y: root.session-dialog ? (root.height - self.height) / 2 : 72px * Style.z;
-        width: root.session-dialog ? min(root.width - 60px * Style.z, 910px * Style.z) : root.width - root.rail;
-        height: root.session-dialog ? min(root.height - 60px * Style.z, root.form-height) : root.height - 72px * Style.z;
+        x: root.session-dialog ? (workspace.width - self.width) / 2 : root.rail;
+        y: root.session-dialog ? (workspace.height - self.height) / 2 : 72px * Style.z;
+        width: root.session-dialog ? min(workspace.width - 60px * Style.z, 910px * Style.z) : workspace.width - root.rail;
+        height: root.session-dialog ? min(workspace.height - 60px * Style.z, root.form-height) : workspace.height - 72px * Style.z;
         key-pressed(event) => {
             if event.text == Key.Escape && root.session-dialog && !root.busy && root.message == "" && root.device-names.length == 0 {
                 root.cancel-dialog();
@@ -486,5 +499,7 @@ export component MainWindow inherits Window {
                 }
             }
         }
+    }
+    }
     }
 }
