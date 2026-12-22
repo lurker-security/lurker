@@ -76,7 +76,7 @@ class RetainedHost:
         owner = dict(schema=1, token=request['token'], operation=identifier, machine=identity.machine,
                      boot=original['boot'], uid=identity.uid, host_id=host_id)
         output = private_directory(root / f'recovery/{host_id}')
-        self.plan, self.sha, self.bundle = plan, sha, bundle
+        self.plan, self.sha, self.bundle, self.request = plan, sha, bundle, request
         self.transport, self.identity, self.job = transport, identity, job
         self.lock, self.owner, self.output = lock, owner, output
         self.expected = identity.record()

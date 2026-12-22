@@ -30,9 +30,31 @@ def close_failed_mount(request):
         rows = subprocess.check_output(["/sbin/mount"], text=True).splitlines()
         return [line for line in rows if f" on {point} (" in line or line.startswith(f"cryfs@{source} on ")]
 
+    def require_exit(pids):
+        if len(pids) != 2 or len(set(pids)) != 2:
+            raise ValueError("Expected both CryFS process IDs.")
+        for pid in pids:
+            if type(pid) is not int or pid <= 1:
+                raise ValueError("The CryFS process ID is invalid.")
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                continue
+            raise ValueError("A CryFS process ID is still in use.")
+
     records = case_sessions(source, point)
     underlay = None
-    if records:
+    if "profile" in request:
+        # This read-only metadata check starts CryFS directly. It has no CLI session.
+        user = pwd.getpwuid(uid).pw_name
+        row = f"cryfs@{source} on {point} (fusefs.cryfs, nosuid, read-only, mounted by {user})"
+        if (backend != "cryfs" or records or point.name != "mount" or point.parent.name != "payload"
+                or mounts() != [row]):
+            raise ValueError("The original read-only CryFS profile mount changed.")
+        require_exit(request["profile"])
+        subprocess.run(["/sbin/umount", str(point)], check=True, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif records:
         session, = records
         identity = session["mount_identity"]
         if (session["backend"] != backend or session["source"] != str(source) or session["mountpoint"] != str(point)
@@ -42,15 +64,7 @@ def close_failed_mount(request):
         if backend == "cryfs":
             if (not identity.startswith(f"cryfs@{source} on {point} (fusefs.cryfs,") or mounts() != [identity]):
                 raise ValueError("The original CryFS mount changed.")
-            for name in ("process", "supervisor"):
-                pid = session[name]["pid"]
-                if type(pid) is not int or pid <= 1:
-                    raise ValueError("The CryFS process ID is invalid.")
-                try:
-                    os.kill(pid, 0)
-                except ProcessLookupError:
-                    continue
-                raise ValueError("A CryFS process ID is still in use.")
+            require_exit([session[name]["pid"] for name in ("process", "supervisor")])
         else:
             # Managed startup can fail before the CLI records a mount identity.
             # The installed CLI authenticates the close and checks both processes.
@@ -68,6 +82,8 @@ def close_failed_mount(request):
     if mounts() or case_sessions(source, point) or point.lstat().st_uid != uid:
         raise ValueError("The test mount or session remains.")
     restored = point.lstat()
+    if "profile" in request and (restored.st_mode != 0o40700 or any(point.iterdir())):
+        raise ValueError("The private CryFS profile directory was not restored.")
     if underlay and (not stat.S_ISDIR(restored.st_mode)
                      or underlay != dict(device=restored.st_dev, inode=restored.st_ino)):
         raise ValueError("The original mount directory was not restored.")

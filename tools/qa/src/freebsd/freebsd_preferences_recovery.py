@@ -8,7 +8,29 @@ from lurker_lab.common.records import atomic_json, load_json
 from ..classification import case_path
 from ..packages.retained_host import run
 from .freebsd_plain_ufs2 import administrator_plain_ufs2_source
-from .freebsd_preferences import freebsd_directory_lifecycle_recipe, freebsd_preferences_recipe
+from .freebsd_preferences import (freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
+                                  freebsd_preferences_recipe)
+
+
+def profile_close(target, job, evidence, root):
+    from types import SimpleNamespace
+    from ..directories.cryfs_profile_close import BSD_PATHS, bsd_profile_command
+
+    terminal = evidence("V09", "cryfs-profile-terminal")
+    point = str(job / "payload/mount")
+    wrapper = target.request
+    tools = SimpleNamespace(tools={"python": wrapper["python"]}, tools_archive=wrapper["tools_path"],
+                            tools_sha256=wrapper["tools_sha256"])
+    command = ["/usr/bin/env", "CRYFS_FRONTEND=noninteractive", "CRYFS_NO_UPDATE_CHECK=1",
+               "CRYFS_LOCAL_STATE_DIR=" + str(job / "home/cryfs-profile"), BSD_PATHS["FreeBSD"][0],
+               "--foreground", "-o", "ro", root + "/vault", point]
+    if (terminal["argv"] != bsd_profile_command(tools, evidence("V09", "mount-observer"), command)
+            or terminal["log"] != str(job / "cryfs-profile/observed.log") or terminal["prompts"] != 1
+            or terminal["status"] != "completed" or terminal["exit"] != 1 or terminal["retained"] is not False
+            or terminal["protocol_valid"] is not True or terminal["terminal_eof"] is not True
+            or not evidence("V09", "preferences-cleanup-error")["problem"].startswith("[Errno 6]")):
+        raise ValueError("The original CryFS metadata check changed.")
+    return dict(point=point, profile=[terminal["guardian"]["pid"], terminal["process"]["pid"]])
 
 
 def preferences_inputs(target, case, evidence, install):
@@ -18,6 +40,8 @@ def preferences_inputs(target, case, evidence, install):
     if code == "V02":
         recipe = freebsd_directory_lifecycle_recipe(backend, filesystem)
         phase = "write"
+    elif code == "V09":
+        recipe = freebsd_directory_profile_recipe("cryfs")
     else:
         recipe = freebsd_preferences_recipe("cryfs")
         phase = "first"
@@ -42,7 +66,15 @@ def preferences_inputs(target, case, evidence, install):
     if code == "V02":
         start.append("pinned-inputs-match")
     start += ["native-inventory-readable", f"plain-{filesystem}-backing"]
-    if case["reason"] == "timeout":
+    if code == "V09":
+        start += ["create-terminal-protocol", "create-exit", "ciphertext-directory-owned",
+                  "cryfs-profile-source-ready", "cryfs-profile-terminal-protocol"]
+        if (case["reason"] != "assertion" or resources != [backing] or result["status"] != "completed"
+                or result["exit"] != 0 or result["retained"] is not False or result["terminal_eof"] is not True
+                or steps != [(name, "PASS") for name in start] + [("cryfs-profile-exit", "FAIL")]):
+            raise ValueError("The failed CryFS profile records differ.")
+        claim["close"] = profile_close(target, job, evidence, root)
+    elif case["reason"] == "timeout":
         expected = [dict(result[role], kind=kind, operation=str(job / "create"), reason="timeout")
                     for role, kind in (("guardian", "terminal-guardian"), ("process", "process"))]
         if (steps != [(name, "PASS") for name in start] + [("create-terminal-protocol", "FAIL")]
@@ -71,8 +103,10 @@ def preferences_inputs(target, case, evidence, install):
                 or any(r["status"] != "completed" or r["retained"] is not False
                        or r["protocol_valid"] is not True or r["terminal_eof"] is not True for r in (result, mount))):
             raise ValueError("The failed folder mount records differ.")
+        claim["close"] = dict(point=point)
+    if "close" in claim:
         binary = evidence("B05", "package-inventory")["files"]["usr/local/bin/lurker"]
-        claim["close"] = dict(backend=backend, point=point, source=root + "/vault", uid=target.owner["uid"],
+        claim["close"].update(backend=backend, source=root + "/vault", uid=target.owner["uid"],
                               device=prepared["directory"]["device"], sha256=binary["sha256"])
     return python, install, claim, evidence(code, "preferences-storage-before")
 

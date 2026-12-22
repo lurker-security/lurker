@@ -140,6 +140,37 @@ class FailedFolderChecks(unittest.TestCase):
                      case_sessions=self.sessions, subprocess=self.commands)
         self.close = scope["close_failed_mount"]
 
+    def set_profile(self):
+        import pwd
+
+        user = pwd.getpwuid(os.getuid()).pw_name
+        source = self.request["source"]
+        point = Path(self.request["point"]).parent / "payload/mount"
+        point.mkdir(parents=True, mode=0o700, exist_ok=True)
+        self.request.update(point=str(point), profile=[2, 3])
+        self.sessions.side_effect = [[], []]
+        self.identity = f"cryfs@{source} on {point} (fusefs.cryfs, nosuid, read-only, mounted by {user})"
+        self.commands.check_output.side_effect = [self.identity, ""]
+
+    def test_read_only_profile_has_no_cli_session_and_uses_normal_close(self):
+        self.set_profile()
+        self.assertTrue(self.close(self.request)["closed"])
+        self.assertEqual(self.commands.run.call_args.args[0], ["/sbin/umount", self.request["point"]])
+        self.assertEqual(self.probe.call_count, 2)
+
+    def test_profile_cannot_close_a_changed_mount_or_live_process(self):
+        for change in ("session", "writable", "live"):
+            self.set_profile()
+            if change == "session":
+                self.sessions.side_effect = [[self.session]]
+            elif change == "writable":
+                self.commands.check_output.side_effect = [self.identity.replace("read-only, ", "")]
+            else:
+                self.probe.side_effect = None
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.close(self.request)
+        self.commands.run.assert_not_called()
+
     def set_managed(self):
         import pwd
 
