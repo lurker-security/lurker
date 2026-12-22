@@ -146,8 +146,11 @@ source as the test user. If the session or mount remains, keep the lock.
 
 For Mac R03, wait for FSKit to remove the test mount. Verify the recorded
 directory method and session, the private CLI and the original APFS image.
-Check that both processes have exited. Keep the original failure in the report.
-Release only the test image after the CLI removes its session.
+Confirm that the worker has exited. Only the original Cryptomator monitor
+can remain to restore access to the directory. Verify its native token,
+command, private session, fence and worker exit record before normal close.
+Check that the monitor exited and the original directory is empty and private.
+Keep the original failure. Release the test image after the CLI removes its session.
 
 For NetBSD V05, check that the last CLI close succeeded. If the resource
 check failed, verify the original journal before the script checks for

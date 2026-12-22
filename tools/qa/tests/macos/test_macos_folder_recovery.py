@@ -79,6 +79,62 @@ class FailedCloseTests(unittest.TestCase):
         self.close()
         self.assertEqual(self.command.call_args.args[0], ["/cli", "unmount", "--method", "gocryptfs", str(self.source)])
 
+    def fence(self):
+        from hashlib import sha256
+        import os
+
+        self.binding["backend"] = "cryptomator"
+        directory = self.root / self.binding["name"]
+        directory.mkdir(mode=0o700)
+        self.point.chmod(0)
+        self.addCleanup(self.point.chmod, 0o700)
+        info = self.point.lstat()
+        fence = dict(armed=True, identity=dict(device=info.st_dev, inode=info.st_ino), owner=os.getuid(),
+                     original_mode=0o700)
+        atomic_json(directory / "session.json", dict(fence=fence))
+        atomic_json(directory / "backend-result.json", dict(code=None, signal=9, closed_ack=False))
+        cli = "/Lurker.app/Contents/MacOS/lurker"
+        argv = [cli, "--lurker-folder-supervisor", str(directory),
+                "/Lurker.app/Contents/Helpers/lurker-cryptomator", "mount", "5"]
+        self.processes.observe.return_value = (b"token", 1, argv)
+        self.processes.token.return_value = b"token"
+        request = dict(binding=self.binding, cli=cli, sha256="original", fence=sha256(b"token").hexdigest())
+        return lambda: close_session(request, self.root, self.source, self.point, self.processes)
+
+    def test_only_cli_close_can_release_the_original_fence(self):
+        close = self.fence()
+
+        def restore(*args, **kwargs):
+            self.point.chmod(0o700)
+            (self.root / self.binding["name"]).rename(self.root / "removed")
+            return CompletedProcess([], 1, b"", b"Backend did not confirm a clean close")
+
+        self.command.side_effect = restore
+        close()
+        self.processes.observe.assert_called_once_with(44, self.binding["monitor"], "/Lurker.app/Contents/MacOS/lurker")
+        self.command.assert_called_once()
+        self.assertEqual(self.command.call_args.args[0][1:], ["unmount", "--method", "cryptomator", str(self.source)])
+
+    def test_stale_token_stops_the_close(self):
+        close = self.fence()
+        self.processes.token.return_value = b"different"
+        with self.assertRaisesRegex(ValueError, "monitor changed"):
+            close()
+        self.command.assert_not_called()
+
+    def test_changed_fenced_directory_stops_the_close(self):
+        close = self.fence()
+        self.point.chmod(0o700)
+        with self.assertRaisesRegex(ValueError, "monitor changed"):
+            close()
+        self.command.assert_not_called()
+
+    def test_fence_needs_proof_of_restored_permissions(self):
+        close = self.fence()
+        with self.assertRaisesRegex(ValueError, "session remains"):
+            close()
+        self.command.assert_called_once()
+
     def test_other_methods_cannot_trigger_a_close(self):
         self.binding["backend"] = "auto"
         with self.assertRaisesRegex(ValueError, "changed"):

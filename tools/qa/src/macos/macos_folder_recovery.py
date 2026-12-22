@@ -34,8 +34,44 @@ def retained_mount(case, evidence, probe):
             or original("apfs-backing-created-topology") != original("fault-close-backing-topology")):
         raise ValueError("The retained Mac folder session differs from the failed close.")
     binary = evidence("B05", "package-inventory")["files"]["Contents/MacOS/lurker"]
-    return dict(before=before, backing=backing, binding=binding, case=prefix,
-                cli=probe["path"], sha256=binary["sha256"])
+    request = dict(before=before, backing=backing, binding=binding, case=prefix,
+                   cli=probe["path"], sha256=binary["sha256"])
+    pids = probe["candidate_processes"]
+    if pids != []:
+        from ..schema import digest
+        if (backend != "cryptomator" or binding["monitor"]["pid"] not in pids
+                or binding["worker"]["pid"] in pids):
+            raise ValueError("Unexpected processes still use the private Mac application.")
+        request["fence"] = digest(original("fault-worker")["audit_sha256"][0])
+    return request
+
+
+def verified_fence(request, root, point, processes):
+    """Check the one Cryptomator monitor that must restore its own directory."""
+    from hashlib import sha256
+    import os
+    from lurker_lab.common.mount_paths import mount_root_metadata
+    from lurker_lab.suites.bsd.bsd_worker_loss import private_session_record
+
+    binding = request["binding"]
+    directory = root / binding["name"]
+    monitor = binding["monitor"]
+    token, _, argv = processes.observe(monitor["pid"], monitor, request["cli"])
+    helper = Path(request["cli"]).parents[1] / "Helpers/lurker-cryptomator"
+    command = [request["cli"], "--lurker-folder-supervisor", str(directory), str(helper), "mount"]
+    metadata = mount_root_metadata(point.lstat())
+    session = private_session_record(directory / "session.json", os.getuid())
+    result = private_session_record(directory / "backend-result.json", os.getuid())
+    identity = {k: metadata[k] for k in ("device", "inode")}
+    if (binding["backend"] != "cryptomator" or sha256(token).hexdigest() != request["fence"]
+            or argv[:-1] != command or not argv[-1].isascii() or not argv[-1].isdigit() or int(argv[-1]) < 3
+            or metadata["mode"] != 0o40000 or metadata["uid"] != os.getuid()
+            or session["fence"] != dict(armed=True, identity=identity, owner=os.getuid(), original_mode=0o700)
+            or result["code"] is not None or result["signal"] != 9 or result["closed_ack"] is not False
+            or any(os.path.lexists(directory / f"fence-restore-{k}.json") for k in ("request", "result"))
+            or processes.token(monitor["pid"]) != token):
+        raise ValueError("The original Mac fence or its monitor changed.")
+    return metadata | {"mode": 0o40700}
 
 
 def close_session(request, root, source, point, processes):
@@ -55,22 +91,31 @@ def close_session(request, root, source, point, processes):
 
     binding = request["binding"]
     backend = binding["backend"]
+    fenced = "fence" in request
     if (backend not in {"cryfs", "gocryptfs", "cryptomator"} or binding["source"] != str(source) or binding["mountpoint"] != str(point)
-            or not unmounted() or point.resolve(strict=True) != point or not point.is_dir() or any(point.iterdir())
-            or any(processes.info(binding[k]["pid"]) is not None for k in ("monitor", "worker"))):
+            or not unmounted() or point.resolve(strict=True) != point or not point.is_dir()
+            or processes.info(binding["worker"]["pid"]) is not None
+            or not fenced and (processes.info(binding["monitor"]["pid"]) is not None or any(point.iterdir()))):
         raise ValueError("The Mac worker or mount is still active or changed.")
-    if case_sessions(source, point):
+    present = case_sessions(source, point)
+    if fenced and not present:
+        raise ValueError("The original fenced Mac session is missing.")
+    if present:
         cipher = mount_root_metadata(source.lstat())
         if (cipher["uid"] != os.getuid() or cipher["mode"] != 0o40700
                 or bound_worker_session(root, os.getuid(), source, point, backend, cipher) != binding
                 or sha256_file(trusted_path(request["cli"])) != request["sha256"]):
             raise ValueError("The Mac session, ciphertext or CLI changed.")
+        if fenced:
+            expected = verified_fence(request, root, point, processes)
         result = subprocess.run([request["cli"], "unmount", "--method", backend, str(source)],
                                 stdin=subprocess.DEVNULL, capture_output=True)
         if result.returncode != 1 or not (b"Backend did not confirm a clean close" in result.stderr
                                          or b"Backend exit result is unavailable" in result.stderr):
             raise ValueError("The CLI did not report the lost backend.")
-    if (not unmounted() or case_sessions(source, point) or os.path.lexists(root / binding["name"])
+    if (not unmounted() or processes.info(binding["monitor"]["pid"]) is not None
+            or fenced and (mount_root_metadata(point.lstat()) != expected or any(point.iterdir()))
+            or case_sessions(source, point) or os.path.lexists(root / binding["name"])
             or os.path.lexists(root / ("failed-" + binding["name"]))):
         raise ValueError("The original Mac session remains.")
 
@@ -126,7 +171,7 @@ archive = Path(request["archive"])
 if archive.is_symlink() or hashlib.sha256(archive.read_bytes()).hexdigest() != request["digest"]:
     raise ValueError("The original Mac tool archive changed.")
 sys.path.insert(0, str(archive))
-""" + getsource(close_session) + "\n" + getsource(release) + "\nprint(json.dumps(release(request)))"
+""" + getsource(verified_fence) + "\n" + getsource(close_session) + "\n" + getsource(release) + "\nprint(json.dumps(release(request)))"
     # Only the login worker loads the suite. The system Python runs package restoration.
     proof = run(target, launch["python"], program, request, timeout=300)
     if proof.get("closed") is not True or proof["image"] != str(Path(claim["binding"]["source"]).parents[2] / "backing.dmg"):

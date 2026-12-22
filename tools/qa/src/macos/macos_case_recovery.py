@@ -80,7 +80,8 @@ def recovery_inputs(target):
         raise ValueError('The retained Mac installation is unresolved.')
     for record, action in ((install, 'install'), (probe, 'probe')):
         if (record['transaction'] != transaction or record['sha256'] != artifact or record['action'] != action
-                or record['exit'] != 0 or record['stage'] != 'installed' or record['candidate_processes'] != []):
+                or record['exit'] != 0 or record['stage'] != 'installed'
+                or (action != 'probe' or selected != 'R03') and record['candidate_processes'] != []):
             raise ValueError('The original Mac application is unresolved.')
     case = cases[selected]
     if selected == 'R03':
@@ -132,6 +133,15 @@ def recover_image(root, site):
         if pending:
             if isinstance(image, dict):
                 from .macos_folder_recovery import release_mount
+                if 'fence' in image:
+                    from .macos_processes import app_references
+                    prefix = '/usr/local/share/lurker-lab/macos-apps/' + transaction
+                    if probe['prefix'] != prefix or probe['path'] != prefix + '/Lurker.app/Contents/MacOS/lurker':
+                        raise ValueError('The Mac CLI path changed.')
+                    data = query([target.identity.sudo, '-n', '/usr/sbin/lsof', '-nP', '-F0pfn', '+D', prefix])
+                    references = app_references(dict(exit=0, stdout=data.decode(), stderr=''), prefix)
+                    if references != [image['binding']['monitor']['pid']]:
+                        raise ValueError('The Mac application has other references.')
                 image = release_mount(target, root, image)
             program = ('import json,sys\n' + getsource(case_directory) + '\n' + getsource(closed_image)
                        + '\nprint(json.dumps(closed_image(*json.load(sys.stdin))))')
@@ -146,7 +156,8 @@ def recover_image(root, site):
             request = dict(schema=1, lock=target.owner, transaction=transaction, action='restore', attempt=attempt)
             result = load_json(query([target.identity.sudo, '-n', python, '-I', '-S', '-B', '-c', ROOT_MUTATE],
                                      json_bytes(request)))
-            expected = probe | dict(action='restore', attempt=attempt, stage='restored', files=None, initial_restored=True)
+            expected = probe | dict(action='restore', attempt=attempt, stage='restored', files=None,
+                                    candidate_processes=[], initial_restored=True)
             if result != expected:
                 raise ValueError('The Mac installation has not returned to its initial state.')
             atomic_json(target.output / 'restoration.json', result)
