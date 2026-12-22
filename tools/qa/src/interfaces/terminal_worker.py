@@ -283,6 +283,12 @@ def serve(root, credentials):
             if not refusal or not eof or time.monotonic() >= drain_deadline:
                 break
             time.sleep(min(0.01, max(0, drain_deadline - time.monotonic())))
+        if (refusal and failure == 'authorization-prompt' and not credentials and not supplied
+                and sys.platform.startswith('openbsd') and eof and child_status is not None
+                and os.waitstatus_to_exitcode(child_status) == 1):
+            from ..openbsd.openbsd_processes import refusal_with_terminal_warning
+            if refusal_with_terminal_warning(intent['argv'], transcript, options.get('diagnostics')):
+                failure = None
         attempts_complete = supplied == len(prompts) and (quick_image is None or confirmed)
         if matcher is not None and matcher.context.get("wrong_passphrase") and child_status is not None:
             attempts_complete = 1 <= supplied <= len(prompts)

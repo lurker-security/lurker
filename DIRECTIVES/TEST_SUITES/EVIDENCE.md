@@ -176,6 +176,13 @@ Keep the protocol failure. When the process exits and the terminal
 closes, report the exit code and approved terms. Authorization text
 alone does not prove that the command asked for a password.
 
+OpenBSD sudo can report a terminal restoration warning after a refusal.
+Identify the warning only after exit 1 and terminal closure. Require the
+installed CLI under noninteractive sudo, no input and two complete lines.
+The first line must match all specified refusal diagnostics. The second
+must match the exact terminal restoration warning. Keep its fixed terms
+in the evidence. Other sudo text still fails the terminal check.
+
 If a Linux create command fails after two replies, keep the prompt count
 and the failed step. Report the exit code and approved error terms only
 after the executor confirms that the original formatter exited.

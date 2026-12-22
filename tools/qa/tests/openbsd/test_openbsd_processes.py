@@ -5,10 +5,26 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.bsd.bsd_vnodes import bsd_active_references
-from lurker_lab.suites.openbsd.openbsd_processes import active_references
+from lurker_lab.suites.openbsd.openbsd_processes import active_references, refusal_with_terminal_warning
 
 
 class OpenbsdProcessControls(unittest.TestCase):
+    def test_only_the_exact_terminal_warning_can_follow_a_known_refusal(self):
+        argv = ['/usr/local/bin/sudo', '-n', '--', '/usr/local/bin/lurker', 'create']
+        diagnostic = {'existing-destination': 'File exists'}
+        warning = b'sudo: unable to restore terminal settings: Inappropriate ioctl for device\r\n'
+        refusal = b'File exists (os error 17)\r\n'
+        data = refusal + warning
+        self.assertTrue(refusal_with_terminal_warning(argv, data, diagnostic))
+        for bad in (warning, warning + refusal, data.rstrip(), data + warning, data + b'Password: ',
+                    b'[sudo] ' + data, b'Passphrase: ' + data, b'\x1b[32m' + data,
+                    refusal + b'sudo: a password is required\r\n', b'Other error\r\n' + warning):
+            with self.subTest(data=bad):
+                self.assertFalse(refusal_with_terminal_warning(argv, bad, diagnostic))
+        self.assertFalse(refusal_with_terminal_warning(argv, data, {}))
+        self.assertFalse(refusal_with_terminal_warning(argv, data, diagnostic | {'other': 'not present'}))
+        self.assertFalse(refusal_with_terminal_warning(argv[1:], data, diagnostic))
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
