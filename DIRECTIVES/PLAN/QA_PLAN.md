@@ -259,21 +259,31 @@ Setup, Build and packaging tests outside this work.
   their resources. The four BSD hosts and macOS kept their locks.
   All 1,351 local controls and the inventory check passed on revision
   `565b55cf5` after the R03 change.
-- [ ] Repeat the CLI round with the corrected suite and the same release.
+- [x] Repeat the CLI round with the corrected suite and the same release.
   Compare results, resource release and the number of blocked cases.
   The two plans have identical package digests, case keys and order.
+  The second round had 1,292 passes, 183 failures, 283 blocks and 29
+  exclusions. It ran 150 cases that the first round blocked.
+  It blocked 214 cases that the first round ran. Four hosts kept locks
+  after the second round. The first round had five.
+  All 11 host reports and the combined report passed verification.
+  Replay matched 1,809 receipts and 60,627 steps.
+- [x] Use the installed recovery command on all four retained hosts.
+  It verified the retired Arch Linux vault, the empty openSUSE fixture,
+  the macOS session and the FreeBSD read-only mount. The second call
+  kept the same release records. The round released its package claim.
+- [ ] Run the updated CLI suite on all 11 hosts with the same release.
+  Compare all three rounds. Check every grant, exclusion and report.
 - [x] Verify a Linux create failure after the second reply.
   The 128 terminal checks, 45 resource checks and 65 diagnostic checks
   passed. The read-only check matched the openSUSE grant and verified
   the exit of the original guardian, client and formatter.
-- [ ] Check the installed release of the empty openSUSE fixture.
-  Repeat S03 and the blocked cases. Keep the original failure and
+- [ ] Repeat S03 on openSUSE and the blocked cases. Keep the failure and
   the 127 blocked cases in the second report.
 - [x] Check the Linux inventory after systemd activates the original
   `binfmt_misc` automount. All 59 local checks passed. The executor and
   recovery checks matched the archived Arch Linux observations.
-- [ ] Verify the retired Arch Linux vault and release the host lock
-  with the installed command. Repeat the 93 blocked cases.
+- [ ] Repeat the Arch Linux vault check and the 93 blocked cases.
 - [x] Use the same macOS session checks for executor release and recovery.
   The 51 macOS checks and 38 report and session checks passed.
   A busy close kept its failure. A changed session or an active mount
