@@ -170,6 +170,11 @@ Setup, Build and packaging tests outside this work.
   process exit checks. Give the executor the live SQLite process and
   the original backend identity. Verify the close, reopen and readback
   separately. Remove the separate case cleanup after verification.
+  The 56 executor and directory checks passed. A different row failed
+  the readback check. A missing session prevented the interruption.
+  A changed mount or session prevented the writer start. A changed
+  session also prevented a cleanup close. Check all three installed
+  Linux methods before removal of the old case loop.
 
 ## Acceptance checks
 

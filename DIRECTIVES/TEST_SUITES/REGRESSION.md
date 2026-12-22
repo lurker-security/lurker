@@ -26,7 +26,9 @@ For R07, cancel during a fresh create prompt. Test invalid unlock against an exi
 For R08, include zero and newline bytes in the keyfile. Use a private file with restrictive permissions.
 
 Use `tools/qa/cases/test-backends.py` for the application and terminal workloads.
-Use `tools/qa/cases/test-folder-crash.py` for process-loss expectations.
+Use the [Linux R03 recipe](../../tools/qa/src/linux/linux_folder_recovery.py)
+for the expected results. The [SQLite writer](../../tools/qa/cases/test-folder-crash.py)
+reports the sizes of the files after the commit.
 Run real mount and process controls in the assigned host environment.
 Keep native, staged, installed, helper/callback and interactive results in their actual evidence classes.
 Use only generated profiles and credentials. Never open the operator's browser profile, keyring or application database.
@@ -73,7 +75,19 @@ On NetBSD and OpenBSD, select `--suite regression`. Run CryFS on a private plain
 
 Select `--suite regression` on an assigned Linux test host. The suite runs one installed case for each of gocryptfs, CryFS, and Cryptomator. Use native FUSE, Python with SQLite, and Linux PID file descriptor support.
 
-The script commits fixed file and database data in a new vault. It identifies the original worker and sends SIGKILL through its PID file descriptor. It uses ordinary CLI close with the original ciphertext path. Require a failed close, removal of the original runtime files, and evidence of the worker signal or of the missing exit result. Reopen the original vault. Verify the file bytes and the database before normal close.
+The executor grants a private plain directory. It records the first mount,
+session, worker and supervisor. The case writes the fixed file. The executor
+checks the mount and session again before it starts the SQLite writer.
+The writer commits the row and keeps the write-ahead log open. The executor
+checks the worker start time, user IDs and parent before and after it opens
+the PID file descriptor. It sends SIGKILL through that descriptor. It checks
+the worker exit and stops the writer without a checkpoint.
+
+Use ordinary CLI close with the original ciphertext path. Require a failed
+close and a diagnostic for the signal or the missing exit result. Check
+that the mount and original runtime files are absent. Reopen the same
+vault. Verify the file digest, database integrity and committed row before
+normal close.
 
 On FreeBSD, select `--suite regression` for gocryptfs, CryFS, and Cryptomator. On NetBSD, select it for CryFS. Use a separate plain UFS2 image for each case. Match the original mounted session to the worker and monitor. Verify the exit signal before the ordinary CLI close. Check runtime removal and the cached mount table before access to the mountpoint. After a confirmed release, reopen the vault, verify and append the fixed bytes, and verify all five final hashes after another reopen. If the product retains an active session, keep the fixture and report the failure. These four cases still need native installed results.
 

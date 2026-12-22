@@ -196,4 +196,10 @@ The guardian discards late output. It verifies the exit status and the
 end of terminal output. An open terminal or an unverified process keeps
 the resource active.
 
+For Linux R03, record the original session and worker identities, the
+SQLite commit sizes and the exit of the writer. Record the worker signal,
+CLI close result and runtime removal separately. Keep the file digest,
+database integrity result and row digest after reopen. Do not publish
+the database or its write-ahead log.
+
 For an oversized log, include its byte count and digest in the manifest.

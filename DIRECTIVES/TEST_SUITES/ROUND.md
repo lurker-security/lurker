@@ -287,9 +287,12 @@ handle. It sends the command inputs to the same child for each step.
 The child returns the command result. The executor keeps credentials
 out of the receipt.
 
-For a BSD directory interruption case, the executor checks the session
-and its processes before it stops the selected worker. It records the
+For a Linux or BSD [directory interruption case](REGRESSION.md#r03-folder-worker-recovery),
+the executor records the session and both processes at the first mount.
+It checks them again before it stops the selected worker. It records the
 exit for that mount only. A later mount requires a new observation.
+If the child stops before close, the executor checks the original session
+before it issues a cleanup command. It never repeats a recorded close.
 
 The platform adapter checks the session directory before the CLI lists
 sessions. It permits an absent or empty private directory. A failed
