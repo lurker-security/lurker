@@ -110,6 +110,24 @@ class MountProbeControls(unittest.TestCase):
             probe.identity(str(self.root),self.fd)
         probe.function.assert_not_called()
 
+    def test_freebsd_binds_the_loaded_library_before_use(self):
+        before = library_record(self.library, sync=True)
+        loaded = before | {'ctime_ns': before['ctime_ns'] + 1}
+        compiled = dict(system='FreeBSD', library=str(self.library), library_sha256=before['sha256'],
+                        source_sha256=hashlib.sha256(b'source').hexdigest())
+        module = 'lurker_lab.suites.storage.mount_probe.'
+        with (patch('platform.system', return_value='FreeBSD'), patch('ctypes.CDLL'),
+              patch(module + 'asset_bytes', return_value=b'source'), patch(module + 'library_record') as record):
+            record.side_effect = [before.copy(), loaded, loaded, loaded | {'ctime_ns': loaded['ctime_ns'] + 1}]
+            probe = NativeMountProbe(compiled)
+            probe._check_runtime()
+            with self.assertRaisesRegex(ValueError, 'library changed'):
+                probe._check_runtime()
+            for key in ('sha256', 'inode', 'mode', 'gid', 'mtime_ns', 'ctime_ns'):
+                record.side_effect = [before.copy(), loaded | {key: 0}]
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'changed during load'):
+                    NativeMountProbe(compiled)
+
     def test_linked_writable_hardlinked_or_public_build_library_is_rejected(self):
         self.library.chmod(0o666)
         with self.assertRaises(ValueError):library_record(self.library)
