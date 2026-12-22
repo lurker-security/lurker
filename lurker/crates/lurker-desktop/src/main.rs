@@ -321,6 +321,17 @@ fn picker(kind: &str) -> Result<Option<String>, String> {
     Ok(Some(path.strip_suffix('\n').unwrap_or(&path).to_owned()))
 }
 fn bind(window: &MainWindow) {
+    window.global::<Paths>().on_filename(|path, stem| {
+        let path = std::path::Path::new(path.as_str());
+        let name = if stem {
+            path.file_stem()
+        } else {
+            path.file_name()
+        };
+        name.and_then(|value| value.to_str())
+            .unwrap_or_default()
+            .into()
+    });
     sessions::bind(window);
     choices::bind(window);
     let w = window.as_weak();

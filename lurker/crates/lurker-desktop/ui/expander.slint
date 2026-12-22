@@ -1,3 +1,4 @@
+import { PathPreview } from "path-preview.slint";
 import { Style } from "theme.slint";
 import { Field } from "controls.slint";
 
@@ -133,7 +134,12 @@ export component Expander inherits Rectangle {
                         x: 0; width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: Style.hint;
                         font-size: 14px * Style.z; overflow: elide;
                     }
+                    preview := PathPreview { width: parent.width;
+                        path: self.visible ? root.content : ""; directory: option.kind == "folder";
+                        visible: !input.has-focus && root.content != "" && !segment.secret;
+                    }
                     input := TextInput {
+                        opacity: preview.visible ? 0 : 1;
                         width: parent.width; height: parent.height;
                         single-line: true; text <=> root.content; font-size: 15px * Style.z;
                         input-type: segment.secret && !segment.reveal ? InputType.password : InputType.text;

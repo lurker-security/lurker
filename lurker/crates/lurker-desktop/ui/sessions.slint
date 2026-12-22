@@ -1,3 +1,4 @@
+import { PathPreview } from "path-preview.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Style } from "theme.slint";
 import { Press, Rule, Selector } from "controls.slint";
@@ -35,7 +36,12 @@ export component RowPath inherits Rectangle {
                 text: root.fixed ? "—" : root.label; color: Style.hint;
                 font-size: 14px * Style.z; vertical-alignment: center; overflow: elide;
             }
+            preview := PathPreview { width: parent.width;
+                path: self.visible ? root.content : ""; size: 14px * Style.z; directory: root.kind == SessionKind.directory;
+                visible: !input.has-focus && root.content != "";
+            }
             input := TextInput {
+                opacity: preview.visible ? 0 : 1;
                 text <=> root.content; single-line: true; read-only: root.fixed;
                 color: Style.ink; accessible-label: root.label; font-size: 14px * Style.z;
                 vertical-alignment: center; horizontal-alignment: left;

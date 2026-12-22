@@ -1,0 +1,48 @@
+import { Style } from "theme.slint";
+
+export global Paths {
+    pure callback filename(string, bool) -> string;
+}
+
+// Measure with the actual renderer, including fallback fonts and zoom.
+// Keep the editable value and its selection independent of the preview.
+export component PathPreview inherits Rectangle {
+    in property <string> path;
+    in property <length> size: 15px * Style.z;
+    in property <bool> directory;
+    property <bool> shortened: measure.preferred-width > self.width;
+    measure := VerticalLayout {
+        visible: false;
+        Text { text: root.path; font-size: root.size; }
+    }
+    min-width: 0px; preferred-width: 0px; horizontal-stretch: 1;
+    clip: true;
+    Text {
+        visible: !root.shortened;
+        text: root.path; font-size: root.size; color: Style.ink;
+        horizontal-alignment: left; vertical-alignment: center;
+    }
+    if root.shortened: shortened-path := Rectangle {
+        property <string> name: Paths.filename(root.path, false);
+        property <bool> with-prefix: name-size.preferred-width + 23px * Style.z <= self.width;
+        name-size := VerticalLayout {
+            visible: false;
+            Text { text: shortened-path.name; font-size: root.size; }
+        }
+        // Reserve the basename first. Use the remaining space for the start
+        // of the path, with the ellipsis marking the omitted middle.
+        prefix := Text {
+            x: 0; width: parent.with-prefix ? parent.width - name-size.preferred-width - 6px * Style.z : 0px;
+            text: root.path; font-size: root.size; color: Style.ink;
+            vertical-alignment: center; horizontal-alignment: left; overflow: elide;
+        }
+        tail := Text {
+            x: prefix.width; width: parent.width - self.x;
+            text: parent.with-prefix ? "/" + parent.name
+                : root.directory || name-size.preferred-width <= parent.width ? parent.name
+                : Paths.filename(root.path, true);
+            color: Style.ink; font-size: root.size;
+            vertical-alignment: center; horizontal-alignment: left; overflow: elide;
+        }
+    }
+}

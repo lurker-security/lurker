@@ -1,3 +1,5 @@
+import { PathPreview, Paths } from "path-preview.slint";
+export { Paths }
 import { ScrollView } from "std-widgets.slint";
 import { Style, Appearance } from "theme.slint";
 import { AppearanceSwitch } from "appearance-switch.slint";
@@ -417,10 +419,7 @@ export component MainWindow inherits Window {
                                 }
                                 if f.kind == "mount": Rectangle { width: 12px * Style.z; }
                                 property <bool> locked: root.dialog-live && f.key == "@source";
-                                if locked: Text {
-                                    text: f.value; color: Style.ink; font-size: 15px * Style.z;
-                                    vertical-alignment: center; overflow: elide;
-                                }
+                                if locked: PathPreview { path: f.value; directory: root.form-tab == 1; }
                                 if !locked && f.alternatives.length > 0: Expander {
                                     y: 9px * Style.z; field: f; stacked: parent.stacked;
                                     expand(index) => { root.expand(i, index); }

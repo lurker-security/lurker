@@ -1,3 +1,4 @@
+import { PathPreview } from "path-preview.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Style } from "theme.slint";
 
@@ -336,7 +337,12 @@ export component Editor inherits Rectangle {
             Rectangle {
                 clip: true;
                 if input.text == "": Text { width: parent.width; horizontal-alignment: root.numeric ? center : left; text: root.field.hint; vertical-alignment: center; color: Style.hint; font-size: 14px * Style.z; overflow: elide; }
+                preview := PathPreview { width: parent.width;
+                    path: self.visible ? root.content : ""; directory: root.field.kind == "folder" || root.field.kind == "mount";
+                    visible: !input.has-focus && root.content != "" && (root.browseable || (root.field.kind == "text" && (root.field.key == "@source" || root.field.key == "recipient" || root.field.key == "private-key")));
+                }
                 input := TextInput {
+                    opacity: preview.visible ? 0 : 1;
                     enabled: root.enabled;
                     width: parent.width; height: parent.height; horizontal-alignment: root.numeric ? center : left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
                     input-type: root.field.kind == "size" ? InputType.decimal
