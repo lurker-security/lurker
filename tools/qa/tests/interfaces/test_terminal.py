@@ -152,6 +152,18 @@ sys.exit(1)
             self.assertNotIn(b"private-name", (self.root / name).read_bytes())
         self.assert_private()
 
+    def test_sudo_terminal_warning_cannot_trigger_a_reply_or_publish_a_path(self):
+        code = HIDDEN + """tty.write(b'sudo: unable to restore terminal settings: Inappropriate ioctl for device\\n')
+tty.write(b'private-name')
+sys.exit(1)
+"""
+        result = self.execute(code, prompts=[], credentials=[], withhold_output=True)
+        self.assertEqual((result['protocol_error'], result['prompts']), ('authorization-prompt', 0))
+        self.assertEqual(result['error_terms'], ['sudo:', 'unable to restore terminal settings',
+                                                 'Inappropriate ioctl for device'])
+        self.assertNotIn(b'private-name', (self.root / 'result.json').read_bytes())
+        self.assert_private()
+
     def test_authorization_text_cannot_trigger_a_reply_or_publish_a_hostname(self):
         code = HIDDEN + "tty.write(b'sudo: unable to resolve host private-name\\n');sys.exit(1)\n"
         result = self.execute(code, prompts=[], credentials=[], withhold_output=True)

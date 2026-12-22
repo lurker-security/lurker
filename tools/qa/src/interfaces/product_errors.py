@@ -13,6 +13,7 @@ TERMS = (
     'gocryptfs mount failed', 'Backend did not confirm a clean close', 'Incomplete initialization retained',
     'mountpoint', 'session registry', 'backing file', 'source identity', 'source file',
     'sudo:', 'doas:', '[sudo]', 'polkit', 'password for', 'a password is required',
+    'unable to restore terminal settings', 'Inappropriate ioctl for device',
     'unable to resolve host', 'unable to open', 'unable to execute', 'unable to allocate',
     'not found', 'not installed', 'unavailable', 'timed out', 'already mounted', 'unsupported',
 )
