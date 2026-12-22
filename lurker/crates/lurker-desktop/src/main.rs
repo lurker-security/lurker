@@ -739,6 +739,17 @@ mod tests {
         fields.set_row_data(index, fs);
         render(&surface);
         snapshot(&surface, "create");
+        let size = || fields.iter().find(|f| f.kind == "size").unwrap();
+        click(&w, 610., 465.);
+        key(&w, "1.5");
+        render(&surface);
+        click(&w, 1164., 465.);
+        render(&surface);
+        snapshot(&surface, "size-units");
+        click(&w, 1164., 580.);
+        render(&surface);
+        assert_eq!(size().value, "1.5");
+        assert_eq!(size().unit, "TiB");
         click(&w, 815., 639.);
         render(&surface);
         click(&w, 815., 483.);

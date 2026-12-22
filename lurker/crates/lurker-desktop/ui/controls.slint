@@ -301,7 +301,15 @@ export component Editor inherits Rectangle {
             TouchArea { mouse-cursor: pointer; clicked => { tick.toggle(); } }
         }
     }
+    property <length> unit-width: 96px * Style.z;
+    if field.kind == "size": Selector {
+        x: parent.width - self.width; width: root.unit-width;
+        value: root.field.unit; items: ["MiB", "GiB", "TiB"];
+        choose(v) => { root.unit(v); }
+    }
     if field.kind != "flag" && field.kind != "select": Rectangle {
+        x: 0;
+        width: parent.width - (root.field.kind == "size" ? root.unit-width + 12px * Style.z : 0px);
         opacity: root.enabled ? 1 : 0.45;
         background: root.enabled ? Style.field : Style.disabled; border-color: input.has-focus ? Style.highlight : Style.field-edge; border-width: input.has-focus ? 2px : 1px;
         border-radius: 8px * Style.z;
@@ -323,11 +331,6 @@ export component Editor inherits Rectangle {
                         } else { root.edit(self.text); }
                     }
                 }
-            }
-            if root.field.kind == "size": Selector {
-                y: 0; width: 108px * Style.z;
-                value: root.field.unit; items: ["MiB", "GiB", "TiB"];
-                choose(v) => { root.unit(v); }
             }
             if root.browseable || root.secret: Rectangle {
                 width: 40px * Style.z;
