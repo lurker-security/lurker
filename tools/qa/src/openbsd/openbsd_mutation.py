@@ -11,6 +11,39 @@ from .openbsd_program import AUDITOR_SOURCE
 from .openbsd_state import installed_state
 
 
+def verify_finished_probe(previous):
+    """All read-only queries finished before the host rejected the process listing."""
+    import os
+
+    def read(path):
+        return load_json(root_path(path, single=True).read_bytes())
+
+    intent = read(previous/'intent.json')
+    pid = intent['worker_pid']
+    if intent['schema'] != 1 or intent['stage_before'] != 'installed' or type(pid) is not int or pid <= 1:
+        raise ValueError('The OpenBSD probe has an invalid worker record')
+    try:
+        os.getpgid(pid)
+    except ProcessLookupError:
+        pass
+    else:
+        raise ValueError('The OpenBSD probe worker ID is still in use')
+    names = {p.name for p in previous.iterdir()}
+    count = len(names) - 2
+    if count < 2 or names != {'intent.json', 'request.json', *(f'lifecycle-query-{i}' for i in range(1, count+1))}:
+        raise ValueError('The OpenBSD probe has an incomplete journal')
+    listing = ['/bin/ps', '-ax', '-o', 'pid=', '-o', 'stat=', '-o', 'lstart=', '-o', 'comm=']
+    for number in range(1, count+1):
+        root = previous/f'lifecycle-query-{number}'
+        command = read(root/'intent.json')['argv']
+        process = read(root/'process.json')
+        result = read(root/'result.json')
+        expected = command == listing if number == count else command[:1] == ['/usr/sbin/pkg_info']
+        if (not expected or process['argv'] != command or process['pid'] != read(root/'pid.json')['pid']
+                or result['process'] != process or result['exit'] != 0):
+            raise ValueError('The OpenBSD probe has an unresolved native query')
+
+
 def mutate_openbsd(data, *, recovery_boot=None):
     import fcntl
     import os
@@ -93,20 +126,26 @@ def mutate_openbsd(data, *, recovery_boot=None):
                     or re.fullmatch('[a-f0-9]{32}', pending['attempt']) is None):
                 raise ValueError('OpenBSD pending action has an invalid identity')
             previous = actions/pending['attempt']
-            if not (previous/'result.json').exists():
-                raise ValueError('OpenBSD action is unresolved; retain its original worker, native process and intent')
             request = load_json(root_path(previous/'request.json', single=True).read_bytes())
-            terminal = load_json(root_path(previous/'result.json', single=True).read_bytes())
-            if (request.get('lock') != owner or request.get('transaction') != transaction or request.get('action') != pending['action']
-                    or request.get('attempt') != pending['attempt'] or terminal.get('transaction') != transaction
-                    or terminal.get('attempt') != pending['attempt'] or terminal.get('action') != pending['action']
-                    or terminal.get('sha256') != candidate['sha256'] or terminal.get('stage') not in stages
-                    or type(terminal.get('exit')) is not int):
-                raise ValueError('OpenBSD terminal result does not complete its original pending action')
+            if request != dict(schema=1, transaction=transaction, lock=owner, **pending):
+                raise ValueError('The OpenBSD pending request changed')
+            if (previous/'result.json').exists():
+                terminal = load_json(root_path(previous/'result.json', single=True).read_bytes())
+                if (terminal.get('transaction') != transaction or terminal.get('attempt') != pending['attempt']
+                        or terminal.get('action') != pending['action'] or terminal.get('sha256') != candidate['sha256']
+                        or terminal.get('stage') not in stages or type(terminal.get('exit')) is not int):
+                    raise ValueError('OpenBSD terminal result does not complete its original pending action')
+                stage = terminal['stage']
+            elif action == 'restore' and state['stage'] == 'installed' and pending['action'] == 'probe' and not after_reboot:
+                # The original probe held this same lock and could not change the package.
+                stage = state['stage']
+                verify_finished_probe(previous)
+            else:
+                raise ValueError('The OpenBSD action is unresolved')
             journal = root_directory(root/'reconciliations')/attempt
             journal.mkdir(mode=0o700)
-            verify_stage(terminal['stage'], snapshot())
-            state = {'schema': 1, 'stage': terminal['stage'], 'pending': None}
+            verify_stage(stage, snapshot())
+            state = {'schema': 1, 'stage': stage, 'pending': None}
             save_record(state_path, state)
         action_root = actions/attempt
         if action_root.exists():
@@ -191,7 +230,7 @@ def mutate_openbsd(data, *, recovery_boot=None):
         return result
 
 
-FUNCTIONS = (retire_private_directories, observe_files, inspect_database, package_command, retire_directories, active_references, installed_state, mutate_openbsd)
+FUNCTIONS = (retire_private_directories, observe_files, inspect_database, package_command, retire_directories, active_references, installed_state, verify_finished_probe, mutate_openbsd)
 MUTATION_SOURCE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in FUNCTIONS)
 ROOT_MUTATE = MUTATION_SOURCE + '''
 import sys

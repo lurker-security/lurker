@@ -137,6 +137,11 @@ Match the refusal receipt and both names to the original private file.
 Verify the session, both mounts, the vnode and the UFS2 filesystem ID.
 Use the installed CLI to close the image. Keep the original failure.
 
+OpenBSD can omit the start time of a zombie process. Accept the short
+row only for state `Z`. After a failed read-only package check, verify
+the worker exit and each completed query before restoration. Check the
+installed files and all active references again. Keep the failed record.
+
 FreeBSD can load two GEOM classes on the first GELI ZFS file test.
 Accept the new `ZFS::ZVOL` and `ZFS::VDEV` classes only as an empty pair.
 Require no references to either class and no other change to mounts or
