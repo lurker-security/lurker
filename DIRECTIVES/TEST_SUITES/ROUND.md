@@ -149,6 +149,16 @@ Check all three process identities before and after native release.
 Require an empty fixture and the original inventory. Do not send a signal
 or repeat the create command.
 
+The Linux adapter accepts one new `binfmt_misc` mount on the original
+systemd automount at `/proc/sys/fs/binfmt_misc`. Require the same parent,
+the kernel filesystem and the `nodev`, `noexec` and `nosuid` options.
+All other mounts must match. Check each new loop device for zero size
+and no backing file, mount, holder or dependent device.
+
+For a retired CLI vault, verify the original grant, the closed state,
+the retirement record and the current inventory before restoration.
+Do not repeat a completed close or remove an unrelated mount.
+
 For Linux V01 with LUKS1 and XFS, a final helper check can finish late.
 Verify the original exit record, process IDs, file and mount. Use normal
 close only. Do not repeat the open or change the case result.

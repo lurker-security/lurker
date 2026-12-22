@@ -261,6 +261,11 @@ Setup, Build and packaging tests outside this work.
 - [ ] Check the installed release of the empty openSUSE fixture.
   Repeat S03 and the blocked cases. Keep the original failure and
   the 127 blocked cases in the second report.
+- [x] Check the Linux inventory after systemd activates the original
+  `binfmt_misc` automount. All 59 local checks passed. The executor and
+  recovery checks matched the archived Arch Linux observations.
+- [ ] Verify the retired Arch Linux vault and release the host lock
+  with the installed command. Repeat the 93 blocked cases.
 - [x] Use the same macOS session checks for executor release and recovery.
   The 51 macOS checks and 38 report and session checks passed.
   A busy close kept its failure. A changed session or an active mount
