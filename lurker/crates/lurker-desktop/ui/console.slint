@@ -1,0 +1,72 @@
+import { ScrollView } from "std-widgets.slint";
+import { Style } from "theme.slint";
+import { Press } from "controls.slint";
+
+export component ConsoleDialog inherits Rectangle {
+    in property <string> output;
+    in property <bool> current;
+    in property <bool> new-password;
+    callback reply(string, string);
+    function send(choice: string) {
+        root.reply(choice, input.text);
+        input.text = "";
+        input.focus();
+    }
+    property <bool> compact: self.width < 610px * Style.z;
+    property <bool> short: self.height < 400px * Style.z;
+    background: Style.overlay;
+    TouchArea {}
+    changed output => { area.viewport-y = min(0px, area.height - area.viewport-height); }
+    Rectangle {
+        width: min(parent.width - 12px * Style.z, 730px * Style.z);
+        height: min(parent.height - 12px * Style.z, 460px * Style.z);
+        border-radius: 15px * Style.z;
+        background: Style.dialog; border-color: Style.dialog-edge; border-width: 1px;
+        VerticalLayout {
+            padding: (root.short || root.compact ? 8px : 26px) * Style.z;
+            spacing: (root.short ? 5px : 12px) * Style.z;
+            Text { text: "VeraCrypt"; font-size: (root.short ? 17px : 25px) * Style.z; color: Style.ink; font-weight: 700; }
+            area := ScrollView {
+                viewport-width: self.visible-width;
+                VerticalLayout {
+                    alignment: start; spacing: 8px * Style.z;
+                    Text {
+                        text: "Follow the native prompts. Send a saved credential only at its password prompt.";
+                        wrap: word-wrap; font-size: 15px * Style.z; color: Style.secondary;
+                    }
+                    Text {
+                        text: root.output; wrap: char-wrap; color: Style.ink;
+                        font-family: Style.mono; font-size: 14px * Style.z;
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px * Style.z;
+                Rectangle {
+                    background: Style.field; border-width: 1px; border-radius: 8px * Style.z;
+                    border-color: input.has-focus ? Style.highlight : Style.field-edge;
+                    if input.text == "": Text {
+                        x: 14px * Style.z; text: root.compact ? "Reply or Enter" : "Reply or leave blank for Enter";
+                        font-size: 15px * Style.z; vertical-alignment: center; color: Style.hint;
+                    }
+                    input := TextInput {
+                        x: 14px * Style.z; width: parent.width - 28px * Style.z;
+                        horizontal-alignment: left; vertical-alignment: center;
+                        color: Style.ink; font-size: 15px * Style.z;
+                        input-type: password; single-line: true; accessible-label: "VeraCrypt reply";
+                        init => { self.focus(); }
+                        accepted => { root.send("typed"); }
+                    }
+                }
+                Press { label: "Send"; primary: true; width: 100px * Style.z; clicked => { root.send("typed"); } }
+            }
+            HorizontalLayout {
+                spacing: (root.compact ? 4px : 10px) * Style.z;
+                Press { label: "Cancel"; compact: root.compact; clicked => { root.send("cancel"); } }
+                Rectangle { horizontal-stretch: 1; }
+                if root.current: Press { label: root.compact ? "Send current" : "Send current passphrase"; compact: root.compact; clicked => { root.send("current"); } }
+                if root.new-password: Press { label: root.compact ? "Send new" : "Send new passphrase"; compact: root.compact; clicked => { root.send("new"); } }
+            }
+        }
+    }
+}

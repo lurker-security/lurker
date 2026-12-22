@@ -1,3 +1,5 @@
+import { PathPreview, Paths } from "path-preview.slint";
+export { Paths }
 import { ScrollView } from "std-widgets.slint";
 import { Style, Appearance } from "theme.slint";
 import { AppearanceSwitch } from "appearance-switch.slint";
@@ -10,201 +12,32 @@ import "fonts/JetBrainsMono-Regular.ttf";
 import "fonts/JetBrainsMono-Medium.ttf";
 
 export struct Entry { group: string, name: string, title: string, icon: image }
-export struct Field { key: string, label: string, value: string, hint: string, kind: string, choices: [string], reasons: [string] }
+import { ConsoleDialog } from "console.slint";
+import { Expander } from "expander.slint";
+import { Alternative, Field, Tick, Small, Rule, ChoiceRow, Press, Selector, Editor } from "controls.slint";
+export { Field, Alternative }
 
-component Small inherits Text {
-    font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
-    letter-spacing: 1.35px * Style.z; color: Style.highlight;
-    vertical-alignment: center;
-}
-component Rule inherits Rectangle { height: 1px; background: Style.edge; }
-component ModeChoice inherits Rectangle {
-    in property <string> label;
-    in property <string> reason;
-    in property <bool> selected;
-    in property <bool> busy;
-    property <bool> available: !busy && reason == "";
-    callback choose;
-    accessible-role: button;
-    accessible-enabled: available;
-    accessible-label: label + (selected ? ", selected" : "") + (reason == "" ? "" : ", " + reason);
-    accessible-action-default => { if root.available { root.choose(); } }
-    height: 36px * Style.z;
-    border-radius: 8px * Style.z;
-    border-width: keys.has-focus || selected ? 2px : 1px;
-    border-color: keys.has-focus ? Style.ink : selected ? Style.accent : Style.button-edge;
-    background: !available ? Style.disabled : selected ? Style.primary : hit.has-hover ? Style.button-hover : Style.button;
-    Text {
-        text: root.label;
-        color: !root.available ? Style.muted-option : root.selected ? white : Style.ink;
-        font-size: 14px * Style.z; font-weight: 600;
-        vertical-alignment: center; horizontal-alignment: center;
-    }
-    keys := FocusScope {
-        enabled: root.available;
-        key-pressed(event) => {
-            if root.available && (event.text == Key.Return || event.text == Key.Space) {
-                root.choose();
-                return accept;
-            }
-            return reject;
-        }
-    }
-    hit := TouchArea {
-        enabled: root.available;
-        mouse-cursor: pointer;
-        clicked => { keys.focus(); root.choose(); }
-    }
+import { CloseAll } from "close-all.slint";
+import { SessionPage, SessionRow, SessionKind, Detail, RowPath } from "sessions.slint";
+export { SessionRow, SessionKind, Detail }
+
+component FormRule inherits Rectangle {
+    height: 1px;
+    Rule { x: 20px * Style.z; width: parent.width - 34px * Style.z; background: Style.divider; }
 }
 
-component Press inherits Rectangle {
-    in property <string> label;
-    in property <bool> primary;
-    in property <bool> enabled: true;
-    in property <image> icon;
-    in property <bool> has-icon;
-    callback clicked;
-    height: 44px * Style.z;
-    border-radius: 9px * Style.z;
-    border-width: 1px;
-    property <color> label-color: root.primary && (root.enabled || !Style.light) ? white : Style.ink;
-    border-color: root.primary && (root.enabled || !Style.light) ? Style.accent : Style.button-edge;
-    background: !root.enabled ? Style.disabled : root.primary ? (touch.has-hover ? Style.primary-hover : Style.primary) : (touch.has-hover ? Style.button-hover : Style.button);
-    accessible-role: button; accessible-label: root.label;
-    HorizontalLayout {
-        alignment: center; spacing: 10px * Style.z;
-        if root.has-icon: Image { width: 17px * Style.z; source: root.icon; colorize: root.label-color; image-fit: contain; }
-        Text { text: root.label; color: root.label-color; font-weight: 600; font-size: 15px * Style.z; vertical-alignment: center; }
+component FormPanel inherits Rectangle {
+    in property <bool> framed: true;
+    background: framed ? Style.panel : transparent;
+    border-radius: 13px * Style.z;
+    border-color: Style.panel-edge;
+    border-width: framed ? 1px : 0px;
+    // Leave the border outside the first and last rows' padding.
+    VerticalLayout {
+        alignment: start;
+        padding-top: root.border-width; padding-bottom: root.border-width;
+        @children
     }
-    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
-}
-component Selector inherits Rectangle {
-    in property <string> value;
-    in property <[string]> items;
-    in property <[string]> reasons;
-    in property <bool> filesystem: false;
-    property <bool> is-default: filesystem && items.length > 0 && value == items[0];
-    property <string> default-reason: is-default && reasons.length > 0 ? reasons[0] : "";
-    callback choose(string);
-    height: 37px * Style.z; border-radius: 8px * Style.z;
-    background: Style.selector; border-color: touch.has-hover ? Style.selector-hover : Style.selector-edge; border-width: 1px;
-    accessible-role: combobox; accessible-label: root.value;
-    HorizontalLayout { padding-left: 14px * Style.z; padding-right: 13px * Style.z;
-        Text { text: root.value == "luks2" ? "LUKS2" : root.value == "luks1" ? "LUKS1" : root.value == "veracrypt" ? "VeraCrypt" : root.value == "openssl" ? "OpenSSL CMS" : root.value == "gnupg" ? "GnuPG" : root.value; font-size: 15px * Style.z; font-weight: 500; color: Style.ink; vertical-alignment: center; overflow: elide; }
-        if root.is-default: Text {
-            text: root.default-reason != "" ? root.default-reason : "Default";
-            color: root.default-reason != "" ? Style.hint : Style.secondary;
-            font-size: 13px * Style.z; vertical-alignment: center; overflow: elide;
-            horizontal-alignment: right;
-        }
-        if root.is-default: Rectangle { width: 10px * Style.z; }
-        Image { source: @image-url("icons/chevron-down.svg"); width: 16px * Style.z; colorize: Style.secondary; image-fit: contain; }
-    }
-    touch := TouchArea { enabled: root.items.length > 0; mouse-cursor: self.enabled ? pointer : default; clicked => { menu.show(); } }
-    menu := PopupWindow {
-        y: root.filesystem ? -self.height - 2px : root.height + 2px; width: root.reasons.length > 0 && !root.filesystem ? 400px * Style.z : root.width; height: min(7, root.items.length) * 38px * Style.z + 2px;
-        close-policy: close-on-click-outside;
-        Rectangle { background: Style.popover; border-color: Style.edge; border-width: 1px; border-radius: 8px * Style.z; drop-shadow-blur: 12px; drop-shadow-color: Style.popover-shadow; }
-        ScrollView {
-            VerticalLayout { padding: 1px;
-                for item[i] in root.items: row := Rectangle {
-                    height: 38px * Style.z;
-                    property <string> reason: i < root.reasons.length ? root.reasons[i] : "";
-                    property <bool> available: reason == "";
-                    background: !available ? transparent : option.has-hover ? Style.option-hover : item == root.value ? Style.option-selected : transparent;
-                    accessible-role: list-item;
-                    accessible-label: item + (reason != "" ? " · " + reason : "");
-                    accessible-enabled: available;
-                    HorizontalLayout {
-                        padding-left: 14px * Style.z; padding-right: 16px * Style.z; spacing: 12px * Style.z;
-                        Text { text: item; color: row.available ? Style.ink : Style.muted-option; font-size: 15px * Style.z; vertical-alignment: center; }
-                        if root.filesystem || row.reason != "": Text {
-                            text: row.reason != "" ? row.reason : i == 0 ? "Default" : "";
-                            color: row.available ? Style.secondary : Style.muted-option;
-                            horizontal-stretch: 1; horizontal-alignment: right; vertical-alignment: center;
-                            font-size: 13px * Style.z; overflow: elide;
-                        }
-                    }
-                    option := TouchArea {
-                        enabled: parent.available;
-                        mouse-cursor: self.enabled ? pointer : default;
-                        clicked => {
-                            // Closing the popup disposes this row and its selected value.
-                            if item != root.value { root.choose(item); }
-                            menu.close();
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-component Editor inherits Rectangle {
-    in property <Field> field;
-    callback edit(string);
-    callback browse;
-    property <bool> reveal;
-    property <string> content;
-    init => { root.content = root.field.value; }
-    changed field => {
-        if root.content != root.field.value { root.content = root.field.value; }
-        if root.content == "" { root.reveal = false; }
-    }
-    property <bool> secret: field.kind == "secret";
-    property <bool> browseable: field.kind == "file" || field.kind == "save" || field.kind == "folder";
-    height: 39px * Style.z;
-    if field.kind == "select": Selector { items: root.field.choices; filesystem: root.field.key == "filesystem"; reasons: root.field.reasons; value: root.field.value; choose(v) => { root.edit(v); } }
-    if field.kind == "flag": HorizontalLayout {
-        spacing: 12px * Style.z; alignment: start;
-        Rectangle { y: 13px * Style.z; width: 19px * Style.z; height: self.width; border-color: Style.flag-edge; border-width: 1px; border-radius: 8px * Style.z;
-            background: root.field.value == "yes" ? Style.accent : Style.popover;
-            if root.field.value == "yes": Image { source: @image-url("icons/check.svg"); colorize: white; }
-        }
-        Text { text: root.field.hint; color: Style.secondary; font-size: 14px * Style.z; vertical-alignment: center; }
-    }
-    if field.kind == "flag": TouchArea { mouse-cursor: pointer; clicked => { root.edit(root.field.value == "yes" ? "" : "yes"); } }
-    if field.kind != "flag" && field.kind != "select": Rectangle {
-        background: Style.field; border-color: input.has-focus ? Style.highlight : Style.field-edge; border-width: input.has-focus ? 2px : 1px;
-        border-radius: 8px * Style.z;
-        HorizontalLayout { padding-left: 13px * Style.z; padding-right: 4px * Style.z; spacing: 5px * Style.z;
-            Rectangle {
-                clip: true;
-                if input.text == "": Text { width: parent.width; horizontal-alignment: left; text: root.field.hint; vertical-alignment: center; color: Style.hint; font-size: 14px * Style.z; overflow: elide; }
-                input := TextInput {
-                    width: parent.width; height: parent.height; horizontal-alignment: left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
-                    input-type: root.secret && !root.reveal ? InputType.password : InputType.text;
-                    selection-background-color: Style.accent; selection-foreground-color: white;
-                    accessible-label: root.field.label;
-                    edited => { root.edit(self.text); }
-                }
-            }
-            if root.browseable || root.secret: Rectangle {
-                width: 40px * Style.z;
-                Image { width: 18px * Style.z; x: (parent.width - self.width) / 2; source: root.secret ? (root.reveal ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg")) : @image-url("icons/folder.svg"); image-fit: contain; colorize: bt.has-hover ? Style.highlight : Style.secondary; }
-                bt := TouchArea { mouse-cursor: pointer; clicked => { if root.secret { root.reveal = !root.reveal; } else { root.browse(); } } }
-            }
-        }
-    }
-}
-
-export struct SessionRow {
-    state: string, kind: string, method: string, source: string, point: string,
-    details: string, mounted: bool, vault: bool
-}
-
-component SessionCell inherits Text {
-    color: Style.ink; vertical-alignment: center; overflow: elide;
-    font-size: 13px * Style.z; horizontal-stretch: 1;
-}
-component SessionLine inherits HorizontalLayout {
-    in property <SessionRow> entry;
-    in property <bool> heading;
-    padding-left: 10px * Style.z; padding-right: 10px * Style.z; spacing: 8px * Style.z;
-    SessionCell { width: 145px * Style.z; text: root.heading ? "State" : root.entry.state; }
-    SessionCell { width: 68px * Style.z; text: root.heading ? "Kind" : root.entry.kind; }
-    SessionCell { width: 90px * Style.z; text: root.heading ? "Method" : root.entry.method; }
-    SessionCell { text: root.heading ? "Source" : root.entry.source; }
-    SessionCell { text: root.heading ? "Mountpoint" : root.entry.point; }
 }
 
 export component MainWindow inherits Window {
@@ -212,18 +45,35 @@ export component MainWindow inherits Window {
     in-out property <Appearance> appearance <=> Style.appearance;
     callback save-appearance(Appearance);
     preferred-width: 1160px; preferred-height: 820px;
-    min-width: 920px * Style.z; min-height: 620px * Style.z;
+    min-width: 800px; min-height: 560px;
+    in-out property <float> zoom <=> Style.z;
     background: Style.paper; default-font-family: "Inter Tight";
     in-out property <int> tab;
     in-out property <[Entry]> actions;
     in-out property <string> action;
     in-out property <[SessionRow]> session-rows;
-    in-out property <int> session-index;
-    property <SessionRow> selected-session: session-rows[session-index];
+    in-out property <int> live-count;
+    in-out property <int> bulk-mode;
+    callback close-all(bool);
+    in-out property <int> detail-index: -1;
+    out property <bool> details-open: detail-index >= 0;
+    in-out property <int> inspection-revision;
+    in-out property <string> inspection-status;
+    in-out property <[Detail]> metadata-fields;
+    in-out property <[Detail]> slot-fields;
+    in-out property <int> dialog-row: -1;
+    in-out property <int> device-row: -1;
+    out property <bool> session-dialog: dialog-row >= 0;
+    out property <bool> dialog-live: session-dialog && dialog-row < live-count;
+    out property <int> form-tab: session-dialog ? (session-rows[dialog-row].kind == SessionKind.directory ? 1 : 0) : tab;
+    callback session-edit(int, string, string);
+    callback session-activate(int, string);
+    callback session-add();
+    callback cancel-dialog();
     callback session-action(string);
-    in-out property <bool> advanced;
-    in-out property <int> basic-count;
-    callback more;
+    callback hide-details();
+    pure callback valid-number(string, int, int) -> bool;
+    pure callback step-value(string, int, int, int) -> string;
     callback destination-edited;
     callback choose-mode(string);
     in-out property <bool> mode-visible;
@@ -236,8 +86,6 @@ export component MainWindow inherits Window {
     in-out property <string> mode-detail;
     in-out property <bool> filesystem-device;
     in-out property <int> filesystem-revision;
-    callback credential(string);
-    in-out property <[string]> credentials;
     in-out property <string> auth;
     in-out property <string> heading;
     in-out property <string> description;
@@ -247,8 +95,14 @@ export component MainWindow inherits Window {
     in-out property <[string]> method-reasons;
     in-out property <[Field]> fields;
     in-out property <bool> busy;
+    in-out property <bool> console-active;
+    in-out property <string> console-output;
+    in-out property <bool> console-current;
+    in-out property <bool> console-new;
+    callback console-reply(string, string);
     in-out property <bool> dragging;
     in-out property <string> message;
+    in-out property <string> result-heading;
     in-out property <bool> short-message;
     in-out property <bool> error;
     in-out property <bool> confirm;
@@ -257,8 +111,11 @@ export component MainWindow inherits Window {
     callback shredder-submit(bool);
     public function dismiss() {
         root.countdown = 0;
+        root.bulk-mode = 0;
         root.message = "";
+        root.result-heading = "";
         root.device-names = [];
+        root.device-row = -1;
         root.confirm = false;
     }
     function approve() {
@@ -276,43 +133,418 @@ export component MainWindow inherits Window {
     }
 
     in-out property <bool> can-drop;
-    in-out property <bool> device-picker;
+    in-out property <bool> device-target;
+    in-out property <bool> mount-target;
+    callback expand(int, int);
+    callback generate-into(int);
+    in-out property <bool> upgrade;
     callback change-tab(int);
     callback choose-action(string);
     callback choose-method(string);
     callback submit(bool);
+    callback unmount-only();
     callback browse(int);
     callback reset;
     callback devices;
     callback choose-device(int);
     in-out property <[string]> device-names;
-    property <length> rail: 248px * Style.z;
-    property <length> gutter: 46px * Style.z;
-    property <bool> shredder: tab == 3;
-    // Move focus off the form while a result or confirmation covers it.
-    changed message => { if root.message != "" { dialog-keys.focus(); } }
-    changed device-names => { if root.device-names.length > 0 { dialog-keys.focus(); } }
-    dialog-keys := FocusScope {
-        width: 0px; height: 0px;
+    property <bool> narrow: self.width < (details-open ? 1028px : 890px) * Style.z;
+    property <bool> short: self.height < 510px * Style.z;
+    property <bool> drawer;
+    property <length> rail: narrow ? 0px : 248px * Style.z;
+    property <length> header: (short ? 50px : narrow ? 60px : 72px) * Style.z;
+    property <length> footer: (short ? 56px : 78px) * Style.z;
+    property <length> form-space: form-keys.width - 2 * gutter - 12px - 34px * Style.z;
+    property <length> gutter: max((form-keys.width - 980px * Style.z) / 2, clamp((form-keys.width - 650px * Style.z) * 0.18, 12px * Style.z, 46px * Style.z));
+    property <[string]> tabs: ["Vault", "Directory", "File", "Utilities"];
+    changed narrow => { root.drawer = false; }
+    property <bool> shredder: action == "scramble" || action == "shred";
+    in-out property <string> generated;
+    in-out property <int> scope;
+    in-out property <[string]> scopes;
+    in-out property <[string]> scope-reasons;
+    callback choose-scope(int);
+    property <bool> generating: group == "Generation";
+    property <[string]> generators: ["generatePassphrase", "generateKeyFile", "generateKeyPair"];
+    in-out property <string> page;
+    in-out property <string> button-label;
+    in-out property <[string]> variants;
+    in-out property <[string]> variant-labels;
+    in-out property <int> variant-index;
+    property <bool> scoped: action == "benchmark" || action == "check";
+    property <bool> grouped: group == "Keys" || group == "Metadata" || generating || scoped;
+    property <bool> show-selector: !session-dialog && (generating || scoped
+        || (group == "Keys" && tab == 0) || (group == "Metadata" && tab != 2));
+    property <bool> show-methods: methods.length > 0 && !dialog-live;
+    property <string> upstream: !show-methods ? ""
+        : method == "luks1" || method == "luks2" ? "https://gitlab.com/cryptsetup/cryptsetup"
+        : method == "veracrypt" ? "https://veracrypt.io/"
+        : method == "gocryptfs" ? "https://nuetzlich.net/gocryptfs/"
+        : method == "cryfs" ? "https://www.cryfs.org/"
+        : method == "cryptomator" ? "https://cryptomator.org/"
+        : method == "age" ? "https://age-encryption.org/"
+        : method == "gnupg" ? "https://gnupg.org/"
+        : method == "openssl" ? "https://openssl.org/"
+        : method == "apple" || method == "apfs" ? "https://www.apple.com/"
+        : method == "geli" ? "https://www.freebsd.org/"
+        : method == "cgd" ? "https://www.netbsd.org/"
+        : method == "softraid" || method == "raid1c" ? "https://www.openbsd.org/"
+        : method == "pefs" ? "https://pefs.io/"
+        : "";
+    in-out property <[string]> method-labels;
+    in-out property <int> method-index;
+    property <int> hovered-method: -1;
+    property <int> inspected-method: hovered-method >= 0 ? hovered-method : method-index;
+    out property <string> method-notice: !dialog-live && inspected-method >= 0 && inspected-method < method-reasons.length
+        ? method-reasons[inspected-method] : "";
+    callback choose-variant(int);
+    changed session-dialog => { if session-dialog { form-keys.focus(); } }
+    changed tab => { nav.viewport-y = 0; }
+    changed action => { form.viewport-y = 0; root.hovered-method = -1; }
+    changed method => { form.viewport-y = 0; }
+
+    property <length> form-height: (258px + root.fields.length * 58px
+        + (root.dialog-live ? 0px : 76px)
+        + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
+
+    workspace := Rectangle {
+        width: root.width; height: root.height;
+        Rectangle { x: 0; y: 0; width: parent.width; height: root.header; background: Style.bar;
+            if root.narrow: Rectangle {
+                x: 8px * Style.z; width: Style.control-height; height: self.width;
+                border-radius: 8px * Style.z; background: menu-hit.has-hover ? Style.zoom-hover : transparent;
+                accessible-role: button; accessible-label: "Open navigation";
+                accessible-action-default => { root.drawer = true; }
+                for line in [-1, 0, 1]: Rectangle {
+                    width: 18px * Style.z; height: 2px * Style.z;
+                    y: (parent.height - self.height) / 2 + line * 6px * Style.z;
+                    background: Style.ink; border-radius: 1px * Style.z;
+                }
+                menu-hit := TouchArea { mouse-cursor: pointer; clicked => { root.drawer = true; } }
+            }
+            if root.width < 470px * Style.z: Selector {
+                x: 58px * Style.z; width: 122px * Style.z; items: root.tabs; value: root.tabs[root.tab];
+                choose(v) => { root.change-tab(v == "Vault" ? 0 : v == "Directory" ? 1 : v == "File" ? 2 : 3); }
+            }
+            if root.width >= 470px * Style.z: Rectangle {
+                property <length> left: root.narrow ? 54px * Style.z : root.rail;
+                property <length> space: parent.width - left - 128px * Style.z;
+                width: min(504px * Style.z, space - 12px * Style.z);
+                x: left + (space - self.width) / 2; height: 42px * Style.z; border-radius: 12px * Style.z;
+                background: Style.tabs; border-width: 1px; border-color: Style.tabs-edge;
+                HorizontalLayout { padding: 4px * Style.z; spacing: 2px * Style.z;
+                    for item[i] in root.tabs: Rectangle {
+                        border-radius: 8px * Style.z;
+                        background: root.tab == i ? Style.tab : tt.has-hover ? Style.tab-hover : transparent;
+                        border-width: 1px; border-color: root.tab == i ? Style.tab-edge : transparent;
+                        accessible-role: button; accessible-label: item;
+                        HorizontalLayout { spacing: 8px * Style.z; alignment: center;
+                            if root.width >= 620px * Style.z: Image { width: 17px * Style.z; image-fit: contain; source: i == 0 ? @image-url("icons/drive.svg") : i == 1 ? @image-url("icons/folder.svg") : i == 2 ? @image-url("icons/file.svg") : @image-url("icons/sparkle.svg"); colorize: root.tab == i ? Style.tab-ink : Style.tab-icon; }
+                            Text { text: item; color: root.tab == i ? Style.tab-ink : Style.tab-label; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
+                        }
+                        tt := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.change-tab(i); } }
+                    }
+                }
+            }
+            HorizontalLayout { x: parent.width - self.width - (root.narrow ? 10px : 24px) * Style.z; width: 108px * Style.z; spacing: 4px * Style.z;
+                for label[i] in ["−","100%","+"]: Rectangle {
+                    y: (parent.height - self.height) / 2; height: 30px * Style.z; width: (i == 1 ? 44px : 28px) * Style.z;
+                    background: zt.has-hover ? Style.zoom-hover : transparent; border-radius: 7px;
+                    Text { text: i == 1 ? round(Style.z * 100) + "%" : label; font-weight: 500; font-size: (i == 1 ? 13px : 19px) * Style.z; color: Style.zoom; horizontal-alignment: center; vertical-alignment: center; }
+                    zt := TouchArea { mouse-cursor: pointer; clicked => { Style.z = i == 1 ? 1 : clamp(round(Style.z * 10) + (i == 0 ? -1 : 1), 8, 25) / 10; } }
+                }
+            }
+            Rule { x: root.rail; width: parent.width - root.rail; y: parent.height - 1px; }
+        }
+        Rectangle {
+            x: root.rail; y: root.header;
+            width: parent.width - root.rail; height: parent.height - root.header;
+            if root.action == "session" || root.session-dialog: SessionPage {
+                rows: root.session-rows; live-count: root.live-count;
+                selected: root.detail-index; metadata: root.metadata-fields;
+                status: root.inspection-status; slots: root.slot-fields;
+                dismiss => { root.hide-details(); }
+                busy: root.busy || root.session-dialog || root.bulk-mode != 0;
+                edit(index, key, value) => { root.session-edit(index, key, value); }
+                activate(index, item) => { root.session-activate(index, item); }
+                add => { root.session-add(); }
+                CloseAll {
+                    height: root.details-open && root.short && root.bulk-mode == 0 ? 0px : root.footer;
+                    visible: self.height > 0px;
+                    enabled: root.live-count > 0 && !root.busy && !root.session-dialog
+                        && root.message == "" && root.device-names.length == 0;
+                    pending <=> root.bulk-mode;
+                    close-all(force) => { root.close-all(force); }
+                }
+            }
+        }
+    if root.bulk-mode != 0: TouchArea { y: 0; height: workspace.height - root.footer; }
+    if root.session-dialog: Rectangle { background: Style.overlay; TouchArea {} }
+    form-keys := FocusScope {
+        visible: root.action != "session";
+        enabled: self.visible && !root.drawer;
+        x: root.session-dialog ? (workspace.width - self.width) / 2 : root.rail;
+        y: root.session-dialog ? (workspace.height - self.height) / 2 : root.header;
+        width: root.session-dialog ? min(workspace.width - (root.narrow ? 12px : 60px) * Style.z, 910px * Style.z) : workspace.width - root.rail;
+        height: root.session-dialog ? min(workspace.height - (root.short ? 12px : 60px) * Style.z, root.form-height) : workspace.height - root.header;
         key-pressed(event) => {
-            if event.text == Key.Escape && (root.message != "" || root.device-names.length > 0) {
-                root.dismiss();
+            if event.text == Key.Escape && root.session-dialog && !root.busy && root.message == "" && root.device-names.length == 0 {
+                root.cancel-dialog();
                 return accept;
             }
             return reject;
         }
+        Rectangle {
+            clip: true;
+            background: Style.paper;
+            border-radius: root.session-dialog ? 16px * Style.z : 0;
+            border-color: Style.dialog-edge; border-width: root.session-dialog ? 1px : 0px;
+            VerticalLayout {
+                form := ScrollView {
+                    viewport-width: self.visible-width;
+                    horizontal-scrollbar-policy: always-off;
+                    changed viewport-height => { self.viewport-y = clamp(self.viewport-y, min(0px, self.visible-height - self.viewport-height), 0px); }
+                    VerticalLayout { alignment: start; padding-left: root.gutter; padding-right: root.gutter; padding-bottom: 26px * Style.z;
+                        VerticalLayout {
+                            padding-top: (root.short ? 12px : 26px) * Style.z;
+                            padding-bottom: (root.short ? 12px : 22px) * Style.z;
+                            spacing: 6px * Style.z;
+                            Text { text: root.heading; font-weight: 700; letter-spacing: -0.65px * Style.z; color: Style.ink; font-size: (root.narrow ? 26px : 32px) * Style.z; wrap: word-wrap; }
+                            if !root.short || root.method-notice != "" || form-keys.height >= 260px * Style.z: Text {
+                                text: root.method-notice == "" ? root.description : root.method-notice;
+                                font-size: 15px * Style.z; color: root.method-notice == "" ? Style.secondary : Style.warning;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if root.show-selector: FormPanel {
+                            ChoiceRow {
+                                inset: true;
+                                label: root.generating ? "Generate" : root.scoped ? "Kind"
+                                    : root.group == "Keys" ? "Action" : "Metadata";
+                                options: root.generating ? ["Secure Passphrase", "Secure Key File", "Secure Key Pair"]
+                                    : root.scoped ? root.scopes : root.variant-labels;
+                                reasons: root.scoped ? root.scope-reasons : [];
+                                selected: root.generating ? (root.action == "generatePassphrase" ? 0 : root.action == "generateKeyFile" ? 1 : 2)
+                                    : root.scoped ? root.scope : root.variant-index;
+                                busy: root.busy;
+                                choose(i) => {
+                                    if root.generating { root.choose-action(root.generators[i]); }
+                                    else if root.scoped { root.choose-scope(i); }
+                                    else { root.choose-variant(i); }
+                                }
+                            }
+                        }
+                        if root.show-selector: Rectangle { height: 12px * Style.z; }
+                        FormPanel {
+                            framed: root.grouped;
+                        if root.can-drop: Rectangle { height: 86px * Style.z;
+                            Rectangle {
+                                x: root.grouped ? 14px * Style.z : 0px; width: parent.width - 2 * self.x;
+                                y: root.grouped ? (parent.height - self.height) / 2 : 0px; height: 68px * Style.z; background: root.dragging ? Style.drop-active : Style.drop; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : Style.drop-edge; border-width: 1px;
+                                HorizontalLayout { alignment: center; spacing: 12px * Style.z;
+                                    Image { source: @image-url("icons/file.svg"); colorize: Style.highlight; width: 22px * Style.z; image-fit: contain; }
+                                    Text { color: Style.highlight; text: root.dragging ? "Release to select this file" : root.form-space < 310px * Style.z ? "Drop or choose a file" : "Drop one file here or choose a file"; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
+                                }
+                                TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { root.browse(-1); } }
+                            }
+                        }
+                        if root.can-drop && root.grouped: FormRule {}
+                        if root.shredder && root.selected-file != "": Rectangle {
+                            background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
+                            VerticalLayout { padding: 20px * Style.z; spacing: 10px * Style.z;
+                                Small { text: "SELECTED FILE"; }
+                                Text { text: root.selected-file; wrap: char-wrap; font-family: Style.mono; font-size: 14px * Style.z; color: Style.ink; }
+                            }
+                        }
+                        if root.show-methods: FormPanel {
+                            framed: !root.grouped;
+                            VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
+                        if root.group == "Recipients" || root.group == "Signatures": HorizontalLayout {
+                            padding-top: Style.row-padding; padding-bottom: Style.row-padding;
+                            Text { text: "Method"; width: 80px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Selector { max-width: 241px * Style.z; min-width: 128px * Style.z; horizontal-stretch: 1; items: root.methods; reasons: root.method-reasons; value: root.method; choose(v) => { root.choose-method(v); } }
+                        }
+                        if root.group != "Recipients" && root.group != "Signatures": ChoiceRow {
+                            label: "Method"; options: root.method-labels; reasons: root.method-reasons;
+                            selected: root.method-index; busy: root.busy;
+                            hovered(i, inside) => {
+                                if inside { root.hovered-method = i; }
+                                else if root.hovered-method == i { root.hovered-method = -1; }
+                            }
+                            choose(i) => { root.choose-method(root.methods[i]); }
+                        }
+                        if root.mode-visible: Rule { background: Style.divider; }
+                        if root.mode-visible: ChoiceRow {
+                            label: "Mode"; options: ["Privileged", "Unprivileged"];
+                            selected: root.effective-mode == "privileged" ? 0 : root.effective-mode == "unprivileged" ? 1 : -1;
+                            busy: root.busy; reasons: [root.admin-reason, root.user-reason];
+                            choose(i) => { root.choose-mode(i == 0 ? "privileged" : "unprivileged"); }
+                        }
+                        if root.mode-visible && root.mode-detail != "": Rule { background: Style.divider; }
+                        if root.mode-visible && root.mode-detail != "": Text {
+                            min-height: 50px * Style.z; wrap: word-wrap;
+                            text: root.mode-detail; color: Style.secondary; font-size: 13px * Style.z;
+                            vertical-alignment: center;
+                        }
+                            }
+                        }
+                        if root.show-methods && root.fields.length > 0 && root.grouped: FormRule {}
+                        if root.show-methods && root.fields.length > 0 && !root.grouped: Rectangle { height: 18px * Style.z; }
+                        if root.fields.length > 0: FormPanel {
+                            framed: !root.grouped;
+                            VerticalLayout {
+                                padding-left: 20px * Style.z; padding-right: 14px * Style.z;
+                        for f[i] in root.fields: VerticalLayout {
+                            property <bool> show-field: (f.depends == "" || f.depends == root.auth || root.auth == "Combined")
+                                && !(f.kind == "size" && root.device-target) && !(f.key == "$new" && root.upgrade);
+                            if i > 0 && show-field: Rule { background: Style.divider; }
+                            if show-field: field-row := VerticalLayout {
+                                property <bool> above: root.form-space < 556px * Style.z && (f.kind != "flag" || root.form-space < 410px * Style.z);
+                                property <length> label-width: above ? 0px : 175px * Style.z;
+                                if field-row.above: Text {
+                                    height: Style.stacked-label-height; text: f.label; vertical-alignment: center;
+                                    color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
+                                }
+                                HorizontalLayout {
+                                    padding-top: field-row.above || f.kind == "flag" ? 0px : Style.row-padding;
+                                    padding-bottom: f.kind == "flag" ? 0px : Style.row-padding;
+                                    if !field-row.above: Text {
+                                        text: f.label;
+                                        width: field-row.label-width; wrap: word-wrap;
+                                        vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
+                                    }
+                                    if f.kind == "mount": Rectangle {
+                                        width: 34px * Style.z; height: Style.control-height;
+                                        Tick {
+                                            x: 0; y: (parent.height - self.height) / 2;
+                                            label: "Mount"; checked: f.checked;
+                                            toggle => { f.checked = !f.checked; root.destination-edited(); }
+                                        }
+                                    }
+                                    property <bool> locked: root.dialog-live && f.key == "@source";
+                                    if locked: PathPreview { height: Style.control-height; path: f.value; directory: root.form-tab == 1; }
+                                    if !locked && f.alternatives.length > 0: Expander {
+                                        field: f;
+                                        expand(index) => { root.expand(i, index); }
+                                        edit(v) => {
+                                            f.value = v; f.pending = false;
+                                            if f.key == "@source" { root.destination-edited(); }
+                                        }
+                                        generate => { root.generate-into(i); }
+                                        browse => { root.browse(i); }
+                                    }
+                                    property <bool> unmount-path: root.form-tab == 1 && root.action == "unmount" && f.key == "@source";
+                                    if !locked && unmount-path: RowPath {
+                                        path: f.value; label: f.hint;
+                                        edit(v) => { f.value = v; root.destination-edited(); }
+                                        choose => { root.browse(i); }
+                                    }
+                                    if !locked && !unmount-path && f.alternatives.length == 0: Editor { field: f;
+                                        valid-number(v) => { return root.valid-number(v, f.minimum, f.maximum); }
+                                        step-value(delta) => { return root.step-value(f.value, f.minimum, f.maximum, delta); }
+                                        unit(v) => { f.unit = v; }
+                                        edit(v) => {
+                                            f.value = v;
+                                            if f.key == "upgrade-kdf" { root.upgrade = v != ""; }
+                                            if f.key == "@source" || f.key == "filesystem" || f.key == "cipher" || f.key == "tag" { root.destination-edited(); }
+                                        }
+                                        browse => { root.browse(i); }
+                                    }
+                                }
+                            }
+                        }
+                            }
+                        }
+                        if root.action == "generatePassphrase": FormRule {}
+                        if root.action == "generatePassphrase": HorizontalLayout {
+                            padding-left: 20px * Style.z; padding-right: 14px * Style.z;
+                            height: 78px * Style.z; spacing: 12px * Style.z;
+                            Rectangle {
+                                y: 17px * Style.z; height: 44px * Style.z; clip: true;
+                                background: Style.field; border-radius: 8px * Style.z;
+                                border-color: Style.field-edge; border-width: 1px;
+                                if root.generated == "": Text {
+                                    x: 14px * Style.z; width: parent.width - 28px * Style.z; overflow: elide; text: "Generated passphrase"; vertical-alignment: center;
+                                    color: Style.hint; font-size: 15px * Style.z;
+                                }
+                                result := TextInput {
+                                    x: 14px * Style.z; width: parent.width - 28px * Style.z;
+                                    text: root.generated; single-line: true; read-only: true; color: Style.ink;
+                                    accessible-label: "Generated passphrase"; vertical-alignment: center;
+                                    font-family: Style.mono; font-size: 15px * Style.z;
+                                }
+                            }
+                            Press {
+                                y: 17px * Style.z; label: "Copy";
+                                has-icon: true; icon: @image-url("icons/copy.svg");
+                                enabled: root.generated != "" && !root.busy;
+                                clicked => { result.select-all(); result.copy(); }
+                            }
+                        }
+                        }
+                    }
+                }
+                Rule {}
+                Rectangle {
+                    property <bool> stacked: self.width < 680px * Style.z;
+                    property <length> upstream-height: root.upstream != "" && stacked ? upstream-text.preferred-height + 18px * Style.z : 0px;
+                    height: max(root.footer, upstream-text.preferred-height + 18px * Style.z) + upstream-height;
+                    background: root.session-dialog ? transparent : Style.bar;
+                    upstream-text := Text {
+                        visible: root.upstream != "";
+                        x: root.gutter; y: parent.stacked ? 9px * Style.z : 0px;
+                        width: max(1px, parent.width - 2 * root.gutter - (parent.stacked || root.upstream == "" ? 0px : buttons.preferred-width + 12px * Style.z));
+                        height: parent.stacked ? self.preferred-height : parent.height;
+                        text: root.upstream == "" ? "" : "Upstream: " + root.upstream;
+                        color: Style.secondary; font-size: 12px * Style.z;
+                        wrap: char-wrap; vertical-alignment: center;
+                    }
+                    buttons := HorizontalLayout {
+                        x: root.upstream != "" && !parent.stacked ? upstream-text.x + upstream-text.width + 12px * Style.z : 0px;
+                        width: parent.width - self.x;
+                        y: parent.upstream-height; height: parent.height - self.y;
+                        padding-left: root.gutter; padding-right: root.gutter; spacing: (parent.width < 420px * Style.z ? 5px : 12px) * Style.z;
+                        Rectangle { horizontal-stretch: 1; }
+                        Press {
+                            y: (parent.height - self.height) / 2; label: root.session-dialog ? "Cancel" : "Reset";
+                            compact: form-keys.width < 420px * Style.z;
+                            enabled: !root.busy;
+                            clicked => { if root.session-dialog { root.cancel-dialog(); } else { root.reset(); } }
+                        }
+                        if root.action == "close": Press {
+                            y: (parent.height - self.height) / 2; compact: form-keys.width < 420px * Style.z; label: "Unmount Only"; soft: true;
+                            enabled: !root.busy; clicked => { root.unmount-only(); }
+                        }
+                        Press { y: (parent.height - self.height) / 2; compact: form-keys.width < 420px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && !root.mount-target && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; clicked => { root.submit(false); } }
+                    }
+                }
+            }
+        }
     }
-    changed tab => { nav.viewport-y = 0; }
-    changed action => { form.viewport-y = 0; }
-    changed method => { form.viewport-y = 0; }
-
-    VerticalLayout {
-        Rectangle { height: 72px * Style.z; background: Style.bar;
-            Rectangle { x: 0; width: root.rail; background: Style.rail;
+    if root.drawer: Rectangle {
+        background: Style.overlay;
+        TouchArea { clicked => { root.drawer = false; } }
+    }
+    FocusScope {
+        visible: (!root.narrow || root.drawer) && !root.session-dialog;
+        enabled: !root.session-dialog && root.bulk-mode == 0;
+        x: 0; width: 248px * Style.z;
+        changed visible => { if root.drawer { self.focus(); } }
+        key-pressed(event) => {
+            if root.drawer && event.text == Key.Escape {
+                root.drawer = false; return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            background: Style.rail;
+            TouchArea {}
+            Rectangle { x: 0; y: 0; height: root.header; width: parent.width; background: Style.rail;
                 Image {
                     source: @image-url("../../../../assets/branding/lurker-fish-shield.svg");
                     x: 18px * Style.z; y: (parent.height - self.height) / 2;
-                    width: 46px * Style.z; height: 52px * Style.z;
+                    width: 46px * Style.z; height: min(52px * Style.z, parent.height - 6px * Style.z);
                     image-fit: contain;
                 }
                 Text { x: 72px * Style.z; text: "Lurker"; font-size: 24px * Style.z; letter-spacing: -0.7px * Style.z; font-weight: 700; color: white; vertical-alignment: center; }
@@ -323,225 +555,81 @@ export component MainWindow inherits Window {
                 }
                 Rectangle { x: parent.width - 1px; width: 1px; background: Style.rail-edge; }
             }
-            Rectangle { x: (parent.width + root.rail - self.width) / 2 - 40px * Style.z; y: 15px * Style.z;
-                width: 504px * Style.z; height: 42px * Style.z; border-radius: 12px * Style.z;
-                background: Style.tabs; border-width: 1px; border-color: Style.tabs-edge;
-                HorizontalLayout { padding: 4px * Style.z; spacing: 2px * Style.z;
-                    for item[i] in ["Vault","Directory","File","Shredder"]: Rectangle {
-                        border-radius: 8px * Style.z;
-                        background: root.tab == i ? Style.tab : tt.has-hover ? Style.tab-hover : transparent;
-                        border-width: 1px; border-color: root.tab == i ? Style.tab-edge : transparent;
-                        accessible-role: button; accessible-label: item;
-                        HorizontalLayout { spacing: 8px * Style.z; alignment: center;
-                            Image { width: 17px * Style.z; image-fit: contain; source: i == 0 ? @image-url("icons/drive.svg") : i == 1 ? @image-url("icons/folder.svg") : i == 2 ? @image-url("icons/file.svg") : @image-url("icons/shredder.svg"); colorize: root.tab == i ? Style.tab-ink : Style.tab-icon; }
-                            Text { text: item; color: root.tab == i ? Style.tab-ink : Style.tab-label; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
+            nav := ScrollView {
+                x: 12px * Style.z; width: parent.width - 14px * Style.z;
+                y: root.header; height: parent.height - root.header;
+                viewport-width: self.visible-width;
+                VerticalLayout { padding-top: 12px * Style.z; padding-right: 10px * Style.z; padding-bottom: 26px * Style.z; alignment: start;
+                    for item in root.actions: VerticalLayout {
+                        if item.group != "": Small { height: 32px * Style.z; x: 13px * Style.z; text: item.group; font-size: 13px * Style.z; font-family: "Inter Tight"; font-weight: 600; letter-spacing: 0; color: #9e9ea4; horizontal-alignment: left; vertical-alignment: bottom; }
+                        if item.group != "": Rectangle { height: 10px * Style.z; }
+                        Rectangle {
+                            height: 38px * Style.z; border-radius: 8px * Style.z;
+                            background: (root.session-dialog ? "session" : root.page) == item.name ? #891e29 : hit.has-hover ? #252427 : transparent;
+                            HorizontalLayout { padding-left: 15px * Style.z; spacing: 12px * Style.z;
+                                Image { width: 16px * Style.z; source: item.icon; colorize: (root.session-dialog ? "session" : root.page) == item.name ? white : #a9a9af; image-fit: contain; }
+                                Text { font-size: 15px * Style.z; font-weight: (root.session-dialog ? "session" : root.page) == item.name ? 600 : 500; text: item.title; color: (root.session-dialog ? "session" : root.page) == item.name ? white : Style.rail-ink; vertical-alignment: center; overflow: elide; }
+                            }
+                            hit := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.drawer = false; root.choose-action(item.name); } }
                         }
-                        tt := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.change-tab(i); } }
                     }
                 }
             }
-            HorizontalLayout { x: parent.width - self.width - 24px * Style.z; width: 108px * Style.z; spacing: 4px * Style.z;
-                for label[i] in ["−","100%","+"]: Rectangle {
-                    y: 21px * Style.z; height: 30px * Style.z; width: (i == 1 ? 44px : 28px) * Style.z;
-                    background: zt.has-hover ? Style.zoom-hover : transparent; border-radius: 7px;
-                    Text { text: i == 1 ? round(Style.z * 100) + "%" : label; font-weight: 500; font-size: (i == 1 ? 13px : 19px) * Style.z; color: Style.zoom; horizontal-alignment: center; vertical-alignment: center; }
-                    zt := TouchArea { mouse-cursor: pointer; clicked => { Style.z = i == 1 ? 1 : min(1.4,max(0.8,Style.z + (i == 0 ? -0.1 : 0.1))); } }
-                }
-            }
-            Rule { x: root.rail; width: parent.width - root.rail; y: parent.height - 1px; }
-        }
-        HorizontalLayout {
-            Rectangle { width: root.rail; background: Style.rail;
-
-                nav := ScrollView {
-                    x: 12px * Style.z; width: parent.width - 14px * Style.z;
-                    VerticalLayout { padding-right: 10px * Style.z; padding-bottom: 26px * Style.z; alignment: start;
-                        for item in root.actions: VerticalLayout {
-                            if item.group != "": Small { height: 32px * Style.z; x: 13px * Style.z; text: item.group; font-size: 13px * Style.z; font-family: "Inter Tight"; font-weight: 600; letter-spacing: 0; color: #9e9ea4; horizontal-alignment: left; vertical-alignment: bottom; }
-                            if item.group != "": Rectangle { height: 10px * Style.z; }
-                            Rectangle {
-                                height: 38px * Style.z; border-radius: 8px * Style.z;
-                                background: root.action == item.name ? #891e29 : hit.has-hover ? #252427 : transparent;
-                                HorizontalLayout { padding-left: 15px * Style.z; spacing: 12px * Style.z;
-                                    Image { width: 16px * Style.z; source: item.icon; colorize: root.action == item.name ? white : #a9a9af; image-fit: contain; }
-                                    Text { font-size: 15px * Style.z; font-weight: root.action == item.name ? 600 : 500; text: item.title; color: root.action == item.name ? white : Style.rail-ink; vertical-alignment: center; overflow: elide; }
-                                }
-                                hit := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.choose-action(item.name); } }
-                            }
-                        }
-                    }
-                }
-                Rectangle { x: parent.width - 1px; width: 1px; background: Style.rail-edge; }
-            }
-            VerticalLayout {
-                form := ScrollView {
-                    VerticalLayout { alignment: start; padding-left: root.gutter; padding-right: root.gutter; padding-bottom: 26px * Style.z;
-                        Rectangle { height: 116px * Style.z;
-
-                            VerticalLayout { padding-top: 28px * Style.z; padding-right: 16px * Style.z; alignment: start; spacing: 6px * Style.z;
-                                Text { text: root.heading; font-weight: 700; letter-spacing: -0.65px * Style.z; color: Style.ink; font-size: 32px * Style.z; overflow: elide; }
-                                Text { text: root.description; font-size: 15px * Style.z; color: Style.secondary; wrap: word-wrap; }
-                            }
-                        }
-                        if root.action == "session": VerticalLayout {
-                            if root.session-rows.length == 0: Text {
-                                text: root.busy ? "Loading…" : "No tracked sessions.";
-                                color: Style.secondary; font-size: 15px * Style.z;
-                            }
-                            if root.session-rows.length > 0: VerticalLayout {
-                                SessionLine { height: 36px * Style.z; heading: true; }
-                                Rule {}
-                                for row[i] in root.session-rows: Rectangle {
-                                    height: 42px * Style.z; border-radius: 6px * Style.z;
-                                    background: i == root.session-index ? Style.option-selected : session-hit.has-hover ? Style.option-hover : transparent;
-                                    SessionLine { entry: row; }
-                                    session-hit := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.session-index = i; } }
-                                }
-                                Rectangle { height: 20px * Style.z; }
-                                Rectangle {
-                                    background: Style.panel; border-radius: 10px * Style.z;
-                                    VerticalLayout { padding: 16px * Style.z; spacing: 12px * Style.z;
-                                        Small { text: "SESSION DETAILS"; }
-                                        Text { text: root.selected-session.details; color: Style.ink; font-size: 14px * Style.z; wrap: char-wrap; }
-                                    }
-                                }
-                            }
-                        }
-                        if root.can-drop: Rectangle { height: 86px * Style.z;
-                            Rectangle { y: 0; height: 68px * Style.z; background: root.dragging ? Style.drop-active : Style.drop; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : Style.drop-edge; border-width: 1px;
-                                HorizontalLayout { alignment: center; spacing: 12px * Style.z;
-                                    Image { source: @image-url("icons/file.svg"); colorize: Style.highlight; width: 22px * Style.z; image-fit: contain; }
-                                    Text { color: Style.highlight; text: root.dragging ? "Release to select this file" : "Drop one file here or choose a file"; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
-                                }
-                                TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { root.browse(-1); } }
-                            }
-                        }
-                        if root.shredder && root.selected-file != "": Rectangle {
-                            background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
-                            VerticalLayout { padding: 20px * Style.z; spacing: 10px * Style.z;
-                                Small { text: "SELECTED FILE"; }
-                                Text { text: root.selected-file; wrap: char-wrap; font-family: Style.mono; font-size: 14px * Style.z; color: Style.ink; }
-                            }
-                        }
-                        if root.methods.length > 0: Rectangle {
-                            background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
-                            height: ((root.credentials.length > 0 ? 114px : 58px) + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
-                            VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
-                        HorizontalLayout { height: 57px * Style.z;
-                            Text { text: "Method"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
-                            Rectangle { horizontal-stretch: 1; }
-                            Selector { width: 241px * Style.z; y: 10px * Style.z; items: root.methods; reasons: root.method-reasons; value: root.method; choose(v) => { root.choose-method(v); } }
-                        }
-                        if root.mode-visible: Rule { background: Style.divider; }
-                        if root.mode-visible: HorizontalLayout {
-                            height: 49px * Style.z; spacing: 8px * Style.z;
-                            Text { text: "Mode"; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
-                            ModeChoice {
-                                y: 7px * Style.z; width: 132px * Style.z;
-                                label: "Privileged"; selected: root.effective-mode == "privileged";
-                                busy: root.busy; reason: root.admin-reason;
-                                choose => { root.choose-mode("privileged"); }
-                            }
-                            ModeChoice {
-                                y: 7px * Style.z; width: 132px * Style.z;
-                                label: "Unprivileged"; selected: root.effective-mode == "unprivileged";
-                                busy: root.busy; reason: root.user-reason;
-                                choose => { root.choose-mode("unprivileged"); }
-                            }
-                        }
-                        if root.mode-visible && root.mode-detail != "": Text {
-                            height: 60px * Style.z; wrap: word-wrap;
-                            text: root.mode-detail; color: Style.secondary; font-size: 13px * Style.z;
-                            vertical-alignment: center;
-                        }
-                        if root.credentials.length > 0: Rule { background: Style.divider; }
-                        if root.credentials.length > 0: HorizontalLayout { height: 57px * Style.z;
-                            Text { text: "Credential"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
-                            Rectangle { horizontal-stretch: 1; }
-                            Selector { width: 241px * Style.z; y: 10px * Style.z; items: root.credentials; value: root.auth; choose(v) => { root.credential(v); } }
-                        }
-                            }
-                        }
-                        if root.methods.length > 0 && root.fields.length > 0: Rectangle { height: 18px * Style.z; }
-                        if root.fields.length > 0: Rectangle {
-                            background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
-                            VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z; padding-top: 5px * Style.z; padding-bottom: 5px * Style.z;
-                        for f[i] in root.fields: VerticalLayout {
-                            if i > 0 && (i <= root.basic-count || root.advanced): Rule { background: Style.divider; }
-                            if i == root.basic-count: Rectangle { height: 54px * Style.z;
-                                HorizontalLayout { spacing: 10px * Style.z;
-                                    Image { source: root.advanced ? @image-url("icons/chevron-up.svg") : @image-url("icons/chevron-down.svg"); width: 15px * Style.z; image-fit: contain; colorize: Style.secondary; }
-                                    Text { text: "Advanced options"; color: more.has-hover ? Style.highlight : Style.secondary; font-size: 14px * Style.z; font-weight: 600; vertical-alignment: center; }
-                                    Rectangle { horizontal-stretch: 1; }
-                                }
-                                more := TouchArea { mouse-cursor: pointer; clicked => { root.more(); } }
-                            }
-                            if i < root.basic-count || root.advanced: HorizontalLayout {
-                                height: (f.kind == "flag" ? 46px : 57px) * Style.z;
-                                Text { text: f.label; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
-                                Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f; edit(v) => {
-                                    f.value = v;
-                                    if f.key == "@source" || f.key == "filesystem" || f.key == "cipher" || f.key == "tag" { root.destination-edited(); }
-                                } browse => { root.browse(i); } }
-                            }
-                        }
-                            }
-                        }
-                        if root.device-picker && (root.advanced || root.basic-count == root.fields.length): HorizontalLayout { height: 56px * Style.z;
-                            Rectangle { width: 175px * Style.z; }
-                            Press { label: "Choose a device"; icon: @image-url("icons/drive.svg"); has-icon: true; width: 190px * Style.z; clicked => { root.devices(); } }
-                            Rectangle { horizontal-stretch: 1; }
-                        }
-                    }
-                }
-                Rule {}
-                Rectangle { height: 78px * Style.z; background: Style.bar;
-                    HorizontalLayout { padding-left: root.gutter; padding-right: root.gutter; spacing: 12px * Style.z;
-                        Text { text: "lurker " + root.action; color: Style.secondary; font-size: 13px * Style.z; font-family: Style.mono; vertical-alignment: center; overflow: elide; }
-                        if root.action == "session" && root.session-rows.length > 0: HorizontalLayout {
-                            spacing: 10px * Style.z;
-                            if root.selected-session.vault: Press { width: 110px * Style.z; enabled: !root.busy;
-                                label: root.selected-session.mounted ? "Unmount" : "Mount";
-                                clicked => { root.session-action(root.selected-session.mounted ? "unmount" : "mount"); }
-                            }
-                            Press { width: 94px * Style.z; enabled: !root.busy; label: "Close"; clicked => { root.session-action("close"); } }
-                        }
-                        if root.action == "session": Press { width: 110px * Style.z; enabled: !root.busy; primary: true; label: "Refresh"; clicked => { root.session-action("refresh"); } }
-                        if root.action != "session": Press { y: 17px * Style.z; label: "Reset"; width: 95px * Style.z; enabled: !root.busy; clicked => { root.reset(); } }
-                        if root.action != "session": Press { y: 17px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.heading; width: 205px * Style.z; clicked => { root.submit(false); } }
-                    }
-                }
-            }
+            Rectangle { x: parent.width - 1px; width: 1px; background: Style.rail-edge; }
         }
     }
     if root.busy: Rectangle { background: Style.busy-overlay; TouchArea { } }
-    if root.message != "" || root.device-names.length > 0: Rectangle {
-        background: Style.overlay; TouchArea { }
+    if root.console-active: ConsoleDialog {
+        output: root.console-output;
+        current: root.console-current; new-password: root.console-new;
+        reply(choice, text) => { root.console-reply(choice, text); }
+    }
+    // Keep Escape in the dialog even when a child has focus for text selection.
+    if root.message != "" || root.device-names.length > 0: FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.dismiss();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle { background: Style.overlay; TouchArea { } }
         Rectangle {
             x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
-            width: min(parent.width - 100px,660px * Style.z); height: (root.countdown > 0 ? 420px : root.short-message && root.device-names.length == 0 ? 258px : 386px) * Style.z;
+            width: min(parent.width - 16px * Style.z, 660px * Style.z);
+            height: min(parent.height - 16px * Style.z,
+                (root.countdown > 0 ? 420px : root.short-message && root.device-names.length == 0 ? 258px : 386px) * Style.z);
             background: Style.dialog; border-radius: 17px; border-color: Style.dialog-edge; border-width: 1px; drop-shadow-color: Style.dialog-shadow; drop-shadow-blur: 22px;
-            VerticalLayout { padding: 30px * Style.z; spacing: 20px * Style.z;
+            VerticalLayout {
+                padding: (root.narrow || root.short ? 12px : 30px) * Style.z;
+                spacing: (root.short ? 8px : 16px) * Style.z;
                 Small { text: root.device-names.length > 0 ? "SELECT DEVICE" : root.confirm ? "CONFIRM OPERATION" : root.error ? "ACTION STOPPED" : "RESULT"; color: root.error || root.confirm ? Style.warning : Style.highlight; }
-                Text { text: root.heading; color: Style.ink; font-weight: 600; font-size: 25px * Style.z; }
                 ScrollView {
-                    VerticalLayout { alignment: start;
+                    viewport-width: self.visible-width;
+                    horizontal-scrollbar-policy: always-off;
+                    VerticalLayout { alignment: start; spacing: 10px * Style.z;
+                        Text {
+                            text: root.result-heading != "" ? root.result-heading : root.heading;
+                            color: Style.ink; font-weight: 600; wrap: word-wrap;
+                            font-size: (root.short ? 20px : 25px) * Style.z;
+                        }
+                        if root.countdown > 0: Text { text: root.message; color: Style.ink; wrap: word-wrap; font-size: 15px * Style.z; }
                         if root.countdown > 0: Text { text: root.selected-file; font-family: Style.mono; font-size: 14px * Style.z; color: Style.ink; wrap: char-wrap; }
                         if root.countdown == 0 && root.message != "": TextInput { text: root.message; font-family: Style.mono; font-size: 14px * Style.z; color: Style.ink; read-only: true; wrap: word-wrap; single-line: false; }
                         for name[i] in root.device-names: Press { label: name; clicked => { root.choose-device(i); } }
                     }
                 }
-                if root.countdown > 0: Text { text: root.message; color: Style.ink; wrap: word-wrap; font-size: 15px * Style.z; }
-                HorizontalLayout { alignment: end; spacing: 14px * Style.z;
-                    if root.countdown > 0: Text {
-                        text: "Starts automatically in " + root.countdown + " s";
-                        font-size: 15px * Style.z; font-weight: 600; color: Style.warning;
-                        vertical-alignment: center; horizontal-stretch: 1;
-                    }
-                    Press { width: 98px * Style.z; label: root.confirm ? "Cancel" : "Done"; clicked => { root.dismiss(); } }
-                    if root.confirm: Press { width: 170px * Style.z; label: root.countdown > 0 ? root.heading + " now" : "Confirm"; primary: true; clicked => { root.approve(); } }
+                if root.countdown > 0: Text {
+                    text: "Starts automatically in " + root.countdown + " s";
+                    font-size: 15px * Style.z; font-weight: 600; color: Style.warning;
+                }
+                HorizontalLayout { alignment: end; spacing: 10px * Style.z;
+                    Press { label: root.confirm ? "Cancel" : "Done"; clicked => { root.dismiss(); } }
+                    if root.confirm: Press { label: root.countdown > 0 ? root.heading + " now" : "Confirm"; primary: true; clicked => { root.approve(); } }
                 }
             }
         }
+    }
     }
 }

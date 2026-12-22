@@ -1,0 +1,416 @@
+import { PathPreview } from "path-preview.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Style } from "theme.slint";
+
+export struct Alternative { key: string, generate: bool, label: string, kind: string, hint: string, draft: string }
+export struct Field { minimum: int, maximum: int, depends: string, alternatives: [Alternative], active: int, pending: bool, key: string, label: string, value: string, hint: string, kind: string, unit: string, checked: bool, choices: [string], reasons: [string] }
+
+export component Small inherits Text {
+    font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
+    letter-spacing: 1.35px * Style.z; color: Style.highlight;
+    vertical-alignment: center;
+}
+export component Rule inherits Rectangle { height: 1px; background: Style.edge; }
+export component ModeChoice inherits Rectangle {
+    in property <string> label;
+    in property <string> reason;
+    in property <bool> selected;
+    in property <bool> busy;
+    property <bool> available: !busy && reason == "";
+    callback choose;
+    callback hovered(bool);
+    accessible-role: button;
+    accessible-enabled: available;
+    accessible-label: label + (selected ? ", selected" : "") + (reason == "" ? "" : ", " + reason);
+    accessible-action-default => { if root.available { root.choose(); } }
+    height: Style.control-height;
+    preferred-width: caption.preferred-width + 32px * Style.z;
+    horizontal-stretch: 0;
+    border-radius: 8px * Style.z;
+    border-width: keys.has-focus || selected ? 2px : 1px;
+    border-color: keys.has-focus ? Style.ink : selected ? Style.accent : Style.button-edge;
+    background: !available ? Style.disabled : selected ? Style.primary : hit.has-hover ? Style.button-hover : Style.button;
+    caption := Text {
+        text: root.label;
+        color: !root.available ? Style.muted-option : root.selected ? white : Style.ink;
+        font-size: 14px * Style.z; font-weight: 600;
+        vertical-alignment: center; horizontal-alignment: center;
+    }
+    keys := FocusScope {
+        enabled: root.available;
+        key-pressed(event) => {
+            if root.available && (event.text == Key.Return || event.text == Key.Space) {
+                root.choose();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    hit := TouchArea {
+        enabled: !root.busy;
+        mouse-cursor: root.available ? pointer : default;
+        changed has-hover => { root.hovered(self.has-hover); }
+        clicked => { if root.available { keys.focus(); root.choose(); } }
+    }
+}
+
+export component Press inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> soft;
+    in property <bool> enabled: true;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <string> shortcut;
+    in property <float> remaining: -1;
+    callback clicked;
+    height: 44px * Style.z;
+    in property <bool> compact;
+    preferred-width: contents.preferred-width + (compact ? 14px : 36px) * Style.z;
+    horizontal-stretch: 0;
+    border-radius: 9px * Style.z;
+    border-width: keys.has-focus ? 2px : 1px;
+    property <color> label-color: root.soft && enabled ? Style.soft-ink : root.primary && (root.enabled || !Style.light) ? white : Style.ink;
+    border-color: keys.has-focus ? Style.ink : root.primary && (root.enabled || !Style.light) ? Style.accent : Style.button-edge;
+    background: !root.enabled ? Style.disabled : root.soft ? (touch.has-hover ? Style.soft-hover : Style.soft) : root.primary ? (touch.has-hover ? Style.primary-hover : Style.primary) : (touch.has-hover ? Style.button-hover : Style.button);
+    accessible-role: button; accessible-label: root.label;
+    contents := HorizontalLayout {
+        alignment: center; spacing: 10px * Style.z;
+        if root.remaining >= 0: Rectangle {
+            width: 26px * Style.z; height: self.width; y: (parent.height - self.height) / 2;
+            Path {
+                viewbox-width: 28; viewbox-height: 28;
+                stroke: root.label-color; stroke-width: 2px * Style.z;
+                property <angle> angle: min(0.9999, root.remaining) * 360deg;
+                MoveTo { x: 14; y: 2; }
+                ArcTo {
+                    radius-x: 12; radius-y: 12; sweep: true; large-arc: root.remaining > 0.5;
+                    x: 14 + 12 * sin(parent.angle); y: 14 - 12 * cos(parent.angle);
+                }
+            }
+            Text {
+                text: ceil(5 * root.remaining); font-size: 13px * Style.z; font-weight: 700;
+                color: root.label-color; horizontal-alignment: center; vertical-alignment: center;
+            }
+        }
+        if root.has-icon: Image { width: 17px * Style.z; source: root.icon; colorize: root.label-color; image-fit: contain; }
+        Text { text: root.label; color: root.label-color; font-weight: 600; font-size: 15px * Style.z; vertical-alignment: center; }
+        if root.shortcut != "": Rectangle {
+            width: 36px * Style.z; height: 20px * Style.z; y: (parent.height - self.height) / 2;
+            border-radius: 4px * Style.z; border-width: 1px; border-color: Style.selector-edge;
+            Text {
+                text: root.shortcut; color: Style.secondary; font-size: 12px * Style.z;
+                font-family: Style.mono; horizontal-alignment: center; vertical-alignment: center;
+            }
+        }
+    }
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if !event.repeat && (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { keys.focus(); root.clicked(); } }
+}
+export component Selector inherits Rectangle {
+    in property <string> value;
+    in property <[string]> items;
+    in property <[string]> reasons;
+    in property <bool> filesystem: false;
+    in property <bool> primary;
+    in property <bool> soft;
+    in property <bool> compact;
+    in property <bool> enabled: true;
+    property <bool> active: enabled && items.length > 0;
+    property <bool> action: primary || soft;
+    property <color> ink: !active ? Style.muted-option : primary ? white : soft ? Style.soft-ink : Style.ink;
+    property <int> highlighted: -1;
+    property <bool> is-default: filesystem && items.length > 0 && value == items[0];
+    property <string> default-reason: is-default && reasons.length > 0 ? reasons[0] : "";
+    callback choose(string);
+    height: Style.control-height; border-radius: 8px * Style.z;
+    background: !active ? Style.disabled
+        : primary ? (touch.has-hover ? Style.primary-hover : Style.primary)
+        : soft ? (touch.has-hover ? Style.soft-hover : Style.soft) : Style.selector;
+    border-color: keys.has-focus ? Style.ink : action ? transparent : touch.has-hover ? Style.selector-hover : Style.selector-edge;
+    border-width: keys.has-focus ? 2px : 1px;
+    accessible-role: combobox; accessible-label: root.value; accessible-enabled: root.active;
+    accessible-action-default => { if root.active { root.open(); } }
+    HorizontalLayout {
+        padding-left: (root.compact ? 10px : 14px) * Style.z;
+        padding-right: (root.compact ? 8px : 13px) * Style.z;
+        Text {
+            text: root.value == "luks2" ? "LUKS2" : root.value == "luks1" ? "LUKS1" : root.value == "veracrypt" ? "VeraCrypt" : root.value == "openssl" ? "OpenSSL CMS" : root.value == "gnupg" ? "GnuPG" : root.value;
+            font-size: (root.compact ? 14px : 15px) * Style.z; font-weight: root.action ? 600 : 500;
+            color: root.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
+        }
+        if root.is-default: Text {
+            text: root.default-reason != "" ? root.default-reason : "Default";
+            color: root.default-reason != "" ? Style.hint : Style.secondary;
+            font-size: 13px * Style.z; vertical-alignment: center; overflow: elide;
+            horizontal-alignment: right;
+        }
+        if root.is-default: Rectangle { width: 10px * Style.z; }
+        Image { source: @image-url("icons/chevron-down.svg"); width: (root.compact ? 14px : 16px) * Style.z; colorize: root.action ? root.ink : Style.secondary; image-fit: contain; }
+    }
+    function open() {
+        root.highlighted = -1;
+        menu.show();
+    }
+    keys := FocusScope {
+        enabled: root.active;
+        key-pressed(event) => {
+            if !event.repeat && (event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow) {
+                root.open();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea { enabled: root.active; mouse-cursor: self.enabled ? pointer : default; clicked => { root.open(); } }
+    menu := PopupWindow {
+        x: root.action ? root.width - self.width : 0;
+        y: root.filesystem ? -self.height - 2px : root.height + 2px;
+        width: root.reasons.length > 0 ? 400px * Style.z : root.action ? 128px * Style.z : root.width;
+        height: min(7, root.items.length) * 38px * Style.z + 2px;
+        close-policy: close-on-click-outside;
+        Rectangle { background: Style.popover; border-color: Style.edge; border-width: 1px; border-radius: 8px * Style.z; drop-shadow-blur: 12px; drop-shadow-color: Style.popover-shadow; }
+        menu-keys := FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if event.text == Key.Escape {
+                    menu.close();
+                    keys.focus();
+                    return accept;
+                }
+                if event.text == Key.DownArrow || event.text == Key.UpArrow {
+                    root.highlighted = clamp(root.highlighted + (event.text == Key.DownArrow ? 1 : -1), 0, root.items.length - 1);
+                    list.viewport-y = clamp(list.viewport-y, -(root.highlighted * 38px * Style.z),
+                        (min(7, root.items.length) - root.highlighted - 1) * 38px * Style.z);
+                    return accept;
+                }
+                if !event.repeat && (event.text == Key.Return || event.text == Key.Space) && root.highlighted >= 0 {
+                    if root.highlighted >= root.reasons.length || root.reasons[root.highlighted] == "" {
+                        keys.focus();
+                        root.choose(root.items[root.highlighted]);
+                        menu.close();
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        // Material reserves both scrollbar gutters even when the entire list fits.
+        list := ScrollView {
+            x: 0; y: 0;
+            height: parent.height + 12px;
+            width: parent.width + (root.items.length > 7 ? 0px : 12px);
+            horizontal-scrollbar-policy: always-off;
+            vertical-scrollbar-policy: root.items.length > 7 ? as-needed : always-off;
+            viewport-width: self.visible-width;
+            viewport-height: root.items.length * 38px * Style.z + 2px;
+            VerticalLayout { padding: 1px;
+                for item[i] in root.items: row := Rectangle {
+                    height: 38px * Style.z;
+                    property <string> reason: i < root.reasons.length ? root.reasons[i] : "";
+                    property <bool> available: reason == "";
+                    background: root.highlighted == i || (available && option.has-hover) ? Style.option-hover : item == root.value ? Style.option-selected : transparent;
+                    accessible-role: list-item;
+                    accessible-label: item + (reason != "" ? " · " + reason : "");
+                    accessible-enabled: available;
+                    HorizontalLayout {
+                        padding-left: 14px * Style.z; padding-right: 16px * Style.z; spacing: 12px * Style.z;
+                        Text { text: item; color: row.available ? Style.ink : Style.muted-option; font-size: 15px * Style.z; vertical-alignment: center; }
+                        if root.filesystem || row.reason != "": Text {
+                            text: row.reason != "" ? row.reason : i == 0 ? "Default" : "";
+                            color: row.available ? Style.secondary : Style.muted-option;
+                            horizontal-stretch: 1; horizontal-alignment: right; vertical-alignment: center;
+                            font-size: 13px * Style.z; overflow: elide;
+                        }
+                    }
+                    option := TouchArea {
+                        enabled: parent.available;
+                        mouse-cursor: self.enabled ? pointer : default;
+                        clicked => {
+                            // Closing the popup disposes this row and its selected value.
+                            if item != root.value { root.choose(item); }
+                            menu.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+export component Tick inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggle;
+    width: 22px * Style.z; height: self.width;
+    accessible-role: checkbox; accessible-label: label; accessible-checked: checked;
+    accessible-action-default => { root.toggle(); }
+    background: checked ? Style.primary : Style.field;
+    border-radius: 6px * Style.z;
+    border-width: keys.has-focus ? 2px : 1px;
+    border-color: keys.has-focus ? Style.ink : checked || touch.has-hover ? Style.highlight : Style.flag-edge;
+    if checked: Image { source: @image-url("icons/check.svg"); colorize: white; }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if !event.repeat && event.text == Key.Space { root.toggle(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { keys.focus(); root.toggle(); } }
+}
+
+export component Editor inherits Rectangle {
+    in property <Field> field;
+    callback edit(string);
+    pure callback valid-number(string) -> bool;
+    pure callback step-value(int) -> string;
+    callback unit(string);
+    callback browse;
+    property <bool> reveal;
+    property <string> content;
+    init => { root.content = root.field.value; }
+    changed field => {
+        if root.content != root.field.value { root.content = root.field.value; }
+        if root.content == "" { root.reveal = false; }
+    }
+    property <bool> secret: field.kind == "secret";
+    property <bool> enabled: field.kind != "mount" || field.checked;
+    property <bool> browseable: field.kind == "mount" || field.kind == "file" || field.kind == "save" || field.kind == "folder";
+    height: (field.kind == "flag" ? (self.width < 260px * Style.z && field.hint.character-count > 36 ? 62px : 46px) : 39px) * Style.z;
+    if field.kind == "select": Selector {
+        x: 0; width: min(parent.width, (self.filesystem ? 224px : 176px) * Style.z);
+        items: root.field.choices; filesystem: root.field.key == "filesystem";
+        reasons: root.field.reasons; value: root.field.value;
+        choose(v) => { root.edit(v); }
+    }
+    if field.kind == "flag": HorizontalLayout {
+        tick := Tick {
+            y: (root.height - self.height) / 2;
+            label: root.field.label; checked: root.field.value == "yes";
+            toggle => { root.edit(self.checked ? "" : "yes"); }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            Text {
+                x: 12px * Style.z; width: parent.width - self.x;
+                text: root.field.hint; color: Style.secondary; font-size: 14px * Style.z;
+                vertical-alignment: center; wrap: word-wrap;
+            }
+            TouchArea { mouse-cursor: pointer; clicked => { tick.toggle(); } }
+        }
+    }
+    property <bool> numeric: field.kind == "size" || field.kind == "number";
+    property <length> offset: Style.control-height + 8px * Style.z;
+    property <length> unit-width: clamp(self.width - 198px * Style.z, 76px * Style.z, 96px * Style.z);
+    property <length> number-width: field.kind == "size"
+        ? clamp(self.width - 2 * offset - unit-width - 12px * Style.z, 58px * Style.z, 166px * Style.z)
+        : 96px * Style.z;
+    if root.numeric: Rectangle {
+        for delta in [-1, 1]: Press {
+            x: delta < 0 ? 0px : root.offset + root.number-width + 8px * Style.z;
+            width: Style.control-height; height: Style.control-height;
+            label: delta < 0 ? "−" : "+";
+            accessible-label: (delta < 0 ? "Decrease " : "Increase ") + root.field.label;
+            property <string> next: root.step-value(delta);
+            enabled: self.next != "";
+            clicked => { root.edit(self.next); }
+        }
+    }
+    if field.kind == "size": Selector {
+        x: 2 * root.offset + root.number-width + 12px * Style.z; width: root.unit-width; compact: true;
+        value: root.field.unit; items: ["MiB", "GiB", "TiB"];
+        choose(v) => { root.unit(v); }
+    }
+    if field.kind != "flag" && field.kind != "select": Rectangle {
+        x: root.numeric ? root.offset : 0px;
+        width: root.numeric ? root.number-width : parent.width;
+        opacity: root.enabled ? 1 : 0.45;
+        background: root.enabled ? Style.field : Style.disabled; border-color: input.has-focus ? Style.highlight : Style.field-edge; border-width: input.has-focus ? 2px : 1px;
+        border-radius: 8px * Style.z;
+        HorizontalLayout { padding-left: 13px * Style.z; padding-right: (root.numeric ? 13px : 4px) * Style.z; spacing: 5px * Style.z;
+            Rectangle {
+                clip: true;
+                if input.text == "": Text { width: parent.width; horizontal-alignment: root.numeric ? center : left; text: root.field.hint; vertical-alignment: center; color: Style.hint; font-size: 14px * Style.z; overflow: elide; }
+                preview := PathPreview { width: parent.width;
+                    path: self.visible ? root.content : ""; directory: root.field.kind == "folder" || root.field.kind == "mount";
+                    visible: !input.has-focus && root.content != "" && (root.browseable || (root.field.kind == "text" && (root.field.key == "@source" || root.field.key == "recipient" || root.field.key == "private-key")));
+                }
+                input := TextInput {
+                    opacity: preview.visible ? 0 : 1;
+                    enabled: root.enabled;
+                    width: parent.width; height: parent.height; horizontal-alignment: root.numeric ? center : left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
+                    input-type: root.field.kind == "size" ? InputType.decimal
+                        : root.secret && !root.reveal ? InputType.password
+                        : root.numeric ? InputType.number : InputType.text;
+                    selection-background-color: Style.accent; selection-foreground-color: white;
+                    accessible-label: root.field.label;
+                    edited => {
+                        if root.numeric && !root.valid-number(self.text) {
+                            self.text = root.field.value;
+                        } else { root.edit(self.text); }
+                    }
+                }
+            }
+            if root.browseable || root.secret: Rectangle {
+                width: 40px * Style.z;
+                Image { width: 18px * Style.z; x: (parent.width - self.width) / 2; source: root.secret ? (root.reveal ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg")) : @image-url("icons/folder.svg"); image-fit: contain; colorize: bt.has-hover ? Style.highlight : Style.secondary; }
+                bt := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { if root.secret { root.reveal = !root.reveal; } else { root.browse(); } } }
+            }
+        }
+    }
+}
+
+export component ChoiceRow inherits Rectangle {
+    in property <string> label;
+    in property <[string]> options;
+    in property <[string]> reasons;
+    in property <int> selected;
+    in property <bool> busy;
+    in property <bool> inset;
+    callback choose(int);
+    callback hovered(int, bool);
+    property <length> gap: 8px * Style.z;
+    property <length> available: self.width - (inset ? 34px : 0px) * Style.z;
+    property <bool> stacked: available < 556px * Style.z;
+    property <length> label-width: stacked ? 0px : 175px * Style.z;
+    property <length> controls-top: stacked ? Style.stacked-label-height : Style.row-padding;
+    property <length> button-width: min(measure.preferred-width + 32px * Style.z, available - label-width);
+    property <int> capacity: max(1, floor((available - label-width + gap) / max(1px, button-width + gap)));
+    property <int> columns: options.length == 4 && capacity == 3 ? 2 : capacity;
+    height: controls-top + ceil(options.length / columns) * (Style.control-height + gap) - gap + Style.row-padding;
+    // Keep equal, content-sized buttons. Wrap before any caption is squeezed.
+    measure := VerticalLayout {
+        visible: false;
+        for item in root.options: Text {
+            text: item; font-size: 14px * Style.z; font-weight: 600;
+        }
+    }
+    caption := Text {
+        x: root.inset ? 20px * Style.z : 0px; y: 0;
+        width: root.stacked ? root.available : root.label-width;
+        height: root.stacked ? Style.stacked-label-height : root.height;
+        text: root.label;
+        vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; color: Style.ink;
+    }
+    for item[i] in root.options: ModeChoice {
+        x: caption.x + root.label-width + mod(i, root.columns) * (root.button-width + root.gap);
+        y: root.controls-top + floor(i / root.columns) * (Style.control-height + root.gap);
+        width: root.button-width;
+        label: item;
+        selected: root.selected == i;
+        busy: root.busy;
+        reason: i < root.reasons.length ? root.reasons[i] : "";
+        hovered(inside) => { root.hovered(i, inside); }
+        choose => { if !self.selected { root.choose(i); } }
+    }
+}

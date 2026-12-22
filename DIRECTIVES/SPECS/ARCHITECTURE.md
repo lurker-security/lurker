@@ -5,7 +5,7 @@
 Lurker protects vaults, directories and individual files. The CLI and desktop share the [30 actions](../../docs/actions.md), routing, credential rules and storage workflows.
 
 - `lurker`: CLI for terminal/scripting use
-- `lurker-desktop`: Slint desktop app with Vault, Directory, File and Shredder tabs
+- `lurker-desktop`: Slint desktop app with Vault, Directory, File and Utilities tabs
 
 Both frontends share `lurker-core`. Desktop privilege escalation goes through `lurker-helper`.
 
@@ -95,6 +95,9 @@ check out or rebuild Lurker.
 - `lurker/crates/lurker-desktop`
   - `src/main.rs`: UI callbacks, zoom state, background threading, refresh flow
   - `src/logic.rs`: form validation and conversion into shared commands
+  - `src/navigation.rs` and `src/choices.rs`: desktop pages, action variants and active credentials
+  - `src/sessions.rs` and `src/sessions/`: shared inventory, row dialogs and bulk close
+  - `src/veracrypt.rs`: login-user terminal for interactive VeraCrypt key operations
   - `src/helper.rs`: helper discovery and process launch
   - `ui/app-window.slint`: main window
 
@@ -167,6 +170,21 @@ mount, mapping, owner and suspension state. Creation and file encryption
 leave no record. Deleting a record forgets the entry until close and reopen.
 Backend operations and filesystem remounts remain independent of tracking.
 
+The desktop starts on a shared Sessions page for Vault and Directory.
+Live rows carry the observed session identity. Draft sources and mount
+points stay in the window. Users can add rows or remove any empty draft.
+The Action menu follows session state. The details sidebar shows the
+selected row, method-specific metadata and key actions. Live inspection
+runs the existing metadata action off the UI thread and discards stale
+results when the selection changes. Unmount Only uses the
+session protocol to detach a vault filesystem while keeping the vault open.
+
+Both close-all actions target the displayed tracked sessions after five
+seconds. Close All requests normal session closes. FORCE Close All checks
+the current inventory again and asks the storage backend to force close.
+Escape or Cancel stops either countdown. Clicking FORCE Close All again
+starts the force request immediately. Both actions report failures and refresh the inventory.
+
 Backend journals and worker files live in `lurker-run/`. Linux uses
 `/run/{lurker-run,lurker-session}/UID/` and the BSDs use `/var/run/` with the
 same layout. Portable launches use the private runtime directory or
@@ -185,7 +203,9 @@ belongs to root. User records are best effort and never grant authority.
 
 ## UI Rules
 
-- Derive tab actions, order and grouping from the shared catalog. Expose only the methods appropriate for the selected tab and host. File drop accepts one regular file. Clear submitted secrets and never pass them as command arguments.
+- Derive actions and methods from the shared catalog. Vault and Directory group key and metadata actions into one form each. File retains its groups, recipients and signatures. Utilities collects Scramble, Shredder, Generate, Benchmark and Check.
+- Show supported methods as buttons in core forms, with Auto first where available. Open optionally mounts the vault. Close also offers Unmount Only. File drop accepts one regular file.
+- Each credential editor keeps its inactive choices only in the current form. Submit the active choice and clear the credential drafts. Never pass secrets as command arguments. Interactive VeraCrypt key operations run the shared action in an unprivileged desktop worker with a private terminal. Only explicit user replies go to the console.
 - Hide hardcoded expert defaults instead of exposing more knobs.
 - Derive create choices from the core's implemented capabilities and use the native OS default. Directory targets hide size and generic cipher fields; fixed native profiles hide alternate ciphers. Show keyfiles and physical-device creation only where the backend supports them.
 - Vault creation lists stable writable filesystems for the destination method and target type. Show the native default first. Check installed prerequisites off the UI thread without elevation or device enumeration. Keep unavailable choices disabled with a reason. Never substitute another filesystem for a missing default.

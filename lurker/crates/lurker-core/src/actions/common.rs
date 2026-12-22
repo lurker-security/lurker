@@ -105,7 +105,10 @@ pub(crate) fn run_piped(cmd: &mut Command, input: &[u8]) -> AppResult<Vec<u8>> {
 impl Request {
     pub fn generate(&self) -> AppResult<String> {
         match self.action {
-            Action::GeneratePassphrase => crate::generate_passphrase(),
+            Action::GeneratePassphrase => match self.passphrase_options()? {
+                None => crate::generate_passphrase(),
+                Some(options) => options.generate(),
+            },
             Action::GenerateKeyFile => {
                 let path = &self.paths[0];
                 crate::generate_keyfile(path)?;

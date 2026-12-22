@@ -1,0 +1,121 @@
+import { ScrollView } from "std-widgets.slint";
+import { Style } from "theme.slint";
+import { Press, Rule, Small } from "controls.slint";
+import { ToolIcon } from "expander.slint";
+
+export struct Detail { label: string, value: string }
+export enum SessionKind { vault-file, device, directory }
+export struct SessionRow {
+    live: bool, kind: SessionKind, mounted: bool, suspended: bool,
+    state: string, method: string, source: string, point: string,
+    actions: [string], metadata: [string], keys: [string], observations: [Detail]
+}
+
+component DetailText inherits TextInput {
+    read-only: true; single-line: false;
+    font-size: 14px * Style.z; color: Style.ink;
+    wrap: char-wrap; horizontal-alignment: left; vertical-alignment: center;
+    selection-background-color: Style.accent; selection-foreground-color: white;
+}
+
+component Fact inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 8px * Style.z;
+    DetailText {
+        text: root.label; color: Style.secondary;
+        width: 90px * Style.z; wrap: word-wrap;
+    }
+    DetailText {
+        text: root.value; accessible-label: root.label;
+        horizontal-stretch: 1;
+    }
+}
+
+component Actions inherits Rectangle {
+    in property <[string]> items;
+    in property <bool> refresh;
+    callback choose(string);
+    property <length> gap: 8px * Style.z;
+    property <int> columns: self.width >= 520px * Style.z ? 4 : 2;
+    height: max(0px, ceil(items.length / columns) * (Style.control-height + gap) - gap);
+    for item[i] in root.items: Press {
+        width: min(130px * Style.z, (root.width + root.gap) / root.columns - root.gap); height: Style.control-height;
+        x: mod(i, root.columns) * (self.width + root.gap);
+        y: floor(i / root.columns) * (self.height + root.gap);
+        label: root.refresh && item == "Information" ? "Refresh" : item;
+        clicked => { root.choose(item); }
+    }
+}
+
+export component SessionDetails inherits Rectangle {
+    in property <SessionRow> entry;
+    in property <[Detail]> metadata;
+    in property <[Detail]> slots;
+    in property <string> status;
+    callback dismiss;
+    callback activate(string);
+    background: Style.panel;
+    Rectangle { x: 0; width: 1px; background: Style.panel-edge; }
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.dismiss(); return accept; }
+            return reject;
+        }
+        VerticalLayout {
+            HorizontalLayout {
+                height: 64px * Style.z; padding-left: 20px * Style.z; padding-right: 12px * Style.z;
+                Text {
+                    text: "Session details"; font-size: 20px * Style.z; font-weight: 600;
+                    color: Style.ink; vertical-alignment: center; horizontal-stretch: 1;
+                }
+                ToolIcon {
+                    y: 16px * Style.z; height: 32px * Style.z;
+                    icon: @image-url("icons/x.svg"); label: "Close session details";
+                    clicked => { root.dismiss(); }
+                }
+            }
+            Rule { background: Style.divider; }
+            scroll := ScrollView {
+                viewport-width: self.visible-width;
+                VerticalLayout {
+                    alignment: start; padding: 18px * Style.z; spacing: 13px * Style.z;
+                    DetailText {
+                        font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
+                        letter-spacing: 1.35px * Style.z; color: Style.highlight;
+                        text: (root.entry.kind == SessionKind.directory ? "DIRECTORY" : root.entry.kind == SessionKind.device ? "DEVICE" : "VAULT FILE") + (root.entry.live ? "  /  " + root.entry.method : "  /  DRAFT");
+                    }
+                    Fact { label: "State"; value: root.entry.live ? root.entry.state : "Draft"; }
+                    Fact { label: "Source"; value: root.entry.source == "" ? "—" : root.entry.source; }
+                    Fact { label: "Mount Point"; value: root.entry.point == "" ? "—" : root.entry.point; }
+                    for item in root.entry.observations: Fact { label: item.label; value: item.value; }
+                    Rule { background: Style.divider; }
+                    Small { text: "METADATA"; }
+                    if root.entry.metadata.length > 0: Actions {
+                        items: root.entry.metadata; refresh: root.entry.live && root.entry.method != "Apple Image";
+                        choose(item) => { root.activate(item); }
+                    }
+                    if root.status != "": DetailText {
+                        text: root.status; wrap: word-wrap; color: Style.secondary;
+                    }
+                    for item in root.metadata: VerticalLayout {
+                        if item.label != "Volume properties" && item.label != "Volume information": Fact {
+                            label: item.label; value: item.value;
+                        }
+                        if item.label == "Volume properties" || item.label == "Volume information": DetailText {
+                            text: item.value;
+                        }
+                    }
+                    if root.entry.keys.length > 0 || root.slots.length > 0: Rule { background: Style.divider; }
+                    if root.entry.keys.length > 0 || root.slots.length > 0: Small { text: root.slots.length > 0 ? "KEY SLOTS" : "KEYS"; }
+                    if root.entry.keys.length > 0: Actions {
+                        items: root.entry.keys; choose(item) => { root.activate(item); }
+                    }
+                    for item in root.slots: Fact { label: item.label; value: item.value; }
+                }
+            }
+        }
+    }
+    changed entry => { scroll.viewport-y = 0px; }
+}

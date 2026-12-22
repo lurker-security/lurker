@@ -6,7 +6,9 @@ use lurker_core::{
 use slint::ComponentHandle;
 use std::{cell::RefCell, path::PathBuf, thread};
 
-pub const TAB: i32 = 3;
+pub fn active(w: &MainWindow) -> bool {
+    matches!(w.get_action().as_str(), "scramble" | "shred")
+}
 
 pub fn clear(w: &MainWindow) {
     w.set_selected_file("".into());
@@ -41,7 +43,7 @@ fn bind_target(w: &MainWindow, target: Target) {
     let weak = w.as_weak();
     w.on_shredder_submit(move |confirmed| {
         let Some(w) = weak.upgrade() else { return };
-        if w.get_busy() || w.get_tab() != TAB || w.get_selected_file().is_empty() {
+        if w.get_busy() || !active(&w) || w.get_selected_file().is_empty() {
             return;
         }
         if !confirmed {

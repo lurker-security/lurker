@@ -76,6 +76,9 @@ pub fn refresh(w: &MainWindow) {
     let Some(action) = Action::parse(&w.get_action()) else {
         return clear(w);
     };
+    let action = if action == Action::Open && w.get_fields().iter().any(|f| f.kind == "mount" && f.checked) {
+        Action::Mount
+    } else { action };
     let field = |key: &str| {
         w.get_fields()
             .iter()
@@ -89,13 +92,13 @@ pub fn refresh(w: &MainWindow) {
     // Automatic detection recognizes only LUKS headers.
     let automatic = method == "Automatic"
         && (selectable(lurker_core::VolumeType::Luks) || selectable(lurker_core::VolumeType::Luks1));
-    if !scope(w.get_tab(), action, Path::new(&source)) || (!typed && !automatic) {
+    if w.get_dialog_live() || w.get_device_target() || !scope(w.get_form_tab(), action, Path::new(&source)) || (!typed && !automatic) {
         return clear(w);
     }
     let fs = Fs::parse(&field("filesystem").to_ascii_lowercase());
     let tagged = !field("tag").is_empty();
     let requested = Mode::parse(&w.get_requested_mode());
-    let credential = vault_modes::Credential::from_keyfile(w.get_auth() == "Key file");
+    let credential = vault_modes::Credential::from_keyfile(w.get_auth() == "Keyfile");
     let cipher = matches!(action, Action::Create | Action::Encrypt)
         .then(|| CreateCipher::parse(&field("cipher").to_ascii_lowercase()).unwrap_or_default());
     w.set_mode_visible(typed);

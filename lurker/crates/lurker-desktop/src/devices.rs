@@ -1,6 +1,6 @@
 // Block-device enumeration for the DevicePicker dropdown.
 //
-// Shells out to `lsblk -J -o PATH,LABEL,MODEL,SIZE,FSTYPE,TRAN,TYPE` and
+// Linux uses `lsblk -J -o PATH,LABEL,MODEL,SIZE,FSTYPE,TRAN,TYPE` and
 // flattens the tree into a flat Vec<BlockDevice>. This is read-only — no
 // sudo, no persistence, no caching. Returns an empty list on any error
 // (the picker shows a "No devices detected" hint).
@@ -41,6 +41,40 @@ struct LsblkNode {
 }
 
 pub fn list_block_devices() -> Vec<BlockDevice> {
+    // The other native adapters use device nodes, not lsblk. Enumerate
+    // names only. The storage action still checks the actual target.
+    if !cfg!(target_os = "linux") {
+        let prefixes: &[&str] = match std::env::consts::OS {
+            "macos" => &["disk"],
+            "netbsd" => &["dk", "sd", "wd", "ld"],
+            "openbsd" => &["sd", "wd"],
+            "freebsd" => &["ada", "da", "nvd", "nda", "vtbd", "mmcsd"],
+            "dragonfly" => &["da", "serno", "nvme", "vbd"],
+            _ => &[],
+        };
+        let mut devices: Vec<_> = std::fs::read_dir("/dev")
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| {
+                prefixes.iter().any(|prefix| {
+                    name.strip_prefix(prefix).is_some_and(|rest| {
+                        rest.starts_with(|c: char| c.is_ascii_digit())
+                            && rest.chars().all(|c| c.is_ascii_alphanumeric())
+                    })
+                })
+            })
+            .map(|name| BlockDevice {
+                path: format!("/dev/{name}"),
+                label: String::new(),
+                kind: "device".into(),
+                sub: String::new(),
+            })
+            .collect();
+        devices.sort_by(|left, right| left.path.cmp(&right.path));
+        return devices;
+    }
     let output = match Command::new("lsblk")
         .args(["-J", "-o", "PATH,LABEL,MODEL,SIZE,FSTYPE,TRAN,TYPE"])
         .output()

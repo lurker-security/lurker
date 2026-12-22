@@ -1,10 +1,12 @@
-use crate::{shredder, Entry, Field, MainWindow};
-use lurker_core::actions::{
-    on_platform, volume_type,
-    Action::{self, *},
-    Request, Secrets, Spec, ACTIONS,
+use crate::{
+    navigation::{self, methods, title},
+    shredder, Field, MainWindow,
 };
-use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
+use lurker_core::actions::{
+    Action::{self, *},
+    Request, Secrets,
+};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
@@ -17,138 +19,58 @@ pub fn model<T: Clone + 'static>(values: Vec<T>) -> ModelRc<T> {
 pub fn strings<'a>(values: impl IntoIterator<Item = &'a str>) -> ModelRc<SharedString> {
     model(values.into_iter().map(Into::into).collect())
 }
-fn category(method: &str) -> i32 {
-    match volume_type(method) {
-        None => 2,
-        Some(v) if v.is_directory() => 1,
-        _ => 0,
-    }
-}
-fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
-    let mut result = spec
-        .methods
-        .split_whitespace()
-        .filter(|m| category(m) == tab && on_platform(m, os))
-        .filter(|&m| match (m, spec.action) {
-            // Native console prompts cannot safely be filled by a GUI worker.
-            ("veracrypt", ChangeKey | MetadataBackup | MetadataRestore) => false,
-            ("veracrypt", TestKey | Check) => os == "linux",
-            ("veracrypt", MetadataDump) => os != "dragonfly",
-            ("luks1", _) if os == "dragonfly" => matches!(
-                spec.action,
-                Create
-                    | Open
-                    | Mount
-                    | Close
-                    | Unmount
-                    | Session
-                    | GenerateKeyFile
-                    | GeneratePassphrase
-                    | Benchmark
-            ),
-            _ => true,
-        })
-        .collect::<Vec<_>>();
-    let preferred = lurker_core::VolumeType::default_create_for(os);
-    if let Some(i) = result
-        .iter()
-        .position(|m| volume_type(m) == Some(preferred))
-    {
-        result.swap(0, i)
-    }
-    result
-}
-pub fn actions(tab: i32, os: &str) -> Vec<&'static Spec> {
-    ACTIONS
-        .iter()
-        .filter(|s| {
-            if tab == shredder::TAB {
-                return matches!(s.action, Scramble | Shred);
-            }
-            !(tab != 2 && matches!(s.action, Encrypt | Decrypt) || methods(s, tab, os).is_empty())
-        })
-        .collect()
-}
-fn title(a: Action) -> String {
-    if a == Session {
-        return "Sessions".into();
-    }
-    let mut label = String::new();
-    for (i, c) in a.spec().name.chars().enumerate() {
-        if i == 0 {
-            label.push(c.to_ascii_uppercase())
-        } else {
-            if c.is_uppercase() {
-                label.push(' ')
-            }
-            label.push(c.to_ascii_lowercase())
-        }
-    }
-    label
-}
-fn icon(a: Action) -> Image {
-    macro_rules! svg {
-        ($name:literal) => {
-            include_bytes!(concat!("../ui/icons/", $name, ".svg")).as_slice()
-        };
-    }
-    Image::load_from_svg_data(match a {
-        Scramble => svg!("dice"),
-        Shred => svg!("shredder"),
-        Create | AddKey => svg!("plus"),
-        Open | Decrypt => svg!("lock-open"),
-        Close | Encrypt => svg!("lock"),
-        Mount => svg!("drive"),
-        Unmount | RemoveKey => svg!("eject"),
-        Session => svg!("terminal"),
-        MetadataDump => svg!("info"),
-        MetadataRestore | Resume | ChangeKey => svg!("refresh"),
-        Check | SignatureVerify | TestKey => svg!("check"),
-        GeneratePassphrase | GenerateKeyFile | GenerateKeyPair => svg!("dice"),
-        SignatureCreate => {
-            svg!("shield")
-        }
-        MetadataBackup | RecipientExport => svg!("copy"),
-        _ => svg!("key"),
-    })
-    .unwrap_or_default()
-}
-pub fn switch(window: &MainWindow, tab: i32) {
-    shredder::clear(window);
-    window.set_tab(tab);
-    let mut group = "";
-    let entries = actions(tab, std::env::consts::OS)
-        .into_iter()
-        .map(|s| {
-            let label = if s.group == group {
-                String::new()
-            } else {
-                group = s.group;
-                group.to_owned()
-            };
-            Entry {
-                group: label.into(),
-                name: s.name.into(),
-                title: title(s.action).into(),
-                icon: icon(s.action),
-            }
-        })
-        .collect::<Vec<_>>();
-    let first = entries.first().map(|s| s.name.clone());
-    window.set_actions(model(entries));
-    if let Some(name) = first {
-        select(window, &name, None)
-    }
-}
-
 pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     let Some(action) = Action::parse(name) else {
         return;
     };
     let spec = action.spec();
-    let tab = window.get_tab();
     let os = std::env::consts::OS;
-    let mut options = methods(spec, tab, os);
+    let tab = match action {
+        GenerateKeyPair => 2,
+        Benchmark | Check => window.get_scope(),
+        _ => window.get_form_tab(),
+    };
+    if !matches!(action, Scramble | Shred) {
+        shredder::clear(window);
+    }
+    window.set_generated("".into());
+    if matches!(action, Benchmark | Check) {
+        window.set_scopes(strings(["Vault", "Directory", "File"]));
+        window.set_scope_reasons(strings((0..3).map(|i| {
+            if methods(spec, i, os).is_empty() {
+                "Unsupported host"
+            } else {
+                ""
+            }
+        })));
+    }
+    let selected_tab = window.get_tab();
+    let (mut options, action) = if spec.group == "Keys" && tab == 0 && !window.get_session_dialog()
+    {
+        let mut choices = Vec::new();
+        for variant in navigation::variants("Keys", tab, os, "") {
+            for m in methods(variant.spec(), tab, os) {
+                if !choices.contains(&m) {
+                    choices.push(m);
+                }
+            }
+        }
+        let selected = choice
+            .filter(|m| choices.contains(m))
+            .or_else(|| methods(spec, tab, os).first().copied())
+            .unwrap_or("");
+        let variants = navigation::variants("Keys", tab, os, selected);
+        let action = if variants.contains(&action) {
+            action
+        } else {
+            variants.first().copied().unwrap_or(action)
+        };
+        (choices, action)
+    } else {
+        (methods(spec, tab, os), action)
+    };
+    let spec = action.spec();
+    let name = spec.name;
     if action == Session || !spec.accepts("method") {
         options.clear()
     } else if matches!(
@@ -158,12 +80,45 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     {
         options.insert(0, "Automatic")
     }
-    let method = choice.or_else(|| options.first().copied()).unwrap_or("");
+    let method = choice
+        .filter(|m| options.contains(m))
+        .or_else(|| options.first().copied())
+        .unwrap_or("");
+    let unified = matches!(spec.group, "Keys" | "Metadata");
+    if unified {
+        let filter = if spec.group == "Keys" { method } else { "" };
+        let variants = navigation::variants(spec.group, tab, os, filter);
+        window.set_variants(strings(variants.iter().map(|a| a.spec().name)));
+        window.set_variant_labels(strings(
+            variants.iter().map(|a| navigation::variant_title(*a, tab)),
+        ));
+        window.set_variant_index(variants.iter().position(|a| *a == action).unwrap_or(0) as i32);
+        window.set_page(
+            navigation::actions(tab, os)
+                .iter()
+                .find(|s| s.group == spec.group)
+                .map_or(name, |s| s.name)
+                .into(),
+        );
+    } else {
+        window.set_variants(Default::default());
+        window.set_page(
+            if spec.group == "Generation" {
+                GeneratePassphrase.spec().name
+            } else {
+                name
+            }
+            .into(),
+        );
+    }
+    window.set_method_index(options.iter().position(|m| *m == method).unwrap_or(0) as i32);
+    window.set_method_labels(strings(options.iter().map(|m| navigation::method_label(m))));
     let noun = ["vault", "directory", "file", "file"][tab as usize];
     let heading = match action {
         Create | Mount | Unmount | Open | Close | Encrypt | Decrypt => {
             format!("{} {noun}", title(action))
         }
+        _ if unified => navigation::variant_title(action, tab).to_owned(),
         _ => title(action),
     };
     let description = match (action, tab) {
@@ -171,36 +126,58 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (Create, 1) => "Initialize an empty encrypted directory. Mount it to add files.",
         (Encrypt, 2) => "Write an encrypted copy and leave the original file intact.",
         (Decrypt, 2) => "Write a separate plaintext file using one matching credential.",
+        (Open, _) => "Unlock the vault and optionally mount its filesystem.",
+        (Close, _) => "Unmount to keep a vault unlocked, or close it to lock it.",
         (Mount, _) => "Unlock the source and expose its contents at a mountpoint.",
-        (ChangeKey | MetadataBackup | MetadataRestore, 0) if os != "netbsd" => {
-            "For VeraCrypt, run this action in a terminal to answer its native prompts."
+        (ChangeKey, 0) if method == "veracrypt" => {
+            "Answer VeraCrypt’s prompts in the next dialog. Send each credential only when requested."
         }
         (Session, _) => "View open vaults and mounted directories.",
-        (GeneratePassphrase, _) => {
-            "Generate a random passphrase. Store it securely before closing the result."
-        }
+        (GeneratePassphrase, _) => "Choose a length and the characters to include.",
         _ => spec.purpose,
     };
-    window.set_heading(heading.into());
+    window.set_button_label(match action {
+        Open => "Open Vault".into(),
+        Close => "Close Vault".into(),
+        _ => heading.as_str().into(),
+    });
+    window.set_heading(if unified && !window.get_session_dialog() {
+        spec.group.into()
+    } else {
+        heading.into()
+    });
     window.set_group(spec.group.to_owned().into());
     window.set_description(description.into());
     if choice.is_none() || window.get_action() != name {
         window.set_requested_mode("".into());
     }
+    let probe = window.get_action() != name || choice.is_none();
     window.set_action(name.into());
-    if choice.is_none() { window.set_method_reasons(Default::default()); }
-    if !options.is_empty() && choice.is_none() {
+    if probe {
+        window.set_method_reasons(Default::default());
+    }
+    if !options.is_empty() && probe {
         let methods = options.clone();
         let action = name.to_owned();
         let weak = window.as_weak();
         std::thread::spawn(move || {
-            let reasons: Vec<_> = methods.iter().map(|method| {
-                if *method == "Automatic" { String::new() } else {
-                    lurker_core::actions::availability(method).err().unwrap_or_default()
-                }
-            }).collect();
+            let reasons: Vec<_> = methods
+                .iter()
+                .map(|method| {
+                    if *method == "Automatic" {
+                        String::new()
+                    } else {
+                        lurker_core::actions::availability(method)
+                            .err()
+                            .unwrap_or_default()
+                    }
+                })
+                .collect();
             let _ = weak.upgrade_in_event_loop(move |w| {
-                if w.get_tab() == tab && w.get_action() == action {
+                if w.get_tab() == selected_tab
+                    && w.get_action() == action
+                    && w.get_methods().iter().map(|s| s.to_string()).eq(methods)
+                {
                     w.set_method_reasons(strings(reasons.iter().map(String::as_str)));
                 }
             });
@@ -209,96 +186,58 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     window.set_methods(strings(options));
     window.set_method(method.into());
     let mut fields = form(action, tab, method);
-    let choices: &[&str] = match (action, tab, method) {
-        (Encrypt, 2, "age") => &["Passphrase", "Recipient"],
-        (Decrypt, 2, "age") => &["Passphrase", "Private key"],
-        (Encrypt, 2, "gnupg") => &["Recipient", "Passphrase", "Passphrase file", "Combined"],
-        (Decrypt, 2, "gnupg") => &["Keyring", "Passphrase", "Passphrase file"],
-        (Encrypt, 2, "openssl") => &["Recipient", "Passphrase", "Key file", "Combined"],
-        (Decrypt, 2, "openssl") => &["Private key", "Passphrase", "Key file"],
-        (Create | Mount | Open | TestKey | Resume, _, _)
-            if fields.iter().any(|f| f.key == "key-file") =>
-        {
-            &["Passphrase", "Key file"]
-        }
-        _ => &[],
-    };
-    let auth = choices.first().copied().unwrap_or("");
-    window.set_credentials(strings(choices.iter().copied()));
-    window.set_auth(auth.into());
+    window.set_auth("".into());
     if choice.is_some() {
         let old = window.get_fields();
         for field in fields
             .iter_mut()
-            .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "filesystem"))
+            .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "filesystem" | "size"))
         {
             if let Some(v) = old.iter().find(|f| f.key == field.key) {
                 if field.key != "filesystem" || field.choices.iter().any(|name| name == v.value) {
-                    field.value = v.value;
+                    if field.alternatives.row_count() > 0 && v.alternatives.row_count() > 0 {
+                        *field = v;
+                    } else {
+                        field.value = v.value;
+                        field.unit = v.unit;
+                        field.checked = v.checked;
+                    }
                 }
             }
         }
     }
     window.set_can_drop(
-        tab == shredder::TAB
+        matches!(action, Scramble | Shred)
             || tab == 2
                 && fields
                     .iter()
                     .any(|f| f.key == "@source" && f.kind == "file"),
     );
-    window.set_device_picker(os == "linux" && tab == 0 && matches!(action, Create | Mount | Open));
-    apply_fields(window, fields, auth);
+    if window.get_dialog_live() && action == Mount {
+        fields.retain(|f| matches!(f.key.as_str(), "@source" | "@dest"));
+        window.set_description("Expose this open vault at an empty mount point.".into());
+    }
+    apply_fields(window, fields);
 }
 
-pub fn set_auth(window: &MainWindow, auth: &str) {
-    let a = Action::parse(&window.get_action()).unwrap();
-    let mut fields = form(a, window.get_tab(), &window.get_method());
-    let was_advanced = window.get_advanced();
-    let mut refresh_filesystem = false;
-    for field in fields.iter_mut().filter(|f| {
-        matches!(
-            f.key.as_str(),
-            "@source" | "@dest" | "size" | "filesystem" | "cipher"
-        )
-    }) {
-        if let Some(old) = window.get_fields().iter().find(|f| f.key == field.key) {
-            if field.key == "filesystem" {
-                refresh_filesystem = old.reasons.row_count() > 0;
-            }
-            field.value = old.value
-        }
-    }
-    window.set_auth(auth.into());
-    apply_fields(window, fields, auth);
-    if refresh_filesystem {
-        crate::filesystems::refresh(window, true);
-        window.set_advanced(was_advanced);
-    }
-}
-
-fn apply_fields(window: &MainWindow, mut fields: Vec<Field>, auth: &str) {
-    if !matches!(auth, "" | "Combined") {
-        fields.retain(|f| match f.key.as_str() {
-            "$current" | "$new" | "$confirm" => auth == "Passphrase",
-            "recipient" => auth == "Recipient",
-            "private-key" | "certificate" => auth == "Private key",
-            "key-file" => auth == "Key file",
-            "passphrase-file" => auth == "Passphrase file",
-            _ => true,
-        });
-    }
-    let advanced = |field: &Field| {
-        matches!(
-            field.key.as_str(),
-            "filesystem" | "cipher" | "force" | "tag" | "degraded"
-        )
-    };
-    fields.sort_by_key(advanced);
-    window.set_basic_count(fields.iter().take_while(|f| !advanced(f)).count() as i32);
-    window.set_advanced(false);
+fn apply_fields(window: &MainWindow, mut fields: Vec<Field>) {
+    fields.sort_by_key(|field| match field.key.as_str() {
+        "@dest" if field.kind == "mount" => 3,
+        "filesystem" | "cipher" | "force" | "tag" | "degraded" => 2,
+        "key-slot" | "new-key-slot" | "upgrade-kdf" => 1,
+        _ => 0,
+    });
+    window.set_upgrade(false);
     window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
     window.set_filesystem_device(false);
+    window.set_mount_target(
+        fields
+            .iter()
+            .any(|f| f.key == "@source" && f.alternatives.row_count() > 0 && f.kind == "folder"),
+    );
+    window.set_device_target(fields.iter().any(|f| f.kind == "device"));
     window.set_fields(model(fields));
+    crate::filesystems::refresh(window, true);
     crate::modes::refresh(window);
 }
 fn field(key: &str, label: &str, kind: &str, hint: &str) -> Field {
@@ -307,6 +246,11 @@ fn field(key: &str, label: &str, kind: &str, hint: &str) -> Field {
         label: label.into(),
         kind: kind.into(),
         hint: hint.into(),
+        unit: if kind == "size" {
+            "GiB".into()
+        } else {
+            Default::default()
+        },
         ..Default::default()
     }
 }
@@ -317,9 +261,34 @@ fn select_field(key: &str, label: &str, options: &[&str]) -> Field {
         ..field(key, label, "select", "")
     }
 }
-fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
-    if tab == shredder::TAB || a == Session {
+pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
+    if matches!(a, Scramble | Shred | Session) {
         return Vec::new();
+    }
+    if a == GeneratePassphrase {
+        let mut length = field("length", "Length", "number", "1–4096");
+        length.minimum = 1;
+        length.maximum = 4096;
+        length.value = "43".into();
+        let mut fields = vec![length];
+        for (key, label, sample) in [
+            ("uppercase", "Uppercase", "A–Z"),
+            ("lowercase", "Lowercase", "a–z"),
+            ("numbers", "Numbers", "0–9"),
+            (
+                "special-characters",
+                "Special characters",
+                "Punctuation and symbols",
+            ),
+            ("space", "Space", "Include spaces"),
+        ] {
+            let mut option = field(key, label, "flag", sample);
+            if key != "space" {
+                option.value = "yes".into();
+            }
+            fields.push(option);
+        }
+        return fields;
     }
     let file = tab == 2;
     let directory = tab == 1;
@@ -336,6 +305,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             Create if directory => ("Directory", "save", "New or empty encrypted directory"),
             Create => ("Destination", "save", "New container path or device"),
             Check if file => ("Input file", "file", "Leave blank to check a key"),
+            Unmount if directory => ("Target", "folder", "Encrypted directory or mount point"),
             Unmount | Suspend | Resume => ("Target", "text", "Source, mapping or mountpoint"),
             _ if file => ("Input file", "file", "Choose a regular file"),
             _ if directory => ("Directory", "folder", "Encrypted directory path"),
@@ -347,7 +317,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
         match a {
             Mount => add(
                 "@dest",
-                "Mountpoint",
+                "Mount Point",
                 "folder",
                 "Empty directory for plaintext access",
             ),
@@ -361,7 +331,7 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
         }
     }
     if matches!(a, Create) && !directory {
-        add("size", "Size", "text", "e.g. 4GiB or 512MiB for a file")
+        add("size", "Size", "size", "e.g. 1.5")
     }
     if m == "raid1c" && a.spec().accepts("member") {
         add("member", "Second member", "file", "Mirror member path")
@@ -375,22 +345,6 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
         && (luks || m == "Automatic")
     {
         add("tag", "Mapping tag", "text", "Optional, for Linux LUKS")
-    }
-    for (key, label) in [("key-slot", "Key slot"), ("new-key-slot", "New slot")] {
-        if a.spec().accepts(key) && (luks || m == "geli") {
-            add(
-                key,
-                label,
-                "text",
-                if m == "luks1" {
-                    "0 to 7"
-                } else if luks {
-                    "0 to 31"
-                } else {
-                    "0 or 1"
-                },
-            )
-        }
     }
     if file {
         if a == GenerateKeyPair && gpg {
@@ -532,50 +486,67 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     } else {
         matches!(a, Create | ChangeKey | AddKey)
     };
-    if current {
-        fields.push(field(
-            "$current",
-            "Passphrase",
-            "secret",
-            "Enter the current passphrase",
-        ))
-    }
-    if new {
-        fields.push(field(
-            "$new",
-            "New passphrase",
-            "secret",
-            "Enter a new passphrase",
-        ));
-        fields.push(field(
-            "$confirm",
-            "Confirm",
-            "secret",
-            "Repeat the new passphrase",
-        ));
-    }
-    if a.spec().accepts("key-file")
-        && (a != Check || file || m == "veracrypt")
-        && (cms || luks || matches!(m, "veracrypt" | "Automatic" | "pefs" | "geli"))
-    {
-        fields.push(field(
-            "key-file",
-            "Key file",
-            "file",
-            if cms {
-                "32-byte AES key"
+    let keyfile =
+        !(m == "veracrypt" && cfg!(target_os = "dragonfly") && matches!(a, ChangeKey | TestKey))
+            && a.spec().accepts("key-file")
+            && (a != Check || file || m == "veracrypt")
+            && (cms
+                || luks
+                || matches!(m, "veracrypt" | "pefs" | "geli")
+                || m == "Automatic" && (!directory || cfg!(target_os = "freebsd")));
+    if file {
+        if current {
+            fields.push(field(
+                "$current",
+                "Passphrase",
+                "secret",
+                "Enter the current passphrase",
+            ));
+        }
+        if new {
+            fields.push(field(
+                "$new",
+                "New passphrase",
+                "secret",
+                "Enter a new passphrase",
+            ));
+        }
+        if keyfile {
+            fields.push(field("key-file", "Key file", "file", "32-byte AES key"));
+        }
+    } else {
+        if current {
+            fields.push(crate::choices::credential(
+                if directory && a == ChangeKey {
+                    "Passphrase"
+                } else {
+                    "Credential"
+                },
+                false,
+                keyfile.then_some("key-file"),
+            ));
+        }
+        if new {
+            let label = match (directory, a, m) {
+                (true, _, _) if !keyfile => "New Passphrase",
+                (_, Create, _) => "Credential",
+                (_, _, "veracrypt") => "New Credential",
+                _ => "Additional Credential",
+            };
+            let file_key = if a == Create {
+                "key-file"
             } else {
-                "Optional alternative to a passphrase"
-            },
-        ))
+                "new-key-file"
+            };
+            fields.push(crate::choices::credential(
+                label,
+                true,
+                keyfile.then_some(file_key),
+            ));
+        }
     }
-    if a.spec().accepts("new-key-file") && (luks || matches!(m, "veracrypt" | "pefs" | "geli")) {
-        fields.push(field(
-            "new-key-file",
-            "New key file",
-            "file",
-            "Optional replacement credential",
-        ))
+    if file && matches!(a, Encrypt | Decrypt) {
+        crate::choices::file_credentials(&mut fields, a, m);
     }
     if a.spec().accepts("force") && !directory {
         fields.push(field(
@@ -589,7 +560,69 @@ fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             },
         ))
     }
+    let slot_limit = match m {
+        "luks1" => 7,
+        "luks2" => 31,
+        "geli" => 1,
+        _ => 0,
+    };
+    for (key, label) in [("key-slot", "Key Slot"), ("new-key-slot", "New Key Slot")] {
+        if slot_limit > 0 && a.spec().accepts(key) {
+            fields.push(Field {
+                maximum: slot_limit,
+                ..field(key, label, "number", &format!("0 to {slot_limit}"))
+            });
+        }
+    }
+    if tab == 0 && fields.first().is_some_and(|f| f.key == "@source") {
+        fields[0] = crate::choices::target(a);
+    }
+    if a == Open {
+        fields.push(Field {
+            checked: true,
+            ..field("@dest", "Mount", "mount", "Choose or enter a mount point")
+        });
+    }
     fields
+}
+
+pub fn valid_number(value: &str, minimum: i32, maximum: i32) -> bool {
+    if maximum > 0 {
+        return value.is_empty()
+            || (value.bytes().all(|c| c.is_ascii_digit())
+                && value
+                    .parse::<i32>()
+                    .is_ok_and(|n| (minimum..=maximum).contains(&n)));
+    }
+    value.bytes().all(|c| c.is_ascii_digit() || c == b'.') && value.matches('.').count() <= 1
+}
+
+pub fn stepped(value: &str, minimum: i32, maximum: i32, delta: i32) -> Option<String> {
+    if !valid_number(value, minimum, maximum) {
+        return None;
+    }
+    if maximum > 0 {
+        if value.is_empty() {
+            return (delta > 0).then(|| minimum.to_string());
+        }
+        let next = value.parse::<i32>().ok()?.checked_add(delta)?;
+        return (minimum..=maximum)
+            .contains(&next)
+            .then(|| next.to_string());
+    }
+    // Adjust only the integer part so repeated clicks never round a fractional size.
+    let (whole, suffix) = value.split_at(value.find('.').unwrap_or(value.len()));
+    let n = if whole.is_empty() {
+        0u64
+    } else {
+        whole.parse().ok()?
+    };
+    let next = n.checked_add_signed(i64::from(delta))?;
+    if next == 0 && !suffix.bytes().any(|c| c.is_ascii_digit() && c != b'0') {
+        return None;
+    }
+    let suffix = if suffix == "." { "" } else { suffix };
+    Some(format!("{next}{suffix}"))
 }
 
 pub fn prepare(
@@ -598,6 +631,16 @@ pub fn prepare(
     fields: Vec<Field>,
     confirmed: bool,
 ) -> Result<(Vec<String>, Secrets), String> {
+    if fields.iter().any(|f| f.key == "$file" && f.active < 0) {
+        return Err("Choose a file credential.".into());
+    }
+    let fields = crate::choices::project(fields);
+    let action = if action == "open" && fields.iter().any(|f| f.kind == "mount" && f.checked) {
+        "mount"
+    } else {
+        action
+    };
+    let device = fields.iter().any(|f| f.kind == "device");
     let mut args = vec![action.to_owned()];
     let mut paths = vec![];
     if !matches!(method, "Automatic" | "") {
@@ -610,11 +653,19 @@ pub fn prepare(
             .map(|f| f.value.to_string())
             .filter(|v| !v.is_empty())
     };
+    if action == "generatePassphrase" {
+        if get("length").is_none() {
+            return Err("Enter a length.".into());
+        }
+        if !fields
+            .iter()
+            .any(|f| f.kind == "flag" && !f.value.is_empty())
+        {
+            return Err("Select at least one character set.".into());
+        }
+    }
     let current = get("$current");
     let new = get("$new");
-    if new != get("$confirm") {
-        return Err("Passphrases do not match.".into());
-    }
     if matches!(method, "gnupg" | "age" | "openssl")
         && ((action == "encrypt" && new.is_some())
             || (matches!(action, "decrypt" | "recipientSet" | "check") && current.is_some()))
@@ -622,15 +673,44 @@ pub fn prepare(
         args.push("--passphrase".into())
     }
     for f in fields {
+        if f.kind == "size" && device {
+            continue;
+        }
+        if f.kind == "device" && !Path::new(f.value.as_str()).starts_with("/dev") {
+            return Err("Select a device path under /dev.".into());
+        }
+        if f.key == "@source" && f.alternatives.row_count() > 0 {
+            if f.kind == "folder" && action == "close" {
+                return Err("Select Unmount Only for a mount point.".into());
+            }
+            if f.kind != "device" && Path::new(f.value.as_str()).starts_with("/dev") {
+                return Err("Choose Device to use a device path.".into());
+            }
+        }
+        if f.kind == "mount" {
+            if !f.checked {
+                continue;
+            }
+            if f.value.is_empty() {
+                return Err("Choose a mount point or turn off Mount.".into());
+            }
+        }
         if f.key == "filesystem" {
             if let Some(name) = crate::filesystems::argument(&f)? {
                 args.extend(["--filesystem".to_owned(), name.to_owned()]);
             }
             continue;
         }
-        let mut value = f.value.to_string();
-        if f.kind == "secret" || value.is_empty() || (f.kind == "select" && value == "Default") {
+        if f.kind == "secret" || f.value.is_empty() || (f.kind == "select" && f.value == "Default")
+        {
             continue;
+        }
+        let mut value = f.value.to_string();
+        if f.kind == "size" {
+            if value.starts_with('.') {
+                value.insert(0, '0');
+            }
+            value.push_str(&f.unit);
         }
         if value.starts_with("~/") {
             if let Ok(home) = std::env::var("HOME") {
@@ -681,6 +761,20 @@ pub fn drop_path(paths: &[PathBuf]) -> Result<&str, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn open_routes_to_mount_only_when_checked() {
+        let mut fields = form(Open, 0, "Automatic");
+        fields[0].value = "/vault".into();
+        assert!(prepare("open", "Automatic", fields.clone(), false).is_err());
+        let point = fields.iter().position(|f| f.kind == "mount").unwrap();
+        fields[point].value = "/view".into();
+        let (args, _) = prepare("open", "Automatic", fields.clone(), false).unwrap();
+        assert_eq!(args, ["mount", "--", "/vault", "/view"]);
+        fields[point].checked = false;
+        let (args, _) = prepare("open", "Automatic", fields, false).unwrap();
+        assert_eq!(args, ["open", "--", "/vault"]);
+    }
+
     #[test]
     fn initial_vault_matches_each_hosts_native_cli_default() {
         for (os, method) in [
@@ -733,11 +827,14 @@ mod tests {
         for (action, name) in [(Create, "create")] {
             let mut fields = form(action, 0, "luks2");
             for f in &mut fields {
+                if f.key == "$new" {
+                    crate::choices::activate(f, 1);
+                }
                 f.value = match f.key.as_str() {
                     "@source" => "input".into(),
                     "@dest" => "output".into(),
-                    "$new" | "$confirm" => "fixture".into(),
-                    "size" => "1GiB".into(),
+                    "$new" => "fixture".into(),
+                    "size" => "1".into(),
                     _ => continue,
                 };
             }
@@ -763,5 +860,10 @@ mod tests {
         assert!(has(Check, 0, "veracrypt", "$current"));
         assert!(!methods(MetadataRestore.spec(), 0, "linux").contains(&"veracrypt"));
         assert!(methods(TestKey.spec(), 0, "linux").contains(&"veracrypt"));
+        assert_eq!(
+            navigation::variants("Keys", 0, "linux", "veracrypt"),
+            [ChangeKey, TestKey]
+        );
+        assert!(methods(ChangeKey.spec(), 0, "macos").contains(&"veracrypt"));
     }
 }

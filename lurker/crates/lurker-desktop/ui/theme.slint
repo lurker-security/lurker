@@ -4,6 +4,9 @@ export enum Appearance { dark, light, system }
 
 export global Style {
     in-out property <float> z: 1;
+    out property <length> control-height: 39px * z;
+    out property <length> row-padding: 9px * z;
+    out property <length> stacked-label-height: 34px * z;
     in-out property <Appearance> appearance: Appearance.dark;
     // Leave Slint's native palette bound to the desktop so System stays live.
     out property <bool> light: appearance == Appearance.light
@@ -52,6 +55,9 @@ export global Style {
 
     out property <color> primary: light ? accent : #bd2531;
     out property <color> primary-hover: light ? #a11826 : #de3f43;
+    out property <color> soft: light ? #fbe4e7 : #f4dadd;
+    out property <color> soft-hover: #fac8ce;
+    out property <color> soft-ink: #861c29;
     out property <color> button: light ? white : #303032;
     out property <color> button-edge: light ? #cfd2d9 : #434145;
     out property <color> button-hover: light ? #eceef2 : #424244;

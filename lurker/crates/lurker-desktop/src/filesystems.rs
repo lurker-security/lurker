@@ -1,4 +1,4 @@
-//! Filesystem selector for the destination of Create and Migrate Encryption.
+//! Filesystem selector for the destination of Create.
 use crate::{logic, Field, MainWindow};
 use lurker_core::{actions::volume_type, CreateFilesystem as Fs, SourceKind, VolumeType};
 use slint::{ComponentHandle, Model};
@@ -49,10 +49,10 @@ pub fn initial(method: &str) -> Option<Field> {
 // path, read a header or enumerate devices while editing the form.
 fn destination(window: &MainWindow) -> SourceKind {
     if window.get_action() == "create"
-        && window
-            .get_fields()
-            .iter()
-            .any(|f| f.key == "@source" && Path::new(f.value.as_str()).starts_with("/dev"))
+        && window.get_fields().iter().any(|f| {
+            f.key == "@source"
+                && (f.kind == "device" || Path::new(f.value.as_str()).starts_with("/dev"))
+        })
     {
         SourceKind::Block
     } else {
@@ -74,10 +74,7 @@ pub fn refresh(window: &MainWindow, force: bool) {
     };
     let target = destination(window);
     let device = target == SourceKind::Block;
-    if !force
-        && (device == window.get_filesystem_device()
-            || !window.get_advanced() && previous.reasons.row_count() == 0)
-    {
+    if !force && device == window.get_filesystem_device() {
         return;
     }
     let revision = window.get_filesystem_revision().wrapping_add(1);
@@ -121,7 +118,7 @@ pub fn argument(field: &Field) -> Result<Option<&'static str>, String> {
             return Err("Checking filesystem availability. Try again in a moment.".into());
         }
         return Err(format!(
-            "{} is unavailable. {reason}. Check Advanced options.",
+            "{} is unavailable. {reason}. Choose another filesystem.",
             field.value
         ));
     }
