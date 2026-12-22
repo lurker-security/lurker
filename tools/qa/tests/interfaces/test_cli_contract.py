@@ -145,10 +145,14 @@ sys.exit(code)
         for wrong in ((101, INVALID_CREATE[1]), (0, INVALID_CREATE[1]), (1, "lurker: Invalid option --mode.")):
             result, _ = self.execute(CREATE | {CREATE_OPTIONS: wrong})
             self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "option-syntax"))
+            check = result["steps"][-1]
+            self.assertEqual(check["expected"]["exit"], 1)
+            self.assertEqual(check["observed"], {"status": "completed", "exit": wrong[0], "output": wrong[1].rstrip()})
 
     def test_unexpected_file_creation_fails_and_cleans_up(self):
         result, _ = self.execute(CREATE, write_file=True)
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "no-files-written"))
+        self.assertEqual(sum(result["steps"][-1]["observed"].values()), 1)
 
     def test_passphrase_commands_withhold_unexpected_output(self):
         result, _ = self.execute(GENERATE, "generatePassphrase")

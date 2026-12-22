@@ -144,23 +144,27 @@ def _probes(name, system):
     yield "argument-rule", [name, *arguments.split()], error
 
 
+def _command(label, code, output):
+    return assertion(label, {"status": "completed", "exit": code, "output": output})
+
+
 def _recipe(host, name):
     system = helper_system(host)
     key = key_for(host, "A01").split("/")
     key[7], key[-1] = "cli", re.sub(r"([A-Z])", r"-\1", name).lower()
     checks = [assertion("installed-artifact-match")]
     if name == "create":
-        checks.extend((assertion("help-actions", sorted(COMMANDS)), assertion("version-format")))
-    checks.append(assertion("subcommand-help", _expected_help(name)))
+        checks.extend((_command("help-actions", 0, sorted(COMMANDS)), _command("version-format", 0, True)))
+    checks.append(_command("subcommand-help", 0, _expected_help(name)))
     parameters = {"action": name}
     for label, _, error in _probes(name, system):
         line = "lurker: " + error
         if name == "generatePassphrase":
             parameters.setdefault("private_diagnostics", {})[label] = {"error": {"line": line}}
-            checks.append(assertion(label))
+            checks.append(_command(label, 1, {"protocol_valid": True, "error": True, "single_line": True}))
         else:
-            checks.append(assertion(label, line))
-    checks.extend((assertion("no-files-written"), assertion("cleanup-complete")))
+            checks.append(_command(label, 1, line))
+    checks.extend((assertion("no-files-written", {"payload": 0, "home": 0, "tmp": 0}), assertion("cleanup-complete")))
     return {"schema": 1, "key": "/".join(key), "id": "A01", "host": host, "suite": "smoke",
             "operation": OPERATION, "artifact_kind": "installed", "timeout_seconds": 30,
             "requires": [key_for(host, "B05")], "fixture": "installed", "privilege": "login-user",
@@ -179,27 +183,27 @@ def cli_contract(case, inputs, identity, state):
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)
 
-    def run(label, args, exit_code, parse):
+    def run(label, args, parse):
         if label in case.recipe["parameters"].get("private_diagnostics", {}):
             result = case.private_operation(label, [binary, *args], payload, environment, inputs)
             line = case.recipe["parameters"]["private_diagnostics"][label]["error"]["line"]
-            observed = (result["protocol_valid"] and result["diagnostics"]["error"]
-                        and result["captured_native_bytes"] in (len(line) + 1, len(line) + 2))
+            output = {"protocol_valid": result["protocol_valid"], "error": result["diagnostics"]["error"],
+                      "single_line": result["captured_native_bytes"] in (len(line) + 1, len(line) + 2)}
         else:
             result = case.operation(label, [binary, *args], payload, environment)
-            observed = parse(Path(result["log"]).read_text(encoding="utf-8"))
-        if result["status"] != "completed" or result["exit"] != exit_code or case.retained:
-            observed = None
+            output = parse(Path(result["log"]).read_text(encoding="utf-8"))
+        observed = {"status": result["status"], "exit": result["exit"], "output": output}
         case.check(label, observed, argv=result["argv"], exit_value=result["exit"],
                    duration_ms=result["duration_ms"], log=result["published_log"])
 
     with private_payload(case, label="cli-cleanup") as payload:
         if name == "create":
-            run("help-actions", ["help"], 0, lambda s: sorted(re.findall(r"^  (\S+)\s+\S", s, re.MULTILINE)))
-            run("version-format", ["--version"], 0, lambda s: bool(re.fullmatch(r"lurker \d+\.\d+\.\d+[-+\w.]*\n", s)))
+            run("help-actions", ["help"], lambda s: sorted(re.findall(r"^  (\S+)\s+\S", s, re.MULTILINE)))
+            run("version-format", ["--version"], lambda s: bool(re.fullmatch(r"lurker \d+\.\d+\.\d+[-+\w.]*\n", s)))
         # Keep the password generator out of every command that publishes output.
         args = ["help", name] if name == "generatePassphrase" else [name, "--help"]
-        run("subcommand-help", args, 0, _read_help)
+        run("subcommand-help", args, _read_help)
         for label, args, _ in _probes(name, identity.system):
-            run(label, args, 1, str.rstrip)
-        case.check("no-files-written", all(not any((case.work / root).iterdir()) for root in ("payload", "home", "tmp")))
+            run(label, args, str.rstrip)
+        case.check("no-files-written", {root: sum(1 for _ in (case.work / root).iterdir())
+                                        for root in ("payload", "home", "tmp")})
