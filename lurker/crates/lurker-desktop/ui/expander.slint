@@ -91,8 +91,8 @@ export component Expander inherits Rectangle {
             x: segment.start-x; y: 0; width: segment.span; height: Style.control-height;
             clip: true;
             border-radius: 8px * Style.z;
-            border-width: keys.has-focus ? 2px : 1px;
-            border-color: keys.has-focus || segment.active || hit.has-hover ? Style.highlight : Style.button-edge;
+            border-width: keys.has-focus || hit.has-hover ? 2px : 1px;
+            border-color: Style.highlight;
             background: active ? Style.field : hit.has-hover ? Style.button-hover : Style.button;
             accessible-role: button; accessible-label: option.label;
             accessible-action-default => { root.expand(i); }
