@@ -131,6 +131,17 @@ sys.exit(1)
         self.assertNotIn(b'private-name', (self.root / 'terminal.log').read_bytes())
         self.assert_private()
 
+    def test_directory_mount_failure_keeps_the_backend_and_close_error_only(self):
+        code = HIDDEN + """tty.write(b'Passphrase: ');tty.readline()
+tty.write(b'cryptomator mount failed (exit status: 0). Backend did not confirm a clean close on private-name')
+sys.exit(1)
+"""
+        result = self.execute(code, withhold_output=True)
+        self.assertEqual(result['error_terms'], ['cryptomator mount failed', 'Backend did not confirm a clean close'])
+        for name in ('result.json', 'terminal.log'):
+            self.assertNotIn(b'private-name', (self.root / name).read_bytes())
+        self.assert_private()
+
     def test_exit_before_the_first_reply_keeps_the_failure_and_only_known_terms(self):
         code = HIDDEN + "tty.write(b'Prepare CGD snapshot directory: Permission denied on private-name');sys.exit(1)\n"
         result = self.execute(code, withhold_output=True)

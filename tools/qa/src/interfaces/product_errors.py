@@ -8,7 +8,9 @@ TERMS = (
     'Prepare private runtime', 'Prepare CGD snapshot directory', 'No free NetBSD', 'CGD parameters',
     'cgdconfig', 'vndconfig', 'newfs', 'mount_ffs', 'anylinuxfs', 'macFUSE',
     'cryptsetup', 'losetup', 'mkfs', 'fusermount', 'FUSE permissions', 'access to /dev/fuse',
-    'filesystem shutdown', 'LUKS provider', 'LUKS worker', 'VeraCrypt', 'userspace filesystem',
+    'filesystem shutdown', 'LUKS provider', 'LUKS worker', 'failed to bind its private mount',
+    'VeraCrypt', 'userspace filesystem', 'cryfs mount failed', 'cryptomator mount failed',
+    'gocryptfs mount failed', 'Backend did not confirm a clean close', 'Incomplete initialization retained',
     'mountpoint', 'session registry', 'backing file', 'source identity', 'source file',
     'not found', 'not installed', 'unavailable', 'timed out', 'already mounted', 'unsupported',
 )

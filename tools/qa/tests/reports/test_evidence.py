@@ -65,6 +65,18 @@ class PublicEvidenceTests(unittest.TestCase):
         case.observation["evidence"].append("evidence/test-create-private-json.json")
         self.assertEqual(command_diagnosis(case, bundle, "test"), "The command reported VeraCrypt.")
 
+    def test_private_mount_diagnostics_omit_the_path_and_do_not_match_unmount(self):
+        from lurker_lab.suites.interfaces.product_errors import error_terms
+        from lurker_lab.suites.reports.evidence import command_diagnosis
+        case = SimpleNamespace(first_step="create-exit", observation={"evidence": ["evidence/test-create-terminal.json"]})
+        for message in ("LUKS worker failed to bind its private mount", "cryfs mount failed",
+                        "cryptomator mount failed", "gocryptfs mount failed"):
+            record = dict(protocol_valid=True, error_terms=error_terms((message + " on private-name").encode()))
+            report = command_diagnosis(case, SimpleNamespace(json=lambda _: record), "test")
+            self.assertIn(message, report.replace(", ", " "))
+            self.assertNotIn("private-name", report)
+        self.assertEqual(error_terms(b"cryfs unmount failed"), [])
+
     def test_early_exit_requires_a_closed_terminal_and_no_reply(self):
         from lurker_lab.suites.reports.evidence import command_diagnosis
         case = SimpleNamespace(first_step="create-terminal-protocol", observation={"evidence": ["evidence/test-create-terminal.json"]})
