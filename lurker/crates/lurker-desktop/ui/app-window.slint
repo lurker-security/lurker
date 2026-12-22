@@ -19,6 +19,15 @@ import { CloseAll } from "close-all.slint";
 import { SessionPage, SessionRow, SessionKind, Detail, RowPath } from "sessions.slint";
 export { SessionRow, SessionKind, Detail }
 
+component FormPanel inherits Rectangle {
+    in property <bool> framed: true;
+    background: framed ? Style.panel : transparent;
+    border-radius: 13px * Style.z;
+    border-color: Style.panel-edge;
+    border-width: framed ? 1px : 0px;
+    VerticalLayout { alignment: start; @children }
+}
+
 export component MainWindow inherits Window {
     title: "Lurker";
     in-out property <Appearance> appearance <=> Style.appearance;
@@ -142,7 +151,11 @@ export component MainWindow inherits Window {
     in-out property <[string]> variants;
     in-out property <[string]> variant-labels;
     in-out property <int> variant-index;
-    property <bool> show-variants: variant-labels.length > 1 && !session-dialog;
+    property <bool> scoped: action == "benchmark" || action == "check";
+    property <bool> grouped: group == "Keys" || group == "Metadata" || generating || scoped;
+    property <bool> show-selector: !session-dialog && (generating || scoped
+        || (group == "Keys" && tab == 0) || (group == "Metadata" && tab != 2));
+    property <bool> show-methods: methods.length > 0 && !dialog-live;
     in-out property <[string]> method-labels;
     in-out property <int> method-index;
     property <int> hovered-method: -1;
@@ -295,24 +308,30 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        if root.group == "Metadata" && root.show-variants: ChoiceRow {
-                            label: "Metadata"; options: root.variant-labels;
-                            selected: root.variant-index; busy: root.busy;
-                            choose(i) => { root.choose-variant(i); }
+                        if root.show-selector: FormPanel {
+                            ChoiceRow {
+                                label: root.generating ? "Generate" : root.scoped ? "Kind"
+                                    : root.group == "Keys" ? "Action" : "Metadata";
+                                options: root.generating ? ["Secure Passphrase", "Secure Key File", "Secure Key Pair"]
+                                    : root.scoped ? root.scopes : root.variant-labels;
+                                reasons: root.scoped ? root.scope-reasons : [];
+                                selected: root.generating ? (root.action == "generatePassphrase" ? 0 : root.action == "generateKeyFile" ? 1 : 2)
+                                    : root.scoped ? root.scope : root.variant-index;
+                                busy: root.busy;
+                                choose(i) => {
+                                    if root.generating { root.choose-action(root.generators[i]); }
+                                    else if root.scoped { root.choose-scope(i); }
+                                    else { root.choose-variant(i); }
+                                }
+                            }
                         }
-                        if root.generating: ChoiceRow {
-                            label: "Generate"; options: ["Secure Passphrase", "Secure Key File", "Secure Key Pair"];
-                            selected: root.action == "generatePassphrase" ? 0 : root.action == "generateKeyFile" ? 1 : 2;
-                            busy: root.busy;
-                            choose(i) => { root.choose-action(root.generators[i]); }
-                        }
-                        if root.action == "benchmark" || root.action == "check": ChoiceRow {
-                            label: "Kind"; options: root.scopes; reasons: root.scope-reasons;
-                            selected: root.scope; busy: root.busy;
-                            choose(i) => { root.choose-scope(i); }
-                        }
+                        if root.show-selector: Rectangle { height: 12px * Style.z; }
+                        FormPanel {
+                            framed: root.grouped;
                         if root.can-drop: Rectangle { height: 86px * Style.z;
-                            Rectangle { y: 0; height: 68px * Style.z; background: root.dragging ? Style.drop-active : Style.drop; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : Style.drop-edge; border-width: 1px;
+                            Rectangle {
+                                x: root.grouped ? 14px * Style.z : 0px; width: parent.width - 2 * self.x;
+                                y: root.grouped ? 14px * Style.z : 0px; height: 68px * Style.z; background: root.dragging ? Style.drop-active : Style.drop; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : Style.drop-edge; border-width: 1px;
                                 HorizontalLayout { alignment: center; spacing: 12px * Style.z;
                                     Image { source: @image-url("icons/file.svg"); colorize: Style.highlight; width: 22px * Style.z; image-fit: contain; }
                                     Text { color: Style.highlight; text: root.dragging ? "Release to select this file" : "Drop one file here or choose a file"; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
@@ -327,8 +346,8 @@ export component MainWindow inherits Window {
                                 Text { text: root.selected-file; wrap: char-wrap; font-family: Style.mono; font-size: 14px * Style.z; color: Style.ink; }
                             }
                         }
-                        if root.methods.length > 0 && !root.dialog-live: Rectangle {
-                            background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
+                        if root.show-methods: FormPanel {
+                            framed: !root.grouped;
                             height: (58px + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
                         if root.group == "Recipients" || root.group == "Signatures": HorizontalLayout { height: 57px * Style.z;
@@ -370,18 +389,19 @@ export component MainWindow inherits Window {
                         }
                             }
                         }
-                        if root.methods.length > 0 && !root.dialog-live && root.fields.length > 0: Rectangle { height: 18px * Style.z; }
-                        if root.fields.length > 0: Rectangle {
-                            background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
-                            VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z; padding-top: 5px * Style.z; padding-bottom: 5px * Style.z;
-                        for f[i] in root.fields: VerticalLayout {
-                            if i == 1 && root.group == "Keys" && root.show-variants: Rule { background: Style.divider; }
-                            if i == 1 && root.group == "Keys" && root.show-variants: ChoiceRow {
-                                padding-left: 0; padding-right: 0;
-                                label: "Action"; options: root.variant-labels;
-                                selected: root.variant-index; busy: root.busy;
-                                choose(index) => { root.choose-variant(index); }
+                        if root.show-methods && root.fields.length > 0: Rectangle {
+                            height: root.grouped ? 1px : 18px * Style.z;
+                            if root.grouped: Rule {
+                                x: 20px * Style.z; width: parent.width - 34px * Style.z;
+                                background: Style.divider;
                             }
+                        }
+                        if root.fields.length > 0: FormPanel {
+                            framed: !root.grouped;
+                            VerticalLayout {
+                                padding-left: 20px * Style.z; padding-right: 14px * Style.z;
+                                padding-top: root.grouped ? 0px : 5px * Style.z; padding-bottom: 5px * Style.z;
+                        for f[i] in root.fields: VerticalLayout {
                             property <bool> show-field: (f.depends == "" || f.depends == root.auth || root.auth == "Combined")
                                 && !(f.kind == "size" && root.device-target) && !(f.key == "$new" && root.upgrade);
                             if i > 0 && show-field: Rule { background: Style.divider; }
@@ -431,6 +451,7 @@ export component MainWindow inherits Window {
                             }
                         }
                         if root.action == "generatePassphrase": HorizontalLayout {
+                            padding-left: 20px * Style.z; padding-right: 14px * Style.z;
                             height: 78px * Style.z; spacing: 12px * Style.z;
                             Rectangle {
                                 y: 17px * Style.z; height: 44px * Style.z; clip: true;
@@ -453,6 +474,7 @@ export component MainWindow inherits Window {
                                 enabled: root.generated != "" && !root.busy;
                                 clicked => { result.select-all(); result.copy(); }
                             }
+                        }
                         }
                     }
                 }
