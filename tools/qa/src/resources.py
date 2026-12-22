@@ -346,7 +346,8 @@ class CaseResources:
 
     def directory_mount(self, mount):
         fixture = self.directory
-        if fixture.cipher is None or mount['mountpoint'] != str(fixture.point):
+        if (fixture.cipher is None or mount['mountpoint'] != str(fixture.point)
+                or getattr(fixture, 'interrupted_mount', None) is not None):
             raise ValueError('The mount does not belong to the directory grant')
         fixture.original_mount = self.record['directory']['mount'] = mount
         try:
@@ -355,6 +356,25 @@ class CaseResources:
             owners = None
         self.record['directory']['processes'] = owners
         self.save('active')
+
+    def interrupt_directory(self):
+        """Stop only the worker bound to the first R03 mount."""
+        fixture = self.directory
+        grant = self.record['directory']
+        if (self.case.recipe.get('id') != 'R03' or not fixture.original_mount or 'interruption' in grant
+                or self.case.retained or self.case.status != 'PASS'):
+            raise ValueError('Unexpected directory worker interruption')
+        try:
+            binding = fixture.session_binding()
+            fixture.interrupted_mount = fixture.original_mount
+            grant['interruption'] = {'binding': binding, 'released': False}
+            self.save('active')
+            sent = fixture.interrupt_worker(binding, fixture.original_mount)
+            self.case.add_evidence('fault-worker', binding | {'signal': sent})
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            self.case.add_evidence('fault-worker-error', self.case.error_location(error))
+            binding = sent = None
+        return dict(binding=binding, signal=sent, retained=self.case.retained, cleanup=self.case.cleanup)
 
     def check_isolation(self):
         fixture = self.directory
@@ -383,12 +403,18 @@ class CaseResources:
 
     def directory_state(self):
         fixture = self.directory
-        state = fixture.adapter.directory_state(fixture.vault, fixture.point, fixture.probe)
+        state = fixture.directory_state()
         if not state['mounted'] and not state['sessions']:
             if mount_root_metadata(fixture.point.lstat()) != fixture.underlay:
                 state['underlay_changed'] = True
             else:
+                grant = self.record['directory']
+                if getattr(fixture, 'interrupted_mount', None) is not None:
+                    grant['interruption']['released'] = True
+                    fixture.interrupted_mount = None
                 fixture.original_mount = None
+                grant['mount'] = None
+                self.save('active')
         return state
 
     def recipient(self, request, *values):

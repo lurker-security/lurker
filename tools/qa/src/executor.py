@@ -156,7 +156,7 @@ def collect(case, channel, resources):
             elif kind == "directory-state":
                 reply = resources.directory_state()
             elif kind == "directory-interrupt":
-                resources.directory.interrupted_mount = resources.directory.original_mount
+                reply = resources.interrupt_directory()
             elif kind.startswith("recipient-"):
                 reply = resources.recipient(kind, *values)
             elif kind == "block":

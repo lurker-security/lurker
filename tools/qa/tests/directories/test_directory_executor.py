@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.records import json_bytes, read_json
 from lurker_lab.suites.cases import Case
+from lurker_lab.suites.bsd.bsd_worker_loss import BSDWorkerLoss
 from lurker_lab.suites.directories.directory_preferences import DirectoryPreferences
 from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.interfaces.private_cleanup import grant_directories
@@ -19,24 +20,34 @@ from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.resources import resource_conflict
 
 
+class WorkerLoss(BSDWorkerLoss, DirectoryPreferences):
+    pass
+
+
 class DirectoryExecutorTests(unittest.TestCase):
     def setUp(self):
+        self.prepare('R02')
+
+    def prepare(self, code):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.table = self.root / 'mount-table'
         self.events = []
         self.pid = os.getpid()
-        key = key_for('debian', 'R02')
+        key = key_for('debian', code)
         checks = [assertion('native-inventory-readable'), assertion('plain-btrfs-backing'),
                   assertion('close-exit', 0), assertion('detached', {'mounted': False, 'sessions': 0}),
                   assertion('plain-btrfs-retired'), assertion('native-inventory-restored'), assertion('cleanup-complete')]
-        recipe = dict(key=key, operation='linux-preferences', timeout_seconds=5, cleanup='release-owned-storage',
+        if code == 'R03':
+            checks[2:2] = [assertion(label) for label in ('fault-target-exited', 'fault-close-reported', 'fault-session-removed')]
+        recipe = dict(key=key, id=code, operation='linux-preferences', timeout_seconds=5, cleanup='release-owned-storage',
                       artifact_kind='installed', assertions=checks)
         row = dict(host='debian', key=key, assertions=[item['id'] for item in checks],
                    recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest())
         plan = dict(schema=3, round='control', deadline=utc_text(utc_now() + timedelta(seconds=30)))
         self.case = Case(plan, row, recipe, '1' * 64, self.root / 'facts', self.root / 'work', '2' * 64)
         self.case.cleanup_operation = Mock(side_effect=self.close)
-        self.life = life = DirectoryPreferences.__new__(DirectoryPreferences)
+        fixture = WorkerLoss if code == 'R03' else DirectoryPreferences
+        self.life = life = fixture.__new__(fixture)
         life.inputs, life.environment, life.identity = None, {}, SimpleNamespace(host_id='debian')
         life.cli, life.backend, life.filesystem = 'lurker', 'cryfs', 'btrfs'
         life.transaction = 'fixture'
@@ -83,6 +94,11 @@ class DirectoryExecutorTests(unittest.TestCase):
             if fault == 'crash':
                 os._exit(8)
             life.record_mount('native-mount', life.observe_mount())
+            if fault == 'reopened':
+                life.exercise_worker_loss()
+                self.table.write_text('reopened')
+                life.record_mount('append-mount', life.observe_mount())
+                os._exit(8)
             if fault == 'replace':
                 self.table.write_text('replacement')
             if fault == 'success':
@@ -114,6 +130,33 @@ class DirectoryExecutorTests(unittest.TestCase):
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
         self.assertEqual(self.events, ['prepare', 'close', 'retire'])
         self.assertEqual(read_json(self.case.work / 'resources.json')['phase'], 'closed')
+
+    def test_crash_after_worker_loss_closes_the_reopened_mount(self):
+        self.prepare('R03')
+        life = self.life
+        life.session_binding = lambda: {'name': 'original'}
+        life.runtime_released = lambda binding: not self.table.exists()
+
+        def interrupt(binding, mount):
+            self.assertEqual(os.getpid(), self.pid)
+            self.assertEqual(binding['name'], 'original')
+            self.assertEqual(mount, life.observe_mount())
+            self.events.append('interrupt')
+            return 9
+
+        def fault_close():
+            self.table.unlink()
+            log = self.root / 'fault.log'
+            log.write_bytes(b'Backend exit result is unavailable')
+            return dict(status='completed', exit=1, log=log, published_log='logs/fault.txt')
+
+        life.interrupt_worker, life.bound_close = interrupt, fault_close
+        result = self.execute('reopened')
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
+        self.assertEqual(self.events, ['prepare', 'interrupt', 'close', 'retire'])
+        grant = read_json(self.case.work / 'resources.json')['directory']
+        self.assertTrue(grant['interruption']['released'])
+        self.assertEqual(grant['mount']['mount_id'], 'reopened')
 
     def test_zero_exit_with_a_busy_mount_fails_even_when_cleanup_succeeds(self):
         result = self.execute('busy')

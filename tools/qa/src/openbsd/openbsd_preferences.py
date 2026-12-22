@@ -81,6 +81,11 @@ class OpenBSDPreferences(DirectoryPreferences):
     def session_remains(self):
         return bool(self.read('sessions')['sessions'])
 
+    def directory_state(self):
+        if self.dispatch:
+            return super().directory_state()
+        return {'mounted': self.mounted(), 'sessions': len(self.read('sessions')['sessions'])}
+
     def exercise_create_profile(self, secret):
         return inspect_offline_cryfs_create_profile(self, secret, self.cryfs_crypto)
 
