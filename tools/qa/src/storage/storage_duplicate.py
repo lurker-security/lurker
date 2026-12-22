@@ -2,6 +2,7 @@
 
 import os
 
+from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
@@ -25,7 +26,7 @@ def observe_file_duplicate_opens(case, frontend, fixture, input_directory):
     profile = case.recipe['parameters']['profile']
     backend = profile['backend']
     format_name = {'luks1': 'luks1', 'veracrypt': 'tcrypt'}.get(backend, 'luks2')
-    if (case.recipe != storage_case_recipe(fixture.identity.host_id, 'V05', backend=backend)
+    if (not matches_recipe(case, storage_case_recipe(fixture.identity.host_id, 'V05', backend=backend))
             or claim.get('luks_format', 'luks2') != format_name
             or case.status != 'PASS' or case.retained or fixture.case is not case or fixture.uncertain
             or [step['id'] for step in case.recipe['assertions'][offset:offset + len(DUPLICATE_ASSERTIONS)]]

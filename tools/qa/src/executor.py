@@ -1,5 +1,6 @@
 """Run one CLI procedure in a child. The host executor owns the verdict and receipt."""
 
+import hashlib
 import json
 import os
 import resource
@@ -8,8 +9,8 @@ import socket
 import time
 
 from lurker_lab.common.commands import execute, utc_now
-from lurker_lab.common.records import load_json
-from .cases import Case, CaseBlocked, CaseFailed
+from lurker_lab.common.records import json_bytes, load_json
+from .cases import Case, CaseBlocked, CaseFailed, action_steps
 from .freebsd.freebsd_reboot_case import RebootCasePending
 from .interfaces.terminal import execute_terminal
 from .interfaces.terminal_credentials import decode_terminal_credentials, encode_terminal_credentials
@@ -41,8 +42,11 @@ class Actions(Case):
     """Run product actions. Send observations to the executor in recipe order."""
 
     def __init__(self, case, channel, stream):
+        case.guard()
         self.__dict__.update(vars(case))
         self.__dict__.pop("resources", None)
+        self.recipe = case.recipe | {"assertions": action_steps(case.recipe["assertions"])}
+        self._recipe_sha256 = hashlib.sha256(json_bytes(self.recipe)).hexdigest()
         self.steps = [{"id": step["id"], "status": step["status"]} for step in case.steps]
         self.channel, self.stream = channel, stream
 

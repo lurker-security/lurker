@@ -9,6 +9,7 @@ from pathlib import Path
 import secrets
 import stat
 
+from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json
 from lurker_lab.suites.file_crypto.cms_certificates import native_command
 from lurker_lab.suites.file_crypto.cms_selection import select_provider, verified_selection
@@ -499,7 +500,8 @@ class _Files:
 
 
 def cli_actions(case, inputs, identity, state):
-    if (case.recipe not in cli_action_recipes(identity.host_id) or identity.system != helper_system(identity.host_id)
+    if (identity.system != helper_system(identity.host_id)
+            or not any(matches_recipe(case, recipe) for recipe in cli_action_recipes(identity.host_id))
             or not identity.uid or os.geteuid() != identity.uid):
         raise ValueError("A02 requires the installed login-user CLI and the frozen native recipe")
     binary = installed_candidate(case, state)

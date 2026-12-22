@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.suites.bsd.bsd_passphrase_refusal import ROUTES
 from lurker_lab.suites.directories.directory_credential_recipe import REFUSALS
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
@@ -36,7 +37,7 @@ def observe_credential_refusals(case, frontend, fixture, secret):
     """Check refusals after the first close. Keep the original image for the next open."""
     claim = fixture.claim
     image, point = claim['image'], claim['mountpoint']
-    if (case.recipe != dragonfly_credential_recipe() or frontend.case is not case or fixture.case is not case
+    if (not matches_recipe(case, dragonfly_credential_recipe()) or frontend.case is not case or fixture.case is not case
             or case.retained or fixture.uncertain or frontend.binding != (image, point)
             or fixture.state['status'] != 'closed' or fixture.state['next_phase'] != 1
             or frontend.next_action != 3 or frontend.last_dispatched != 'close-write'

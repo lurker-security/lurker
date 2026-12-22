@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.records import json_bytes, read_json
-from lurker_lab.suites.cases import Case
+from lurker_lab.suites.cases import Case, matches_recipe
 from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
 from lurker_lab.suites.planning.catalog import assertion, key_for
@@ -45,6 +45,7 @@ class ExecutorTests(unittest.TestCase):
         parent = os.getpid()
 
         def actions(case):
+            self.assertEqual(case.recipe["assertions"], [{"id": "exit"}, {"id": "detached"}])
             case.add_evidence("caller", {"pid": os.getpid()})
             log = case.add_log("command", b"exit 0")
             case.check("exit", 0, exit_value=0, log=log)
@@ -61,6 +62,21 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertNotEqual(read_json(self.root/"facts"/result["evidence"][0])["pid"], parent)
         self.assertEqual((self.root/"facts"/result["steps"][0]["log"]).read_bytes(), b"exit 0")
+
+    def test_child_admission_checks_the_original_rules_and_input_identity(self):
+        case = self.case()
+        def actions(child):
+            self.assertTrue(matches_recipe(child, case.recipe))
+            changed = case.recipe | {"assertions": [assertion("exit", 1), assertion("detached", True)]}
+            self.assertFalse(matches_recipe(child, changed))
+            child.check("exit", 0)
+            child.recipe["timeout_seconds"] += 1
+            with self.assertRaises(ValueError):
+                child.check("detached", True)
+            child.recipe["timeout_seconds"] -= 1
+            child.check("detached", True)
+
+        self.assertEqual(case.run(lambda parent: execute_child(parent, actions))["status"], "PASS")
 
     def test_executor_binds_the_installed_product_before_starting_the_case(self):
         case = self.case()

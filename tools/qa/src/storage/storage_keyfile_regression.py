@@ -4,6 +4,7 @@ import os
 import secrets
 import stat
 
+from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
@@ -119,7 +120,7 @@ def observe_changed_keyfile(case, frontend, fixture, keyfile):
     expected = storage_case_recipe(identity.host_id, 'R08', backend=case.recipe['parameters']['profile']['backend'])
     devices = {'Linux': ('kernel_loops',), 'FreeBSD': ('kernel_mds', 'native_sessions'),
                'DragonFly': ('kernel_vnodes', 'kernel_mappers')}.get(identity.system)
-    if (case.recipe != expected or devices is None
+    if (not matches_recipe(case, expected) or devices is None
             or fixture.case is not case or case.retained or fixture.uncertain or phase['status'] != 'closed'
             or phase['next_phase'] != 1 or frontend.next_action != 3 or frontend.last_dispatched != 'close-write'):
         raise ValueError('Changed keyfile requires the original closed native storage fixture')

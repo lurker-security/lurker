@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 
+from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from .helper_recipe import helper_system
@@ -178,7 +179,7 @@ def cli_contract_recipes(host):
 def cli_contract(case, inputs, identity, state):
     name = case.recipe["parameters"]["action"]
     if (name not in COMMANDS or identity.system != helper_system(identity.host_id)
-            or case.recipe != _recipe(identity.host_id, name)):
+            or not matches_recipe(case, _recipe(identity.host_id, name))):
         raise ValueError("A01 requires the fixed CLI recipe for this host")
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)

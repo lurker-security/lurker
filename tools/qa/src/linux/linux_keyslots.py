@@ -7,6 +7,7 @@ from pathlib import Path
 import platform
 import sys
 
+from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.common.recipes.component_proof import trusted_path
 from . import linux_keyslot_control
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
@@ -18,7 +19,7 @@ from lurker_lab.suites.interfaces.private_cleanup import private_payload
 def linux_keyslots(case, inputs, identity, state):
     expected = linux_keyslots_recipe(identity.host_id, case.recipe["parameters"]["backend"])
     if (platform.system() != "Linux" or identity.system != "Linux" or os.getuid() != os.geteuid()
-            or os.getuid() != identity.uid or os.getuid() == 0 or case.recipe != expected
+            or os.getuid() != identity.uid or os.getuid() == 0 or not matches_recipe(case, expected)
             or case.planned["key"] != expected["key"] or case.retained or case.status != "PASS"):
         raise ValueError("keyslot controls require their frozen native login-user recipe")
     case.guard()

@@ -16,6 +16,18 @@ from lurker_lab.suites.interfaces.terminal import execute_terminal
 from lurker_lab.suites.interfaces.private_json import execute_private_json
 
 
+def action_steps(checks):
+    return [{"id": check["id"]} for check in checks]
+
+
+def matches_recipe(case, expected):
+    """Check the complete recipe even when the child has only action inputs."""
+    if hasattr(type(case), "request"):
+        case.guard()
+        return hashlib.sha256(json_bytes(expected)).hexdigest() == case.planned["recipe_sha256"]
+    return json_bytes(case.recipe) == json_bytes(expected)
+
+
 class ObserverError(Exception):
     """The observer could not confirm the product outcome."""
 

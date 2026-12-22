@@ -6,6 +6,7 @@ from pathlib import Path
 import platform
 import re
 
+from lurker_lab.suites.cases import action_steps
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.packages.installed import installed_candidate
@@ -123,7 +124,7 @@ class CliStorageFrontend:
                 or action!=STORAGE_COMMANDS[self.next_action]):
             raise ValueError('CLI storage command changed its admitted lifecycle order')
         assertions=storage_command_assertions('cli',action);offset=len(self.case.steps)
-        if json_bytes(self.case.recipe['assertions'][offset:offset+len(assertions)])!=json_bytes(assertions):
+        if action_steps(self.case.recipe['assertions'][offset:offset+len(assertions)]) != action_steps(assertions):
             raise ValueError('CLI storage attempted a command before its required native assertions')
         argv=self.command_argv(action,image,mountpoint)
         paths=(image,mountpoint)

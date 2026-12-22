@@ -3,6 +3,7 @@
 import hashlib
 import os
 
+from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .linux_file_publication import ReplacementWatch
 from .linux_force_recipe import linux_force_recipe
@@ -21,7 +22,7 @@ from lurker_lab.suites.storage.storage_prompts import linux_prompt_context, priv
 def force_command(case, frontend, fixture, keyfile):
     claim = fixture.claim
     credential = 'keyfile' if keyfile is not None else 'passphrase'
-    if (case.recipe != linux_force_recipe(fixture.identity.host_id, credential) or fixture.case is not case
+    if (not matches_recipe(case, linux_force_recipe(fixture.identity.host_id, credential)) or fixture.case is not case
             or fixture.identity.system != 'Linux' or case.status != 'PASS' or case.retained or fixture.uncertain):
         raise ValueError('L03 force create requires its original assigned Linux lifecycle')
     argv = storage_cli_command(fixture.identity.host_id, frontend.binary, 'create', claim['image'], claim['mountpoint'],

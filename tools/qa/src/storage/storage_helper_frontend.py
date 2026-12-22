@@ -6,6 +6,7 @@ from pathlib import Path
 import platform
 import re
 
+from lurker_lab.suites.cases import action_steps
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.linux.debian_ufs2_recipe import debian_ufs2_recipe
@@ -58,7 +59,7 @@ class HelperStorageFrontend:
         if self.case.status!='PASS' or self.case.retained:
             raise ValueError('helper storage cannot dispatch after a terminal or retained operation')
         offset=len(self.case.steps)
-        if json_bytes(self.case.recipe['assertions'][offset:offset+len(assertions)])!=json_bytes(assertions):
+        if action_steps(self.case.recipe['assertions'][offset:offset+len(assertions)]) != action_steps(assertions):
             raise ValueError('helper storage attempted a command before its required native assertions')
 
     def capabilities(self):

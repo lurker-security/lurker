@@ -3,6 +3,7 @@
 import errno
 import os
 
+from lurker_lab.suites.cases import matches_recipe
 from .bsd_storage_access import observe_unrelated_bsd_access
 from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
@@ -99,7 +100,7 @@ def observe_pathconf_feature(directory, selectors):
 def observe_bsd_file_lifecycle(case, fixture, input_directory):
     identity, chain = fixture.identity, fixture.state['current_chain']
     expected = bsd_file_lifecycle_recipe(identity.host_id, filesystem=case.recipe['parameters']['filesystem_option'])
-    if (case.recipe != expected or fixture.case is not case or fixture.uncertain
+    if (not matches_recipe(case, expected) or fixture.case is not case or fixture.uncertain
             or fixture.state['status'] != 'open' or fixture.state['next_phase'] != 2 or case.retained):
         raise ValueError('BSD filesystem observations require the original final reopen')
     payloads = load_payload_inputs(str(input_directory))

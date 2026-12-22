@@ -2,6 +2,7 @@
 
 import os
 
+from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from .netbsd_cgd_parameters import read_cgd_sidecar
@@ -35,7 +36,7 @@ def withhold_netbsd_sidecar(directory, expected, action):
 def netbsd_missing_sidecar(case, frontend, fixture, passphrase):
     case.guard()
     index = len(case.steps)
-    if (case.recipe != netbsd_recovery_recipe("netbsd") or case.status != "PASS" or case.retained
+    if (not matches_recipe(case, netbsd_recovery_recipe("netbsd")) or case.status != "PASS" or case.retained
             or [step["id"] for step in case.recipe["assertions"][index:index + len(SIDECAR_CHECKS)]] != list(SIDECAR_CHECKS)
             or frontend.last_dispatched != "close-write" or fixture.case is not case or fixture.state is None
             or fixture.state["status"] != "closed" or fixture.state["next_phase"] != 1 or fixture.uncertain):
