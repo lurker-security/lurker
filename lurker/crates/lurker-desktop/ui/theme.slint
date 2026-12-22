@@ -4,6 +4,7 @@ export enum Appearance { dark, light, system }
 
 export global Style {
     in-out property <float> z: 1;
+    out property <length> control-height: 39px * z;
     in-out property <Appearance> appearance: Appearance.dark;
     // Leave Slint's native palette bound to the desktop so System stays live.
     out property <bool> light: appearance == Appearance.light

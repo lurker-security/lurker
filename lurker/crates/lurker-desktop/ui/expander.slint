@@ -65,8 +65,8 @@ export component Expander inherits Rectangle {
     property <bool> plain-password: count == 1 && (field.label == "Passphrase" || field.label == "New Passphrase");
     property <length> gap: 7px * Style.z;
     property <length> available: self.width - (count - 1) * gap;
-    property <length> compact: plain-password ? 0px : stacked ? available / (count + 0.25)
-        : min(110px * Style.z, available / (count + 1));
+    property <length> compact: plain-password ? 0px
+        : min((count > 2 ? 116px : 100px) * Style.z, available / max(1, count));
     property <length> spare: available - compact * count;
     property <string> content;
     init => { root.content = field.value; }
@@ -82,12 +82,12 @@ export component Expander inherits Rectangle {
         property <bool> empty: root.field.value == "";
         changed empty => { if empty { reveal = false; } }
         property <bool> idle: root.field.active < 0 || root.field.kind == "none";
-        property <length> start-x: i * (root.gap + (idle ? root.available / root.count : root.compact))
-            + (!idle && i > root.field.active ? root.spare : 0px);
-        property <length> span: idle ? root.available / root.count : root.compact + (active ? root.spare : 0px);
-        animate start-x, span { duration: 200ms; easing: ease-in-out; }
+        property <length> extra: idle || (root.stacked && !root.plain-password) ? 0px : root.spare;
+        property <length> start-x: i * (root.gap + root.compact) + (i > root.field.active ? extra : 0px);
+        property <length> span: root.compact + (active ? extra : 0px);
+        animate start-x, span { duration: 380ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
         Rectangle {
-            x: segment.start-x; y: 0; width: segment.span; height: 39px * Style.z;
+            x: segment.start-x; y: 0; width: segment.span; height: Style.control-height;
             clip: true;
             border-radius: 8px * Style.z;
             border-width: keys.has-focus ? 2px : 1px;
@@ -119,7 +119,7 @@ export component Expander inherits Rectangle {
             x: root.stacked ? 0px : segment.start-x + root.compact;
             y: root.stacked ? 46px * Style.z : 0px;
             width: root.stacked ? root.width : max(0px, segment.span - root.compact);
-            height: 39px * Style.z; clip: true;
+            height: Style.control-height; clip: true;
             border-radius: 8px * Style.z; border-width: root.stacked ? 1px : 0px;
             border-color: Style.highlight; background: root.stacked ? Style.field : transparent;
             HorizontalLayout {

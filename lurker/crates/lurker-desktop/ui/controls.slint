@@ -22,12 +22,14 @@ export component ModeChoice inherits Rectangle {
     accessible-enabled: available;
     accessible-label: label + (selected ? ", selected" : "") + (reason == "" ? "" : ", " + reason);
     accessible-action-default => { if root.available { root.choose(); } }
-    height: 36px * Style.z;
+    height: Style.control-height;
+    preferred-width: caption.preferred-width + 32px * Style.z;
+    horizontal-stretch: 0;
     border-radius: 8px * Style.z;
     border-width: keys.has-focus || selected ? 2px : 1px;
     border-color: keys.has-focus ? Style.ink : selected ? Style.accent : Style.button-edge;
     background: !available ? Style.disabled : selected ? Style.primary : hit.has-hover ? Style.button-hover : Style.button;
-    Text {
+    caption := Text {
         text: root.label;
         color: !root.available ? Style.muted-option : root.selected ? white : Style.ink;
         font-size: 14px * Style.z; font-weight: 600;
@@ -62,13 +64,15 @@ export component Press inherits Rectangle {
     in property <float> remaining: -1;
     callback clicked;
     height: 44px * Style.z;
+    preferred-width: contents.preferred-width + 36px * Style.z;
+    horizontal-stretch: 0;
     border-radius: 9px * Style.z;
     border-width: keys.has-focus ? 2px : 1px;
     property <color> label-color: root.soft && enabled ? Style.soft-ink : root.primary && (root.enabled || !Style.light) ? white : Style.ink;
     border-color: keys.has-focus ? Style.ink : root.primary && (root.enabled || !Style.light) ? Style.accent : Style.button-edge;
     background: !root.enabled ? Style.disabled : root.soft ? (touch.has-hover ? Style.soft-hover : Style.soft) : root.primary ? (touch.has-hover ? Style.primary-hover : Style.primary) : (touch.has-hover ? Style.button-hover : Style.button);
     accessible-role: button; accessible-label: root.label;
-    HorizontalLayout {
+    contents := HorizontalLayout {
         alignment: center; spacing: 10px * Style.z;
         if root.remaining >= 0: Rectangle {
             width: 26px * Style.z; height: self.width; y: (parent.height - self.height) / 2;
@@ -128,7 +132,7 @@ export component Selector inherits Rectangle {
     property <bool> is-default: filesystem && items.length > 0 && value == items[0];
     property <string> default-reason: is-default && reasons.length > 0 ? reasons[0] : "";
     callback choose(string);
-    height: 37px * Style.z; border-radius: 8px * Style.z;
+    height: Style.control-height; border-radius: 8px * Style.z;
     background: !active ? Style.disabled
         : primary ? (touch.has-hover ? Style.primary-hover : Style.primary)
         : soft ? (touch.has-hover ? Style.soft-hover : Style.soft) : Style.selector;
@@ -200,7 +204,14 @@ export component Selector inherits Rectangle {
                 return reject;
             }
         }
+        // Material reserves both scrollbar gutters even when the entire list fits.
         list := ScrollView {
+            height: parent.height + 12px;
+            width: parent.width + (root.items.length > 7 ? 0px : 12px);
+            horizontal-scrollbar-policy: always-off;
+            vertical-scrollbar-policy: root.items.length > 7 ? as-needed : always-off;
+            viewport-width: self.visible-width;
+            viewport-height: root.items.length * 38px * Style.z + 2px;
             VerticalLayout { padding: 1px;
                 for item[i] in root.items: row := Rectangle {
                     height: 38px * Style.z;
@@ -313,7 +324,7 @@ export component Editor inherits Rectangle {
                 }
             }
             if root.field.kind == "size": Selector {
-                y: 1px * Style.z; width: 108px * Style.z;
+                y: 0; width: 108px * Style.z;
                 value: root.field.unit; items: ["MiB", "GiB", "TiB"];
                 choose(v) => { root.unit(v); }
             }
@@ -342,10 +353,9 @@ export component ChoiceRow inherits HorizontalLayout {
         vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; color: Style.ink;
     }
     HorizontalLayout {
-        spacing: 7px * Style.z;
+        alignment: start; spacing: 8px * Style.z;
         for item[i] in root.options: ModeChoice {
-            y: 10px * Style.z;
-            horizontal-stretch: 1;
+            y: (parent.height - self.height) / 2;
             label: item;
             selected: root.selected == i;
             busy: root.busy;

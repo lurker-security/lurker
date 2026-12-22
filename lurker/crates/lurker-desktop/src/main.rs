@@ -638,9 +638,9 @@ mod tests {
         w.set_user_reason("Unavailable".into());
         w.set_admin_reason("".into());
         render(&surface);
-        click(&w, 1130., 270.);
+        click(&w, 650., 270.);
         assert!(w.get_requested_mode().is_empty());
-        click(&w, 990., 270.);
+        click(&w, 556., 270.);
         assert_eq!(w.get_requested_mode(), "privileged");
         let mut args = vec!["create".to_owned(), "--".to_owned()];
         assert!(modes::apply(&w, &mut args).is_err());
@@ -691,7 +691,7 @@ mod tests {
         assert_eq!(w.get_method(), "age");
         w.set_method_reasons(logic::strings(["", "GnuPG is unavailable.", ""]));
         render(&surface);
-        click(&w, 860., 302.);
+        click(&w, 610., 302.);
         render(&surface);
         assert_eq!(w.get_method(), "age");
         assert_eq!(w.get_method_notice(), "GnuPG is unavailable.");
@@ -700,7 +700,7 @@ mod tests {
         assert!(w.get_method_notice().is_empty());
         w.set_method_reasons(Default::default());
         render(&surface);
-        click(&w, 860., 302.);
+        click(&w, 610., 302.);
         render(&surface);
         assert_eq!(w.get_method(), "gnupg");
         assert!(w.get_actions().iter().all(|item| item.name != "session"));
@@ -866,7 +866,7 @@ mod tests {
 
     fn animate(surface: &Rc<MinimalSoftwareWindow>) {
         render(surface);
-        TEST_CLOCK.set(TEST_CLOCK.get() + Duration::from_millis(250));
+        TEST_CLOCK.set(TEST_CLOCK.get() + Duration::from_millis(400));
         render(surface);
     }
 
