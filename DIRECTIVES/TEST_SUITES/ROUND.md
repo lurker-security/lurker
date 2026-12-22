@@ -134,7 +134,10 @@ mount. A remaining mount directory must be private and empty.
 FreeBSD can load two GEOM classes on the first GELI ZFS file test.
 Accept the new `ZFS::ZVOL` and `ZFS::VDEV` classes only as an empty pair.
 Require no references to either class and no other change to mounts or
-providers. Keep the existing rule for an empty ELI class.
+providers. Keep the existing rule for an empty ELI class. If the recorded
+release failed only this check, compare the original retirement record
+and the final native inventory with the current values. Restore the
+installation only if both match. Do not repeat a file operation.
 
 For FreeBSD R02, a CryFS mount can become unreadable after the CLI exits.
 Verify the original UFS2 backing, session and mount. Check that the backend

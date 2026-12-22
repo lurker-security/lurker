@@ -114,6 +114,50 @@ class FailedCryFSChecks(unittest.TestCase):
             self.close(self.request)
 
 
+class RetiredFileTests(unittest.TestCase):
+    def test_only_a_proven_zfs_file_release_can_restore_the_package(self):
+        from lurker_lab.suites.classification import case_path
+        from lurker_lab.suites.freebsd.freebsd_guardian_recovery import retired_zfs
+        from lurker_lab.suites.freebsd.freebsd_state import GELI_ZFS_KEY, parse_geom
+
+        target = SimpleNamespace(job=Path("/job"), owner={"token": "here"})
+        steps = [dict(id=name, status="PASS") for name in (
+            "close-verify-native-resources-released", "source-identity-stable", "installed-source-unchanged")]
+        case = dict(key=GELI_ZFS_KEY, status="FAIL", cleanup="retained",
+                    steps=steps + [dict(id="native-inventory-restored", status="FAIL")])
+        state = dict(status="retired", sequence=10, next_phase=3, current_chain=None, pending_action=None,
+                     release=dict(kernel_mds=0, native_fstat_probes=1, observed_md_units=0, process_references=0))
+        claim = dict(scope="installed-freebsd-storage-fixture", filesystem="zfs", lock=target.owner, transaction="tx")
+        probe = dict(transaction="install", action="probe", candidate_processes=[])
+        native = "/usr/local/bin/python3.15"
+        mesh = b'<mesh><class id="c"><name>MD</name><provider id="p"/></class></mesh>'
+        empty = b'<class id="a"><name>ZFS::VDEV</name></class><class id="b"><name>ZFS::ZVOL</name></class>'
+        operation = str(target.job / case_path(case["key"]).removesuffix(".json"))
+        records = {
+            "package-probe-observation": probe,
+            "cleanup-storage-fixture-10-retire-command": dict(argv=["sudo", "-n", native], status="completed",
+                                                               exit=0, retained=False),
+            "storage-fixture-10-retire-observation": dict(claim=claim, state=state),
+            "retained-resources": dict(resources=[dict(kind="installed-storage-fixture", reason="protocol",
+                                                      operation=operation, transaction="tx")]),
+            "storage-before": dict(valid=True, geom=parse_geom(mesh)),
+            "storage-after": dict(valid=True, geom=parse_geom(mesh.replace(b"</mesh>", empty + b"</mesh>"))),
+        }
+
+        def inputs():
+            return retired_zfs(target, case, lambda _, label: records[label], "tx", "install")
+
+        self.assertEqual(inputs(), (native, "install",
+                                    dict(retired=records["storage-fixture-10-retire-observation"], transaction="tx"),
+                                    records["storage-after"]))
+        for row, change in ((state, dict(status="open")), (state, dict(current_chain={"busy": True})),
+                            (probe, dict(candidate_processes=[22])), (state["release"], dict(process_references=1)),
+                            (claim, dict(lock={"token": "elsewhere"})), (steps[1], dict(status="FAIL")),
+                            (records["storage-after"], dict(mounts=["/new"]))):
+            with self.subTest(change=change), patch.dict(row, change), self.assertRaises(ValueError):
+                inputs()
+
+
 class GuardianRecoveryTests(unittest.TestCase):
     def setUp(self):
         program = recovery_program()
