@@ -1,10 +1,59 @@
 # Test Suites work instructions
 
-Read this note and [the plan](QA_PLAN.md) after each context reset.
-Check the request before each change. Use simple technical English.
-Keep the original request below for reference.
+Read this note, [the plan](QA_PLAN.md) and [the feedback](USER_FEEDBACK.md)
+after each context reset. Check the scope before each change.
+Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
-## Original request
+## Current request
+
+The next priority is a major change to the Test Suites architecture.
+The user requested a plan. Implementation and test runs remain paused.
+
+```text
+Build a Test Executor process per Test Suites execution on host.
+
+The Test Suits execute in parallel on all 11 build hosts. Each build host has a Test Executor that manage the execution of all test cases and preparing and consolidation of report on that host.
+
+Test Executor manage the resources that a test cases are granted to.
+
+Regardless of each Test Case outcome, Test Executor will make sure all resource it was granted will be release at the end of test case.
+```
+
+## Test Executor
+
+Develop the suite on the coordinator. Let scripts control each test round.
+Do not change a host or steer a test during a run. Keep product failures
+in the report. Correct suite defects in the suite.
+
+- Use the existing host worker as the Test Executor. Run all 11 hosts in
+  parallel. Run one case at a time in a separate child process on each host.
+- The executor owns the host lock, installation and host report for the round.
+  Its resource manager grants resources to each case and tracks resources
+  that Lurker creates. Keep it inside the executor.
+- The case runs the product actions and checks the results. Keep a normal
+  unmount in the case when the test checks the unmount operation.
+- The executor must release and verify each case resource after every outcome.
+  This includes a failed start, a crash, a timeout and an abort. Record the
+  test result and cleanup result separately. Cleanup cannot erase a failure.
+- If release fails, keep the evidence and protect the resource. Continue
+  independent cases only when the executor can verify isolation. Stop work
+  on the affected host if the executor cannot establish a safe state.
+- Use the same ownership records and OS functions for cleanup and recovery.
+  Remove duplicate procedures after the replacement passes its checks.
+  Give this change priority over new recovery code for individual failures.
+- Generate each host report from a fixed template. The coordinator verifies
+  the packages and keeps each host's evidence in a separate directory.
+  It generates one combined report.
+
+Keep the current CLI scope and host exclusions. Defer desktop work.
+Keep physical disks and experimental filesystems disabled. Exclude Setup,
+Build and packaging tests. Preserve the separate desktop worktree.
+
+## Earlier requests
+
+Keep the original wording below for reference. The current scope takes priority.
+
+### Original request
 
 ```text
 /goal
@@ -70,13 +119,13 @@ The scope of Lurker Test Suites:
   - Structure this unified Test Reports in a way so what each build host's packaged Test Report and evidence stay in their own sub directory structure, then the unified Test Report encompass them all.
 ```
 
-## Coordinator work
+### Coordinator work
 
 Use the coordinator for development and checks. Start `lurker-test` there.
 The command operates all build hosts. Avoid repeated host checks by agents.
 Use direct host access only when necessary. Keep routine work local.
 
-### User update
+#### User update
 
 ```text
 try to do most of your work on this coordinator host.
@@ -93,23 +142,19 @@ for chores, you can also ssh to the build host yourself
 The lead can use SSH directly from the coordinator for a necessary host check.
 Keep product runs under script control.
 
-## Pause request
+### Pause request
 
 ```text
 wrap up and pause work once the current test round finishes and current code change to test suites finish.
 ```
 
-## Stop request
+### Stop request
 
 ```text
 abort the test
 ```
 
-The stop request cancels the wait for the second round.
-The L03 change is complete. The test stopped.
-Keep the six verified reports and the open items in the plan.
-
-## Current request
+### CLI scope and host exclusions
 
 ```text
 /goal Read the 3 Markdown files right under DIRECTIVES/PLAN
@@ -133,7 +178,5 @@ Disk space is limited so don't litter my build hosts with anything not neccessar
 Be aware, another Codex thread is working on a separate worktree/branch ../lurker-desktop, don't clear its works
 ```
 
-This request ends the pause. It limits this work to the CLI.
-Read [the feedback](USER_FEEDBACK.md) and [the plan](QA_PLAN.md) after each reset.
-Use the four agreed rules. Keep all other supported CLI cases active.
-Keep the other worktree and its files intact.
+The user later paused development and requested a clean start.
+Use Git history for the previous results. The old test data was removed.
