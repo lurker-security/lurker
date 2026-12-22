@@ -97,7 +97,8 @@ def release(request):
     lifecycle = SimpleNamespace(case=SimpleNamespace(add_evidence=observations.__setitem__),
                                 before=request["before"], inventory=inventory,
                                 detached=lambda *a, **kw: inventory() == request["before"],
-                                native=lambda label, argv, **kw: subprocess.check_output(argv))
+                                # hdiutil can report successful ejection on stderr. Verify the exit and inventory.
+                                native=lambda label, argv, **kw: subprocess.check_output(argv, stderr=subprocess.PIPE))
     image = MacPlainAPFSImage(lifecycle, payload)
     image.source_identity = image_identity(image.source, os.getuid())
     image.original = request["backing"]

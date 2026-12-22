@@ -1,13 +1,13 @@
 """Check release of the original R03 session without a native process or image."""
 
 from pathlib import Path
-from subprocess import CompletedProcess
+from subprocess import CompletedProcess, PIPE
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.suites.macos.macos_cryfs_recovery import close_session, release_mount
+from lurker_lab.suites.macos.macos_cryfs_recovery import close_session, release, release_mount
 
 
 class FailedCloseTests(unittest.TestCase):
@@ -49,6 +49,25 @@ class FailedCloseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "archive changed"):
                 release_mount(target, self.root, dict(binding=self.binding))
             run.assert_called_once()
+
+    def test_native_close_keeps_the_ejection_message_private_and_never_repeats_a_detach(self):
+        payload = self.root / "cases/case/payload"
+        payload.mkdir(parents=True)
+        fake = Mock(source=payload / "backing.dmg", directory=payload / "backing/data")
+        request = dict(job=str(self.root), case="case", before=dict(schema=1, valid=True, images=[], disks=[]), backing={})
+        with (patch("lurker_lab.suites.macos.macos_plain_apfs.MacPlainAPFSImage", return_value=fake) as image,
+              patch("lurker_lab.suites.macos.macos_plain_apfs.image_identity"),
+              patch("lurker_lab.suites.macos.macos_worker_identity.DarwinProcesses"),
+              patch("lurker_lab.suites.macos.macos_cryfs_recovery.close_session"),
+              patch("lurker_lab.suites.directories.directory_preferences.directory_runtime"),
+              patch("lurker_lab.common.formats.macos_images.image_inventory", side_effect=[["test"], []]),
+              patch("lurker_lab.suites.macos.macos_state.disk_inventory", return_value=[])):
+            self.assertTrue(release(request)["closed"])
+            lifecycle = image.call_args.args[0]
+            lifecycle.native("detach", ["test-detach"])
+            self.mounts.assert_called_with(["test-detach"], stderr=PIPE)
+            self.assertTrue(release(request)["closed"])
+            fake.retire.assert_called_once_with("recovery")
 
     def test_only_recorded_source_can_close(self):
         self.close()
