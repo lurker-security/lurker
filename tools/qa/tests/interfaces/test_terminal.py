@@ -131,6 +131,16 @@ sys.exit(1)
         self.assertNotIn(b'private-name', (self.root / 'terminal.log').read_bytes())
         self.assert_private()
 
+    def test_exit_before_the_first_reply_keeps_the_failure_and_only_known_terms(self):
+        code = HIDDEN + "tty.write(b'Prepare CGD snapshot directory: Permission denied on private-name');sys.exit(1)\n"
+        result = self.execute(code, withhold_output=True)
+        self.assertEqual((result["status"], result["exit"], result["protocol_error"], result["prompts"]),
+                         ("protocol-error", 1, "incomplete-prompt-sequence", 0))
+        self.assertEqual(result["error_terms"], ["Permission denied", "Prepare CGD snapshot directory"])
+        for name in ("result.json", "terminal.log"):
+            self.assertNotIn(b"private-name", (self.root / name).read_bytes())
+        self.assert_private()
+
     def test_native_header_transcript_is_withheld_with_only_metadata_published(self):
         transcript = self.base / 'native-header-output'
         transcript.write_bytes(TCRYPT_TRANSCRIPT)

@@ -62,19 +62,25 @@ def file_diagnosis(case, bundle, stem):
 
 
 def command_diagnosis(case, bundle, stem):
-    from ..interfaces.product_errors import valid_terms
+    from ..interfaces.product_errors import exited_before_reply, valid_terms
     step = case.first_step or ""
-    for suffix, source in (("-exit", "terminal"), ("-response-ok", "private-json")):
+    for suffix, source in (("-exit", "terminal"), ("-terminal-protocol", "terminal"), ("-response-ok", "private-json")):
         if not step.endswith(suffix):
             continue
         name = f"evidence/{stem}-{step.removesuffix(suffix)}-{source}.json"
         if name in case.observation["evidence"]:
             result = bundle.json(name)
-            if not isinstance(result, dict) or result.get("protocol_valid") is not True:
+            if not isinstance(result, dict):
+                return None
+            messages = []
+            if suffix == "-terminal-protocol" and exited_before_reply(result):
+                messages.append(f"The command exited with code {result['exit']} before the first reply.")
+            elif result.get("protocol_valid") is not True:
                 return None
             record = result.get("response") if source == "private-json" else result
             if isinstance(record, dict) and record.get("error_terms") and valid_terms(record["error_terms"]):
-                return "The command reported " + ", ".join(record["error_terms"]) + "."
+                messages.append("The command reported " + ", ".join(record["error_terms"]) + ".")
+            return " ".join(messages) or None
     return None
 
 

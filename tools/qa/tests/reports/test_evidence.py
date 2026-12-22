@@ -4,6 +4,7 @@ import hashlib
 import json
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.suites.classification import CaseResult
 from lurker_lab.suites.desktop.desktop_recipe import desktop_controls_recipe
@@ -63,6 +64,22 @@ class PublicEvidenceTests(unittest.TestCase):
         self.assertIsNone(command_diagnosis(case, bundle, "test"))
         case.observation["evidence"].append("evidence/test-create-private-json.json")
         self.assertEqual(command_diagnosis(case, bundle, "test"), "The command reported VeraCrypt.")
+
+    def test_early_exit_requires_a_closed_terminal_and_no_reply(self):
+        from lurker_lab.suites.reports.evidence import command_diagnosis
+        case = SimpleNamespace(first_step="create-terminal-protocol", observation={"evidence": ["evidence/test-create-terminal.json"]})
+        record = dict(status="protocol-error", protocol_valid=False, protocol_error="incomplete-prompt-sequence",
+                      terminal_eof=True, retained=False, prompts=0, exit=1)
+        bundle = SimpleNamespace(json=lambda _: record)
+        message = "The command exited with code 1 before the first reply."
+        self.assertEqual(command_diagnosis(case, bundle, "test"), message)
+        record["error_terms"] = ["private"]
+        self.assertEqual(command_diagnosis(case, bundle, "test"), message)
+        record["error_terms"] = ["anylinuxfs"]
+        self.assertEqual(command_diagnosis(case, bundle, "test"), message + " The command reported anylinuxfs.")
+        for change in (dict(exit=-1), dict(exit=True), dict(prompts=1), dict(retained=True), dict(terminal_eof=False)):
+            with patch.dict(record, change):
+                self.assertIsNone(command_diagnosis(case, bundle, "test"))
 
     def test_only_fixed_file_diagnostics_can_enter_a_report(self):
         from lurker_lab.suites.reports.evidence import file_diagnosis

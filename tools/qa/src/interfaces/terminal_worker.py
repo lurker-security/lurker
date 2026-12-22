@@ -310,8 +310,8 @@ def serve(root, credentials):
         result['terminal_eof']=eof
         if options:
             result.update(output_policy='withhold', diagnostics=terminal_diagnostics(transcript, options['diagnostics']))
-            if not failure and result['exit'] and eof:
-                from .product_errors import error_terms
+            from .product_errors import error_terms, exited_before_reply
+            if (not failure and result['exit'] and eof) or exited_before_reply(result):
                 terms = error_terms(visible_terminal_text(transcript))
                 if terms:
                     result['error_terms'] = terms
