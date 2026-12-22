@@ -215,7 +215,7 @@ Setup, Build and packaging tests outside this work.
   receipts had distinct keys. The executor released the host lock.
   The first Linux run verified 33 boot changes. Each resume had one
   original case key and one final receipt.
-- [ ] Use a new round and a verified release.
+- [x] Use a new round and a verified release.
   Check FreeBSD V04, OpenBSD V10, the DragonFly BSD terminal timeout and
   V05. Keep FAT32 sync and busy mount failures visible. Distinguish missing
   openSUSE NTFS support from a resource conflict.
@@ -238,9 +238,12 @@ Setup, Build and packaging tests outside this work.
 - [x] Verify the OpenBSD V10 results in the second round. All four
   cases failed. The RAID1C check confirmed release after restart.
   All 117 cases finished without a block. Both host operations passed.
-- [ ] Check the OpenBSD refusal and restart diagnostics in a pilot.
+- [x] Check the OpenBSD refusal and restart diagnostics in a pilot.
   The 78 local checks passed. The terminal check kept the protocol
   failure and sent no input after it detected authorization text.
+  The pilot kept four V07 refusals with a sudo diagnostic. Three V10
+  actions failed during private runtime setup. The report showed the
+  permission error. Replay matched all 113 steps. The host released its lock.
 - [x] Check the Ubuntu directory cases with `test_in_home = true`.
   AppArmor rejected mount points under the original job directory.
   The 40 layout and package checks passed. The setting changes only
@@ -288,12 +291,19 @@ Setup, Build and packaging tests outside this work.
   The 51 macOS checks and 38 report and session checks passed.
   A busy close kept its failure. A changed session or an active mount
   prevented release.
-- [ ] Check all three macOS R03 cases in the installed pilot.
-  Verify the failed close, the following case and the host release.
-- [ ] Check the last directory release and report changes in installed
+- [x] Check all three macOS R03 cases in the installed pilot.
+  Each case reported a busy mount. The executor released each session
+  once and continued. Both host operations passed. Replay matched all
+  90 steps. The host released its lock.
+- [x] Check the last directory release and report changes in installed
   CLI pilots. Check the original failure, the next case and host release.
   The 44 local controls passed. The report checks used the saved
   FreeBSD V04 and Arch Linux R03 observations.
+  The FreeBSD pilot kept the CryFS profile and Cryptomator failures.
+  It released both grants. The next gocryptfs case passed. Arch Linux
+  passed the XFS case and two R03 cases. Its report kept the Cryptomator
+  database error. The openSUSE S03 pilot passed. The three hosts
+  released their locks. Replay matched 68, 201 and 122 steps respectively.
 - [x] Use fixed templates for the host and combined reports. Verify that
   the same recorded observations and rules give the same results and totals.
   Check partial reports after abort. Keep each host package, logs and
