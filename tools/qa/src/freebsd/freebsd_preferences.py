@@ -121,10 +121,16 @@ class FreeBSDPreferences(DirectoryPreferences):
     def cleanup(self, before):
         case = self.case
         phase = {"V02": "write", "R03": "write", "R02": "first", "V04": "first",
-                 "V05": "first", "V06": "first", "R07": "credential-open"}.get(case.recipe["id"])
+                 "V05": "first", "V06": "first", "R07": "credential-open", "V09": "cryfs-profile"}.get(case.recipe["id"])
         if not phase or case.retained or case.status != "FAIL" or not case.steps:
             return super().cleanup(before)
         last = case.steps[-1]
+        if self.backend == "cryfs" and phase == "cryfs-profile" and last["id"] == "cryfs-profile-exit":
+            try:
+                if self.probe.mount_present(str(self.point)) and not self.close_failed_mount(profile=True):
+                    return False, False
+            except (OSError, ValueError):
+                return False, False
         if self.backend == "cryptomator" and last["id"] == phase + "-exit" and last["observed"] == 1:
             try:
                 sessions = case_sessions(self.vault, self.point)
@@ -142,16 +148,27 @@ class FreeBSDPreferences(DirectoryPreferences):
                 return False, False
         return super().cleanup(before)
 
-    def close_failed_mount(self):
+    def close_failed_mount(self, *, profile=False):
         from .freebsd_folder_close import close_program
 
+        expect_session = not profile
         try:
             if (self.backing_action("observe", "failed-mount-backing", cleanup=True) != self.backing
-                    or mount_root_metadata(self.vault.lstat()) != self.cipher or not self.session_remains()):
+                    or mount_root_metadata(self.vault.lstat()) != self.cipher or self.session_remains() != expect_session):
                 return False
             request = dict(backend=self.backend, point=str(self.point), source=str(self.vault), uid=self.identity.uid,
                            device=self.backing["directory"]["device"],
                            sha256=self.installed["files"]["usr/local/bin/lurker"]["sha256"])
+            if profile:
+                name = f"evidence/{self.case.prefix}-cryfs-profile-terminal.json"
+                if name not in self.case.evidence:
+                    return False
+                terminal = load_json(bounded_regular_file(self.case.result_root / name, 65536))
+                if (terminal["argv"][-4:] != ["-o", "ro", str(self.vault), str(self.point)]
+                        or terminal["status"] != "completed" or terminal["exit"] != 1
+                        or terminal["retained"] is not False or terminal["terminal_eof"] is not True):
+                    return False
+                request["profile"] = [terminal["guardian"]["pid"], terminal["process"]["pid"]]
             result = self.case.cleanup_operation("failed-mount-close", [self.admin, "-I", "-S", "-B", "-c", close_program()],
                                                  self.case.work, self.environment, timeout_seconds=420,
                                                  control_input=json_bytes(request))

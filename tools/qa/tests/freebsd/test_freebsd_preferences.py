@@ -97,6 +97,41 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         life.case.cleanup_operation.return_value["exit"] = 1
         self.assertFalse(life.close_failed_mount())
 
+    def test_failed_profile_uses_the_recorded_read_only_command_without_opening_the_mount(self):
+        from lurker_lab.suites.freebsd.freebsd_preferences import FreeBSDPreferences
+
+        life = FreeBSDPreferences.__new__(FreeBSDPreferences)
+        work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        life.vault, life.point, life.backend = work / "vault", work / "mount", "cryfs"
+        life.vault.mkdir()
+        life.cipher = mount_root_metadata(life.vault.stat())
+        life.backing = {"directory": {"device": life.cipher["device"]}}
+        life.backing_action = Mock(return_value=life.backing)
+        life.admin, life.identity, life.environment = "/bin/python", SimpleNamespace(uid=23), {}
+        life.installed = {"files": {"usr/local/bin/lurker": {"sha256": "original"}}}
+        life.session_remains = Mock(return_value=False)
+        life.probe = Mock()
+        life.probe.mount_present.return_value = True
+        name = "evidence/case-cryfs-profile-terminal.json"
+        life.case = Mock(work=work, retained=[], status="FAIL", result_root=work, evidence=[name], prefix="case",
+                         recipe={"id": "V09"}, steps=[{"id": "cryfs-profile-exit"}])
+        (work / "evidence").mkdir()
+        result = dict(status="completed", exit=1, retained=False, terminal_eof=True,
+                      argv=["-o", "ro", str(life.vault), str(life.point)], guardian={"pid": 2}, process={"pid": 3})
+        log = work / "log"
+        log.write_text(json.dumps(dict(closed=True, source=str(life.vault))))
+        life.case.cleanup_operation.return_value = dict(status="completed", exit=0, log=str(log))
+        with patch.object(DirectoryPreferences, "cleanup", return_value=(True, True)) as cleanup:
+            for change in (dict(argv=["other"]), dict(retained=True), dict(exit=0)):
+                (work / name).write_text(json.dumps(result | change))
+                self.assertEqual(life.cleanup({}), (False, False))
+            cleanup.assert_not_called()
+            life.case.cleanup_operation.assert_not_called()
+            (work / name).write_text(json.dumps(result))
+            self.assertEqual(life.cleanup({}), (True, True))
+            self.assertEqual(json.loads(life.case.cleanup_operation.call_args.kwargs["control_input"])["profile"], [2, 3])
+            life.probe.read_mount.assert_not_called()
+
     def test_cryfs_create_allows_for_the_temporary_mount_and_close(self):
         lifecycle = DirectoryPreferences.__new__(DirectoryPreferences)
         lifecycle.identity = SimpleNamespace(system="FreeBSD")

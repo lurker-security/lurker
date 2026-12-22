@@ -155,6 +155,11 @@ Verify the original backing file, filesystem, session and mount. Check that the 
 and supervisor have exited. Use the installed CLI to close the original
 source as the test user. If the session or mount remains, keep the lock.
 
+For FreeBSD V09, the CryFS metadata check opens its own read-only mount.
+It has no CLI session. If this command fails, verify both process exits,
+the original backing and the exact read-only mount for the test login.
+Use normal unmount. Require an empty private directory after close.
+
 If the first FreeBSD Cryptomator open fails before the CLI saves the
 mount identity, match the managed session, source and native FUSE mount.
 Use the installed CLI to close that source. Require the same directory
