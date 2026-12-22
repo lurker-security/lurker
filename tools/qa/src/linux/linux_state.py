@@ -74,14 +74,33 @@ def _unattached_loop(device, sys):
     return False
 
 
+def activated_binfmt(before, after):
+    """Match one kernel mount on the original systemd automount."""
+    target = "/proc/sys/fs/binfmt_misc"
+    old = [row for row in before if row["mountpoint"] == target]
+    new = [row for row in after if row["mountpoint"] == target and row not in old]
+    if len(old) != 1 or len(new) != 1:
+        return False
+    parent, child = old[0], new[0]
+    return (parent["filesystem"] == "autofs" and parent["source"] == "systemd-1" and parent["root"] == "/"
+            and child["filesystem"] == child["source"] == "binfmt_misc" and child["root"] == "/"
+            and child["parent"] == parent["id"] and re.fullmatch(r"0:[0-9]+", child["device"]) is not None
+            and {"nodev", "noexec", "nosuid"}.issubset(child["options"])
+            and [row for row in after if row != child] == before)
+
+
 def storage_restored(before, after, sys="/sys"):
-    """Keep native storage unchanged except for newly registered idle loop devices."""
+    """Keep all mounts and devices except an activated binfmt service and new idle loops."""
     if before.get("valid") is not True or after.get("valid") is not True:
         return False
     if before == after:
         return True
     sys = Path(sys)
     try:
+        if before["mounts"] != after["mounts"]:
+            if not activated_binfmt(before["mounts"], after["mounts"]):
+                return False
+            after = after | {"mounts": before["mounts"]}
         names = {row["name"] for row in before["devices"]}
         existing = [row for row in after["devices"] if row["name"] in names]
         if before != (after | {"devices": existing}):

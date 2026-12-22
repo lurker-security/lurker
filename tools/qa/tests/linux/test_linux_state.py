@@ -54,6 +54,24 @@ class LinuxStorageRestorationTests(unittest.TestCase):
     def test_new_idle_loop_device_does_not_retain_an_already_retired_fixture(self):
         self.assertTrue(storage_restored(self.before, self.after, self.sys))
 
+    def test_only_the_original_systemd_automount_can_activate_binfmt(self):
+        target = "/proc/sys/fs/binfmt_misc"
+        parent = dict(id=2, device="0:3", mountpoint=target, filesystem="autofs", source="systemd-1", root="/")
+        child = dict(id=202, parent=2, device="0:53", mountpoint=target, filesystem="binfmt_misc",
+                     source="binfmt_misc", root="/", options=["nodev", "noexec", "nosuid", "relatime", "rw"])
+        before = self.before | dict(mounts=[parent])
+        after = self.after | dict(mounts=[parent, child])
+        self.assertTrue(storage_restored(before, after, self.sys))
+        self.assertEqual(len(after["mounts"]), 2)
+        for change in (dict(source="other"), dict(mountpoint="/other"), dict(filesystem="fuse"),
+                       dict(parent=9), dict(device="7:0"), dict(root="/part"), dict(options=["rw"])):
+            with self.subTest(**change):
+                self.assertFalse(storage_restored(before, after | dict(mounts=[parent, child | change]), self.sys))
+        for mounts in ([child], [parent, child, child], [parent | dict(id=3), child], [parent, child, {"device": "7:0"}]):
+            self.assertFalse(storage_restored(before, after | dict(mounts=mounts), self.sys))
+        self.assertFalse(storage_restored(before, after | dict(devices=[]), self.sys))
+        self.assertFalse(storage_restored(before, after | dict(mount_namespace="changed"), self.sys))
+
     def test_backing_group_rejects_the_loop_even_when_the_capture_has_zero_sectors(self):
         (self.loop / "loop").mkdir()
         self.assertFalse(storage_restored(self.before, self.after, self.sys))

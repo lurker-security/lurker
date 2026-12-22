@@ -14,7 +14,7 @@ from lurker_lab.suites.packages.retained_host import RetainedHost, run
 from lurker_lab.suites.schema import digest
 from .linux_install import native_programs
 from .linux_prompt_refusal import refusal_program, refused_format, refused_login_create
-from .linux_state import _unattached_loop, mount_inventory, storage_restored, storage_state
+from .linux_state import _unattached_loop, activated_binfmt, mount_inventory, storage_restored, storage_state
 from .linux_storage_fixture import administrator_storage_fixture_source, STORAGE_FIXTURE_BASE
 
 HOSTS = {'archlinux': 'arch', 'fedora': 'rpm', 'opensuse': 'rpm', 'debian': 'deb', 'ubuntu': 'deb'}
@@ -193,7 +193,8 @@ def restore_package(target, python, installed, package):
 
 def inventory_program():
     return ("import json, re, sys\nfrom pathlib import Path\n"
-            + "\n".join(inspect.getsource(f) for f in (mount_inventory, storage_state, _unattached_loop, storage_restored))
+            + "\n".join(inspect.getsource(f) for f in (mount_inventory, storage_state, _unattached_loop,
+                                                      activated_binfmt, storage_restored))
             + "\nprint(json.dumps(storage_restored(json.load(sys.stdin)['before'], storage_state() | {'valid':True})))\n")
 
 
