@@ -20,7 +20,12 @@ def reboot_inventory_matches(before, after):
             return row | {'source': None}
         return row
 
-    return (before.get('valid') is True and after.get('valid') is True
+    def valid(inventory):
+        return (inventory.get('valid') is True and isinstance(inventory.get('mounts'), list)
+                and all(isinstance(row, dict) and all(isinstance(row.get(field), str)
+                        for field in ('source', 'target', 'type')) for row in inventory['mounts']))
+
+    return (valid(before) and valid(after)
             and all(before[name] == after[name] for name in ('disks', 'vnodes', 'softraid'))
             and list(map(mount, before['mounts'])) == list(map(mount, after['mounts'])))
 

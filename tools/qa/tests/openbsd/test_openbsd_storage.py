@@ -14,6 +14,9 @@ class OpenbsdStorageParserControls(unittest.TestCase):
         new = tmp | {'source': 'mfs:53526'}
         after = before | {'mounts': [new]}
         self.assertTrue(reboot_inventory_matches(before, after))
+        for row in ('changed', {}, tmp | {'source': None}):
+            malformed = before | {'mounts': [row]}
+            self.assertFalse(reboot_inventory_matches(malformed, malformed))
         for change in (dict(source='mfs:0'), dict(source='mfs:x'), dict(type='ffs'),
                        dict(target='/other'), dict(flags=['local'])):
             self.assertFalse(reboot_inventory_matches(before, after | {'mounts': [new | change]}))
