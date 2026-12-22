@@ -346,29 +346,37 @@ class CaseResources:
 
     def directory_mount(self, mount):
         fixture = self.directory
+        grant = self.record['directory']
         if (fixture.cipher is None or mount['mountpoint'] != str(fixture.point)
-                or getattr(fixture, 'interrupted_mount', None) is not None):
+                or 'interruption' in grant and not grant['interruption']['released']):
             raise ValueError('The mount does not belong to the directory grant')
-        fixture.original_mount = self.record['directory']['mount'] = mount
+        fixture.original_mount = grant['mount'] = mount
+        first = self.case.recipe.get('id') == 'R03' and 'interruption' not in grant
         try:
-            owners = fixture.adapter.directory_processes(fixture.vault, fixture.point, fixture.backend, fixture.cipher)
+            if first:
+                binding = fixture.session_binding()
+                grant['processes'] = [binding[role]['pid'] for role in ('worker', 'monitor')]
+                grant['interruption'] = {'binding': binding, 'released': False}
+            else:
+                grant['processes'] = fixture.adapter.directory_processes(fixture.vault, fixture.point, fixture.backend, fixture.cipher)
         except (KeyError, OSError, TypeError, ValueError):
-            owners = None
-        self.record['directory']['processes'] = owners
-        self.save('active')
+            grant['processes'] = None
+            if first:
+                raise
+        finally:
+            self.save('active')
 
     def interrupt_directory(self):
         """Stop only the worker bound to the first R03 mount."""
         fixture = self.directory
         grant = self.record['directory']
-        if (self.case.recipe.get('id') != 'R03' or not fixture.original_mount or 'interruption' in grant
+        if (self.case.recipe.get('id') != 'R03' or not fixture.original_mount or fixture.interrupted_mount is not None
+                or grant.get('interruption', {}).get('released') is not False
                 or self.case.retained or self.case.status != 'PASS'):
             raise ValueError('Unexpected directory worker interruption')
         try:
-            binding = fixture.session_binding()
+            binding = grant['interruption']['binding']
             fixture.interrupted_mount = fixture.original_mount
-            grant['interruption'] = {'binding': binding, 'released': False}
-            self.save('active')
             sent = fixture.interrupt_worker(binding, fixture.original_mount)
             self.case.add_evidence('fault-worker', binding | {'signal': sent})
         except (OSError, ValueError, KeyError, TypeError) as error:

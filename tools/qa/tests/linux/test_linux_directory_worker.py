@@ -71,6 +71,14 @@ class LinuxWorkerTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_replaced_mount_or_session_cannot_start_the_writer(self):
+        with patch.object(worker.subprocess, 'Popen') as start:
+            for binding, mount in ((self.binding, 'another'), ({}, 'original')):
+                with self.assertRaisesRegex(ValueError, 'changed before the SQLite write'):
+                    worker.interrupt_with_writer(self.fixture, binding, mount)
+        start.assert_not_called()
+        self.assertFalse((self.work / 'fault-sqlite').exists())
+
     @unittest.skipUnless(sys.platform == 'linux', 'Linux process observation')
     def test_unconfirmed_writer_cannot_trigger_the_fault(self):
         self.fixture.script.write_text("import sys\nprint('{}', flush=True)\nsys.stdin.read()\n")

@@ -94,7 +94,7 @@ class DirectoryExecutorTests(unittest.TestCase):
             if fault == 'crash':
                 os._exit(8)
             life.record_mount('native-mount', life.observe_mount())
-            if fault == 'reopened':
+            if fault in ('reopened', 'changed-session'):
                 life.exercise_worker_loss()
                 self.table.write_text('reopened')
                 life.record_mount('append-mount', life.observe_mount())
@@ -134,7 +134,7 @@ class DirectoryExecutorTests(unittest.TestCase):
     def test_crash_after_worker_loss_closes_the_reopened_mount(self):
         self.prepare('R03')
         life = self.life
-        life.session_binding = lambda: {'name': 'original'}
+        life.session_binding = lambda: {'name': 'original', 'worker': {'pid': 101}, 'monitor': {'pid': 102}}
         life.runtime_released = lambda binding: not self.table.exists()
 
         def interrupt(binding, mount):
@@ -157,6 +157,31 @@ class DirectoryExecutorTests(unittest.TestCase):
         grant = read_json(self.case.work / 'resources.json')['directory']
         self.assertTrue(grant['interruption']['released'])
         self.assertEqual(grant['mount']['mount_id'], 'reopened')
+
+    def test_missing_session_stops_the_case_before_the_fault(self):
+        self.prepare('R03')
+        self.life.session_binding = Mock(side_effect=ValueError('missing session'))
+        self.life.interrupt_worker = Mock()
+        result = self.execute('reopened')
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
+        self.life.interrupt_worker.assert_not_called()
+        self.assertEqual(self.events, ['prepare', 'close', 'retire'])
+        self.assertIsNone(read_json(self.case.work / 'resources.json')['directory']['processes'])
+
+    def test_changed_session_cannot_authorize_a_close_after_a_refused_interruption(self):
+        self.prepare('R03')
+        life = self.life
+        original = {'name': 'original', 'worker': {'pid': 101}, 'monitor': {'pid': 102}}
+        life.session_binding = Mock(side_effect=[original, dict(original, name='changed')])
+        life.interrupt_worker = Mock(side_effect=ValueError('changed session'))
+        life.bound_close = Mock()
+        result = self.execute('changed-session')
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
+        self.assertEqual(result['steps'][-1]['id'], 'fault-target-exited')
+        self.assertEqual(life.interrupt_worker.call_args.args[0], original)
+        life.session_binding.assert_called_with(cleanup=True)
+        life.bound_close.assert_not_called()
+        self.assertTrue(self.table.exists())
 
     def test_zero_exit_with_a_busy_mount_fails_even_when_cleanup_succeeds(self):
         result = self.execute('busy')

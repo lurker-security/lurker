@@ -57,7 +57,7 @@ class DirectoryWorkerLoss:
     def session_root(self):
         return directory_runtime()
 
-    def session_binding(self):
+    def session_binding(self, *, cleanup=False):
         return bound_worker_session(self.session_root(), self.identity.uid, self.vault, self.point,
                                     self.backend, self.cipher)
 
@@ -79,7 +79,11 @@ class DirectoryWorkerLoss:
             if self.case.retained:
                 return False, False
             try:
-                if not self.fault_close_attempted and not (self.case.work / 'fault-close-cli/intent.json').exists():
+                if (not self.fault_close_attempted and not (self.case.work / 'fault-close-cli/intent.json').exists()
+                        and (self.mounted() or self.session_remains())):
+                    saved = self.case.resources.record['directory']['interruption']['binding']
+                    if self.session_binding(cleanup=True) != saved:
+                        raise ValueError('The original worker session changed before cleanup')
                     self.bound_close(cleanup=True)
                 if self.case.retained or self.mounted() or self.session_remains():
                     return False, False

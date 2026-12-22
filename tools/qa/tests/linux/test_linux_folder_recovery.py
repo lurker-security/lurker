@@ -108,7 +108,7 @@ class LinuxFolderRecoveryTests(unittest.TestCase):
                                        directory_processes=lambda *args: [101, 102])
         life.observe_mount = lambda: {'mountpoint': str(life.point), 'mount_id': table.read_text()}
         life.session_root = lambda: root
-        life.session_binding = lambda: {'name': 'session-101-1'}
+        life.session_binding = lambda: {'name': 'session-101-1', 'worker': {'pid': 101}, 'monitor': {'pid': 102}}
         life.cli = str(root / 'close')
         Path(life.cli).write_text(f"#!{sys.executable}\nimport os,sys\nos.unlink('mounted')\n"
                                   "if '--method' in sys.argv and 'vault' == os.path.basename(sys.argv[-1]):\n"

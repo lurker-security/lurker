@@ -38,6 +38,11 @@ def interrupt_backend(binding, uid, owned):
 
 def interrupt_with_writer(fixture, binding, mount):
     """Keep the committed WAL open until the executor observes the backend exit."""
+    def owned():
+        return fixture.observe_mount() == mount and fixture.session_binding() == binding
+
+    if not owned():
+        raise ValueError('The original mount or session changed before the SQLite write')
     case = fixture.case
     work = case.work / 'fault-sqlite'
     work.mkdir(mode=0o700)
@@ -55,8 +60,7 @@ def interrupt_with_writer(fixture, binding, mount):
                 or any(type(size) is not int or size <= 0 for size in sizes.values()) or sizes['durable data'] != 8192):
             raise ValueError('The SQLite writer did not report the committed files')
         case.add_evidence('fault-sqlite-commit', dict(sizes=sizes, pid=process.pid))
-        return interrupt_backend(binding, fixture.identity.uid, lambda: (
-            process.poll() is None and fixture.observe_mount() == mount and fixture.session_binding() == binding))
+        return interrupt_backend(binding, fixture.identity.uid, lambda: process.poll() is None and owned())
     finally:
         # EOF lets the writer exit without a checkpoint on a dead FUSE mount.
         process.stdin.close()

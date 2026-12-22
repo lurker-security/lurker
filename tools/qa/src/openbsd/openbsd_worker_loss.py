@@ -148,18 +148,19 @@ except Exception as error:
 
 
 class OpenBSDWorkerLoss(BSDWorkerLoss):
-    def native_fault(self, action, binding=None):
+    def native_fault(self, action, binding=None, *, cleanup=False):
         request = {'schema': 1, 'lock': self.owner, 'transaction': self.transaction, 'action': action, 'binding': binding}
         command = [self.sudo, '-n', '--', self.admin, '-I', '-S', '-B', '-c', administrator_worker_loss_source()]
-        result = self.case.operation('r03-native-' + action, command, self.case.work, self.environment,
-                                     timeout_seconds=45, control_input=json_bytes(request))
+        run = self.case.cleanup_operation if cleanup else self.case.operation
+        result = run('r03-native-' + action, command, self.case.work, self.environment,
+                     timeout_seconds=45, control_input=json_bytes(request))
         response = load_json(bounded_regular_file(result['log'], 65536))
         if result['status'] != 'completed' or result['exit'] != 0 or self.case.retained or response['schema'] != 1:
             raise ValueError(response.get('problem', 'OpenBSD R03 native observer did not complete'))
         return response
 
-    def session_binding(self):
-        return self.native_fault('bind')['binding']
+    def session_binding(self, *, cleanup=False):
+        return self.native_fault('bind', cleanup=cleanup)['binding']
 
     def interrupt_worker(self, binding, mount):
         if self.observe_mount() != mount:
