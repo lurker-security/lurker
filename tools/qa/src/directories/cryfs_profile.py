@@ -71,8 +71,9 @@ def native_cryfs_profile(runner, secret, backend, env, vault, target, *, platfor
             *profile_mount_options(runner.identity.system), *platform_options, str(vault), str(target)]
     if bsd_close:
         argv = bsd_profile_command(runner.inputs, runner.compiled, argv)
+    # Allow the BSD observer 90 seconds for the mount and 20 each for unmount and exit.
     result = case.private_terminal_operation('cryfs-profile', argv, case.work, runner.environment, runner.inputs,
-                                             ['Password: '], [secret], timeout_seconds=120)
+                                             ['Password: '], [secret], timeout_seconds=150 if bsd_close else 120)
     terminal_check(case, 'cryfs-profile-terminal-protocol', result)
     case.check('cryfs-profile-exit', result['exit'])
     return {name: line for name, line in CRYFS_PROFILE_LINES.items() if result['diagnostics'][name]}

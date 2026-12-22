@@ -24,12 +24,14 @@ class CryfsProfileCloseTests(unittest.TestCase):
     def test_normal_close_verifies_the_exact_read_only_mount_and_waits_for_cryfs(self):
         probe = Mock()
         probe.read_mount.return_value = self.native
+        probe.mount_present.side_effect = (False, True, False)
         self.child.wait.return_value = 0
-        with (patch('os.path.ismount', side_effect=(True, False)),
+        with (patch('os.path.ismount', side_effect=AssertionError('read the native mount table')),
               patch('subprocess.run', return_value=SimpleNamespace(returncode=0)) as command):
             self.assertEqual(close_profile_mount(probe, self.source, self.target, self.underlay, self.child), 0)
         self.assertEqual(command.call_args.args[0], [UNMOUNT, str(self.target)])
         self.assertEqual(probe.read_mount.call_count, 2)
+        self.assertEqual(probe.mount_present.call_count, 3)
         self.child.wait.assert_called_once_with(timeout=20)
 
     def test_unrelated_or_changed_mount_cannot_reach_normal_close(self):
@@ -38,7 +40,8 @@ class CryfsProfileCloseTests(unittest.TestCase):
                          (self.native, self.native | {'mount_id': 'different'})):
             probe = Mock()
             probe.read_mount.side_effect = readings
-            with (self.subTest(readings=readings), patch('os.path.ismount', return_value=True),
+            probe.mount_present.return_value = True
+            with (self.subTest(readings=readings),
                   patch('subprocess.run') as command, self.assertRaises(ValueError)):
                 close_profile_mount(probe, self.source, self.target, self.underlay, self.child)
             command.assert_not_called()

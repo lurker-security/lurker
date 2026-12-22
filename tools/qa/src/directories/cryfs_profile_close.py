@@ -47,7 +47,7 @@ def profile_mount_options(system):
 def close_profile_mount(probe, source, target, original, child):
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline and child.poll() is None:
-        if not os.path.ismount(target):
+        if not probe.mount_present(str(target)):
             time.sleep(0.1)
             continue
         native = probe.read_mount(str(target))
@@ -57,7 +57,7 @@ def close_profile_mount(probe, source, target, original, child):
                 or probe.read_mount(str(target)) != native or child.poll() is not None):
             raise ValueError('CryFS mounted a different source or mountpoint')
         result = subprocess.run([UNMOUNT, str(target)], stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
-        if result.returncode != 0 or os.path.ismount(target) or mount_root_metadata(target.lstat()) != original:
+        if result.returncode != 0 or probe.mount_present(str(target)) or mount_root_metadata(target.lstat()) != original:
             raise ValueError('The original CryFS metadata mount did not close')
         return child.wait(timeout=20)
     raise ValueError('The original CryFS metadata mount did not appear')
@@ -78,13 +78,14 @@ def main():
                 or source != source.resolve(strict=True) or not source.is_relative_to(backing_root)
                 or source.name != 'vault' or target != Path.cwd() / 'payload/mount' or target != target.resolve(strict=True)
                 or argv[0] != env or argv[4:-2] != [backend, '--foreground', *profile_mount_options(system)]
-                or unmount != UNMOUNT
-                or os.path.ismount(target)):
+                or unmount != UNMOUNT):
             raise ValueError('CryFS close requires the assigned private metadata fixture')
+        probe = NativeMountProbe(load_json(compiled.encode('utf-8')))
+        if probe.mount_present(str(target)):
+            raise ValueError('The private CryFS target already has a mount')
         original = mount_root_metadata(target.lstat())
         if original['uid'] != os.getuid() or original['mode'] != 0o40700:
             raise ValueError('CryFS close requires the original caller mountpoint')
-        probe = NativeMountProbe(load_json(compiled.encode('utf-8')))
         # The enclosed process inherits the private terminal. A close error
         # leaves the supervisor to record any process that remains active.
         child = subprocess.Popen(argv)
