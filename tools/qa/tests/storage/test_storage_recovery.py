@@ -86,6 +86,27 @@ class StorageRecoveryTests(unittest.TestCase):
             resume_release(self.request)
         self.close.assert_called_once_with('write')
 
+    def test_stopped_worker_requires_the_same_result_and_no_started_workload(self):
+        worker = self.work / 'mounted-write-worker'
+        worker.mkdir(mode=0o700)
+        command = dict(status='completed', exit=1, retained=False)
+        atomic_json(worker / 'result.json', command)
+        data = b'original observation'
+        self.request['worker'] = dict(command=command, log_sha256=hashlib.sha256(data).hexdigest())
+        log = worker / 'observed.log'
+        log.write_bytes(b'other')
+        with self.assertRaises(ValueError):
+            resume_release(self.request)
+        log.write_bytes(data)
+        journal = self.work / 'mounted-write/write'
+        journal.mkdir(parents=True)
+        with self.assertRaises(ValueError):
+            resume_release(self.request)
+        self.close.assert_not_called()
+        journal.rmdir()
+        self.assertTrue(resume_release(self.request)['retired'])
+        self.close.assert_called_once_with('write')
+
     def test_changed_native_claim_or_prior_close_stops_release(self):
         self.fixture.call.side_effect = lambda *a, **kw: {'claim': 'other'}
         with self.assertRaises(ValueError):

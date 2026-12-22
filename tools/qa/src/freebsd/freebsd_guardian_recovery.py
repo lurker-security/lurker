@@ -13,6 +13,7 @@ from ..collection import collection_lock
 from ..packages.pkg_mutation import ROOT_MUTATE
 from ..packages.retained_host import RetainedHost, run
 from ..schema import digest
+from ..storage.storage_recovery import open_grant, release_open_grant
 from .freebsd_guardian_file import close_proven, guardian_case_key
 from .freebsd_guardian_file_admin import CLI, GUARDIAN, OBSERVER, guardian_file_program
 from .freebsd_state import GELI_ZFS_KEY, observe, parse_geom, parse_mounts, storage_restored
@@ -55,7 +56,7 @@ def recovery_inputs(target):
     rows = [r for r in target.plan["plan"] if r["host"] == "freebsd" and
             (r["id"] in {"B05", "B06"} or Path(case_path(r["key"])).stem in retained)]
     ids = sorted(r["id"] for r in rows)
-    if len(ids) != 3 or ids[:2] != ["B05", "B06"] or ids[-1] not in {"F02", "R02", "V01", "V02", "V09"}:
+    if len(ids) != 3 or ids[:2] != ["B05", "B06"]:
         raise ValueError("Recovery requires one retained FreeBSD fixture.")
     selected = ids[-1]
     cases = {r["id"]: bundle.json(case_path(r["key"])) for r in rows}
@@ -80,11 +81,20 @@ def recovery_inputs(target):
             or prepared["sha256"] != digest(package["sha256"]) or cases["B05"]["artifact_sha256"] != package["sha256"]
             or installed["action"] != "install" or installed["exit"] != 0):
         raise ValueError("The retained FreeBSD installation records differ.")
+    row, = (r for r in rows if r["id"] == selected)
+    work = target.job / "cases" / prefix[selected]
+    if grant := open_grant(target, row, cases[selected], work, evidence):
+        python = evidence("B05", "package-prepare-command")["argv"][2]
+        if not re.fullmatch(r"/usr/local/bin/python3\.[0-9]+", python):
+            raise ValueError("The original FreeBSD administrator interpreter changed.")
+        return python, install, dict(storage=grant, transaction=transaction(selected)), grant["before"]
     if selected == "V01":
         return retired_zfs(target, cases[selected], evidence, transaction(selected), install)
     if selected in {"R02", "V02", "V09"}:
         from .freebsd_preferences_recovery import preferences_inputs
         return preferences_inputs(target, cases[selected], evidence, install)
+    if selected != "F02":
+        raise ValueError("The retained FreeBSD case has no verified release procedure.")
     fixture = transaction("F02")
     result = evidence("F02", "guardian-file-native-result")
     facts = result["facts"]
@@ -164,7 +174,9 @@ def recover_freebsd(root, site):
         with target.restore(install) as pending:
             if pending:
                 marker = target.output / "guardian-retired.json"
-                if "retired" in claim:
+                if "storage" in claim:
+                    release_open_grant(target, claim["storage"])
+                elif "retired" in claim:
                     from .freebsd_storage_fixture import administrator_freebsd_fixture_source
                     program = administrator_freebsd_fixture_source(filesystem="zfs")
                     request = dict(schema=1, lock=target.owner, transaction=claim["transaction"], action="inspect")

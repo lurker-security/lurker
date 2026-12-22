@@ -58,10 +58,7 @@ def recovery_inputs(target):
     work = target.job / 'cases' / prefix[selected]
     if case['artifact_sha256'] != artifact or case['status'] != 'FAIL':
         raise ValueError('The original installed case must have failed.')
-    if (target.grants and target.recipes[row['recipe_sha256']]['operation'] in {'cli-storage', 'sqlite-profile'}
-            and f'evidence/{prefix[selected]}-storage-cleanup.json' in bundle.files
-            and evidence(selected, 'storage-cleanup')['close_attempted'] is False):
-        grant = open_grant(target, row, case, work, evidence)
+    if grant := open_grant(target, row, case, work, evidence):
         return python, transaction, artifact, work, grant['before'], None, grant
     if host == 'dragonflybsd' and selected == 'A02':
         from ..dragonfly.dragonfly_cli_recovery import refusal_inputs
