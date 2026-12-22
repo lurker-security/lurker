@@ -2,8 +2,8 @@
 
 Read [the current request](QA_NOTES.md#current-request) and
 [the feedback](USER_FEEDBACK.md) before each phase and after each context reset.
-The installed CLI run is in progress. Keep the current run unchanged.
-Make each correction in the suite. Check it in a new run.
+The first installed CLI run is complete. Keep the original reports.
+Check the corrections in pilots and a new full run.
 Mark each item complete only after verification.
 Record the check and its result.
 
@@ -199,31 +199,40 @@ Setup, Build and packaging tests outside this work.
   recovery. Verify that no completed case runs twice. Restore the installation
   and release the host lock only after the executor verifies resource release.
   The local controls passed. Check the installed command in a separate pilot.
+  The first Linux run verified 33 boot changes. Each resume had one
+  original case key and one final receipt.
 - [ ] Use a new round and a verified release.
   Check FreeBSD V04, OpenBSD V10, the DragonFly BSD terminal timeout and
   V05. Keep FAT32 sync and busy mount failures visible. Distinguish missing
   openSUSE NTFS support from a resource conflict.
+  All six openSUSE NTFS blocks identified the missing kernel driver.
+  The other cases continued. All six restart cases passed on this host.
 - [ ] Check the Ubuntu directory cases with `test_in_home = true`.
   AppArmor rejected mount points under the original job directory.
   The 40 layout and package checks passed. The setting changes only
   the host test job path. The 78 terminal and report checks passed.
   Keep failures for private mounts that Lurker selects under `/run`.
-- [ ] Run the CLI suite on all 11 hosts from the coordinator. Verify each
+- [ ] Repeat E11 on openSUSE. The isolated root must copy the selected
+  library with the name that the program requests. The 51 local tests
+  passed. The parser identified six library names in the host records.
+- [x] Run the CLI suite on all 11 hosts from the coordinator. Verify each
   case result and cleanup result, including exclusions and blocked cases.
-  The coordinator started all 11 workers. The 172 worker, coordinator
-  and report checks passed. Another 182 checks passed for case execution,
-  planning, evidence transfer and CLI actions. The checks used one
-  fixed source revision. All 1,282 local controls and the inventory check
+  The first round returned all 1,809 receipts. The audit verified 63,778
+  steps, 29 exclusions and 219 blocked cases. All six Linux hosts released
+  their resources. The four BSD hosts and macOS kept their locks.
+  All 1,282 local controls and the inventory check
   passed on revision `e3e45eefd` after the R03 change.
+- [ ] Repeat the CLI round with the corrected suite and the same release.
+  Compare results, resource release and the number of blocked cases.
 - [ ] Use fixed templates for the host and combined reports. Verify that
   the same recorded observations and rules give the same results and totals.
   Check partial reports after abort. Keep each host package, logs and
   evidence in its own directory. Keep temporary data outside reports.
   The 34 executor and console checks passed. The published inventory
   contains the new mount and session checks. All three inventory checks
-  passed. The first five host reports passed package verification.
-  Their 621 receipts, 8,493 steps and seven exclusions matched the plan.
-  Check the other six packages and the combined report after the run.
+  passed. All 11 host packages and the combined report passed verification.
+  An offline replay produced the same files and totals. Check the report
+  from the abort pilot.
 - [ ] Update the [Test Suites specifications](../TEST_SUITES/README.md)
   and operator instructions. Verify the links and report templates.
   The 296 local links in 44 documents passed the check. The 29 access
