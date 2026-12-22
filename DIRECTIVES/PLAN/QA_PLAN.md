@@ -244,11 +244,16 @@ Setup, Build and packaging tests outside this work.
   The pilot kept four V07 refusals with a sudo diagnostic. Three V10
   actions failed during private runtime setup. The report showed the
   permission error. Replay matched all 113 steps. The host released its lock.
-- [ ] Check the OpenBSD O03 credential diagnostic and the V10 session
-  observation in a second pilot. Keep authorization errors visible.
+- [x] Check the OpenBSD V10 session observation in a second pilot.
   All 63 case and selection checks passed. All 35 restart, inventory
   and case checks passed. The observer checks for an absent session
   directory before a CLI query can create the login user's temporary root.
+  RAID1C and VeraCrypt recorded an absent directory. Both passed.
+  Softraid passed. CryFS failed to mount. Replay matched all 290 steps.
+  Both host operations passed. The host released its lock.
+- [ ] Check the OpenBSD O03 credential diagnostic and the refusal cases.
+  The second pilot stopped O03 at the duplicate member check. The
+  38 local checks passed for the fixed terminal diagnostics.
 - [ ] Check both NetBSD E11 cases in the third round. The two earlier
   failures had the same short process row with no start time.
   The 42 local controls passed. The observer requires exit confirmation
@@ -332,6 +337,7 @@ Setup, Build and packaging tests outside this work.
   inventory check. The installed command options matched the guide.
   Revision `eb833f1d6` passed the extended set of 1,478 local checks
   and the inventory check.
+  Revision `ee4a266da` passed all 1,482 local checks and the inventory check.
 
 ## Deferred work
 
