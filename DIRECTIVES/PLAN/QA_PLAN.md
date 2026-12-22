@@ -70,8 +70,9 @@ Setup, Build and packaging tests outside this work.
   Close a vault before its backing filesystem. Verify release with the OS.
   Never detach a resource on the basis of a name or process ID alone.
   The 118 controls passed for BSD vault release and retained grants.
-  A changed device chain prevented a close. Verify the installed release
-  on DragonFly BSD and OpenBSD after the current round.
+  A changed device chain prevented a close. The 197 checks passed for
+  the shared release of active and saved grants. Verify the installed
+  release on the four BSD hosts after the current round.
 - [x] Save the ownership records on the host. Use the same release procedure
   after interruption. Repeat recovery without releasing a resource twice.
   For a planned reboot, preserve the active case until readback finishes.
@@ -108,7 +109,9 @@ Setup, Build and packaging tests outside this work.
   The adapter checks its identity again before changing it.
   All 84 storage checks passed. The executor now assigns one sequence
   to the mount observations on OpenBSD and DragonFly BSD. Repeat the
-  installed cases that used a duplicate observation name.
+  installed cases that used a duplicate observation name. The 69 directory
+  and executor checks passed. A verified BSD worker exit applies to the
+  original mount only. A later mount needs a new identity check.
 - [x] Verify the interface with local samples from each OS. Include the
   Linux session path fallback, FreeBSD mount identity and the change in
   the OpenBSD `/tmp` server process ID after reboot. Check that a replaced
@@ -122,6 +125,9 @@ Setup, Build and packaging tests outside this work.
   Give the [case runner](../../tools/qa/src/cases.py) only the inputs and
   resources for its actions. Return the exit status, output and observed
   values for each step. Keep secrets out of logs and evidence.
+  The 36 CLI and evidence checks passed for A01 and A02. The executor
+  compares the command results and public header fields. The three
+  inventory checks passed.
 - [x] Have the executor apply the rules to each step before the next
   action or cleanup. Preserve the first failure. Record cleanup separately.
   Ten process controls passed. They include a crash, an expired deadline,

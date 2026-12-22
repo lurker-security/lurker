@@ -132,6 +132,12 @@ If the mount check fails before file access, the executor checks the
 worker exit, the exit of each native child and the saved output. A missing
 receipt after file access starts prevents release.
 
+For a retained directory mount on FreeBSD or NetBSD, check the original
+open command, private directory, backing filesystem, mount and session
+processes. Require the same grant and no previous close attempt. Use the
+normal directory release procedure. Verify the mount and session removal
+before release of the backing filesystem.
+
 For Linux V01 with LUKS1 and XFS, a final helper check can finish late.
 Verify the original exit record, process IDs, file and mount. Use normal
 close only. Do not repeat the open or change the case result.
@@ -278,6 +284,10 @@ If an adapter must keep a native handle open, the executor keeps that
 handle. It sends the command inputs to the same child for each step.
 The child returns the command result. The executor keeps credentials
 out of the receipt.
+
+For a BSD directory interruption case, the executor checks the session
+and its processes before it stops the selected worker. It records the
+exit for that mount only. A later mount requires a new observation.
 
 The executor saves each grant in `resources.json` in the private case
 directory. It binds the grant to the host, plan, recipe and directory

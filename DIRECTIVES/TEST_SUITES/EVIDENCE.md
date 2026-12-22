@@ -159,6 +159,12 @@ private control pipe while output is withheld. Keep the echo and prompt checks.
 Record only predefined diagnostic matches as Boolean observations.
 Use a string for a literal substring match. Use `{"line": "literal"}` for exactly
 one complete status line. Embedded or duplicate status text cannot satisfy that match.
+For A01 and A02, compare the command status, exit code and public output
+or diagnostic flags with the saved rule. For A02, keep only known header
+fields. Record unknown GnuPG packet names as `other`. Keep the observed
+packet classes in evidence. The rule accepts both encrypted data and
+AEAD encrypted data as an encrypted payload.
+
 The executor waits for a child observation for the command time limit
 plus 15 seconds, up to the round deadline. It keeps completed observations
 if the channel closes or the child stops responding. It checks the exit
