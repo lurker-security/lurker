@@ -6,8 +6,13 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
-The user resumed development and CLI test runs. Complete the architecture
-change first. Use the coordinator for the installed run and focused checks.
+The user requested a pause after the current commits. Leave the third
+CLI round under coordinator control. Wait for the user to resume work.
+See [the plan](QA_PLAN.md) for the open release and report checks.
+
+```text
+wrap up current code changes, commit to git then pause work
+```
 
 ```text
 /goal

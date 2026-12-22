@@ -2,8 +2,13 @@
 
 Read [the current request](QA_NOTES.md#current-request) and
 [the feedback](USER_FEEDBACK.md) before each phase and after each context reset.
-The first installed CLI run is complete. Keep the original reports.
-Check the corrections in pilots and a new full run.
+Development is paused at the user's request. The coordinator started
+the third CLI round with revision `dcdd1d2bc`. Keep the original reports.
+The round ID is `round-20261222T113812Z-7ed4c42187cfce45aec497ee48459ed3`.
+At the pause, the coordinator had collected five host packages.
+FreeBSD kept its lock. The six Linux hosts were still running.
+On resumption, check the round state and verify the reports first.
+The installed suite does not include the two latest FreeBSD changes.
 Mark each item complete only after verification.
 Record the check and its result.
 
@@ -363,6 +368,9 @@ Setup, Build and packaging tests outside this work.
   Revision `ee4a266da` passed all 1,482 local checks and the inventory check.
   The third round uses revision `dcdd1d2bc`. All 1,505 selected local
   checks and the inventory check passed on this revision.
+  Revision `1c9c4071c` includes the two FreeBSD changes. All 1,507
+  selected local checks and the inventory check passed. The installed
+  FreeBSD release and repeat run are still open.
 
 ## Deferred work
 
