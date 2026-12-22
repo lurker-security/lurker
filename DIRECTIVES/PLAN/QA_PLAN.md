@@ -80,8 +80,19 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Select cases that the first round could not run. The five pilots
   checked 22 of 732 blocked keys. The DragonFly BSD lock protects 59.
   The coordinator started eight CLI pilots for the other 651 keys.
-- [ ] Verify the eight pilot reports and check cleanup. Keep the original
-  report and each pilot result separate.
+- [x] Verify the first four of the eight pilot reports. Check the three
+  follow-up reports for Ubuntu and the Mac. All 444 files in the first
+  twelve reports passed verification. All twelve locks are clear.
+- [x] Verify the Mac Cryptomator command and the original fence monitor.
+  The CLI restored access to the directory. All 34 local checks passed.
+  Keep all three Mac R03 failures in their original reports.
+- [x] Check the two empty GEOM classes after the FreeBSD GELI ZFS file
+  test. All 47 checks passed. The recovery command confirmed retirement.
+  The coordinator selected the 91 blocked cases for a separate pilot.
+- [ ] Check the NetBSD V08 private directory and the N06 shutdown hook.
+- [ ] Verify the other pilot reports and cleanup. Keep the original
+  report and each pilot result separate. Remove spare copies and scratch
+  files only after verification.
 
 ## Earlier work
 
