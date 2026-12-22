@@ -45,6 +45,11 @@ Keep VeraCrypt, gocryptfs and Cryptomator outside the positive matrix.
 | N05 | Test the documented shared writable mapping limit on a disposable CryFS mount. | Verify ordinary file writes and reads. Record the unavailable shared writable mapping separately. Give no application WAL credit. |
 | N06 | Reboot an assigned guest with a CGD/ZFS fixture under the documented graceful pool-export configuration. | Match the pool GUID, recovery parameters, new boot identity and five reopened hashes. Forced import fails this case. |
 
+For N06, verify the hook in the native shutdown order. Keep the warning
+if the installed startup script `lurker_runtime` cannot find `FILESYSTEMS`.
+Accept only that warning when the startup script is absent from the
+shutdown order. A missing hook or a different error blocks the restart.
+
 ## Assigned wedge check for N02
 
 N02 and the V01 device cases need a permitted disk assignment.
