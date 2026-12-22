@@ -294,6 +294,8 @@ class Case:
             raise ValueError("case cannot launch a terminal after a terminal observation")
         limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
         operation_root = self.work / slug(label)
+        if hasattr(type(self), "request"):
+            options = options | {"managed": True}
         result = execute_terminal(argv, cwd, environment, operation_root, limit, self.plan["deadline"],
                                   prompts=prompts, credentials=credentials, python=inputs.tools["python"],
                                   tools_archive=inputs.tools_archive, tools_sha256=inputs.tools_sha256, **options)

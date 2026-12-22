@@ -87,6 +87,10 @@ planned restart. It skips the remaining product cases and attempts B06
 if it installed or checked the product. It keeps the lock if it cannot
 prove that release is safe.
 
+The [observation limits](EVIDENCE.md) apply during an abort. The terminal
+guardian can stop its own command at the limit. The coordinator does not
+send signals to saved process IDs.
+
 Wait for the partial report. It identifies the stopped round and keeps
 completed results and evidence. Use `collect` if a host was unavailable.
 Collection keeps the stop request active. Use a new round to run cases again.

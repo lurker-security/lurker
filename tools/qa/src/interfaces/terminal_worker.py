@@ -1,4 +1,4 @@
-"""Detached terminal guardian. Keep a timed-out child's controlling TTY open."""
+"""Own the terminal until its direct child exits and the last writer closes."""
 
 import errno
 import copy
@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import signal
 import sys
 import termios
 import time
@@ -142,6 +143,32 @@ def serve(root, credentials):
             eof = True
         return chunk
 
+    def finish_child():
+        """An unreaped direct child reserves its PID. A terminal holder might be unrelated."""
+        nonlocal child_status
+        for action, seconds in ((None, 0.25), (signal.SIGTERM, 1), (signal.SIGKILL, 1)):
+            if child_status is None:
+                child, status = os.waitpid(pid, os.WNOHANG)
+                if child:
+                    child_status = status
+                elif action is not None:
+                    try:
+                        os.kill(pid, action)
+                    except ProcessLookupError:
+                        pass
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                if child_status is None:
+                    child, status = os.waitpid(pid, os.WNOHANG)
+                    if child:
+                        child_status = status
+                if eof and child_status is not None:
+                    return
+                if eof:
+                    time.sleep(0.01)
+                else:
+                    read_available(0.02)
+
     try:
         while True:
             now = time.monotonic()
@@ -259,6 +286,8 @@ def serve(root, credentials):
             attempts_complete = 1 <= supplied <= len(prompts)
         if not failure and not attempts_complete:
             failure = "incomplete-prompt-sequence"
+        if failure and intent.get('managed') is True and child_status is None:
+            finish_child()
         if lease_required and child_status is not None and eof and not failure:
             try:authority.finish()
             except NativeProbeTimeout:failure='storage-lease-release-unavailable'

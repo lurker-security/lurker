@@ -43,10 +43,10 @@ Setup, Build and packaging tests outside this work.
   Lurker creates. Include sessions, backend processes, mounts, mappings
   and virtual devices. Record intent before each change and identity after it.
   Keep credentials out of the records.
-- [ ] Update the [round procedure](../TEST_SUITES/ROUND.md) and
+- [x] Update the [round procedure](../TEST_SUITES/ROUND.md) and
   [evidence rules](../TEST_SUITES/EVIDENCE.md) for timeouts and aborts.
-  The current rules prohibit stopping a live process after an observation
-  timeout. Define the time limits and ownership checks before changing this rule.
+  The 55 controls passed. They include a direct child that ignores TERM,
+  a late exit and a terminal held by a separate process.
 - [ ] Record each grant before the child uses it. Monitor the child and
   keep evidence if it stops responding. Check for changes through the
   platform adapter when the child exits. Handle a crash after
@@ -110,6 +110,9 @@ Setup, Build and packaging tests outside this work.
 - [ ] Migrate the remaining CLI cases. Verify each replacement before
   removing duplicate resource management, OS checks and recovery code.
   Keep tests of Lurker's own recovery behavior.
+  A01, A02, S08 and E01 to E10 use the private payload grant. The 47
+  recipient and action controls passed. The executor closed both GnuPG
+  agents and removed the keyrings after a child exited without cleanup.
 
 ## Acceptance checks
 

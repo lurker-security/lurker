@@ -34,7 +34,7 @@ def retained_guardians():
 
 def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadline, *, prompts, credentials, python,
                      tools_archive, tools_sha256, withhold_output=False, diagnostics=None, storage_context=None,
-                     output_profile=None, credential_mode=None, owned_quick_format_image=None):
+                     output_profile=None, credential_mode=None, owned_quick_format_image=None, managed=False):
     sequence(argv, text)
     sequence(prompts, text)
     integer(timeout_seconds, 1)
@@ -92,6 +92,8 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
               "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds,
               "credentials": "private-control-pipe" if credentials else "none", "tools_sha256": tools_sha256, **options}
     if storage_context is not None:intent['storage_context']=storage_context
+    if managed:
+        intent['managed'] = True
     if credential_mode is not None:intent['credential_mode']=credential_mode
     if owned_quick_format_image is not None:intent['owned_quick_format_image']=owned_quick_format_image
     atomic_json(root / "intent.json", intent)
@@ -105,7 +107,8 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     # Only credentials cross this pipe. They never enter a request file or argv.
     process.stdin.write(json_bytes(values))
     process.stdin.close()
-    observation_deadline = time.monotonic() + max(0, (deadline - utc_now()).total_seconds()) + 3
+    grace = 6 if managed else 3
+    observation_deadline = time.monotonic() + max(0, (deadline - utc_now()).total_seconds()) + grace
     result_path = root / "result.json"
     while not result_path.is_file() and time.monotonic() < observation_deadline:
         if process.poll() is not None:

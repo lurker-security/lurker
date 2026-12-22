@@ -168,4 +168,13 @@ child if it still runs. After five more seconds it can send KILL. It waits
 up to five seconds for the exit status. It never signals a saved process ID.
 Record an incomplete case and protect resources of uncertain ownership.
 Do not retry the product command or signal an unrelated process.
+
+For an executor terminal, the guardian keeps the prompt failure or
+timeout. It allows the direct child 250 milliseconds to exit. It can
+send TERM to that child, wait one second, then send KILL and wait one
+more second. Each signal requires a direct child that has not exited.
+The guardian discards late output. It verifies the exit status and the
+end of terminal output. An open terminal or an unverified process keeps
+the resource active.
+
 For an oversized log, include its byte count and digest in the manifest.

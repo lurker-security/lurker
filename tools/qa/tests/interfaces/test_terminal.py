@@ -321,6 +321,26 @@ if not pathlib.Path(sys.argv[1]).exists():pathlib.Path(sys.argv[1]).write_text('
         self.assertEqual((self.root / "result.json").read_bytes(), frozen)
         self.assert_private()
 
+    def test_executor_timeout_reaps_the_direct_child_that_ignores_term(self):
+        code = HIDDEN + """signal.signal(signal.SIGTERM, signal.SIG_IGN)
+tty.write(b'Passphrase: ');tty.readline();time.sleep(30)
+"""
+        started = time.monotonic()
+        result = self.execute(code, timeout=1, managed=True)
+        self.assertLess(time.monotonic() - started, 8)
+        self.assertEqual((result["status"], result["retained"]), ("timeout", False))
+        self.assertTrue(result["terminal_eof"])
+        self.assertLess(result["exit"], 0)
+        self.assert_private()
+
+    def test_executor_keeps_the_failed_prompt_after_a_late_exit(self):
+        code = HIDDEN + """tty.write(b'Password: ');time.sleep(0.12)"""
+        result = self.execute(code, managed=True)
+        self.assertFalse(result["protocol_valid"])
+        self.assertFalse(result["retained"])
+        self.assertEqual(result["exit"], 0)
+        self.assert_private()
+
     def test_credential_in_an_argument_is_rejected_before_a_terminal_launch(self):
         with self.assertRaisesRegex(ValueError, "public command inputs"):
             self.execute("raise SystemExit(0)", extra=[SECRET.decode()])
