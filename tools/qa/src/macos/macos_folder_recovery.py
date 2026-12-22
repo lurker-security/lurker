@@ -15,23 +15,24 @@ def retained_mount(case, evidence, probe):
     before = original("native-before")
     backing = original("apfs-backing-created-identity")
     binding = original("fault-worker")["session"]
-    source = binding["source"]
+    source, backend = binding["source"], binding["backend"]
     prefix = Path(case_path(case["key"])).stem
     close = original("fault-close-cli-command")
-    if (case["key"] != "macos/R03/cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default"
+    if (backend not in {"cryfs", "gocryptfs", "cryptomator"}
+            or case["key"] != f"macos/R03/{backend}/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default"
             or case["status"] != "FAIL" or case["cleanup"] != "retained"
             or any(s["status"] != "PASS" for s in case["steps"][:-1])
             or [(s["id"], s["status"]) for s in case["steps"][-3:]] != [
                 ("fault-target-exited", "PASS"), ("fault-close-reported", "PASS"), ("fault-session-removed", "FAIL")]
             or close["status"] != "completed" or close["exit"] != 1 or close["retained"]
-            or close["argv"] != [probe["path"], "unmount", "--method", "cryfs", source]
+            or close["argv"] != [probe["path"], "unmount", "--method", backend, source]
             or not source.endswith(f"/cases/{prefix}/payload/backing/data/vault")
             or original("retained-resources")["resources"] != [
                 dict(kind="macos-test-image", reason="protocol", operation=source)]
             or not before["valid"] or before != original("apfs-backing-before-attach")
             or backing != original("fault-close-backing-identity")
             or original("apfs-backing-created-topology") != original("fault-close-backing-topology")):
-        raise ValueError("The retained Mac CryFS session differs from the failed close.")
+        raise ValueError("The retained Mac folder session differs from the failed close.")
     binary = evidence("B05", "package-inventory")["files"]["Contents/MacOS/lurker"]
     return dict(before=before, backing=backing, binding=binding, case=prefix,
                 cli=probe["path"], sha256=binary["sha256"])
@@ -53,17 +54,18 @@ def close_session(request, root, source, point, processes):
         return mount_record(table, str(point)) is None
 
     binding = request["binding"]
-    if (binding["source"] != str(source) or binding["mountpoint"] != str(point)
+    backend = binding["backend"]
+    if (backend not in {"cryfs", "gocryptfs", "cryptomator"} or binding["source"] != str(source) or binding["mountpoint"] != str(point)
             or not unmounted() or point.resolve(strict=True) != point or not point.is_dir() or any(point.iterdir())
             or any(processes.info(binding[k]["pid"]) is not None for k in ("monitor", "worker"))):
         raise ValueError("The Mac worker or mount is still active or changed.")
     if case_sessions(source, point):
         cipher = mount_root_metadata(source.lstat())
         if (cipher["uid"] != os.getuid() or cipher["mode"] != 0o40700
-                or bound_worker_session(root, os.getuid(), source, point, "cryfs", cipher) != binding
+                or bound_worker_session(root, os.getuid(), source, point, backend, cipher) != binding
                 or sha256_file(trusted_path(request["cli"])) != request["sha256"]):
             raise ValueError("The Mac session, ciphertext or CLI changed.")
-        result = subprocess.run([request["cli"], "unmount", "--method", "cryfs", str(source)],
+        result = subprocess.run([request["cli"], "unmount", "--method", backend, str(source)],
                                 stdin=subprocess.DEVNULL, capture_output=True)
         if result.returncode != 1 or not (b"Backend did not confirm a clean close" in result.stderr
                                          or b"Backend exit result is unavailable" in result.stderr):
@@ -129,5 +131,5 @@ sys.path.insert(0, str(archive))
     proof = run(target, launch["python"], program, request, timeout=300)
     if proof.get("closed") is not True or proof["image"] != str(Path(claim["binding"]["source"]).parents[2] / "backing.dmg"):
         raise ValueError("Mac image release is incomplete.")
-    atomic_json(target.output / "cryfs-close.json", proof)
+    atomic_json(target.output / (claim["binding"]["backend"] + "-close.json"), proof)
     return proof["image"]

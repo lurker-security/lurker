@@ -84,7 +84,7 @@ def recovery_inputs(target):
             raise ValueError('The original Mac application is unresolved.')
     case = cases[selected]
     if selected == 'R03':
-        from .macos_cryfs_recovery import retained_mount
+        from .macos_folder_recovery import retained_mount
         claim = retained_mount(case, evidence, probe)
         return python, transaction, probe, claim['before'], claim
     if selected == 'V08':
@@ -131,7 +131,7 @@ def recover_image(root, site):
     with target.restore(transaction) as pending:
         if pending:
             if isinstance(image, dict):
-                from .macos_cryfs_recovery import release_mount
+                from .macos_folder_recovery import release_mount
                 image = release_mount(target, root, image)
             program = ('import json,sys\n' + getsource(case_directory) + '\n' + getsource(closed_image)
                        + '\nprint(json.dumps(closed_image(*json.load(sys.stdin))))')

@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.suites.macos.macos_cryfs_recovery import close_session, release, release_mount
+from lurker_lab.suites.macos.macos_folder_recovery import close_session, release, release_mount
 
 
 class FailedCloseTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class FailedCloseTests(unittest.TestCase):
         self.source, self.point = self.root / "source", self.root / "mount"
         for path in (self.source, self.point):
             path.mkdir(mode=0o700)
-        self.binding = dict(name="session-1-2", source=str(self.source), mountpoint=str(self.point),
+        self.binding = dict(backend="cryfs", name="session-1-2", source=str(self.source), mountpoint=str(self.point),
                             worker=dict(pid=42), monitor=dict(pid=44))
         self.processes = Mock()
         self.processes.info.return_value = None
@@ -41,7 +41,7 @@ class FailedCloseTests(unittest.TestCase):
         atomic_json(launch, dict(python="/login/python", tools_path="/work/tools.zip", tools_sha256=sha256_file(archive)))
         image = str(Path(self.binding["source"]).parents[2] / "backing.dmg")
         target = Mock(job=self.root, output=self.root)
-        with patch("lurker_lab.suites.macos.macos_cryfs_recovery.run", return_value=dict(closed=True, image=image)) as run:
+        with patch("lurker_lab.suites.macos.macos_folder_recovery.run", return_value=dict(closed=True, image=image)) as run:
             self.assertEqual(release_mount(target, self.root, dict(binding=self.binding)), image)
             self.assertEqual(run.call_args.args[1], "/login/python")
             self.assertFalse(run.call_args.kwargs.get("admin"))
@@ -58,7 +58,7 @@ class FailedCloseTests(unittest.TestCase):
         with (patch("lurker_lab.suites.macos.macos_plain_apfs.MacPlainAPFSImage", return_value=fake) as image,
               patch("lurker_lab.suites.macos.macos_plain_apfs.image_identity"),
               patch("lurker_lab.suites.macos.macos_worker_identity.DarwinProcesses"),
-              patch("lurker_lab.suites.macos.macos_cryfs_recovery.close_session"),
+              patch("lurker_lab.suites.macos.macos_folder_recovery.close_session"),
               patch("lurker_lab.suites.directories.directory_preferences.directory_runtime"),
               patch("lurker_lab.common.formats.macos_images.image_inventory", side_effect=[["test"], []]),
               patch("lurker_lab.suites.macos.macos_state.disk_inventory", return_value=[])):
@@ -73,6 +73,17 @@ class FailedCloseTests(unittest.TestCase):
         self.close()
         self.assertEqual(self.command.call_args.args[0], ["/cli", "unmount", "--method", "cryfs", str(self.source)])
         self.assertEqual(self.sessions.call_count, 2)
+
+    def test_close_uses_the_recorded_directory_method(self):
+        self.binding["backend"] = "gocryptfs"
+        self.close()
+        self.assertEqual(self.command.call_args.args[0], ["/cli", "unmount", "--method", "gocryptfs", str(self.source)])
+
+    def test_other_methods_cannot_trigger_a_close(self):
+        self.binding["backend"] = "auto"
+        with self.assertRaisesRegex(ValueError, "changed"):
+            self.close()
+        self.command.assert_not_called()
 
     def test_changed_session_blocks_close(self):
         self.bound.return_value = self.binding | dict(name="session-3-4")

@@ -137,8 +137,8 @@ and supervisor have exited. Use the installed CLI to close the original
 source as the test user. If the session or mount remains, keep the lock.
 
 For Mac R03, wait for FSKit to remove the test mount. Verify the recorded
-CryFS session, the private CLI and the original APFS image. Check that
-both processes have exited. Keep the original failure in the report.
+directory method and session, the private CLI and the original APFS image.
+Check that both processes have exited. Keep the original failure in the report.
 Release only the test image after the CLI removes its session.
 
 For NetBSD V05, check that the last CLI close succeeded. If the resource
