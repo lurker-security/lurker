@@ -193,6 +193,24 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual(len(set(seen)), 1)
         self.assertNotEqual(seen[0], parent)
 
+    def test_adapter_cannot_remove_a_replacement_private_root(self):
+        from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, grant_directories
+
+        def adapter(case):
+            [payload] = grant_directories(case, "payload")
+            payload.rename(case.work / "moved")
+            payload.mkdir(mode=0o700)
+            (payload / "other").touch()
+            case.check("exit", 0)
+            clean = cleanup_private_trees(case)["clean"]
+            case.cleanup = "clean" if clean else "retained"
+            case.check("detached", clean)
+
+        native = self.case(cleanup="release-owned-storage")
+        result = native.run(lambda case: execute_child(case, adapter), report_script_errors=True)
+        self.assertEqual((result["status"], result["cleanup"]), ("FAIL", "retained"))
+        self.assertTrue((native.work / "payload/other").exists())
+
     def test_native_adapter_terminal_keeps_credentials_out_of_all_records(self):
         from lurker_lab.common.source import package_tools
 
@@ -228,7 +246,11 @@ class ExecutorTests(unittest.TestCase):
         self.assertTrue(any(name.endswith("-retained-resources.json") for name in result["evidence"]))
 
     def test_reboot_continues_the_same_case_without_repeating_the_prefix(self):
+        from lurker_lab.suites.interfaces.private_cleanup import grant_directories
+
         def stage(case):
+            [inputs] = grant_directories(case, "storage-inputs")
+            (inputs / "pinned").touch()
             case.check("exit", 0)
             case.cleanup = "unknown"
             raise RebootCasePending({"target": "control"})
@@ -240,8 +262,10 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual(checkpoint["cleanup"], "unknown")
 
         def readback(case):
+            self.assertTrue((case.work / "storage-inputs/pinned").exists())
             case.check("detached", True)
             case.cleanup = "clean"
         result = self.execute(readback, operation="linux-storage-reboot", cleanup="release-owned-storage", checkpoint=checkpoint)
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(len(result["steps"]), 2)
+        self.assertFalse((case.work / "storage-inputs").exists())

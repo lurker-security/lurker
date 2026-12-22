@@ -16,7 +16,7 @@ from .macos_image_evidence import apfs_volume, apple_image_profile, disk_image_e
 from .macos_image_recipe import PAYLOAD, macos_image_metadata_recipe, macos_image_recipe
 from .macos_smoke import capture_state
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, grant_directories
 
 
 HDIUTIL = '/usr/bin/hdiutil'
@@ -235,7 +235,7 @@ class MacImageLifecycle:
         fixture_started = False
         try:
             self.prepare_image_prerequisites()
-            self.source.parent.mkdir(mode=0o700)
+            grant_directories(case, 'payload')
             fixture_started = True
             case.cleanup = 'unknown'
             passphrase = secrets.token_urlsafe(24).encode('ascii')

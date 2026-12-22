@@ -12,7 +12,7 @@ from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX, assertion, key
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_keyslot_payload_control import STEPS
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, grant_directories
 from lurker_lab.suites.schema import case_key
 
 
@@ -55,8 +55,7 @@ def keyslot_payload(case, inputs, identity, state):
         case.block("setup", {"capability": "native-loop-inventory", "reason": "inspection paths are not administrator-owned"})
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)
-    payload = case.work / "payload"
-    payload.mkdir(mode=0o700)
+    [payload] = grant_directories(case, "payload")
     result = {}
     case.cleanup = "unknown"
     try:

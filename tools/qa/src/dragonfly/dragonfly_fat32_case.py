@@ -120,11 +120,11 @@ class DragonFlyFat32(BSDVeraCryptRefusal):
     def exercise(self):
         case = self.case
         secret = secrets.token_urlsafe(24).encode('ascii')
-        self.source.parent.mkdir(mode=0o700)
+        self.prepare_payload()
         created = self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', 'fat32', self.source,
                                 cli_size(case.recipe['parameters']['size_gb'])], secret)
         case.check('create-exit', created['exit'])
-        self.original = self.source_record()
+        self.bind_source()
         case.check('created-source-owned', True)
         case.check('create-left-no-attachment', self.released('created'))
         observed = None

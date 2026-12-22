@@ -7,11 +7,8 @@ import stat
 
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import atomic_json, bounded_regular_file, json_bytes, load_json
-from .interfaces.private_cleanup import cleanup_private_trees, record_release
+from .interfaces.private_cleanup import TREES, cleanup_private_trees, record_release
 from .storage.storage_inventory import adapter_for
-
-
-TREES = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp')
 
 
 def resource_conflict(recipe, state, isolated):

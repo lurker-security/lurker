@@ -7,6 +7,9 @@ import shutil
 import stat
 
 
+TREES = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp', 'storage-inputs')
+
+
 def grant_directories(case, *names):
     """Use the executor for installed cases. Local controls use their own work root."""
     paths = [case.work / name for name in names]
@@ -89,8 +92,10 @@ def observe_tree(path):
 
 def cleanup_private_trees(case, names=('payload', 'home', 'tmp'), *, expected=None):
     """Only direct, predefined children of the case work directory are eligible."""
-    if not names or len(set(names)) != len(names) or set(names) - {'payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp'}:
+    if not names or len(set(names)) != len(names) or set(names) - set(TREES):
         raise ValueError('private cleanup requires predefined case directories')
+    if expected is None and 'resources' in vars(case):
+        return case.resources.release_trees(names)
     if case.retained:
         return {'clean': False, 'problem': 'retained-process-ownership', 'trees': {}}
     paths = {name: Path(case.work) / name for name in names}

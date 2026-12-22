@@ -30,7 +30,7 @@ from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, STORAGE_PHASES, SURVIVOR_
                                      openbsd_raid1c_storage_recipe, openbsd_raid1c_survivor_recipe)
 from .openbsd_softraid_profile import read_softraid_file_profile
 from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, grant_directories
 from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
@@ -145,7 +145,7 @@ class OpenBSDRaid1c:
 
     def create(self, password, *, filesystem=None):
         case = self.case
-        self.sources.parent.mkdir(mode=0o700, exist_ok=True)
+        grant_directories(case, 'payload')
         self.sources.mkdir(mode=0o700)
         arguments = ['--filesystem', filesystem] if filesystem is not None else []
         self.terminal('create', ['create', '--method', 'raid1c', *arguments, '--member', str(self.peer), str(self.image), '--size=512MiB'],

@@ -141,6 +141,7 @@ from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount
 SOURCE = {"workspace-check", "workspace-tests", "script-tests", "release-build"}
 PRIVATE_VAULT_CASES = {
     USERSPACE_VERACRYPT_FILE, USERSPACE_VERACRYPT_REFUSAL, BSD_VERACRYPT_PROFILE, BSD_VERACRYPT_KEYFILE, BSD_VERACRYPT_REFUSAL,
+    DRAGONFLY_FAT32,
 }
 NATIVE_CASES = {
     'file-dependencies', 'cli-storage', 'sqlite-profile', STORAGE_OPTION_REFUSAL,

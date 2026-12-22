@@ -18,7 +18,7 @@ from lurker_lab.suites.packages.installed import installed_candidate, private_en
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.storage.mounted_identity import mount_unescape
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, grant_directories
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
@@ -151,8 +151,7 @@ def freebsd_cryptomator_case(case, inputs, identity, state, fixture):
         if not backing and not case.retained:
             case.block("setup", {"capability": "freebsd-ufs2-work-root"})
     case.check("storage-inventory-readable", backing and not case.retained)
-    payload = case.work / "payload"
-    payload.mkdir(mode=0o700)
+    [payload] = grant_directories(case, "payload")
     scratch = payload / "scratch"
     scratch.mkdir(mode=0o700)
     stage_inputs(payload, inputs, fixture)

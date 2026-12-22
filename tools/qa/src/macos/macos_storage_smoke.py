@@ -18,7 +18,7 @@ from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_direct
 from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.storage.mounted_payload import payload_actions
 from lurker_lab.suites.storage.mounted_sqlite import sqlite_mount_actions
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, grant_directories
 from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
 from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
 from lurker_lab.suites.storage.storage_helper_frontend import HelperStorageFrontend
@@ -58,7 +58,7 @@ class MacStorageLifecycle(MacImageLifecycle):
                 case.check('storage-inventory-readable', False)
             case.block('setup', {'capability': 'native-storage-inventory'})
         case.check('storage-inventory-readable', True)
-        self.source.parent.mkdir(mode=0o700)
+        grant_directories(case, 'payload')
         for label, path in (('source-parent-admitted', self.source.parent), ('mountpoint-admitted', Path(self.mountpoint))):
             if label == 'mountpoint-admitted':
                 path.mkdir(mode=0o700)

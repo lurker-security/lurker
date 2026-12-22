@@ -8,6 +8,7 @@ import stat
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.fixtures import validate_lock
+from lurker_lab.suites.interfaces.private_cleanup import grant_directories
 from lurker_lab.common.mount_paths import open_mount_directory
 from .payload_inputs import load_payload_inputs
 from .payload_spec import storage_sources
@@ -136,9 +137,8 @@ def prepare_storage_case_inputs(case,archive):
     if missing:
         case.block('setup',{'capability':'storage-pinned-inputs','missing':missing,
                             'problem':'pinned-input-unavailable','fixture_lock_sha256':case.plan['fixtures_sha256']})
-    target=case.work/'storage-inputs'
     # Never replace a prior materialization, including a partially written one.
-    target.mkdir(mode=0o700)
+    [target] = grant_directories(case, 'storage-inputs')
     try:
         for name,data in content.items():
             descriptor=os.open(target/name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
