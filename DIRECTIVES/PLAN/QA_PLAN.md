@@ -71,8 +71,11 @@ Setup, Build and packaging tests outside this work.
   Never detach a resource on the basis of a name or process ID alone.
   The 118 controls passed for BSD vault release and retained grants.
   A changed device chain prevented a close. The 197 checks passed for
-  the shared release of active and saved grants. Verify the installed
-  release on the four BSD hosts after the current round.
+  the shared release of active and saved grants. The installed recovery
+  command restored the installation and released the lock on the four
+  BSD hosts and macOS. A second call verified all 25 original records.
+  The 11 retention and command checks passed. Check the release of
+  the package claim on the coordinator after recovery.
 - [x] Save the ownership records on the host. Use the same release procedure
   after interruption. Repeat recovery without releasing a resource twice.
   For a planned reboot, preserve the active case until readback finishes.
@@ -165,7 +168,7 @@ Setup, Build and packaging tests outside this work.
   and uses one child for the commands. The 51 restart and process checks
   and 35 macOS checks passed. A malformed OpenBSD mount record now
   prevents release.
-- [ ] Move the Linux R03 directory case to the same executor grant.
+- [x] Move the Linux R03 directory case to the same executor grant.
   Keep its private plain directory, committed file, SQLite WAL and
   process exit checks. Give the executor the live SQLite process and
   the original backend identity. Verify the close, reopen and readback
@@ -173,8 +176,10 @@ Setup, Build and packaging tests outside this work.
   The 56 executor and directory checks passed. A different row failed
   the readback check. A missing session prevented the interruption.
   A changed mount or session prevented the writer start. A changed
-  session also prevented a cleanup close. Check all three installed
-  Linux methods before removal of the old case loop.
+  session also prevented a cleanup close. Arch Linux ran all three
+  methods. The executor kept the Cryptomator SQLite failure and released
+  each grant. The 120 controls and three inventory checks passed after
+  removal of the old case loop and its separate recovery code.
 
 ## Acceptance checks
 
@@ -195,10 +200,12 @@ Setup, Build and packaging tests outside this work.
   ownership. Verify that only the affected host stops.
   The control admitted GnuPG after verified isolation. A changed session
   or an unavailable process query stopped work on the affected host.
-- [ ] Check `lurker-test abort --round ROUND_ID`, restart and repeated
+- [x] Check `lurker-test abort --round ROUND_ID`, restart and repeated
   recovery. Verify that no completed case runs twice. Restore the installation
   and release the host lock only after the executor verifies resource release.
-  The local controls passed. Check the installed command in a separate pilot.
+  The installed Debian abort pilot kept 25 passes and one exclusion.
+  It marked 34 cases as not run. Both host operations passed. All 62
+  receipts had distinct keys. The executor released the host lock.
   The first Linux run verified 33 boot changes. Each resume had one
   original case key and one final receipt.
 - [ ] Use a new round and a verified release.
@@ -207,14 +214,17 @@ Setup, Build and packaging tests outside this work.
   openSUSE NTFS support from a resource conflict.
   All six openSUSE NTFS blocks identified the missing kernel driver.
   The other cases continued. All six restart cases passed on this host.
-- [ ] Check the Ubuntu directory cases with `test_in_home = true`.
+- [x] Check the Ubuntu directory cases with `test_in_home = true`.
   AppArmor rejected mount points under the original job directory.
   The 40 layout and package checks passed. The setting changes only
   the host test job path. The 78 terminal and report checks passed.
-  Keep failures for private mounts that Lurker selects under `/run`.
-- [ ] Repeat E11 on openSUSE. The isolated root must copy the selected
+  The installed Ubuntu pilot passed both gocryptfs cases and the
+  Cryptomator preferences case. It reported four failures. The executor
+  released each grant. The private runtime policy stayed the same.
+- [x] Repeat E11 on openSUSE. The isolated root must copy the selected
   library with the name that the program requests. The 51 local tests
   passed. The parser identified six library names in the host records.
+  Both installed cases and both host operations passed.
 - [x] Run the CLI suite on all 11 hosts from the coordinator. Verify each
   case result and cleanup result, including exclusions and blocked cases.
   The first round returned all 1,809 receipts. The audit verified 63,778
@@ -224,15 +234,15 @@ Setup, Build and packaging tests outside this work.
   passed on revision `e3e45eefd` after the R03 change.
 - [ ] Repeat the CLI round with the corrected suite and the same release.
   Compare results, resource release and the number of blocked cases.
-- [ ] Use fixed templates for the host and combined reports. Verify that
+- [x] Use fixed templates for the host and combined reports. Verify that
   the same recorded observations and rules give the same results and totals.
   Check partial reports after abort. Keep each host package, logs and
   evidence in its own directory. Keep temporary data outside reports.
   The 34 executor and console checks passed. The published inventory
   contains the new mount and session checks. All three inventory checks
   passed. All 11 host packages and the combined report passed verification.
-  An offline replay produced the same files and totals. Check the report
-  from the abort pilot.
+  An offline replay produced the same files and totals for the complete
+  round and for the interrupted pilot.
 - [ ] Update the [Test Suites specifications](../TEST_SUITES/README.md)
   and operator instructions. Verify the links and report templates.
   The 296 local links in 44 documents passed the check. The 29 access
