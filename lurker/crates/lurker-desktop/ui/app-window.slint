@@ -176,6 +176,21 @@ export component MainWindow inherits Window {
     property <bool> show-selector: !session-dialog && (generating || scoped
         || (group == "Keys" && tab == 0) || (group == "Metadata" && tab != 2));
     property <bool> show-methods: methods.length > 0 && !dialog-live;
+    property <string> upstream: !show-methods ? ""
+        : method == "luks1" || method == "luks2" ? "https://gitlab.com/cryptsetup/cryptsetup"
+        : method == "veracrypt" ? "https://veracrypt.io/"
+        : method == "gocryptfs" ? "https://nuetzlich.net/gocryptfs/"
+        : method == "cryfs" ? "https://www.cryfs.org/"
+        : method == "cryptomator" ? "https://cryptomator.org/"
+        : method == "age" ? "https://age-encryption.org/"
+        : method == "gnupg" ? "https://gnupg.org/"
+        : method == "openssl" ? "https://openssl.org/"
+        : method == "apple" || method == "apfs" ? "https://www.apple.com/"
+        : method == "geli" ? "https://www.freebsd.org/"
+        : method == "cgd" ? "https://www.netbsd.org/"
+        : method == "softraid" || method == "raid1c" ? "https://www.openbsd.org/"
+        : method == "pefs" ? "https://pefs.io/"
+        : "";
     in-out property <[string]> method-labels;
     in-out property <int> method-index;
     property <int> hovered-method: -1;
@@ -471,8 +486,25 @@ export component MainWindow inherits Window {
                     }
                 }
                 Rule {}
-                Rectangle { height: root.footer; background: root.session-dialog ? transparent : Style.bar;
-                    HorizontalLayout { padding-left: root.gutter; padding-right: root.gutter; spacing: (parent.width < 420px * Style.z ? 5px : 12px) * Style.z;
+                Rectangle {
+                    property <bool> stacked: self.width < 680px * Style.z;
+                    property <length> upstream-height: root.upstream != "" && stacked ? upstream-text.preferred-height + 18px * Style.z : 0px;
+                    height: max(root.footer, upstream-text.preferred-height + 18px * Style.z) + upstream-height;
+                    background: root.session-dialog ? transparent : Style.bar;
+                    upstream-text := Text {
+                        visible: root.upstream != "";
+                        x: root.gutter; y: parent.stacked ? 9px * Style.z : 0px;
+                        width: max(1px, parent.width - 2 * root.gutter - (parent.stacked || root.upstream == "" ? 0px : buttons.preferred-width + 12px * Style.z));
+                        height: parent.stacked ? self.preferred-height : parent.height;
+                        text: root.upstream == "" ? "" : "Upstream: " + root.upstream;
+                        color: Style.secondary; font-size: 12px * Style.z;
+                        wrap: char-wrap; vertical-alignment: center;
+                    }
+                    buttons := HorizontalLayout {
+                        x: root.upstream != "" && !parent.stacked ? upstream-text.x + upstream-text.width + 12px * Style.z : 0px;
+                        width: parent.width - self.x;
+                        y: parent.upstream-height; height: parent.height - self.y;
+                        padding-left: root.gutter; padding-right: root.gutter; spacing: (parent.width < 420px * Style.z ? 5px : 12px) * Style.z;
                         Rectangle { horizontal-stretch: 1; }
                         Press {
                             y: (parent.height - self.height) / 2; label: root.session-dialog ? "Cancel" : "Reset";
