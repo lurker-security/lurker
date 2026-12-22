@@ -383,11 +383,11 @@ export component ChoiceRow inherits Rectangle {
     property <length> available: self.width - (inset ? 34px : 0px) * Style.z;
     property <bool> stacked: available < 556px * Style.z;
     property <length> label-width: stacked ? 0px : 175px * Style.z;
-    property <length> label-height: stacked ? 26px * Style.z : 0px;
+    property <length> controls-top: stacked ? Style.stacked-label-height : Style.row-padding;
     property <length> button-width: min(measure.preferred-width + 32px * Style.z, available - label-width);
     property <int> capacity: max(1, floor((available - label-width + gap) / max(1px, button-width + gap)));
     property <int> columns: options.length == 4 && capacity == 3 ? 2 : capacity;
-    height: 17px * Style.z + label-height + ceil(options.length / columns) * (Style.control-height + gap) - gap;
+    height: controls-top + ceil(options.length / columns) * (Style.control-height + gap) - gap + Style.row-padding;
     // Keep equal, content-sized buttons. Wrap before any caption is squeezed.
     measure := VerticalLayout {
         visible: false;
@@ -398,13 +398,13 @@ export component ChoiceRow inherits Rectangle {
     caption := Text {
         x: root.inset ? 20px * Style.z : 0px; y: 0;
         width: root.stacked ? root.available : root.label-width;
-        height: (root.stacked ? 34px : 56px) * Style.z;
+        height: root.stacked ? Style.stacked-label-height : root.height;
         text: root.label;
         vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; color: Style.ink;
     }
     for item[i] in root.options: ModeChoice {
         x: caption.x + root.label-width + mod(i, root.columns) * (root.button-width + root.gap);
-        y: 8px * Style.z + root.label-height + floor(i / root.columns) * (Style.control-height + root.gap);
+        y: root.controls-top + floor(i / root.columns) * (Style.control-height + root.gap);
         width: root.button-width;
         label: item;
         selected: root.selected == i;

@@ -21,13 +21,23 @@ import { CloseAll } from "close-all.slint";
 import { SessionPage, SessionRow, SessionKind, Detail, RowPath } from "sessions.slint";
 export { SessionRow, SessionKind, Detail }
 
+component FormRule inherits Rectangle {
+    height: 1px;
+    Rule { x: 20px * Style.z; width: parent.width - 34px * Style.z; background: Style.divider; }
+}
+
 component FormPanel inherits Rectangle {
     in property <bool> framed: true;
     background: framed ? Style.panel : transparent;
     border-radius: 13px * Style.z;
     border-color: Style.panel-edge;
     border-width: framed ? 1px : 0px;
-    VerticalLayout { alignment: start; @children }
+    // Leave the border outside the first and last rows' padding.
+    VerticalLayout {
+        alignment: start;
+        padding-top: root.border-width; padding-bottom: root.border-width;
+        @children
+    }
 }
 
 export component MainWindow inherits Window {
@@ -315,7 +325,7 @@ export component MainWindow inherits Window {
                         if root.can-drop: Rectangle { height: 86px * Style.z;
                             Rectangle {
                                 x: root.grouped ? 14px * Style.z : 0px; width: parent.width - 2 * self.x;
-                                y: root.grouped ? 14px * Style.z : 0px; height: 68px * Style.z; background: root.dragging ? Style.drop-active : Style.drop; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : Style.drop-edge; border-width: 1px;
+                                y: root.grouped ? (parent.height - self.height) / 2 : 0px; height: 68px * Style.z; background: root.dragging ? Style.drop-active : Style.drop; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : Style.drop-edge; border-width: 1px;
                                 HorizontalLayout { alignment: center; spacing: 12px * Style.z;
                                     Image { source: @image-url("icons/file.svg"); colorize: Style.highlight; width: 22px * Style.z; image-fit: contain; }
                                     Text { color: Style.highlight; text: root.dragging ? "Release to select this file" : root.form-space < 310px * Style.z ? "Drop or choose a file" : "Drop one file here or choose a file"; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
@@ -323,6 +333,7 @@ export component MainWindow inherits Window {
                                 TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { root.browse(-1); } }
                             }
                         }
+                        if root.can-drop && root.grouped: FormRule {}
                         if root.shredder && root.selected-file != "": Rectangle {
                             background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
                             VerticalLayout { padding: 20px * Style.z; spacing: 10px * Style.z;
@@ -333,10 +344,11 @@ export component MainWindow inherits Window {
                         if root.show-methods: FormPanel {
                             framed: !root.grouped;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
-                        if root.group == "Recipients" || root.group == "Signatures": HorizontalLayout { height: 57px * Style.z;
+                        if root.group == "Recipients" || root.group == "Signatures": HorizontalLayout {
+                            padding-top: Style.row-padding; padding-bottom: Style.row-padding;
                             Text { text: "Method"; width: 80px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                             Rectangle { horizontal-stretch: 1; }
-                            Selector { max-width: 241px * Style.z; min-width: 128px * Style.z; horizontal-stretch: 1; y: 9px * Style.z; items: root.methods; reasons: root.method-reasons; value: root.method; choose(v) => { root.choose-method(v); } }
+                            Selector { max-width: 241px * Style.z; min-width: 128px * Style.z; horizontal-stretch: 1; items: root.methods; reasons: root.method-reasons; value: root.method; choose(v) => { root.choose-method(v); } }
                         }
                         if root.group != "Recipients" && root.group != "Signatures": ChoiceRow {
                             label: "Method"; options: root.method-labels; reasons: root.method-reasons;
@@ -354,6 +366,7 @@ export component MainWindow inherits Window {
                             busy: root.busy; reasons: [root.admin-reason, root.user-reason];
                             choose(i) => { root.choose-mode(i == 0 ? "privileged" : "unprivileged"); }
                         }
+                        if root.mode-visible && root.mode-detail != "": Rule { background: Style.divider; }
                         if root.mode-visible && root.mode-detail != "": Text {
                             min-height: 50px * Style.z; wrap: word-wrap;
                             text: root.mode-detail; color: Style.secondary; font-size: 13px * Style.z;
@@ -361,18 +374,12 @@ export component MainWindow inherits Window {
                         }
                             }
                         }
-                        if root.show-methods && root.fields.length > 0: Rectangle {
-                            height: root.grouped ? 1px : 18px * Style.z;
-                            if root.grouped: Rule {
-                                x: 20px * Style.z; width: parent.width - 34px * Style.z;
-                                background: Style.divider;
-                            }
-                        }
+                        if root.show-methods && root.fields.length > 0 && root.grouped: FormRule {}
+                        if root.show-methods && root.fields.length > 0 && !root.grouped: Rectangle { height: 18px * Style.z; }
                         if root.fields.length > 0: FormPanel {
                             framed: !root.grouped;
                             VerticalLayout {
                                 padding-left: 20px * Style.z; padding-right: 14px * Style.z;
-                                padding-top: root.grouped ? 0px : 5px * Style.z; padding-bottom: 5px * Style.z;
                         for f[i] in root.fields: VerticalLayout {
                             property <bool> show-field: (f.depends == "" || f.depends == root.auth || root.auth == "Combined")
                                 && !(f.kind == "size" && root.device-target) && !(f.key == "$new" && root.upgrade);
@@ -381,14 +388,14 @@ export component MainWindow inherits Window {
                                 property <bool> above: root.form-space < 556px * Style.z && (f.kind != "flag" || root.form-space < 410px * Style.z);
                                 property <length> label-width: above ? 0px : 175px * Style.z;
                                 if field-row.above: Text {
-                                    height: 31px * Style.z; text: f.label; vertical-alignment: bottom;
+                                    height: Style.stacked-label-height; text: f.label; vertical-alignment: center;
                                     color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
                                 }
                                 HorizontalLayout {
-                                    padding-top: f.kind == "flag" ? 0px : 9px * Style.z;
-                                    padding-bottom: f.kind == "flag" ? 0px : 9px * Style.z;
+                                    padding-top: field-row.above || f.kind == "flag" ? 0px : Style.row-padding;
+                                    padding-bottom: f.kind == "flag" ? 0px : Style.row-padding;
                                     if !field-row.above: Text {
-                                        text: f.label; height: (f.kind == "flag" ? 46px : 39px) * Style.z;
+                                        text: f.label;
                                         width: field-row.label-width; wrap: word-wrap;
                                         vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
                                     }
@@ -434,6 +441,7 @@ export component MainWindow inherits Window {
                         }
                             }
                         }
+                        if root.action == "generatePassphrase": FormRule {}
                         if root.action == "generatePassphrase": HorizontalLayout {
                             padding-left: 20px * Style.z; padding-right: 14px * Style.z;
                             height: 78px * Style.z; spacing: 12px * Style.z;
