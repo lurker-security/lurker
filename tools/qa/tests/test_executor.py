@@ -48,6 +48,7 @@ class ExecutorTests(unittest.TestCase):
             case.add_evidence("caller", {"pid": os.getpid()})
             log = case.add_log("command", b"exit 0")
             case.check("exit", 0, exit_value=0, log=log)
+            self.assertEqual(case.steps, [{"id": "exit", "status": "PASS"}])
             case.check("detached", True)
 
         def evaluate(*args):

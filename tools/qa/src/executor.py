@@ -43,6 +43,7 @@ class Actions(Case):
     def __init__(self, case, channel, stream):
         self.__dict__.update(vars(case))
         self.__dict__.pop("resources", None)
+        self.steps = [{"id": step["id"], "status": step["status"]} for step in case.steps]
         self.channel, self.stream = channel, stream
 
     def request(self, kind, *values):
@@ -59,9 +60,9 @@ class Actions(Case):
         return self.request("log", label, data.decode("utf-8"))
 
     def check(self, identifier, observed, **facts):
-        step = self.request("step", identifier, observed, facts)
-        self.steps.append(step)
-        if step["status"] == "FAIL":
+        status = self.request("step", identifier, observed, facts)
+        self.steps.append({"id": identifier, "status": status})
+        if status == "FAIL":
             self.status = "FAIL"
             raise CaseFailed(identifier)
         return observed
@@ -133,7 +134,7 @@ def collect(case, channel, resources):
                     case.check(identifier, observed, **facts)
                 except CaseFailed:
                     pass
-                reply = case.steps[-1]
+                reply = case.steps[-1]["status"]
             elif kind == "evidence":
                 reply = case.add_evidence(*values)
             elif kind == "log":
