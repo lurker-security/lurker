@@ -61,7 +61,7 @@ class CaseResources:
         self.inputs = context.get('inputs') if context else None
         self.recipients = None
         self.directory = None
-        self.storage = None
+        self.storage = self.vault = None
         self.isolated = False
         self.granted_inventory = None
         self.adapter = adapter_for(context['identity']) if context and 'identity' in context else None
@@ -111,6 +111,65 @@ class CaseResources:
         scopes = self.recipients.scopes.values() if self.recipients else ()
         return commands_closed(self.case.work, {scope.root for scope in scopes})
 
+    def begin_release(self):
+        ready = False
+        try:
+            self.save('releasing')
+            if self.vault:
+                grant = self.record['vault']
+                if (directory_id(Path(grant['mountpoint']).parent) != grant['parent']
+                        or directory_id(self.vault.source.parent) != grant['source_parent']):
+                    return
+            ready = self.commands_closed()
+        finally:
+            if not ready and not self.case.retained:
+                self.case.retained.append({'kind': 'case-work', 'operation': str(self.case.work), 'reason': 'protocol'})
+
+    def run_vault(self, vault):
+        self.vault = vault
+        point = Path(vault.mountpoint)
+        if 'payload' not in self.record['trees']:
+            self.grant(['payload'])
+        if os.path.lexists(vault.source):
+            raise ValueError('The private vault file already exists')
+        self.record['vault'] = {'source': str(vault.source), 'mountpoint': str(point),
+                                'source_parent': directory_id(vault.source.parent), 'parent': directory_id(point.parent),
+                                'underlay': mount_root_metadata(point.lstat())}
+        self.save('active')
+        try:
+            self.run_actions(vault.actions)
+        finally:
+            self.begin_release()
+
+    def vault_action(self, action, label=None, cleanup=False, alias=False):
+        vault = self.vault
+        if not vault or self.case.retained:
+            raise ValueError('Missing private vault grant')
+        grant = self.record['vault']
+        try:
+            if action == 'bind' and vault.original is None:
+                value = vault.original = grant['image'] = vault.source_record()
+            elif action == 'mount' and vault.original:
+                link = vault.source.with_name('duplicate-source') if alias else None
+                value = vault.read_mount(label, cleanup=cleanup, alias=link)
+                if vault.volume is not None and value != vault.volume:
+                    raise ValueError('The original vault mount changed')
+                vault.volume = grant['mount'] = value
+            elif action == 'released' and vault.original:
+                value = vault.read_release(label, cleanup=cleanup)
+                if value:
+                    point = Path(vault.mountpoint)
+                    value = mount_root_metadata(point.lstat()) == grant['underlay']
+                    if value:
+                        vault.volume = grant['mount'] = None
+            else:
+                raise ValueError('Unexpected private vault observation')
+            grant['session'] = vault.session
+            self.save('active')
+            return {'value': value, 'session': vault.session, 'retained': self.case.retained}
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            return {'error': type(error).__name__, 'retained': self.case.retained}
+
     def run_storage(self, fixture, frontend, actions):
         self.storage = fixture
         self.record['storage'] = {'transaction': fixture.transaction, 'inventory': 'storage-before'}
@@ -125,9 +184,7 @@ class CaseResources:
         try:
             self.run_actions(product)
         finally:
-            self.save('releasing')
-            if not self.case.retained and not self.commands_closed():
-                fixture.uncertain = True
+            self.begin_release()
 
     def storage_action(self, action):
         from .storage.storage_fixture_case import STORAGE_OBSERVATIONS, StorageFixtureFailure
@@ -174,9 +231,7 @@ class CaseResources:
             self.run_actions(fixture.actions)
         finally:
             if case.cleanup != 'not-needed':
-                self.save('releasing')
-                if not case.retained and not self.commands_closed():
-                    case.retained.append({'kind': 'case-work', 'operation': str(case.work), 'reason': 'protocol'})
+                self.begin_release()
                 retired, stable = fixture.finish_cleanup(before)
         fixture.check_release(retired, stable)
 

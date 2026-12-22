@@ -99,14 +99,14 @@ def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None, a
 
 class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
     def create_source(self, secret, filesystem_option):
-        self.source.parent.mkdir(mode=0o700)
+        self.prepare_payload()
         options = ['--filesystem', filesystem_option] if filesystem_option is not None else []
         return self.terminal('create', 'create', ['--cipher', 'aes', *options, self.source, '--size=512MiB'], secret)
 
     def lifecycle_header_digests(self, label):
         return self.header_digests()
 
-    def observe(self, label, *, cleanup=False, alias=None):
+    def read_mount(self, label, *, cleanup=False, alias=None):
         exchange = (self.openbsd_filesystem in OPENBSD_EXCHANGE_TOOLS and alias is None
                     and self.case.recipe['key'] == bsd_veracrypt_lifecycle_recipe(
                         'openbsd', filesystem=self.openbsd_filesystem)['key'])
@@ -117,7 +117,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             if wrong_path and not owned_native_session(self.baseline, listing, self.source, volume['auxiliary']):
                 raise ValueError('The session belongs to a different VeraCrypt mount.')
         else:
-            volume = super().observe(label, cleanup=cleanup, alias=alias)
+            volume = super().read_mount(label, cleanup=cleanup, alias=alias)
         if self.openbsd_filesystem is None:
             return volume
         row = self.engine_volume(label + '-private-engine', cleanup=cleanup, include_auxiliary=True)
@@ -189,8 +189,8 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
                    'source_bytes': self.original.get('length_bytes', self.image_bytes), 'action': action}
         return load_json(self.native(label, argv, cleanup=cleanup, control_input=json_bytes(request)))
 
-    def released(self, label, *, cleanup=False):
-        if not super().released(label, cleanup=cleanup):
+    def read_release(self, label, *, cleanup=False):
+        if not super().read_release(label, cleanup=cleanup):
             return False
         if self.dragonfly_filesystem in DRAGONFLY_ENCRYPTED_FUSE and self.volume is not None:
             return self.dragonfly_fuse(label + '-mapper-release', 'released', cleanup=cleanup) == {'released': True}
@@ -227,7 +227,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         assigned = parameters.get('assigned_partition', False)
         created = self.create_source(secret, filesystem_option)
         case.check('create-exit', created['exit'])
-        self.original = self.source_record()
+        self.bind_source()
         case.check('created-source-owned', True)
         case.check('create-left-no-attachment', self.released('created'))
         header_digests = self.lifecycle_header_digests('before-payload')

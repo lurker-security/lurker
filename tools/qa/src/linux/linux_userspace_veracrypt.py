@@ -15,7 +15,7 @@ from .linux_loop_identity import storage_source_record
 from .linux_userspace_mount import IMAGE_BYTES, PROVIDERS, login_session, worker_alive
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.storage.mounted_identity import MountGuard, linux_mount_identity
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.private_vault import PrivateVault
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
 
@@ -62,7 +62,9 @@ def linux_userspace_veracrypt_recipe(host, identifier='V04'):
             'parameters': {'private_diagnostics': diagnostic}, 'assertions': checks}
 
 
-class UserspaceVault:
+class UserspaceVault(PrivateVault):
+    evidence_label = 'userspace-vault'
+    resource_kind = 'userspace-vault-fixture'
     filesystem_name = 'btrfs'
 
     def __init__(self, case, inputs, identity, state, *, backend='veracrypt'):
@@ -74,14 +76,16 @@ class UserspaceVault:
         self.runtime = userspace_directory()
         self.source = case.work / 'payload/image'
         self.target = self.source.with_name('mount')
-        self.source.parent.mkdir(mode=0o700)
+        self.prepare_payload()
+        self.mountpoint = str(self.target)
         self.target.mkdir(mode=0o700)
+        self.leaf = mount_root_metadata(self.target.lstat())
         self.original = None
 
     def inventory(self, label, *, cleanup=False):
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
 
-    def released(self, label, *, cleanup=False):
+    def read_release(self, label, *, cleanup=False):
         if self.inventory(label, cleanup=cleanup) != self.before or not no_private_sessions():
             return False
         if self.session and any(worker_alive(worker) for worker in self.session['workers']):
@@ -107,7 +111,7 @@ class UserspaceVault:
             raise ValueError('The vault requires its original private regular file')
         return value
 
-    def observe(self, label, *, cleanup=False, alias=None):
+    def read_mount(self, label, *, cleanup=False, alias=None):
         current = self.inventory(label + '-inventory', cleanup=cleanup)
         links = 1 if alias is None else 2
         source_record = self.source_record(links=links)
@@ -217,7 +221,7 @@ class UserspaceVault:
         options = ['--cipher', 'aes', '--filesystem', self.filesystem_name, self.source, '--size=512MiB']
         result = self.terminal('create', 'create', options, secret)
         case.check('create-exit', result['exit'])
-        self.original = self.source_record()
+        self.bind_source()
         case.check('created-source-owned', self.released('created-closed'))
 
     def exercise(self):
@@ -256,13 +260,15 @@ class UserspaceVault:
             return {'clean': False, 'problem': 'retained-command'}
         try:
             if mount_at(self.target) is not None:
-                self.observe('cleanup-owned', cleanup=True)
+                mount = self.observe('cleanup-owned', cleanup=True)
+                if self.volume is not None and self.volume != mount:
+                    return {'clean': False, 'problem': 'mount-identity-changed'}
                 result = case.cleanup_operation('cleanup-close', self.argv('unmount', [self.target]), case.work,
                                                 self.environment, timeout_seconds=120)
                 if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
                     return {'clean': False, 'problem': 'original-volume-close-unverified'}
-            if self.released('cleanup-closed', cleanup=True):
-                return cleanup_private_trees(case)
+            if self.released('cleanup-closed', cleanup=True) and mount_root_metadata(self.target.lstat()) == self.leaf:
+                return self.release_files()
         except (OSError, ValueError, TypeError, KeyError) as error:
             return {'clean': False, 'problem': str(error)}
         return {'clean': False, 'problem': 'original-volume-release-unverified'}
@@ -288,16 +294,4 @@ def run_user_vault(lifecycle):
     if available < required:
         case.block('setup', {'capability': 'case-storage-capacity', 'available_bytes': available,
                              'required_bytes': required, 'path': str(lifecycle.source.parent)})
-    case.cleanup = 'unknown'
-    try:
-        lifecycle.exercise()
-    except (OSError, ValueError, TypeError, KeyError) as error:
-        case.add_evidence('userspace-vault-error', {'problem': str(error)})
-        case.check(case.recipe['assertions'][len(case.steps)]['id'], False)
-    finally:
-        cleanup = lifecycle.cleanup()
-        case.add_evidence('userspace-vault-cleanup', cleanup)
-        case.cleanup = 'clean' if cleanup['clean'] else 'retained'
-        if not cleanup['clean'] and not case.retained:
-            case.retained.append({'kind': 'userspace-vault-fixture', 'operation': str(lifecycle.source), 'reason': 'protocol'})
-    case.check('cleanup-complete', cleanup['clean'])
+    lifecycle.run_actions()

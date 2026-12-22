@@ -93,7 +93,7 @@ class PrivateMountTests(unittest.TestCase):
         state = Mock(before={'valid': True}, session=self.observe(), runtime_base=self.vault.runtime)
         state.inventory.return_value = state.before
         with patch.object(vault, 'no_private_sessions', return_value=True):
-            self.assertFalse(vault.UserspaceVault.released(state, 'open'))
+            self.assertFalse(vault.UserspaceVault.read_release(state, 'open'))
             self.process.return_value = {'start_ticks': 910, 'state': 'S'}
-            self.assertTrue(vault.UserspaceVault.released(state, 'closed'))
+            self.assertTrue(vault.UserspaceVault.read_release(state, 'closed'))
             self.assertIsNone(state.session)

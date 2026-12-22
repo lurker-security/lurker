@@ -96,11 +96,11 @@ class BSDVeraCryptProfile(BSDVeraCryptRefusal):
             paths, initial = prepare_binary_keyfiles(case, negative=False)
             created = self.keyfile_command('create', 'create', (paths['original.bin'], initial['original.bin']), cipher=parameters['cipher'])
         else:
-            self.source.parent.mkdir(mode=0o700)
+            self.prepare_payload()
             secret = secrets.token_urlsafe(24).encode('ascii')
             created = self.terminal('create', 'create', create, secret)
         case.check('create-exit', created['exit'])
-        self.original = self.source_record()
+        self.bind_source()
         case.check('created-source-owned', True)
         case.check('create-left-no-attachment', self.released('created'))
         before = self.header_digests()

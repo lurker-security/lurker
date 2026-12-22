@@ -18,7 +18,7 @@ from lurker_lab.suites.packages.installed import installed_candidate, private_en
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.storage.private_vault import PrivateVault
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 from lurker_lab.suites.storage.storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
 from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
@@ -55,7 +55,9 @@ def bsd_veracrypt_keyfile_recipe(host):
                            'private_diagnostics': {'changed-keyfile': {'no-key': refusal}}}, 'assertions': checks}
 
 
-class BSDVeraCryptKeyfile:
+class BSDVeraCryptKeyfile(PrivateVault):
+    evidence_label = 'native-veracrypt'
+    resource_kind = 'bsd-veracrypt-test-image'
     payload_bytes = PAYLOAD
     payload_name = 'r08-proof.bin'
     image_bytes = 512 * 1024**2
@@ -92,7 +94,7 @@ class BSDVeraCryptKeyfile:
         _, value = capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)
         return value
 
-    def released(self, label, *, cleanup=False):
+    def read_release(self, label, *, cleanup=False):
         current = self.inventory(label + '-inventory', cleanup=cleanup)
         same = storage_restored(self.before, current) if self.identity.system == 'FreeBSD' else current == self.before
         return same and self.sessions(label + '-sessions', cleanup=cleanup) == self.baseline
@@ -127,7 +129,7 @@ class BSDVeraCryptKeyfile:
         listing = self.sessions(label + '-sessions', cleanup=cleanup)
         return volume, listing
 
-    def observe(self, label, *, cleanup=False, alias=None):
+    def read_mount(self, label, *, cleanup=False, alias=None):
         volume, listing = self.mounted_session(label, cleanup=cleanup, alias=alias)
         if not owned_native_session(self.baseline, listing, self.source, self.mountpoint):
             raise ValueError('The installed session does not bind the original image and native mount')
@@ -178,7 +180,7 @@ class BSDVeraCryptKeyfile:
         paths, keys = prepare_binary_keyfiles(case)
         created = self.keyfile_command('create', 'create', (paths['original.bin'], keys['original.bin']))
         case.check('create-exit', created['exit'])
-        self.original = self.source_record()
+        self.bind_source()
         case.check('created-source-owned', True)
         case.check('create-left-no-attachment', self.released('created'))
         filesystem_id = None
@@ -211,8 +213,10 @@ class BSDVeraCryptKeyfile:
         if self.case.retained:
             return {'clean': False, 'problem': 'retained-command'}
         if not self.released('final', cleanup=True):
-            if self.volume is None or self.observe('cleanup-owned', cleanup=True) != self.volume:
+            observed = self.observe('cleanup-owned', cleanup=True)
+            if self.volume is not None and observed != self.volume:
                 return {'clean': False, 'problem': 'native VeraCrypt ownership unresolved'}
+            self.volume = observed
             self.native('close-owned', self.close_argv(), cleanup=True)
             if not self.released('cleanup-closed', cleanup=True):
                 return {'clean': False, 'problem': 'native VeraCrypt release unresolved'}
@@ -222,19 +226,7 @@ class BSDVeraCryptKeyfile:
         mountpoint.rmdir()
         mountpoint.parent.rmdir()
         names = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp') if self.after_reboot else ('payload', 'home', 'tmp')
-        return cleanup_private_trees(self.case, names)
-
-    def record_cleanup(self):
-        case = self.case
-        try:
-            clean = self.cleanup()
-        except (OSError, ValueError, TypeError, KeyError) as error:
-            clean = {'clean': False, 'error_type': type(error).__name__}
-        case.add_evidence('native-veracrypt-cleanup', clean)
-        case.cleanup = 'clean' if clean['clean'] else 'retained'
-        if not clean['clean'] and not case.retained:
-            case.retained.append({'kind': 'bsd-veracrypt-test-image', 'operation': str(self.source), 'reason': 'protocol'})
-        return clean['clean']
+        return self.release_files(names)
 
     def run(self):
         case = self.case
@@ -250,15 +242,7 @@ class BSDVeraCryptKeyfile:
         mountpoint.mkdir(mode=0o700)
         self.mountpoint = str(mountpoint)
         self.leaf = mount_root_metadata(mountpoint.lstat())
-        case.cleanup = 'unknown'
-        try:
-            self.exercise()
-        except (OSError, ValueError, TypeError, KeyError) as error:
-            case.add_evidence('native-veracrypt-error', {'error_type': type(error).__name__})
-            case.check(case.recipe['assertions'][len(case.steps)]['id'], None)
-        finally:
-            clean = self.record_cleanup()
-        case.check('cleanup-complete', clean)
+        self.run_actions()
 
 
 def admit_bsd_veracrypt_case(case, identity, owner, expected, *, confirmed_handoff=False):

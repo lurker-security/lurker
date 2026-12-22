@@ -126,6 +126,9 @@ Setup, Build and packaging tests outside this work.
   agents and removed the keyrings after a child exited without cleanup.
   The Linux and BSD CLI vault, metadata and option cases now use one
   fixture interface. The 123 controls and four NetBSD NTFS checks passed.
+  The executor also owns private Linux LUKS and VeraCrypt images and
+  native BSD VeraCrypt images. The 59 controls passed. They included a
+  live worker, a changed parent directory and a changed mount.
 
 ## Acceptance checks
 
