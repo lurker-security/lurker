@@ -261,6 +261,13 @@ The executor checks it against the next rule in the saved recipe.
 It saves the first failure and allows cleanup. It writes one receipt for
 the case. The receipt shows the test result and the cleanup result.
 
+The executor saves each grant in `resources.json` in the private case
+directory. It binds the grant to the host, plan, recipe and directory
+identity. It records each private directory before use. It checks the
+original device, inode, owner and mode before removal. An incomplete
+command record or a changed identity prevents removal. A planned restart
+keeps the grant and its digest in the checkpoint.
+
 | Phase | Required result |
 | --- | --- |
 | Preflight | Record OS, release, architecture, boot ID, UID, tools, mounts, devices, packages, and current sessions. Verify the host profile. |

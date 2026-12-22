@@ -1,6 +1,7 @@
 """Verify an admitted native CLI and isolate installed runtime commands."""
 
 from .installed_files import observe_files
+from ..interfaces.private_cleanup import grant_directories
 from lurker_lab.suites.macos.macos_guard import trusted_path
 from lurker_lab.suites.macos.macos_tree import observe_app_files
 import re
@@ -49,9 +50,7 @@ def installed_candidate(case, state, *, after_reboot=False):
 
 def private_environment(case, inputs, *, after_reboot=False):
     prefix = "reboot-" if after_reboot else ""
-    home, temporary = case.work / (prefix + "home"), case.work / (prefix + "tmp")
-    home.mkdir(mode=0o700)
-    temporary.mkdir(mode=0o700)
+    home, temporary = grant_directories(case, prefix + "home", prefix + "tmp")
     runtime = {name: value for name, value in inputs.environment.items() if name in {"PATH", "USER", "LOGNAME"}}
     return runtime | {"HOME": str(home), "TMPDIR": str(temporary)}
 

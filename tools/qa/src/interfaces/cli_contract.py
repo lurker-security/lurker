@@ -6,7 +6,7 @@ import re
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from .helper_recipe import helper_system
-from .private_cleanup import cleanup_private_trees
+from .private_cleanup import private_payload
 
 
 OPERATION = "cli-contract"
@@ -178,8 +178,6 @@ def cli_contract(case, inputs, identity, state):
         raise ValueError("A01 requires the fixed CLI recipe for this host")
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)
-    payload = case.work / "payload"
-    payload.mkdir(mode=0o700)
 
     def run(label, args, exit_code, parse):
         if label in case.recipe["parameters"].get("private_diagnostics", {}):
@@ -195,8 +193,7 @@ def cli_contract(case, inputs, identity, state):
         case.check(label, observed, argv=result["argv"], exit_value=result["exit"],
                    duration_ms=result["duration_ms"], log=result["published_log"])
 
-    case.cleanup = "unknown"
-    try:
+    with private_payload(case, label="cli-cleanup") as payload:
         if name == "create":
             run("help-actions", ["help"], 0, lambda s: sorted(re.findall(r"^  (\S+)\s+\S", s, re.MULTILINE)))
             run("version-format", ["--version"], 0, lambda s: bool(re.fullmatch(r"lurker \d+\.\d+\.\d+[-+\w.]*\n", s)))
@@ -206,8 +203,3 @@ def cli_contract(case, inputs, identity, state):
         for label, args, _ in _probes(name, identity.system):
             run(label, args, 1, str.rstrip)
         case.check("no-files-written", all(not any((case.work / root).iterdir()) for root in ("payload", "home", "tmp")))
-    finally:
-        cleanup = cleanup_private_trees(case)
-        case.add_evidence("cli-cleanup", cleanup)
-        case.cleanup = "clean" if cleanup["clean"] else "retained"
-    case.check("cleanup-complete", cleanup["clean"])

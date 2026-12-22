@@ -36,6 +36,9 @@ Setup, Build and packaging tests outside this work.
 - [ ] Separate round resources from case resources. Keep the host lock,
   installation and report files for the round. Give each case private
   files, credentials, terminals, processes, images and mount points as needed.
+  The executor records private grants in the case work area. The 55
+  controls passed for A01, private files, process exit and receipts.
+  Complete the transfer of the remaining resources to the executor.
 - [ ] Define how to record the initial host state and the resources that
   Lurker creates. Include sessions, backend processes, mounts, mappings
   and virtual devices. Record intent before each change and identity after it.
@@ -68,7 +71,7 @@ Setup, Build and packaging tests outside this work.
 
 ## 2. Centralize OS observations and operations in shared platform adapters
 
-- [ ] Extend the [native storage observers](../../tools/qa/src/storage/storage_inventory.py).
+- [x] Extend the [native storage observers](../../tools/qa/src/storage/storage_inventory.py).
   Use one Linux adapter for the six distributions. Use one adapter each
   for macOS, FreeBSD, NetBSD, OpenBSD and DragonFly BSD. Load the adapter
   as a library in the executor.

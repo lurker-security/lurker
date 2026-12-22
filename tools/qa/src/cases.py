@@ -54,6 +54,8 @@ class Case:
         self.elapsed_ms = 0
         self.steps, self.evidence, self.retained = [], [], []
         self.status, self.reason, self.cleanup = "PASS", "ok", "not-needed"
+        self.resuming = checkpoint is not None
+        self.resources_sha256 = checkpoint.get("resources_sha256") if checkpoint else None
         self.artifact_sha256 = digest(artifact_sha256) if artifact_sha256 is not None else None
         claim = {"key": planned["key"], "plan_sha256": plan_sha256, "recipe_sha256": planned["recipe_sha256"]}
         if aborted or "not_applicable" in recipe.get("parameters", {}):
@@ -88,7 +90,8 @@ class Case:
         if self.status != "PASS" or self.retained:
             raise ValueError("only an owned active case can checkpoint")
         return {"started": self.started, "steps": self.steps, "evidence": self.evidence,
-                "elapsed_ms": self.elapsed(), "cleanup": self.cleanup, "artifact_sha256": self.artifact_sha256}
+                "elapsed_ms": self.elapsed(), "cleanup": self.cleanup, "artifact_sha256": self.artifact_sha256,
+                "resources_sha256": self.resources_sha256}
 
     def add_evidence(self, label, value):
         name = "evidence/" + self.prefix + "-" + slug(label) + ".json"

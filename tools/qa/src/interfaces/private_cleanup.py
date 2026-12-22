@@ -1,9 +1,38 @@
 """Observe and remove owned private file trees, preserving unresolved services."""
 
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import shutil
 import stat
+
+
+def grant_directories(case, *names):
+    """Use the executor for installed cases. Local controls use their own work root."""
+    paths = [case.work / name for name in names]
+    if hasattr(type(case), 'request'):
+        case.request('directories', names)
+    else:
+        for path in paths:
+            path.mkdir(mode=0o700)
+    return paths
+
+
+@contextmanager
+def private_payload(case, *, label='private-file-cleanup'):
+    if hasattr(type(case), 'request'):
+        case.request('private-files', label)
+        yield case.work / 'payload'
+        return
+    [payload] = grant_directories(case, 'payload')
+    case.cleanup = 'unknown'
+    try:
+        yield payload
+    finally:
+        result = cleanup_private_trees(case)
+        case.add_evidence(label, result)
+        case.cleanup = 'clean' if result['clean'] else 'retained'
+    case.check('cleanup-complete', result['clean'])
 
 
 def observe_tree(path):
@@ -26,7 +55,11 @@ def observe_tree(path):
                 break
             result['directories'] += 1
             for name in directories + files:
-                mode = os.stat(name, dir_fd=current, follow_symlinks=False).st_mode
+                entry = os.stat(name, dir_fd=current, follow_symlinks=False)
+                if entry.st_dev != info.st_dev:
+                    result['errors'] += 1
+                    return result
+                mode = entry.st_mode
                 result['links'] += stat.S_ISLNK(mode)
                 result['sockets'] += stat.S_ISSOCK(mode)
                 result['files'] += not stat.S_ISDIR(mode)
@@ -43,13 +76,22 @@ def observe_tree(path):
     return result
 
 
-def cleanup_private_trees(case, names=('payload', 'home', 'tmp')):
+def cleanup_private_trees(case, names=('payload', 'home', 'tmp'), *, expected=None):
     """Only direct, predefined children of the case work directory are eligible."""
     if not names or len(set(names)) != len(names) or set(names) - {'payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp'}:
         raise ValueError('private cleanup requires predefined case directories')
     if case.retained:
         return {'clean': False, 'problem': 'retained-process-ownership', 'trees': {}}
     paths = {name: Path(case.work) / name for name in names}
+    if expected is not None:
+        for name, path in paths.items():
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                continue
+            if (expected.get(name) != {'device': info.st_dev, 'inode': info.st_ino, 'uid': info.st_uid}
+                    or not stat.S_ISDIR(info.st_mode)):
+                return {'clean': False, 'problem': 'private-tree-identity-changed', 'trees': {}}
     observations = {name: observe_tree(path) for name, path in paths.items()}
     ready = (shutil.rmtree.avoids_symlink_attacks and all(item['private'] and not item['errors'] and not item['sockets']
                                                        for item in observations.values()))

@@ -1,0 +1,124 @@
+"""Grants and release checks owned by one host executor."""
+
+import hashlib
+import os
+import stat
+
+from lurker_lab.common.records import atomic_json, bounded_regular_file, json_bytes, load_json
+from .interfaces.private_cleanup import cleanup_private_trees
+from .storage.storage_inventory import adapter_for
+
+
+TREES = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp')
+
+
+def directory_id(path):
+    info = path.lstat()
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+            or stat.S_IMODE(info.st_mode) != 0o700):
+        raise ValueError('Unsafe case directory')
+    return {'device': info.st_dev, 'inode': info.st_ino, 'uid': info.st_uid}
+
+
+def commands_closed(work):
+    """Every launch must have a final observation. Do not follow private trees."""
+    for entry in work.iterdir():
+        if entry.name in TREES or not stat.S_ISDIR(entry.lstat().st_mode):
+            continue
+        try:
+            (entry / 'intent.json').lstat()
+        except FileNotFoundError:
+            continue
+        try:
+            result = load_json(bounded_regular_file(entry / 'result.json', 4 * 1024 * 1024))
+        except FileNotFoundError:
+            return False
+        if result.get('retained') is not False or type(result.get('exit')) is not int:
+            return False
+    return True
+
+
+class CaseResources:
+    def __init__(self, case, context):
+        self.case = case
+        self.adapter = adapter_for(context['identity']) if context and 'identity' in context else None
+        self.path = case.work / 'resources.json'
+        self.binding = dict(schema=1, host=case.planned['host'], key=case.planned['key'],
+                            plan_sha256=case.plan_sha256, recipe_sha256=case.planned['recipe_sha256'],
+                            work=directory_id(case.work), cleanup=case.recipe.get('cleanup', 'none'))
+        self.record = dict(owner=self.binding, trees={}, pending=[], phase='granted')
+        if case.resuming:
+            data = bounded_regular_file(self.path, 65536)
+            if hashlib.sha256(data).hexdigest() != case.resources_sha256:
+                raise ValueError('The checkpoint resource record changed')
+            self.record = load_json(data)
+            if self.record['owner'] != self.binding or self.record['phase'] != 'reboot':
+                raise ValueError('Reboot grant differs from the original case')
+        elif os.path.lexists(self.path):
+            raise ValueError('Case resources already have a grant')
+        self.save('active')
+
+    def save(self, phase):
+        if directory_id(self.case.work) != self.binding['work']:
+            raise ValueError('The case directory changed')
+        self.record['phase'] = phase
+        atomic_json(self.path, self.record)
+
+    def grant(self, names):
+        if (not names or len(names) != len(set(names)) or set(names) - set(TREES)
+                or self.record['pending'] or set(names) & self.record['trees'].keys()):
+            raise ValueError('Unexpected case directory grant')
+        self.record['pending'] = list(names)
+        self.save('preparing')
+        for name in names:
+            path = self.case.work / name
+            path.mkdir(mode=0o700)
+            self.record['trees'][name] = directory_id(path)
+            self.record['pending'].remove(name)
+        self.save('active')
+
+    def private_files(self, label):
+        if (self.binding['cleanup'] != 'private-files-removed' or 'files' in self.record
+                or label not in {'private-file-cleanup', 'cli-cleanup'}):
+            raise ValueError('The case does not have a private file grant')
+        self.record['files'] = label
+        self.grant(['payload'])
+
+    def release_trees(self, names):
+        self.save('releasing')
+        if self.record['pending'] or self.case.retained or not commands_closed(self.case.work):
+            return {'clean': False, 'problem': 'unresolved-ownership', 'trees': {}}
+        return cleanup_private_trees(self.case, names, expected=self.record['trees'])
+
+    def finish(self, *, complete, reboot=False):
+        if reboot:
+            self.save('reboot')
+            self.case.resources_sha256 = hashlib.sha256(json_bytes(self.record)).hexdigest()
+            return
+        case = self.case
+        files = self.record.get('files')
+        try:
+            trees = self.record['trees']
+            pending = self.record['pending']
+            private = self.binding['cleanup'] == 'private-files-removed'
+            if pending and all(not os.path.lexists(case.work / name) for name in pending):
+                pending.clear()
+            if files:
+                result = self.release_trees(('payload', 'home', 'tmp'))
+                case.add_evidence(files, result)
+                case.cleanup = 'clean' if result['clean'] else 'retained'
+            elif trees and not case.retained and (case.cleanup in {'clean', 'not-needed'} or
+                                                 private and not complete and not case.steps):
+                if not self.release_trees(tuple(trees))['clean']:
+                    case.cleanup = 'retained'
+            if pending:
+                case.cleanup = 'retained'
+            self.save('retained' if case.retained or case.cleanup in {'retained', 'unknown'} else 'closed')
+        except (OSError, ValueError, KeyError, TypeError):
+            case.cleanup = 'retained'
+            raise
+        finally:
+            if case.cleanup in {'retained', 'unknown'} and not case.retained:
+                case.retained.append({'kind': 'case-work', 'operation': str(case.work), 'reason': 'protocol'})
+        if complete and files and case.status == 'PASS':
+            case.check('cleanup-complete', result['clean'])

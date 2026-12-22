@@ -10,6 +10,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.cases import Case
+from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.interfaces import cli_contract as contract
 from lurker_lab.suites.planning.catalog import CLI_ACTIONS, key_for
 from lurker_lab.suites.schema import case_key, plan_row
@@ -93,7 +94,7 @@ sys.exit(code)
             return str(binary)
 
         with patch.object(contract, "installed_candidate", side_effect=installed):
-            result = case.run(lambda value: contract.cli_contract(value, inputs, identity, {}))
+            result = case.run(lambda value: execute_child(value, lambda child: contract.cli_contract(child, inputs, identity, {})))
         self.assertEqual(result["cleanup"], "clean")
         for path in ("payload", "home", "tmp"):
             self.assertFalse((case.work / path).exists())

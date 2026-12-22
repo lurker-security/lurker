@@ -12,6 +12,7 @@ from lurker_lab.common.records import load_json
 from .cases import Case, CaseBlocked, CaseFailed
 from .freebsd.freebsd_reboot_case import RebootCasePending
 from .planning.execution_order import REBOOT_OPERATIONS
+from .resources import CaseResources
 from .schema import CLEANUP, digest, timestamp
 
 
@@ -108,7 +109,7 @@ def reap(pid, *, stop):
     return None
 
 
-def collect(case, channel):
+def collect(case, channel, resources):
     deadline = timestamp(case.plan["deadline"])
     with channel.makefile("rb") as stream:
         while True:
@@ -120,6 +121,8 @@ def collect(case, channel):
             kind, cleanup, retained, values = receive(stream)
             if cleanup not in CLEANUP or not isinstance(retained, list):
                 raise ValueError("Invalid case resource observation")
+            if retained[:len(case.retained)] != case.retained:
+                raise ValueError("Case discarded an unresolved resource")
             case.cleanup, case.retained = cleanup, retained
             reply = None
             if kind == "step":
@@ -134,6 +137,10 @@ def collect(case, channel):
             elif kind == "log":
                 label, data = values
                 reply = case.add_log(label, data.encode())
+            elif kind == "directories":
+                resources.grant(*values)
+            elif kind == "private-files":
+                resources.private_files(*values)
             elif kind == "block":
                 try:
                     case.block(*values)
@@ -147,13 +154,8 @@ def collect(case, channel):
             send(channel, reply)
 
 
-def execute_child(case, operation, *, context=None):
+def supervise(case, operation, resources):
     """The single-threaded Unix worker forks once per active product case."""
-    if context is not None and case.recipe["artifact_kind"] == "installed":
-        installed = digest(context["state"]["installed"]["sha256"])
-        if case.artifact_sha256 not in {None, installed}:
-            raise ValueError("Installed product differs from the original checkpoint")
-        case.artifact_sha256 = installed
     result = None
     parent, child = socket.socketpair()
     with parent, child:
@@ -167,20 +169,38 @@ def execute_child(case, operation, *, context=None):
             os._exit(0)
         child.close()
         try:
-            result = collect(case, parent)
+            result = collect(case, parent, resources)
         finally:
             parent.close()
             code = reap(pid, stop=result is None)
             if result is None or code != 0:
                 case.cleanup = "unknown"
-                case.retained.append(dict(kind="case-work", operation=str(case.work), reason="protocol"))
+                if code is None:
+                    case.retained.append(dict(kind="case-process", pid=pid, reason="protocol"))
                 case.add_evidence("case-process", {"exit": code, "complete": result is not None})
     if code != 0:
         raise RuntimeError("Case process failed")
-    kind, values = result
-    if kind == "reboot":
-        if case.recipe["operation"] not in REBOOT_OPERATIONS or case.status != "PASS" or case.retained:
-            raise ValueError("Unexpected reboot request")
+    return result
+
+
+def execute_child(case, operation, *, context=None):
+    if context is not None and case.recipe["artifact_kind"] == "installed":
+        installed = digest(context["state"]["installed"]["sha256"])
+        if case.artifact_sha256 not in {None, installed}:
+            raise ValueError("Installed product differs from the original checkpoint")
+        case.artifact_sha256 = installed
+    resources = CaseResources(case, context)
+    complete = reboot = False
+    try:
+        kind, values = supervise(case, operation, resources)
+        complete = kind == "done"
+        if kind == "reboot":
+            if case.recipe["operation"] not in REBOOT_OPERATIONS or case.status != "PASS" or case.retained:
+                raise ValueError("Unexpected reboot request")
+            reboot = True
+    finally:
+        resources.finish(complete=complete, reboot=reboot)
+    if reboot:
         raise RebootCasePending(values[0])
     if kind == "error":
         case.script_error(values[0])
