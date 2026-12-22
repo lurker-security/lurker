@@ -69,8 +69,12 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   732 blocked cases and 29 exclusions. The 22 installation steps are separate.
 - [x] Check the DragonFly BSD terminal after the timeout. The CLI and its
   terminal process are still active. Keep the lock and the original evidence.
-- [ ] Release DragonFly BSD only after the original terminal exits and the
-  recovery checks establish that the host is safe.
+- [x] Stop the original DragonFly BSD command at the user request.
+  The two signals did not clear the terminal wait. The stop procedure
+  verified the private terminal and cleared eight bytes of pending echo.
+  The CLI and guardian exited. The recovery command verified the original
+  link and bytes, restored the installation and released the lock.
+  The coordinator selected the other 59 cases. Keep the timeout result.
 - [x] Check the OpenBSD and RPM changes with the installed suite.
   Both hosts installed and restored the selected release. Fedora passed
   with one exclusion. OpenBSD failed two GnuPG actions.
@@ -89,7 +93,21 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Check the two empty GEOM classes after the FreeBSD GELI ZFS file
   test. All 47 checks passed. The recovery command confirmed retirement.
   The coordinator selected the 91 blocked cases for a separate pilot.
-- [ ] Check the NetBSD V08 private directory and the N06 shutdown hook.
+- [x] Check the NetBSD V08 private directory. The new directory uses
+  the login group. All 14 local checks and the installed case passed.
+- [x] Install the assigned NetBSD N06 shutdown hook with Setup.
+  All 13 local checks passed. The pilot confirmed two boot identities,
+  a normal restart and an import without force. N06 passed.
+- [x] Check the FreeBSD V02 exFAT backing. The CLI closed the original
+  CryFS session. The package and host are clear. All 64 local checks
+  passed. The coordinator selected the other 82 cases.
+- [x] Verify 662 files in the first 15 pilot reports. Each completed
+  pilot has a clean host result or a verified release record.
+- [x] Check the local CLI controls together. Of 818 checks, 813 passed.
+  Five checks require a native host.
+- [ ] Check the installed abort command on one active CLI pilot.
+  Use the coordinator command and the original pilot ID. Check the
+  completed results, the exclusion, the skipped cases and the release.
 - [ ] Verify the other pilot reports and cleanup. Keep the original
   report and each pilot result separate. Remove spare copies and scratch
   files only after verification.
