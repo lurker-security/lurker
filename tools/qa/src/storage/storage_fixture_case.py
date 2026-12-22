@@ -28,6 +28,23 @@ class StorageFixtureFailure(ValueError):
         self.result=result
 
 
+def verify_mounted_source(fixture):
+    """Check the saved image, device chain and filesystem before an executor close."""
+    if fixture.identity.system not in {'NetBSD', 'OpenBSD', 'DragonFly'}:
+        return
+    case = fixture.case
+    chain = fixture.state['current_chain']
+    action = 'observe-payload'
+    request = dict(schema=1, lock=fixture.owner, transaction=fixture.transaction, action=action,
+                   expected_mount=chain['mount'], **fixture.request_extra(action))
+    argv = [fixture.identity.sudo, '-n', fixture.python, '-I', '-S', '-B', '-c', fixture.source_program()]
+    result = case.cleanup_operation('cleanup-mounted-source', argv, case.work, fixture.environment,
+                                    timeout_seconds=120, control_input=json_bytes(request))
+    if (result['status'] != 'completed' or result['exit'] != 0 or case.retained
+            or load_json(bounded_regular_file(Path(result['log']), 65536)) != chain):
+        raise ValueError('The original mounted source changed')
+
+
 def observe_fixture(case, fixture, action, assertion):
     try:
         return fixture.call(action)

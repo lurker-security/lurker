@@ -11,6 +11,7 @@ from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENB
 from lurker_lab.common.records import bounded_regular_file, load_json
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from .storage_commands import STORAGE_COMMANDS
+from .storage_fixture_case import verify_mounted_source
 from .storage_inventory import capture_storage, restored
 
 
@@ -78,6 +79,7 @@ def reconcile_storage(case, fixture, frontend):
     with fixture.mount_guard() as guard:
         if guard.check() != fixture.state['current_chain']['mount']:
             raise ValueError('The original storage mount changed')
+        verify_mounted_source(fixture)
     frontend.binding = (fixture.claim['image'], fixture.claim['mountpoint'])
     frontend.last_dispatched = opened
     frontend.next_action = STORAGE_COMMANDS.index(closed)

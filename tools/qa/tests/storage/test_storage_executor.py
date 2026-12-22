@@ -141,7 +141,7 @@ class StorageExecutorTests(unittest.TestCase):
         self.assertEqual(self.events, ['prepare', 'bind-source', 'observe-open-write', 'observe-close-write', 'retire'])
         self.assertTrue(read_json(self.case.work / 'resources.json')['storage']['retired'])
 
-    def check_administrator_probe(self, system):
+    def check_administrator_probe(self, system, *, changed=False):
         fixture = self.fixture
         fixture.identity = SimpleNamespace(system=system, sudo='inert')
         fixture.observation_prefix = ''
@@ -149,6 +149,14 @@ class StorageExecutorTests(unittest.TestCase):
         labels = []
 
         def operation(cleanup, label, *args, **kwargs):
+            if label == 'cleanup-mounted-source':
+                self.assertTrue(cleanup)
+                request = load_json(kwargs['control_input'])
+                self.assertEqual(request['action'], 'observe-payload')
+                self.assertEqual(request['expected_mount'], self.mounted())
+                path = self.root / label
+                atomic_json(path, {'mount': self.mounted()} if not changed else {'source': 'different'})
+                return dict(status='completed', exit=0, log=str(path))
             if 'fsid' not in label:
                 return self.native(label, *args, **kwargs)
             self.assertEqual(os.getpid(), self.pid)
@@ -169,6 +177,11 @@ class StorageExecutorTests(unittest.TestCase):
         fixture.request_extra = lambda action: {'mount': probe()} if action == 'observe-open-write' else {}
         fixture.mount_guard.return_value.__enter__.return_value.check = probe
         result = self.execute('fsid')
+        if changed:
+            self.assertEqual((result['reason'], result['cleanup']), ('assertion', 'retained'))
+            self.assertTrue(self.table.exists())
+            self.assertNotIn('cleanup-close-write', self.events)
+            return
         self.assertEqual((result['reason'], result['cleanup']), ('assertion', 'clean'))
         self.assertEqual(labels, [f'storage-{system.lower()}-fsid-{i}' for i in range(1, 4)])
         self.assertEqual(self.events[-3:], ['cleanup-close-write', 'observe-close-write', 'retire'])
@@ -178,6 +191,9 @@ class StorageExecutorTests(unittest.TestCase):
 
     def test_openbsd_mount_queries_share_one_executor_sequence(self):
         self.check_administrator_probe('OpenBSD')
+
+    def test_same_mount_with_a_changed_device_chain_prevents_close(self):
+        self.check_administrator_probe('OpenBSD', changed=True)
 
     def test_lost_create_reply_with_a_changed_intent_keeps_the_image(self):
         self.assertEqual(self.execute('change-intent')['cleanup'], 'retained')
