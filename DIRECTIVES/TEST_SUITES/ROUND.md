@@ -187,6 +187,16 @@ mount identity, match the managed session, source and native FUSE mount.
 Use the installed CLI to close that source. Require the same directory
 after close. Keep the failure. Retain the lock if a check fails.
 
+FreeBSD can also keep a Cryptomator session after a failed start without
+a mount. Verify the original command, source and mount directory.
+If the managed process is active, use the normal CLI close once.
+If both processes have exited, verify the failed backend result and
+the session name against the original CLI process. Require a refused
+connection to the private control socket. Check the three private records
+and the socket again before removal. A different file, an active process
+or a mount prevents removal. Keep the failed result. Verify the backing
+filesystem and the final storage inventory before release.
+
 For Mac R03, wait for FSKit to remove the test mount. Verify the recorded
 directory method and session, the private CLI and the original APFS image.
 Confirm that the worker has exited. Only the original Cryptomator monitor

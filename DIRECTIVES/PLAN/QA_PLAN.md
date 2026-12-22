@@ -65,7 +65,7 @@ Setup, Build and packaging tests outside this work.
   executor verified a lost create, open or close reply against the
   original command and native state. It kept a replaced mount and
   did not repeat a failed close.
-- [ ] Use one release procedure after success, failure, partial preparation,
+- [x] Use one release procedure after success, failure, partial preparation,
   crash, timeout or abort. Verify ownership again before each operation.
   Close a vault before its backing filesystem. Verify release with the OS.
   Never detach a resource on the basis of a name or process ID alone.
@@ -74,8 +74,8 @@ Setup, Build and packaging tests outside this work.
   the shared release of active and saved grants. The installed recovery
   command restored the installation and released the lock on the four
   BSD hosts and macOS. A second call verified all 25 original records.
-  The 11 retention and command checks passed. Check the release of
-  the package claim on the coordinator after recovery.
+  The 11 retention and command checks passed. The coordinator removed
+  the package claim after it verified the last release record.
 - [x] Save the ownership records on the host. Use the same release procedure
   after interruption. Repeat recovery without releasing a resource twice.
   For a planned reboot, preserve the active case until readback finishes.
@@ -107,12 +107,12 @@ Setup, Build and packaging tests outside this work.
   parsing in the adapters. Preserve native identifiers for ownership checks.
 - [x] Distinguish an absent resource from a failed observation. Return
   the observed state or the error. Leave the verdict to the executor.
-- [ ] Use the same adapter operations for preparation, cleanup and recovery.
+- [x] Use the same adapter operations for preparation, cleanup and recovery.
   The executor selects the owned resource and authorizes the operation.
   The adapter checks its identity again before changing it.
   All 84 storage checks passed. The executor now assigns one sequence
-  to the mount observations on OpenBSD and DragonFly BSD. Repeat the
-  installed cases that used a duplicate observation name. The 69 directory
+  to the mount observations on OpenBSD and DragonFly BSD. The installed
+  R01 pilot passed on both hosts. The 69 directory
   and executor checks passed. A verified BSD worker exit applies to the
   original mount only. A later mount needs a new identity check.
   The 109 session and recovery checks passed. The adapter selects the
@@ -214,6 +214,11 @@ Setup, Build and packaging tests outside this work.
   openSUSE NTFS support from a resource conflict.
   All six openSUSE NTFS blocks identified the missing kernel driver.
   The other cases continued. All six restart cases passed on this host.
+  DragonFly BSD passed both V05 pilots. FreeBSD passed V01 with exFAT.
+  The 89 release checks passed. The FreeBSD V04 pilot kept the failed
+  Cryptomator result and removed its stopped session. The following
+  gocryptfs case and both host operations passed. The replay matched
+  all 59 steps. No package claim remained after the second recovery.
 - [x] Check the Ubuntu directory cases with `test_in_home = true`.
   AppArmor rejected mount points under the original job directory.
   The 40 layout and package checks passed. The setting changes only
@@ -230,8 +235,8 @@ Setup, Build and packaging tests outside this work.
   The first round returned all 1,809 receipts. The audit verified 63,778
   steps, 29 exclusions and 219 blocked cases. All six Linux hosts released
   their resources. The four BSD hosts and macOS kept their locks.
-  All 1,282 local controls and the inventory check
-  passed on revision `e3e45eefd` after the R03 change.
+  All 1,351 local controls and the inventory check passed on revision
+  `565b55cf5` after the R03 change.
 - [ ] Repeat the CLI round with the corrected suite and the same release.
   Compare results, resource release and the number of blocked cases.
 - [x] Use fixed templates for the host and combined reports. Verify that
@@ -248,6 +253,7 @@ Setup, Build and packaging tests outside this work.
   The 296 local links in 44 documents passed the check. The 29 access
   and report controls passed. The report distinguishes read and write
   access to the test file.
+  The 19 refusal checks and 64 cross-mode and report checks passed.
 
 ## Deferred work
 

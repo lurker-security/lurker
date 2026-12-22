@@ -171,6 +171,10 @@ existing output file. For a failed command that exits before the first
 reply, require a closed terminal and a verified exit. Keep the protocol
 failure. Publish only the exit code and approved error terms.
 
+For a failed L02 open, record the mode, exit code and approved error terms.
+For a failed refusal check, use the error terms from the same command.
+Omit the private output. Keep the result of the original comparison.
+
 The executor waits for a child observation for the command time limit
 plus 15 seconds, up to the round deadline. It keeps completed observations
 if the channel closes or the child stops responding. It checks the exit
