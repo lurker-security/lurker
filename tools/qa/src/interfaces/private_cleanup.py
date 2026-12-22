@@ -10,6 +10,14 @@ import stat
 TREES = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp', 'storage-inputs')
 
 
+def private_cleanup_source():
+    """Use the same directory limits and checks in the login recovery programs."""
+    from inspect import getsource
+
+    return '\n'.join(('import os, shutil, stat', 'from pathlib import Path', f'TREES = {TREES!r}',
+                       getsource(observe_tree), getsource(cleanup_private_trees)))
+
+
 def grant_directories(case, *names):
     """Use the executor for installed cases. Local controls use their own work root."""
     paths = [case.work / name for name in names]

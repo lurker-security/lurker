@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import re
 
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, observe_tree
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, private_cleanup_source
 from . import linux_cross_mode_control as control
 from .linux_cross_mode_control import CrossMode, mounts, mount_at, prove_login_backing
 from .linux_cross_mode import cross_mode_recipe
@@ -121,6 +121,6 @@ def close_login(request):
 
 
 def recovery_program():
-    return '\n'.join(['import hashlib, shutil', inspect.getsource(control).split('\ndef main():')[0],
-                      *(inspect.getsource(f) for f in (observe_tree, cleanup_private_trees, close_login)),
+    return '\n'.join(['import hashlib', inspect.getsource(control).split('\ndef main():')[0],
+                      private_cleanup_source(), inspect.getsource(close_login),
                       'print(json.dumps(close_login(json.load(sys.stdin))))'])

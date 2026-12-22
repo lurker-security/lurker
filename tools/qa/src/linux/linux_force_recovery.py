@@ -1,6 +1,6 @@
 """Release a completed L03 replacement after the rename observer failed."""
 
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, private_cleanup_source
 from lurker_lab.suites.storage.storage_prompts import private_image_record
 
 
@@ -72,8 +72,5 @@ def release_keyfiles(job):
 
 def keyfile_cleanup_program():
     import inspect
-    from lurker_lab.suites.interfaces.private_cleanup import observe_tree
-
-    return '\n'.join(['import os, stat, shutil, sys, json', 'from pathlib import Path',
-                      inspect.getsource(observe_tree), inspect.getsource(cleanup_private_trees),
+    return '\n'.join(['import sys, json', private_cleanup_source(),
                       inspect.getsource(release_keyfiles), "print(json.dumps(release_keyfiles(json.load(sys.stdin)['job'])))"])
