@@ -72,7 +72,7 @@ def commands_closed(work, supervisors=()):
     return True
 
 
-def retained_grant(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_boot=False):
+def retained_grant(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_boot=False, verify_exit=None):
     """Match the private case to the grant digest in the published evidence."""
     from lurker_lab.common.records import bounded_regular_file, load_json
     from lurker_lab.suites.macos.macos_guard import case_directory
@@ -90,7 +90,16 @@ def retained_grant(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_
     if (record['owner'] != expected or claim != identity or not after_boot and record['phase'] != 'retained'
             or record['pending'] or not set(record['trees']) <= set(TREES)):
         raise ValueError('Case identity or grant is incomplete')
-    if not after_boot and not commands_closed(work):
+    verified = ()
+    if verify_exit is not None:
+        if after_boot:
+            raise ValueError('A late process check requires the original boot')
+        terminal = verify_exit(work)
+        if terminal.parent != work or terminal.name in TREES:
+            raise ValueError('The stopped command is outside its grant')
+        directory_id(terminal)
+        verified = (terminal,)
+    if not after_boot and not commands_closed(work, verified):
         raise ValueError('The stopped case has an unresolved command')
     return work, record
 

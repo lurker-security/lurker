@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from dataclasses import asdict
 import hashlib
+from inspect import getsource
 from pathlib import Path
 import re
 
@@ -17,7 +18,7 @@ from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.schema import digest
 
 
-RELEASE_GRANTS = """
+GRANT_TOOLS = """
 import hashlib, json, sys
 from pathlib import Path
 request = json.load(sys.stdin)
@@ -25,9 +26,31 @@ tools = Path(request['tools'])
 if hashlib.sha256(tools.read_bytes()).hexdigest() != request['tools_sha256']:
     raise ValueError('The original tools changed')
 sys.path.insert(0, str(tools))
+"""
+
+RELEASE_GRANTS = GRANT_TOOLS + """
 from lurker_lab.suites.resources import release_recorded_trees
 print(json.dumps([release_recorded_trees(**grant, after_boot=request['after_boot']) for grant in request['grants']]))
 """
+
+
+def late_exit_program(observer, *, release):
+    """Apply the adapter check to a single retained command on the original boot."""
+    from ..resources import release_recorded_trees, retained_grant
+
+    action = ("print(json.dumps([release_recorded_trees(**grant, verify_exit=verify_exit)]))" if release else
+              "retained_grant(**grant, verify_exit=verify_exit)\nprint('true')")
+    return '\n'.join((GRANT_TOOLS, """import os
+from types import SimpleNamespace
+from lurker_lab.common.records import atomic_json, bounded_regular_file, load_json
+from lurker_lab.suites.resources import TREES, cleanup_private_trees, commands_closed, directory_id
+""", getsource(retained_grant), getsource(release_recorded_trees), getsource(observer), f"""
+grant, = request['grants']
+if request['after_boot']:
+    raise ValueError('The original boot changed')
+def verify_exit(work):
+    return {observer.__name__}(work, request['terminal'])
+""", action))
 
 
 def recorded_grants(bundle, plan, host, job, plan_sha256):
@@ -125,8 +148,21 @@ class RetainedHost:
         if after_boot:
             self.binding['recovery_boot'] = identity.boot
 
+    def check_grants(self, confirmation, *, release):
+        if self.lock.inspect() != self.owner or identify(self.transport).record() != self.expected:
+            raise ValueError('The owner changed before private file release')
+        request = dict(tools=self.request['tools_path'], tools_sha256=self.request['tools_sha256'],
+                       grants=self.grants, after_boot='recovery_boot' in self.binding)
+        program = RELEASE_GRANTS
+        if confirmation is not None:
+            observer, request['terminal'] = confirmation
+            program = late_exit_program(observer, release=release)
+        elif not release:
+            raise ValueError('A late exit check requires an observer')
+        return run(self, self.request['python'], program, request)
+
     @contextmanager
-    def restore(self, transaction):
+    def restore(self, transaction, *, confirmation=None):
         lock, output, owner = self.lock, self.output, self.owner
         receipt = self.binding | {'transaction': transaction}
         current = lock.inspect()
@@ -137,13 +173,11 @@ class RetainedHost:
         else:
             if current != owner:
                 raise ValueError('machine lock belongs to another operation')
+            if confirmation is not None and self.check_grants(confirmation, release=False) is not True:
+                raise ValueError('The original terminal is unresolved')
             yield True
             if self.grants:
-                if lock.inspect() != owner or identify(self.transport).record() != self.expected:
-                    raise ValueError('The owner changed before private file release')
-                request = dict(tools=self.request['tools_path'], tools_sha256=self.request['tools_sha256'],
-                               grants=self.grants, after_boot='recovery_boot' in self.binding)
-                proof = run(self, self.request['python'], RELEASE_GRANTS, request)
+                proof = self.check_grants(confirmation, release=True)
                 if proof != [dict(sha256=grant['sha256'], released=True) for grant in self.grants]:
                     raise ValueError('The original private grants remain unresolved')
                 atomic_json(output / 'released-grants.json', proof)

@@ -17,8 +17,14 @@ from lurker_lab.suites.cases import Case
 from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.interfaces.private_cleanup import grant_directories, private_payload
 from lurker_lab.suites.planning.catalog import assertion, key_for
-from lurker_lab.suites.packages.retained_host import RELEASE_GRANTS, recorded_grants
+from lurker_lab.suites.packages.retained_host import RELEASE_GRANTS, late_exit_program, recorded_grants
 from lurker_lab.suites.resources import commands_closed, release_recorded_trees, retained_grant
+
+
+def confirm_exit(work, terminal):
+    if terminal != {'stopped': True}:
+        raise ValueError('The original process is still active')
+    return work / 'incomplete'
 
 
 class ResourceTests(unittest.TestCase):
@@ -185,6 +191,34 @@ class ResourceTests(unittest.TestCase):
         self.assertTrue((self.work / 'payload/secret-name').exists())
         with self.assertRaises(ValueError):
             retained_grant(**(grant | {'sha256': '0' * 64}))
+
+    def test_late_exit_rechecks_one_command_before_release(self):
+        self.interrupted_command()
+        grant = self.recovery()
+        tools = self.work.parent.parent / 'tools.zip'
+        packet = dict(tools=str(tools), tools_sha256=package_tools(tools)['sha256'], grants=[grant],
+                      after_boot=False, terminal={'stopped': True})
+
+        def check(release, **changes):
+            code = late_exit_program(confirm_exit, release=release)
+            return subprocess.run([sys.executable, '-I', '-S', '-B', '-c', code],
+                                  input=json_bytes(packet | changes), capture_output=True, timeout=30)
+
+        (self.work / 'incomplete').chmod(0o700)
+        preflight = check(False)
+        self.assertEqual(preflight.returncode, 0, preflight.stderr)
+        for change in ({'after_boot': True}, {'terminal': {'stopped': False}}, {'grants': [grant, grant]}):
+            self.assertNotEqual(check(True, **change).returncode, 0)
+        another = self.work / 'another'
+        another.mkdir()
+        (another / 'intent.json').touch()
+        self.assertNotEqual(check(True).returncode, 0)
+        self.assertTrue((self.work / 'payload/secret-name').exists())
+        (another / 'result.json').write_bytes(json_bytes(dict(retained=False, exit=0)))
+        result = check(True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.work / 'payload').exists())
+        self.assertEqual(read_json(self.journal)['phase'], 'retained')
 
     def test_wrong_case_or_incomplete_command_cannot_authorize_release(self):
         self.interrupted_command()
