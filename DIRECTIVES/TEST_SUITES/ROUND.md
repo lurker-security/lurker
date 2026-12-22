@@ -189,8 +189,10 @@ and supervisor have exited. Use the installed CLI to close the original
 source as the test user. If the session or mount remains, keep the lock.
 
 For FreeBSD V09, the CryFS metadata check opens its own read-only mount.
-It has no CLI session. If this command fails, verify both process exits,
-the original backing and the exact read-only mount for the test login.
+It has no CLI session. Use the native mount table to check for a mount.
+If this command fails, verify both process exits, the original backing
+and the exact read-only mount for the test login. After a timeout,
+require the exit status from the supervisor and a closed terminal.
 Use normal unmount. Require an empty private directory after close.
 
 If the first FreeBSD Cryptomator open fails before the CLI saves the

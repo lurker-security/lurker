@@ -224,6 +224,15 @@ Setup, Build and packaging tests outside this work.
   Cryptomator result and removed its stopped session. The following
   gocryptfs case and both host operations passed. The replay matched
   all 59 steps. No package claim remained after the second recovery.
+- [x] Check the DragonFly BSD cases in the second round.
+  Both V05 cases, R01 and both V10 cases passed. All 95 cases finished
+  without a timeout or a block. The report kept the FAT32 sync failure
+  and the busy mount failure. Both host operations passed.
+- [x] Verify the stopped FreeBSD CryFS profile command and its original
+  read-only mount. The 62 local controls passed. The published record
+  matched the grant and the native mount row.
+- [ ] Repeat FreeBSD V09 and the blocked cases. Verify the original
+  result, release of the private backing and the next case.
 - [x] Check the Ubuntu directory cases with `test_in_home = true`.
   AppArmor rejected mount points under the original job directory.
   The 40 layout and package checks passed. The setting changes only
