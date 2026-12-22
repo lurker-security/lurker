@@ -70,6 +70,22 @@ def storage_option_refusal(case, inputs, identity, state, owner):
         case.check('cleanup-complete', cleanup['clean'] and private['clean'])
 
 
+def new_option_directory(directory):
+    directory.mkdir(mode=0o700)
+    leaf = mount_root_metadata(directory.lstat())
+    # BSD directories can inherit the group of the workspace.
+    if leaf['gid'] != os.getgid() and leaf['gid'] == directory.parent.stat().st_gid:
+        descriptor = open_mount_directory(str(directory))
+        try:
+            if (mount_root_metadata(os.fstat(descriptor)) == leaf
+                    and leaf['uid'] == os.getuid() and leaf['mode'] == 0o40700):
+                os.fchown(descriptor, -1, os.getgid())
+                leaf = mount_root_metadata(os.fstat(descriptor))
+        finally:
+            os.close(descriptor)
+    return leaf
+
+
 def exercise_options(case, frontend, fixture):
     from .storage_commands import method_options
     claim = observe_options_fixture(case, fixture, 'prepare', 'options-file-fixture-ready')['claim']
@@ -89,8 +105,7 @@ def exercise_options(case, frontend, fixture):
     if profile['directory_backend']:
         directory = fixture.directory if isinstance(fixture, MacOptionFixture) else case.work / 'payload' / 'invalid-directory'
         directory.parent.mkdir(mode=0o700)
-        directory.mkdir(mode=0o700)
-        leaf = mount_root_metadata(directory.lstat())
+        leaf = new_option_directory(directory)
         case.check('options-directory-fixture-ready', storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid()))
         commands.append(('directory-filesystem', 'invalid-selection',
                          [frontend.binary, 'create', '--method', profile['directory_backend'],

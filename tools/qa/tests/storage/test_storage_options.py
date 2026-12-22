@@ -13,7 +13,7 @@ from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.macos.macos_option_fixture import MacOptionFixture
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.planning.qualification_scope import refusal_scope_keys
-from lurker_lab.suites.storage.storage_options import exercise_options, storage_option_refusal
+from lurker_lab.suites.storage.storage_options import exercise_options, new_option_directory, storage_option_refusal
 from lurker_lab.suites.storage.storage_options_recipe import HOSTS, macos_storage_refusal_recipe, storage_options_recipe
 from lurker_lab.suites.storage.storage_source_digest import storage_fixture_image_hash
 
@@ -180,6 +180,33 @@ class StorageOptionControls(unittest.TestCase):
                     'published_log': 'logs/refusal.log', 'diagnostics': {'removed-option': True, 'invalid-selection': True}}
         case.private_operation.return_value = terminal
         return case, frontend, fixture, image, capture, inventory, terminal
+
+    def test_private_option_directory_corrects_only_the_inherited_group(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve() / "private"
+        group = directory.parent.stat().st_gid + 1
+        original = os.fstat
+
+        def inherit(descriptor, uid, gid):
+            self.assertEqual(original(descriptor).st_ino, directory.lstat().st_ino)
+            self.assertEqual((uid, gid), (-1, group))
+
+        with patch('os.getgid', return_value=group), patch('os.fchown', side_effect=inherit) as change:
+            new_option_directory(directory)
+            change.assert_called_once()
+            with self.assertRaises(FileExistsError):
+                new_option_directory(directory)
+            change.assert_called_once()
+
+    def test_private_option_directory_rejects_a_replaced_descriptor(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve() / "private"
+        descriptor = os.open(directory.parent, os.O_RDONLY | os.O_DIRECTORY)
+        with (patch('os.getgid', return_value=directory.parent.stat().st_gid + 1),
+              patch('lurker_lab.suites.storage.storage_options.open_mount_directory', return_value=descriptor),
+              patch('os.fchown') as change):
+            new_option_directory(directory)
+            change.assert_not_called()
+        with self.assertRaises(OSError):
+            os.fstat(descriptor)
 
     def test_native_requests_use_independent_owned_inputs_and_send_no_credentials(self):
         case, frontend, fixture, image, capture, _, _ = self.fixture()
