@@ -24,6 +24,7 @@ from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from .planning.product_scope import MODULES
 from .openbsd.relink import release_inputs
 from .planning.exclusions import load_exclusions
+from .planning.selection_csv import read_selection
 from lurker_lab.suites.storage.reader_seeds import BUNDLE_NAME
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
 from .worker_dependencies import include_renderer
@@ -36,10 +37,16 @@ def qa_tools(version):
                                 if not path.startswith(("build/", "environment/")) and path != reader_bundle}}
 
 
-def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=(), campaign=None):
+def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=(), campaign=None, selection=None):
     hosts = sorted(HOST_IDS)
     if sorted(site.hosts) != hosts:
         raise ValueError("package QA requires all eleven configured targets")
+    if selection is not None:
+        if pilot is not None or campaign is not None or cases or tuple(suites) != ("all",):
+            raise ValueError("Use the selection CSV on its own.")
+        cases = read_selection(selection)
+        hosts = sorted({key.split("/", 1)[0] for key in cases})
+        pilot = "all"
     if pilot is None and (tuple(suites) not in (("all",), ("cli",)) or cases):
         raise ValueError("partial selections require an explicit pilot")
     if pilot is not None and pilot != "all":

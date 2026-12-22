@@ -1,3 +1,4 @@
+import csv
 from dataclasses import replace
 from pathlib import Path
 import subprocess
@@ -11,11 +12,55 @@ from release_fixture import BUILD, release
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.suites.inputs_transfer import pack_inputs, unpack_inputs
+from lurker_lab.suites.planning.selection_csv import HEADER, read_selection
 from lurker_lab.suites.qa_planner import prepare_qa
 from test_planner import tool_identity
 
 
 class PackagePlannerTests(unittest.TestCase):
+    def test_csv_freezes_only_marked_hosts_and_variants_with_site_exclusions(self):
+        from lurker_lab.suites.frozen import verify_archive
+        from lurker_lab.suites.planning.qa_catalog import assigned_catalog
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example", package_qa=True)
+            site = replace(site, output_root=root / "output")
+            release(site.roots["package_root"], ["archlinux", "debian"])
+            selection = root / "selection.csv"
+            syntax = "none/none/none/none/login-user/cli/none/none/add-key"
+            recipient = "gnupg/none/none/file/login-user/cli/none/none/gnupg-add"
+            with selection.open("w", encoding="utf-8-sig", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=HEADER[::-1])
+                writer.writeheader()
+                writer.writerow(dict(case="A01", variant=syntax, debian="x", description="Help, syntax"))
+                writer.writerow(dict(case="A02", variant=recipient, archlinux="X", ubuntu="excluded"))
+            archive = prepare_qa(site, BUILD, version=tool_identity(), selection=selection)
+            selection.unlink()
+            frozen = verify_archive(archive)
+            inventory = read_json(archive / "inventory.json")
+            self.assertEqual(frozen["presentation"]["kind"], "pilot")
+            self.assertEqual(frozen["plan"]["hosts"], ["archlinux", "debian"])
+            self.assertEqual(inventory["selection"]["cases"], ["archlinux/A02/" + recipient, "debian/A01/" + syntax])
+            catalog, rows = assigned_catalog(inventory["hosts"], inventory["selection"], inventory["exclusions"])
+            self.assertEqual((catalog, rows), (frozen["catalog"], frozen["plan"]["plan"]))
+            self.assertCountEqual([r["id"] for r in rows], ["B05", "B06", "B05", "B06", "A01", "A02"])
+            excluded = [r["id"] for r in catalog["recipes"].values() if "not_applicable" in r["parameters"]]
+            self.assertEqual(excluded, ["A02"])
+
+    def test_csv_rejects_empty_ambiguous_or_invalid_selections(self):
+        header = ",".join(HEADER)
+        row = "A01,none/none/none/none/login-user/cli/none/none/add-key,X" + "," * len(HOST_IDS)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "cases.csv"
+            for content in ("", header, header + "\n" + row.replace("X", ""),
+                            header.replace("macos", "debian") + "\n" + row,
+                            header + "\n" + row + "\n" + row, header + "\n" + row[:-1],
+                            header + "\n" + row.replace("X", "?"), header + "\n" + row.replace("A01", "B05")):
+                with self.subTest(content=content), self.assertRaises(ValueError):
+                    path.write_text(content)
+                    read_selection(path)
+
     def test_full_cli_round_limits_selection_and_preserves_package_operations(self):
         from lurker_lab.suites.frozen import verify_archive
         from lurker_lab.suites.planning.execution_order import execution_order
@@ -117,7 +162,10 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertIn("fat32", presentation["matrix"]["debian"]["luks"])
             self.assertNotIn("ufs1", presentation["matrix"]["debian"]["luks"])
             self.assertIn("ext4 (read only)", presentation["matrix"]["openbsd"]["veracrypt"])
-            self.assertEqual(presentation["limits"], ["Physical disk tests and experimental filesystem tests are disabled."])
+            self.assertEqual(presentation["limits"], [
+                "Physical disk tests and experimental filesystem tests are disabled.",
+                "This round covers only the CLI on all eleven hosts.",
+            ])
             self.assertFalse(any(name.startswith(("packages/", "source", "profiles")) for name in frozen["files"]))
 
     def test_campaign_separate_archive_with_explicit_package_and_disposable_target(self):

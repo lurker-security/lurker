@@ -12,6 +12,20 @@ from lurker_lab.suites.planning.qualification_candidates import qualification_ca
 
 
 class ReportCommandTests(unittest.TestCase):
+    def test_csv_selects_one_pilot_and_cannot_be_combined_with_a_suite(self):
+        args = ["all", "--build", BUILD, "--selection", "cases.csv"]
+        result = {"round": "pilot-control", "revision": 1, "verdict": "PASS", "counts": {}}
+        with (patch("lurker_lab.suites.cli.load_site", return_value="site"),
+              patch("lurker_lab.suites.cli.prepare_qa", return_value="archive") as prepare,
+              patch("lurker_lab.suites.cli.start_round", return_value=result) as start,
+              redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
+            self.assertEqual(main(args), 0)
+            with self.assertRaises(SystemExit) as stop:
+                main(args + ["--suite", "cli"])
+            self.assertEqual(stop.exception.code, 64)
+            prepare.assert_called_once_with("site", BUILD, suites=("all",), selection=Path("cases.csv"))
+            start.assert_called_once_with("archive", "site")
+
     def test_default_site_is_used_before_dispatch(self):
         for args in (["all", "--build", BUILD], ["abort", "--round", "round-20261207-example"]):
             with (self.subTest(command=args[0]), redirect_stderr(io.StringIO()),
@@ -161,19 +175,11 @@ class ReportCommandTests(unittest.TestCase):
         pilot = ["pilot", "--build", BUILD, "--host", "debian", "--suite"]
         with patch("lurker_lab.suites.cli.load_site") as site, redirect_stderr(io.StringIO()):
             for args in (["signatures"], [*pilot, "policy"], [*pilot, "linux-ufs2-namespace"],
-                         [*pilot, "freebsd-device-storage"]):
+                         [*pilot, "freebsd-device-storage"], [*pilot, "desktop"]):
                 with self.assertRaises(SystemExit) as stop:
                     main(args)
                 self.assertEqual(stop.exception.code, 64)
             site.assert_not_called()
-
-    def test_desktop_selection_reaches_the_console_runner(self):
-        result = {"round": "pilot-desktop", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 13}}
-        with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
-             patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["pilot", "--config", "/site.toml", "--build", BUILD,
-                                   "--host", "debian", "--suite", "desktop"]), 2)
-        run.assert_called_once_with("site", BUILD, "debian", suites=["desktop"], cases=[])
 
 
 if __name__ == "__main__":

@@ -76,8 +76,11 @@ def main(argv=None):
     packages = commands.add_parser("all", help="run all installed-product cases against a published build")
     add_site_argument(packages)
     packages.add_argument("--build", metavar="BUILD_ID", required=True)
-    packages.add_argument("--suite", choices=("all", "cli"), default="all",
-                          help="run all enabled cases or only CLI cases on all hosts")
+    scope = packages.add_mutually_exclusive_group()
+    scope.add_argument("--suite", choices=("all", "cli"), default="all",
+                       help="run all enabled cases or only CLI cases on all hosts")
+    scope.add_argument("--selection", type=Path, metavar="CSV",
+                       help="run a pilot for the marked cases and hosts in a selection CSV")
     from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
     campaign = commands.add_parser("campaign", help="run one native campaign on a disposable host")
     add_site_argument(campaign)
@@ -160,7 +163,7 @@ def main(argv=None):
             sys.stdout.buffer.write(json_bytes(result))
             return exit_code("INCOMPLETE" if result["status"] == "BLOCKED" else result["status"])
         if args.action == "all":
-            result = start_round(prepare_qa(site, args.build, suites=(args.suite,)), site)
+            result = start_round(prepare_qa(site, args.build, suites=(args.suite,), selection=args.selection), site)
         elif args.action == "campaign":
             result = start_round(prepare_qa(site, args.build, pilot=args.host, campaign=args.campaign), site)
         elif args.action == "pilot":

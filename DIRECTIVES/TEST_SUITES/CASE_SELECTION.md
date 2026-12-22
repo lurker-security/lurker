@@ -36,6 +36,33 @@ Each product case has one group. For example, V01 uses the
 formats for `cli-filesystem`. R06 belongs to `desktop-features`.
 Campaigns have separate plans and reports.
 
+## CSV selection
+
+Run a selection from the repository root.
+
+```bash
+lurker-test all --build BUILD_ID --selection tools/conf/test-selection.csv
+```
+
+Each row identifies one variant. The `case` column gives the procedure ID.
+The `variant` column gives the remaining key fields after the ID. The
+`description` column is for reference. Each host has one column.
+
+| Cell | Meaning |
+| --- | --- |
+| `X` | Select this variant on this host. |
+| Empty | Do not select this assignment. |
+| `-` | The catalog has no assignment for this host. |
+| `excluded` | A host exclusion applies. |
+| `disabled` | The module is disabled. |
+
+Use the CSV option on its own. The coordinator reads the file once and
+saves the selected keys in a pilot plan. It skips hosts with no marks.
+It adds required cases and the installation and restoration operations.
+An empty selection or an invalid mark stops planning before dispatch.
+The normal host permissions, module settings and exclusions still apply.
+Without `--selection`, the command ignores the CSV.
+
 ## Identity and exclusions
 
 A procedure ID can have many cases. Each case key has eleven fields.
