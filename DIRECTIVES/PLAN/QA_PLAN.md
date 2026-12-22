@@ -118,6 +118,11 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Verify 884 files in 16 pilot reports. The NetBSD and Ubuntu
   cleanup checks verified the nine reports again after removal of
   temporary files. Keep the Ubuntu abort check separate.
+- [x] Verify the FreeBSD V02 Cryptomator startup failure. The original
+  CLI closed the managed session. All 65 local checks passed.
+  The coordinator selected the remaining 75 cases. The 18 completed
+  pilot reports contain 1,286 verified files. Each host was clean
+  or had a verified release record.
 - [ ] Verify the other pilot reports and cleanup. Keep the original
   report and each pilot result separate. Remove spare copies and scratch
   files only after verification.
