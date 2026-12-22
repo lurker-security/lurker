@@ -69,7 +69,7 @@ for name,record in files.items():
 identity={'schema':1,'role':data['role'],'binary':binary,'files':files}
 encoded=(json.dumps(identity,sort_keys=True,separators=(',',':'))+'\n').encode()
 key=hashlib.sha256(encoded).hexdigest()
-parent=protected_directory('/usr/local/share/lurker-lab/'+data['role'])
+parent=protected_directory('/srv/build/lurker/protected/'+data['role'])
 destination=parent/key
 if not destination.exists():
  stage=Path(tempfile.mkdtemp(prefix='.install-',dir=parent))

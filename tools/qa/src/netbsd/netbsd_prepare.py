@@ -40,7 +40,7 @@ def prepare_netbsd(data):
         raise ValueError('NetBSD candidate length, identity, path or native context is invalid')
     guard_owner(owner)
     root = root_directory('/var/db/lurker/lab/netbsd-transactions/' + transaction)
-    reference = Path('/usr/pkg/share/lurker-lab/netbsd-candidates')/transaction
+    reference = Path('/srv/build/lurker/protected/netbsd-candidates')/transaction
     protected = reference/'candidate.tgz'
     marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}
     descriptor = os.open(root/'guard', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)

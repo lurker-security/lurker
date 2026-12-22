@@ -35,7 +35,7 @@ def prepare_arch(data):
     for value in (PACMAN, ZSTD):
         administrator_file(value)
     root = root_directory('/var/db/lurker/lab/arch-transactions/' + transaction)
-    reference = Path('/usr/local/share/lurker-lab/arch-candidates') / transaction
+    reference = Path('/srv/build/lurker/protected/arch-candidates') / transaction
     protected = reference/'candidate.pkg.tar.zst'
     marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}
     descriptor = os.open(root/'guard', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)

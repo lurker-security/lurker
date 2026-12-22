@@ -17,7 +17,7 @@ def package_command(transaction, action, version):
     temporary = root_path(root/'tmp', True)
     if stat.S_IMODE(temporary.stat().st_mode) != 0o700:
         raise ValueError('OpenBSD package temporary directory is not private')
-    reference = root_path('/usr/local/share/lurker-lab/openbsd-candidates/'+transaction, True)
+    reference = root_path('/srv/build/lurker/protected/openbsd-candidates/'+transaction, True)
     package = root_path(reference/('lurker-'+version+'.tgz'), single=True)
     root_path('/var/db/pkg', True)
     # Defined local paths prevent the installurl fallback. These settings apply

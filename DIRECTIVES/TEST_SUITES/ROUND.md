@@ -3,7 +3,7 @@
 Use the [coordinator](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements)
 and the [installed product scope](SCOPE.md). `TEST_ROOT` is the coordinator
 test directory. The [default](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout)
-is `/srv/build/lurker/test`.
+is `/srv/build/lurker/workspace/test`.
 
 ## Package console
 

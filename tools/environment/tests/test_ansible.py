@@ -47,7 +47,7 @@ class AnsibleTests(unittest.TestCase):
         options = json.loads(args[-1])
         self.assertEqual(options["lurker_operation"], "setup")
         self.assertTrue(options["upgrade"])
-        self.assertEqual(options["lurker_output_root"], "/srv/build/lurker")
+        self.assertEqual(options["lurker_output_root"], "/srv/build/lurker/workspace")
         self.assertNotIn("a" * 32, str(args))
 
     def test_playbook_failure_stops_before_worker_transfer_and_releases_lock(self):

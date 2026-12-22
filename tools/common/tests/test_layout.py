@@ -23,7 +23,7 @@ class LayoutTests(unittest.TestCase):
     def test_shipped_site_sets_every_host_root_and_keeps_source_remote(self):
         example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
         site = load_site(example)
-        base = Path("/srv/build/lurker")
+        base = Path("/srv/build/lurker/workspace")
         self.assertEqual(site.output_root, base)
         self.assertEqual(site.paths, LAYOUT)
         self.assertEqual(set(site.hosts), set(HOST_IDS))

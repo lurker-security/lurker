@@ -104,7 +104,8 @@ For B05, inspect the supplied DMG with `qa_install.py` and `portable_dmg.py`. Bi
 Use the native Apple Python from an administrator-controlled path for privileged steps.
 Do not run the user SDK interpreter or product code as root.
 
-Install the candidate under `/usr/local/share/lurker-lab/macos-apps/TRANSACTION/Lurker.app`.
+Install the candidate under `/opt/srv/build/lurker/protected/macos-apps/TRANSACTION/Lurker.app`.
+This is the canonical path through the macOS build host's `/srv` alias.
 Use the protected copy in `macos-app-inputs/TRANSACTION/` for installation.
 Preserve existing app bundles and global CLI paths. Record their complete state before the first copy.
 Verify all installed bytes, links, owners, modes, and signatures before publication.
@@ -294,7 +295,7 @@ when an installable build enables it.
 They describe the retained driver at `/usr/local/bin/fuse-ufs`.
 Check root ownership of the protected files and match the executable SHA-256.
 Read the proof beside the resolved executable or in the component directory
-under `/usr/local/share/lurker-lab/`. A packaged directory can use its manifest
+under `/srv/build/lurker/protected/`. A packaged directory can use its manifest
 digest as a subdirectory name. Verify all files in a supplied package manifest.
 Compare `lab-inputs.json` with the verified package's component manifest.
 Match `binary_sha256`, the upstream source and the digests of

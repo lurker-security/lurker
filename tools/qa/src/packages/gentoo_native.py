@@ -36,7 +36,7 @@ def gentoo_repository(value):
 
 def repository_configuration(reference, master):
     reference = Path(reference)
-    if (reference.parent != Path('/usr/local/share/lurker-lab/gentoo-candidates')
+    if (reference.parent != Path('/srv/build/lurker/protected/gentoo-candidates')
             or re.fullmatch('[a-f0-9]{32}', reference.name) is None):
         raise ValueError('Portage repository is outside its fixed candidate namespace')
     master = gentoo_repository(master)

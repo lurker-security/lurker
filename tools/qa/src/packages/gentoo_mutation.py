@@ -33,7 +33,7 @@ def mutate_gentoo(data, *, recovery_boot=None):
             raise ValueError('native Gentoo lifecycle differs from its immutable preparation claim')
         candidate = claim['candidate']
         validate_files(candidate['files'])
-        reference = root_path('/usr/local/share/lurker-lab/gentoo-candidates/' + transaction, True)
+        reference = root_path('/srv/build/lurker/protected/gentoo-candidates/' + transaction, True)
         package = root_path(reference/'candidate.gentoo.tar.gz')
         prepared = load_json(root_path(root/'prepared.json').read_bytes())
         marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}

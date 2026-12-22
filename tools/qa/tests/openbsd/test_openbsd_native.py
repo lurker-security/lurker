@@ -25,9 +25,9 @@ class OpenbsdNativeCommandControls(unittest.TestCase):
             remove = package_command(transaction, 'remove', '0.1.0')
         self.assertEqual(install[0:2], ['/usr/bin/env', '-i'])
         self.assertIn('TRUSTED_PKG_PATH=', install)
-        self.assertIn('PKG_PATH=/usr/local/share/lurker-lab/openbsd-candidates/'+transaction, install)
+        self.assertIn('PKG_PATH=/srv/build/lurker/protected/openbsd-candidates/'+transaction, install)
         self.assertEqual(install[-6:], ['/usr/sbin/pkg_add', '-a', '-I', '-D', 'unsigned',
-                                        '/usr/local/share/lurker-lab/openbsd-candidates/'+transaction+'/lurker-0.1.0.tgz'])
+                                        '/srv/build/lurker/protected/openbsd-candidates/'+transaction+'/lurker-0.1.0.tgz'])
         self.assertEqual(remove[-3:], ['/usr/sbin/pkg_delete', '-I', 'lurker-0.1.0'])
         self.assertNotIn('-a', remove)
         self.assertNotIn('-D', remove)

@@ -1,5 +1,5 @@
 # Mother host. The original product checkout is supplied with --repo.
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 parallel_hosts = 11
 keep_builds = 5
 keep_test_rounds = 5
@@ -30,21 +30,21 @@ build_jobs = 2
 
 [hosts.archlinux]
 ssh = "qa-arch"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 allow_reboot = true
 allow_physical_device_tests = false
 allow_hardware_stress_tests = true
 
 [hosts.debian]
 ssh = "qa-debian"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 allow_reboot = true
 allow_physical_device_tests = false
 allow_hardware_stress_tests = true
 
 [hosts.ubuntu]
 ssh = "qa-ubuntu"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 # The Ubuntu FUSE policy permits mount points in the login home.
 test_in_home = true
 allow_reboot = true
@@ -53,56 +53,56 @@ allow_hardware_stress_tests = true
 
 [hosts.fedora]
 ssh = "qa-fedora"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 allow_reboot = true
 allow_physical_device_tests = false
 allow_hardware_stress_tests = true
 
 [hosts.opensuse]
 ssh = "qa-suse"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 allow_reboot = true
 allow_physical_device_tests = false
 allow_hardware_stress_tests = true
 
 [hosts.gentoo]
 ssh = "qa-gentoo"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 allow_reboot = true
 allow_physical_device_tests = false
 allow_hardware_stress_tests = true
 
 [hosts.freebsd]
 ssh = "qa-freebsd"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 allow_reboot = true
 allow_physical_device_tests = false
 allow_hardware_stress_tests = true
 
 [hosts.netbsd]
 ssh = "qa-netbsd"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 allow_reboot = true
 allow_physical_device_tests = false
 allow_hardware_stress_tests = true
 
 [hosts.openbsd]
 ssh = "qa-openbsd"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 allow_reboot = true
 allow_physical_device_tests = false
 allow_hardware_stress_tests = true
 
 [hosts.dragonflybsd]
 ssh = "qa-dragonfly"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 allow_reboot = true
 allow_physical_device_tests = false
 allow_hardware_stress_tests = true
 
 [hosts.macos]
 ssh = "qa-mac"
-output_root = "/srv/build/lurker"
+output_root = "/srv/build/lurker/workspace"
 allow_reboot = false
 allow_physical_device_tests = false
 allow_hardware_stress_tests = false

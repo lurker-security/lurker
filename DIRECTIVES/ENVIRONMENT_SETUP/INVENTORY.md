@@ -18,7 +18,7 @@ their own repository root. Installed commands resolve it from the working
 directory. Use `--config PATH` to override the default for one command.
 A missing or invalid site file stops the operation before SSH dispatch.
 The template sets the mother host and each of the eleven SSH
-hosts to `/srv/build/lurker`. Each machine owns its local directory. The
+hosts to `/srv/build/lurker/workspace`. Each machine owns its local directory. The
 mother collects verified packages, reports and evidence over SSH.
 Keep the root outside the product checkout. The coordinator login must
 be able to create or use its own private directory (mode `0700`).
@@ -29,6 +29,23 @@ a real directory separate from the login home. Ansible sets its owner and mode
 `0700` without checking or changing the group. It refuses to take over another
 user's directory or a nonempty root-owned directory. On a host with a read-only system volume,
 set `output_root` to a writable location.
+
+On build hosts, `/srv/build/lurker/protected/` holds administrator-owned
+component installations, verified package inputs and private application
+copies. Its ancestors are root-owned and have no group or other write access.
+The sibling `workspace/` is the login-owned output root. Keeping these as
+siblings preserves the administrator path checks without putting protected
+executables beneath a login-writable directory. Apply creates missing parents
+as root before assigning the workspace leaf to the login account. Existing
+unsafe protected ancestry is rejected rather than changing its ownership.
+
+macOS uses the canonical `/opt/srv/build/lurker/protected/` path for protected
+files, matching the build host's `/srv` alias to `/opt/srv`. Native app
+preparation, installation, recovery and receipt validation use that same path.
+The protected location is fixed independently of a custom `output_root`.
+The public helper paths remain in their existing system installation locations.
+Changing these paths does not migrate existing installations or transaction
+records. Previously prepared transactions retain their original locations.
 
 The template lists all eleven SSH aliases. Change the aliases to match
 your SSH configuration. Set one `output_root` per host or put the common

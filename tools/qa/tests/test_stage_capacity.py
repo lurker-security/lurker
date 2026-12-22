@@ -143,7 +143,7 @@ class CaseCapacityTests(unittest.TestCase):
 
     def test_installation_measurement_uses_the_native_prefix(self):
         for host, prefix in (("debian", "/usr/lib"), ("netbsd", "/usr/pkg"), ("freebsd", "/usr/local"),
-                             ("macos", "/usr/local/share/lurker-lab/macos-apps")):
+                             ("macos", "/opt/srv/build/lurker/protected/macos-apps")):
             with self.subTest(host=host):
                 result = self.measure("package-install", phase="install", host=host)
                 self.assertEqual(result["paths"]["installation"]["path"], prefix)

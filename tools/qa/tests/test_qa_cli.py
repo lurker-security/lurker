@@ -98,7 +98,7 @@ class PackageCommandTests(unittest.TestCase):
             release(root / "lab/packages")
             config = root / "site.toml"
             example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
-            config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
+            config.write_text(example.read_text().replace("/srv/build/lurker/workspace", str(root / "lab")))
             with (patch("lurker_lab.suites.qa_planner.tools_identity", return_value=tool_identity()),
                   patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")),
                   patch("lurker_lab.common.transport.contact.poll", side_effect=TimeoutError("deadline")),

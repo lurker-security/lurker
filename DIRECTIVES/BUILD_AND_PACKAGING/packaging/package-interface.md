@@ -1,7 +1,7 @@
 # Build package interface
 
 Select the Build operation with `lurker-test all --build BUILD_ID`.
-The default release directory is `DIR=/srv/build/lurker/packages/BUILD_ID`.
+The default release directory is `DIR=/srv/build/lurker/workspace/packages/BUILD_ID`.
 Use the same site for Build and QA. Neither command starts the other.
 Use the [target profiles](../../ENVIRONMENT_SETUP/INVENTORY.md#target-profiles) for target IDs
 and native identities. The [installation rules](../../TEST_SUITES/PACKAGE_INSTALLATION.md#candidate-reuse-across-runs)

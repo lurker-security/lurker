@@ -50,8 +50,8 @@ def prepare_mac(data):
         if prepared.exists():
             result = load_json(trusted_path(prepared).read_bytes())
             if result['ready']:
-                if (result['reference'] != '/usr/local/share/lurker-lab/macos-app-inputs/' + transaction + '/Lurker.app'
-                        or result['prefix'] != '/usr/local/share/lurker-lab/macos-apps/' + transaction):
+                if (result['reference'] != '/opt/srv/build/lurker/protected/macos-app-inputs/' + transaction + '/Lurker.app'
+                        or result['prefix'] != '/opt/srv/build/lurker/protected/macos-apps/' + transaction):
                     raise ValueError('prepared Mac app paths differ from the owned transaction namespace')
                 observed = observe_app_files(trusted_path(result['reference'], True), candidate['files'])
                 if not observed['bytes_match'] or not observed['admin_owned']:
@@ -64,8 +64,9 @@ def prepare_mac(data):
         save_record(intent, {'schema': 1, 'transaction': transaction, 'worker_pid': os.getpid()})
         home = pwd.getpwuid(owner['uid']).pw_dir
         initial = global_installation(home)
-        installed_parent = trusted_directory('/usr/local/share/lurker-lab/macos-apps')
-        reference_parent = trusted_directory('/usr/local/share/lurker-lab/macos-app-inputs', 0o700)
+        # Keep receipts canonical across the host's /srv -> /opt/srv alias.
+        installed_parent = trusted_directory('/opt/srv/build/lurker/protected/macos-apps')
+        reference_parent = trusted_directory('/opt/srv/build/lurker/protected/macos-app-inputs', 0o700)
         installed, reference = installed_parent / transaction, reference_parent / transaction
         conflicts = [str(path) for path in (installed, reference) if os.path.lexists(path)]
         if conflicts:

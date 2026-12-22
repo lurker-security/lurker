@@ -25,7 +25,7 @@ Edit `tools/conf/site.toml`. Git ignores this private copy of the [site template
 
 - Set all 11 SSH aliases for Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD and the physical Mac.
 - Verify each host key. Use a non-root SSH account that can log in without a prompt and run `sudo -n` as root.
-- Choose an `output_root` outside the checkout on each machine. The coordinator login needs write access. On each target, `lurker-env apply` uses sudo to create the directory (default example `/srv/build/lurker`) with mode `0700`.
+- Choose an `output_root` outside the checkout on each machine. The coordinator login needs write access. On each target, `lurker-env apply` uses sudo to create the directory (default example `/srv/build/lurker/workspace`) with mode `0700`. Protected lab inputs and components live in the root-owned sibling `/srv/build/lurker/protected`, with root-owned ancestry. macOS uses its canonical `/opt/srv/build/lurker/protected` equivalent. Existing host installations are not moved by a source update.
 - The target directory belongs to the SSH login. To require the same login on all targets, set `setup_owner = "developer"` at the top of the site file. Setup leaves the group unchanged. Parent directories may be symbolic links.
 
 Keep the coordinator and target clocks within 60 seconds of each other.
@@ -74,8 +74,8 @@ lurker-build all --repo . --commit HEAD
 ```
 
 Build prints the operation ID, report path and package directory. With the example settings,
-the report is at `/srv/build/lurker/build/OPERATION_ID/report.html` and the packages are under
-`/srv/build/lurker/packages/OPERATION_ID/`. Use the printed operation ID for QA.
+the report is at `/srv/build/lurker/workspace/build/OPERATION_ID/report.html` and the packages are under
+`/srv/build/lurker/workspace/packages/OPERATION_ID/`. Use the printed operation ID for QA.
 
 To resume collection after an interruption, replace `OPERATION_ID` with the printed ID.
 After correcting a build failure, use `retry` to reuse verified packages and rebuild only unfinished targets.

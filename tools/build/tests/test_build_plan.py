@@ -50,7 +50,7 @@ class BuildPlanTests(unittest.TestCase):
             config = root / "site.toml"
             example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
             worker_root = root / "native"
-            config.write_text(example.read_text().replace("/srv/build/lurker", str(worker_root)))
+            config.write_text(example.read_text().replace("/srv/build/lurker/workspace", str(worker_root)))
             site = replace(load_site(config), output_root=root / "results")
             files = {name: sha256_file(path) for name, path in local_files(Path(lurker_lab.__file__).parent)
                      if name != "_build.json"}

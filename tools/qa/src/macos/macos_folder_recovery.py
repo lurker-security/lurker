@@ -50,7 +50,7 @@ def retained_mount(case, evidence, probe):
 def check_references(target, transaction, probe, monitor):
     from .macos_processes import app_references
 
-    prefix = "/usr/local/share/lurker-lab/macos-apps/" + transaction
+    prefix = "/opt/srv/build/lurker/protected/macos-apps/" + transaction
     if probe["prefix"] != prefix or probe["path"] != prefix + "/Lurker.app/Contents/MacOS/lurker":
         raise ValueError("The Mac CLI path changed.")
     argv = [target.identity.sudo, "-n", "/usr/sbin/lsof", "-nP", "-F0pfn", "+D", prefix]

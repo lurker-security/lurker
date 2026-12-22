@@ -9,7 +9,7 @@ class OpenbsdDatabaseControls(unittest.TestCase):
     def setUp(self):
         plist, files, _, dependencies, wantlibs, sizes, description = fixtures.metadata()
         self.transaction = 'a'*32
-        url = ('@url file:/usr/local/share/lurker-lab/openbsd-candidates/'+self.transaction+'/lurker-0.1.0.tgz\n').encode()
+        url = ('@url file:/srv/build/lurker/protected/openbsd-candidates/'+self.transaction+'/lurker-0.1.0.tgz\n').encode()
         first, rest = plist.split(b'\n', 1)
         self.controls = {'+CONTENTS': first+b'\n'+url+rest, '+DESC': description,
                          '+REQUIRING': ''.join(record[1]+'\n' for record in dependencies.values()).encode()}

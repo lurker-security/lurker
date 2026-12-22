@@ -51,8 +51,8 @@ def mutate_mac(data, *, recovery_boot=None):
         prepared = load_json(trusted_path(root / 'prepared.json').read_bytes())
         candidate = claim['candidate']
         validate_app_files(candidate['files'])
-        prefix = Path('/usr/local/share/lurker-lab/macos-apps') / transaction
-        reference = Path('/usr/local/share/lurker-lab/macos-app-inputs') / transaction
+        prefix = Path('/opt/srv/build/lurker/protected/macos-apps') / transaction
+        reference = Path('/opt/srv/build/lurker/protected/macos-app-inputs') / transaction
         app, original = prefix / 'Lurker.app', reference / 'Lurker.app'
         home = pwd.getpwuid(owner['uid']).pw_dir
         if (prepared.get('ready') is not True or prepared['transaction'] != transaction

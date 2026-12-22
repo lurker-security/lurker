@@ -14,7 +14,7 @@ class FedoraUfs2AdmissionTests(unittest.TestCase):
         self.driver = {
             "role": "linux-ufs2",
             "path": "/usr/local/bin/fuse-ufs",
-            "manifest": "/usr/local/share/lurker-lab/linux-ufs2/fixture/.installation.json",
+            "manifest": "/srv/build/lurker/protected/linux-ufs2/fixture/.installation.json",
             "artifact": "a" * 64,
             "sha256": "b" * 64,
         }

@@ -12,11 +12,27 @@ block() { printf '%s\n' "$1" >&2; exit 73; }
 
 # Resolve parent links once. Create and inspect the workspace from that directory.
 case "$root" in /*) ;; *) block "output_root must be absolute";; esac
+case "$root" in
+    /srv/build/lurker|/opt/srv/build/lurker|/srv/build/lurker/protected|/srv/build/lurker/protected/*|/opt/srv/build/lurker/protected|/opt/srv/build/lurker/protected/*)
+        block "output_root must use the login-owned workspace outside the protected lab root";;
+esac
 parent=${root%/*}
 leaf=${root##*/}
 mkdir -p "${parent:-/}"
 cd -P "${parent:-/}"
 physical=$(pwd -P)
+case "$root" in
+    /srv/build/lurker/*|/opt/srv/build/lurker/*)
+        # Protected helpers share these ancestors with the login workspace.
+        ancestor=$physical
+        while :; do
+            [ -n "$(find "$ancestor" -prune -type d -user 0 ! -perm -0020 ! -perm -0002 -print)" ] ||
+                block "unsafe protected lab ancestor: $ancestor"
+            [ "$ancestor" = / ] && break
+            ancestor=${ancestor%/*}
+            ancestor=${ancestor:-/}
+        done;;
+esac
 [ ! -L "./$leaf" ] || block "linked output_root: $root"
 case "$leaf" in ''|.|..) block "invalid output_root";; esac
 mkdir -p -m 700 "./$leaf"

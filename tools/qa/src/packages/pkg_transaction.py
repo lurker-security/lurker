@@ -138,7 +138,7 @@ def prepare_pkg(data):
                       "reason": "initial installation requires a verified export or conflicting paths require restoration data"}
             save(terminal, result)
             return result
-        parent = directory("/usr/local/share/lurker-lab/pkg-candidates", 0o755)
+        parent = directory("/srv/build/lurker/protected/pkg-candidates", 0o755)
         destination = parent / candidate["sha256"]
         if not destination.exists():
             source = Path(candidate["package"])

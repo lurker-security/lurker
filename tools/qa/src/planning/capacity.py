@@ -169,7 +169,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
             allocations["integration"] = ("/usr/share", 64 * MIB if not finalization else 0)
             allocations["launchers"] = ("/usr/bin", 16 * MIB if not finalization else 0)
         if host_id == "macos":
-            prefix = "/usr/local/share/lurker-lab/macos-apps"
+            prefix = "/opt/srv/build/lurker/protected/macos-apps"
         allocations["installation"] = (prefix, GIB if not finalization else 0)
         allocations["package-records"] = (records, 64 * MIB if not finalization else 0)
     result = allocation_capacity(allocations)

@@ -35,7 +35,7 @@ def mutate_netbsd(data):
             raise ValueError('NetBSD lifecycle differs from its immutable preparation claim')
         candidate = claim['candidate']
         validate_bsd_files(candidate['files'], PREFIX)
-        reference = root_path('/usr/pkg/share/lurker-lab/netbsd-candidates/' + transaction, True)
+        reference = root_path('/srv/build/lurker/protected/netbsd-candidates/' + transaction, True)
         package = root_path(reference/'candidate.tgz', single=True)
         prepared = load_json(root_path(root/'prepared.json', single=True).read_bytes())
         marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}

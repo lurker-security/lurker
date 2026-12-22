@@ -55,7 +55,7 @@ def reconcile_installation(data):
             raise ValueError('Gentoo original administrator process is not proven absent')
         candidate = claim['candidate']
         validate_files(candidate['files'])
-        reference = root_path('/usr/local/share/lurker-lab/gentoo-candidates/' + transaction, True)
+        reference = root_path('/srv/build/lurker/protected/gentoo-candidates/' + transaction, True)
         prepared = load_json(root_path(root/'prepared.json').read_bytes())
         if (prepared.get('ready') is not True or prepared.get('sha256') != candidate['sha256']
                 or reference_inventory(reference) != load_json(root_path(root/'reference.json').read_bytes())

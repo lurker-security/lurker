@@ -53,7 +53,7 @@ lurker:
           ansible_python_interpreter: /usr/local/bin/python3.14
     macos:
       vars:
-        lurker_output_root: /srv/build/lurker
+        lurker_output_root: /srv/build/lurker/workspace
       hosts:
         macos-01:
           ansible_host: macos.example.org

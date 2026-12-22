@@ -30,7 +30,7 @@ def inspect_database(controls, audited, transaction):
     # Native pkg_add inserts exactly this source URL after the package name.
     # Admit that one record, then verify every remaining byte and directive.
     lines = controls['+CONTENTS'].splitlines(keepends=True)
-    expected = ('@url file:/usr/local/share/lurker-lab/openbsd-candidates/'+transaction+'/lurker-'+version+'.tgz\n').encode()
+    expected = ('@url file:/srv/build/lurker/protected/openbsd-candidates/'+transaction+'/lurker-'+version+'.tgz\n').encode()
     if len(lines) < 2 or lines[0] != ('@name lurker-'+version+'\n').encode() or lines[1] != expected:
         raise ValueError('OpenBSD installed source URL does not identify its protected candidate')
     normalized = lines[0]+b''.join(lines[2:])

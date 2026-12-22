@@ -82,7 +82,7 @@ class FailedCloseTests(unittest.TestCase):
     def test_lsof_accepts_only_the_recorded_monitor(self):
         from lurker_lab.suites.macos.macos_folder_recovery import check_references
 
-        prefix = "/usr/local/share/lurker-lab/macos-apps/" + "1" * 32
+        prefix = "/opt/srv/build/lurker/protected/macos-apps/" + "1" * 32
         probe = dict(prefix=prefix, path=prefix + "/Lurker.app/Contents/MacOS/lurker")
         target = Mock()
         reference = ("p44\x00\nftxt\x00n" + probe["path"] + "\x00\n").encode()

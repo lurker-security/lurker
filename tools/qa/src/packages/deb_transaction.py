@@ -111,7 +111,7 @@ def prepare_transaction(data, *, read_prepared_after_reboot=False, recovery_boot
                       "reason": "initial installation requires a verified export or conflicting paths require restoration data"}
             save(terminal, result)
             return result
-        parent = directory("/usr/local/share/lurker-lab/package-candidates", 0o755)
+        parent = directory("/srv/build/lurker/protected/package-candidates", 0o755)
         destination = parent / data["sha256"]
         if not destination.exists():
             source = Path(data["package"])

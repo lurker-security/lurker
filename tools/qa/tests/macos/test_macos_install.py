@@ -31,7 +31,7 @@ class MacInstalledLifecycleProtocolControls(unittest.TestCase):
                                                 'source_commit': self.fixture.product['commit'], 'sha256': sha}},
                       'retained': [], 'resources': [], 'pending_cleanup': []}
         self.transaction = 'c' * 32
-        self.prefix = '/usr/local/share/lurker-lab/macos-apps/' + self.transaction
+        self.prefix = '/opt/srv/build/lurker/protected/macos-apps/' + self.transaction
         self.identity = SimpleNamespace(system='Darwin', host_id='macos', arch='arm64', sudo='/usr/bin/sudo')
         self.ready, self.uncertain_prepare, self.uncertain_install, self.busy_remove = True, False, False, False
         self.calls = []

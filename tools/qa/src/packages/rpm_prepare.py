@@ -35,7 +35,7 @@ def prepare_rpm(data):
     for value in (RPM, RPM2CPIO, RPM_MACROS, RPM_RC):
         administrator_file(value)
     root = root_directory('/var/db/lurker/lab/rpm-transactions/' + transaction)
-    reference = Path('/usr/local/share/lurker-lab/rpm-candidates') / transaction
+    reference = Path('/srv/build/lurker/protected/rpm-candidates') / transaction
     protected = reference/'candidate.rpm'
     marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}
     descriptor = os.open(root/'guard', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)

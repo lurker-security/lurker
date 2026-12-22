@@ -29,8 +29,8 @@ def native_action(case, inputs, identity, state, action, *, cleanup=False):
     observed = decode_operation(case, ('cleanup-' if cleanup else '') + 'package-' + action, result)
     valid = (observed.get('transaction') == transaction['id'] and observed.get('action') == action
              and observed.get('attempt') == attempt and observed.get('sha256') == state['candidate']['sha256']
-             and observed.get('prefix') == '/usr/local/share/lurker-lab/macos-apps/' + transaction['id']
-             and observed.get('path') == '/usr/local/share/lurker-lab/macos-apps/' + transaction['id'] + '/Lurker.app/Contents/MacOS/lurker')
+             and observed.get('prefix') == '/opt/srv/build/lurker/protected/macos-apps/' + transaction['id']
+             and observed.get('path') == '/opt/srv/build/lurker/protected/macos-apps/' + transaction['id'] + '/Lurker.app/Contents/MacOS/lurker')
     retain_uncertain(case, observed, transaction['id'], action, valid=valid)
     code = observed.get('exit') if valid and type(observed.get('exit')) is int and result['exit'] == 0 else result['exit'] or None
     return result, observed, code
@@ -85,7 +85,7 @@ def install_macos(case, inputs, identity, state, transaction_id, lock, *, saved=
     matching = (stat.S_ISREG(current.st_mode) and current.st_nlink == 1 and current.st_size == candidate['bytes']
                 and sha256_file(package) == candidate['sha256'] and prepared.get('sha256') == candidate['sha256']
                 and prepared.get('files', {}).get('bytes_match') is True and prepared.get('files', {}).get('admin_owned') is True
-                and prepared.get('prefix') == '/usr/local/share/lurker-lab/macos-apps/' + transaction_id)
+                and prepared.get('prefix') == '/opt/srv/build/lurker/protected/macos-apps/' + transaction_id)
     if saved:
         if not matching:
             case.cleanup = 'unknown'

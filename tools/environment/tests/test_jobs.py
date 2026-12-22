@@ -111,7 +111,7 @@ class JobTests(unittest.TestCase):
             request, tools, job = root / "request.json", root / "tools.zip", root / "job"
             config = root / "site.toml"
             example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
-            config.write_text(example.read_text().replace("/srv/build/lurker", str(root / "lab")))
+            config.write_text(example.read_text().replace("/srv/build/lurker/workspace", str(root / "lab")))
             site_data = load_site(config, package_qa=True)
             host = site_data.hosts["debian"]
             payload = {"token": "a" * 32, "python": sys.executable,

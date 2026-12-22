@@ -6,7 +6,7 @@ from lurker_lab.suites.macos.macos_processes import app_references
 
 
 class MacAppReferenceControls(unittest.TestCase):
-    prefix = '/usr/local/share/lurker-lab/macos-apps/owned-control'
+    prefix = '/opt/srv/build/lurker/protected/macos-apps/owned-control'
 
     def observation(self, data, exit_value=0, stderr=''):
         return {'exit': exit_value, 'stdout': data, 'stderr': stderr}

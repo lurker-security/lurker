@@ -8,7 +8,7 @@
 - name: Build the selected wtype release as the login user
   vars:
     source: "{{ setup_inputs.wtype }}"
-    parent: /usr/local/share/lurker-lab/gentoo-wtype
+    parent: /srv/build/lurker/protected/gentoo-wtype
     destination: "{{ parent }}/{{ source.sha256 }}"
   when: >-
     not ansible_check_mode and

@@ -44,7 +44,7 @@ Keep missing inputs and failed checks on their assigned host visible as failures
 For the FreeBSD B03 guardian source checks, match `kernel-inputs.json` in
 `freebsd-guardian` to the executable and `host-tool.json`. Verify the source
 and generated headers before use. Read the proof beside the resolved executable
-or under `/usr/local/share/lurker-lab/freebsd-guardian/`. Check root ownership,
+or under `/srv/build/lurker/protected/freebsd-guardian/`. Check root ownership,
 the executable SHA-256 and all files in a supplied package manifest. A packaged
 directory can use its manifest digest as a subdirectory name. Block only the
 dependent work if the proof is missing or mismatched. Leave the driver unchanged.

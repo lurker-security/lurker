@@ -32,7 +32,7 @@ def prepare_gentoo(data):
     if category.exists() or category.is_symlink():
         root_path(category, True)
     root = root_directory('/var/db/lurker/lab/gentoo-transactions/' + transaction)
-    reference = Path('/usr/local/share/lurker-lab/gentoo-candidates') / transaction
+    reference = Path('/srv/build/lurker/protected/gentoo-candidates') / transaction
     protected = reference/'candidate.gentoo.tar.gz'
     marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}
     descriptor = os.open(root/'guard', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)

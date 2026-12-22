@@ -20,7 +20,7 @@ COMPONENTS = {
     ("linux-ufs2", "fuse-ufs"): ("/usr/local/bin/fuse-ufs", "lab-inputs.json", "binary_sha256"),
     ("freebsd-guardian", "lklfuse"): ("/usr/local/sbin/lklfuse-host-guardian", "kernel-inputs.json", "base_binary_sha256"),
 }
-SHARE = Path("/usr/local/share/lurker-lab")
+SHARE = Path("/srv/build/lurker/protected")
 
 
 def observe_installation(role, binary):

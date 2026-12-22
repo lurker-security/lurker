@@ -26,7 +26,7 @@ def macos_candidate(installed, state):
             or installed["sha256"] != state.get("candidate", {}).get("sha256")
             or installed["files"] != state.get("candidate", {}).get("files")):
         raise ValueError("installed Mac CLI lacks its active native package transaction")
-    app = "/usr/local/share/lurker-lab/macos-apps/" + transaction + "/Lurker.app"
+    app = "/opt/srv/build/lurker/protected/macos-apps/" + transaction + "/Lurker.app"
     if installed["path"] != app + "/Contents/MacOS/lurker":
         raise ValueError("installed CLI differs from the admitted native package layout")
     trusted_path(installed["path"])

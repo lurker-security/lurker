@@ -16,7 +16,7 @@ class InstalledHelperControls(unittest.TestCase):
     def test_each_layout_resolves_only_the_helper_beside_its_verified_cli(self):
         for layout, cli in (('linux','/usr/lib/lurker/bin/lurker'), ('pkg','/usr/local/bin/lurker'),
                             ('netbsd','/usr/pkg/bin/lurker'), ('openbsd','/usr/local/bin/lurker'),
-                            ('macos','/usr/local/share/lurker-lab/macos-apps/'+'a'*32+'/Lurker.app/Contents/MacOS/lurker')):
+                            ('macos','/opt/srv/build/lurker/protected/macos-apps/'+'a'*32+'/Lurker.app/Contents/MacOS/lurker')):
             helper = cli.rsplit('/', 1)[0]+'/lurker-helper'
             name = 'Contents/MacOS/lurker-helper' if layout == 'macos' else helper.lstrip('/')
             record = {'sha256':'b'*64} | ({'mode':0o755,'bytes':8} if layout == 'macos' else {'executable':True})

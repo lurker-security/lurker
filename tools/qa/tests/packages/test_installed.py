@@ -48,7 +48,7 @@ class InstalledRuntimeTests(unittest.TestCase):
     def test_mac_cli_binds_the_active_transaction_and_observes_the_entire_protected_app(self):
         case = self.fixture.case("S01", host="macos")
         transaction = "c" * 32
-        app = "/usr/local/share/lurker-lab/macos-apps/" + transaction + "/Lurker.app"
+        app = "/opt/srv/build/lurker/protected/macos-apps/" + transaction + "/Lurker.app"
         files = {"Contents/MacOS/lurker": {"sha256": "d" * 64, "bytes": 8, "mode": 0o755}}
         state = {"installed": {"path": app + "/Contents/MacOS/lurker", "layout": "macos", "sha256": "e" * 64,
                                "files": files, "transaction": transaction},
@@ -73,7 +73,7 @@ class InstalledRuntimeTests(unittest.TestCase):
         case = self.fixture.case("S01", host="macos")
         transaction = "a" * 32
         installed = {"layout": "macos", "transaction": transaction, "sha256": "b" * 64, "files": {},
-                     "path": "/usr/local/share/lurker-lab/macos-apps/" + transaction + "/Lurker.app/Contents/MacOS/lurker"}
+                     "path": "/opt/srv/build/lurker/protected/macos-apps/" + transaction + "/Lurker.app/Contents/MacOS/lurker"}
         for owner in ({}, {"id": "c" * 32, "restored": False}, {"id": transaction, "restored": True}):
             with self.subTest(owner=owner), patch("lurker_lab.suites.packages.installed.trusted_path", side_effect=AssertionError("must not observe")):
                 with self.assertRaisesRegex(ValueError, "active native package transaction"):

@@ -7,14 +7,14 @@ from lurker_lab.suites.packages.gentoo_native import gentoo_repository, portage_
 
 class GentooNativeCommandControls(unittest.TestCase):
     def test_repository_override_cannot_point_at_a_login_user_checkout(self):
-        for name in ('/home/user/repository', '/usr/local/share/lurker-lab/gentoo-candidates/not-a-transaction',
-                     '/usr/local/share/lurker-lab/gentoo-candidates/' + 'a'*32 + '/../../escape'):
+        for name in ('/home/user/repository', '/srv/build/lurker/protected/gentoo-candidates/not-a-transaction',
+                     '/srv/build/lurker/protected/gentoo-candidates/' + 'a'*32 + '/../../escape'):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 repository_configuration(name, '/var/db/repos/gentoo')
 
     def test_native_entry_uses_isolated_os_python_and_an_explicit_clean_environment(self):
         root = Path('/var/db/lurker/lab/gentoo-transactions') / ('a'*32)
-        reference = Path('/usr/local/share/lurker-lab/gentoo-candidates') / ('a'*32)
+        reference = Path('/srv/build/lurker/protected/gentoo-candidates') / ('a'*32)
         master = '/srv/Portage trees/gentoo'
         with patch('lurker_lab.suites.packages.gentoo_native.root_path'), \
              patch('lurker_lab.suites.packages.gentoo_native.check_distdir', return_value=Path('/var/cache/lurker-lab/gentoo-distfiles')/('a'*32)), \
