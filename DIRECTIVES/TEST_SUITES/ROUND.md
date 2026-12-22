@@ -319,8 +319,10 @@ The executor saves each grant in `resources.json` in the private case
 directory. It binds the grant to the host, plan, recipe and directory
 identity. It records each private directory before use. It checks the
 original device, inode, owner and mode before removal. An incomplete
-command record or a changed identity prevents removal. A planned restart
-keeps the grant and its digest in the checkpoint.
+command record or a changed identity prevents removal. After release,
+the executor accepts only an absent path. A directory that returns with
+the same inode has no grant. A planned restart keeps the active grant
+and its digest in the checkpoint.
 
 If a case retains a grant, the executor includes its digest in the evidence.
 After an interruption, collection records the digest of the stopped case.

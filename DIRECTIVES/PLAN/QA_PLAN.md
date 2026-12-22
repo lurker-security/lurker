@@ -151,7 +151,7 @@ Setup, Build and packaging tests outside this work.
   close. The 44 controls passed. The 37 FreeBSD and directory controls
   passed after the removal of the case ID list. A failed startup requires
   the original backing, session and mount evidence for a close.
-- [ ] Migrate the remaining CLI cases. Verify each replacement before
+- [x] Migrate the remaining CLI cases. Verify each replacement before
   removing duplicate resource management, OS checks and recovery code.
   Keep tests of Lurker's own recovery behavior.
   A01, A02, S08 and E01 to E10 use the private payload grant. The 47
@@ -168,6 +168,11 @@ Setup, Build and packaging tests outside this work.
   and uses one child for the commands. The 51 restart and process checks
   and 35 macOS checks passed. A malformed OpenBSD mount record now
   prevents release.
+  The second plan assigns 1,566 cases to action children and 192 to
+  command children. It excludes 29 cases before allocation. The 113
+  controls passed after the executor stopped accepting a released
+  directory that returned with its original inode. The 146 release
+  checks passed after removal of duplicate calls.
 - [x] Move the Linux R03 directory case to the same executor grant.
   Keep its private plain directory, committed file, SQLite WAL and
   process exit checks. Give the executor the live SQLite process and
@@ -239,6 +244,11 @@ Setup, Build and packaging tests outside this work.
   `565b55cf5` after the R03 change.
 - [ ] Repeat the CLI round with the corrected suite and the same release.
   Compare results, resource release and the number of blocked cases.
+  The two plans have identical package digests, case keys and order.
+- [ ] Check the last directory release and report changes in installed
+  CLI pilots. Check the original failure, the next case and host release.
+  The 44 local controls passed. The report checks used the saved
+  FreeBSD V04 and Arch Linux R03 observations.
 - [x] Use fixed templates for the host and combined reports. Verify that
   the same recorded observations and rules give the same results and totals.
   Check partial reports after abort. Keep each host package, logs and

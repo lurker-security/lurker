@@ -175,6 +175,11 @@ For a failed L02 open, record the mode, exit code and approved error terms.
 For a failed refusal check, use the error terms from the same command.
 Omit the private output. Keep the result of the original comparison.
 
+For R03, report `SQLITE_CANTOPEN` if SQLite gives this code on readback.
+Include the shared memory file sizes at commit and readback when both
+measurements are available. For V04, report the removal of a stopped
+session only if the executor records the removal. Keep the failed step.
+
 The executor waits for a child observation for the command time limit
 plus 15 seconds, up to the round deadline. It keeps completed observations
 if the channel closes or the child stops responding. It checks the exit
