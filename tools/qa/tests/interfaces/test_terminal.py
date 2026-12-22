@@ -50,7 +50,8 @@ class PrivateTerminalTests(unittest.TestCase):
         return execute_terminal([sys.executable, "-c", code, *map(str, extra)], self.base,
                                 {"HOME": str(self.base), "PATH": "/usr/bin:/bin"}, self.root, timeout,
                                 utc_text(utc_now() + timedelta(seconds=15)),
-                                prompts=prompts or ["Passphrase: "], credentials=credentials or [SECRET],
+                                prompts=["Passphrase: "] if prompts is None else prompts,
+                                credentials=[SECRET] if credentials is None else credentials,
                                 python=sys.executable, tools_archive=self.archive, tools_sha256=self.packaged["sha256"], **options)
 
     def finish_retained(self, result):
@@ -215,6 +216,22 @@ pathlib.Path(sys.argv[1]).write_text('input' if select.select([tty],[],[],0)[0] 
         result = self.execute(code)
         self.assertEqual((result["protocol_error"], result["prompts"]), ("authorization-prompt", 0))
         self.finish_retained(result)
+        self.assert_private()
+
+    def test_no_input_refusal_keeps_the_protocol_failure_after_a_short_exit_gap(self):
+        code = HIDDEN + "tty.write(b'[sudo] access refused\\n');time.sleep(0.08);sys.exit(1)\\n"
+        result = self.execute(code, prompts=[], credentials=[], withhold_output=True)
+        self.assertEqual((result["protocol_error"], result["prompts"]), ("authorization-prompt", 0))
+        self.assertEqual((result["status"], result["exit"], result["terminal_eof"], result["retained"]),
+                         ("protocol-error", 1, True, False))
+        self.assert_private()
+
+    def test_a_live_no_input_refusal_still_retains_its_terminal(self):
+        code = HIDDEN + "tty.write(b'[sudo] refusal\\n');time.sleep(0.9);sys.exit(1)\n"
+        result = self.execute(code, prompts=[], credentials=[], withhold_output=True)
+        self.assertEqual((result["protocol_error"], result["prompts"]), ("authorization-prompt", 0))
+        self.assertEqual((result["exit"], result["retained"]), (None, True))
+        self.assertEqual(self.finish_retained(result)["exit"], 1)
         self.assert_private()
 
     def test_finished_authentication_error_is_distinct_from_an_elevation_prompt(self):

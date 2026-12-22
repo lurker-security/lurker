@@ -231,10 +231,11 @@ def serve(root, credentials):
                 elif event == 'terminal-echo-enabled':
                     failure = event
                     break
-        # The original child can exit just before the last terminal handle
-        # closes. Allow a short drain, still requiring kernel EOF.
+        # A no-input refusal can also exit just after the diagnostic.
+        # Keep the protocol error and require both exit and terminal EOF.
+        refusal = not prompts and failure == "authorization-prompt"
         drain_deadline = min(deadline, time.monotonic() + 0.25)
-        while child_status is not None and not eof:
+        while (child_status is not None or refusal) and not eof and time.monotonic() < drain_deadline:
             chunk = read_available(max(0, drain_deadline - time.monotonic()))
             if not chunk:
                 break
@@ -245,10 +246,14 @@ def serve(root, credentials):
                 break
         if any(secret in transcript for secret in secrets):
             failure = "credential-exposed"
-        if child_status is None:
+        while child_status is None:
             child, status = os.waitpid(pid, os.WNOHANG)
             if child:
                 child_status = status
+                break
+            if not refusal or not eof or time.monotonic() >= drain_deadline:
+                break
+            time.sleep(min(0.01, max(0, drain_deadline - time.monotonic())))
         attempts_complete = supplied == len(prompts) and (quick_image is None or confirmed)
         if matcher is not None and matcher.context.get("wrong_passphrase") and child_status is not None:
             attempts_complete = 1 <= supplied <= len(prompts)
