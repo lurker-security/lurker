@@ -72,9 +72,10 @@ def commands_closed(work, supervisors=()):
     return True
 
 
-def release_recorded_trees(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_boot=False):
-    """Release private files only after the native adapter verifies the stopped case."""
-    from .macos.macos_guard import case_directory
+def retained_grant(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_boot=False):
+    """Match the private case to the grant digest in the published evidence."""
+    from lurker_lab.common.records import bounded_regular_file, load_json
+    from lurker_lab.suites.macos.macos_guard import case_directory
 
     work = case_directory(job) / 'cases' / hashlib.sha256(key.encode()).hexdigest()
     if os.getuid() != os.geteuid() or not os.getuid() or work.resolve(strict=True) != work:
@@ -89,6 +90,14 @@ def release_recorded_trees(job, host, plan_sha256, key, recipe_sha256, sha256, *
     if (record['owner'] != expected or claim != identity or not after_boot and record['phase'] != 'retained'
             or record['pending'] or not set(record['trees']) <= set(TREES)):
         raise ValueError('Case identity or grant is incomplete')
+    if not after_boot and not commands_closed(work):
+        raise ValueError('The stopped case has an unresolved command')
+    return work, record
+
+
+def release_recorded_trees(*, sha256, after_boot=False, **grant):
+    """Release private files only after the native adapter verifies the stopped case."""
+    work, record = retained_grant(**grant, sha256=sha256, after_boot=after_boot)
     marker = work / 'resources-released.json'
     proof = {'sha256': sha256, 'released': True}
     if os.path.lexists(marker):
@@ -96,8 +105,6 @@ def release_recorded_trees(job, host, plan_sha256, key, recipe_sha256, sha256, *
                 or any(os.path.lexists(work / name) for name in record['trees'])):
             raise ValueError('The released case changed')
         return proof
-    if not after_boot and not commands_closed(work):
-        raise ValueError('The stopped case has an unresolved command')
     if record['trees']:
         case = SimpleNamespace(work=work, retained=[])
         if not cleanup_private_trees(case, tuple(record['trees']), expected=record['trees'])['clean']:

@@ -18,7 +18,7 @@ from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.interfaces.private_cleanup import grant_directories, private_payload
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.packages.retained_host import RELEASE_GRANTS, recorded_grants
-from lurker_lab.suites.resources import commands_closed, release_recorded_trees
+from lurker_lab.suites.resources import commands_closed, release_recorded_trees, retained_grant
 
 
 class ResourceTests(unittest.TestCase):
@@ -177,6 +177,14 @@ class ResourceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             release_recorded_trees(**grant)
         self.assertTrue((self.work / 'payload').exists())
+
+    def test_grant_check_does_not_release_the_files(self):
+        self.failed_removal()
+        grant = self.recovery()
+        self.assertEqual(retained_grant(**grant), (self.work, read_json(self.journal)))
+        self.assertTrue((self.work / 'payload/secret-name').exists())
+        with self.assertRaises(ValueError):
+            retained_grant(**(grant | {'sha256': '0' * 64}))
 
     def test_wrong_case_or_incomplete_command_cannot_authorize_release(self):
         self.interrupted_command()
