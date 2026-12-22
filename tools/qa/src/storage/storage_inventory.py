@@ -9,13 +9,13 @@ from lurker_lab.suites.netbsd import netbsd_smoke
 from lurker_lab.suites.openbsd import openbsd_smoke
 from lurker_lab.suites.interfaces.helper_recipe import helper_system
 from lurker_lab.suites.linux.linux_state import storage_state
-from lurker_lab.suites.freebsd.freebsd_state import storage_restored as freebsd_storage_restored
+from lurker_lab.suites.freebsd.freebsd_state import GELI_ZFS_KEY, storage_restored as freebsd_storage_restored
 from lurker_lab.suites.linux.linux_state import storage_restored as linux_storage_restored
 
 
-def restored(system, before, after):
+def restored(system, before, after, *, key=None):
     if system == 'FreeBSD':
-        return freebsd_storage_restored(before, after)
+        return freebsd_storage_restored(before, after, zfs=key == GELI_ZFS_KEY)
     if system == 'Linux':
         return linux_storage_restored(before, after)
     return before.get('valid') is True and after.get('valid') is True and after == before

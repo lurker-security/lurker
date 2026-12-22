@@ -69,7 +69,7 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
             else:facts['no_fixture_created']=True
             if not case.retained and (unused or facts['retired']):
                 _,after=capture_storage(case,inputs,identity,environment,'storage-after',cleanup=True)
-                facts['inventory_restored'] = restored(identity.system, before, after)
+                facts['inventory_restored'] = restored(identity.system, before, after, key=case.recipe['key'])
                 facts['clean']=facts['inventory_restored'] and (unused or facts['retired'])
     except (OSError,ValueError,KeyError,TypeError,RuntimeError) as error:
         facts['error_type']=type(error).__name__

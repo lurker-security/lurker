@@ -44,6 +44,28 @@ class FreeBsdInventoryParserTests(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertFalse(storage_restored(before, after | {'geom': parse_geom(change)}))
 
+    def test_zfs_file_accepts_only_both_new_empty_classes(self):
+        from lurker_lab.suites.storage.storage_inventory import restored
+
+        key = "freebsd/V01/geli/zfs/inner/file/mixed/cli/passphrase/aes/default"
+        volume = b'<class id="zv"><name>ZFS::ZVOL</name></class>'
+        device = b'<class id="zd"><name>ZFS::VDEV</name></class>'
+        before = {"valid": True, "mounts": ["/"], "geom": parse_geom(MESH)}
+
+        def observed(extra):
+            return before | {"geom": parse_geom(MESH.replace(b"<mesh>", b"<mesh>" + extra))}
+
+        after = observed(volume + device)
+        self.assertTrue(restored("FreeBSD", before, after, key=key))
+        self.assertFalse(restored("FreeBSD", before, after, key=key.replace("/zfs/", "/ufs2/")))
+        self.assertFalse(storage_restored(before, after))
+        self.assertFalse(storage_restored(after, before, zfs=True))
+        for extra in (volume, device, volume + device + volume.replace(b'"zv"', b'"other"'),
+                      volume + device.replace(b"</class>", b'<geom id="busy"/></class>'),
+                      volume + device.replace(b"ZFS::VDEV", b"UNRELATED")):
+            with self.subTest(extra=extra):
+                self.assertFalse(storage_restored(before, observed(extra), zfs=True))
+
     def test_assigned_partition_allows_only_alias_object_id_changes(self):
         uuid = 'a1fe5126-fc7d-4e14-a8e6-6cf8b7283e38'
         partition = {'disk_id': 'vtbd1', 'source': '/dev/vtbd1p1', 'serial': 'ASSIGNED', 'partition_uuid': uuid}

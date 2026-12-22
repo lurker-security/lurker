@@ -44,8 +44,11 @@ def parse_geom(content):
             "objects": len(ids)}
 
 
-def storage_restored(before, after):
-    """Compare native storage and permit only the automatic empty ELI class."""
+GELI_ZFS_KEY = "freebsd/V01/geli/zfs/inner/file/mixed/cli/passphrase/aes/default"
+
+
+def storage_restored(before, after, *, zfs=False):
+    """Permit only newly loaded, unused classes for this fixture."""
     if before.get("valid") is not True or after.get("valid") is not True:
         return False
     if before == after:
@@ -58,17 +61,19 @@ def storage_restored(before, after):
         current = ET.fromstring(after["geom"]["xml"])
         if original.tag != "mesh" or current.tag != "mesh":
             return False
-        if any(row.findtext("name") == "ELI" for row in original.findall("class")):
+        existing = {row.findtext("name") for row in original.findall("class")}
+        added = [row for row in current.findall("class") if row.findtext("name") not in existing]
+        names = {row.findtext("name") for row in added}
+        pair = {"ZFS::ZVOL", "ZFS::VDEV"}
+        if not added or len(names) != len(added):
             return False
-        new_classes = [row for row in current.findall("class") if row.findtext("name") == "ELI"]
-        if len(new_classes) != 1:
+        if names != {"ELI"} and not (zfs and names - {"ELI"} == pair):
             return False
-        eli = new_classes[0]
-        if len(eli) != 1 or set(eli.attrib) != {"id"} or len(eli[0]) or eli[0].attrib:
-            return False
-        if any(row.get("ref") == eli.get("id") for row in current.iter()):
-            return False
-        current.remove(eli)
+        for row in added:
+            if (len(row) != 1 or set(row.attrib) != {"id"} or len(row[0]) or row[0].attrib
+                    or any(item.get("ref") == row.get("id") for item in current.iter())):
+                return False
+            current.remove(row)
         return ET.tostring(original) == ET.tostring(current)
     except (KeyError, TypeError, ET.ParseError):
         return False
