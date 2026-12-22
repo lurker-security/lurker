@@ -6,12 +6,15 @@ or complete key. The report uses the same groups.
 ## Selection rules
 
 Use `lurker-test all --build BUILD_ID` for all eleven hosts.
-Add `--suite cli` to run all seven CLI groups without desktop or helper cases.
-Both selections include B05 and B06.
+The [module settings](../../tools/conf/test-modules.toml) disable desktop,
+physical disk and experimental filesystem tests. The coordinator and workers
+use the same settings from the tool package. Rebuild the tool after a change.
+The default and `--suite cli` run all seven CLI groups with B05 and B06.
+The inventory retains the disabled desktop groups for reference.
 Use `lurker-test pilot --build BUILD_ID --host HOST --suite GROUP` for a group.
-Use `all` as the host for all eleven. A pilot can select `cli` or `desktop`.
+Use `all` as the host for all eleven. Select only enabled groups.
 Repeat `--suite` to combine groups. Keep group selection separate from named
-development suites. For an individual procedure, use `--case S10`. For one
+development suites. For an individual procedure, use `--case A02`. For one
 variant, use its complete key on the applicable host. The CLI rejects an
 unavailable selection. A pilot with no selection uses the smoke suite.
 

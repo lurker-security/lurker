@@ -3,6 +3,7 @@
 !/.gitignore
 !/*.example
 !/test-exclusions.toml
+!/test-modules.toml
 !/*.example.yml
 !/group_vars/
 !/group_vars/*.yml

@@ -92,7 +92,9 @@ For source checks alone, run `lurker-build validate --repo . --commit HEAD`.
 ## 3. lurker-test
 
 Use the operation ID from Build. Start one command on the coordinator.
-It tests the installed CLI and desktop on all 11 hosts and waits for their reports.
+It runs the enabled CLI cases on all 11 hosts and waits for their reports.
+The [module settings](conf/test-modules.toml) disable the desktop, physical
+disk and experimental filesystem cases.
 
 ```bash
 lurker-test all --build BUILD_ID

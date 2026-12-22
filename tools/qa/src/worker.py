@@ -446,7 +446,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         raise ValueError("unsupported native case catalog")
     if qa:
         for recipe in frozen["catalog"]["recipes"].values():
-            require_product_scope(recipe)
+            require_product_scope(recipe, dispatch=True)
         selection = inventory.get("selection")
         if sorted(inventory["hosts"]) != plan["hosts"]:
             raise ValueError("package QA assignments differ from the plan")

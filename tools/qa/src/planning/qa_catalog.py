@@ -9,7 +9,7 @@ from .permissions import missing_permission
 from .exclusions import exclusions_by_case, match_exclusion
 from .groups import SELECTIONS, matches_group
 from .execution_order import execution_order
-from .product_scope import DISABLED_SUITES, exclusion, verify_coverage
+from .product_scope import DISABLED_GROUPS, DISABLED_SUITES, exclusion, verify_coverage
 from lurker_lab.suites.schema import plan_row
 
 
@@ -45,7 +45,7 @@ def pilot_catalog(hosts, suites, reboot_hosts):
     return catalog, [row for row in assigned if row["key"] in rows]
 
 
-def assigned_catalog(assignments, selection, exclusions=None):
+def assigned_catalog(assignments, selection, exclusions=None, *, dispatch=True):
     """Apply the same frozen host permissions at planning and worker validation."""
     hosts = sorted(assignments)
     reboot = {name for name, host in assignments.items() if host.get("allow_reboot") is True and name != "macos"}
@@ -55,7 +55,8 @@ def assigned_catalog(assignments, selection, exclusions=None):
         return campaign_catalog(hosts, selection["campaign"], stress_hosts=stress)
     if any((key.split("/")[1] if "/" in key else key) in {"B05", "B06"} for key in selection.get("cases", ())):
         raise ValueError("Installation and restoration are automatic. Select a product case.")
-    return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, exclusions=exclusions, **selection)
+    return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, exclusions=exclusions,
+                      dispatch=dispatch, **selection)
 
 
 def additional_recipes(host):
@@ -79,12 +80,14 @@ def additional_recipes(host):
 
 
 def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
-               historical=False, exclusions=None):
+               historical=False, exclusions=None, dispatch=False):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
     hosts = set(hosts)
     if not hosts or not hosts.issubset(HOST_IDS):
         raise ValueError("invalid QA host selection")
     groups = set(suites) & SELECTIONS
+    if dispatch and set(suites) & DISABLED_GROUPS:
+        raise ValueError("Desktop tests are disabled.")
     if groups and groups != set(suites):
         raise ValueError("Select product groups or a named pilot suite.")
     if tuple(suites) == ("all",) or groups:
@@ -101,7 +104,7 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
     excluded = {}
     for original in originals:
         row = {field: original[field] for field in ("host", "key", "id")}
-        if reason := exclusion(original):
+        if reason := exclusion(original, dispatch=dispatch):
             excluded[row["key"]] = excluded[row["id"]] = reason
             continue
         recipe = qa_recipe(original)

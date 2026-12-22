@@ -3,7 +3,6 @@
 from .catalog import LINUX
 
 
-ENABLED = False
 SUITES = frozenset({"linux-hammer2", "linux-ufs2-namespace", "linux-apfs", "distribution", "policy"})
 
 # Check the method as well as the OS. A name alone does not identify support.

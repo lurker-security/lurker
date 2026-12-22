@@ -11,7 +11,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.suites.packages.candidates import publish_candidates
 from lurker_lab.suites.planning.development_catalog import DEVELOPMENT_SUITES
-from lurker_lab.suites.planning.product_scope import DISABLED_SUITES
+from lurker_lab.suites.planning.product_scope import DISABLED_GROUPS, DISABLED_SUITES
 from lurker_lab.suites.planning.groups import SELECTIONS
 from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa
@@ -77,7 +77,7 @@ def main(argv=None):
     add_site_argument(packages)
     packages.add_argument("--build", metavar="BUILD_ID", required=True)
     packages.add_argument("--suite", choices=("all", "cli"), default="all",
-                          help="run every product case or only CLI cases on all hosts")
+                          help="run all enabled cases or only CLI cases on all hosts")
     from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
     campaign = commands.add_parser("campaign", help="run one native campaign on a disposable host")
     add_site_argument(campaign)
@@ -89,7 +89,8 @@ def main(argv=None):
     add_site_argument(pilot)
     pilot.add_argument("--build", metavar="BUILD_ID", required=True)
     pilot.add_argument("--host", required=True, help="one configured host ID or all")
-    pilot.add_argument("--suite", action="append", choices=sorted(set(DEVELOPMENT_SUITES) - DISABLED_SUITES | SELECTIONS | {"all"}))
+    enabled = (set(DEVELOPMENT_SUITES) | SELECTIONS | {"all"}) - DISABLED_SUITES - DISABLED_GROUPS
+    pilot.add_argument("--suite", action="append", choices=sorted(enabled))
     pilot.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
     abort = commands.add_parser("abort", help="stop this round after each active case and publish a partial report")
     add_site_argument(abort)

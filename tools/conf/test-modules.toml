@@ -1,0 +1,4 @@
+# The coordinator and host workers use the copy in the same tool package.
+desktop = false
+physical_disk = false
+experimental_filesystems = false

@@ -38,6 +38,8 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(retries.call_count, len(HOST_IDS))
             archive, = (root / "lab/test/rounds").iterdir()
             plan = read_json(archive / "round.json")
+            self.assertEqual(read_json(archive / "inventory.json")["selection"], {"suites": ["cli"]})
+            self.assertEqual({row["key"].split("/")[7] for row in plan["plan"]}, {"cli", "none"})
             self.assertEqual(datetime.fromisoformat(plan["deadline"]) - datetime.fromisoformat(plan["created"]), timedelta(hours=12))
             audit = read_json(archive / "reports/1/results.json")
             result = replay_snapshot(archive, 1)

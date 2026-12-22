@@ -1,17 +1,29 @@
 """Use the same installed product boundary for selection and dispatch."""
 
+import tomllib
+
+from lurker_lab.common.assets import asset_bytes
 from . import experimental_filesystems, physical_disk
+from .groups import SELECTIONS, case_group
 
 
+MODULES = tomllib.loads(asset_bytes("_assets/test-modules.toml").decode())
+if (MODULES.keys() != {"desktop", "physical_disk", "experimental_filesystems"}
+        or type(MODULES["desktop"]) is not bool or MODULES["physical_disk"] is not False
+        or MODULES["experimental_filesystems"] is not False):
+    raise ValueError("Invalid test modules. Physical disk and experimental filesystem tests must stay disabled.")
 DISABLED_SUITES = physical_disk.SUITES | experimental_filesystems.SUITES | {"dragonfly-abi"}
+DISABLED_GROUPS = set() if MODULES["desktop"] else {g for g in SELECTIONS if g.startswith("desktop")} | {"linux-wayland"}
 RETIRED = {"B01", "B02", "B03", "B04", "R05", "Y03", "Y05", "L04", "N04", "Y01"}
 
 
-def exclusion(recipe):
+def exclusion(recipe, *, dispatch=False):
     host, identifier, backend, filesystem, *_ = recipe["key"].split("/")
-    if not physical_disk.ENABLED and physical_disk.contains(recipe):
+    if dispatch and case_group(recipe["key"]) in DISABLED_GROUPS:
+        return "desktop tests are disabled"
+    if not MODULES["physical_disk"] and physical_disk.contains(recipe):
         return "physical disk tests are disabled"
-    if not experimental_filesystems.ENABLED and experimental_filesystems.contains(recipe):
+    if not MODULES["experimental_filesystems"] and experimental_filesystems.contains(recipe):
         return "experimental filesystem tests are disabled"
     if identifier in RETIRED or (identifier == "F01" and filesystem == "ufs2"):
         return "retired procedure"
@@ -20,8 +32,8 @@ def exclusion(recipe):
     return None
 
 
-def require_product_scope(recipe):
-    reason = exclusion(recipe)
+def require_product_scope(recipe, *, dispatch=False):
+    reason = exclusion(recipe, dispatch=dispatch)
     if reason:
         raise ValueError(f"{recipe['key']} is unavailable. {reason}")
 

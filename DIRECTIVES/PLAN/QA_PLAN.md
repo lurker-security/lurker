@@ -22,8 +22,9 @@ Setup, Build and packaging tests outside this work.
 
 ## 1. Centralize resource management in the Test Executor
 
-- [ ] Disable the desktop, physical disk and experimental filesystem modules.
-  Verify default selection, explicit selection and worker checks.
+- [x] Disable the desktop, physical disk and experimental filesystem modules.
+  The 32 selection, report and package checks passed. The plan contains
+  1,787 CLI cases and 22 host operations. Check the installed run below.
 - [ ] Use the existing [worker](../../tools/qa/src/worker.py) as the executor.
   Run all 11 hosts in parallel. Run one executor per host per round.
   Start one case at a time in a child process. Preserve the planned order

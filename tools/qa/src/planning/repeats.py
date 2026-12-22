@@ -94,7 +94,7 @@ def read_repeat(root):
         raise ValueError("comparison requires a complete suite")
     if any("allow_hardware_stress_tests" in entry for entry in hosts.values()):
         rules = inventory.get("exclusions", inventory.get("gnupg_add_recipients"))
-        catalog, rows = assigned_catalog(hosts, selection, rules)
+        catalog, rows = assigned_catalog(hosts, selection, rules, dispatch=False)
     else:
         # Offline comparison only. Old site keys never grant permission to launch.
         reboot = {name for name, row in hosts.items() if row.get("allow_reboot", row.get("reboot_guest"))}

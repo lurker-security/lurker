@@ -1,7 +1,5 @@
 """Keep disk and partition procedures outside installed file tests."""
 
-# A site permission cannot enable this module.
-ENABLED = False
 SUITES = frozenset({
     "freebsd-device-storage", "openbsd-device-storage", "netbsd-wedge",
     "dragonfly-device", "dragonfly-disk-metadata",

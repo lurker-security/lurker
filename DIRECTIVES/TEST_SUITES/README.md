@@ -6,7 +6,8 @@ Run this command in Bash on the coordinator. Use the ID of a published release.
 lurker-test all --build BUILD_ID
 ```
 
-For a CLI round on all 11 hosts, use this command instead.
+The [module settings](../../tools/conf/test-modules.toml) currently enable
+only the CLI. To select the CLI explicitly on all 11 hosts, use this command.
 
 ```bash
 lurker-test all --build BUILD_ID --suite cli
@@ -24,7 +25,8 @@ Use the [tool guide](../../tools/README.md) for installation and
 
 ## Scope
 
-The suite tests the installed CLI and desktop. B05 checks the supplied release
+The suite tests the installed CLI. The desktop module is disabled.
+B05 checks the supplied release
 and uses or installs it. B06 restores the initial installation. These two
 host operations do not increase product case counts. [Setup](../ENVIRONMENT_SETUP/README.md)
 and [Build](../BUILD_AND_PACKAGING/README.md) have their own commands.

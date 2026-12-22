@@ -8,6 +8,36 @@ from lurker_lab.suites.planning.qa_catalog import assigned_catalog, qa_catalog
 
 
 class PermissionSelection(unittest.TestCase):
+    def test_disabled_modules_stay_out_of_live_plans_and_worker_dispatch(self):
+        from lurker_lab.suites.planning.product_scope import MODULES, require_product_scope
+
+        self.assertEqual(MODULES, dict(desktop=False, physical_disk=False, experimental_filesystems=False))
+        hosts = {name: {"allow_reboot": True} for name in HOST_IDS}
+        catalog, rows = assigned_catalog(hosts, {})
+        self.assertEqual(rows, assigned_catalog(hosts, {"suites": ["cli"]})[1])
+        self.assertEqual({r["key"].split("/")[7] for r in rows}, {"cli", "none"})
+        for r in catalog["recipes"].values():
+            require_product_scope(r, dispatch=True)
+        for suite in ("smoke", "frontend", "regression"):
+            _, pilot = assigned_catalog({"debian": {}}, {"suites": [suite]})
+            self.assertEqual({r["key"].split("/")[7] for r in pilot}, {"cli", "none"})
+
+    def test_desktop_recipes_remain_readable_but_cannot_run(self):
+        from lurker_lab.suites.planning.product_scope import require_product_scope
+
+        hosts = {"debian": {}}
+        catalog, rows = assigned_catalog(hosts, {"suites": ["desktop"]}, dispatch=False)
+        for suite in ("desktop", "desktop-ui", "desktop-helper", "desktop-features", "linux-wayland"):
+            with self.assertRaisesRegex(ValueError, "disabled"):
+                assigned_catalog(hosts, {"suites": ["cli", suite]})
+        for frontend in ("desktop", "cli-desktop-cli", "helper"):
+            row = next(row for row in rows if row["key"].split("/")[7] == frontend)
+            with self.assertRaisesRegex(ValueError, "disabled"):
+                require_product_scope(catalog["recipes"][row["recipe_sha256"]], dispatch=True)
+            for selection in (row["key"], row["id"]):
+                with self.assertRaisesRegex(ValueError, "disabled"):
+                    assigned_catalog(hosts, {"cases": ["A01", selection]})
+
     def test_package_qa_never_constructs_source_or_build_cases(self):
         with patch("lurker_lab.suites.planning.catalog.archive_definitions", side_effect=AssertionError):
             for suites in (["smoke"], ["file"], ["all"]):
@@ -75,7 +105,8 @@ class PermissionSelection(unittest.TestCase):
 
     def test_mac_refusals_and_recovery_use_stable_installed_fixtures(self):
         from collections import Counter
-        catalog, rows = assigned_catalog({"macos": {"devices": []}}, {})
+        # Check the complete definitions, including the inactive S07 recipe.
+        catalog, rows = assigned_catalog({"macos": {"devices": []}}, {}, dispatch=False)
         negative = {"R07": "credential-refusals", "R08": "changed-keyfile",
                     "M02": "apple-refusal"}
         expected = {"E10": 3, "E11": 2, "R03": 3, "R07": 1, "R08": 1, "S07": 1,
