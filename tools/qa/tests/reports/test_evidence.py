@@ -108,6 +108,22 @@ class PublicEvidenceTests(unittest.TestCase):
         records[names[1]]["protocol_valid"] = False
         self.assertIsNone(file_diagnosis(case, bundle, "test"))
 
+    def test_access_diagnosis_reports_only_successful_open_modes(self):
+        from lurker_lab.suites.reports.evidence import access_diagnosis
+        for step, label in (("macos-unrelated-payload-denied", "directory-unrelated-observation"),
+                            ("directory-unrelated-access-denied", "directory-unrelated-observation"),
+                            ("bsd-unrelated-access-denied", "bsd-unrelated-access-observation"),
+                            ("unrelated-access-denied", "unrelated-credentials")):
+            case = SimpleNamespace(first_step=step, observation={"evidence": [f"evidence/test-{label}.json"]})
+            results = {"open-page-read": 0, "open-page-write": 0, "private-name": 0}
+            bundle = SimpleNamespace(json=lambda _: {"observed": {"observations": results}})
+            self.assertEqual(access_diagnosis(case, bundle, "test"),
+                             "The access check opened the test file for reading and writing.")
+            results["open-page-read"] = 13
+            self.assertEqual(access_diagnosis(case, bundle, "test"), "The access check opened the test file for writing.")
+            results["open-page-write"] = False
+            self.assertIsNone(access_diagnosis(case, bundle, "test"))
+
     def test_unavailable_case_has_no_manufactured_evidence(self):
         recipe = desktop_controls_recipe("debian")
         files = {}

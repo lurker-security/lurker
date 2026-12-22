@@ -84,6 +84,26 @@ def command_diagnosis(case, bundle, stem):
     return None
 
 
+def access_diagnosis(case, bundle, stem):
+    if case.first_step not in {"macos-unrelated-payload-denied", "directory-unrelated-access-denied",
+                               "bsd-unrelated-access-denied", "unrelated-access-denied"}:
+        return None
+    for label in ("directory-unrelated-observation", "bsd-unrelated-access-observation", "unrelated-credentials"):
+        name = f"evidence/{stem}-{label}.json"
+        if name not in case.observation["evidence"]:
+            continue
+        record = bundle.json(name)
+        probe = record.get("observed") if isinstance(record, dict) else None
+        results = probe.get("observations") if isinstance(probe, dict) else None
+        if not isinstance(results, dict):
+            return None
+        modes = [mode for action, mode in (("open-page-read", "reading"), ("open-page-write", "writing"))
+                 if type(results.get(action)) is int and results[action] == 0]
+        if modes:
+            return "The access check opened the test file for " + " and ".join(modes) + "."
+    return None
+
+
 def diagnosis(case, bundle, stem):
     receipt = case.observation
     if case.status == "NOT APPLICABLE":
@@ -103,7 +123,7 @@ def diagnosis(case, bundle, stem):
         if detail:
             return detail
     if case.status == "FAIL":
-        detail = command_diagnosis(case, bundle, stem)
+        detail = command_diagnosis(case, bundle, stem) or access_diagnosis(case, bundle, stem)
         if detail:
             return detail
     if case_key(case.key)[1] in {"S09", "S10"}:
