@@ -141,6 +141,67 @@ class StorageRecoveryTests(unittest.TestCase):
         case['evidence'] = case['evidence'][:4]
         self.assertEqual(read()['mount'], records['first-native-mount'])
 
+    def test_first_mount_without_an_observation_requires_the_original_session(self):
+        target = MagicMock(owner={'token': 'token'})
+        key = 'freebsd/directory'
+        transaction = hashlib.sha256(('token' + key).encode()).hexdigest()[:32]
+        point = self.work / 'payload/mount'
+        point.parent.mkdir(mode=0o700)
+        intent = self.work / 'release-storage'
+        backing = dict(transaction=transaction, directory={'path': str(self.work / 'data')})
+        terminal = dict(exit=0, argv=['inert'], prompts=1, process={'pid': 123},
+                        started='2026-12-22T12:47:21.980Z', ended='2026-12-22T12:47:22.312Z')
+        atomic_json(self.work / 'write/observation.json', terminal)
+        retained = dict(kind='freebsd-preferences-backing', transaction=transaction, reason='protocol')
+        records = {'preferences-prepare-backing-observation': backing, 'preferences-storage-granted': {},
+                   'write-terminal': terminal, 'write-mount-error': {'problem': 'observer unavailable'},
+                   'retained-resources': {'resources': [retained]}}
+        case = dict(key=key, steps=[{'id': 'write-mount-identified', 'status': 'FAIL'}],
+                    evidence=['evidence/abc-' + label + '.json' for label in records])
+
+        def read():
+            return directory_observation(target, case, self.work, lambda _, label: records[label], 'V02', 'freebsd')
+
+        request = self.request | read()
+        self.assertNotIn('mount', request)
+        records['write-mount-error']['problem'] = '[Errno 6] Device not configured'
+        self.assertIsNone(read())
+        grant = dict(transaction=transaction, backend='gocryptfs', filesystem='ext4', backing=backing['directory'],
+                     mountpoint=str(point), underlay={'inode': 23}, cipher={'inode': 24})
+        record = dict(trees={'payload': directory_id(point.parent)}, directory=grant)
+        fixture = MagicMock(transaction=transaction, backend='gocryptfs', filesystem='ext4')
+        fixture.cli_argv.return_value = terminal['argv']
+        fixture.backing_action.return_value = backing
+        fixture.observe_mount.return_value = {'mount_id': 'original'}
+        fixture.cleanup.return_value = (True, True)
+        identity = MagicMock(system='FreeBSD', uid=os.getuid())
+        self.enterContext(patch('lurker_lab.suites.freebsd.freebsd_preferences.FreeBSDPreferences', return_value=fixture))
+        self.enterContext(patch('lurker_lab.suites.storage.storage_inventory.directory_runtime'))
+        bind = self.enterContext(patch('lurker_lab.suites.directories.worker_loss.bound_worker_session'))
+        session = dict(name='session-123-1797943642200000000', journal={'inode': 42})
+
+        def release():
+            resume_directory(request, self.work, record, None, identity, None, intent)
+
+        for name in ('session-124-1797943642200000000', 'session-123-1797943642400000000'):
+            bind.return_value = {'name': name}
+            with self.assertRaisesRegex(ValueError, 'original CLI command'):
+                release()
+        bind.side_effect = [session, session | {'journal': {'inode': 43}}]
+        with self.assertRaisesRegex(ValueError, 'session changed'):
+            release()
+        record['directory'] = grant | {'mount': None}
+        with self.assertRaisesRegex(ValueError, 'grant changed'):
+            release()
+        fixture.cleanup.assert_not_called()
+        self.assertFalse(intent.exists())
+        record['directory'] = grant
+        bind.side_effect = [session, session]
+        release()
+        self.assertEqual(fixture.original_mount, fixture.observe_mount.return_value)
+        fixture.cleanup.assert_called_once_with(request['before'])
+        self.assertTrue(intent.is_dir())
+
     def test_only_the_observed_directory_session_can_close(self):
         point = self.work / 'payload/mount'
         point.parent.mkdir(mode=0o700)

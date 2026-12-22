@@ -210,6 +210,14 @@ mount identity, match the managed session, source and native FUSE mount.
 Use the installed CLI to close that source. Require the same directory
 after close. Keep the failure. Retain the lock if a check fails.
 
+On FreeBSD, verify the compiled mount observer before the first grant.
+Check its identity again for each observation. If the first mount succeeds
+but the observation fails, keep the failure. Recovery must match the
+recorded command, the original backing and the private grant. The session
+name must match the CLI process and the command time interval. Use a new
+observer to verify the mount. Check the same session and both processes
+again before the normal close. A changed record prevents release.
+
 FreeBSD can also keep a Cryptomator session after a failed start without
 a mount. Verify the original command, source and mount directory.
 If the managed process is active, use the normal CLI close once.

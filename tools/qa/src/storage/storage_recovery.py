@@ -34,7 +34,7 @@ def open_grant(target, row, case, work, evidence):
         return None
     grant, = target.grants
     package = evidence('B05', 'package-inventory')
-    expected_exit = 1 if 'directory' in original and original['mount'] is None else 0
+    expected_exit = 1 if 'mount' in original and original['mount'] is None else 0
     if (grant['key'] != case['key'] or case['key'] != row['key'] or case['cleanup'] != 'retained' or case['status'] != 'FAIL'
             or package['sha256'] != case['artifact_sha256'] or before['valid'] is not True
             or recipe['cleanup'] != 'release-owned-storage' or terminal['exit'] != expected_exit or terminal['status'] != 'completed'
@@ -55,24 +55,35 @@ def directory_observation(target, case, work, evidence, name, host):
         return None
     phase = terminals[-1].removesuffix('-terminal')
     terminal = evidence(name, terminals[-1])
-    if phase + '-backing-observation' not in labels:
-        return None
-    if host == 'freebsd' and terminal['exit'] == 1 and terminal['argv'][1:4] == ['mount', '--method', 'cryptomator']:
-        mount = None
+    backing_label = phase + '-backing-observation'
+    observed = {}
+    if backing_label not in labels:
+        # A failed observer can leave the first successful mount without a
+        # snapshot. Require the original CLI session before obtaining one.
+        if (host != 'freebsd' or phase not in {'first', 'write'} or terminal['exit'] != 0
+                or terminal['prompts'] != 1 or phase + '-mount-error' not in labels
+                or 'preferences-storage-granted' not in labels or phase + '-native-mount' in labels
+                or case['steps'][-1]['id'] != phase + '-mount-identified' or case['steps'][-1]['status'] != 'FAIL'
+                or evidence(name, phase + '-mount-error')['problem'].startswith('[Errno 6]')):
+            return None
+        backing_label = 'preferences-prepare-backing-observation'
+    elif host == 'freebsd' and terminal['exit'] == 1 and terminal['argv'][1:4] == ['mount', '--method', 'cryptomator']:
+        observed['mount'] = None
     elif any(s['id'] == phase + '-mount-identified' and s['status'] == 'PASS' for s in case['steps']):
         mount = evidence(name, phase + ('-native-mount' if phase + '-native-mount' in labels else '-mount'))
         if mount['mountpoint'] != str(work / 'payload/mount'):
             raise ValueError('The directory mount point changed')
+        observed['mount'] = mount
     else:
         return None
     transaction = hashlib.sha256((target.owner['token'] + case['key']).encode()).hexdigest()[:32]
     retained = dict(kind=host + '-preferences-backing', transaction=transaction, reason='protocol')
-    backing = evidence(name, phase + '-backing-observation')
+    backing = evidence(name, backing_label)
     if (backing['transaction'] != transaction
             or backing != evidence(name, 'preferences-prepare-backing-observation')
             or evidence(name, 'retained-resources')['resources'] != [retained]):
         raise ValueError('The directory mount or its backing changed')
-    return dict(transaction=transaction, directory=backing, mount=mount, phase=phase, terminal=terminal)
+    return dict(transaction=transaction, directory=backing, phase=phase, terminal=terminal, **observed)
 
 
 def vault_observation(target, case, work, evidence, name, recipe):
@@ -119,7 +130,7 @@ def resume_directory(request, work, record, case, identity, inputs, intent):
     fixture.point = work / 'payload/mount'
     fixture.backing = request['directory']
     fixture.vault = Path(fixture.backing['directory']['path']) / 'vault'
-    fixture.underlay, fixture.cipher, fixture.original_mount = grant['underlay'], grant['cipher'], grant['mount']
+    fixture.underlay, fixture.cipher, fixture.original_mount = grant['underlay'], grant['cipher'], grant.get('mount')
     terminal = request['terminal']
     fixture.reopen = '--method' not in terminal['argv']
     if (fixture.transaction != grant['transaction'] or fixture.transaction != request['transaction']
@@ -130,9 +141,28 @@ def resume_directory(request, work, record, case, identity, inputs, intent):
             or terminal['argv'] != fixture.cli_argv('mount', [fixture.vault, fixture.point])
             or load_json(bounded_regular_file(work / phase / 'observation.json', 4 * 1024 * 1024)) != terminal
             or fixture.backing_action('observe', 'release-backing') != fixture.backing
-            or grant['mount'] != request['mount']):
+            or ('mount' in grant) != ('mount' in request) or grant.get('mount') != request.get('mount')):
         raise ValueError('The original directory grant changed')
-    if grant['mount'] is None:
+    if 'mount' not in grant:
+        from lurker_lab.suites.directories.worker_loss import bound_worker_session
+        from lurker_lab.suites.schema import timestamp
+        from lurker_lab.suites.storage.storage_inventory import directory_runtime
+
+        if (identity.system != 'FreeBSD' or 'processes' in grant or phase not in {'first', 'write'}
+                or terminal['exit'] != 0 or terminal['prompts'] != 1 or not fixture.mounted()):
+            raise ValueError('The first directory mount is unresolved')
+        args = (directory_runtime(), identity.uid, fixture.vault, fixture.point, fixture.backend, fixture.cipher)
+        binding = bound_worker_session(*args)
+        created_ms = int(binding['name'].rsplit('-', 1)[1]) // 1_000_000
+        start_ms, end_ms = (round(timestamp(terminal[key]).timestamp() * 1000) for key in ('started', 'ended'))
+        if (not binding['name'].startswith(f"session-{terminal['process']['pid']}-")
+                or not start_ms <= created_ms <= end_ms):
+            raise ValueError('The session does not belong to the original CLI command')
+        fixture.original_mount = fixture.observe_mount()
+        if bound_worker_session(*args) != binding:
+            raise ValueError('The session changed during mount verification')
+        intent.mkdir(mode=0o700)
+    elif grant['mount'] is None:
         if (identity.system != 'FreeBSD' or terminal['exit'] != 1 or not close_pending_session(fixture, intent, terminal)
                 or fixture.mounted() or fixture.session_remains()):
             raise ValueError('The pending folder session is unresolved')
@@ -169,7 +199,7 @@ def resume_release(request):
             return proof
         # A failed normal close cannot repeat. Only the stopped journal can remain.
         previous = list(work.glob('release-*/work/' + work.name))
-        if ('directory' not in request or request['mount'] is not None or any(intent.iterdir()) or not previous
+        if ('mount' not in request or request['mount'] is not None or any(intent.iterdir()) or not previous
                 or not all(commands_closed(path) for path in previous)):
             raise ValueError('A previous cleanup close is unresolved')
     identity = Identity(**request['identity'])
