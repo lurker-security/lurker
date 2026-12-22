@@ -139,10 +139,15 @@ release failed only this check, compare the original retirement record
 and the final native inventory with the current values. Restore the
 installation only if both match. Do not repeat a file operation.
 
-For FreeBSD R02 and V02, a CryFS mount can become unreadable after the CLI exits.
+On FreeBSD, a CryFS mount can become unreadable after the first open.
 Verify the original backing file, filesystem, session and mount. Check that the backend
 and supervisor have exited. Use the installed CLI to close the original
 source as the test user. If the session or mount remains, keep the lock.
+
+If the first FreeBSD Cryptomator open fails before the CLI saves the
+mount identity, match the managed session, source and native FUSE mount.
+Use the installed CLI to close that source. Require the same directory
+after close. Keep the failure. Retain the lock if a check fails.
 
 For Mac R03, wait for FSKit to remove the test mount. Verify the recorded
 directory method and session, the private CLI and the original APFS image.

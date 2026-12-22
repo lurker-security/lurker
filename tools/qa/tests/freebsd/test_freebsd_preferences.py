@@ -25,11 +25,11 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         life.case = Mock(status="FAIL", retained=[], recipe={"id": "V02"}, steps=[{"id": "write-mount-identified"}])
         life.point, life.probe = Path("/mnt/test"), Mock()
         life.probe.read_mount.side_effect = OSError(errno.ENXIO, "unreadable")
-        life.close_unreadable = Mock(return_value=False)
+        life.close_failed_mount = Mock(return_value=False)
         with patch.object(DirectoryPreferences, "cleanup", return_value=(True, True)) as cleanup:
             self.assertEqual(life.cleanup({}), (False, False))
             cleanup.assert_not_called()
-            life.close_unreadable.return_value = True
+            life.close_failed_mount.return_value = True
             self.assertEqual(life.cleanup({}), (True, True))
             cleanup.assert_called_once()
             for change in (dict(retained=["terminal"]), dict(status="PASS"), dict(steps=[{"id": "other"}])):
@@ -40,7 +40,31 @@ class FreeBSDPreferencesTests(unittest.TestCase):
             life.backend = "cryfs"
             life.probe.read_mount.side_effect = OSError(errno.EPERM, "denied")
             life.cleanup({})
-            self.assertEqual(life.close_unreadable.call_count, 2)
+            self.assertEqual(life.close_failed_mount.call_count, 2)
+
+    def test_only_a_failed_first_mount_can_request_a_managed_close(self):
+        from lurker_lab.suites.freebsd.freebsd_preferences import FreeBSDPreferences
+
+        life = FreeBSDPreferences.__new__(FreeBSDPreferences)
+        life.backend, life.vault, life.point = "cryptomator", Path("vault"), Path("point")
+        step = {"id": "write-exit", "observed": 1}
+        life.case = Mock(status="FAIL", retained=[], recipe={"id": "V02"}, steps=[step])
+        life.close_failed_mount = Mock(return_value=False)
+        with patch.object(DirectoryPreferences, "cleanup", return_value=(True, True)) as cleanup, \
+                patch("lurker_lab.suites.freebsd.freebsd_preferences.case_sessions") as sessions:
+            sessions.return_value = [{"mount_identity": None}]
+            self.assertEqual(life.cleanup({}), (False, False))
+            cleanup.assert_not_called()
+            life.close_failed_mount.return_value = True
+            self.assertEqual(life.cleanup({}), (True, True))
+            for change in (dict(retained=["terminal"]), dict(status="PASS"),
+                           dict(steps=[step | {"observed": 0}]), dict(steps=[step | {"id": "wrong-exit"}])):
+                with patch.multiple(life.case, **change):
+                    life.cleanup({})
+            for records in ([], [{"mount_identity": "bound"}]):
+                sessions.return_value = records
+                life.cleanup({})
+            self.assertEqual(life.close_failed_mount.call_count, 2)
 
     def test_unreadable_close_requires_the_same_backing_and_session(self):
         from lurker_lab.suites.freebsd.freebsd_preferences import FreeBSDPreferences
@@ -57,21 +81,21 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         life.backing = {"directory": {"device": life.cipher["device"]}}
         life.backing_action = Mock(return_value={})
         life.session_remains = Mock(return_value=False)
-        self.assertFalse(life.close_unreadable())
+        self.assertFalse(life.close_failed_mount())
         life.backing_action.return_value = life.backing
-        self.assertFalse(life.close_unreadable())
+        self.assertFalse(life.close_failed_mount())
         life.case.cleanup_operation.assert_not_called()
         life.session_remains.return_value = True
         log = root / "log"
         log.write_text(json.dumps(dict(closed=True, source=str(life.vault))))
         life.case.cleanup_operation.return_value = dict(status="completed", exit=0, log=str(log))
-        self.assertTrue(life.close_unreadable())
+        self.assertTrue(life.close_failed_mount())
         request = json.loads(life.case.cleanup_operation.call_args.kwargs["control_input"])
         self.assertEqual(request["source"], str(life.vault))
         self.assertEqual(request["point"], str(life.point))
         self.assertEqual(request["sha256"], "original")
         life.case.cleanup_operation.return_value["exit"] = 1
-        self.assertFalse(life.close_unreadable())
+        self.assertFalse(life.close_failed_mount())
 
     def test_cryfs_create_allows_for_the_temporary_mount_and_close(self):
         lifecycle = DirectoryPreferences.__new__(DirectoryPreferences)

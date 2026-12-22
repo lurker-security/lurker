@@ -120,35 +120,45 @@ class FreeBSDPreferences(DirectoryPreferences):
 
     def cleanup(self, before):
         case = self.case
-        failed = {"V02": "write-mount-identified", "R02": "first-mount-identified"}
-        if (self.backend == "cryfs" and not case.retained and case.status == "FAIL" and case.steps
-                and case.steps[-1]["id"] == failed.get(case.recipe["id"])):
+        phase = {"V02": "write", "R03": "write", "R02": "first", "V04": "first",
+                 "V05": "first", "V06": "first", "R07": "credential-open"}.get(case.recipe["id"])
+        if not phase or case.retained or case.status != "FAIL" or not case.steps:
+            return super().cleanup(before)
+        last = case.steps[-1]
+        if self.backend == "cryptomator" and last["id"] == phase + "-exit" and last["observed"] == 1:
+            try:
+                sessions = case_sessions(self.vault, self.point)
+                if sessions and sessions[0]["mount_identity"] is None and not self.close_failed_mount():
+                    return False, False
+            except (OSError, ValueError, KeyError, TypeError):
+                return False, False
+        if self.backend == "cryfs" and last["id"] == phase + "-mount-identified":
             try:
                 self.probe.read_mount(str(self.point))
             except OSError as error:
-                if error.errno == errno.ENXIO and not self.close_unreadable():
+                if error.errno == errno.ENXIO and not self.close_failed_mount():
                     return False, False
             except (ValueError, KeyError, TypeError):
                 return False, False
         return super().cleanup(before)
 
-    def close_unreadable(self):
+    def close_failed_mount(self):
         from .freebsd_folder_close import close_program
 
         try:
-            if (self.backing_action("observe", "unreadable-backing", cleanup=True) != self.backing
+            if (self.backing_action("observe", "failed-mount-backing", cleanup=True) != self.backing
                     or mount_root_metadata(self.vault.lstat()) != self.cipher or not self.session_remains()):
                 return False
             request = dict(backend=self.backend, point=str(self.point), source=str(self.vault), uid=self.identity.uid,
                            device=self.backing["directory"]["device"],
                            sha256=self.installed["files"]["usr/local/bin/lurker"]["sha256"])
-            result = self.case.cleanup_operation("unreadable-cryfs", [self.admin, "-I", "-S", "-B", "-c", close_program()],
+            result = self.case.cleanup_operation("failed-mount-close", [self.admin, "-I", "-S", "-B", "-c", close_program()],
                                                  self.case.work, self.environment, timeout_seconds=420,
                                                  control_input=json_bytes(request))
             return (result["status"] == "completed" and result["exit"] == 0 and not self.case.retained
                     and load_json(bounded_regular_file(result["log"], 4096)) == dict(closed=True, source=str(self.vault)))
         except (OSError, ValueError, KeyError, TypeError) as error:
-            self.case.add_evidence("unreadable-cryfs-error", {"problem": str(error)})
+            self.case.add_evidence("failed-mount-close-error", {"problem": str(error)})
             return False
 
     def observe_mount(self):
