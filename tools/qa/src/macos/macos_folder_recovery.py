@@ -21,6 +21,7 @@ def retained_mount(case, evidence, probe):
     if (backend not in {"cryfs", "gocryptfs", "cryptomator"}
             or case["key"] != f"macos/R03/{backend}/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default"
             or case["status"] != "FAIL" or case["cleanup"] != "retained"
+            or f"evidence/{prefix}-cleanup-fault-session-command.json" in case.get("evidence", [])
             or any(s["status"] != "PASS" for s in case["steps"][:-1])
             or [(s["id"], s["status"]) for s in case["steps"][-3:]] != [
                 ("fault-target-exited", "PASS"), ("fault-close-reported", "PASS"), ("fault-session-removed", "FAIL")]
@@ -87,7 +88,7 @@ def verified_fence(request, root, point, processes):
     return metadata | {"mode": 0o40700}
 
 
-def close_session(request, root, source, point, processes):
+def close_session(request, root, source, point, processes, *, close=None):
     import os
     import subprocess
 
@@ -121,10 +122,14 @@ def close_session(request, root, source, point, processes):
             raise ValueError("The Mac session, ciphertext or CLI changed.")
         if fenced:
             expected = verified_fence(request, root, point, processes)
-        result = subprocess.run([request["cli"], "unmount", "--method", backend, str(source)],
-                                stdin=subprocess.DEVNULL, capture_output=True)
-        if result.returncode != 1 or not (b"Backend did not confirm a clean close" in result.stderr
-                                         or b"Backend exit result is unavailable" in result.stderr):
+        argv = [request["cli"], "unmount", "--method", backend, str(source)]
+        if close is None:
+            result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True)
+            code, output = result.returncode, result.stderr
+        else:
+            code, output = close(argv)
+        if code != 1 or not (b"Backend did not confirm a clean close" in output
+                             or b"Backend exit result is unavailable" in output):
             raise ValueError("The CLI did not report the lost backend.")
     if (not unmounted() or processes.info(binding["monitor"]["pid"]) is not None
             or fenced and (mount_root_metadata(point.lstat()) != expected or any(point.iterdir()))

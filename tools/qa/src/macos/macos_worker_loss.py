@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import signal
+import subprocess
 import time
 
 from lurker_lab.common.transport.local import LocalTransport
@@ -63,6 +64,7 @@ def wait_until(predicate, timeout=20):
 class MacWorkerLoss(MacDirectoryStorage):
     interrupted = False
     require_signal = False
+    busy_session = None
 
     def run(self):
         try:
@@ -163,6 +165,10 @@ class MacWorkerLoss(MacDirectoryStorage):
                         argv=argv, exit_value=result['exit'], log=result['published_log'],
                         failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
         output = bounded_regular_file(result['log'], 65536)
+        if (self.case.recipe['id'] == 'R03'
+                and b'Directory is busy or native unmount failed; session preserved.' in output):
+            self.busy_session = binding
+            self.case.add_evidence('fault-busy', dict(session_preserved=True))
         released = (not self.probe.mount_present(self.mountpoint) and self.plaintext_closed('fault-closed')
                     and mount_root_metadata(Path(self.mountpoint).lstat()) == self.underlay)
         self.case.check('fault-session-removed', released and self.runtime_released(binding, output))
@@ -173,12 +179,47 @@ class MacWorkerLoss(MacDirectoryStorage):
             return False
         return super().retire(label, cleanup=cleanup)
 
+    def release_busy_session(self):
+        from .macos_folder_recovery import close_session
+
+        binding = self.busy_session
+        point = Path(self.mountpoint)
+
+        def detached():
+            return (not self.probe.mount_present(self.mountpoint)
+                    and (self.backend == 'cryptomator' or self.processes.info(binding['monitor']['pid']) is None))
+
+        if (not binding or self.case.retained or self.case.status != 'FAIL'
+                or not wait_until(detached)
+                or not self.plaintext_closed('fault-release', cleanup=True)
+                or identity_of(mount_root_metadata(point.lstat())) != identity_of(self.underlay)
+                or self.session() != binding):
+            raise ValueError('The interrupted FSKit session needs verified recovery')
+        self.check_owner()
+        request = dict(binding=binding, cli=self.binary, sha256=self.installed['files']['Contents/MacOS/lurker']['sha256'])
+        if self.backend == 'cryptomator' and self.processes.info(binding['monitor']['pid']) is not None:
+            request['fence'] = hashlib.sha256(self.monitor_token).hexdigest()
+        elif mount_root_metadata(point.lstat()) != self.underlay:
+            raise ValueError('The mount directory changed before release')
+
+        def close(argv):
+            result = self.case.cleanup_operation('fault-session', argv, self.case.work, self.environment, timeout_seconds=90)
+            if result['status'] != 'completed' or self.case.retained:
+                raise ValueError('The cleanup command did not finish')
+            return result['exit'], bounded_regular_file(result['log'], 65536)
+
+        close_session(request, self.root, self.source, point, self.processes, close=close)
+        if mount_root_metadata(point.lstat()) != self.underlay:
+            raise ValueError('The original mount directory changed')
+        self.volume = None
+        self.interrupted = False
+
     def cleanup(self):
-        if self.interrupted:
-            return {'clean': False, 'problem': 'interrupted FSKit session needs verified recovery'}
         try:
             self.check_owner()
-        except (ValueError, RuntimeError, OSError) as error:
+            if self.interrupted:
+                self.release_busy_session()
+        except (ValueError, RuntimeError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
             return {'clean': False, 'problem': str(error)}
         return super().cleanup()
 

@@ -125,6 +125,52 @@ class MacWorkerFixture(unittest.TestCase):
 
 
 class MacWorkerLossControls(MacWorkerFixture):
+    def prepare_busy(self, *, mounted=False, changed=False):
+        self.prepare('cryfs')
+        self.life.installed = {'files': {'Contents/MacOS/lurker': {'sha256': 'original'}}}
+
+        def busy(label, argv, *args, **kwargs):
+            self.active = mounted
+            path = self.case.work / 'busy.log'
+            path.write_text('Directory is busy or native unmount failed; session preserved.')
+            if changed:
+                self.session['supervisor']['pid'] += 1
+                self.record('session.json', self.session)
+            return dict(status='completed', exit=1, log=path, published_log='logs/busy.txt')
+
+        def cleanup(label, argv, *args, **kwargs):
+            self.assertEqual(self.case.status, 'FAIL')
+            self.assertEqual(label, 'fault-session')
+            return self.operation(label, argv)
+
+        self.case.operation = busy
+        self.case.cleanup_operation = Mock(side_effect=cleanup)
+        self.enterContext(patch.object(loss, 'wait_until', side_effect=lambda predicate: predicate()))
+        self.enterContext(patch('lurker_lab.suites.directories.directory_preferences.case_sessions',
+                                side_effect=lambda *_: [self.session] if self.directory.exists() else []))
+        self.enterContext(patch('lurker_lab.suites.macos.macos_guard.trusted_path', return_value='/app/lurker'))
+        self.enterContext(patch('lurker_lab.common.records.sha256_file', return_value='original'))
+        self.enterContext(patch('subprocess.check_output', return_value=''))
+
+    def test_busy_close_fails_then_releases_the_verified_stopped_session(self):
+        self.prepare_busy()
+        result = self.exercise()
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
+        self.assertEqual(result['steps'][-1]['id'], 'fault-session-removed')
+        self.assertTrue(any(path.endswith('-fault-busy.json') for path in result['evidence']))
+        self.case.cleanup_operation.assert_called_once()
+        self.life.image.retire.assert_called_once()
+        self.assertNotIn(('append', 'auto'), self.events)
+
+    def test_busy_close_keeps_a_live_mount_or_changed_session(self):
+        for change in (dict(mounted=True), dict(changed=True)):
+            with self.subTest(**change):
+                self.prepare_busy(**change)
+                result = self.exercise()
+                self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
+                self.case.cleanup_operation.assert_not_called()
+                self.life.image.retire.assert_not_called()
+
     def test_all_three_installed_workflows_recover_the_same_private_fixture(self):
         for backend in ('gocryptfs', 'cryfs', 'cryptomator'):
             with self.subTest(backend=backend):
