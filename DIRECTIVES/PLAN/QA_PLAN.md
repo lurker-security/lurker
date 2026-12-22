@@ -2,8 +2,9 @@
 
 Read [the current request](QA_NOTES.md#current-request) and
 [the feedback](USER_FEEDBACK.md) before each phase and after each context reset.
-Implementation and test runs remain paused. Mark each item complete only
-after verification. Record the check and its result.
+Implementation is in progress. Complete the architecture change before
+the installed run. Mark each item complete only after verification.
+Record the check and its result.
 
 ## Responsibilities
 
@@ -21,6 +22,8 @@ Setup, Build and packaging tests outside this work.
 
 ## 1. Centralize resource management in the Test Executor
 
+- [ ] Disable the desktop, physical disk and experimental filesystem modules.
+  Verify default selection, explicit selection and worker checks.
 - [ ] Use the existing [worker](../../tools/qa/src/worker.py) as the executor.
   Run all 11 hosts in parallel. Run one executor per host per round.
   Start one case at a time in a child process. Preserve the planned order
@@ -112,7 +115,7 @@ Setup, Build and packaging tests outside this work.
 - [ ] Check `lurker-test abort --round ROUND_ID`, restart and repeated
   recovery. Verify that no completed case runs twice. Restore the installation
   and release the host lock only after the executor verifies resource release.
-- [ ] When testing resumes, use a new round and a verified release.
+- [ ] Use a new round and a verified release.
   Check FreeBSD V04, OpenBSD V10, the DragonFly BSD terminal timeout and
   V05. Keep FAT32 sync and busy mount failures visible. Distinguish missing
   openSUSE NTFS support from a resource conflict.

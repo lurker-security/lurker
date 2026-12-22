@@ -6,8 +6,32 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
-The next priority is a major change to the Test Suites architecture.
-The user requested a plan. Implementation and test runs remain paused.
+The user resumed development and CLI test runs. Complete the architecture
+change first. Use the coordinator for the installed run and focused checks.
+
+```text
+/goal
+
+This is substantial revamp of the Test Suites architecture.
+
+Read the DIRECTIVE PLANS md file and STAY FOCUSED and STAY ALIGNED to your mission.
+
+Your mission is Test Suites development.
+
+You are not forbidden to touch other parts of the repo. But try to stay focusing on Test Suites development.
+
+This is substantial Test Suites revamp so focus on making robust solid, lean, straightforward architecture and implementation. Don't go overengineering.
+
+Follow KISS, less is more, more is not more.
+
+Focus on working on the Test Suites end to end first for the re-architecture.
+
+Physical and Desktop apps and experimental filesystem are still modules in test suites we don't run for now. Configure to disable them.
+
+run test Suites and do focusd fix if any issues are found.
+```
+
+### Architecture request
 
 ```text
 Build a Test Executor process per Test Suites execution on host.
