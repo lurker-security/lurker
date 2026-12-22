@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import stat
+from types import SimpleNamespace
 
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import atomic_json, bounded_regular_file, json_bytes, load_json
@@ -56,6 +57,8 @@ def commands_closed(work, supervisors=()):
             continue
         try:
             result = load_json(bounded_regular_file(entry / 'result.json', 4 * 1024 * 1024))
+            if not isinstance(result, dict):
+                return False
             if result.get('status') in {'PASS', 'FAIL'} and 'claim_sha256' in result:
                 if not completed_workload(entry, result):
                     return False
@@ -67,6 +70,40 @@ def commands_closed(work, supervisors=()):
         if result.get('retained') is not False or not (type(result.get('exit')) is int or stopped):
             return False
     return True
+
+
+def release_recorded_trees(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_boot=False):
+    """Release private files only after the native adapter verifies the stopped case."""
+    from .macos.macos_guard import case_directory
+
+    work = case_directory(job) / 'cases' / hashlib.sha256(key.encode()).hexdigest()
+    if os.getuid() != os.geteuid() or not os.getuid() or work.resolve(strict=True) != work:
+        raise ValueError('Recovery requires the original private case directory')
+    data = bounded_regular_file(work / 'resources.json', 65536)
+    if hashlib.sha256(data).hexdigest() != sha256:
+        raise ValueError('The original grant changed')
+    record = load_json(data)
+    claim = load_json(bounded_regular_file(work / 'claim.json', 65536))
+    identity = dict(key=key, plan_sha256=plan_sha256, recipe_sha256=recipe_sha256, started=claim['started'])
+    expected = dict(identity, schema=1, host=host, work=directory_id(work), cleanup=record['owner']['cleanup'])
+    if (record['owner'] != expected or claim != identity or not after_boot and record['phase'] != 'retained'
+            or record['pending'] or not set(record['trees']) <= set(TREES)):
+        raise ValueError('Case identity or grant is incomplete')
+    marker = work / 'resources-released.json'
+    proof = {'sha256': sha256, 'released': True}
+    if os.path.lexists(marker):
+        if (load_json(bounded_regular_file(marker, 1024)) != proof
+                or any(os.path.lexists(work / name) for name in record['trees'])):
+            raise ValueError('The released case changed')
+        return proof
+    if not after_boot and not commands_closed(work):
+        raise ValueError('The stopped case has an unresolved command')
+    if record['trees']:
+        case = SimpleNamespace(work=work, retained=[])
+        if not cleanup_private_trees(case, tuple(record['trees']), expected=record['trees'])['clean']:
+            raise ValueError('The private grant is still in use or changed')
+    atomic_json(marker, proof)
+    return proof
 
 
 class CaseResources:
@@ -82,7 +119,7 @@ class CaseResources:
         self.path = case.work / 'resources.json'
         self.binding = dict(schema=1, host=case.planned['host'], key=case.planned['key'],
                             plan_sha256=case.plan_sha256, recipe_sha256=case.planned['recipe_sha256'],
-                            work=directory_id(case.work), cleanup=case.recipe.get('cleanup', 'none'))
+                            work=directory_id(case.work), started=case.started, cleanup=case.recipe.get('cleanup', 'none'))
         self.record = dict(owner=self.binding, trees={}, pending=[], phase='granted')
         if case.resuming:
             data = bounded_regular_file(self.path, 65536)
@@ -397,7 +434,12 @@ class CaseResources:
                     case.cleanup = 'retained'
             if pending:
                 case.cleanup = 'retained'
-            self.save('retained' if case.retained or case.cleanup in {'retained', 'unknown'} else 'closed')
+            if case.retained and case.cleanup in {'clean', 'not-needed'}:
+                case.cleanup = 'unknown'
+            retained = case.cleanup in {'retained', 'unknown'}
+            self.save('retained' if retained else 'closed')
+            if retained:
+                case.add_evidence('resource-grant', {'sha256': hashlib.sha256(json_bytes(self.record)).hexdigest()})
         except (OSError, ValueError, KeyError, TypeError):
             case.cleanup = 'retained'
             raise

@@ -4,18 +4,21 @@ from datetime import timedelta
 import hashlib
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.common.records import json_bytes, read_json
+from lurker_lab.common.records import json_bytes, load_json, read_json
+from lurker_lab.common.source import package_tools
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.interfaces.private_cleanup import grant_directories, private_payload
 from lurker_lab.suites.planning.catalog import assertion, key_for
-from lurker_lab.suites.resources import commands_closed
+from lurker_lab.suites.packages.retained_host import RELEASE_GRANTS, recorded_grants
+from lurker_lab.suites.resources import commands_closed, release_recorded_trees
 
 
 class ResourceTests(unittest.TestCase):
@@ -27,7 +30,7 @@ class ResourceTests(unittest.TestCase):
         row = dict(host='debian', key=key, assertions=['exit', 'cleanup-complete'],
                    recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest())
         plan = dict(schema=3, round='control', deadline=utc_text(utc_now() + timedelta(seconds=60)))
-        self.case = Case(plan, row, recipe, '2' * 64, root / 'facts', root / 'work', '3' * 64)
+        self.case = Case(plan, row, recipe, '2' * 64, root / 'facts', root / 'cases', '3' * 64)
         self.work = self.case.work
         self.journal = self.work / 'resources.json'
 
@@ -97,14 +100,17 @@ class ResourceTests(unittest.TestCase):
         with self.assertRaises(ProcessLookupError):
             os.kill(command['process']['pid'], 0)
 
-    def test_crash_after_command_intent_protects_files(self):
+    def interrupted_command(self):
         def launch(case):
             command = case.work / 'incomplete'
             command.mkdir()
             (command / 'intent.json').touch()
             os._exit(2)
 
-        result = self.execute(launch)
+        return self.execute(launch)
+
+    def test_crash_after_command_intent_protects_files(self):
+        result = self.interrupted_command()
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
         self.assertEqual(read_json(self.journal)['phase'], 'retained')
         self.assertTrue((self.work / 'payload' / 'secret-name').exists())
@@ -129,8 +135,53 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
         self.assertTrue((self.work / 'tmp' / 'unrelated').exists())
 
-    def test_cleanup_failure_preserves_the_product_failure(self):
+    def failed_removal(self):
         with patch('shutil.rmtree', side_effect=OSError):
-            result = self.execute(lambda case: case.check('exit', 8))
+            return self.execute(lambda case: case.check('exit', 8))
+
+    def test_cleanup_failure_preserves_the_product_failure(self):
+        result = self.failed_removal()
         self.assertEqual((result['reason'], result['cleanup']), ('assertion', 'retained'))
         self.assertEqual([step['observed'] for step in result['steps']], [8])
+
+    def recovery(self, *, interrupted=False):
+        root = self.work.parent.parent
+        name = 'evidence/' + self.case.prefix + '-resource-grant.json'
+        stamp = read_json(root / 'facts' / name)
+        files = {'host.json': {'retained': [self.case.prefix]}, name: stamp}
+        if interrupted:
+            files.pop(name)
+            files['evidence/interruption.json'] = dict(current=read_json(self.work / 'claim.json'),
+                                                        resources_sha256=stamp['sha256'])
+        bundle = Mock(files=files, json=files.__getitem__)
+        grant, = recorded_grants(bundle, dict(plan=[self.case.planned]), 'debian', root, self.case.plan_sha256)
+        return grant
+
+    def test_recovery_replays_the_pinned_tools_once_and_preserves_the_receipt(self):
+        self.failed_removal()
+        grant = self.recovery()
+        self.assertEqual(grant, self.recovery(interrupted=True))
+        root = self.work.parent.parent
+        tools = root / 'tools.zip'
+        packet = dict(tools=str(tools), tools_sha256=package_tools(tools)['sha256'], grants=[grant], after_boot=False)
+        receipt = root / 'facts/cases' / (self.case.prefix + '.json')
+        original = receipt.read_bytes()
+        for _ in range(2):
+            result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', RELEASE_GRANTS],
+                                    input=json_bytes(packet), capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(load_json(result.stdout), [dict(sha256=grant['sha256'], released=True)])
+            self.assertFalse((self.work / 'payload').exists())
+            self.assertEqual(receipt.read_bytes(), original)
+        (self.work / 'payload').mkdir(mode=0o700)
+        with self.assertRaises(ValueError):
+            release_recorded_trees(**grant)
+        self.assertTrue((self.work / 'payload').exists())
+
+    def test_wrong_case_or_incomplete_command_cannot_authorize_release(self):
+        self.interrupted_command()
+        grant = self.recovery()
+        for change in ({}, {'host': 'fedora'}, {'plan_sha256': '0' * 64}, {'sha256': '0' * 64}):
+            with self.assertRaises(ValueError):
+                release_recorded_trees(**(grant | change))
+        self.assertTrue((self.work / 'payload/secret-name').exists())

@@ -52,6 +52,12 @@ def stream_facts(tools, digest, job, facts, expected):
     name = hashlib.sha256(progress["current_key"].encode()).hexdigest()
     current = load_json(regular_bytes(job, "cases/" + name + "/claim.json"))
     record = dict(progress=progress, current=current, request_sha256=expected)
+    try:
+        grant = regular_bytes(job, "cases/" + name + "/resources.json")
+    except FileNotFoundError:
+        pass
+    else:
+        record["resources_sha256"] = hashlib.sha256(grant).hexdigest()
     files = {}
     with tarfile.open(fileobj=sys.stdout.buffer, mode="w|gz") as archive:
         def add(path, data):

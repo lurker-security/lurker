@@ -17,6 +17,41 @@ from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.schema import digest
 
 
+RELEASE_GRANTS = """
+import hashlib, json, sys
+from pathlib import Path
+request = json.load(sys.stdin)
+tools = Path(request['tools'])
+if hashlib.sha256(tools.read_bytes()).hexdigest() != request['tools_sha256']:
+    raise ValueError('The original tools changed')
+sys.path.insert(0, str(tools))
+from lurker_lab.suites.resources import release_recorded_trees
+print(json.dumps([release_recorded_trees(**grant, after_boot=request['after_boot']) for grant in request['grants']]))
+"""
+
+
+def recorded_grants(bundle, plan, host, job, plan_sha256):
+    interrupted = (bundle.json('evidence/interruption.json')
+                   if 'evidence/interruption.json' in bundle.files else {})
+    retained = set(bundle.json('host.json')['retained'])
+    for row in plan['plan']:
+        if row['host'] != host:
+            continue
+        prefix = hashlib.sha256(row['key'].encode()).hexdigest()
+        if prefix not in retained:
+            continue
+        path = f'evidence/{prefix}-resource-grant.json'
+        if path in bundle.files:
+            stamp = bundle.json(path)['sha256']
+        elif (interrupted.get('current', {}).get('key') == row['key']
+              and 'resources_sha256' in interrupted):
+            stamp = interrupted['resources_sha256']
+        else:
+            continue  # Earlier workers have no private grant record.
+        yield dict(job=str(job), host=host, plan_sha256=plan_sha256, key=row['key'],
+                   recipe_sha256=row['recipe_sha256'], sha256=digest(stamp))
+
+
 def run(target, python, program, request, *, admin=False, timeout=120):
     argv = [target.identity.sudo, '-n'] if admin else []
     result = target.transport.run([*argv, python, '-I', '-S', '-B', '-c', program],
@@ -31,6 +66,8 @@ def run(target, python, program, request, *, admin=False, timeout=120):
 
 class RetainedHost:
     """Use under the round collection lock."""
+
+    grants = ()
 
     def __init__(self, root, site, host_id, *, after_boot=False, allow_failed_install=False):
         frozen = verify_archive(root)
@@ -81,6 +118,9 @@ class RetainedHost:
         self.lock, self.owner, self.output = lock, owner, output
         self.expected = identity.record()
         self.binding = dict(schema=1, round=identifier, host=host_id, manifest_sha256=manifest)
+        self.grants = list(recorded_grants(bundle, plan, host_id, job, sha))
+        if self.grants and hashlib.sha256(frozen['files']['tools.zip']).hexdigest() != request['tools_sha256']:
+            raise ValueError('The worker tools differ from the original plan')
         if after_boot:
             self.binding['recovery_boot'] = identity.boot
 
@@ -97,6 +137,15 @@ class RetainedHost:
             if current != owner:
                 raise ValueError('machine lock belongs to another operation')
             yield True
+            if self.grants:
+                if lock.inspect() != owner or identify(self.transport).record() != self.expected:
+                    raise ValueError('The owner changed before private file release')
+                request = dict(tools=self.request['tools_path'], tools_sha256=self.request['tools_sha256'],
+                               grants=self.grants, after_boot='recovery_boot' in self.binding)
+                proof = run(self, self.request['python'], RELEASE_GRANTS, request)
+                if proof != [dict(sha256=grant['sha256'], released=True) for grant in self.grants]:
+                    raise ValueError('The original private grants remain unresolved')
+                atomic_json(output / 'released-grants.json', proof)
             atomic_json(output / 'proof.json', receipt)
             if identify(self.transport).record() != self.expected or lock.inspect() != owner:
                 raise ValueError('Host owner changed during recovery')
