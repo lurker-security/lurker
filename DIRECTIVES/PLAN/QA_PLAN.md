@@ -103,13 +103,20 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   passed. The coordinator selected the other 82 cases.
 - [x] Verify 662 files in the first 15 pilot reports. Each completed
   pilot has a clean host result or a verified release record.
-- [x] Check the local CLI controls together. Of 818 checks, 813 passed.
+- [x] Check the local CLI controls together. Of 825 checks, 820 passed.
   Five checks require a native host.
 - [x] Check the installed abort command during Ubuntu V01. The CLI
   completed V01. Both installation operations passed. The lock is clear.
   The partial report has two passes, one exclusion and two cases without
   a start time. Repeated abort and collection preserved the same 20 files.
   Both revisions passed the offline check. The other pilots continued.
+- [x] Check the OpenBSD V01 exFAT session. The CLI reported the
+  auxiliary path. The suite kept the failure and verified both mounts.
+  Normal close and restoration passed. All 28 local checks passed.
+  The coordinator selected the 53 cases that could not start.
+- [x] Verify 884 files in 16 pilot reports. The NetBSD and Ubuntu
+  cleanup checks verified the nine reports again after removal of
+  temporary files. Keep the Ubuntu abort check separate.
 - [ ] Verify the other pilot reports and cleanup. Keep the original
   report and each pilot result separate. Remove spare copies and scratch
   files only after verification.
