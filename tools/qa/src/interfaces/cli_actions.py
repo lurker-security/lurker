@@ -13,7 +13,7 @@ from lurker_lab.suites.storage.storage_inventory import adapter_for
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json
 from lurker_lab.suites.file_crypto.cms_certificates import native_command
 from lurker_lab.suites.file_crypto.cms_selection import select_provider, verified_selection
-from lurker_lab.suites.file_crypto.file_catalog import CMS_FAILURES, GPG_PACKET_TYPES
+from lurker_lab.suites.file_crypto.file_catalog import CMS_FAILURES, GPG_PACKET_TYPES, GPG_PAYLOAD_TYPES
 from lurker_lab.suites.file_crypto.gpg_recipient_metadata import observe_recipient_prefix
 from lurker_lab.suites.file_crypto.gpg_recipients_fixture import GnuPGRecipients, PRIVATE_STDOUT
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
@@ -271,7 +271,7 @@ def _metadata(record, size):
     if not isinstance(header, dict) or header.keys() != HEADERS[method].keys():
         return None
     if method == "gnupg":
-        header = {"packets": ["encrypted payload" if item in ("encrypted data", "aead encrypted") else item
+        header = {"packets": ["encrypted payload" if item in GPG_PAYLOAD_TYPES else item
                               for item in (packet_types(record) or [])]}
     elif method == "openssl":
         header = {"encoding": "DER" if header["encoding"] == "DER" else "other",

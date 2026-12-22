@@ -356,8 +356,11 @@ class ActionTests(unittest.TestCase):
         step = self.execute("gnupg-recipients", unknown)["steps"][-1]
         self.assertEqual(step["status"], "FAIL")
         self.assertEqual(step["observed"]["header"], {"packets": ["pubkey enc", "other"]})
-        aead = FILES.replace("'pubkey enc', 'encrypted data'", "'pubkey enc', 'aead encrypted'")
-        self.assertEqual(self.execute("gnupg-recipients", aead)["status"], "PASS")
+        for label in ("aead encrypted", "ocb encrypted"):
+            with self.subTest(label=label):
+                aead = FILES.replace("'pubkey enc', 'encrypted data'", f"'pubkey enc', '{label}'")
+                self.assertEqual(self.execute("gnupg-recipients", aead)["status"], "PASS")
+                self.assertEqual(actions.packet_types({"header": {"packets": [label]}}), [label])
         failed = FILES.replace("print('Recipients added.')", "reject('Only public-key-only GnuPG messages support --add.')")
         step = self.execute("gnupg-add", failed)["steps"][-1]
         self.assertEqual((step["status"], step["observed"]["exit"]), ("FAIL", 1))

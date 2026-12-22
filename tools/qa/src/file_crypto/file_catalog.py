@@ -10,7 +10,8 @@ from .cms_metadata import (AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, D
 
 
 CLASSICAL_DIAGNOSTIC = "Expected a post-quantum age recipient (age1pq1 or age1tagpq1)"
-GPG_PACKET_TYPES = ("pubkey enc", "encrypted data", "aead encrypted", "symkey enc", "marker", "compressed", "literal data")
+GPG_PAYLOAD_TYPES = ("encrypted data", "aead encrypted", "ocb encrypted")
+GPG_PACKET_TYPES = ("pubkey enc", *GPG_PAYLOAD_TYPES, "symkey enc", "marker", "compressed", "literal data")
 GPG_PROFILE = {'cipher': 9, 's2k_type': 3, 'hash': 10, 'count': 65011712}
 GPG_WRONG_PASSPHRASE = 'GnuPG could not decrypt the file with the supplied passphrase.'
 CMS_FAILURES = {

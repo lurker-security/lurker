@@ -162,8 +162,8 @@ one complete status line. Embedded or duplicate status text cannot satisfy that 
 For A01 and A02, compare the command status, exit code and public output
 or diagnostic flags with the saved rule. For A02, keep only known header
 fields. Record unknown GnuPG packet names as `other`. Keep the observed
-packet classes in evidence. The rule accepts both encrypted data and
-AEAD encrypted data as an encrypted payload.
+packet classes in evidence. For the encrypted payload, accept the GnuPG
+labels `encrypted data`, `aead encrypted` and `ocb encrypted`.
 
 For E09, record the exit code and the prompt, refusal and signal flags
 for each direction. Identify an attempt to read a passphrase for an
