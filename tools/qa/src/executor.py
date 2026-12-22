@@ -141,6 +141,8 @@ def collect(case, channel, resources):
                 resources.grant(*values)
             elif kind == "private-files":
                 resources.private_files(*values)
+            elif kind.startswith("recipient-"):
+                reply = resources.recipient(kind, *values)
             elif kind == "block":
                 try:
                     case.block(*values)

@@ -32,12 +32,17 @@ class GnuPGRecipients:
         if os.geteuid() == 0 or any(not path.is_file() or not os.access(path, os.X_OK)
                                   for path in (self.gpg, self.agent, self.gpgconf)):
             case.block('setup', {'capability': 'private-native-gnupg-recipient-tools', 'available': False})
+        self.namespaces, self.scopes, self.realms, self.profiles, self.public = {}, {}, {}, {}, {}
+        self.closed = None
+        self.delegated = hasattr(type(case), 'request')
+        if self.delegated:
+            home, self.root_id = case.request('recipient-home')
+            self.root = Path(home)
+            return
         # BSD agents use a socket below the home. The case's full SHA-256 work
         # path is too long for that native Unix socket, so own a short root.
         self.root = Path(tempfile.mkdtemp(prefix='ll-gr-', dir=inputs.environment.get('TMPDIR'))).resolve()
         self.root_id = directory_identity(self.root)
-        self.namespaces, self.scopes, self.realms, self.profiles, self.public = {}, {}, {}, {}, {}
-        self.closed = None
         atomic_json(case.work / 'gpg-recipient-fixture.json', {'schema': 1, 'path': str(self.root), 'identity': self.root_id,
                     'tools': {path.name: {'path': str(path), 'sha256': sha256_file(path)}
                               for path in (self.gpg, self.agent, self.gpgconf)}})
@@ -59,12 +64,34 @@ class GnuPGRecipients:
         return [str(self.gpg), '--no-options', '--no-autostart', '--batch', '--no-auto-key-retrieve',
                 '--auto-key-locate', 'clear', '--homedir', str(self.realms[name].home)]
 
-    def prepare(self):
+    def environment(self, name):
         base = {name: value for name, value in self.inputs.environment.items() if name in {'PATH', 'USER', 'LOGNAME'}}
+        return base | {'HOME': str(self.root / name), 'TMPDIR': str(self.root / 'tmp')}
+
+    def start_agent(self, name, socket_path):
+        if self.delegated:
+            return self.case.request('recipient-agent', name, str(socket_path))
+        if (name not in ('alice', 'bob') or name in self.scopes or self.closed is not None
+                or directory_identity(self.root) != self.root_id):
+            raise ValueError('Unexpected GnuPG agent grant')
+        namespace = admit_socket(self.root / name / 'keyring', socket_path)
+        self.namespaces[name] = namespace
+        scope = GnuPGAgentScope(self.case.work / ('gpg-' + name + '-agent'), self.inputs, self.agent,
+                               namespace, self.environment(name), round_deadline=self.case.plan['deadline'],
+                               accepted_agent_exits=self.accepted_agent_exits)
+        self.scopes[name] = scope
+        return scope.ready, scope.retained() if scope.ready.get('ready') is not True else []
+
+    def live(self):
+        if self.delegated:
+            return self.case.request('recipient-live')
+        return len(self.scopes) == 2 and all(scope.live() for scope in self.scopes.values())
+
+    def prepare(self):
         for name in ('alice', 'bob', 'empty'):
             user_home = self.root / name
             user_home.mkdir(mode=0o700)
-            environment = base | {'HOME': str(user_home), 'TMPDIR': str(self.root / 'tmp')}
+            environment = self.environment(name)
             realm = GnuPGIsolation(self.case, self.inputs, environment, label='gpg-' + name)
             self.realms[name] = realm
             if name == 'empty':
@@ -76,15 +103,10 @@ class GnuPGRecipients:
             if len(raw) > 1024 or raw.count(b'\n') != 1:
                 raise ValueError('native agent path reply exceeds its single-path contract')
             socket_path = Path(os.fsdecode(unquote_to_bytes(raw.rstrip(b'\n'))))
-            namespace = admit_socket(realm.home, socket_path)
-            self.namespaces[name] = namespace
-            scope = GnuPGAgentScope(self.case.work / ('gpg-' + name + '-agent'), self.inputs, self.agent,
-                                   namespace, environment, round_deadline=self.case.plan['deadline'],
-                                   accepted_agent_exits=self.accepted_agent_exits)
-            self.scopes[name] = scope
-            if scope.ready.get('ready') is not True:
-                self.case.add_evidence(name + '-agent-startup', scope.ready)
-                self.case.retained.extend(scope.retained())
+            ready, retained = self.start_agent(name, socket_path)
+            if ready.get('ready') is not True:
+                self.case.add_evidence(name + '-agent-startup', ready)
+                self.case.retained.extend(retained)
                 self.case.check('recipient-fixtures-ready', False)
             generate = [*self.native(name), '--pinentry-mode', 'loopback', '--passphrase=']
             public_keys = [*self.native(name), '--with-colons', '--with-fingerprint', '--with-fingerprint', '--list-keys']
@@ -127,11 +149,14 @@ class GnuPGRecipients:
                 private = False
         return {'schema': 1, 'profiles': self.profiles, 'private_keys': private,
                 'distinct': self.profiles['alice']['fingerprint'] != self.profiles['bob']['fingerprint'],
-                'agents_live': all(scope.live() for scope in self.scopes.values()),
+                'agents_live': self.live(),
                 'root_private': directory_identity(self.root) == self.root_id}
 
     def close(self):
         if self.closed is not None:
+            return self.closed
+        if self.delegated:
+            self.closed, self.case.retained = self.case.request('recipient-close')
             return self.closed
         if self.case.retained:
             for scope in self.scopes.values():

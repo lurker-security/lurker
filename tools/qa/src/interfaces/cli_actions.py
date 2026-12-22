@@ -19,7 +19,7 @@ from lurker_lab.suites.packages.installed import installed_candidate, private_en
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from .helper_recipe import helper_system
-from .private_cleanup import cleanup_private_trees
+from .private_cleanup import private_payload
 
 
 OPERATION = "cli-actions"
@@ -491,10 +491,7 @@ def cli_actions(case, inputs, identity, state):
     binary = installed_candidate(case, state)
     variant = case.recipe["parameters"]["variant"]
     environment = private_environment(case, inputs)
-    payload = case.work / "payload"
-    payload.mkdir(mode=0o700)
-    case.cleanup = "unknown"
-    try:
+    with private_payload(case) as payload:
         if variant == "session":
             if not _idle_sessions(case, inputs, identity, environment):
                 case.block("setup", {"capability": "idle-session-tracking", "available": False})
@@ -517,10 +514,3 @@ def cli_actions(case, inputs, identity, state):
         observed = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", observed)
         case.check("installed-source-unchanged", observed["bytes_match"] and observed["admin_owned"])
-    finally:
-        cleanup = cleanup_private_trees(case)
-        case.add_evidence("private-file-cleanup", cleanup)
-        case.cleanup = "clean" if cleanup["clean"] else "retained"
-        if not cleanup["clean"] and not case.retained:
-            case.retained.append({"kind": "private-fixture", "path": str(case.work), "reason": "ownership"})
-    case.check("cleanup-complete", cleanup["clean"])

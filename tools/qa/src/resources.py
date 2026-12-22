@@ -20,10 +20,10 @@ def directory_id(path):
     return {'device': info.st_dev, 'inode': info.st_ino, 'uid': info.st_uid}
 
 
-def commands_closed(work):
+def commands_closed(work, supervisors=()):
     """Every launch must have a final observation. Do not follow private trees."""
     for entry in work.iterdir():
-        if entry.name in TREES or not stat.S_ISDIR(entry.lstat().st_mode):
+        if entry.name in TREES or entry in supervisors or not stat.S_ISDIR(entry.lstat().st_mode):
             continue
         try:
             (entry / 'intent.json').lstat()
@@ -41,6 +41,8 @@ def commands_closed(work):
 class CaseResources:
     def __init__(self, case, context):
         self.case = case
+        self.inputs = context.get('inputs') if context else None
+        self.recipients = None
         self.adapter = adapter_for(context['identity']) if context and 'identity' in context else None
         self.path = case.work / 'resources.json'
         self.binding = dict(schema=1, host=case.planned['host'], key=case.planned['key'],
@@ -84,9 +86,38 @@ class CaseResources:
         self.record['files'] = label
         self.grant(['payload'])
 
+    def commands_closed(self):
+        scopes = self.recipients.scopes.values() if self.recipients else ()
+        return commands_closed(self.case.work, {scope.root for scope in scopes})
+
+    def recipient(self, request, *values):
+        from .file_crypto.gpg_recipients_fixture import GnuPGRecipients
+
+        if request == 'recipient-home':
+            recipe = self.case.recipe
+            if (self.recipients or 'files' not in self.record
+                    or 'agents-closed' not in self.case.planned['assertions']):
+                raise ValueError('Unexpected recipient grant')
+            exits = tuple(recipe['parameters'].get('gpg_agent_exit_codes', [0]))
+            self.save('preparing-recipients')
+            self.recipients = GnuPGRecipients(self.case, self.inputs, accepted_agent_exits=exits)
+            self.record['recipients'] = {'path': str(self.recipients.root), 'identity': self.recipients.root_id}
+            self.save('active')
+            return str(self.recipients.root), self.recipients.root_id
+        if self.recipients:
+            if request == 'recipient-agent':
+                return self.recipients.start_agent(*values)
+            if request == 'recipient-live':
+                return self.recipients.live()
+            if request == 'recipient-close':
+                if not self.case.retained and not self.commands_closed():
+                    self.case.retained.append({'kind': 'case-work', 'operation': str(self.case.work), 'reason': 'protocol'})
+                return self.recipients.close(), self.case.retained
+        raise ValueError('Missing recipient grant')
+
     def release_trees(self, names):
         self.save('releasing')
-        if self.record['pending'] or self.case.retained or not commands_closed(self.case.work):
+        if self.record['pending'] or self.case.retained or not self.commands_closed():
             return {'clean': False, 'problem': 'unresolved-ownership', 'trees': {}}
         return cleanup_private_trees(self.case, names, expected=self.record['trees'])
 
@@ -98,6 +129,9 @@ class CaseResources:
         case = self.case
         files = self.record.get('files')
         try:
+            if self.recipients and self.recipients.closed is None:
+                closed, _ = self.recipient('recipient-close')
+                case.add_evidence('recipient-agent-close', closed)
             trees = self.record['trees']
             pending = self.record['pending']
             private = self.binding['cleanup'] == 'private-files-removed'

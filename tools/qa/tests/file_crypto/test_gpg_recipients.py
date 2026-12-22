@@ -11,6 +11,8 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.common.source import package_tools
+from lurker_lab.suites.executor import execute_child
+from lurker_lab.suites.file_crypto.gpg_recipients_fixture import GnuPGRecipients
 from lurker_lab.suites.file_crypto.file_catalog import gpg_recipient_recipe
 from lurker_lab.suites.file_crypto.gpg_recipients import gpg_recipients
 from file_crypto import test_gpg_recipients_fixture as recipient_fixtures
@@ -101,9 +103,15 @@ class GnuPGRecipientCaseTests(unittest.TestCase):
             recipe.update(gpg_recipient_recipe(host))
             recipe['parameters']['input'] = self.expected
         self.case = self.fixture.case('E01', configure, host=host)
+        self.case.artifact_sha256 = None
         identity = SimpleNamespace(host_id=host, system='Darwin' if host == 'macos' else 'Linux')
+        context = {'inputs': self.inputs, 'state': {'installed': {'sha256': '3' * 64}}}
+
+        def actions(case):
+            gpg_recipients(case, self.inputs, identity, {}, self.payload)
+
         with patch('lurker_lab.suites.file_crypto.gpg_recipients.installed_candidate', side_effect=self.installed):
-            result = self.case.run(lambda case: gpg_recipients(case, self.inputs, identity, {}, self.payload))
+            result = self.case.run(lambda case: execute_child(case, actions, context=context), report_script_errors=True)
         self.assertEqual(self.payload.read_bytes(), b'Public E04 inert qualification control.\n' * 20)
         self.assertEqual(result['cleanup'], 'clean')
         claim = self.case.work / 'gpg-recipient-fixture.json'
@@ -113,6 +121,20 @@ class GnuPGRecipientCaseTests(unittest.TestCase):
             if path.is_file():
                 self.assertNotIn(b'PRIVATE-INERT-KEY-MATERIAL-291743', path.read_bytes())
         return result
+
+    def test_executor_closes_both_agents_even_when_the_case_exits_without_cleanup(self):
+        prepare = GnuPGRecipients.prepare
+
+        def crash(fixture):
+            prepare(fixture)
+            os._exit(17)
+
+        with patch.object(GnuPGRecipients, 'prepare', crash):
+            result = self.execute()
+        self.assertEqual(result['reason'], 'script-error')
+        for name in ('alice', 'bob'):
+            record = read_json(self.case.work / ('gpg-' + name + '-agent') / 'close.result.json')
+            self.assertIs(record['clean'], True)
 
     def test_fingerprint_and_two_public_files_require_six_exact_restorations_and_agent_close(self):
         result = self.execute()

@@ -12,7 +12,7 @@ from .gpg_recipient_metadata import ecdh_recipients, recipient_profile
 from .gpg_recipient_restore import restore_recipient
 from .gpg_recipients_fixture import GnuPGRecipients, PRIVATE_STDOUT
 from lurker_lab.suites.packages.installed import installed_candidate
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import private_payload
 
 
 def listed_fingerprint(path, fingerprint):
@@ -39,68 +39,58 @@ def gpg_recipients(case, inputs, identity, state, fixture):
     case.add_evidence('pinned-input', observed)
     case.check('pinned-input-match', observed.get('regular') is True and observed.get('bytes') == expected['bytes']
                and observed.get('sha256') == expected['sha256'])
-    payload = case.work / 'payload'
-    payload.mkdir(mode=0o700)
-    recipients = None
-    closed, cleanup = {'clean': False}, {'clean': False}
-    case.cleanup = 'unknown'
-    try:
-        recipients = GnuPGRecipients(case, inputs, key_type=case.recipe['parameters']['recipient_key'])
-        proof = recipients.prepare()
-        case.add_evidence('recipient-fixtures', proof)
-        case.check('recipient-fixtures-ready', proof['root_private'] and proof['agents_live'])
-        case.check('recipient-keyrings-distinct', proof['distinct'])
-        case.check('recipient-keys-private', proof['private_keys'])
-        alice = recipients.realms['alice'].environment
-        listing = recipients.root / 'listed-keys'
-        result = case.private_operation('keys-list', [inputs.tools['python'], '-c', PRIVATE_STDOUT, str(listing),
-                                        binary, 'recipientList', '--method', 'gnupg'], case.work, alice, inputs)
-        terminal_check(case, 'keys-list-terminal-protocol', result)
-        case.check('keys-list-exit', result['exit'])
-        fingerprint = recipients.profiles['alice']['fingerprint']
-        case.check('listed-primary-fingerprint', listed_fingerprint(listing, fingerprint))
-        data = fixture.read_bytes()
-        if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
-            raise ValueError('pinned input changed before recipient staging')
-        source = payload / 'input.pdf'
-        atomic_bytes(source, data)
-        original = {path: sha256_file(path) for path in (source, *recipients.public.values())}
-        for run, people in (('fingerprint', ('alice',)), ('public-files', ('alice', 'bob'))):
-            cipher = payload / (run + '.gpg')
-            flags = ['--recipient', fingerprint] if run == 'fingerprint' else [
-                '--recipient', str(recipients.public['alice']), '--recipient', str(recipients.public['bob'])]
-            environment = alice if run == 'fingerprint' else recipients.realms['empty'].environment
-            result = case.private_operation(run + '-encrypt', [binary, 'encrypt', '--method', 'gnupg', *flags,
-                                            str(source), str(cipher)], case.work, environment, inputs)
-            terminal_check(case, run + '-encrypt-terminal-protocol', result)
-            case.check(run + '-encrypt-exit', result['exit'])
-            encrypted = file_observation(cipher)
-            case.add_evidence(run + '-encrypted-file', encrypted)
-            case.check(run + '-cipher-private', encrypted['private'])
-            case.check(run + '-cipher-distinct', encrypted.get('bytes', 0) > 0 and encrypted.get('sha256') != expected['sha256'])
-            original[cipher] = encrypted['sha256']
-            profile = recipient_profile(cipher)
-            case.add_evidence(run + '-packet-profile', profile)
-            case.check(run + '-recipient-profile', ecdh_recipients(profile, len(people))
-                       and not profile.get('symmetric_keys'))
-            for person in people:
-                restore_recipient(case, inputs, binary, recipients, person, run + '-' + person, cipher, payload, expected, data)
-        proofs = {name: realm.observation() for name, realm in recipients.realms.items()}
-        case.add_evidence('gpg-invocations', proofs)
-        case.check('gpg-invocations-confined', all(proof['valid'] and proof['all_confined'] and proof['all_match']
-                   and proof['autostart_disabled'] and proof['invocations'] == case.recipe['parameters']['gpg_invocations'][name]
-                   for name, proof in proofs.items()))
-        case.check('source-unchanged', sha256_file(fixture) == expected['sha256']
-                   and all(file_observation(path).get('sha256') == value for path, value in original.items()))
-    finally:
-        if recipients is not None:
-            closed = recipients.close()
-            case.add_evidence('recipient-agent-close', closed)
-        cleanup = cleanup_private_trees(case)
-        case.add_evidence('private-file-cleanup', cleanup)
-        clean = closed['clean'] and cleanup['clean']
-        case.cleanup = 'clean' if clean else 'unknown'
-        if not clean and not case.retained:
-            case.retained.append({'kind': 'private-fixture', 'path': str(case.work), 'reason': 'ownership'})
-    case.check('agents-closed', closed['clean'])
-    case.check('cleanup-complete', cleanup['clean'])
+    with private_payload(case) as payload:
+        recipients = None
+        try:
+            recipients = GnuPGRecipients(case, inputs, key_type=case.recipe['parameters']['recipient_key'])
+            proof = recipients.prepare()
+            case.add_evidence('recipient-fixtures', proof)
+            case.check('recipient-fixtures-ready', proof['root_private'] and proof['agents_live'])
+            case.check('recipient-keyrings-distinct', proof['distinct'])
+            case.check('recipient-keys-private', proof['private_keys'])
+            alice = recipients.realms['alice'].environment
+            listing = recipients.root / 'listed-keys'
+            result = case.private_operation('keys-list', [inputs.tools['python'], '-c', PRIVATE_STDOUT, str(listing),
+                                            binary, 'recipientList', '--method', 'gnupg'], case.work, alice, inputs)
+            terminal_check(case, 'keys-list-terminal-protocol', result)
+            case.check('keys-list-exit', result['exit'])
+            fingerprint = recipients.profiles['alice']['fingerprint']
+            case.check('listed-primary-fingerprint', listed_fingerprint(listing, fingerprint))
+            data = fixture.read_bytes()
+            if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
+                raise ValueError('pinned input changed before recipient staging')
+            source = payload / 'input.pdf'
+            atomic_bytes(source, data)
+            original = {path: sha256_file(path) for path in (source, *recipients.public.values())}
+            for run, people in (('fingerprint', ('alice',)), ('public-files', ('alice', 'bob'))):
+                cipher = payload / (run + '.gpg')
+                flags = ['--recipient', fingerprint] if run == 'fingerprint' else [
+                    '--recipient', str(recipients.public['alice']), '--recipient', str(recipients.public['bob'])]
+                environment = alice if run == 'fingerprint' else recipients.realms['empty'].environment
+                result = case.private_operation(run + '-encrypt', [binary, 'encrypt', '--method', 'gnupg', *flags,
+                                                str(source), str(cipher)], case.work, environment, inputs)
+                terminal_check(case, run + '-encrypt-terminal-protocol', result)
+                case.check(run + '-encrypt-exit', result['exit'])
+                encrypted = file_observation(cipher)
+                case.add_evidence(run + '-encrypted-file', encrypted)
+                case.check(run + '-cipher-private', encrypted['private'])
+                case.check(run + '-cipher-distinct', encrypted.get('bytes', 0) > 0 and encrypted.get('sha256') != expected['sha256'])
+                original[cipher] = encrypted['sha256']
+                profile = recipient_profile(cipher)
+                case.add_evidence(run + '-packet-profile', profile)
+                case.check(run + '-recipient-profile', ecdh_recipients(profile, len(people))
+                           and not profile.get('symmetric_keys'))
+                for person in people:
+                    restore_recipient(case, inputs, binary, recipients, person, run + '-' + person, cipher, payload, expected, data)
+            proofs = {name: realm.observation() for name, realm in recipients.realms.items()}
+            case.add_evidence('gpg-invocations', proofs)
+            case.check('gpg-invocations-confined', all(proof['valid'] and proof['all_confined'] and proof['all_match']
+                       and proof['autostart_disabled'] and proof['invocations'] == case.recipe['parameters']['gpg_invocations'][name]
+                       for name, proof in proofs.items()))
+            case.check('source-unchanged', sha256_file(fixture) == expected['sha256']
+                       and all(file_observation(path).get('sha256') == value for path, value in original.items()))
+        finally:
+            if recipients is not None:
+                closed = recipients.close()
+                case.add_evidence('recipient-agent-close', closed)
+        case.check('agents-closed', closed['clean'])
