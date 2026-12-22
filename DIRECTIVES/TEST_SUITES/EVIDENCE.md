@@ -165,6 +165,12 @@ fields. Record unknown GnuPG packet names as `other`. Keep the observed
 packet classes in evidence. The rule accepts both encrypted data and
 AEAD encrypted data as an encrypted payload.
 
+For E09, record the exit code and the prompt, refusal and signal flags
+for each direction. Identify an attempt to read a passphrase for an
+existing output file. For a failed command that exits before the first
+reply, require a closed terminal and a verified exit. Keep the protocol
+failure. Publish only the exit code and approved error terms.
+
 The executor waits for a child observation for the command time limit
 plus 15 seconds, up to the round deadline. It keeps completed observations
 if the channel closes or the child stops responding. It checks the exit

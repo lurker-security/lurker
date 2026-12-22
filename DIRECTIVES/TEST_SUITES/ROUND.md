@@ -276,8 +276,10 @@ It checks the case order, exclusions and prerequisites before it starts
 a child process. Each child runs one CLI case. A restart continues the
 same case from its verified checkpoint.
 
-The child sends each observation to the executor over a private socket.
-The executor checks it against the next rule in the saved recipe.
+The child gets the action inputs and ordered step names. The executor
+keeps the comparison rules. The child sends each observation to the
+executor over a private socket. The executor checks it against the next
+rule in the saved recipe. It returns only the step status.
 It saves the first failure and allows cleanup. It writes one receipt for
 the case. The receipt shows the test result and the cleanup result.
 If an adapter must keep a native handle open, the executor keeps that
@@ -288,6 +290,14 @@ out of the receipt.
 For a BSD directory interruption case, the executor checks the session
 and its processes before it stops the selected worker. It records the
 exit for that mount only. A later mount requires a new observation.
+
+The platform adapter checks the session directory before the CLI lists
+sessions. It permits an absent or empty private directory. A failed
+query blocks the list. For Linux and BSD, the private CLI environment
+has no `XDG_RUNTIME_DIR`. The adapter checks the system directory first.
+It uses the private temporary path only if the system directory is absent.
+On macOS, it uses the user cache for directory mounts and the user
+temporary directory for session tracking.
 
 The executor saves each grant in `resources.json` in the private case
 directory. It binds the grant to the host, plan, recipe and directory

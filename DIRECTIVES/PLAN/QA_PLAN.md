@@ -112,6 +112,9 @@ Setup, Build and packaging tests outside this work.
   installed cases that used a duplicate observation name. The 69 directory
   and executor checks passed. A verified BSD worker exit applies to the
   original mount only. A later mount needs a new identity check.
+  The 109 session and recovery checks passed. The adapter selects the
+  CLI runtime on all six systems. Only an absent system directory permits
+  the temporary path on Linux and BSD.
 - [x] Verify the interface with local samples from each OS. Include the
   Linux session path fallback, FreeBSD mount identity and the change in
   the OpenBSD `/tmp` server process ID after reboot. Check that a replaced
@@ -121,13 +124,15 @@ Setup, Build and packaging tests outside this work.
 
 ## 3. Simplify test cases
 
-- [ ] Keep expected results and comparison rules in the case specification.
+- [x] Keep expected results and comparison rules in the case specification.
   Give the [case runner](../../tools/qa/src/cases.py) only the inputs and
   resources for its actions. Return the exit status, output and observed
   values for each step. Keep secrets out of logs and evidence.
-  The 36 CLI and evidence checks passed for A01 and A02. The executor
-  compares the command results and public header fields. The three
-  inventory checks passed.
+  All 249 controls passed. The executor gives the child the step names
+  and returns only the step status. A changed comparison failed the
+  recipe check. The 36 A01 and A02 controls, 30 E09 controls and three
+  inventory checks passed. The 75 terminal and report checks passed.
+  An early exit keeps its original status and only known error terms.
 - [x] Have the executor apply the rules to each step before the next
   action or cleanup. Preserve the first failure. Record cleanup separately.
   Ten process controls passed. They include a crash, an expired deadline,
@@ -190,9 +195,10 @@ Setup, Build and packaging tests outside this work.
   openSUSE NTFS support from a resource conflict.
 - [ ] Run the CLI suite on all 11 hosts from the coordinator. Verify each
   case result and cleanup result, including exclusions and blocked cases.
-  The coordinator started all 11 workers. The 171 worker, coordinator
-  and report checks passed. Another 181 checks passed for case execution,
-  planning, evidence transfer and CLI actions.
+  The coordinator started all 11 workers. The 172 worker, coordinator
+  and report checks passed. Another 182 checks passed for case execution,
+  planning, evidence transfer and CLI actions. The checks used one
+  fixed source revision.
 - [ ] Use fixed templates for the host and combined reports. Verify that
   the same recorded observations and rules give the same results and totals.
   Check partial reports after abort. Keep each host package, logs and
