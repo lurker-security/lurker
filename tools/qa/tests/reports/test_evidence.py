@@ -159,6 +159,25 @@ class PublicEvidenceTests(unittest.TestCase):
             results["open-page-write"] = False
             self.assertIsNone(access_diagnosis(case, bundle, "test"))
 
+    def test_directory_failure_requires_the_matching_evidence_and_safe_values(self):
+        from lurker_lab.suites.reports.evidence import directory_diagnosis
+        labels = ["evidence/test-fault-sqlite-commit.json", "evidence/test-fault-sqlite-readback.json",
+                  "evidence/test-retired-session.json"]
+        data = [{"sizes": {"profile.sqlite-shm": 32768}}, {"profile.sqlite-shm": 0},
+                {"processes": 0, "mounted": False}]
+        bundle = SimpleNamespace(json=dict(zip(labels, data)).__getitem__)
+        error = {"sqlite": "SQLITE_CANTOPEN"}
+        case = SimpleNamespace(first_step="database-integrity", observation={"evidence": labels, "steps": [{"observed": error}]})
+        self.assertIn("32768 bytes at commit and 0 bytes", directory_diagnosis(case, bundle, "test"))
+        data[1]["profile.sqlite-shm"] = "private"
+        self.assertEqual(directory_diagnosis(case, bundle, "test"), "SQLite reported SQLITE_CANTOPEN after the vault reopened.")
+        error["sqlite"] = "private"
+        self.assertIsNone(directory_diagnosis(case, bundle, "test"))
+        case.first_step = "wrong-native-resources-absent"
+        self.assertIn("removed the session", directory_diagnosis(case, bundle, "test"))
+        data[2]["processes"] = 1
+        self.assertIsNone(directory_diagnosis(case, bundle, "test"))
+
     def test_unavailable_case_has_no_manufactured_evidence(self):
         recipe = desktop_controls_recipe("debian")
         files = {}

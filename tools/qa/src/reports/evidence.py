@@ -111,6 +111,36 @@ def access_diagnosis(case, bundle, stem):
     return None
 
 
+def directory_diagnosis(case, bundle, stem):
+    receipt = case.observation
+    if case.first_step == "wrong-native-resources-absent":
+        name = f"evidence/{stem}-retired-session.json"
+        if name in receipt["evidence"]:
+            record = bundle.json(name)
+            if (isinstance(record, dict) and record.get("mounted") is False
+                    and type(record.get("processes")) is int and record["processes"] == 0):
+                return "A session remained after the failed open. Both processes had stopped. The executor removed the session."
+    if case.first_step != "database-integrity":
+        return None
+    error = receipt["steps"][-1]["observed"]
+    if not isinstance(error, dict) or error.get("sqlite") != "SQLITE_CANTOPEN":
+        return None
+    message = "SQLite reported SQLITE_CANTOPEN after the vault reopened."
+    sizes = []
+    for label in ("commit", "readback"):
+        name = f"evidence/{stem}-fault-sqlite-{label}.json"
+        if name not in receipt["evidence"]:
+            return message
+        record = bundle.json(name)
+        if label == "commit" and isinstance(record, dict):
+            record = record.get("sizes")
+        size = record.get("profile.sqlite-shm") if isinstance(record, dict) else None
+        if type(size) is not int or not 0 <= size < 2**63:
+            return message
+        sizes.append(size)
+    return message + f" The shared memory file had {sizes[0]} bytes at commit and {sizes[1]} bytes after reopen."
+
+
 def diagnosis(case, bundle, stem):
     receipt = case.observation
     if case.status == "NOT APPLICABLE":
@@ -130,7 +160,8 @@ def diagnosis(case, bundle, stem):
         if detail:
             return detail
     if case.status == "FAIL":
-        detail = command_diagnosis(case, bundle, stem) or access_diagnosis(case, bundle, stem)
+        detail = (command_diagnosis(case, bundle, stem) or access_diagnosis(case, bundle, stem)
+                  or directory_diagnosis(case, bundle, stem))
         if detail:
             return detail
     if case_key(case.key)[1] in {"S09", "S10"}:
