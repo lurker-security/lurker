@@ -259,12 +259,16 @@ Setup, Build and packaging tests outside this work.
   Both O02 cases, O03 and all four V07 cases passed in the last pilot.
   Five refusals had the warning. Each had exit 1, terminal closure and
   no replies. Replay matched all 121 steps. The host released its lock.
-- [ ] Check both NetBSD E11 cases in the third round. The two earlier
+- [x] Check both NetBSD E11 cases in the third round. The two earlier
   failures had the same short process row with no start time.
   The 42 local controls passed. The observer requires exit confirmation
   for this row. A live process with no verified start time prevents release.
   The installed pilot passed both cases and both host operations.
   Replay matched all 60 steps. The host released its lock.
+  Both E11 cases passed in the full round. The host report passed
+  verification. The audit matched 96 receipts and 1,989 steps. NetBSD
+  released all grants. The two ZFS blocks had separate reasons.
+  V01 required the loaded module. N06 required the shutdown hook.
 - [x] Check the Ubuntu directory cases with `test_in_home = true`.
   AppArmor rejected mount points under the original job directory.
   The 40 layout and package checks passed. The setting changes only
