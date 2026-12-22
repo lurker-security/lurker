@@ -74,8 +74,7 @@ component SessionLine inherits Rectangle {
     property <bool> empty: !entry.live && entry.source == "" && entry.point == "";
     property <length> top: 16px * Style.z;
     property <length> paths-y: top + (compact ? 56px * Style.z : 0px);
-    height: paths-y + Style.control-height + top + (stacked ? 56px * Style.z : 0px)
-        + (entry.live ? 21px * Style.z : 0px);
+    height: paths-y + Style.control-height + top + (stacked ? 56px * Style.z : 0px);
     background: selected ? Style.option-selected : transparent;
     border-radius: 8px * Style.z;
     if root.selected: Rectangle { x: 0; y: 12px * Style.z; height: parent.height - 24px * Style.z; width: 3px * Style.z; background: Style.highlight; }
@@ -105,13 +104,9 @@ component SessionLine inherits Rectangle {
         edit(value) => { root.edit("source", value); }
         choose => { root.activate("source"); }
     }
-    if root.entry.live: Text {
-        x: source.x + 5px * Style.z; y: source.y + source.height + 4px * Style.z;
-        text: root.entry.method; color: Style.secondary; font-size: 13px * Style.z;
-    }
     RowPath {
         x: source.x + (root.stacked ? 0px : root.path-width + root.gap);
-        y: root.paths-y + (root.stacked ? (root.entry.live ? 77px : 56px) * Style.z : 0px);
+        y: root.paths-y + (root.stacked ? 56px * Style.z : 0px);
         width: root.path-width;
         path: root.entry.point; label: "Mount Point"; fixed: root.entry.mounted || root.entry.suspended || (root.entry.live && root.entry.kind == SessionKind.directory);
         edit(value) => { root.edit("point", value); }

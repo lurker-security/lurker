@@ -393,6 +393,7 @@ export component MainWindow inherits Window {
                                         vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
                                     }
                                     if f.kind == "mount": Tick {
+                                        y: (parent.height - self.height) / 2;
                                         label: "Mount"; checked: f.checked;
                                         toggle => { f.checked = !f.checked; root.destination-edited(); }
                                     }
