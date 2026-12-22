@@ -84,6 +84,8 @@ class GnuPGAgentScope:
             return {'clean': False, 'problem': 'agent-scope-record-changed', 'scope': str(self.root)}
         request = self.root / 'close.request.json'
         if not request.exists():
+            if (self.root / 'agent-exit.json').exists():
+                return {'clean': False, 'problem': 'agent-exited-before-close-request', 'scope': str(self.root)}
             if identity(self.process.pid) != self.supervisor or not verify_directories(self.namespace):
                 return {'clean': False, 'problem': 'agent-scope-identity-changed', 'scope': str(self.root)}
             atomic_json(request, {'schema': 1, 'intent_sha256': self.digest})

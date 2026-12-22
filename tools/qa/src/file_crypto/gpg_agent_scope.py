@@ -121,9 +121,8 @@ def serve(root, expected_digest):
             atomic_json(root / 'close.result.json', result)
             if clean:
                 return 0
-        if attempted and status is not None:
-            # Terminal child evidence permits the supervisor to exit. The failed
-            # close observation stays immutable; no KILLAGENT request is repeated.
+        if status is not None:
+            # The recorded child has exited. A stopped executor cannot send a close request.
             return 1
         time.sleep(0.05)
 

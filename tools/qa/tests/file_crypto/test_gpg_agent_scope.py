@@ -128,6 +128,16 @@ class GnuPGAgentScopeTests(unittest.TestCase):
         scope.namespace['directory_id'].update(original)
         self.assertTrue(scope.close()['clean'])
 
+    def test_early_agent_exit_ends_the_supervisor_without_a_close_request(self):
+        scope = self.start('early')
+        self.assertEqual(scope.process.wait(timeout=6), 1)
+        self.assertEqual(read_json(scope.root / 'agent-exit.json')['agent'], scope.ready['agent'])
+        result = scope.close()
+        self.assertFalse(result['clean'])
+        self.assertEqual(result['problem'], 'agent-exited-before-close-request')
+        self.assertFalse((scope.root / 'close.request.json').exists())
+        self.assertNotIn(b'KILLAGENT', (self.root / 'early/commands').read_bytes())
+
     def test_wrong_close_token_is_terminal_and_never_reissues_killagent(self):
         scope = self.start('alice')
         atomic_json(scope.root / 'close.request.json', {'schema': 1, 'intent_sha256': '0'*64})
