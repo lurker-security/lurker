@@ -132,6 +132,8 @@ Its successful recipient path can cancel the symmetric-credential request before
 Keep the actual status in the close record. Never infer clean resource removal from exit 2 alone.
 Require all process, acknowledgement, socket, and directory proofs under either policy.
 An absent acknowledgement, an early exit, a signal, or any other exit retains the fixture.
+If the child exits before a close request, record its exit and stop the
+supervisor. Keep the failure. Do not send a late shutdown command.
 Remove only the empty socket directory for that exact home. Never remove its runtime parent.
 Do not use `killall`, `gpgconf --kill all`, or an operator agent.
 

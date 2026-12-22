@@ -157,6 +157,8 @@ Setup, Build and packaging tests outside this work.
   A01, A02, S08 and E01 to E10 use the private payload grant. The 47
   recipient and action controls passed. The executor closed both GnuPG
   agents and removed the keyrings after a child exited without cleanup.
+  The 45 supervisor and executor checks passed. An early agent exit
+  stopped the supervisor without a shutdown request or a false pass.
   The Linux and BSD CLI vault, metadata and option cases now use one
   fixture interface. The 123 controls and four NetBSD NTFS checks passed.
   The executor also owns private Linux LUKS and VeraCrypt images and
