@@ -16,7 +16,7 @@ import { Alternative, Field, Tick, Small, Rule, ChoiceRow, ModeChoice, Press, Se
 export { Field, Alternative }
 
 import { CloseAll } from "close-all.slint";
-import { SessionPage, SessionRow, SessionKind, Detail } from "sessions.slint";
+import { SessionPage, SessionRow, SessionKind, Detail, RowPath } from "sessions.slint";
 export { SessionRow, SessionKind, Detail }
 
 export component MainWindow inherits Window {
@@ -142,6 +142,7 @@ export component MainWindow inherits Window {
     in-out property <[string]> variants;
     in-out property <[string]> variant-labels;
     in-out property <int> variant-index;
+    property <bool> show-variants: variant-labels.length > 1 && !session-dialog;
     in-out property <[string]> method-labels;
     in-out property <int> method-index;
     property <int> hovered-method: -1;
@@ -294,7 +295,7 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        if root.group == "Metadata" && !root.session-dialog: ChoiceRow {
+                        if root.group == "Metadata" && root.show-variants: ChoiceRow {
                             label: "Metadata"; options: root.variant-labels;
                             selected: root.variant-index; busy: root.busy;
                             choose(i) => { root.choose-variant(i); }
@@ -374,8 +375,8 @@ export component MainWindow inherits Window {
                             background: Style.panel; border-radius: 13px * Style.z; border-width: 1px; border-color: Style.panel-edge;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z; padding-top: 5px * Style.z; padding-bottom: 5px * Style.z;
                         for f[i] in root.fields: VerticalLayout {
-                            if i == 1 && root.group == "Keys" && !root.session-dialog: Rule { background: Style.divider; }
-                            if i == 1 && root.group == "Keys" && !root.session-dialog: ChoiceRow {
+                            if i == 1 && root.group == "Keys" && root.show-variants: Rule { background: Style.divider; }
+                            if i == 1 && root.group == "Keys" && root.show-variants: ChoiceRow {
                                 padding-left: 0; padding-right: 0;
                                 label: "Action"; options: root.variant-labels;
                                 selected: root.variant-index; busy: root.busy;
@@ -410,7 +411,13 @@ export component MainWindow inherits Window {
                                     generate => { root.generate-into(i); }
                                     browse => { root.browse(i); }
                                 }
-                                if !locked && f.alternatives.length == 0: Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f;
+                                property <bool> unmount-path: root.form-tab == 1 && root.action == "unmount" && f.key == "@source";
+                                if !locked && unmount-path: RowPath {
+                                    y: 9px * Style.z; path: f.value; label: f.hint;
+                                    edit(v) => { f.value = v; root.destination-edited(); }
+                                    choose => { root.browse(i); }
+                                }
+                                if !locked && !unmount-path && f.alternatives.length == 0: Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f;
                                     valid-number(v) => { return root.valid-number(v, f.slot-limit); }
                                     step-value(delta) => { return root.step-value(f.value, f.slot-limit, delta); }
                                     unit(v) => { f.unit = v; }

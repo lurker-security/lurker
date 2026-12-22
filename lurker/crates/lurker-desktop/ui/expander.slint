@@ -63,7 +63,7 @@ export component Expander inherits Rectangle {
     height: (stacked && field.active >= 0 && field.kind != "none" ? 85px : 39px) * Style.z;
     horizontal-stretch: 1;
     property <int> count: field.alternatives.length;
-    property <bool> plain-password: count == 1 && (field.label == "Passphrase" || field.label == "New Passphrase");
+    property <bool> plain-password: count == 1 && field.kind == "secret";
     property <length> gap: 7px * Style.z;
     property <length> available: self.width - (count - 1) * gap;
     property <length> compact: plain-password ? 0px

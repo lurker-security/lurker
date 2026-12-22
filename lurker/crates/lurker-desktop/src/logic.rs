@@ -303,6 +303,7 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             Create if directory => ("Directory", "save", "New or empty encrypted directory"),
             Create => ("Destination", "save", "New container path or device"),
             Check if file => ("Input file", "file", "Leave blank to check a key"),
+            Unmount if directory => ("Target", "folder", "Encrypted directory or mount point"),
             Unmount | Suspend | Resume => ("Target", "text", "Source, mapping or mountpoint"),
             _ if file => ("Input file", "file", "Choose a regular file"),
             _ if directory => ("Directory", "folder", "Encrypted directory path"),
