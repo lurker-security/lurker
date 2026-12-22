@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import Mock, call
 
 from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics
 from lurker_lab.suites.openbsd.openbsd_raid1c_case import OpenBSDRaid1c
 from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (
     openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe,
@@ -68,7 +69,12 @@ class OpenBSDRaid1cCaseTests(unittest.TestCase):
             with self.subTest(exit=code, correct=correct), tempfile.TemporaryDirectory() as root:
                 mirror.sources = Path(root) / 'mirror'
                 mirror.case = Mock(recipe=openbsd_raid1c_input_refusal_recipe())
-                diagnostics = [{'identical-members': True}, {'native-keydisk': True}]
+                rules = mirror.case.recipe['parameters']['private_diagnostics']
+                diagnostics = [
+                    terminal_diagnostics(b'RAID1C members must have distinct, non-empty paths.', rules['duplicate-member']),
+                    terminal_diagnostics(b'Keyfile authentication is supported for LUKS, VeraCrypt, GELI and PEFS only.',
+                                         rules['crypto-keyfile']),
+                ]
                 if not correct:
                     diagnostics.reverse()
                 mirror.case.private_operation.side_effect = [status | dict(exit=code, diagnostics=row) for row in diagnostics]

@@ -119,8 +119,11 @@ def openbsd_raid1c_survivor_recipe(route):
 def openbsd_raid1c_input_refusal_recipe():
     recipe = openbsd_raid1c_metadata_recipe()
     recipe.update(id='O03', key=recipe['key'].replace('/V09/', '/O03/'), suite='platform', operation=REFUSAL_OPERATION)
-    diagnostics = {'duplicate-member': {'identical-members': 'members must have distinct, non-empty paths'},
-                   'crypto-keyfile': {'native-keydisk': 'native keydisk is not a regular keyfile'}}
+    diagnostics = {
+        'duplicate-member': {'identical-members': 'members must have distinct, non-empty paths'},
+        'crypto-keyfile': {
+            'unsupported-keyfile': 'Keyfile authentication is supported for LUKS, VeraCrypt, GELI and PEFS only.'},
+    }
     recipe['parameters']['private_diagnostics'] = diagnostics
     steps = recipe['assertions']
     created = next(index for index, item in enumerate(steps) if item['id'] == 'native-profiles-match') + 1
