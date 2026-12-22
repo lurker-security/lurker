@@ -228,6 +228,23 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual((result["status"], result["cleanup"]), ("FAIL", "retained"))
         self.assertTrue((native.work / "payload/other").exists())
 
+    def test_a_released_directory_does_not_regain_ownership_when_the_inode_returns(self):
+        from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, grant_directories
+
+        def adapter(case):
+            [payload] = grant_directories(case, "payload")
+            moved = payload.rename(case.work / "moved")
+            case.check("exit", 0)
+            case.check("detached", cleanup_private_trees(case)["clean"])
+            case.cleanup = "clean"
+            (moved / "other").touch()
+            moved.rename(payload)
+
+        native = self.case(cleanup="release-owned-storage")
+        result = native.run(lambda case: execute_child(case, adapter), report_script_errors=True)
+        self.assertTrue((native.work / "payload/other").exists())
+        self.assertEqual(result["cleanup"], "retained")
+
     def test_native_adapter_terminal_keeps_credentials_out_of_all_records(self):
         from lurker_lab.common.source import package_tools
 

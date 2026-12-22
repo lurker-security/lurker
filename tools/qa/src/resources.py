@@ -454,7 +454,14 @@ class CaseResources:
         self.save('releasing')
         if self.record['pending'] or self.case.retained or not self.commands_closed():
             return {'clean': False, 'problem': 'unresolved-ownership', 'trees': {}}
-        return cleanup_private_trees(self.case, names, expected=self.record['trees'])
+        trees = self.record['trees']
+        result = cleanup_private_trees(self.case, names, expected=trees)
+        if result['clean']:
+            # A later check must find each released path absent, even if the inode returns.
+            for name in names:
+                if name in trees:
+                    trees[name] = None
+        return result
 
     def finish(self, *, complete, reboot=False):
         if reboot:
