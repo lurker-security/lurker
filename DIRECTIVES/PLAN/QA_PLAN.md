@@ -134,6 +134,14 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
 - [x] Verify 1,960 files in 22 pilot reports. All completed pilots have
   a clean host or a verified release. The DragonFly BSD pilot has 53 passes,
   five failures and one blocked session check. Keep its tracking files.
+- [x] Verify the terminal exit check. Of 902 local checks, 897 passed.
+  Five require a native host. All 18 openSUSE login-user cases passed.
+- [x] Verify the original OpenBSD V07 destination. All 45 local checks
+  passed. The restoration command released the lock. The coordinator
+  selected the eight cases that could not start.
+- [x] Verify 2,048 files in 24 reports. Remove the temporary files on
+  Debian and DragonFly BSD. All five host reports passed verification
+  again. A separate job has the openSUSE lock.
 - [ ] Verify the other pilot reports and cleanup. Keep the original
   report and each pilot result separate. Remove spare copies and scratch
   files only after verification.
