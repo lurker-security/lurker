@@ -48,6 +48,7 @@ def recovery_inputs(target):
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
             or (r['id'] in {'L02', 'R02', 'R06', 'S04', 'S06', 'V02'}
+                or r['key'] == f'{host}/S03/luks/btrfs/container/file/mixed/cli/passphrase/aes/default'
                 or r['key'] in {f'{host}/L03/luks/btrfs/inner/file/mixed/cli/{method}/aes/default'
                                 for method in ('keyfile', 'passphrase')}
                 or r['key'] in {f'{host}/V01/veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default',
@@ -131,6 +132,15 @@ def recovery_inputs(target):
     result = evidence(selected, 'create-terminal')
     if result['log'] != str(job / 'create/observed.log'):
         raise ValueError('The original terminal directory changed.')
+    if selected == 'S03':
+        from .linux_lease_recovery import stopped_create
+        grant, = target.grants
+        if (grant['key'] != cases[selected]['key'] or step != 'create-completed' or before['valid'] is not True
+                or expected['state']['current_chain'] is not None or expected['state']['next_phase'] != 0
+                or evidence(selected, 'storage-cleanup')['close_attempted'] is not False
+                or evidence('B06', 'package-probe-observation')['candidate_processes']):
+            raise ValueError('The original CLI create is unresolved')
+        return python, installed, package, expected, {'stopped': stopped_create(result, claim, resources, job)}, before
     if selected == 'L03':
         from .linux_force_recovery import replacement_source
         if (step != 'force-closed-atomic-publication' or any(s['status'] != 'PASS' for s in cases[selected]['steps'][:-1])
@@ -242,7 +252,11 @@ def recover_linux(root, site, host):
                     atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=package['sha256']))
             return target.result
         claim = expected['claim']
-        with target.restore(installed) as pending:
+        confirmation = None
+        if isinstance(result, dict) and 'stopped' in result:
+            from .linux_lease_recovery import confirm_create_exit
+            confirmation = confirm_create_exit, result['stopped']
+        with target.restore(installed, confirmation=confirmation) as pending:
             if pending:
                 def fixture(action, **extra):
                     request = dict(schema=1, lock=target.owner, transaction=claim['transaction'], action=action, **extra)
@@ -257,7 +271,14 @@ def recover_linux(root, site, host):
 
                 observed = fixture('inspect')
                 helper_failure = isinstance(result, dict) and set(result) == {'failed_source'}
-                if isinstance(result, dict) and 'late_exit' in result:
+                if confirmation:
+                    if observed == expected:
+                        if run(target, python, inventory_program(), dict(action='inventory', before=before)) is not True:
+                            raise ValueError('The original inventory differs before retirement.')
+                        observed = fixture('retire')
+                    if observed['claim'] != claim or observed['state'] != expected['state'] | {'status': 'retired'}:
+                        raise ValueError('The original empty fixture did not retire')
+                elif isinstance(result, dict) and 'late_exit' in result:
                     from .linux_lease_recovery import release_late_exit
                     release_late_exit(target, python, result, fixture, expected, observed)
                 elif isinstance(result, dict) and 'open_refusal' in result:
