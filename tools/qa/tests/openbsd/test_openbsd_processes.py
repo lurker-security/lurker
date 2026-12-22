@@ -102,6 +102,13 @@ class OpenbsdProcessControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'payload identity changed'):
             self.observe(replaced)
 
+    def test_short_openbsd_zombie_does_not_hide_a_live_mapping(self):
+        self.lines += '20391 Z - python3.14\n'
+        self.assertEqual(self.observe()['processes'], [123])
+        for row in ('20391 S - python3.14', '20391 Z -', '20391 Z unknown python3.14'):
+            with self.subTest(row=row), patch.object(self, 'lines', row + '\n'), self.assertRaises(ValueError):
+                self.observe()
+
     def test_netbsd_only_accepts_the_short_process_row_after_exit(self):
         self.header = 'USER CMD PID FD MOUNT INUM MODE SZ|DV R/W NAME\n'
         self.lines += '9149 Z - (ps)\n'

@@ -51,7 +51,10 @@ def bsd_active_references(paths, query, system, *, product_wide=True):
             if number in observed or (pid is not None and number != pid):
                 raise ValueError(f'{system} native process inventory repeats or changes its requested PID')
             state = row[1]
-            if (system == 'NetBSD' and (state.startswith('Z') or 'E' in state[1:]) and len(row) >= 4 and row[2] == '-'
+            if system == 'OpenBSD' and state == 'Z' and len(row) == 4 and row[2] == '-':
+                # An exited OpenBSD process can have no start time.
+                observed[number] = {'signature': None, 'state': state, 'command': row[3]}
+            elif (system == 'NetBSD' and (state.startswith('Z') or 'E' in state[1:]) and len(row) >= 4 and row[2] == '-'
                     and row[3].startswith('(') and row[-1].endswith(')')):
                 # NetBSD can omit the start time while a process exits or is a zombie.
                 observed[number] = {'signature': None, 'state': state, 'command': ' '.join(row[3:])}
