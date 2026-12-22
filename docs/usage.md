@@ -134,8 +134,9 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 
 Lurker opens on **Sessions**. **Vault** and **Directory** share the same
 rows. Select **Device**, **Vault File** or **Directory** under **Kind**.
-Type or browse for the source and mount point, then choose **Action**. Use **Add Row** for
-another target. The **×** at the end of an empty row removes it, even
+Type or browse for the source and mount point, then choose **Action**.
+This menu includes **Suspend** or **Resume** for eligible sessions.
+Use **Add Row** for another target. The **×** at the end of an empty row removes it, even
 when it is the last row. Closing a session removes its row.
 
 Choose the circled **i** to open the details sidebar. It shows the session

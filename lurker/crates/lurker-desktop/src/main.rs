@@ -1547,7 +1547,9 @@ mod tests {
                 }
             }
         }
-        for (tab, count) in [(0, 8), (1, 6), (2, 8), (3, 5)] {
+        assert!(!visible.contains(&(0, "suspend")));
+        assert!(!visible.contains(&(0, "resume")));
+        for (tab, count) in [(0, 6), (1, 6), (2, 8), (3, 5)] {
             assert_eq!(visible.iter().filter(|(t, _)| *t == tab).count(), count);
         }
     }
