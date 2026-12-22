@@ -119,10 +119,13 @@ a copy of a report. A pilot has its own report. It cannot complete an earlier ru
 
 ```bash
 lurker-test pilot --build BUILD_ID --host debian --suite cli-file
-lurker-test pilot --build BUILD_ID --host all --suite desktop
+lurker-test all --build BUILD_ID --selection tools/conf/test-selection.csv
 lurker-test collect --round ROUND_ID
 lurker-test verify-report /path/to/report
 ```
+
+Use the [CSV selection instructions](../DIRECTIVES/TEST_SUITES/CASE_SELECTION.md#csv-selection)
+to select cases by host or to repeat failed cases from a report.
 
 A test command returns 0 for a pass, 1 for a failure and 2 for an incomplete
 run. A command error returns 64. The verification command returns 0 if the

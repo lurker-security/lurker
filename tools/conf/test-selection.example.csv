@@ -1,0 +1,473 @@
+case,variant,archlinux,debian,ubuntu,fedora,opensuse,gentoo,freebsd,netbsd,openbsd,dragonflybsd,macos,description
+A01,none/none/none/none/login-user/cli/none/none/add-key,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/benchmark,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/change-key,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/check,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/close,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/create,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/decrypt,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/encrypt,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/generate-key-file,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/generate-key-pair,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/generate-passphrase,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/metadata-backup,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/metadata-dump,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/metadata-repair,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/metadata-restore,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/mount,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/open,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/recipient-export,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/recipient-list,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/recipient-set,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/remove-key,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/resume,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/scramble,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/session,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/shred,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/signature-create,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/signature-verify,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/suspend,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/test-key,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A01,none/none/none/none/login-user/cli/none/none/unmount,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
+A02,age/none/none/file/login-user/cli/none/none/age-benchmark,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
+A02,age/none/none/file/login-user/cli/none/none/age-recipients,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
+A02,gnupg/none/none/file/login-user/cli/none/none/gnupg-add,excluded,excluded,excluded,excluded,X,X,X,X,X,X,X,CLI action and result checks
+A02,gnupg/none/none/file/login-user/cli/none/none/gnupg-recipients,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
+A02,gnupg/none/none/file/login-user/cli/none/none/gnupg-signatures,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
+A02,none/none/none/file/login-user/cli/none/none/scramble,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
+A02,none/none/none/file/login-user/cli/none/none/shred,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
+A02,none/none/none/none/login-user/cli/none/none/session,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
+A02,openssl/none/none/file/login-user/cli/none/none/openssl-key-pair,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
+A02,openssl/none/none/file/login-user/cli/none/none/openssl-recipients,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
+A02,openssl/none/none/file/login-user/cli/none/none/openssl-signatures,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
+E01,age/none/none/file/login-user/cli/passphrase/none/default,X,X,X,X,X,X,X,X,X,X,X,age passphrase
+E02,age/none/none/file/login-user/cli/recipients/none/default,X,X,X,X,X,X,X,X,X,X,X,age post-quantum recipients
+E03,gnupg/none/none/file/login-user/cli/passphrase-and-file/none/default,X,X,X,X,X,X,X,X,X,X,X,GnuPG passphrase and passphrase file
+E04,gnupg/none/none/file/login-user/cli/recipients/none/default,X,X,X,X,X,X,X,X,X,X,X,GnuPG public recipients
+E05,gnupg/none/none/file/login-user/cli/recipients-and-file/none/default,X,X,X,X,X,X,X,X,X,X,X,GnuPG mixed credentials
+E06,openssl/none/none/file/login-user/cli/passphrase-and-shared-key/none/default,X,X,X,X,X,X,X,X,X,X,X,CMS passphrase and shared key
+E07,openssl/none/none/file/login-user/cli/certificates/none/default,X,X,X,X,X,X,X,X,X,X,X,CMS post-quantum recipients
+E08,openssl/none/none/file/login-user/cli/certificates-and-shared/none/default,X,X,X,X,X,X,X,X,X,X,X,CMS mixed credentials
+E09,age/none/none/file/login-user/cli/passphrase/none/default,X,X,X,X,X,X,X,X,X,X,X,Existing output and forced replacement
+E09,gnupg/none/none/file/login-user/cli/passphrase/none/default,X,X,X,X,X,X,X,X,X,X,X,Existing output and forced replacement
+E09,openssl/none/none/file/login-user/cli/passphrase/none/default,X,X,X,X,X,X,X,X,X,X,X,Existing output and forced replacement
+E10,age/none/none/file/login-user/cli/passphrase/none/default,X,X,X,X,X,X,X,X,X,X,X,Truncated ciphertext
+E10,gnupg/none/none/file/login-user/cli/passphrase/none/default,X,X,X,X,X,X,X,X,X,X,X,Truncated ciphertext
+E10,openssl/none/none/file/login-user/cli/passphrase/none/default,X,X,X,X,X,X,X,X,X,X,X,Truncated ciphertext
+E11,gnupg/none/none/file/login-user/cli/passphrase/none/missing-dependency,-,-,-,-,-,-,-,-,-,-,X,Missing external dependency
+E11,gnupg/none/none/file/mixed/cli/passphrase/none/missing-dependency,X,X,X,X,X,X,X,X,X,X,-,Missing external dependency
+E11,openssl/none/none/file/login-user/cli/passphrase/none/missing-dependency,-,-,-,-,-,-,-,-,-,-,X,Missing external dependency
+E11,openssl/none/none/file/mixed/cli/passphrase/none/missing-dependency,X,X,X,X,X,X,X,X,X,X,-,Missing external dependency
+F01,geli/btrfs/container/file/mixed/cli/passphrase/aes/profile,-,-,-,-,-,-,X,-,-,-,-,GELI provider geometry
+F01,geli/xfs/container/file/mixed/cli/passphrase/aes/profile,-,-,-,-,-,-,X,-,-,-,-,GELI provider geometry
+F02,geli/btrfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Guardian close on vault files
+F02,geli/xfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Guardian close on vault files
+F02,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Guardian close on vault files
+F02,veracrypt/xfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Guardian close on vault files
+F05,cryptomator/ufs2/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Busy Cryptomator close
+F06,geli/xfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown,-,-,-,-,-,-,X,-,-,-,-,GELI shutdown service
+L01,luks/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
+L01,luks/none/container/file/login-user/cli/keyfile/aes/file-header-controls,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
+L01,luks1/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
+L01,luks1/none/container/file/login-user/cli/keyfile/aes/file-header-controls,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
+L02,veracrypt/ext4/container/file/mixed/cli/keyfile/aes/cross-mode,X,X,X,X,X,X,-,-,-,-,-,VeraCrypt privilege modes
+L03,luks/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Forced file replacement
+L03,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Forced file replacement
+L06,luks/ext4/container/file/privileged/cli/keyfile/aes/tagged-source-close,X,X,X,X,X,X,-,-,-,-,-,Tagged LUKS mapping
+L07,none/none/none/none/login-user/desktop/none/none/wayland-headless,disabled,disabled,disabled,disabled,disabled,disabled,-,-,-,-,-,Desktop on Wayland
+M01,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Apple image and native APFS unlock
+M01,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Apple image and native APFS unlock
+M02,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/apple-refusal,-,-,-,-,-,-,-,-,-,-,X,VeraCrypt Btrfs and XFS
+M02,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,VeraCrypt Btrfs and XFS
+M02,veracrypt/xfs/inner/file/login-user/cli/passphrase/aes/apple-refusal,-,-,-,-,-,-,-,-,-,-,X,VeraCrypt Btrfs and XFS
+M02,veracrypt/xfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,VeraCrypt Btrfs and XFS
+M03,cryfs/exfat/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Directory namespace and permissions
+M05,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Extra normal reopen
+M05,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Extra normal reopen
+M05,cryfs/exfat/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Extra normal reopen
+M05,cryptomator/exfat/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Extra normal reopen
+N01,cgd/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,CGD parameter file
+N03,cgd/ntfs/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,NTFS access and ACL policy
+N05,cryfs/none/none/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,X,-,-,-,CryFS shared writable mapping
+N06,cgd/zfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown,-,-,-,-,-,-,-,X,-,-,-,CGD and ZFS shutdown
+O01,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Healthy two-member RAID1C mirror
+O02,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/primary-survives,-,-,-,-,-,-,-,-,X,-,-,RAID1C with a missing member
+O02,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/secondary-survives,-,-,-,-,-,-,-,-,X,-,-,RAID1C with a missing member
+O03,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Invalid mirror members and CRYPTO keyfile
+O04,cryfs/none/none/file-backed-dir/mixed/helper/passphrase/none/default,-,-,-,-,-,-,-,-,disabled,-,-,CryFS confinement and access
+O05,veracrypt/ext4/inner/file/mixed/cli/passphrase/none/reader,-,-,-,-,-,-,-,-,X,-,-,Reader import and create refusal
+R01,apple/apfs/container/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,SQLite WAL persistence
+R01,cgd/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,SQLite WAL persistence
+R01,geli/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,SQLite WAL persistence
+R01,luks/btrfs/container/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,SQLite WAL persistence
+R01,luks1/ufs1/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,SQLite WAL persistence
+R01,softraid/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,SQLite WAL persistence
+R02,cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Atomic preferences update
+R02,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Atomic preferences update
+R02,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Atomic preferences update
+R02,cryptomator/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Atomic preferences update
+R02,cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Atomic preferences update
+R02,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Atomic preferences update
+R02,gocryptfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Atomic preferences update
+R02,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Atomic preferences update
+R02,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Atomic preferences update
+R02,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Atomic preferences update
+R03,cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Directory worker loss
+R03,cryfs/none/none/file-backed-dir/login-user/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Directory worker loss
+R03,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Directory worker loss
+R03,cryptomator/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Directory worker loss
+R03,cryptomator/none/none/file-backed-dir/login-user/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Directory worker loss
+R03,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Directory worker loss
+R03,gocryptfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Directory worker loss
+R03,gocryptfs/none/none/file-backed-dir/login-user/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Directory worker loss
+R03,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Directory worker loss
+R04,cgd/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Configured session close
+R04,geli/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Configured session close
+R04,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Configured session close
+R04,luks1/ufs1/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Configured session close
+R04,softraid/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Configured session close
+R06,apple/apfs/container/file/login-user/cli-desktop-cli/passphrase/aes/macos-default,-,-,-,-,-,-,-,-,-,-,disabled,CLI and desktop handoff
+R06,cgd/ufs2/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default,-,-,-,-,-,-,-,disabled,-,-,-,CLI and desktop handoff
+R06,geli/ufs2/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default,-,-,-,-,-,-,disabled,-,-,-,-,CLI and desktop handoff
+R06,luks/btrfs/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default,disabled,disabled,disabled,disabled,disabled,disabled,-,-,-,-,-,CLI and desktop handoff
+R06,luks1/ufs1/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default,-,-,-,-,-,-,-,-,-,disabled,-,CLI and desktop handoff
+R06,softraid/ufs2/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default,-,-,-,-,-,-,-,-,disabled,-,-,CLI and desktop handoff
+R07,cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/credential-refusals,-,-,-,-,-,-,-,-,-,-,X,Password entry and cancellation
+R07,cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/happy-only,-,-,-,-,-,-,-,-,-,-,X,Password entry and cancellation
+R07,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Password entry and cancellation
+R07,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Password entry and cancellation
+R07,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Password entry and cancellation
+R08,geli/ufs2/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,X,-,-,-,-,Binary keyfile identity
+R08,luks/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Binary keyfile identity
+R08,luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Binary keyfile identity
+R08,luks1/ufs1/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,-,-,-,X,-,Binary keyfile identity
+R08,veracrypt/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Binary keyfile identity
+R08,veracrypt/exfat/inner/file/login-user/cli/keyfile/aes/changed-keyfile,-,-,-,-,-,-,-,-,-,-,X,Binary keyfile identity
+R08,veracrypt/exfat/inner/file/login-user/cli/keyfile/aes/happy-only,-,-,-,-,-,-,-,-,-,-,X,Binary keyfile identity
+R08,veracrypt/hammer2/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,-,-,-,X,-,Binary keyfile identity
+R08,veracrypt/ufs2/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,X,-,X,-,-,Binary keyfile identity
+S01,none/none/none/none/login-user/cli/none/none/default,X,X,X,X,X,X,X,X,X,X,X,CLI help and invalid command
+S02,none/none/none/none/login-user/helper/none/none/default,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,Helper capabilities and invalid request
+S03,apple/apfs/container/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,CLI vault lifecycle
+S03,cgd/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,CLI vault lifecycle
+S03,geli/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,CLI vault lifecycle
+S03,luks/btrfs/container/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,CLI vault lifecycle
+S03,luks1/ufs1/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,CLI vault lifecycle
+S03,softraid/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,CLI vault lifecycle
+S04,apple/apfs/container/file/login-user/helper/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,disabled,Helper vault lifecycle
+S04,cgd/ufs2/container/file/mixed/helper/passphrase/aes/default,-,-,-,-,-,-,-,disabled,-,-,-,Helper vault lifecycle
+S04,geli/ufs2/container/file/mixed/helper/passphrase/aes/default,-,-,-,-,-,-,disabled,-,-,-,-,Helper vault lifecycle
+S04,luks/btrfs/container/file/mixed/helper/passphrase/aes/default,disabled,disabled,disabled,disabled,disabled,disabled,-,-,-,-,-,Helper vault lifecycle
+S04,luks1/ufs1/container/file/mixed/helper/passphrase/aes/default,-,-,-,-,-,-,-,-,-,disabled,-,Helper vault lifecycle
+S04,softraid/ufs2/container/file/mixed/helper/passphrase/aes/default,-,-,-,-,-,-,-,-,disabled,-,-,Helper vault lifecycle
+S05,none/none/none/none/login-user/desktop/none/none/macos-accessible-window,-,-,-,-,-,-,-,-,-,-,disabled,Desktop startup
+S05,none/none/none/none/login-user/desktop/none/none/x11-window-lifecycle,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop startup
+S06,apple/apfs/container/file/login-user/desktop/passphrase/aes/macos-default,-,-,-,-,-,-,-,-,-,-,disabled,Desktop vault lifecycle
+S06,cgd/ufs2/container/file/mixed/desktop/passphrase/aes/x11-default,-,-,-,-,-,-,-,disabled,-,-,-,Desktop vault lifecycle
+S06,geli/ufs2/container/file/mixed/desktop/passphrase/aes/x11-default,-,-,-,-,-,-,disabled,-,-,-,-,Desktop vault lifecycle
+S06,luks/btrfs/container/file/mixed/desktop/passphrase/aes/x11-default,disabled,disabled,disabled,disabled,disabled,disabled,-,-,-,-,-,Desktop vault lifecycle
+S06,luks1/ufs1/container/file/mixed/desktop/passphrase/aes/x11-default,-,-,-,-,-,-,-,-,-,disabled,-,Desktop vault lifecycle
+S06,softraid/ufs2/container/file/mixed/desktop/passphrase/aes/x11-default,-,-,-,-,-,-,-,-,disabled,-,-,Desktop vault lifecycle
+S07,none/none/none/none/mixed/desktop/unequal-confirmation/none/macos-create-mismatch,-,-,-,-,-,-,-,-,-,-,disabled,Password confirmation mismatch
+S07,none/none/none/none/mixed/desktop/unequal-confirmation/none/x11-create-mismatch,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Password confirmation mismatch
+S08,none/none/none/none/login-user/cli/none/none/default,X,X,X,X,X,X,X,X,X,X,X,Credential generation
+S09,none/none/none/none/login-user/desktop/none/none/macos-controls,-,-,-,-,-,-,-,-,-,-,disabled,Desktop controls and rendering
+S09,none/none/none/none/login-user/desktop/none/none/x11-appearance,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop controls and rendering
+S09,none/none/none/none/login-user/desktop/none/none/x11-controls,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop controls and rendering
+S09,none/none/none/none/login-user/desktop/none/none/x11-recipient,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop controls and rendering
+S10,age/none/none/file/login-user/desktop/passphrase/none/file-round-trip,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,Desktop file actions
+S10,none/none/none/file/login-user/desktop/none/none/file-credentials,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,Desktop file actions
+S10,none/none/none/file/login-user/desktop/none/none/shredder-file,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop file actions
+V01,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
+V01,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
+V01,apple/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
+V01,apple/fat32/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
+V01,apple/ntfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,excluded,File vault lifecycle
+V01,apple/zfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
+V01,cgd/exfat/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,File vault lifecycle
+V01,cgd/fat32/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,File vault lifecycle
+V01,cgd/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,excluded,-,-,-,File vault lifecycle
+V01,cgd/ntfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,File vault lifecycle
+V01,cgd/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,File vault lifecycle
+V01,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,File vault lifecycle
+V01,cgd/zfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,File vault lifecycle
+V01,geli/btrfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,File vault lifecycle
+V01,geli/exfat/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,File vault lifecycle
+V01,geli/ext4/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,File vault lifecycle
+V01,geli/ntfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,File vault lifecycle
+V01,geli/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,File vault lifecycle
+V01,geli/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,File vault lifecycle
+V01,geli/xfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,File vault lifecycle
+V01,geli/zfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,File vault lifecycle
+V01,luks/btrfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/exfat/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/exfat/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/ext4/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/ext4/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/fat32/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/ntfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/ntfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/xfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/xfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/zfs/inner/file/mixed/cli/passphrase/aes/default,excluded,X,X,excluded,excluded,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/btrfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/exfat/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/exfat/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/ext4/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/ext4/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/fat32/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,File vault lifecycle
+V01,luks1/ntfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/ntfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,File vault lifecycle
+V01,luks1/xfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/xfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/zfs/inner/file/mixed/cli/passphrase/aes/default,excluded,X,X,excluded,excluded,X,-,-,-,-,-,File vault lifecycle
+V01,raid1c/exfat/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
+V01,raid1c/ntfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
+V01,raid1c/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
+V01,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
+V01,softraid/exfat/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
+V01,softraid/ntfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
+V01,softraid/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
+V01,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
+V01,veracrypt/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
+V01,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,X,File vault lifecycle
+V01,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,X,-,-,-,-,File vault lifecycle
+V01,veracrypt/exfat/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,X,File vault lifecycle
+V01,veracrypt/exfat/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,X,-,X,-,-,File vault lifecycle
+V01,veracrypt/ext4/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,X,-,-,-,-,File vault lifecycle
+V01,veracrypt/fat32/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,X,File vault lifecycle
+V01,veracrypt/fat32/inner/file/mixed/cli/passphrase/aes/exchange,-,-,-,-,-,-,-,-,-,X,-,File vault lifecycle
+V01,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,File vault lifecycle
+V01,veracrypt/ntfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,excluded,File vault lifecycle
+V01,veracrypt/ntfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,X,-,X,-,-,File vault lifecycle
+V01,veracrypt/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,X,-,File vault lifecycle
+V01,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,File vault lifecycle
+V01,veracrypt/xfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,X,File vault lifecycle
+V01,veracrypt/xfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,X,-,-,-,-,File vault lifecycle
+V01,veracrypt/zfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
+V01,veracrypt/zfs/inner/file/mixed/cli/passphrase/aes/default,excluded,X,X,excluded,excluded,X,X,-,-,-,-,File vault lifecycle
+V02,cryfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Encrypted directory lifecycle
+V02,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Encrypted directory lifecycle
+V02,cryfs/exfat/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,X,-,-,-,X,Encrypted directory lifecycle
+V02,cryfs/ext4/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,X,-,-,-,-,Encrypted directory lifecycle
+V02,cryfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,excluded,-,-,-,Encrypted directory lifecycle
+V02,cryfs/ntfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,X,X,X,-,excluded,Encrypted directory lifecycle
+V02,cryfs/ufs1/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Encrypted directory lifecycle
+V02,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Encrypted directory lifecycle
+V02,cryfs/xfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Encrypted directory lifecycle
+V02,cryfs/zfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,excluded,X,X,excluded,excluded,X,X,X,-,-,X,Encrypted directory lifecycle
+V02,cryptomator/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Encrypted directory lifecycle
+V02,cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Encrypted directory lifecycle
+V02,cryptomator/exfat/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,X,-,-,-,X,Encrypted directory lifecycle
+V02,cryptomator/ext4/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,X,-,-,-,-,Encrypted directory lifecycle
+V02,cryptomator/ntfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,X,-,-,-,excluded,Encrypted directory lifecycle
+V02,cryptomator/ufs1/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encrypted directory lifecycle
+V02,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encrypted directory lifecycle
+V02,cryptomator/xfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Encrypted directory lifecycle
+V02,cryptomator/zfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,excluded,X,X,excluded,excluded,X,X,-,-,-,X,Encrypted directory lifecycle
+V02,gocryptfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Encrypted directory lifecycle
+V02,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Encrypted directory lifecycle
+V02,gocryptfs/exfat/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,X,-,-,-,X,Encrypted directory lifecycle
+V02,gocryptfs/ext4/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,X,-,-,-,-,Encrypted directory lifecycle
+V02,gocryptfs/ntfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,X,-,-,-,excluded,Encrypted directory lifecycle
+V02,gocryptfs/ufs1/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encrypted directory lifecycle
+V02,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encrypted directory lifecycle
+V02,gocryptfs/xfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Encrypted directory lifecycle
+V02,gocryptfs/zfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,excluded,X,X,excluded,excluded,X,X,-,-,-,X,Encrypted directory lifecycle
+V02,pefs/ext4/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encrypted directory lifecycle
+V02,pefs/ufs1/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encrypted directory lifecycle
+V02,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encrypted directory lifecycle
+V02,pefs/zfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encrypted directory lifecycle
+V03,veracrypt/ext4/inner/file/mixed/cli/passphrase/none/reader,-,-,-,-,-,-,-,-,X,-,-,Read-only import
+V04,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Wrong credential
+V04,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Wrong credential
+V04,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Wrong credential
+V04,cryfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Wrong credential
+V04,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Wrong credential
+V04,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Wrong credential
+V04,cryptomator/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Wrong credential
+V04,cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Wrong credential
+V04,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Wrong credential
+V04,geli/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Wrong credential
+V04,gocryptfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Wrong credential
+V04,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Wrong credential
+V04,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Wrong credential
+V04,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Wrong credential
+V04,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Wrong credential
+V04,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Wrong credential
+V04,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Wrong credential
+V04,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Wrong credential
+V04,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Wrong credential
+V04,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Wrong credential
+V04,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Wrong credential
+V04,veracrypt/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Wrong credential
+V04,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Wrong credential
+V04,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Wrong credential
+V05,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Duplicate mount
+V05,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Duplicate mount
+V05,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Duplicate mount
+V05,cryfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Duplicate mount
+V05,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Duplicate mount
+V05,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Duplicate mount
+V05,cryptomator/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Duplicate mount
+V05,cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Duplicate mount
+V05,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Duplicate mount
+V05,geli/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Duplicate mount
+V05,gocryptfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Duplicate mount
+V05,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Duplicate mount
+V05,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Duplicate mount
+V05,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Duplicate mount
+V05,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Duplicate mount
+V05,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Duplicate mount
+V05,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Duplicate mount
+V05,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Duplicate mount
+V05,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Duplicate mount
+V05,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Duplicate mount
+V05,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Duplicate mount
+V05,veracrypt/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Duplicate mount
+V05,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Duplicate mount
+V05,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Duplicate mount
+V06,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Busy close
+V06,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Busy close
+V06,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Busy close
+V06,cryfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Busy close
+V06,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Busy close
+V06,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Busy close
+V06,cryptomator/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Busy close
+V06,cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Busy close
+V06,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Busy close
+V06,geli/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Busy close
+V06,gocryptfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Busy close
+V06,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Busy close
+V06,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Busy close
+V06,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Busy close
+V06,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Busy close
+V06,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Busy close
+V06,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Busy close
+V06,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Busy close
+V06,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Busy close
+V06,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Busy close
+V06,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Busy close
+V06,veracrypt/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Busy close
+V06,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Busy close
+V06,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Busy close
+V07,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Protected destination
+V07,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Protected destination
+V07,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Protected destination
+V07,cryfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Protected destination
+V07,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Protected destination
+V07,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Protected destination
+V07,cryptomator/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Protected destination
+V07,cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Protected destination
+V07,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Protected destination
+V07,geli/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Protected destination
+V07,gocryptfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Protected destination
+V07,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Protected destination
+V07,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Protected destination
+V07,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Protected destination
+V07,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Protected destination
+V07,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Protected destination
+V07,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Protected destination
+V07,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Protected destination
+V07,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Protected destination
+V07,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Protected destination
+V07,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Protected destination
+V07,veracrypt/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Protected destination
+V07,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Protected destination
+V07,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Protected destination
+V08,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Invalid mount or filesystem option
+V08,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Invalid mount or filesystem option
+V08,geli/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Invalid mount or filesystem option
+V08,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Invalid mount or filesystem option
+V08,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Invalid mount or filesystem option
+V08,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Invalid mount or filesystem option
+V09,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Encryption metadata
+V09,cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Encryption metadata
+V09,cryptomator/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encryption metadata
+V09,geli/ufs2/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,X,-,-,-,-,Encryption metadata
+V09,geli/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Encryption metadata
+V09,gocryptfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encryption metadata
+V09,luks/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks/btrfs/inner/file/mixed/cli/keyfile/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks/btrfs/inner/file/mixed/cli/keyfile/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks/btrfs/inner/file/mixed/cli/passphrase/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks/btrfs/inner/file/mixed/cli/passphrase/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks1/btrfs/inner/file/mixed/cli/keyfile/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks1/btrfs/inner/file/mixed/cli/keyfile/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks1/btrfs/inner/file/mixed/cli/passphrase/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks1/btrfs/inner/file/mixed/cli/passphrase/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,luks1/ufs1/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,luks1/ufs1/inner/file/mixed/cli/keyfile/serpent/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,luks1/ufs1/inner/file/mixed/cli/keyfile/twofish/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,luks1/ufs1/inner/file/mixed/cli/passphrase/serpent/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,luks1/ufs1/inner/file/mixed/cli/passphrase/twofish/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,pefs/ufs2/backing/file-backed-dir/mixed/cli/keyfile/none/default,-,-,-,-,-,-,X,-,-,-,-,Encryption metadata
+V09,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encryption metadata
+V09,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Encryption metadata
+V09,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/login-user/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/login-user/cli/keyfile/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/login-user/cli/keyfile/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/login-user/cli/passphrase/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/login-user/cli/passphrase/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/mixed/cli/keyfile/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/mixed/cli/keyfile/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/mixed/cli/passphrase/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/btrfs/inner/file/mixed/cli/passphrase/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
+V09,veracrypt/exfat/inner/file/login-user/cli/keyfile/aes/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,veracrypt/exfat/inner/file/login-user/cli/keyfile/serpent/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,veracrypt/exfat/inner/file/login-user/cli/keyfile/twofish/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,veracrypt/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,veracrypt/exfat/inner/file/login-user/cli/passphrase/serpent/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,veracrypt/exfat/inner/file/login-user/cli/passphrase/twofish/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
+V09,veracrypt/hammer2/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,veracrypt/hammer2/inner/file/mixed/cli/keyfile/serpent/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,veracrypt/hammer2/inner/file/mixed/cli/keyfile/twofish/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,veracrypt/hammer2/inner/file/mixed/cli/passphrase/serpent/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,veracrypt/hammer2/inner/file/mixed/cli/passphrase/twofish/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
+V09,veracrypt/ufs2/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,X,-,X,-,-,Encryption metadata
+V09,veracrypt/ufs2/inner/file/mixed/cli/keyfile/serpent/default,-,-,-,-,-,-,X,-,X,-,-,Encryption metadata
+V09,veracrypt/ufs2/inner/file/mixed/cli/keyfile/twofish/default,-,-,-,-,-,-,X,-,X,-,-,Encryption metadata
+V09,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Encryption metadata
+V09,veracrypt/ufs2/inner/file/mixed/cli/passphrase/serpent/default,-,-,-,-,-,-,X,-,X,-,-,Encryption metadata
+V09,veracrypt/ufs2/inner/file/mixed/cli/passphrase/twofish/default,-,-,-,-,-,-,X,-,X,-,-,Encryption metadata
+V10,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Reopen after normal reboot
+V10,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
+V10,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Reopen after normal reboot
+V10,cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
+V10,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
+V10,geli/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
+V10,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
+V10,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
+V10,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
+V10,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
+V10,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Reopen after normal reboot
+V10,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
+V10,raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Reopen after normal reboot
+V10,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Reopen after normal reboot
+V10,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
+V10,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Reopen after normal reboot
+V10,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Reopen after normal reboot
+Y02,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,HAMMER2 vault file
+Y08,veracrypt/fat32/inner/file/mixed/cli/passphrase/aes/exchange,-,-,-,-,-,-,-,-,-,X,-,FAT32 exchange file

@@ -38,7 +38,9 @@ Campaigns have separate plans and reports.
 
 ## CSV selection
 
-Run a selection from the repository root.
+The [example](../../tools/conf/test-selection.example.csv) selects all
+eligible assignments. Edit `tools/conf/test-selection.csv` for a local
+selection. Git ignores this file. Run the command from the repository root.
 
 ```bash
 lurker-test all --build BUILD_ID --selection tools/conf/test-selection.csv
@@ -62,6 +64,19 @@ It adds required cases and the installation and restoration operations.
 An empty selection or an invalid mark stops planning before dispatch.
 The normal host permissions, module settings and exclusions still apply.
 Without `--selection`, the command ignores the CSV.
+
+To select only failed cases on the affected hosts, use the report
+directory that contains `index.html` and `results.json`. This command
+verifies the report and replaces the local selection. It skips blocked
+cases and host operations.
+
+```bash
+python tools/qa/generate_inventory.py --csv --failed-from /path/to/report \
+  --output tools/conf/test-selection.csv
+```
+
+Run `python tools/qa/generate_inventory.py --csv` to update the example.
+Add `--check` to compare the files without writing.
 
 ## Identity and exclusions
 

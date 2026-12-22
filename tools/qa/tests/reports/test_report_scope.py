@@ -51,6 +51,7 @@ class FullReportScopeTests(unittest.TestCase):
         import sys
         root = Path(__file__).resolve().parents[2]
         subprocess.run([sys.executable, "-B", "generate_inventory.py", "--check"], cwd=root, check=True)
+        subprocess.run([sys.executable, "-B", "generate_inventory.py", "--csv", "--check"], cwd=root, check=True)
 
     def test_each_key_has_its_own_host_group_and_ordered_results(self):
         from collections import Counter
@@ -73,6 +74,7 @@ class FullReportScopeTests(unittest.TestCase):
         from lurker_lab.common.inventory import load_site
         from lurker_lab.suites.planning.exclusions import load_exclusions
         from lurker_lab.suites.planning.qa_catalog import qa_catalog
+        from lurker_lab.suites.planning.selection_csv import read_selection
 
         root = Path(__file__).resolve().parents[4]
         site = load_site(root / "tools/conf/site.toml.example", package_qa=True)
@@ -87,6 +89,8 @@ class FullReportScopeTests(unittest.TestCase):
                 reason = recipe["parameters"].get("not_applicable")
                 planned[row["key"]] = ("excluded", "NOT APPLICABLE · " + reason) if reason else ("eligible", "")
         self.assertEqual({key: value for key, value in page.statuses.items() if value[0] != "disabled"}, planned)
+        selected = read_selection(root / "tools/conf/test-selection.example.csv")
+        self.assertCountEqual(selected, [k for k, (status, _) in planned.items() if status == "eligible"])
 
     def test_reports_use_only_installed_product_cases(self):
         from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group
