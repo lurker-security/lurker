@@ -171,6 +171,10 @@ existing output file. For a failed command that exits before the first
 reply, require a closed terminal and a verified exit. Keep the protocol
 failure. Publish only the exit code and approved error terms.
 
+If a Linux create command fails after two replies, keep the prompt count
+and the failed step. Report the exit code and approved error terms only
+after the executor confirms that the original formatter exited.
+
 For a failed L02 open, record the mode, exit code and approved error terms.
 For a failed refusal check, use the error terms from the same command.
 Omit the private output. Keep the result of the original comparison.

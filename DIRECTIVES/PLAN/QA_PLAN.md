@@ -245,6 +245,13 @@ Setup, Build and packaging tests outside this work.
 - [ ] Repeat the CLI round with the corrected suite and the same release.
   Compare results, resource release and the number of blocked cases.
   The two plans have identical package digests, case keys and order.
+- [x] Verify a Linux create failure after the second reply.
+  The 128 terminal checks, 45 resource checks and 65 diagnostic checks
+  passed. The read-only check matched the openSUSE grant and verified
+  the exit of the original guardian, client and formatter.
+- [ ] Check the installed release of the empty openSUSE fixture.
+  Repeat S03 and the blocked cases. Keep the original failure and
+  the 127 blocked cases in the second report.
 - [ ] Check the last directory release and report changes in installed
   CLI pilots. Check the original failure, the next case and host release.
   The 44 local controls passed. The report checks used the saved

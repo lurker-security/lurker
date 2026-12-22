@@ -138,6 +138,17 @@ processes. Require the same grant and no previous close attempt. Use the
 normal directory release procedure. Verify the mount and session removal
 before release of the backing filesystem.
 
+On Linux, a create command can fail after the second reply. Keep the
+failure. If the client exits with code 1 and the terminal closes, check
+the original formatter handle, boot ID, process ID and start time.
+Require proof that the formatter exited. An active process, a zombie or
+a second process for initialization prevents this release.
+
+For a retained S03 create, match the original grant and terminal records.
+Check all three process identities before and after native release.
+Require an empty fixture and the original inventory. Do not send a signal
+or repeat the create command.
+
 For Linux V01 with LUKS1 and XFS, a final helper check can finish late.
 Verify the original exit record, process IDs, file and mount. Use normal
 close only. Do not repeat the open or change the case result.
