@@ -244,6 +244,15 @@ Setup, Build and packaging tests outside this work.
   The pilot kept four V07 refusals with a sudo diagnostic. Three V10
   actions failed during private runtime setup. The report showed the
   permission error. Replay matched all 113 steps. The host released its lock.
+- [ ] Check the OpenBSD O03 credential diagnostic and the V10 session
+  observation in a second pilot. Keep authorization errors visible.
+  All 63 case and selection checks passed. All 35 restart, inventory
+  and case checks passed. The observer checks for an absent session
+  directory before a CLI query can create the login user's temporary root.
+- [ ] Check both NetBSD E11 cases in the third round. The two earlier
+  failures had the same short process row with no start time.
+  The 42 local controls passed. The observer requires exit confirmation
+  for this row. A live process with no verified start time prevents release.
 - [x] Check the Ubuntu directory cases with `test_in_home = true`.
   AppArmor rejected mount points under the original job directory.
   The 40 layout and package checks passed. The setting changes only
