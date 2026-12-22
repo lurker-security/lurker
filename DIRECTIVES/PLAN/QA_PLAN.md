@@ -235,6 +235,12 @@ Setup, Build and packaging tests outside this work.
   matched the grant and the native mount row.
 - [ ] Repeat FreeBSD V09 and the blocked cases. Verify the original
   result, release of the private backing and the next case.
+- [x] Verify the OpenBSD V10 results in the second round. All four
+  cases failed. The RAID1C check confirmed release after restart.
+  All 117 cases finished without a block. Both host operations passed.
+- [ ] Check the OpenBSD refusal and restart diagnostics in a pilot.
+  The 78 local checks passed. The terminal check kept the protocol
+  failure and sent no input after it detected authorization text.
 - [x] Check the Ubuntu directory cases with `test_in_home = true`.
   AppArmor rejected mount points under the original job directory.
   The 40 layout and package checks passed. The setting changes only
@@ -295,6 +301,8 @@ Setup, Build and packaging tests outside this work.
   The 19 refusal checks and 64 cross-mode and report checks passed.
   Revision `20507803d` passed all 1,467 selected local checks and the
   inventory check. The installed command options matched the guide.
+  Revision `eb833f1d6` passed the extended set of 1,478 local checks
+  and the inventory check.
 
 ## Deferred work
 

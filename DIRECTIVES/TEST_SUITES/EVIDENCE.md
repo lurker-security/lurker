@@ -171,6 +171,11 @@ existing output file. For a failed command that exits before the first
 reply, require a closed terminal and a verified exit. Keep the protocol
 failure. Publish only the exit code and approved error terms.
 
+If the terminal check detects authorization text, send no reply.
+Keep the protocol failure. When the process exits and the terminal
+closes, report the exit code and approved terms. Authorization text
+alone does not prove that the command asked for a password.
+
 If a Linux create command fails after two replies, keep the prompt count
 and the failed step. Report the exit code and approved error terms only
 after the executor confirms that the original formatter exited.
