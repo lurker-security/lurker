@@ -1,6 +1,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS, LAYOUT, load_site
 from lurker_lab.common.layout import build_directory, prepare_layout, qa_directory, setup_directory, tool_environment_paths
@@ -58,6 +59,27 @@ class LayoutTests(unittest.TestCase):
         qa = self.load(self.text, package_qa=True)
         for host in qa.selected():
             self.assertEqual(set(host.roots), set(site.roots))
+
+    def test_home_mount_policy_changes_only_the_assigned_qa_job_directory(self):
+        text = self.text.replace("[hosts.ubuntu]", "[hosts.ubuntu]\ntest_in_home = true")
+        normal = self.load(self.text, package_qa=True)
+        qa = self.load(text, package_qa=True)
+        self.assertEqual(self.load(text).hosts, self.load(self.text).hosts)
+        self.assertEqual(normal.roots, qa.roots)
+        for host in qa.selected():
+            expected = normal.hosts[host.id].resolved_roots(str(self.base))
+            roots = host.resolved_roots(str(self.base))
+            if host.id == "ubuntu":
+                expected["test_root"] = str(self.base / ".lurker-test")
+                with patch.object(Path, "home", return_value=self.base):
+                    prepare_layout(roots, "test_root")
+                    self.assertEqual(qa_directory(roots, "round-1"), self.base / ".lurker-test/rounds/round-1")
+                    self.assertEqual(Path(roots["test_root"]).stat().st_mode & 0o777, 0o700)
+                    with self.assertRaisesRegex(ValueError, "one output root"):
+                        prepare_layout(roots | {"test_root": str(self.base / "unassigned")})
+            self.assertEqual(roots, expected)
+        with self.assertRaisesRegex(ValueError, "test_in_home"):
+            self.load(text.replace("test_in_home = true", "test_in_home = 1"), package_qa=True)
 
     def test_reject_escape_overlap_and_unknown_fields_before_provisioning(self):
         for name in ("", "/", "/tmp", "~/path", "..", "../x", "a/b", "Source", "work", "."):

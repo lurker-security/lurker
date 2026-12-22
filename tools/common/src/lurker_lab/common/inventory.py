@@ -20,7 +20,8 @@ LAYOUT = {
 TOOL_NAMES = {
     "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake", "gpg", "openssl",
 }
-HOST_FIELDS = {"output_root", "ssh", "build_jobs", "tools", "devices", "allow_reboot", "allow_hardware_stress_tests",
+HOME_TEST_DIRECTORY = ".lurker-test"
+HOST_FIELDS = {"output_root", "ssh", "build_jobs", "tools", "devices", "test_in_home", "allow_reboot", "allow_hardware_stress_tests",
                "allow_physical_device_tests"}
 
 
@@ -241,6 +242,11 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         base = remote_path(merged.get("output_root"), f"hosts.{host_id}.output_root")
         roots = {key: str(PurePosixPath(base) / name) for key, name in paths.items()
                  if not package_qa or key != "source_root"}
+        in_home = raw.get("test_in_home", False)
+        if type(in_home) is not bool:
+            raise ValueError(f"invalid hosts.{host_id}.test_in_home")
+        if package_qa and in_home:
+            roots["test_root"] = "~/" + HOME_TEST_DIRECTORY
         validate_roots(roots, host_id)
         tools = dict(default_tools, **tools_table(raw.get("tools", {}), f"hosts.{host_id}.tools"))
         jobs = 1 if package_qa else positive_integer(merged.get("build_jobs"), f"hosts.{host_id}.build_jobs")

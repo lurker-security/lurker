@@ -45,6 +45,8 @@ allow_hardware_stress_tests = true
 [hosts.ubuntu]
 ssh = "qa-ubuntu"
 output_root = "/srv/build/lurker"
+# The Ubuntu FUSE policy permits mount points in the login home.
+test_in_home = true
 allow_reboot = true
 allow_physical_device_tests = false
 allow_hardware_stress_tests = true
