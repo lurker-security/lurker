@@ -123,6 +123,17 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   The coordinator selected the remaining 75 cases. The 18 completed
   pilot reports contain 1,286 verified files. Each host was clean
   or had a verified release record.
+- [x] Verify the OpenBSD V05 hard link refusal. The CLI closed the
+  image. The program checked 43 completed queries and restored the
+  package. All 43 local checks passed. Select the other 16 cases.
+- [x] Check the read-only FreeBSD V09 CryFS mount. Normal close and
+  restoration passed. All 71 local checks passed. Select the other 60 cases.
+- [x] Check the openSUSE FUSE helper group. All 37 local checks passed.
+  The coordinator selected the 18 login-user cases. Keep the six native
+  NTFS cases blocked. The installed kernel has no writable NTFS driver.
+- [x] Verify 1,960 files in 22 pilot reports. All completed pilots have
+  a clean host or a verified release. The DragonFly BSD pilot has 53 passes,
+  five failures and one blocked session check. Keep its tracking files.
 - [ ] Verify the other pilot reports and cleanup. Keep the original
   report and each pilot result separate. Remove spare copies and scratch
   files only after verification.
