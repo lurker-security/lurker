@@ -127,6 +127,29 @@ class OpenbsdProcessControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'unknown format'):
                 bsd_active_references([str(self.path)], query, 'NetBSD', product_wide=False)
 
+    def test_netbsd_short_running_row_needs_a_confirmed_exit(self):
+        self.header = 'USER CMD PID FD MOUNT INUM MODE SZ|DV R/W NAME\n'
+        self.lines = '0 DKl Sun Dec 6 12:22:45 2026 [system]\n123 R - (python3.14)\n'
+        exited = {'exit': 1, 'stdout': '', 'stderr': ''}
+        short = {'exit': 0, 'stdout': '123 R - (python3.14)\n', 'stderr': ''}
+        live = {'exit': 0, 'stdout': '123 R Sun Dec 6 12:22:45 2026 python3.14\n', 'stderr': ''}
+
+        def query(argv):
+            if argv[:2] == ['/bin/ps', '-p']:
+                self.assertEqual(argv[2], '123')
+                return next(snapshots)
+            self.assertNotEqual(argv[0], '/usr/bin/pmap')
+            return self.query(argv)
+
+        with patch('platform.system', return_value='NetBSD'):
+            snapshots = iter((short, exited))
+            result = bsd_active_references([str(self.path)], query, 'NetBSD', product_wide=False)
+            self.assertEqual((result['retired_processes'], result['processes']), (1, []))
+            for current in (short, live):
+                snapshots = iter((short, current))
+                with self.assertRaisesRegex(ValueError, 'identity changed'):
+                    bsd_active_references([str(self.path)], query, 'NetBSD', product_wide=False)
+
     def test_netbsd_rechecks_a_process_that_is_still_exiting(self):
         self.header = 'USER CMD PID FD MOUNT INUM MODE SZ|DV R/W NAME\n'
         exited = {'exit': 1, 'stdout': '', 'stderr': ''}

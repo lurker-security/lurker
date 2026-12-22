@@ -54,9 +54,11 @@ def bsd_active_references(paths, query, system, *, product_wide=True):
             if system == 'OpenBSD' and state == 'Z' and len(row) == 4 and row[2] == '-':
                 # An exited OpenBSD process can have no start time.
                 observed[number] = {'signature': None, 'state': state, 'command': row[3]}
-            elif (system == 'NetBSD' and (state.startswith('Z') or 'E' in state[1:]) and len(row) >= 4 and row[2] == '-'
+            elif (system == 'NetBSD' and (state.startswith('Z') or 'E' in state[1:] or state == 'R')
+                    and len(row) >= 4 and row[2] == '-'
                     and row[3].startswith('(') and row[-1].endswith(')')):
-                # NetBSD can omit the start time while a process exits or is a zombie.
+                # NetBSD can also show R just before exit. Without a start time
+                # the PID must disappear or become a zombie in the checks below.
                 observed[number] = {'signature': None, 'state': state, 'command': ' '.join(row[3:])}
             elif system == 'NetBSD' and row[2:] == ['-', '/bin/ps']:
                 # The snapshot can catch its own ps before its start time is
