@@ -8,7 +8,8 @@ export component CloseAll inherits Rectangle {
     property <duration> started;
     property <float> remaining: pending == 0 ? -1 : clamp(1 - (animation-tick() - started) / 5s, 0, 1);
     callback close-all(bool);
-    height: 78px * Style.z;
+    property <bool> compact: self.width < 440px * Style.z;
+    property <length> inset: compact ? 8px * Style.z : max(26px * Style.z, (self.width - 1152px * Style.z) / 2);
     background: Style.bar;
 
     function start(force: bool) {
@@ -29,6 +30,14 @@ export component CloseAll inherits Rectangle {
         interval: 5s; running: root.pending != 0;
         triggered => { root.finish(root.pending == 2); }
     }
+    if root.pending == 2 && root.width < 540px * Style.z: Rectangle {
+        height: 30px * Style.z; y: -self.height; background: Style.bar;
+        Text {
+            text: "Unsaved changes may be lost.";
+            color: Style.warning; font-size: 14px * Style.z;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+    }
     keys := FocusScope {
         key-pressed(event) => {
             if event.text == Key.Escape && root.pending != 0 {
@@ -38,28 +47,28 @@ export component CloseAll inherits Rectangle {
             return reject;
         }
         HorizontalLayout {
-            padding-left: 26px * Style.z; padding-right: 26px * Style.z; spacing: 12px * Style.z;
+            padding-left: root.inset; padding-right: root.inset; spacing: (root.compact ? 4px : 12px) * Style.z;
             Rectangle {
                 horizontal-stretch: 1;
-                if root.pending == 2: Text {
+                if root.pending == 2 && root.width >= 540px * Style.z: Text {
                     text: "Unsaved changes may be lost.";
                     font-size: 14px * Style.z; color: Style.warning;
                     wrap: word-wrap; vertical-alignment: center;
                 }
             }
             if root.pending != 0: Press {
-                y: 17px * Style.z; width: 132px * Style.z;
+                y: (parent.height - self.height) / 2; width: (root.compact ? 110px : 132px) * Style.z;
                 label: "Cancel"; shortcut: "ESC";
                 clicked => { root.pending = 0; }
             }
             if root.pending != 2: Press {
-                y: 17px * Style.z; width: (root.pending == 1 ? 155px : 120px) * Style.z;
+                y: (parent.height - self.height) / 2; width: (root.pending == 1 ? 155px : 120px) * Style.z;
                 enabled: root.enabled; soft: true; label: "Close All";
                 remaining: root.pending == 1 ? root.remaining : -1;
                 clicked => { root.start(false); }
             }
             if root.pending != 1: Press {
-                y: 17px * Style.z; width: (root.pending == 2 ? 205px : 165px) * Style.z;
+                y: (parent.height - self.height) / 2; width: (root.pending == 2 ? (root.compact ? 180px : 205px) : 165px) * Style.z;
                 animate width { duration: 180ms; easing: ease-out; }
                 enabled: root.enabled; primary: true; label: "FORCE Close All";
                 remaining: root.pending == 2 ? root.remaining : -1;
