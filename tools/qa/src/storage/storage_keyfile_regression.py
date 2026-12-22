@@ -7,6 +7,7 @@ import stat
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
+from lurker_lab.suites.interfaces.private_cleanup import grant_directories
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 from lurker_lab.suites.schema import case_key
@@ -73,7 +74,8 @@ def keyfile_lifecycle_recipe(recipe, wrong_key_message):
 
 def prepare_binary_keyfiles(case, *, negative=True):
     parent = case.work / 'payload'
-    parent.mkdir(mode=0o700, exist_ok=True)
+    if not os.path.lexists(parent):
+        grant_directories(case, 'payload')
     info = parent.lstat()
     if not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700 or info.st_uid != os.getuid():
         raise ValueError('Binary keyfiles require the private case payload directory')

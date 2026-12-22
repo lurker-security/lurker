@@ -11,11 +11,11 @@ from .freebsd_geli_recipe import freebsd_geli_metadata_recipe, freebsd_geli_reci
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
-from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
+from lurker_lab.suites.interfaces.private_cleanup import grant_directories
+from lurker_lab.suites.storage.storage_fixture_case import observe_fixture
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 from lurker_lab.suites.storage.storage_smoke import storage_leaf_matches
-from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
+from lurker_lab.suites.storage.storage_smoke_cleanup import run_storage
 
 
 class FreeBSDGeliProfileFixture(FreeBSDStorageFixture):
@@ -39,16 +39,6 @@ class FreeBSDGeliProfileFixture(FreeBSDStorageFixture):
         if (value['claim'].get('profile_filesystem') != self.profile_filesystem or value['state']['next_phase'] != 0
                 or value['claim'].get('profile_credential') != ('keyfile' if self.keyfile else None)):
             raise ValueError('FreeBSD fixture lost its fixed closed profile case')
-
-
-def observe_fixture(case, fixture, action, assertion):
-    try:
-        return fixture.call(action)
-    except StorageFixtureFailure as error:
-        result = error.result
-        case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
-                   duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
-                   failure_reason='timeout' if result.get('status') in {'timeout', 'observer-timeout'} else 'assertion')
 
 
 def package_observation(state):
@@ -78,7 +68,8 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
     case.check('storage-inventory-readable', True)
 
     keyfile = case.recipe['parameters'].get('credential') == 'keyfile'
-    try:
+
+    def actions(case):
         claim = observe_fixture(case, fixture, 'prepare', 'source-parent-admitted')['claim']
         case.check('source-parent-admitted',
                    storage_leaf_matches(claim['source_parent'], claim['source_parent_identity'], identity.uid, os.getgid())
@@ -90,8 +81,7 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
         argv = [sudo, '-n', '--', binary, 'create', '--method', 'geli', '--filesystem', fixture.profile_filesystem]
         target = [claim['image'], cli_size(case.recipe['parameters']['size_gb'])]
         if keyfile:
-            payload = case.work / 'payload'
-            payload.mkdir(mode=0o700)
+            [payload] = grant_directories(case, 'payload')
             key_path = payload / 'credential.bin'
             # A direct exclusive create avoids a second ctime update when
             # FreeBSD UFS finishes removing the temporary name after a rename.
@@ -142,14 +132,6 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
         installed = package_observation(state)
         case.add_evidence('installed-source-final', installed)
         case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
-    finally:
-        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, None, fixture, before)
-        if keyfile and cleanup['clean']:
-            private = cleanup_private_trees(case, ('payload',))
-            case.add_evidence('geli-keyfile-cleanup', private)
-            if not private['clean']:
-                cleanup['clean'] = False
-                case.cleanup = 'retained'
-                case.retained.append({'kind': 'geli-metadata-keyfile', 'operation': str(case.work), 'reason': 'protocol'})
-    case.check('native-inventory-restored', cleanup['inventory_restored'])
-    case.check('cleanup-complete', cleanup['clean'])
+
+    run_storage(case, inputs, identity, environment, None, fixture, before, actions,
+                private='keyfile' if keyfile else None)

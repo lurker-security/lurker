@@ -13,15 +13,15 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from .linux_create_policy import no_private_sessions
 from .linux_guard import root_path
 from .linux_metadata_recipe import linux_metadata_recipe
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import grant_directories
 from lurker_lab.suites.storage.storage_cli_frontend import linux_installed_lease_tools
 from lurker_lab.suites.storage.storage_commands import storage_cli_command
-from lurker_lab.suites.storage.storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
+from lurker_lab.suites.storage.storage_fixture_case import LinuxStorageFixture, observe_fixture
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 from lurker_lab.suites.storage.storage_prompts import linux_prompt_context, storage_prompt_sequence
 from lurker_lab.suites.storage.storage_refusal_observation import closed_ciphertext_digest
 from lurker_lab.suites.storage.storage_smoke import storage_leaf_matches
-from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
+from lurker_lab.suites.storage.storage_smoke_cleanup import run_storage
 from lurker_lab.suites.storage.tcrypt_header import expected_tcrypt_header
 from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
 
@@ -55,28 +55,16 @@ def linux_metadata(case, inputs, identity, state, owner):
     except (OSError, ValueError):
         case.block('setup', {'capability': 'protected-os-python', 'problem': 'native-storage-authority-unavailable'})
 
-    ready = False
-    try:
+    def actions(case):
         exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile, credential)
-        ready = True
-    finally:
-        # This fixture permits only closed-state operations. It can prove
-        # retirement without a frontend and cannot force-detach a resource.
-        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, None, fixture, before)
-        private = cleanup_private_trees(case) if cleanup['clean'] else {'clean': False}
-        case.add_evidence('metadata-private-cleanup', private)
-        if not private['clean'] and case.cleanup == 'clean':
-            case.cleanup = 'retained'
-            case.retained.append({'kind': 'metadata-private-files', 'operation': str(case.work), 'reason': 'protocol'})
-    if ready:
-        case.check('native-inventory-restored', cleanup['inventory_restored'] and not case.retained)
-        case.check('cleanup-complete', cleanup['clean'] and private['clean'])
+
+    run_storage(case, inputs, identity, environment, None, fixture, before, actions, private='metadata')
 
 
 def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile, credential):
     veracrypt = profile['backend'] == 'veracrypt'
     login_user = case.recipe['privilege'] == 'login-user'
-    claim = observe_metadata(case, fixture, 'prepare', 'metadata-source-admitted')['claim']
+    claim = observe_fixture(case, fixture, 'prepare', 'metadata-source-admitted')['claim']
     image, mountpoint = claim['image'], claim['mountpoint']
     case.check('metadata-source-admitted', claim['source'] is None
                and storage_leaf_matches(claim['source_parent'], claim['source_parent_identity'], os.getuid(), os.getgid())
@@ -86,8 +74,7 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
     authenticate = [cryptsetup, 'open', '--type', 'luks', '--test-passphrase', '--key-slot', '0', '--tries', '1']
     environment = fixture.environment
     if credential == 'keyfile':
-        payload = case.work / 'payload'
-        payload.mkdir(mode=0o700)
+        [payload] = grant_directories(case, 'payload')
         keyfile = payload / 'credential.bin'
         atomic_bytes(keyfile, b'\x00\x0a' + secrets.token_bytes(30) if veracrypt else secrets.token_bytes(32))
         key = keyfile_snapshot(keyfile)
@@ -111,7 +98,7 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
     terminal_check(case, 'metadata-create-terminal-protocol', result)
     case.check('metadata-create-exit', result['exit'])
     admission_check = 'metadata-ciphertext-readable' if veracrypt else 'metadata-header-matches'
-    original = observe_metadata(case, fixture, 'bind-source', admission_check)
+    original = observe_fixture(case, fixture, 'bind-source', admission_check)
     header = original['claim']['profile']
     if veracrypt:
         original_hash = closed_ciphertext_digest(fixture)
@@ -147,7 +134,7 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
         expected = expected_tcrypt_header(profile['cipher'], compact=isinstance(native_header, dict)
                                           and 'payload_bytes' not in native_header)
         case.check('metadata-header-matches', native_header == expected)
-    after = observe_metadata(case, fixture, 'verify-closed', 'metadata-closed-source-preserved')
+    after = observe_fixture(case, fixture, 'verify-closed', 'metadata-closed-source-preserved')
     release = after['state']['release']
     ciphertext_unchanged = True
     if veracrypt:
@@ -170,13 +157,3 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
     installed = installed_package_unchanged(state)
     case.add_evidence('metadata-installed-source-final', installed)
     case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
-
-
-def observe_metadata(case, fixture, action, assertion):
-    try:
-        return fixture.call(action)
-    except StorageFixtureFailure as failure:
-        result = failure.result
-        case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
-                   duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
-                   failure_reason='timeout' if result.get('status') == 'timeout' else 'assertion')

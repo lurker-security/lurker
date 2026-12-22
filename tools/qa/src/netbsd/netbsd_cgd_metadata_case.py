@@ -9,20 +9,10 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from .netbsd_cgd_metadata_recipe import SIDECAR_FIELDS
 from .netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
+from lurker_lab.suites.storage.storage_fixture_case import observe_fixture
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 from lurker_lab.suites.storage.storage_smoke import storage_leaf_matches
-from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
-
-
-def observe_fixture(case, fixture, action, assertion):
-    try:
-        return fixture.call(action)
-    except StorageFixtureFailure as error:
-        result = error.result
-        case.check(assertion, False, argv=result.get("argv", []), exit_value=result.get("exit"),
-                   duration_ms=result.get("duration_ms", 0), log=result.get("published_log"),
-                   failure_reason="timeout" if result.get("status") in {"timeout", "observer-timeout"} else "assertion")
+from lurker_lab.suites.storage.storage_smoke_cleanup import run_storage
 
 
 def check_cgd_metadata(case, inputs, environment, binary, image):
@@ -70,7 +60,8 @@ def netbsd_cgd_metadata_case(case, inputs, identity, package, owner):
     if before.get("valid") is not True:
         case.block("setup", {"capability": "native-storage-inventory"})
     case.check("storage-inventory-readable", True)
-    try:
+
+    def actions(case):
         claim = observe_fixture(case, fixture, "prepare", "source-parent-admitted")["claim"]
         case.check("source-parent-admitted", claim["source"] is None and storage_leaf_matches(
             claim["source_parent"], claim["source_parent_identity"], identity.uid, os.getgid()))
@@ -97,7 +88,5 @@ def netbsd_cgd_metadata_case(case, inputs, identity, package, owner):
             observed = {}
         case.add_evidence("installed-source-final", observed)
         case.check("installed-source-unchanged", observed.get("bytes_match") is True and observed.get("admin_owned") is True)
-    finally:
-        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, None, fixture, before)
-    case.check("native-inventory-restored", cleanup["inventory_restored"])
-    case.check("cleanup-complete", cleanup["clean"])
+
+    run_storage(case, inputs, identity, environment, frontend, fixture, before, actions)

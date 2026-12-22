@@ -28,6 +28,16 @@ class StorageFixtureFailure(ValueError):
         self.result=result
 
 
+def observe_fixture(case, fixture, action, assertion):
+    try:
+        return fixture.call(action)
+    except StorageFixtureFailure as error:
+        result = error.result
+        case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
+                   duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
+                   failure_reason='timeout' if result.get('status') in {'timeout', 'observer-timeout'} else 'assertion')
+
+
 class StorageFixture:
     dispatch = None
 

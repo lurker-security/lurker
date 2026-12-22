@@ -1,5 +1,6 @@
 """Installed native CLI and private-helper storage sequences."""
 
+from functools import partial
 import os
 import platform
 import secrets
@@ -42,7 +43,7 @@ from lurker_lab.suites.packages.pkg_guard import root_path as freebsd_root_path
 from .storage_busy import observe_busy_close
 from .storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
 from .storage_cli_frontend import CliStorageFrontend
-from .storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
+from .storage_fixture_case import LinuxStorageFixture, observe_fixture
 from lurker_lab.suites.freebsd.freebsd_fixture_case import FreeBSDStorageFixture
 from lurker_lab.suites.freebsd.freebsd_storage_smoke import freebsd_backend_matches, freebsd_chain_matches
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
@@ -258,15 +259,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     def actions(case):
         profile_identity = secret = None
 
-        def observe(action, assertion):
-            try:
-                return fixture.call(action)
-            except StorageFixtureFailure as error:
-                result = error.result
-                case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
-                           duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
-                           failure_reason='timeout' if result.get('status') in {'timeout', 'observer-timeout'} else 'assertion')
-
+        observe = partial(observe_fixture, case, fixture)
         prepared=observe('prepare','source-parent-admitted');claim=prepared['claim']
         parent = claim['source_parent_identity']
         if configured_close and not linux:

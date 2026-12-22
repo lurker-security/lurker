@@ -10,20 +10,10 @@ from .openbsd_crypto_chain import openbsd_chain_matches
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .openbsd_softraid_profile import read_softraid_file_profile
 from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
+from lurker_lab.suites.storage.storage_fixture_case import observe_fixture
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 from lurker_lab.suites.storage.storage_smoke import storage_leaf_matches, storage_original_command_terminal
-from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
-
-
-def observe_fixture(case, fixture, action, assertion):
-    try:
-        return fixture.call(action)
-    except StorageFixtureFailure as error:
-        result = error.result
-        case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
-                   duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
-                   failure_reason='timeout' if result.get('status') in {'timeout', 'observer-timeout'} else 'assertion')
+from lurker_lab.suites.storage.storage_smoke_cleanup import run_storage
 
 
 def read_original_profile(claim):
@@ -53,7 +43,8 @@ def openbsd_softraid_metadata_case(case, inputs, identity, package, owner):
         fixture = OpenBSDStorageFixture(case, inputs, identity, environment, owner)
     except (OSError, ValueError):
         case.block('setup', {'capability': 'protected-os-python', 'problem': 'native-storage-authority-unavailable'})
-    try:
+
+    def actions(case):
         claim = observe_fixture(case, fixture, 'prepare', 'source-parent-admitted')['claim']
         case.check('source-parent-admitted', claim['source'] is None
                    and storage_leaf_matches(claim['source_parent'], claim['source_parent_identity'], identity.uid, os.getgid())
@@ -86,7 +77,5 @@ def openbsd_softraid_metadata_case(case, inputs, identity, package, owner):
             final = {'problem': str(error)}
         case.add_evidence('softraid-final-profile', final)
         case.check('native-profile-stable', initial == final)
-    finally:
-        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, frontend, fixture, before)
-    case.check('native-inventory-restored', cleanup['inventory_restored'])
-    case.check('cleanup-complete', cleanup['clean'])
+
+    run_storage(case, inputs, identity, environment, frontend, fixture, before, actions)

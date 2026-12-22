@@ -48,7 +48,7 @@ class NetBSDCgdMetadataCaseTests(unittest.TestCase):
                "assertions": [check["id"] for check in recipe["assertions"]]}
         case = Case({"deadline": utc_text(utc_now() + timedelta(seconds=600))}, row, recipe, "a" * 64,
                     root / "result", root / "work")
-        identity = SimpleNamespace(uid=os.getuid())
+        identity = SimpleNamespace(uid=os.getuid(), system="NetBSD")
         inputs = object()
         package = object()
         owner = object()
@@ -112,7 +112,7 @@ class NetBSDCgdMetadataCaseTests(unittest.TestCase):
               patch(module + "capture_storage", return_value=({}, before)),
               patch(module + "storage_leaf_matches", return_value=True),
               patch(module + "installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}),
-              patch(module + "cleanup_storage_smoke", return_value={"inventory_restored": True, "clean": True}) as cleanup):
+              patch("lurker_lab.suites.storage.storage_smoke_cleanup.cleanup_storage_smoke", return_value={"inventory_restored": True, "clean": True}) as cleanup):
             if failure is None:
                 netbsd_cgd_metadata_case(case, inputs, identity, package, owner)
                 self.assertEqual(case.status, "PASS")
@@ -122,5 +122,5 @@ class NetBSDCgdMetadataCaseTests(unittest.TestCase):
                     netbsd_cgd_metadata_case(case, inputs, identity, package, owner)
             self.assertFalse(backup.exists())
             self.assertNotIn(b"private test data", json_bytes(case.steps))
-            cleanup.assert_called_once_with(case, inputs, identity, {}, None, fixture, before)
+            cleanup.assert_called_once_with(case, inputs, identity, {}, SimpleNamespace(command=command, binary="/usr/pkg/bin/lurker"), fixture, before)
             self.assertEqual([call.args for call in fixture.call.call_args_list], [("prepare",), ("bind-source",)])

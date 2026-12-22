@@ -10,9 +10,9 @@ from .netbsd_fixture_case import NetBSDStorageFixture
 from .netbsd_guard import root_path
 from .netbsd_ntfs_access import ntfs_access
 from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
+from lurker_lab.suites.storage.storage_fixture_case import observe_fixture
 from lurker_lab.suites.storage.storage_inventory import capture_storage
-from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
+from lurker_lab.suites.storage.storage_smoke_cleanup import run_storage
 
 
 def admit_ntfs(case, environment):
@@ -56,28 +56,18 @@ def netbsd_ntfs_case(case, inputs, identity, state, owner):
             case.check("fixture-admitted", False, failure_reason="timeout")
         case.block("setup", {"capability": "native-netbsd-storage-observer"})
 
-    def observe(action, assertion):
-        try:
-            return fixture.call(action)
-        except StorageFixtureFailure as error:
-            result = error.result
-            case.check(assertion, False, argv=result["argv"], exit_value=result["exit"],
-                       duration_ms=result["duration_ms"], log=result["published_log"],
-                       failure_reason="timeout" if result["status"] == "timeout" else "assertion")
-
-    password = None
-    try:
-        claim = observe("prepare", "fixture-admitted")["claim"]
+    def actions(case):
+        claim = observe_fixture(case, fixture, "prepare", "fixture-admitted")["claim"]
         case.check("fixture-admitted", claim["gid"] == os.getgid() and claim["source"] is None)
         image, target = claim["image"], claim["mountpoint"]
         password = secrets.token_urlsafe(32).encode("ascii")
         cli.command("create", image, target, password)
-        bound = observe("bind-source", "source-and-disklabel-verifier-match")["claim"]
+        bound = observe_fixture(case, fixture, "bind-source", "source-and-disklabel-verifier-match")["claim"]
         case.check("source-and-disklabel-verifier-match", bound["source"]["uid"] == identity.uid
                    and bound["source"]["gid"] == os.getgid()
                    and bound["profile"]["sidecar"]["profile"]["verification"] == "disklabel")
         cli.command("open-write", image, target, password)
-        opened = observe("observe-open-write", "original-cgd-ntfs-mount")
+        opened = observe_fixture(case, fixture, "observe-open-write", "original-cgd-ntfs-mount")
         chain = opened["state"]["current_chain"]
         case.check("original-cgd-ntfs-mount", chain["source"] == bound["source"]
                    and chain["profile"] == bound["profile"] and chain["ntfs"]["type"] == "ntfs"
@@ -91,11 +81,8 @@ def netbsd_ntfs_case(case, inputs, identity, state, owner):
         case.check("ntfs-fixed-owner-mode", access.get("fixed_owner_mode") is True)
         case.check("ntfs-named-acl-unsupported", access.get("acl_unsupported") is True)
         cli.command("close-write", image, target)
-        closed = observe("observe-close-write", "native-resources-released")
+        closed = observe_fixture(case, fixture, "observe-close-write", "native-resources-released")
         case.check("native-resources-released", all(closed["state"]["release"][name] == 0
                                                     for name in ("kernel_cgd", "kernel_vnodes", "process_references")))
-    finally:
-        password = None
-        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, cli, fixture, before)
-    case.check("native-inventory-restored", cleanup["inventory_restored"])
-    case.check("cleanup-complete", cleanup["clean"])
+
+    run_storage(case, inputs, identity, environment, cli, fixture, before, actions)

@@ -14,13 +14,13 @@ from lurker_lab.suites.macos.macos_option_fixture import MacOptionFixture
 from lurker_lab.suites.macos.macos_storage_refusal import macos_storage_refusal
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, observe_tree
+from lurker_lab.suites.interfaces.private_cleanup import grant_directories, observe_tree
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
 from .storage_inventory import capture_storage
 from .storage_options_recipe import macos_storage_refusal_recipe, storage_options_recipe
 from .storage_smoke import storage_leaf_matches
-from .storage_smoke_cleanup import cleanup_storage_smoke
+from .storage_smoke_cleanup import run_storage
 from .storage_source_digest import storage_fixture_image_hash
 
 
@@ -50,24 +50,14 @@ def storage_option_refusal(case, inputs, identity, state, owner):
         fixture = fixtures[identity.system](case, inputs, identity, environment, owner)
     except (OSError, ValueError):
         case.block('setup', {'capability': 'protected-os-python', 'problem': 'native-storage-authority-unavailable'})
-    ready = False
-    try:
+
+    def actions(case):
         exercise_options(case, frontend, fixture)
         installed = installed_package_unchanged(state)
         case.add_evidence('options-installed-source-final', installed)
         case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
-        ready = True
-    finally:
-        cleanup = (fixture.cleanup(original_storage) if shared_mac else
-                   cleanup_storage_smoke(case, inputs, identity, environment, None, fixture, original_storage))
-        private = cleanup_private_trees(case) if cleanup['clean'] else {'clean': False}
-        case.add_evidence('options-private-cleanup', private)
-        if cleanup['clean'] and not private['clean']:
-            case.cleanup = 'retained'
-            case.retained.append({'kind': 'storage-options-private-files', 'operation': str(case.work), 'reason': 'protocol'})
-    if ready:
-        case.check('native-inventory-restored', cleanup['inventory_restored'] and not case.retained)
-        case.check('cleanup-complete', cleanup['clean'] and private['clean'])
+
+    run_storage(case, inputs, identity, environment, frontend, fixture, original_storage, actions, private='options')
 
 
 def new_option_directory(directory):
@@ -104,7 +94,10 @@ def exercise_options(case, frontend, fixture):
     directory = leaf = None
     if profile['directory_backend']:
         directory = fixture.directory if isinstance(fixture, MacOptionFixture) else case.work / 'payload' / 'invalid-directory'
-        directory.parent.mkdir(mode=0o700)
+        if isinstance(fixture, MacOptionFixture):
+            directory.parent.mkdir(mode=0o700)
+        else:
+            grant_directories(case, 'payload')
         leaf = new_option_directory(directory)
         case.check('options-directory-fixture-ready', storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid()))
         commands.append(('directory-filesystem', 'invalid-selection',

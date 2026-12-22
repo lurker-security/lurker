@@ -18,13 +18,12 @@ def run_storage(case, inputs, identity, environment, frontend, fixture, before, 
     resources = vars(case).get('resources')
     try:
         if resources:
-            if private == 'keyfile':
-                resources.grant(['payload'])
             resources.run_storage(fixture, frontend, actions)
         else:
             actions(case)
     finally:
-        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, frontend, fixture, before)
+        cleanup = (fixture.cleanup(before) if identity.system == 'Darwin' else
+                   cleanup_storage_smoke(case, inputs, identity, environment, frontend, fixture, before))
         if private:
             files = {'clean': False}
             if cleanup['clean']:

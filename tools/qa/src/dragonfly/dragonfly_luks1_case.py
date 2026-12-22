@@ -6,23 +6,12 @@ import secrets
 from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
 from .dragonfly_fixture_case import DragonFlyStorageFixture
 from lurker_lab.suites.packages.installed import private_environment
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage.storage_fixture_case import StorageFixtureFailure
+from lurker_lab.suites.storage.storage_fixture_case import observe_fixture
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 from lurker_lab.suites.storage.storage_keyfile_regression import prepare_binary_keyfiles
 from lurker_lab.suites.storage.storage_smoke import storage_leaf_matches, storage_original_command_terminal
-from lurker_lab.suites.storage.storage_smoke_cleanup import cleanup_storage_smoke
-
-
-def observe_fixture(case, fixture, action, assertion):
-    try:
-        return fixture.call(action)
-    except StorageFixtureFailure as error:
-        result = error.result
-        case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
-                   duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
-                   failure_reason='timeout' if result.get('status') in {'timeout', 'observer-timeout'} else 'assertion')
+from lurker_lab.suites.storage.storage_smoke_cleanup import run_storage
 
 
 def dragonfly_luks1_profile_case(case, inputs, identity, package, owner):
@@ -40,7 +29,8 @@ def dragonfly_luks1_profile_case(case, inputs, identity, package, owner):
     except (OSError, ValueError):
         case.block('setup', {'capability': 'protected-os-python', 'problem': 'native-storage-authority-unavailable'})
     keyfile = frontend.binary_keyfile
-    try:
+
+    def actions(case):
         claim = observe_fixture(case, fixture, 'prepare', 'source-parent-admitted')['claim']
         case.check('source-parent-admitted', claim['source'] is None
                    and storage_leaf_matches(claim['source_parent'], claim['source_parent_identity'], identity.uid, os.getgid())
@@ -73,14 +63,6 @@ def dragonfly_luks1_profile_case(case, inputs, identity, package, owner):
                    and all(released['release'][name] == 0 for name in ('kernel_vnodes', 'kernel_mappers', 'process_references')))
         if keyfile:
             case.check('binary-keyfiles-unchanged', {name: keyfile_snapshot(path) for name, path in paths.items()} == initial)
-    finally:
-        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, frontend, fixture, before)
-        if keyfile and cleanup['clean']:
-            private = cleanup_private_trees(case)
-            case.add_evidence('luks1-keyfile-cleanup', private)
-            if not private['clean']:
-                cleanup['clean'] = False
-                case.cleanup = 'retained'
-                case.retained.append({'kind': 'binary-keyfile-inputs', 'operation': str(case.work), 'reason': 'protocol'})
-    case.check('native-inventory-restored', cleanup['inventory_restored'])
-    case.check('cleanup-complete', cleanup['clean'])
+
+    run_storage(case, inputs, identity, environment, frontend, fixture, before, actions,
+                private='keyfile' if keyfile else None)

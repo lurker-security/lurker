@@ -119,7 +119,7 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
                 patch('lurker_lab.suites.freebsd.freebsd_geli_case.capture_storage', return_value=({}, before)),
                 patch('lurker_lab.suites.freebsd.freebsd_geli_case.storage_leaf_matches', return_value=True),
                 patch('lurker_lab.suites.freebsd.freebsd_geli_case.installed_package_unchanged', return_value=installed),
-                patch('lurker_lab.suites.freebsd.freebsd_geli_case.cleanup_storage_smoke',
+                patch('lurker_lab.suites.storage.storage_smoke_cleanup.cleanup_storage_smoke',
                       return_value={'inventory_restored': True, 'clean': True}) as cleanup
             ):
                 args = case, inputs, identity, state, owner
