@@ -46,7 +46,9 @@ Setup, Build and packaging tests outside this work.
 - [x] Update the [round procedure](../TEST_SUITES/ROUND.md) and
   [evidence rules](../TEST_SUITES/EVIDENCE.md) for timeouts and aborts.
   The 55 controls passed. They include a direct child that ignores TERM,
-  a late exit and a terminal held by a separate process.
+  a late exit and a terminal held by a separate process. A further 52
+  checks passed for ordinary commands, terminals and private grants.
+  A stopped process group kept its timeout result.
 - [ ] Record each grant before the child uses it. Monitor the child and
   keep evidence if it stops responding. Check for changes through the
   platform adapter when the child exits. Handle a crash after

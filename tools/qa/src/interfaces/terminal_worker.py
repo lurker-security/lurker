@@ -156,6 +156,8 @@ def serve(root, credentials):
                         os.kill(pid, action)
                     except ProcessLookupError:
                         pass
+                    except PermissionError:
+                        return
             end = time.monotonic() + seconds
             while time.monotonic() < end:
                 if child_status is None:

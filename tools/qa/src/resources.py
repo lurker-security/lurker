@@ -50,7 +50,9 @@ def commands_closed(work, supervisors=()):
             result = load_json(bounded_regular_file(entry / 'result.json', 4 * 1024 * 1024))
         except FileNotFoundError:
             return False
-        if result.get('retained') is not False or type(result.get('exit')) is not int:
+        stopped = (result.get('status') == 'timeout' and 'exit' in result and result['exit'] is None
+                   and result.get('log') == str(entry / 'observed.log'))
+        if result.get('retained') is not False or not (type(result.get('exit')) is int or stopped):
             return False
     return True
 

@@ -83,7 +83,7 @@ def stop_group(child):
 
 
 def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, control_input=None, *, stop_on_timeout=False):
-    """Retain timed-out children unless the release builder owns cancellation."""
+    """Stop an owned command group on request. Retain unverified processes."""
     sequence(argv, text)
     if not argv or not Path(argv[0]).is_absolute():
         raise ValueError("native command requires an explicitly resolved executable")

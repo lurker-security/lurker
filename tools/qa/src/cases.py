@@ -166,7 +166,9 @@ class Case:
 
     def _operation(self, label, argv, cwd, environment, timeout_seconds, control_input):
         limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
-        result = execute(argv, cwd, environment, self.work / slug(label), limit, self.plan["deadline"], control_input)
+        owned = hasattr(type(self), "request") or "resources" in vars(self)
+        result = execute(argv, cwd, environment, self.work / slug(label), limit, self.plan["deadline"], control_input,
+                         **({"stop_on_timeout": True} if owned else {}))
         self.add_evidence(label + "-command", result)
         log = self.add_log(label, Path(result["log"]).read_bytes())
         if result["retained"]:
@@ -295,7 +297,7 @@ class Case:
             raise ValueError("case cannot launch a terminal after a terminal observation")
         limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
         operation_root = self.work / slug(label)
-        if hasattr(type(self), "request"):
+        if hasattr(type(self), "request") or "resources" in vars(self):
             options = options | {"managed": True}
         result = execute_terminal(argv, cwd, environment, operation_root, limit, self.plan["deadline"],
                                   prompts=prompts, credentials=credentials, python=inputs.tools["python"],
@@ -318,7 +320,7 @@ class Case:
         result = self.operation(identifier, argv, cwd, environment, control_input=control_input)
         if collect is not None:
             collect(result)
-        observed = observe(result) if observe is not None else result["exit"]
+        observed = observe(result) if observe is not None and result["status"] == "completed" else result["exit"]
         self.check(identifier, observed, argv=argv, exit_value=result["exit"], duration_ms=result["duration_ms"],
                    log=result["published_log"], failure_reason="timeout" if result["status"] == "timeout" else "assertion")
         return result

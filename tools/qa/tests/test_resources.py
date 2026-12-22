@@ -4,6 +4,7 @@ from datetime import timedelta
 import hashlib
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -65,6 +66,20 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
         self.assertFalse((self.work / 'payload').exists())
         self.assertFalse(self.case.retained)
+
+    def test_group_timeout_fails_and_releases_the_private_grant(self):
+        def launch(case):
+            argv = [sys.executable, '-I', '-c', 'import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)']
+            case.command('exit', argv, case.work, {}, observe=lambda _: 0)
+
+        result = self.execute(launch)
+        self.assertEqual((result['status'], result['reason'], result['cleanup']), ('FAIL', 'timeout', 'clean'))
+        command = read_json(self.work / 'exit/result.json')
+        self.assertFalse(command['retained'])
+        self.assertIsNone(command['exit'])
+        self.assertFalse((self.work / 'payload').exists())
+        with self.assertRaises(ProcessLookupError):
+            os.kill(command['process']['pid'], 0)
 
     def test_crash_after_command_intent_protects_files(self):
         def launch(case):

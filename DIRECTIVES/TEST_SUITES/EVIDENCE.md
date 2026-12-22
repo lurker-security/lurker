@@ -169,6 +169,13 @@ up to five seconds for the exit status. It never signals a saved process ID.
 Record an incomplete case and protect resources of uncertain ownership.
 Do not retry the product command or signal an unrelated process.
 
+For a command without a terminal, the executor starts a new session.
+At the time limit it verifies that its direct child still leads the
+process group. It sends TERM to that group, waits two seconds and
+sends KILL if necessary. It waits up to three seconds for the child
+and verifies that the group is gone. Keep the timeout as a failure.
+Keep the resources if the executor cannot verify exit.
+
 For an executor terminal, the guardian keeps the prompt failure or
 timeout. It allows the direct child 250 milliseconds to exit. It can
 send TERM to that child, wait one second, then send KILL and wait one
