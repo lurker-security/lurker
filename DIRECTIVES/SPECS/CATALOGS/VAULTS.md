@@ -92,6 +92,19 @@ The defaults below apply to stable creation.
 - Iteration times remain 5000 ms (AES/Twofish) and 10000 ms (Serpent). No Argon2, memory/parallelism options or LUKS2-only format arguments.
 - DragonFly's native cryptsetup and kernel algorithms require independent qualification; its adapter must document any compatible fixed profile differences before advertising support.
 
+## Linux login-user file exclusion
+
+For LUKS and VeraCrypt files, Lurker checks the selected inode before
+asking for a password. The worker repeats the check under an exclusive
+file lock and holds that lock until close. Forced creation checks the
+locked destination before staging and again before replacement.
+
+A kernel loop keeps its backing file open. If Linux grants a write lease
+on the freshly opened file, Lurker releases it immediately and skips the
+loop scan. Otherwise Lurker checks active loop backing identities and
+refuses a match or an unverifiable attachment. Another reader, a different
+file owner or a filesystem without leases can require this fallback.
+
 ## Linux Unprivileged LUKS
 
 - The login user creates a private regular file, fills it with random data,
