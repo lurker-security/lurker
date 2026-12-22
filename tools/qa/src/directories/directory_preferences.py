@@ -485,10 +485,7 @@ class DirectoryPreferences:
     def finish_cleanup(self, before):
         case = self.case
         retired, stable = self.cleanup(before)
-        if 'resources' in vars(case):
-            clean = retired and stable and case.resources.release_trees(self.private_trees)['clean']
-        else:
-            clean = retired and stable and cleanup_private_trees(case, self.private_trees)['clean']
+        clean = retired and stable and cleanup_private_trees(case, self.private_trees)['clean']
         if not clean:
             if not retired and 'resources' in vars(case):
                 case.resources.check_isolation()

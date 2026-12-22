@@ -36,12 +36,9 @@ class PrivateVault:
         return self.read_release(label, cleanup=cleanup)
 
     def release_files(self, names=private_trees):
-        resources = vars(self.case).get('resources')
-        if not resources:
-            return cleanup_private_trees(self.case, names)
-        if self.original is not None and self.source_record() != self.original:
+        if 'resources' in vars(self.case) and self.original is not None and self.source_record() != self.original:
             return {'clean': False, 'problem': 'vault-file-changed'}
-        return resources.release_trees(names)
+        return cleanup_private_trees(self.case, names)
 
     def actions(self, case):
         self.case = case

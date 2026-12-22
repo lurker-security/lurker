@@ -35,7 +35,7 @@ def run_destination(case, scope, target, original, actions, released):
         if not case.retained:
             try:
                 if os.listdir(target.parent) == [target.name] and released():
-                    clean = resources.release_trees(('payload', 'home', 'tmp')) if resources else cleanup_private_trees(case)
+                    clean = cleanup_private_trees(case)
             except (OSError, ValueError, TypeError, KeyError) as error:
                 case.add_evidence('destination-cleanup-error', {'error_type': type(error).__name__})
         case.cleanup = 'clean' if clean['clean'] else 'retained'

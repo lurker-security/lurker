@@ -28,7 +28,7 @@ def run_storage(case, inputs, identity, environment, frontend, fixture, before, 
         if private:
             files = {'clean': False}
             if cleanup['clean']:
-                files = resources.release_trees(('payload', 'home', 'tmp')) if resources else cleanup_private_trees(case)
+                files = cleanup_private_trees(case)
             case.add_evidence(private + '-private-cleanup', files)
             if not files['clean'] and case.cleanup == 'clean':
                 case.cleanup = 'retained'
