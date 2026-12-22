@@ -64,6 +64,12 @@ def file_diagnosis(case, bundle, stem):
 def command_diagnosis(case, bundle, stem):
     from ..interfaces.product_errors import exited_before_reply, valid_terms
     step = case.first_step or ""
+    failure = f"evidence/{stem}-{step}-command-failure.json"
+    if failure in case.observation["evidence"]:
+        record = bundle.json(failure)
+        if (isinstance(record, dict) and type(record.get("exit")) is int and record["exit"] != 0
+                and record.get("error_terms") and valid_terms(record["error_terms"])):
+            return "The command reported " + ", ".join(record["error_terms"]) + "."
     for suffix, source in (("-exit", "terminal"), ("-refused", "terminal"),
                            ("-terminal-protocol", "terminal"), ("-response-ok", "private-json")):
         if not step.endswith(suffix):

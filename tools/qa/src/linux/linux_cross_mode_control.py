@@ -97,6 +97,7 @@ class CrossMode:
         self.observations = {}
         self.race_outcome = {}
         self.failed_close = {}
+        self.failed_open = None
 
     def command(self, action, mode, *arguments):
         prefix = [self.sudo, "-n", "--"] if mode == "privileged" else []
@@ -226,8 +227,12 @@ class CrossMode:
                 and self.closed())
 
     def sequential(self, mode, *, write=False):
+        from ..interfaces.product_errors import error_terms
+
         status = self.run(self.mount_argv(mode))
         if status.returncode != 0:
+            self.failed_open = dict(mode=mode, exit=status.returncode,
+                                    error_terms=error_terms(status.stdout + b"\n" + status.stderr))
             return False
         matched = self.payload(mode, write=write)
         return self.close(mode) and matched
@@ -291,6 +296,8 @@ def main():
     except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
         cleanup_allowed = False
     observation = dict(facts=facts, ownership=case.observations, race=case.race_outcome, cleanup_allowed=cleanup_allowed)
+    if case.failed_open:
+        observation["failed_open"] = case.failed_open
     if case.failed_close:
         observation["failed_close"] = case.failed_close
     print(json.dumps(observation))

@@ -63,6 +63,17 @@ class CrossModeRecovery(unittest.TestCase):
         self.command.assert_called_once()
         self.assertFalse(self.payload.exists())
 
+    def test_first_login_failure_accepts_only_the_login_command_observation(self):
+        facts = {'fresh-veracrypt-file': True, 'login-user-open-and-write': False}
+        steps = [('installed-artifact-match', 'PASS'), ('fresh-veracrypt-file', 'PASS'), ('login-user-open-and-write', 'FAIL')]
+        record = dict(facts=facts, ownership={}, race={}, cleanup_allowed=False)
+        failure = dict(mode='unprivileged', exit=1, error_terms=['Permission denied'])
+        self.assertIsNone(login_failure(steps, record))
+        self.assertIsNone(login_failure(steps, record | dict(failed_open=failure)))
+        for change in (dict(exit=0), dict(mode='privileged'), dict(error_terms=['private'])):
+            with self.assertRaises(ValueError):
+                login_failure(steps, record | dict(failed_open=failure | change))
+
     def test_recovery_uses_the_third_payload_observation_after_partial_close(self):
         ref = [7, 8, self.source.stat().st_dev, self.source.stat().st_ino]
         modes = ['unprivileged', 'privileged', 'unprivileged']

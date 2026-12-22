@@ -1,12 +1,12 @@
 """Admit L02 against the installed package and a private regular file."""
 
-from importlib.resources import files
 import json
 import os
 from pathlib import Path
 import platform
 import sys
 
+from lurker_lab.common.records import sha256_file
 from lurker_lab.common.recipes.component_proof import trusted_path
 from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX, assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
@@ -41,6 +41,9 @@ def cross_mode(case, inputs, identity, state):
             or case.planned["key"] != expected["key"] or case.retained or case.status != "PASS"):
         raise ValueError("cross-mode test requires its native login-user recipe")
     case.guard()
+    archive = inputs.tools_archive
+    if archive is None or sha256_file(archive) != inputs.tools_sha256:
+        raise ValueError("The cross-mode runner differs from the frozen suite archive")
     losetup = next((path for path in map(Path, ("/usr/bin/losetup", "/usr/sbin/losetup", "/sbin/losetup"))
                    if path.is_file() and os.access(path, os.X_OK)), None)
     if losetup is None:
@@ -56,8 +59,9 @@ def cross_mode(case, inputs, identity, state):
     result = {}
     case.cleanup = "unknown"
     try:
-        runner = files("lurker_lab.suites.linux").joinpath("linux_cross_mode_control.py").read_text(encoding="utf-8")
-        argv = [sys.executable, "-I", "-S", "-B", "-c", runner, binary, identity.sudo, str(losetup), str(payload),
+        runner = ("import sys;sys.path.insert(0,sys.argv.pop(1));"
+                  "from lurker_lab.suites.linux.linux_cross_mode_control import main;main()")
+        argv = [sys.executable, "-I", "-S", "-B", "-c", runner, str(archive), binary, identity.sudo, str(losetup), str(payload),
                 environment["TMPDIR"]]
         operation = case.operation("native-cross-mode", argv, case.work, environment)
         if operation["status"] == "completed" and operation["exit"] == 0:
@@ -68,7 +72,11 @@ def cross_mode(case, inputs, identity, state):
                 pass
         facts = result.get("facts") if isinstance(result, dict) else None
         for identifier in STEPS:
-            case.check(identifier, isinstance(facts, dict) and facts.get(identifier) is True,
+            passed = isinstance(facts, dict) and facts.get(identifier) is True
+            failure = result.get("failed_open") if not passed and isinstance(result, dict) else None
+            if failure:
+                case.add_evidence(identifier + "-command-failure", failure)
+            case.check(identifier, passed, exit_value=failure["exit"] if failure else None,
                        log=operation["published_log"])
         match = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", match)

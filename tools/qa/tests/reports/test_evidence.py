@@ -65,6 +65,16 @@ class PublicEvidenceTests(unittest.TestCase):
         case.observation["evidence"].append("evidence/test-create-private-json.json")
         self.assertEqual(command_diagnosis(case, bundle, "test"), "The command reported VeraCrypt.")
 
+    def test_cross_mode_error_requires_a_failed_open_and_fixed_terms(self):
+        from lurker_lab.suites.reports.evidence import command_diagnosis
+        step = "privileged-reopen-and-read"
+        case = SimpleNamespace(first_step=step, observation={"evidence": [f"evidence/test-{step}-command-failure.json"]})
+        record = dict(mode="privileged", exit=1, error_terms=["Permission denied"])
+        bundle = SimpleNamespace(json=lambda _: record)
+        self.assertEqual(command_diagnosis(case, bundle, "test"), "The command reported Permission denied.")
+        for change in (dict(exit=0), dict(exit=True), dict(error_terms=["private command"])):
+            self.assertIsNone(command_diagnosis(case, SimpleNamespace(json=lambda _: record | change), "test"))
+
     def test_busy_refusal_reports_the_observed_error_only_for_the_matching_command(self):
         from lurker_lab.suites.reports.evidence import command_diagnosis
         case = SimpleNamespace(first_step="busy-close-refused",

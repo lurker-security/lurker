@@ -16,6 +16,13 @@ from lurker_lab.suites.worker import required_capabilities
 
 
 class CrossModeTests(unittest.TestCase):
+    def test_failed_open_keeps_only_the_exit_mode_and_fixed_terms(self):
+        case = CrossMode("lurker", "sudo", "losetup", Path("/case"), Path("/case/tmp"))
+        case.run = Mock(return_value=subprocess.CompletedProcess([], 1, b"private name", b"Permission denied"))
+        self.assertFalse(case.sequential("privileged"))
+        self.assertEqual(case.failed_open, dict(mode="privileged", exit=1, error_terms=["Permission denied"]))
+        case.run.assert_called_once_with(case.mount_argv("privileged"))
+
     def test_capacity_reserves_fixture_space_on_the_assigned_work_filesystem(self):
         with patch("lurker_lab.suites.planning.capacity.allocation_capacity", return_value={"ready": False}) as measure:
             record = case_capacity({"result_root": "/reports"}, "/assigned/work",

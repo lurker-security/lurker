@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, private_cleanup_source
+from lurker_lab.suites.interfaces.product_errors import valid_terms
 from . import linux_cross_mode_control as control
 from .linux_cross_mode_control import CrossMode, mounts, mount_at, prove_login_backing
 from .linux_cross_mode import cross_mode_recipe
@@ -17,7 +18,12 @@ from lurker_lab.suites.schema import digest
 def login_failure(steps, record):
     actions = ['installed-artifact-match', *control.STEPS[:4]]
     if steps == [(name, 'PASS' if i < 2 else 'FAIL') for i, name in enumerate(actions[:3])]:
-        if record == dict(facts={actions[1]: True, actions[2]: False}, ownership={}, race={}, cleanup_allowed=False):
+        expected = dict(facts={actions[1]: True, actions[2]: False}, ownership={}, race={}, cleanup_allowed=False)
+        failure = record.get('failed_open')
+        if (isinstance(failure, dict) and type(failure.get('exit')) is int and failure['exit'] != 0
+                and valid_terms(failure.get('error_terms'))):
+            expected['failed_open'] = dict(mode='unprivileged', exit=failure['exit'], error_terms=failure['error_terms'])
+        if record == expected:
             return None
     elif steps == [(name, 'PASS' if i < 4 else 'FAIL') for i, name in enumerate(actions)]:
         history = record['ownership']
