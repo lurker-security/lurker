@@ -2,8 +2,9 @@
 
 Read [the current request](QA_NOTES.md#current-request) and
 [the feedback](USER_FEEDBACK.md) before each phase and after each context reset.
-Implementation is in progress. Complete the architecture change before
-the installed run. Mark each item complete only after verification.
+The installed CLI run is in progress. Keep the current run unchanged.
+Make each correction in the suite. Check it in a new run.
+Mark each item complete only after verification.
 Record the check and its result.
 
 ## Responsibilities
@@ -42,17 +43,20 @@ Setup, Build and packaging tests outside this work.
   The 129 controls passed for private directories, storage inputs and
   native cases. The executor kept inputs across a restart and removed
   them after readback. It preserved a replacement directory.
-- [ ] Define how to record the initial host state and the resources that
+- [x] Define how to record the initial host state and the resources that
   Lurker creates. Include sessions, backend processes, mounts, mappings
   and virtual devices. Record intent before each change and identity after it.
   Keep credentials out of the records.
+  The ownership table and the native controls cover these resources.
+  Two installed host reports matched the original storage inventory,
+  grant digest, package records and native mount observations.
 - [x] Update the [round procedure](../TEST_SUITES/ROUND.md) and
   [evidence rules](../TEST_SUITES/EVIDENCE.md) for timeouts and aborts.
   The 55 controls passed. They include a direct child that ignores TERM,
   a late exit and a terminal held by a separate process. A further 52
   checks passed for ordinary commands, terminals and private grants.
   A stopped process group kept its timeout result.
-- [ ] Record each grant before the child uses it. Monitor the child and
+- [x] Record each grant before the child uses it. Monitor the child and
   keep evidence if it stops responding. Check for changes through the
   platform adapter when the child exits. Handle a crash after
   Lurker creates a resource but before the child reports it. Verify
@@ -65,6 +69,9 @@ Setup, Build and packaging tests outside this work.
   crash, timeout or abort. Verify ownership again before each operation.
   Close a vault before its backing filesystem. Verify release with the OS.
   Never detach a resource on the basis of a name or process ID alone.
+  The 118 controls passed for BSD vault release and retained grants.
+  A changed device chain prevented a close. Verify the installed release
+  on DragonFly BSD and OpenBSD after the current round.
 - [x] Save the ownership records on the host. Use the same release procedure
   after interruption. Repeat recovery without releasing a resource twice.
   For a planned reboot, preserve the active case until readback finishes.
@@ -99,6 +106,9 @@ Setup, Build and packaging tests outside this work.
 - [ ] Use the same adapter operations for preparation, cleanup and recovery.
   The executor selects the owned resource and authorizes the operation.
   The adapter checks its identity again before changing it.
+  All 84 storage checks passed. The executor now assigns one sequence
+  to the mount observations on OpenBSD and DragonFly BSD. Repeat the
+  installed cases that used a duplicate observation name.
 - [x] Verify the interface with local samples from each OS. Include the
   Linux session path fallback, FreeBSD mount identity and the change in
   the OpenBSD `/tmp` server process ID after reboot. Check that a replaced
@@ -174,6 +184,9 @@ Setup, Build and packaging tests outside this work.
   openSUSE NTFS support from a resource conflict.
 - [ ] Run the CLI suite on all 11 hosts from the coordinator. Verify each
   case result and cleanup result, including exclusions and blocked cases.
+  The coordinator started all 11 workers. The 171 worker, coordinator
+  and report checks passed. Another 181 checks passed for case execution,
+  planning, evidence transfer and CLI actions.
 - [ ] Use fixed templates for the host and combined reports. Verify that
   the same recorded observations and rules give the same results and totals.
   Check partial reports after abort. Keep each host package, logs and

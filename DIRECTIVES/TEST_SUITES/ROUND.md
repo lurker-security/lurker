@@ -122,6 +122,13 @@ the original assignment, ownership and native resource records. It stops
 if the evidence cannot establish safe cleanup. On success it records the
 release under `recovery/HOST/`. It does not change the test verdict.
 
+On NetBSD, OpenBSD and DragonFly BSD, the executor can release a retained
+CLI file vault after a successful open. It checks the grant, command exit,
+installed files, image, device chain and mount. It uses the same release
+procedure as the active executor. It records the attempt before the normal
+close. It verifies the initial storage inventory before it restores the
+installation. A second request checks the proof. It cannot repeat a close.
+
 For Linux V01 with LUKS1 and XFS, a final helper check can finish late.
 Verify the original exit record, process IDs, file and mount. Use normal
 close only. Do not repeat the open or change the case result.
