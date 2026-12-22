@@ -105,9 +105,11 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   pilot has a clean host result or a verified release record.
 - [x] Check the local CLI controls together. Of 818 checks, 813 passed.
   Five checks require a native host.
-- [ ] Check the installed abort command on one active CLI pilot.
-  Use the coordinator command and the original pilot ID. Check the
-  completed results, the exclusion, the skipped cases and the release.
+- [x] Check the installed abort command during Ubuntu V01. The CLI
+  completed V01. Both installation operations passed. The lock is clear.
+  The partial report has two passes, one exclusion and two cases without
+  a start time. Repeated abort and collection preserved the same 20 files.
+  Both revisions passed the offline check. The other pilots continued.
 - [ ] Verify the other pilot reports and cleanup. Keep the original
   report and each pilot result separate. Remove spare copies and scratch
   files only after verification.

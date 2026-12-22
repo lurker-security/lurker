@@ -28,8 +28,10 @@ Review the list when a host receives a GnuPG update.
 ## Abort a test round
 
 The command and the local checks are complete. The installed command and
-collection preserved all eleven reports from the stopped round. The offline
-check verified the partial report. Recovery released the remaining locks.
+collection preserved all eleven reports from the stopped round. Recovery
+released the remaining locks. A second check stopped a live Ubuntu pilot.
+It kept the finished cases and the exclusion. It restored the installation
+and released the lock. Both partial report revisions passed verification.
 
 Add this command to the coordinator.
 
