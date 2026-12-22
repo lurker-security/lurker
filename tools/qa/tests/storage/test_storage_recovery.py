@@ -1,0 +1,97 @@
+"""Recover a saved executor grant with inert native and product commands."""
+
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import MagicMock, patch
+
+from lurker_lab.common.records import atomic_json, json_bytes, load_json
+from lurker_lab.common.source import package_tools
+from lurker_lab.suites.resources import directory_id
+from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
+from lurker_lab.suites.storage.storage_recovery import release_program, resume_release
+
+
+class StorageRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        job = Path(self.enterContext(TemporaryDirectory())).resolve()
+        recipe = storage_case_recipe('openbsd', 'R01')
+        key = recipe['key']
+        sha = hashlib.sha256(json_bytes(recipe)).hexdigest()
+        row = dict(key=key, host='openbsd', recipe_sha256=sha, assertions=[a['id'] for a in recipe['assertions']])
+        self.work = job / 'cases' / hashlib.sha256(key.encode()).hexdigest()
+        self.work.mkdir(mode=0o700, parents=True)
+        claim = dict(key=key, recipe_sha256=sha, plan_sha256='2' * 64, started='original')
+        atomic_json(self.work / 'claim.json', claim)
+        owner = dict(claim, schema=1, host='openbsd', cleanup=recipe['cleanup'], work=directory_id(self.work))
+        storage = dict(transaction='original', observed=True, sequence=3, status='open', next_phase=0, retired=False)
+        record = dict(owner=owner, storage=storage, pending=[], trees={}, phase='retained')
+        atomic_json(self.work / 'resources.json', record)
+        grant = dict(job=str(job), host='openbsd', plan_sha256=claim['plan_sha256'], key=key,
+                     recipe_sha256=sha, sha256=hashlib.sha256(json_bytes(record)).hexdigest())
+        opened = self.work / 'open-write'
+        opened.mkdir(mode=0o700)
+        atomic_json(opened / 'intent.json', dict(argv=['inert'], cwd=str(self.work), managed=True))
+        atomic_json(opened / 'result.json', dict(exit=0, status='completed', retained=False, terminal_eof=True, protocol_valid=True))
+        identity = dict(host_id='openbsd', system='OpenBSD', uid=os.getuid(), home=str(job), arch='x', distribution='x',
+                        distribution_release='x', release='x', machine='x', boot='x', sudo='inert')
+        fixture = MagicMock(transaction='original', uncertain=False)
+        fixture.claim = dict(image='image', mountpoint='mnt', lock={'operation': 'round'}, transaction='original')
+        fixture.state = dict(status='open', next_phase=0, current_chain={'mount': 'original'})
+        fixture.mount_guard.return_value.__enter__.return_value.check.return_value = 'original'
+        original = dict(claim=fixture.claim, state=fixture.state)
+        self.request = dict(grant=grant, row=row, recipe=recipe, before={'valid': True}, original=original, identity=identity,
+                            preflight=dict(selected={}, environment={}), tools=str(job / 'tools.zip'), tools_sha256='', installed={})
+
+        def native(action, cleanup):
+            self.assertTrue(cleanup)
+            if action == 'inspect':
+                return original
+            fixture.state = {'status': {'observe-close-write': 'closed', 'retire': 'retired'}[action]}
+            return {'state': fixture.state}
+
+        fixture.call.side_effect = native
+        self.fixture = fixture
+        self.enterContext(patch('platform.system', return_value='OpenBSD'))
+        path = 'lurker_lab.suites.storage.'
+        self.enterContext(patch(path + 'storage_smoke.OpenBSDStorageFixture', return_value=fixture))
+        self.enterContext(patch(path + 'storage_smoke_cleanup.capture_storage', return_value=(None, {'valid': True})))
+        self.enterContext(patch(path + 'storage_smoke_cleanup.verify_mounted_source'))
+        cli = self.enterContext(patch(path + 'storage_cli_frontend.CliStorageFrontend')).return_value
+        cli.binary_keyfile = False
+        cli.command_argv.return_value = ['inert']
+        self.close = cli.cleanup_close
+        self.close.return_value = dict(status='completed', exit=0, retained=False, protocol_valid=True)
+
+    def test_repeat_uses_the_saved_proof_in_the_frozen_tools(self):
+        tools = Path(self.request['tools'])
+        self.request['tools_sha256'] = package_tools(tools)['sha256']
+        proof = resume_release(self.request)
+        self.close.assert_called_once_with('write')
+        self.assertEqual(self.fixture.state['status'], 'retired')
+        result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', release_program()],
+                                input=json_bytes(self.request), capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(load_json(result.stdout), proof)
+
+    def test_failed_close_cannot_repeat(self):
+        self.close.return_value['exit'] = 1
+        with self.assertRaises(ValueError):
+            resume_release(self.request)
+        with self.assertRaises((ValueError, FileNotFoundError)):
+            resume_release(self.request)
+        self.close.assert_called_once_with('write')
+
+    def test_changed_native_claim_or_prior_close_stops_release(self):
+        self.fixture.call.side_effect = lambda *a, **kw: {'claim': 'other'}
+        with self.assertRaises(ValueError):
+            resume_release(self.request)
+        (self.work / 'close-write').mkdir()
+        with self.assertRaises(ValueError):
+            resume_release(self.request)
+        self.close.assert_not_called()
+        self.assertEqual(self.fixture.call.call_count, 1)

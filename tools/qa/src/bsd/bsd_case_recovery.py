@@ -1,4 +1,4 @@
-"""Restore a BSD installation after a verified file or desktop fixture failure."""
+"""Verify and release the retained BSD grant before installation restoration."""
 
 import hashlib
 import inspect
@@ -15,6 +15,7 @@ from ..openbsd.openbsd_veracrypt_recovery import close_exchange, verify_refusal_
 from ..packages import pkg_mutation
 from ..packages.retained_host import RetainedHost, run
 from ..schema import digest
+from ..storage.storage_recovery import open_grant, release_open_grant
 from .bsd_destination_refusal import SENTINEL, bsd_destination_recipe
 
 
@@ -28,13 +29,10 @@ def recovery_inputs(target):
     retained = set(bundle.json('host.json')['retained'])
     rows = [r for r in target.plan['plan'] if r['host'] == host and
             (r['id'] in {'B05', 'B06'} or Path(case_path(r['key'])).stem in retained)]
-    ids = sorted(r['id'] for r in rows)
-    if (ids != ['B05', 'B06', 'V07'] and not (host == 'openbsd' and ids == ['B05', 'B06', 'S06'])
-            and not (host == 'openbsd' and ids == ['B05', 'B06', 'V01'])
-            and not (host in {'netbsd', 'openbsd'} and ids == ['B05', 'B06', 'V05'])
-            and not (host == 'dragonflybsd' and ids == ['A02', 'B05', 'B06'])):
+    if len(rows) != 3 or not {'B05', 'B06'} < {r['id'] for r in rows}:
         raise ValueError('One retained BSD case and its installation records are required.')
-    selected, = set(ids) - {'B05', 'B06'}
+    row, = (r for r in rows if r['id'] not in {'B05', 'B06'})
+    selected = row['id']
     cases = {r['id']: bundle.json(case_path(r['key'])) for r in rows}
     prefix = {r['id']: Path(case_path(r['key'])).stem for r in rows}
 
@@ -60,19 +58,26 @@ def recovery_inputs(target):
     work = target.job / 'cases' / prefix[selected]
     if case['artifact_sha256'] != artifact or case['status'] != 'FAIL':
         raise ValueError('The original installed case must have failed.')
-    if selected == 'A02':
+    if (target.grants and target.recipes[row['recipe_sha256']]['operation'] in {'cli-storage', 'sqlite-profile'}
+            and f'evidence/{prefix[selected]}-storage-cleanup.json' in bundle.files
+            and evidence(selected, 'storage-cleanup')['close_attempted'] is False):
+        grant = open_grant(target, row, case, work, evidence)
+        return python, transaction, artifact, work, grant['before'], None, grant
+    if host == 'dragonflybsd' and selected == 'A02':
         from ..dragonfly.dragonfly_cli_recovery import refusal_inputs
         return python, transaction, artifact, work, None, None, refusal_inputs(case, work, evidence)
     if host == 'openbsd' and selected in {'V01', 'V05'}:
         from ..openbsd.openbsd_veracrypt_recovery import exchange_inputs
         return python, transaction, artifact, work, *exchange_inputs(target, case, work, evidence)
-    if selected == 'V05':
+    if host == 'netbsd' and selected == 'V05':
         from ..netbsd.netbsd_close_recovery import pending_close
         check = pending_close(target, case, work, evidence)
         return python, transaction, artifact, work, evidence('V05', 'storage-before'), None, check
-    if selected == 'S06':
+    if host == 'openbsd' and selected == 'S06':
         from ..openbsd.openbsd_desktop_recovery import desktop_inputs
         return python, transaction, artifact, work, *desktop_inputs(target, case, work, evidence)
+    if selected != 'V07':
+        raise ValueError('The retained case does not have a verified release procedure.')
     before = evidence('V07', 'before-storage')
     if host == 'openbsd' and case['key'] == bsd_destination_recipe(host, 'veracrypt')['key'] and any(
             path.endswith('-refuse-terminal.json') for path in case['evidence']):
@@ -168,11 +173,14 @@ def recover_bsd(root, site, host):
     with collection_lock(root / 'launch'):
         target = RetainedHost(root, site, host)
         python, transaction, artifact, work, before, desktop, resource = recovery_inputs(target)
-        check = resource if host == 'netbsd' and isinstance(resource, dict) else None
+        storage = isinstance(resource, dict) and 'grant' in resource
+        check = resource if host == 'netbsd' and isinstance(resource, dict) and not storage else None
         module, mutation = HOSTS[host]
         with target.restore(transaction) as pending:
             if pending:
-                if check is not None:
+                if storage:
+                    release_open_grant(target, resource)
+                elif check is not None:
                     from ..netbsd.netbsd_close_recovery import release_closed
                     release_closed(target, python, check)
                 if host == 'dragonflybsd' and before is None:
@@ -188,12 +196,12 @@ def recover_bsd(root, site, host):
                                          inspect.getsource(verify_destination), inspect.getsource(verify_state),
                                          'print(json.dumps(verify_state(json.load(sys.stdin))))'])
                     request = dict(action='check-storage', work=str(work), uid=target.identity.uid, module=module,
-                                   pids=[] if check is not None else resource, released=check is not None,
+                                   pids=[] if storage or check is not None else resource, released=storage or check is not None,
                                    archive=launch['tools_path'], sha256=sha256_file(root / 'tools.zip'), sudo=target.identity.sudo)
                     def observe():
                         return run(target, launch['python'], program, request, timeout=180)
 
-                    if host == 'openbsd' and isinstance(resource, dict):
+                    if host == 'openbsd' and isinstance(resource, dict) and not storage:
                         request.update(pids=[])
                         if 'destination' in resource:
                             program = inspect.getsource(verify_refusal_exit) + '\n' + program
@@ -208,7 +216,8 @@ def recover_bsd(root, site, host):
                     retire_desktop(target, python, desktop)
                 packet = dict(schema=1, transaction=transaction, lock=target.owner, action='restore')
                 if host != 'dragonflybsd':
-                    packet['attempt'] = hashlib.sha256((transaction + ('/S06/restore' if desktop else '/V07/restore')).encode()).hexdigest()[:32]
+                    name = resource['row']['id'] if storage else 'S06' if desktop else 'V07'
+                    packet['attempt'] = hashlib.sha256(f'{transaction}/{name}/restore'.encode()).hexdigest()[:32]
                 proof = run(target, python, mutation.ROOT_MUTATE, packet, admin=True, timeout=600)
                 if (proof['transaction'] != transaction or proof['action'] != 'restore' or proof['exit'] != 0
                         or proof['initial_restored'] is not True or host != 'dragonflybsd' and (
