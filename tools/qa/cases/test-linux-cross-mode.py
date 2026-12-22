@@ -81,7 +81,8 @@ def main():
         temporary.chmod(0o600); temporary.replace(args.result)
 
     def command(route, action, path=source):
-        result = [str(cli), action, "--method", "veracrypt"]
+        mode = "unprivileged" if route == "user" else "privileged"
+        result = [str(cli), action, "--method", "veracrypt", "--mode", mode]
         if action in ["create", "mount"]: result.extend(["--key-file", str(key)])
         result.append(str(path))
         if action == "create": result.append("--size=154MiB")
@@ -133,6 +134,22 @@ def main():
         finally: moved.rename(source)
         close()
 
+    def private_backing():
+        mount("kernel")
+        # Hide only the kernel backing name. Its accessible alias stays busy,
+        # but an independent container must still create and mount as the user.
+        with tempfile.TemporaryDirectory(dir=scratch) as private:
+            hidden = Path(private) / source.name
+            source.rename(hidden)
+            try:
+                rejected("user", alias)
+                other = root / "independent.hc"
+                execute(command("user", "create", other))
+                mount("user", other)
+            finally:
+                hidden.rename(source)
+        close()
+
     def active_kernel():
         mount("kernel")
         rejected("user"); rejected("user", alias)
@@ -175,6 +192,7 @@ def main():
         case("create-disposable-user-container", lambda: execute(command("user", "create")))
         os.link(source, alias)
         case("user-first-root-alias-and-rename-rejected", active_user)
+        case("private-kernel-backing-blocks-only-its-own-inode", private_backing)
         case("kernel-first-user-alias-and-deleted-backing-rejected", active_kernel)
         for index in range(args.race_rounds): case(f"concurrent-root-user-startup-{index + 1}", race)
         report["status"] = "passed"

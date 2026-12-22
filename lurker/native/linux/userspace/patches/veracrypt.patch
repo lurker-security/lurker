@@ -131,10 +131,10 @@ diff --git a/src/Platform/Unix/File.cpp b/src/Platform/Unix/File.cpp
 --- a/src/Platform/Unix/File.cpp
 +++ b/src/Platform/Unix/File.cpp
 @@ -19,0 +20,3 @@
-+#include <sys/file.h>
++#include <signal.h>
 +#include <dirent.h>
 +#include <memory>
-@@ -288,0 +292,58 @@
+@@ -288,0 +292,66 @@
 +#ifdef TC_LINUX
 +	void File::LockVolumeSource () const
 +	{
@@ -145,8 +145,16 @@ diff --git a/src/Platform/Unix/File.cpp b/src/Platform/Unix/File.cpp
 +			throw ParameterIncorrect (SRC_POS);
 +		throw_sys_sub_if (flock (FileHandle, LOCK_EX | LOCK_NB) != 0, L"Container is already in use");
 +
-+		// Check after acquiring flock: a kernel opener may have completed after
-+		// the Rust preflight but before this process acquired its source lock.
++		// Recheck after flock. A loop holds an open file, so an exclusive
++		// lease rules out every alias. Use ignored SIGURG for racing opens.
++		if (fcntl (FileHandle, F_SETSIG, SIGURG) == 0
++			&& fcntl (FileHandle, F_SETLEASE, F_WRLCK) == 0)
++		{
++			throw_sys_sub_if (fcntl (FileHandle, F_SETLEASE, F_UNLCK) != 0, L"Cannot release container lease");
++			return;
++		}
++
++		// Another reader or unavailable leases require checking loop identities.
 +		std::unique_ptr <DIR, int (*)(DIR *)> directory (opendir ("/sys/class/block"), closedir);
 +		throw_sys_sub_if (!directory, L"Cannot inspect active file devices");
 +		for (;;)
@@ -193,7 +201,7 @@ diff --git a/src/Platform/Unix/File.cpp b/src/Platform/Unix/File.cpp
 +	}
 +#endif
 +
-@@ -294,0 +356,5 @@
+@@ -294,0 +364,5 @@
 +#endif
 +
 +#ifdef TC_LINUX
