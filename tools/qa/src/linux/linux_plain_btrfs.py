@@ -44,6 +44,13 @@ def plain_tool(name):
     path = shutil.which(name, path=system_paths)
     if path is None:
         raise ValueError(f'Plain Linux backing requires the native {name} tool')
+    # The openSUSE fuse3 package assigns the trusted group to this helper.
+    if name == 'fusermount3' and path == '/usr/bin/fusermount3':
+        helper = Path(path)
+        root_path(helper.parent, directory=True)
+        info = helper.lstat()
+        if info.st_uid == 0 and info.st_mode == 0o104755 and info.st_nlink == 1:
+            return path
     return str(root_path(Path(path).resolve(strict=True), single=False))
 
 

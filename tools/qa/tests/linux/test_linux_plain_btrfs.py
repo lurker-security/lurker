@@ -13,6 +13,29 @@ from lurker_lab.suites.linux import linux_plain_btrfs as backing
 
 
 class LinuxPlainBackingTests(unittest.TestCase):
+    def test_packaged_fusermount_accepts_a_read_only_group_only_on_the_helper(self):
+        helper = '/usr/bin/fusermount3'
+        info = SimpleNamespace(st_uid=0, st_gid=42, st_mode=0o104755, st_nlink=1)
+
+        def protected(path, directory=False, **kwargs):
+            if not directory or path != Path('/usr/bin'):
+                raise ValueError('untrusted')
+            return path
+
+        with (patch('shutil.which', return_value=helper), patch.object(Path, 'lstat', return_value=info),
+              patch.object(Path, 'resolve', lambda path, **kwargs: path),
+              patch.object(backing, 'root_path', side_effect=protected) as check):
+            self.assertEqual(backing.plain_tool('fusermount3'), helper)
+            check.assert_called_once_with(Path('/usr/bin'), directory=True)
+            for change in (dict(st_uid=1000), dict(st_mode=0o104775), dict(st_mode=0o120777), dict(st_nlink=2)):
+                with patch.multiple(info, **change), self.assertRaises(ValueError):
+                    backing.plain_tool('fusermount3')
+            with self.assertRaises(ValueError):
+                backing.plain_tool('mount')
+            check.side_effect = ValueError('untrusted parent')
+            with self.assertRaisesRegex(ValueError, 'parent'):
+                backing.plain_tool('fusermount3')
+
     def test_reopened_backing_requires_both_uuids_and_original_data_directory(self):
         filesystem = {'filesystem_uuid': 'volume', 'device_uuid': 'btrfs-device', 'device_path': '/dev/loop6'}
         directory = {'inode': 256, 'device': 1791}
