@@ -103,8 +103,9 @@ Defer all desktop work. Keep physical disks and experimental filesystems disable
   passed. The coordinator selected the other 82 cases.
 - [x] Verify 662 files in the first 15 pilot reports. Each completed
   pilot has a clean host result or a verified release record.
-- [x] Check the local CLI controls together. Of 825 checks, 820 passed.
-  Five checks require a native host.
+- [x] Check the local CLI controls together. Of 850 checks, 845 passed.
+  Five checks require a native host. The inventory, command help
+  and all 296 document links passed.
 - [x] Check the installed abort command during Ubuntu V01. The CLI
   completed V01. Both installation operations passed. The lock is clear.
   The partial report has two passes, one exclusion and two cases without
