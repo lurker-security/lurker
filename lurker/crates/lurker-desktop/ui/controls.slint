@@ -206,6 +206,7 @@ export component Selector inherits Rectangle {
         }
         // Material reserves both scrollbar gutters even when the entire list fits.
         list := ScrollView {
+            x: 0; y: 0;
             height: parent.height + 12px;
             width: parent.width + (root.items.length > 7 ? 0px : 12px);
             horizontal-scrollbar-policy: always-off;

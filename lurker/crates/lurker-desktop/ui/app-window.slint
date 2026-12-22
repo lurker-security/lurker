@@ -148,8 +148,13 @@ export component MainWindow inherits Window {
     changed action => { form.viewport-y = 0; root.hovered-method = -1; }
     changed method => { form.viewport-y = 0; }
 
+    property <length> form-height: (258px + root.fields.length * 58px
+        + (root.dialog-live ? 0px : 76px)
+        + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
+
     // Keep the window on screen even when the zoomed workspace is wider.
     canvas := ScrollView {
+        x: 0; y: 0; mouse-drag-pan-enabled: false;
         property <bool> tall: 450px * Style.z > root.height - 12px;
         property <bool> wide: 920px * Style.z > root.width - (tall ? 12px : 0px);
         width: root.width + (tall ? 0px : 12px);
@@ -178,7 +183,7 @@ export component MainWindow inherits Window {
                 Rectangle { x: parent.width - 1px; width: 1px; background: Style.rail-edge; }
             }
             Rectangle { x: (parent.width + root.rail - self.width) / 2 - 40px * Style.z; y: 15px * Style.z;
-                width: 504px * Style.z; height: 42px * Style.z; border-radius: 12px * Style.z;
+                width: min(504px * Style.z, parent.width - root.rail - 208px * Style.z); height: 42px * Style.z; border-radius: 12px * Style.z;
                 background: Style.tabs; border-width: 1px; border-color: Style.tabs-edge;
                 HorizontalLayout { padding: 4px * Style.z; spacing: 2px * Style.z;
                     for item[i] in ["Vault","Directory","File","Utilities"]: Rectangle {
@@ -247,9 +252,6 @@ export component MainWindow inherits Window {
     }
     if root.bulk-mode != 0: TouchArea { y: 0; height: workspace.height - 78px * Style.z; }
     if root.session-dialog: Rectangle { background: Style.overlay; TouchArea {} }
-    property <length> form-height: (258px + root.fields.length * 58px
-        + (root.dialog-live ? 0px : 76px)
-        + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
     form-keys := FocusScope {
         visible: root.action != "session";
         enabled: self.visible;
