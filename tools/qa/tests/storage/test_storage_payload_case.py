@@ -62,7 +62,7 @@ class StoragePayloadCaseControls(unittest.TestCase):
                'native_children_terminal':True,'profile':'installed-linux-storage-v1','phase':phase,
                'source_before':copy.deepcopy(self.chain),'source_after':copy.deepcopy(self.chain)}
         self.mutate(value);log=self.case.work/'worker-output.json';log.write_bytes(json_bytes(value))
-        return {'status':self.status,'argv':argv,'exit':self.exit,'log':str(log),'published_log':'worker-log',
+        return {'status':self.status,'argv':argv,'exit':self.exit,'retained':False,'log':str(log),'published_log':'worker-log',
                 'duration_ms':1,'process':{'pid':2001,'signature':'original worker native birth','signature_tz':'UTC'}}
 
     def run_phase(self):return storage_payload_case(self.case,self.inputs,self.fixture,self.root/'pinned-inputs',self.phase)
@@ -97,6 +97,37 @@ class StoragePayloadCaseControls(unittest.TestCase):
         self.ready();self.mutate=lambda value:value.update(pid=2002)
         with self.assertRaises(CaseFailed):self.run_phase()
         self.assertEqual(self.case.steps[-1]['id'],'payload-write-pinned-inputs');self.assertTrue(self.case.retained)
+
+    def fail_before_payload(self, *, started=False, changed=False):
+        self.ready()
+        self.exit = 1
+        self.chain['system'] = 'FreeBSD'
+        def stop(value):
+            value.update(status='FAIL', receipt=None, error_type='ValueError')
+            value.pop('source_after')
+            if changed:
+                value['source_before']['source']['inode'] += 1
+            if not started:
+                folder = self.case.work / 'mounted-write/write'
+                (folder / 'claim.json').unlink()
+                folder.rmdir()
+        self.mutate = stop
+        with self.assertRaises(CaseFailed):
+            self.run_phase()
+        self.assertEqual(self.case.steps[-1]['status'], 'FAIL')
+
+    def test_terminal_mount_error_allows_executor_to_recheck_the_grant(self):
+        self.fail_before_payload()
+        self.assertFalse(self.case.retained)
+        self.assertTrue(any(name.endswith('mounted-write-observation.json') for name in self.case.evidence))
+
+    def test_missing_receipt_after_start_preserves_the_workload(self):
+        self.fail_before_payload(started=True)
+        self.assertTrue(self.case.retained)
+
+    def test_changed_source_before_worker_failure_preserves_the_mount(self):
+        self.fail_before_payload(changed=True)
+        self.assertTrue(self.case.retained)
 
     def test_a_forged_action_name_cannot_advance_the_case_prefix(self):
         self.ready();self.mutate=lambda value:value['receipt']['actions'][1].update(id='foreign-action')

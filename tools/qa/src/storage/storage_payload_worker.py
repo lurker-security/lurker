@@ -290,7 +290,9 @@ def main(argv=None):
         manifest=storage_payload_manifest(args[0]);result.update(profile=manifest['profile'],phase=manifest['phase'])
         run_storage_payload(manifest,result)
     except BaseException as error:
+        from lurker_lab.suites.cases import Case
         result['error_type']=type(error).__name__
+        result['error_location'] = Case.error_location(error)
         if isinstance(error,native_probe.NativeProbeTimeout):result['retained_native_probe']=error.activity
     finally:
         # A phase timeout does not grant permission to signal, close the mount,

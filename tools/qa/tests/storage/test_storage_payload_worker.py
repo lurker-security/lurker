@@ -261,6 +261,8 @@ class StoragePayloadManifestControls(unittest.TestCase):
             code=main([])
         self.assertEqual(code,1);self.assertEqual(events[:2],['first','second'])
         self.assertTrue(events[2]['native_children_terminal']);self.assertFalse(events[2]['product_qualification'])
+        self.assertEqual(events[2]['error_location']['function'], 'main')
+        self.assertNotIn('manifest', str(events[2]))
 
     def test_sqlite_profile_requires_original_file_identity_and_has_no_public_payload_input(self):
         self.value.update(profile='installed-linux-sqlite-v1',expected_profile=None)

@@ -32,6 +32,18 @@ runpy.run_module('lurker_lab.suites.storage.storage_payload_worker',run_name='__
 '''
 
 
+def stopped_before_payload(value, operation, phase, chain, uid):
+    """Recognize a failed mount check before the worker starts any workload."""
+    return (operation['status'] == 'completed' and operation['exit'] == 1 and operation['retained'] is False
+            and value['schema'] == 1 and value['scope'] == 'encrypted-mounted-payload'
+            and value['status'] == 'FAIL' and value['phase'] == phase and value['product_qualification'] is False
+            and value['native_children_terminal'] is True and value['pid'] == operation['process']['pid']
+            and value['uid'] == uid and value['receipt'] is None and value.get('error_type') == 'ValueError'
+            and not {'source_after', 'source_after_error_type', 'retained_native_probe'} & value.keys()
+            and chain.get('system') in {'FreeBSD', 'NetBSD', 'OpenBSD', 'DragonFly'}
+            and json_bytes(value.get('source_before')) == json_bytes(chain))
+
+
 def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_profile=None):
     case.guard()
     sqlite=case.recipe.get('id')=='R01'
@@ -145,7 +157,7 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         value=load_json(packet)
         required={'schema','scope','status','product_qualification','pid','uid','gid','groups','receipt',
                   'native_children_terminal','profile','phase'}
-        optional={'source_before','source_after','source_after_error_type','error_type','retained_native_probe'}
+        optional={'source_before','source_after','source_after_error_type','error_type','error_location','retained_native_probe'}
         if (not isinstance(value,dict) or not required<=set(value)<=required|optional
                 or type(value['schema']) is not int or value['schema']!=1 or value['scope']!='encrypted-mounted-payload'
                 or value['profile']!=profile or value['phase']!=phase
@@ -156,6 +168,11 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
                 or value['status'] not in {'PASS','FAIL'}):
             raise ValueError('encrypted worker facts differ from the original supervised process')
         receipt=value['receipt']
+        if (receipt is None and stopped_before_payload(value, operation, phase, chain, fixture.identity.uid)
+                and not os.path.lexists(Path(manifest['journal']) / phase)):
+            case.add_evidence('mounted-' + phase + '-observation', value)
+            case.check(identifiers[0], False, argv=operation['argv'], exit_value=operation['exit'],
+                       duration_ms=operation['duration_ms'], log=operation['published_log'])
         if (not isinstance(receipt,dict) or receipt.get('phase')!=phase or receipt.get('status') not in {'PASS','FAIL'}
                 or receipt.get('uid')!=value['uid'] or receipt.get('gid')!=value['gid']
                 or json_bytes(receipt.get('mount'))!=json_bytes(chain['mount']) or not isinstance(receipt.get('actions'),list)):
