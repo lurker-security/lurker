@@ -165,6 +165,11 @@ Setup, Build and packaging tests outside this work.
   and uses one child for the commands. The 51 restart and process checks
   and 35 macOS checks passed. A malformed OpenBSD mount record now
   prevents release.
+- [ ] Move the Linux R03 directory case to the same executor grant.
+  Keep its private plain directory, committed file, SQLite WAL and
+  process exit checks. Give the executor the live SQLite process and
+  the original backend identity. Verify the close, reopen and readback
+  separately. Remove the separate case cleanup after verification.
 
 ## Acceptance checks
 
@@ -208,6 +213,9 @@ Setup, Build and packaging tests outside this work.
   passed. Check the actual report packages after the installed run.
 - [ ] Update the [Test Suites specifications](../TEST_SUITES/README.md)
   and operator instructions. Verify the links and report templates.
+  The 293 local links in 44 documents passed the check. The 29 access
+  and report controls passed. The report distinguishes read and write
+  access to the test file.
 
 ## Deferred work
 
