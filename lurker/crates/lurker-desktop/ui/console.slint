@@ -61,7 +61,7 @@ export component ConsoleDialog inherits Rectangle {
                 Press { label: "Cancel"; width: 94px * Style.z; clicked => { root.send("cancel"); } }
                 Rectangle { horizontal-stretch: 1; }
                 if root.current: Press { label: "Send current passphrase"; width: 205px * Style.z; clicked => { root.send("current"); } }
-                if root.new-password: Press { label: "Send new passphrase"; width: 190px * Style.z; clicked => { root.send("new"); } }
+                if root.new-password: Press { label: "Send new passphrase"; width: 205px * Style.z; clicked => { root.send("new"); } }
             }
         }
     }

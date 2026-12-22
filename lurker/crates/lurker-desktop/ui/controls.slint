@@ -175,7 +175,7 @@ export component Selector inherits Rectangle {
     menu := PopupWindow {
         x: root.action ? root.width - self.width : 0;
         y: root.filesystem ? -self.height - 2px : root.height + 2px;
-        width: root.reasons.length > 0 && !root.filesystem ? 400px * Style.z : root.action ? 158px * Style.z : root.width;
+        width: root.reasons.length > 0 ? 400px * Style.z : root.action ? 128px * Style.z : root.width;
         height: min(7, root.items.length) * 38px * Style.z + 2px;
         close-policy: close-on-click-outside;
         Rectangle { background: Style.popover; border-color: Style.edge; border-width: 1px; border-radius: 8px * Style.z; drop-shadow-blur: 12px; drop-shadow-color: Style.popover-shadow; }
@@ -285,7 +285,12 @@ export component Editor inherits Rectangle {
     property <bool> enabled: field.kind != "mount" || field.checked;
     property <bool> browseable: field.kind == "mount" || field.kind == "file" || field.kind == "save" || field.kind == "folder";
     height: (field.kind == "flag" ? 46px : 39px) * Style.z;
-    if field.kind == "select": Selector { items: root.field.choices; filesystem: root.field.key == "filesystem"; reasons: root.field.reasons; value: root.field.value; choose(v) => { root.edit(v); } }
+    if field.kind == "select": Selector {
+        x: 0; width: min(parent.width, (self.filesystem ? 224px : 176px) * Style.z);
+        items: root.field.choices; filesystem: root.field.key == "filesystem";
+        reasons: root.field.reasons; value: root.field.value;
+        choose(v) => { root.edit(v); }
+    }
     if field.kind == "flag": HorizontalLayout {
         tick := Tick {
             y: (root.height - self.height) / 2;
@@ -370,9 +375,20 @@ export component ChoiceRow inherits HorizontalLayout {
         text: root.label; width: 175px * Style.z;
         vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; color: Style.ink;
     }
-    HorizontalLayout {
-        alignment: start; spacing: 8px * Style.z;
+    Rectangle {
+        horizontal-stretch: 1;
+        // A vertical stack measures the longest label in the actual UI font.
+        measure := VerticalLayout {
+            visible: false;
+            for item in root.options: Text {
+                text: item; font-size: 14px * Style.z; font-weight: 600;
+            }
+        }
+        property <length> gap: 8px * Style.z;
+        property <length> button-width: min(measure.preferred-width + 32px * Style.z,
+            (self.width + gap) / max(1, root.options.length) - gap);
         for item[i] in root.options: ModeChoice {
+            x: i * (parent.button-width + parent.gap); width: parent.button-width;
             y: (parent.height - self.height) / 2;
             label: item;
             selected: root.selected == i;

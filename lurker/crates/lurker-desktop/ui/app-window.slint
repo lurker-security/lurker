@@ -350,13 +350,13 @@ export component MainWindow inherits Window {
                             height: 49px * Style.z; alignment: start; spacing: 8px * Style.z;
                             Text { text: "Mode"; width: 167px * Style.z; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; vertical-alignment: center; }
                             ModeChoice {
-                                y: (parent.height - self.height) / 2;
+                                width: 114px * Style.z; y: (parent.height - self.height) / 2;
                                 label: "Privileged"; selected: root.effective-mode == "privileged";
                                 busy: root.busy; reason: root.admin-reason;
                                 choose => { root.choose-mode("privileged"); }
                             }
                             ModeChoice {
-                                y: (parent.height - self.height) / 2;
+                                width: 114px * Style.z; y: (parent.height - self.height) / 2;
                                 label: "Unprivileged"; selected: root.effective-mode == "unprivileged";
                                 busy: root.busy; reason: root.user-reason;
                                 choose => { root.choose-mode("unprivileged"); }

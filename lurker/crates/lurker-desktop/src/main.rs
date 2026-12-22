@@ -704,7 +704,7 @@ mod tests {
         w.set_method_reasons(logic::strings(["", "GnuPG is unavailable.", ""]));
         render(&surface);
         snapshot(&surface, "file-methods");
-        click(&w, 610., 302.);
+        click(&w, 671., 302.);
         render(&surface);
         assert_eq!(w.get_method(), "age");
         assert_eq!(w.get_method_notice(), "GnuPG is unavailable.");
@@ -713,7 +713,7 @@ mod tests {
         assert!(w.get_method_notice().is_empty());
         w.set_method_reasons(Default::default());
         render(&surface);
-        click(&w, 610., 302.);
+        click(&w, 671., 302.);
         render(&surface);
         assert_eq!(w.get_method(), "gnupg");
         assert!(w.get_actions().iter().all(|item| item.name != "session"));
@@ -742,6 +742,11 @@ mod tests {
         fields.set_row_data(index, fs);
         render(&surface);
         snapshot(&surface, "create");
+        w.set_zoom(0.8);
+        render(&surface);
+        snapshot(&surface, "create-wide");
+        w.set_zoom(1.);
+        render(&surface);
         let size = || fields.iter().find(|f| f.kind == "size").unwrap();
         click(&w, 610., 465.);
         key(&w, "1.5");
@@ -759,12 +764,12 @@ mod tests {
         render(&surface);
         assert_eq!(size().value, "1.5");
         assert_eq!(size().unit, "TiB");
-        click(&w, 815., 639.);
+        click(&w, 610., 639.);
         render(&surface);
-        click(&w, 815., 483.);
+        click(&w, 610., 483.);
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "Btrfs");
-        click(&w, 815., 407.);
+        click(&w, 610., 407.);
         render(&surface);
         assert_eq!(fields.row_data(index).unwrap().value, "ext4");
 
@@ -1478,7 +1483,7 @@ mod tests {
             assert!(result != last);
             last = result;
         }
-        click(&w, 820., 215.);
+        click(&w, 722., 215.);
         render(&surface);
         assert_eq!(w.get_action(), "generateKeyFile");
         assert!(w.get_generated().is_empty());
