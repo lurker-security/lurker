@@ -208,17 +208,20 @@ Setup, Build and packaging tests outside this work.
   The coordinator started all 11 workers. The 172 worker, coordinator
   and report checks passed. Another 182 checks passed for case execution,
   planning, evidence transfer and CLI actions. The checks used one
-  fixed source revision.
+  fixed source revision. All 1,282 local controls and the inventory check
+  passed on revision `e3e45eefd` after the R03 change.
 - [ ] Use fixed templates for the host and combined reports. Verify that
   the same recorded observations and rules give the same results and totals.
   Check partial reports after abort. Keep each host package, logs and
   evidence in its own directory. Keep temporary data outside reports.
   The 34 executor and console checks passed. The published inventory
   contains the new mount and session checks. All three inventory checks
-  passed. Check the actual report packages after the installed run.
+  passed. The first five host reports passed package verification.
+  Their 621 receipts, 8,493 steps and seven exclusions matched the plan.
+  Check the other six packages and the combined report after the run.
 - [ ] Update the [Test Suites specifications](../TEST_SUITES/README.md)
   and operator instructions. Verify the links and report templates.
-  The 293 local links in 44 documents passed the check. The 29 access
+  The 296 local links in 44 documents passed the check. The 29 access
   and report controls passed. The report distinguishes read and write
   access to the test file.
 
