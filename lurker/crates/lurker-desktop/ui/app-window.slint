@@ -14,7 +14,7 @@ import "fonts/JetBrainsMono-Medium.ttf";
 export struct Entry { group: string, name: string, title: string, icon: image }
 import { ConsoleDialog } from "console.slint";
 import { Expander } from "expander.slint";
-import { Alternative, Field, Tick, Small, Rule, ChoiceRow, ModeChoice, Press, Selector, Editor } from "controls.slint";
+import { Alternative, Field, Tick, Small, Rule, ChoiceRow, Press, Selector, Editor } from "controls.slint";
 export { Field, Alternative }
 
 import { CloseAll } from "close-all.slint";
@@ -144,7 +144,8 @@ export component MainWindow inherits Window {
     property <length> rail: narrow ? 0px : 248px * Style.z;
     property <length> header: (short ? 50px : narrow ? 60px : 72px) * Style.z;
     property <length> footer: (short ? 56px : 78px) * Style.z;
-    property <length> gutter: clamp((form-keys.width - 650px * Style.z) * 0.18, 12px * Style.z, 46px * Style.z);
+    property <length> form-space: form-keys.width - 2 * gutter - 12px - 34px * Style.z;
+    property <length> gutter: max((form-keys.width - 980px * Style.z) / 2, clamp((form-keys.width - 650px * Style.z) * 0.18, 12px * Style.z, 46px * Style.z));
     property <[string]> tabs: ["Vault", "Directory", "File", "Utilities"];
     changed narrow => { root.drawer = false; }
     property <bool> shredder: action == "scramble" || action == "shred";
@@ -256,7 +257,7 @@ export component MainWindow inherits Window {
     if root.session-dialog: Rectangle { background: Style.overlay; TouchArea {} }
     form-keys := FocusScope {
         visible: root.action != "session";
-        enabled: self.visible;
+        enabled: self.visible && !root.drawer;
         x: root.session-dialog ? (workspace.width - self.width) / 2 : root.rail;
         y: root.session-dialog ? (workspace.height - self.height) / 2 : root.header;
         width: root.session-dialog ? min(workspace.width - (root.narrow ? 12px : 60px) * Style.z, 910px * Style.z) : workspace.width - root.rail;
@@ -275,20 +276,24 @@ export component MainWindow inherits Window {
             border-color: Style.dialog-edge; border-width: root.session-dialog ? 1px : 0px;
             VerticalLayout {
                 form := ScrollView {
+                    viewport-width: self.visible-width;
+                    horizontal-scrollbar-policy: always-off;
+                    changed viewport-height => { self.viewport-y = clamp(self.viewport-y, min(0px, self.visible-height - self.viewport-height), 0px); }
                     VerticalLayout { alignment: start; padding-left: root.gutter; padding-right: root.gutter; padding-bottom: 26px * Style.z;
-                        Rectangle { height: 116px * Style.z;
-
-                            VerticalLayout { padding-top: 28px * Style.z; padding-right: 16px * Style.z; alignment: start; spacing: 6px * Style.z;
-                                Text { text: root.heading; font-weight: 700; letter-spacing: -0.65px * Style.z; color: Style.ink; font-size: 32px * Style.z; overflow: elide; }
-                                Text {
-                                    text: root.method-notice == "" ? root.description : root.method-notice;
-                                    font-size: 15px * Style.z; color: root.method-notice == "" ? Style.secondary : Style.warning;
-                                    wrap: word-wrap;
-                                }
+                        VerticalLayout {
+                            padding-top: (root.short ? 12px : 26px) * Style.z;
+                            padding-bottom: (root.short ? 12px : 22px) * Style.z;
+                            spacing: 6px * Style.z;
+                            Text { text: root.heading; font-weight: 700; letter-spacing: -0.65px * Style.z; color: Style.ink; font-size: (root.narrow ? 26px : 32px) * Style.z; wrap: word-wrap; }
+                            if !root.short || root.method-notice != "" || form-keys.height >= 260px * Style.z: Text {
+                                text: root.method-notice == "" ? root.description : root.method-notice;
+                                font-size: 15px * Style.z; color: root.method-notice == "" ? Style.secondary : Style.warning;
+                                wrap: word-wrap;
                             }
                         }
                         if root.show-selector: FormPanel {
                             ChoiceRow {
+                                inset: true;
                                 label: root.generating ? "Generate" : root.scoped ? "Kind"
                                     : root.group == "Keys" ? "Action" : "Metadata";
                                 options: root.generating ? ["Secure Passphrase", "Secure Key File", "Secure Key Pair"]
@@ -313,7 +318,7 @@ export component MainWindow inherits Window {
                                 y: root.grouped ? 14px * Style.z : 0px; height: 68px * Style.z; background: root.dragging ? Style.drop-active : Style.drop; border-radius: 12px * Style.z; border-color: root.dragging ? Style.highlight : Style.drop-edge; border-width: 1px;
                                 HorizontalLayout { alignment: center; spacing: 12px * Style.z;
                                     Image { source: @image-url("icons/file.svg"); colorize: Style.highlight; width: 22px * Style.z; image-fit: contain; }
-                                    Text { color: Style.highlight; text: root.dragging ? "Release to select this file" : "Drop one file here or choose a file"; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
+                                    Text { color: Style.highlight; text: root.dragging ? "Release to select this file" : root.form-space < 310px * Style.z ? "Drop or choose a file" : "Drop one file here or choose a file"; vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; }
                                 }
                                 TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { root.browse(-1); } }
                             }
@@ -327,15 +332,13 @@ export component MainWindow inherits Window {
                         }
                         if root.show-methods: FormPanel {
                             framed: !root.grouped;
-                            height: (58px + (root.mode-visible ? (root.mode-detail == "" ? 50px : 110px) : 0px)) * Style.z;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
                         if root.group == "Recipients" || root.group == "Signatures": HorizontalLayout { height: 57px * Style.z;
-                            Text { text: "Method"; width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
+                            Text { text: "Method"; width: 80px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
                             Rectangle { horizontal-stretch: 1; }
-                            Selector { width: 241px * Style.z; y: 9px * Style.z; items: root.methods; reasons: root.method-reasons; value: root.method; choose(v) => { root.choose-method(v); } }
+                            Selector { max-width: 241px * Style.z; min-width: 128px * Style.z; horizontal-stretch: 1; y: 9px * Style.z; items: root.methods; reasons: root.method-reasons; value: root.method; choose(v) => { root.choose-method(v); } }
                         }
                         if root.group != "Recipients" && root.group != "Signatures": ChoiceRow {
-                            padding-left: 0; padding-right: 0;
                             label: "Method"; options: root.method-labels; reasons: root.method-reasons;
                             selected: root.method-index; busy: root.busy;
                             hovered(i, inside) => {
@@ -345,24 +348,14 @@ export component MainWindow inherits Window {
                             choose(i) => { root.choose-method(root.methods[i]); }
                         }
                         if root.mode-visible: Rule { background: Style.divider; }
-                        if root.mode-visible: HorizontalLayout {
-                            height: 49px * Style.z; alignment: start; spacing: 8px * Style.z;
-                            Text { text: "Mode"; width: 167px * Style.z; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; vertical-alignment: center; }
-                            ModeChoice {
-                                width: 114px * Style.z; y: (parent.height - self.height) / 2;
-                                label: "Privileged"; selected: root.effective-mode == "privileged";
-                                busy: root.busy; reason: root.admin-reason;
-                                choose => { root.choose-mode("privileged"); }
-                            }
-                            ModeChoice {
-                                width: 114px * Style.z; y: (parent.height - self.height) / 2;
-                                label: "Unprivileged"; selected: root.effective-mode == "unprivileged";
-                                busy: root.busy; reason: root.user-reason;
-                                choose => { root.choose-mode("unprivileged"); }
-                            }
+                        if root.mode-visible: ChoiceRow {
+                            label: "Mode"; options: ["Privileged", "Unprivileged"];
+                            selected: root.effective-mode == "privileged" ? 0 : root.effective-mode == "unprivileged" ? 1 : -1;
+                            busy: root.busy; reasons: [root.admin-reason, root.user-reason];
+                            choose(i) => { root.choose-mode(i == 0 ? "privileged" : "unprivileged"); }
                         }
                         if root.mode-visible && root.mode-detail != "": Text {
-                            height: 60px * Style.z; wrap: word-wrap;
+                            min-height: 50px * Style.z; wrap: word-wrap;
                             text: root.mode-detail; color: Style.secondary; font-size: 13px * Style.z;
                             vertical-alignment: center;
                         }
@@ -384,44 +377,56 @@ export component MainWindow inherits Window {
                             property <bool> show-field: (f.depends == "" || f.depends == root.auth || root.auth == "Combined")
                                 && !(f.kind == "size" && root.device-target) && !(f.key == "$new" && root.upgrade);
                             if i > 0 && show-field: Rule { background: Style.divider; }
-                            if show-field: HorizontalLayout {
-                                property <bool> stacked: f.alternatives.length >= 3
-                                    && self.width < (435px + f.alternatives.length * 117px) * Style.z;
-                                height: (f.kind == "flag" ? 46px
-                                    : stacked && f.active >= 0 && f.kind != "none" ? 103px : 57px) * Style.z;
-                                Text { text: f.label; y: 0; height: min(parent.height, 57px * Style.z); width: 175px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
-                                if f.kind == "mount": Tick {
-                                    y: 17px * Style.z; label: "Mount"; checked: f.checked;
-                                    toggle => { f.checked = !f.checked; root.destination-edited(); }
+                            if show-field: field-row := VerticalLayout {
+                                property <bool> above: root.form-space < 556px * Style.z && (f.kind != "flag" || root.form-space < 410px * Style.z);
+                                property <length> label-width: above ? 0px : 175px * Style.z;
+                                if field-row.above: Text {
+                                    height: 31px * Style.z; text: f.label; vertical-alignment: bottom;
+                                    color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
                                 }
-                                if f.kind == "mount": Rectangle { width: 12px * Style.z; }
-                                property <bool> locked: root.dialog-live && f.key == "@source";
-                                if locked: PathPreview { path: f.value; directory: root.form-tab == 1; }
-                                if !locked && f.alternatives.length > 0: Expander {
-                                    y: 9px * Style.z; field: f; stacked: parent.stacked;
-                                    expand(index) => { root.expand(i, index); }
-                                    edit(v) => {
-                                        f.value = v; f.pending = false;
-                                        if f.key == "@source" { root.destination-edited(); }
+                                HorizontalLayout {
+                                    padding-top: f.kind == "flag" ? 0px : 9px * Style.z;
+                                    padding-bottom: f.kind == "flag" ? 0px : 9px * Style.z;
+                                    if !field-row.above: Text {
+                                        text: f.label; height: (f.kind == "flag" ? 46px : 39px) * Style.z;
+                                        width: field-row.label-width; wrap: word-wrap;
+                                        vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
                                     }
-                                    generate => { root.generate-into(i); }
-                                    browse => { root.browse(i); }
+                                    if f.kind == "mount": Tick {
+                                        label: "Mount"; checked: f.checked;
+                                        toggle => { f.checked = !f.checked; root.destination-edited(); }
+                                    }
+                                    if f.kind == "mount": Rectangle { width: 12px * Style.z; }
+                                    property <bool> locked: root.dialog-live && f.key == "@source";
+                                    if locked: PathPreview { height: Style.control-height; path: f.value; directory: root.form-tab == 1; }
+                                    if !locked && f.alternatives.length > 0: Expander {
+                                        field: f;
+                                        expand(index) => { root.expand(i, index); }
+                                        edit(v) => {
+                                            f.value = v; f.pending = false;
+                                            if f.key == "@source" { root.destination-edited(); }
+                                        }
+                                        generate => { root.generate-into(i); }
+                                        browse => { root.browse(i); }
+                                    }
+                                    property <bool> unmount-path: root.form-tab == 1 && root.action == "unmount" && f.key == "@source";
+                                    if !locked && unmount-path: RowPath {
+                                        path: f.value; label: f.hint;
+                                        edit(v) => { f.value = v; root.destination-edited(); }
+                                        choose => { root.browse(i); }
+                                    }
+                                    if !locked && !unmount-path && f.alternatives.length == 0: Editor { field: f;
+                                        valid-number(v) => { return root.valid-number(v, f.minimum, f.maximum); }
+                                        step-value(delta) => { return root.step-value(f.value, f.minimum, f.maximum, delta); }
+                                        unit(v) => { f.unit = v; }
+                                        edit(v) => {
+                                            f.value = v;
+                                            if f.key == "upgrade-kdf" { root.upgrade = v != ""; }
+                                            if f.key == "@source" || f.key == "filesystem" || f.key == "cipher" || f.key == "tag" { root.destination-edited(); }
+                                        }
+                                        browse => { root.browse(i); }
+                                    }
                                 }
-                                property <bool> unmount-path: root.form-tab == 1 && root.action == "unmount" && f.key == "@source";
-                                if !locked && unmount-path: RowPath {
-                                    y: 9px * Style.z; path: f.value; label: f.hint;
-                                    edit(v) => { f.value = v; root.destination-edited(); }
-                                    choose => { root.browse(i); }
-                                }
-                                if !locked && !unmount-path && f.alternatives.length == 0: Editor { y: f.kind == "flag" ? 0px : 9px * Style.z; field: f;
-                                    valid-number(v) => { return root.valid-number(v, f.minimum, f.maximum); }
-                                    step-value(delta) => { return root.step-value(f.value, f.minimum, f.maximum, delta); }
-                                    unit(v) => { f.unit = v; }
-                                    edit(v) => {
-                                    f.value = v;
-                                    if f.key == "upgrade-kdf" { root.upgrade = v != ""; }
-                                    if f.key == "@source" || f.key == "filesystem" || f.key == "cipher" || f.key == "tag" { root.destination-edited(); }
-                                } browse => { root.browse(i); } }
                             }
                         }
                             }
@@ -434,7 +439,7 @@ export component MainWindow inherits Window {
                                 background: Style.field; border-radius: 8px * Style.z;
                                 border-color: Style.field-edge; border-width: 1px;
                                 if root.generated == "": Text {
-                                    x: 14px * Style.z; text: "Generated passphrase"; vertical-alignment: center;
+                                    x: 14px * Style.z; width: parent.width - 28px * Style.z; overflow: elide; text: "Generated passphrase"; vertical-alignment: center;
                                     color: Style.hint; font-size: 15px * Style.z;
                                 }
                                 result := TextInput {
@@ -455,19 +460,20 @@ export component MainWindow inherits Window {
                     }
                 }
                 Rule {}
-                Rectangle { height: 78px * Style.z; background: root.session-dialog ? transparent : Style.bar;
-                    HorizontalLayout { padding-left: root.gutter; padding-right: root.gutter; spacing: 12px * Style.z;
+                Rectangle { height: root.footer; background: root.session-dialog ? transparent : Style.bar;
+                    HorizontalLayout { padding-left: root.gutter; padding-right: root.gutter; spacing: (parent.width < 420px * Style.z ? 5px : 12px) * Style.z;
                         Rectangle { horizontal-stretch: 1; }
                         Press {
-                            y: 17px * Style.z; label: root.session-dialog ? "Cancel" : "Reset";
+                            y: (parent.height - self.height) / 2; label: root.session-dialog ? "Cancel" : "Reset";
+                            compact: form-keys.width < 420px * Style.z;
                             enabled: !root.busy;
                             clicked => { if root.session-dialog { root.cancel-dialog(); } else { root.reset(); } }
                         }
                         if root.action == "close": Press {
-                            y: 17px * Style.z; label: "Unmount Only"; soft: true;
+                            y: (parent.height - self.height) / 2; compact: form-keys.width < 420px * Style.z; label: "Unmount Only"; soft: true;
                             enabled: !root.busy; clicked => { root.unmount-only(); }
                         }
-                        Press { y: 17px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && !root.mount-target && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; clicked => { root.submit(false); } }
+                        Press { y: (parent.height - self.height) / 2; compact: form-keys.width < 420px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && !root.mount-target && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; clicked => { root.submit(false); } }
                     }
                 }
             }
@@ -478,7 +484,8 @@ export component MainWindow inherits Window {
         TouchArea { clicked => { root.drawer = false; } }
     }
     FocusScope {
-        visible: !root.narrow || root.drawer;
+        visible: (!root.narrow || root.drawer) && !root.session-dialog;
+        enabled: !root.session-dialog && root.bulk-mode == 0;
         x: 0; width: 248px * Style.z;
         changed visible => { if root.drawer { self.focus(); } }
         key-pressed(event) => {

@@ -65,7 +65,8 @@ export component Press inherits Rectangle {
     in property <float> remaining: -1;
     callback clicked;
     height: 44px * Style.z;
-    preferred-width: contents.preferred-width + 36px * Style.z;
+    in property <bool> compact;
+    preferred-width: contents.preferred-width + (compact ? 14px : 36px) * Style.z;
     horizontal-stretch: 0;
     border-radius: 9px * Style.z;
     border-width: keys.has-focus ? 2px : 1px;
@@ -285,7 +286,7 @@ export component Editor inherits Rectangle {
     property <bool> secret: field.kind == "secret";
     property <bool> enabled: field.kind != "mount" || field.checked;
     property <bool> browseable: field.kind == "mount" || field.kind == "file" || field.kind == "save" || field.kind == "folder";
-    height: (field.kind == "flag" ? 46px : 39px) * Style.z;
+    height: (field.kind == "flag" ? (self.width < 260px * Style.z && field.hint.character-count > 36 ? 62px : 46px) : 39px) * Style.z;
     if field.kind == "select": Selector {
         x: 0; width: min(parent.width, (self.filesystem ? 224px : 176px) * Style.z);
         items: root.field.choices; filesystem: root.field.key == "filesystem";
@@ -310,7 +311,10 @@ export component Editor inherits Rectangle {
     }
     property <bool> numeric: field.kind == "size" || field.kind == "number";
     property <length> offset: Style.control-height + 8px * Style.z;
-    property <length> number-width: (field.kind == "size" ? 166px : 96px) * Style.z;
+    property <length> unit-width: clamp(self.width - 198px * Style.z, 76px * Style.z, 96px * Style.z);
+    property <length> number-width: field.kind == "size"
+        ? clamp(self.width - 2 * offset - unit-width - 12px * Style.z, 58px * Style.z, 166px * Style.z)
+        : 96px * Style.z;
     if root.numeric: Rectangle {
         for delta in [-1, 1]: Press {
             x: delta < 0 ? 0px : root.offset + root.number-width + 8px * Style.z;
@@ -323,7 +327,7 @@ export component Editor inherits Rectangle {
         }
     }
     if field.kind == "size": Selector {
-        x: 2 * root.offset + root.number-width + 12px * Style.z; width: 96px * Style.z;
+        x: 2 * root.offset + root.number-width + 12px * Style.z; width: root.unit-width; compact: true;
         value: root.field.unit; items: ["MiB", "GiB", "TiB"];
         choose(v) => { root.unit(v); }
     }
@@ -366,42 +370,47 @@ export component Editor inherits Rectangle {
     }
 }
 
-export component ChoiceRow inherits HorizontalLayout {
+export component ChoiceRow inherits Rectangle {
     in property <string> label;
     in property <[string]> options;
     in property <[string]> reasons;
     in property <int> selected;
     in property <bool> busy;
+    in property <bool> inset;
     callback choose(int);
     callback hovered(int, bool);
-    height: 56px * Style.z;
-    padding-left: 20px * Style.z;
-    padding-right: 14px * Style.z;
-    Text {
-        text: root.label; width: 175px * Style.z;
+    property <length> gap: 8px * Style.z;
+    property <length> available: self.width - (inset ? 34px : 0px) * Style.z;
+    property <bool> stacked: available < 556px * Style.z;
+    property <length> label-width: stacked ? 0px : 175px * Style.z;
+    property <length> label-height: stacked ? 26px * Style.z : 0px;
+    property <length> button-width: min(measure.preferred-width + 32px * Style.z, available - label-width);
+    property <int> capacity: max(1, floor((available - label-width + gap) / max(1px, button-width + gap)));
+    property <int> columns: options.length == 4 && capacity == 3 ? 2 : capacity;
+    height: 17px * Style.z + label-height + ceil(options.length / columns) * (Style.control-height + gap) - gap;
+    // Keep equal, content-sized buttons. Wrap before any caption is squeezed.
+    measure := VerticalLayout {
+        visible: false;
+        for item in root.options: Text {
+            text: item; font-size: 14px * Style.z; font-weight: 600;
+        }
+    }
+    caption := Text {
+        x: root.inset ? 20px * Style.z : 0px; y: 0;
+        width: root.stacked ? root.available : root.label-width;
+        height: (root.stacked ? 34px : 56px) * Style.z;
+        text: root.label;
         vertical-alignment: center; font-size: 15px * Style.z; font-weight: 600; color: Style.ink;
     }
-    Rectangle {
-        horizontal-stretch: 1;
-        // A vertical stack measures the longest label in the actual UI font.
-        measure := VerticalLayout {
-            visible: false;
-            for item in root.options: Text {
-                text: item; font-size: 14px * Style.z; font-weight: 600;
-            }
-        }
-        property <length> gap: 8px * Style.z;
-        property <length> button-width: min(measure.preferred-width + 32px * Style.z,
-            (self.width + gap) / max(1, root.options.length) - gap);
-        for item[i] in root.options: ModeChoice {
-            x: i * (parent.button-width + parent.gap); width: parent.button-width;
-            y: (parent.height - self.height) / 2;
-            label: item;
-            selected: root.selected == i;
-            busy: root.busy;
-            reason: i < root.reasons.length ? root.reasons[i] : "";
-            hovered(inside) => { root.hovered(i, inside); }
-            choose => { if !self.selected { root.choose(i); } }
-        }
+    for item[i] in root.options: ModeChoice {
+        x: caption.x + root.label-width + mod(i, root.columns) * (root.button-width + root.gap);
+        y: 8px * Style.z + root.label-height + floor(i / root.columns) * (Style.control-height + root.gap);
+        width: root.button-width;
+        label: item;
+        selected: root.selected == i;
+        busy: root.busy;
+        reason: i < root.reasons.length ? root.reasons[i] : "";
+        hovered(inside) => { root.hovered(i, inside); }
+        choose => { if !self.selected { root.choose(i); } }
     }
 }

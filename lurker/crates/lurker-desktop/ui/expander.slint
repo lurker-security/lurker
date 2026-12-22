@@ -60,15 +60,18 @@ export component Expander inherits Rectangle {
     callback edit(string);
     callback browse;
     callback generate;
-    in property <bool> stacked;
-    height: (stacked && field.active >= 0 && field.kind != "none" ? 85px : 39px) * Style.z;
+    property <bool> stacked: count > 1 && self.width < (count * 124px + 270px) * Style.z;
+    property <int> columns: count > 2 && self.width < (count * 124px - 7px) * Style.z ? 2 : max(1, count);
+    property <length> line: Style.control-height + gap;
+    property <length> choices-height: ceil(count / columns) * line - gap;
+    height: choices-height + (stacked && field.active >= 0 && field.kind != "none" ? line : 0px);
     horizontal-stretch: 1;
     property <int> count: field.alternatives.length;
     property <bool> plain-password: count == 1 && field.kind == "secret";
     property <length> gap: 7px * Style.z;
-    property <length> available: self.width - (count - 1) * gap;
+    property <length> available: self.width - (columns - 1) * gap;
     property <length> compact: plain-password ? 0px
-        : min((count > 2 ? 116px : 100px) * Style.z, available / max(1, count));
+        : min((count > 2 ? 116px : 100px) * Style.z, available / columns);
     property <length> spare: available - compact * count;
     property <string> content;
     init => { root.content = field.value; }
@@ -85,11 +88,11 @@ export component Expander inherits Rectangle {
         changed empty => { if empty { reveal = false; } }
         property <bool> idle: root.field.active < 0 || root.field.kind == "none";
         property <length> extra: idle || (root.stacked && !root.plain-password) ? 0px : root.spare;
-        property <length> start-x: i * (root.gap + root.compact) + (i > root.field.active ? extra : 0px);
+        property <length> start-x: mod(i, root.columns) * (root.gap + root.compact) + (i > root.field.active ? extra : 0px);
         property <length> span: root.compact + (active ? extra : 0px);
         animate start-x, span { duration: 380ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
         Rectangle {
-            x: segment.start-x; y: 0; width: segment.span; height: Style.control-height;
+            x: segment.start-x; y: floor(i / root.columns) * root.line; width: segment.span; height: Style.control-height;
             clip: true;
             border-radius: 8px * Style.z;
             border-width: keys.has-focus ? 2px : 1px;
@@ -119,7 +122,7 @@ export component Expander inherits Rectangle {
         }
         if segment.active && !segment.idle: Rectangle {
             x: root.stacked ? 0px : segment.start-x + root.compact;
-            y: root.stacked ? 46px * Style.z : 0px;
+            y: root.stacked ? root.choices-height + root.gap : 0px;
             width: root.stacked ? root.width : max(0px, segment.span - root.compact);
             height: Style.control-height; clip: true;
             border-radius: 8px * Style.z; border-width: root.stacked ? 1px : 0px;
