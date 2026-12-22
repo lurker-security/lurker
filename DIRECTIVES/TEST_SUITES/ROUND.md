@@ -131,6 +131,12 @@ Keep the failure and the private source. Check the command and close
 results, directory owner and storage inventory. Require no session or
 mount. A remaining mount directory must be private and empty.
 
+On OpenBSD V05, a second file name can refer to the same VeraCrypt image.
+If the terminal reports a protocol error, wait for both processes to exit.
+Match the refusal receipt and both names to the original private file.
+Verify the session, both mounts, the vnode and the UFS2 filesystem ID.
+Use the installed CLI to close the image. Keep the original failure.
+
 FreeBSD can load two GEOM classes on the first GELI ZFS file test.
 Accept the new `ZFS::ZVOL` and `ZFS::VDEV` classes only as an empty pair.
 Require no references to either class and no other change to mounts or

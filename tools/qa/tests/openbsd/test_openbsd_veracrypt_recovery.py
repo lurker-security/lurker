@@ -1,5 +1,8 @@
 """Check normal close of a verified OpenBSD VeraCrypt exchange file."""
 
+import os
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -46,6 +49,48 @@ class ExchangeRecoveryTests(unittest.TestCase):
         self.assertEqual([argv for argv in self.commands if "unmount" in argv],
                          [["/usr/local/bin/sudo", "-n", "--", recovery.CLI, "unmount", "--method", "veracrypt", "/job/image"]])
         self.assertEqual(self.run.call_args.args[-1]["provider"], "/dev/vnd1a")
+
+    def test_hard_link_refusal_binds_both_mounts_and_the_ffs_identity(self):
+        self.session["mountpoint"] = self.claim["point"]
+        expected = dict(filesystem="ufs2", id="12345678:87654321")
+        self.claim.update(terminal={"prompts": 0}, auxiliary="/tmp/aux", filesystem="ufs2", filesystem_id=expected)
+        self.run.side_effect = [self.files, expected | {"id": "different"}]
+        with self.assertRaisesRegex(ValueError, "owner changed"):
+            self.close()
+        self.assertFalse(any("unmount" in argv for argv in self.commands))
+        self.run.side_effect = [self.files, expected]
+        self.close()
+        self.assertEqual(self.run.call_args.args[-1]["source"], "/dev/vnd1a")
+        self.assertEqual(self.commands[-2][-1], "/job/image")
+
+    @unittest.skipIf(os.getuid() == 0, "The original login must own both links.")
+    def test_hard_link_requires_both_exits_and_the_original_alias(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        image = work / "image"
+        with image.open("xb") as stream:
+            stream.truncate(512 * 1024**2)
+        image.chmod(0o600)
+        alias = work / "duplicate-source"
+        alias.hardlink_to(image)
+        terminal = dict(log=str(work / "observed.log"), process={"pid": 2}, guardian={"pid": 3}, ended="01")
+        request = dict(source=str(image), uid=os.getuid(), hashes={}, terminal=terminal)
+        end = dict(schema=1, process=terminal["process"], exit=1, ended="02")
+        receipt = work / "eventual.json"
+        receipt.write_bytes(json_bytes(end))
+        receipt.chmod(0o600)
+        with patch("os.kill", side_effect=ProcessLookupError) as probe:
+            self.assertEqual(recovery.check_files(request)["source_bytes"], image.stat().st_size)
+            self.assertEqual(probe.call_count, 2)
+            receipt.write_bytes(json_bytes(end | {"exit": 0}))
+            with self.assertRaisesRegex(ValueError, "did not finish"):
+                recovery.check_files(request)
+            probe.side_effect = None
+            with self.assertRaisesRegex(ValueError, "still in use"):
+                recovery.check_files(request)
+            alias.rename(work / "elsewhere")
+            alias.touch()
+            with self.assertRaisesRegex(ValueError, "hard link"):
+                recovery.check_files(request)
 
     def test_other_provider_blocks_close(self):
         self.engine = self.engine.replace("vnd1c", "vnd2c")

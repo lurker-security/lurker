@@ -30,7 +30,7 @@ def recovery_inputs(target):
     ids = sorted(r['id'] for r in rows)
     if (ids != ['B05', 'B06', 'V07'] and not (host == 'openbsd' and ids == ['B05', 'B06', 'S06'])
             and not (host == 'openbsd' and ids == ['B05', 'B06', 'V01'])
-            and not (host == 'netbsd' and ids == ['B05', 'B06', 'V05'])
+            and not (host in {'netbsd', 'openbsd'} and ids == ['B05', 'B06', 'V05'])
             and not (host == 'dragonflybsd' and ids == ['A02', 'B05', 'B06'])):
         raise ValueError('One retained BSD case and its installation records are required.')
     selected, = set(ids) - {'B05', 'B06'}
@@ -62,7 +62,7 @@ def recovery_inputs(target):
     if selected == 'A02':
         from ..dragonfly.dragonfly_cli_recovery import refusal_inputs
         return python, transaction, artifact, work, None, None, refusal_inputs(case, work, evidence)
-    if selected == 'V01':
+    if host == 'openbsd' and selected in {'V01', 'V05'}:
         from ..openbsd.openbsd_veracrypt_recovery import exchange_inputs
         return python, transaction, artifact, work, *exchange_inputs(target, case, work, evidence)
     if selected == 'V05':
