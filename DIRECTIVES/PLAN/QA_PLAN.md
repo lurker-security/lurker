@@ -5,21 +5,28 @@ Read [the current request](QA_NOTES.md#current-request) and
 Implementation and test runs remain paused. Mark each item complete only
 after verification. Record the check and its result.
 
-## Objective
+## Responsibilities
 
-Make the host Test Executor responsible for all case resources.
-A failed case must keep its result. An unrelated case must still run
-when the executor can verify that its resources are independent.
+| Component | Responsibility |
+| --- | --- |
+| Case specification | Define required resources, product actions, expected results and comparison rules before dispatch. |
+| Test case process | Use the granted resources, run the product actions and return raw observations for each step. |
+| Platform adapter | Read native OS state and perform operations that the executor authorizes. Return facts and errors. |
+| Host Test Executor | Grant and release resources, collect observations, evaluate results and generate the host report. |
+| Coordinator | Dispatch the plan, verify each host package and generate one combined report. |
 
 Keep the existing CLI coverage, host exclusions and deterministic reports.
 Use the installed CLI. Keep desktop, physical disk, experimental filesystem,
 Setup, Build and packaging tests outside this work.
 
-## 1. Define resource ownership
+## 1. Centralize resource management in the Test Executor
 
-- [ ] Review the [worker](../../tools/qa/src/worker.py), [case runner](../../tools/qa/src/cases.py)
-  and platform code. For each resource, identify who creates it, how to
-  verify ownership, how to release it and how to verify release.
+- [ ] Use the existing [worker](../../tools/qa/src/worker.py) as the executor.
+  Run all 11 hosts in parallel. Run one executor per host per round.
+  Start one case at a time in a child process. Preserve the planned order
+  and prerequisites. Skip excluded cases before allocation.
+- [ ] Identify who creates each resource and how to verify ownership and
+  release. Keep the resource manager in the executor.
 - [ ] Separate round resources from case resources. Keep the host lock,
   installation and report files for the round. Give each case private
   files, credentials, terminals, processes, images and mount points as needed.
@@ -31,16 +38,9 @@ Setup, Build and packaging tests outside this work.
   [evidence rules](../TEST_SUITES/EVIDENCE.md) for timeouts and aborts.
   The current rules prohibit stopping a live process after an observation
   timeout. Define the time limits and ownership checks before changing this rule.
-
-## 2. Make the host worker the Test Executor
-
-- [ ] Keep parallel dispatch to 11 hosts. Start one executor per host per
-  round. Run one case at a time in a child process. Preserve the planned
-  order, prerequisites and exclusions. Allocate nothing for excluded cases.
-- [ ] Have each case declare the resources it needs. Keep the resource
-  manager in the executor. It must record each grant before the child
-  uses it. Monitor the child and keep evidence if it stops responding.
-- [ ] Check the OS for changes when the child exits. Handle a crash after
+- [ ] Record each grant before the child uses it. Monitor the child and
+  keep evidence if it stops responding. Check for changes through the
+  platform adapter when the child exits. Handle a crash after
   Lurker creates a resource but before the child reports it. Verify
   ownership against the initial state and the case records.
 - [ ] Use one release procedure after success, failure, partial preparation,
@@ -60,25 +60,52 @@ Setup, Build and packaging tests outside this work.
 | Release incomplete and resource isolated | Protect the resource. Block only cases that depend on it or conflict with it. Record the reason. |
 | Ownership or isolation uncertain | Stop new cases on this host. Keep the lock and evidence. Let the other hosts continue. |
 
-## 3. Move cleanup out of the cases
+## 2. Centralize OS observations and operations in shared platform adapters
 
+- [ ] Extend the [native storage observers](../../tools/qa/src/storage/storage_inventory.py).
+  Use one Linux adapter for the six distributions. Use one adapter each
+  for macOS, FreeBSD, NetBSD, OpenBSD and DragonFly BSD. Load the adapter
+  as a library in the executor.
+- [ ] Give all adapters a common interface for mounts, filesystems, devices,
+  mappings, sessions and processes. Keep native commands, paths and output
+  parsing in the adapters. Preserve native identifiers for ownership checks.
+- [ ] Distinguish an absent resource from a failed observation. Return
+  the observed state or the error. Leave the verdict to the executor.
+- [ ] Use the same adapter operations for preparation, cleanup and recovery.
+  The executor selects the owned resource and authorizes the operation.
+  The adapter checks its identity again before changing it.
+- [ ] Verify the interface with local samples from each OS. Include the
+  Linux session path fallback, FreeBSD mount identity and the change in
+  the OpenBSD `/tmp` server process ID after reboot. Check that a replaced
+  mount still fails the identity check.
+
+## 3. Simplify test cases
+
+- [ ] Keep expected results and comparison rules in the case specification.
+  Give the [case runner](../../tools/qa/src/cases.py) only the inputs and
+  resources for its actions. Return the exit status, output and observed
+  values for each step. Keep secrets out of logs and evidence.
+- [ ] Have the executor apply the rules to each step before the next
+  action or cleanup. Preserve the first failure. Record cleanup separately.
+- [ ] Check `lurker unmount` with a case that expects a successful unmount.
+  The case returns the exit code. The adapter reports the mount state.
+  If the command returns zero but the mount remains, the executor must
+  record a failure. Successful cleanup must preserve that failure.
 - [ ] Start with the shared [directory cases](../../tools/qa/src/directories/directory_preferences.py)
   and [FreeBSD cleanup](../../tools/qa/src/freebsd/freebsd_preferences.py).
-  Reuse the native ownership checks and release functions. Remove the need
-  to reconstruct ownership from a particular failed assertion.
-- [ ] Apply the same procedure to the remaining CLI cases on Linux, macOS
-  and the four BSDs. Keep product actions and assertions in the cases.
-  If Lurker fails to unmount a vault, a successful executor cleanup must
-  leave the unmount failure in the report.
-- [ ] Verify each replacement before removing duplicate preparation,
-  tracking, cleanup, release and recovery code. Keep the platform functions
-  that verify identities and operate on resources.
+  Reuse the native checks and release functions in the adapters.
+- [ ] Migrate the remaining CLI cases. Verify each replacement before
+  removing duplicate resource management, OS checks and recovery code.
+  Keep tests of Lurker's own recovery behavior.
 
-## 4. Verify the executor and reports
+## Acceptance checks
 
 - [ ] Use local controls to interrupt preparation, execution and cleanup.
   Check a late exit, a stale session, a busy mount and a changed resource
   identity. Verify that unrelated resources remain unchanged.
+- [ ] Run the same case with two platform adapters using local controls.
+  Verify that equivalent observations give the same verdict. Check that
+  a failed mount query cannot count as a successful unmount.
 - [ ] Simulate an isolated CryFS failure. Verify that an independent GnuPG
   case runs and a conflicting case stays blocked. Repeat with uncertain
   ownership. Verify that only the affected host stops.
@@ -91,8 +118,10 @@ Setup, Build and packaging tests outside this work.
   openSUSE NTFS support from a resource conflict.
 - [ ] Run the CLI suite on all 11 hosts from the coordinator. Verify each
   case result and cleanup result, including exclusions and blocked cases.
-  Check partial reports after abort. Verify the logs and evidence in each
-  host package and the combined report. Keep temporary data outside reports.
+- [ ] Use fixed templates for the host and combined reports. Verify that
+  the same recorded observations and rules give the same results and totals.
+  Check partial reports after abort. Keep each host package, logs and
+  evidence in its own directory. Keep temporary data outside reports.
 - [ ] Update the [Test Suites specifications](../TEST_SUITES/README.md)
   and operator instructions. Verify the links and report templates.
 

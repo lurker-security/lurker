@@ -30,8 +30,10 @@ in the report. Correct suite defects in the suite.
 - The executor owns the host lock, installation and host report for the round.
   Its resource manager grants resources to each case and tracks resources
   that Lurker creates. Keep it inside the executor.
-- The case runs the product actions and checks the results. Keep a normal
-  unmount in the case when the test checks the unmount operation.
+- The case uses the granted resources, runs product actions and returns raw
+  observations. The shared platform adapter supplies OS observations and
+  performs authorized OS operations. The executor compares the observations
+  with the expected results in the case specification.
 - The executor must release and verify each case resource after every outcome.
   This includes a failed start, a crash, a timeout and an abort. Record the
   test result and cleanup result separately. Cleanup cannot erase a failure.
