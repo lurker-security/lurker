@@ -120,13 +120,28 @@ def readback(case, point):
     from contextlib import closing
     import sqlite3
 
-    case.check('reopened-file', sha256_file(point / 'durable data'))
-    database = point / 'profile.sqlite'
-    with closing(sqlite3.connect(database.as_uri() + '?mode=rw', uri=True)) as connection:
-        case.check('database-integrity', database.stat().st_size > 0
-                   and connection.execute('PRAGMA integrity_check').fetchall() == [('ok',)])
-        row = connection.execute('SELECT value FROM committed WHERE id=1').fetchone()
-        case.check('committed-row', hashlib.sha256(row[0]).hexdigest() if row and type(row[0]) is bytes else None)
+    step = 'reopened-file'
+    try:
+        case.check(step, sha256_file(point / 'durable data'))
+        step = 'database-integrity'
+        sizes = {}
+        for name in ('profile.sqlite', 'profile.sqlite-wal', 'profile.sqlite-shm'):
+            try:
+                sizes[name] = (point / name).lstat().st_size
+            except FileNotFoundError:
+                sizes[name] = None
+        case.add_evidence('fault-sqlite-readback', sizes)
+        database = point / 'profile.sqlite'
+        with closing(sqlite3.connect(database.as_uri() + '?mode=rw', uri=True)) as connection:
+            case.check(step, bool(sizes['profile.sqlite'])
+                       and connection.execute('PRAGMA integrity_check').fetchall() == [('ok',)])
+            step = 'committed-row'
+            row = connection.execute('SELECT value FROM committed WHERE id=1').fetchone()
+    except (sqlite3.Error, OSError) as error:
+        case.check(step, {'error': type(error).__name__, 'errno': getattr(error, 'errno', None),
+                          'sqlite': getattr(error, 'sqlite_errorname', None)})
+        return
+    case.check(step, hashlib.sha256(row[0]).hexdigest() if row and type(row[0]) is bytes else None)
 
 
 class LinuxWorkerLoss(DirectoryWorkerLoss, LinuxDirectory):

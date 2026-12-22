@@ -128,6 +128,11 @@ class LinuxFolderRecoveryTests(unittest.TestCase):
         def interrupt(binding, mount):
             self.assertEqual(os.getpid(), parent)
             value = (life.point / 'durable data').read_bytes()
+            if fault == 'missing-file':
+                (life.point / 'durable data').unlink()
+                return 9
+            if fault == 'missing-database':
+                return 9
             connection = sqlite3.connect(life.point / 'profile.sqlite')
             try:
                 connection.execute('CREATE TABLE committed (id INTEGER PRIMARY KEY, value BLOB)')
@@ -160,3 +165,11 @@ class LinuxFolderRecoveryTests(unittest.TestCase):
         result = self.run_case(True)
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))
         self.assertEqual(result['steps'][-1]['id'], 'committed-row')
+
+    def test_missing_data_fails_the_readback_step_and_releases_the_grant(self):
+        for fault, step, code in [('missing-file', 'reopened-file', None),
+                                  ('missing-database', 'database-integrity', 'SQLITE_CANTOPEN')]:
+            result = self.run_case(fault)
+            self.assertEqual((result['status'], result['reason'], result['cleanup']), ('FAIL', 'assertion', 'clean'))
+            self.assertEqual(result['steps'][-1]['id'], step)
+            self.assertEqual(result['steps'][-1]['observed']['sqlite'], code)
