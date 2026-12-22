@@ -444,16 +444,21 @@ class DirectoryPreferences:
         result = case.cleanup_operation('preferences-close-owned', self.close_argv(), case.work, self.environment)
         return result['exit'] == 0 and not case.retained
 
+    def close_pending_session(self):
+        """An unmounted session needs a platform ownership check before close."""
+        return False
+
     def cleanup(self, before):
         case = self.case
         retired, stable = False, False
         try:
             if case.retained:
                 return retired, stable
-            if self.mounted() and (not self.close_owned_mount() or self.mounted()):
-                return retired, stable
-            if self.session_remains():
-                return retired, stable
+            mounted = self.mounted()
+            if mounted or self.session_remains():
+                close = self.close_owned_mount if mounted else self.close_pending_session
+                if not close() or self.mounted() or self.session_remains():
+                    return retired, stable
             if self.underlay is not None and mount_root_metadata(self.point.lstat()) != self.underlay:
                 return retired, stable
             retired = self.backing_action('retire', 'preferences-retire-backing', cleanup=True)['status'] == 'retired'

@@ -73,10 +73,36 @@ def registered_mount_matches(identity, mount):
     return registered_native_mount_matches(identity, mount, 'freebsd')
 
 
+def close_pending_session(fixture, intent=None):
+    """Ask the installed CLI to close a managed startup with no native mount."""
+    from lurker_lab.common.mount_paths import mount_root_metadata
+    from lurker_lab.suites.storage.storage_inventory import case_sessions
+
+    if (fixture.backend != 'cryptomator' or fixture.original_mount is not None or fixture.case.retained
+            or fixture.backing_action('observe', 'pending-backing', cleanup=True) != fixture.backing
+            or mount_root_metadata(fixture.vault.lstat()) != fixture.cipher
+            or mount_root_metadata(fixture.point.lstat()) != fixture.underlay):
+        return False
+    session, = case_sessions(fixture.vault, fixture.point)
+    if (session['schema'] != 2 or session['managed']['protocol'] != 1 or session.get('fence') is not None
+            or session['readonly'] is not False or session['mount_identity'] is not None
+            or session['mounted_directory'] is not None
+            or session['managed_underlay'] != {name: fixture.underlay[name] for name in ('device', 'inode')}
+            or not fixture.adapter.directory_processes(fixture.vault, fixture.point, fixture.backend, fixture.cipher)
+            or fixture.mounted() or case_sessions(fixture.vault, fixture.point) != [session]):
+        return False
+    if intent is not None:
+        intent.mkdir(mode=0o700)
+    result = fixture.case.cleanup_operation('preferences-close-owned', fixture.cli_argv('unmount', [fixture.vault]),
+                                            fixture.case.work, fixture.environment, timeout_seconds=120)
+    return result['status'] == 'completed' and result['exit'] == 0 and not fixture.case.retained
+
+
 class FreeBSDPreferences(DirectoryPreferences):
     filesystem = 'ufs2'
     reboot_backing = False
     storage_restored = staticmethod(storage_restored)
+    close_pending_session = close_pending_session
 
     def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
         super().__init__(case, inputs, identity, state, owner, after_reboot=after_reboot)

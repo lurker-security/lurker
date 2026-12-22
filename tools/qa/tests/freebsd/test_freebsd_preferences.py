@@ -16,6 +16,52 @@ from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class FreeBSDPreferencesTests(unittest.TestCase):
+    def test_unmounted_managed_startup_requires_the_original_directories_and_session(self):
+        from lurker_lab.suites.freebsd.freebsd_preferences import FreeBSDPreferences
+        from lurker_lab.suites.storage.storage_inventory import ADAPTERS
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        fixture = FreeBSDPreferences.__new__(FreeBSDPreferences)
+        fixture.vault, fixture.point = root / 'vault', root / 'point'
+        fixture.vault.mkdir()
+        fixture.point.mkdir()
+        fixture.cipher = mount_root_metadata(fixture.vault.stat())
+        fixture.underlay = mount_root_metadata(fixture.point.stat())
+        fixture.cli, fixture.backend = '/usr/local/bin/lurker', 'cryptomator'
+        fixture.case, fixture.environment = Mock(work=root, retained=[]), {}
+        fixture.adapter = ADAPTERS['FreeBSD']
+        fixture.mounted = Mock(return_value=False)
+        fixture.backing = {'transaction': 'original'}
+        fixture.backing_action = Mock(return_value=fixture.backing)
+        session = dict(schema=2, managed={'protocol': 1}, readonly=False, mounted_directory=None,
+                       backend=fixture.backend, mount_identity=None, source=str(fixture.vault),
+                       mountpoint=str(fixture.point), process={'pid': 21}, supervisor={'pid': 22},
+                       source_identity={k: fixture.cipher[k] for k in ('device', 'inode')},
+                       managed_underlay={k: fixture.underlay[k] for k in ('device', 'inode')})
+        lookup = self.enterContext(patch('lurker_lab.suites.storage.storage_inventory.case_sessions'))
+        fixture.session_remains = Mock(return_value=True)
+        for change in (dict(mount_identity='other'), dict(managed_underlay={}), dict(readonly=True),
+                       dict(managed={'protocol': 2}), dict(source_identity={}), dict(mountpoint='/elsewhere')):
+            lookup.return_value = [session | change]
+            with self.subTest(change=change):
+                self.assertEqual(fixture.cleanup({}), (False, False))
+        lookup.return_value = [session]
+        fixture.mounted.return_value = True
+        self.assertFalse(fixture.close_pending_session())
+        fixture.mounted.return_value = False
+        fixture.original_mount = {'mount_id': 'other'}
+        self.assertFalse(fixture.close_pending_session())
+        fixture.original_mount = None
+        fixture.case.cleanup_operation.assert_not_called()
+        fixture.case.cleanup_operation.return_value = {'status': 'completed', 'exit': 0}
+        fixture.session_remains.side_effect = [True, False]
+        fixture.backing_action.side_effect = [fixture.backing, {'status': 'retired'}]
+        fixture.inventory = Mock(return_value={'valid': True})
+        self.assertEqual(fixture.cleanup({'valid': True}), (True, True))
+        fixture.case.cleanup_operation.assert_called_once_with(
+            'preferences-close-owned', [fixture.cli, 'unmount', '--method', 'cryptomator', str(fixture.vault)],
+            root, {}, timeout_seconds=120)
+
     def test_unreadable_unbound_mount_requires_cryfs_and_no_retained_command(self):
         import errno
         from lurker_lab.suites.freebsd.freebsd_preferences import FreeBSDPreferences
