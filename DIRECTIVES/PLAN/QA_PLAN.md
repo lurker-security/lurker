@@ -251,13 +251,20 @@ Setup, Build and packaging tests outside this work.
   RAID1C and VeraCrypt recorded an absent directory. Both passed.
   Softraid passed. CryFS failed to mount. Replay matched all 290 steps.
   Both host operations passed. The host released its lock.
-- [ ] Check the OpenBSD O03 credential diagnostic and the refusal cases.
+- [x] Check the OpenBSD O03 credential diagnostic and the refusal cases.
   The second pilot stopped O03 at the duplicate member check. The
   38 local checks passed for the fixed terminal diagnostics.
+  The next pilot confirmed the sudo terminal restoration warning.
+  The 74 local checks passed for the exact warning and the refusal.
+  Both O02 cases, O03 and all four V07 cases passed in the last pilot.
+  Five refusals had the warning. Each had exit 1, terminal closure and
+  no replies. Replay matched all 121 steps. The host released its lock.
 - [ ] Check both NetBSD E11 cases in the third round. The two earlier
   failures had the same short process row with no start time.
   The 42 local controls passed. The observer requires exit confirmation
   for this row. A live process with no verified start time prevents release.
+  The installed pilot passed both cases and both host operations.
+  Replay matched all 60 steps. The host released its lock.
 - [x] Check the Ubuntu directory cases with `test_in_home = true`.
   AppArmor rejected mount points under the original job directory.
   The 40 layout and package checks passed. The setting changes only
