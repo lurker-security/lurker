@@ -64,7 +64,8 @@ def file_diagnosis(case, bundle, stem):
 def command_diagnosis(case, bundle, stem):
     from ..interfaces.product_errors import exited_before_reply, valid_terms
     step = case.first_step or ""
-    for suffix, source in (("-exit", "terminal"), ("-terminal-protocol", "terminal"), ("-response-ok", "private-json")):
+    for suffix, source in (("-exit", "terminal"), ("-refused", "terminal"),
+                           ("-terminal-protocol", "terminal"), ("-response-ok", "private-json")):
         if not step.endswith(suffix):
             continue
         name = f"evidence/{stem}-{step.removesuffix(suffix)}-{source}.json"

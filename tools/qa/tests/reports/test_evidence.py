@@ -65,6 +65,19 @@ class PublicEvidenceTests(unittest.TestCase):
         case.observation["evidence"].append("evidence/test-create-private-json.json")
         self.assertEqual(command_diagnosis(case, bundle, "test"), "The command reported VeraCrypt.")
 
+    def test_busy_refusal_reports_the_observed_error_only_for_the_matching_command(self):
+        from lurker_lab.suites.reports.evidence import command_diagnosis
+        case = SimpleNamespace(first_step="busy-close-refused",
+                               observation={"evidence": ["evidence/test-busy-close-terminal.json"]})
+        record = dict(protocol_valid=True, exit=1, error_terms=["Permission denied"])
+        bundle = SimpleNamespace(json=lambda _: record)
+        self.assertEqual(command_diagnosis(case, bundle, "test"), "The command reported Permission denied.")
+        record["protocol_valid"] = False
+        self.assertIsNone(command_diagnosis(case, bundle, "test"))
+        record["protocol_valid"] = True
+        case.first_step = "other-close-refused"
+        self.assertIsNone(command_diagnosis(case, bundle, "test"))
+
     def test_private_mount_diagnostics_omit_the_path_and_do_not_match_unmount(self):
         from lurker_lab.suites.interfaces.product_errors import error_terms
         from lurker_lab.suites.reports.evidence import command_diagnosis
