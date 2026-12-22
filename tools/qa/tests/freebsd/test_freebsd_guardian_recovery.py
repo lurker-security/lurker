@@ -37,13 +37,13 @@ class LateCreateTests(unittest.TestCase):
             completion(self.request)
         self.probe.assert_called_once_with(2, 0)
 
-    def test_directory_case_binds_the_original_filesystem_before_close(self):
+    def folder_inputs(self, backend):
         from hashlib import sha256
         from lurker_lab.suites.classification import case_path
         from lurker_lab.suites.freebsd.freebsd_preferences import freebsd_directory_lifecycle_recipe
         from lurker_lab.suites.freebsd.freebsd_preferences_recovery import preferences_inputs
 
-        key = freebsd_directory_lifecycle_recipe("cryfs", "exfat")["key"]
+        key = freebsd_directory_lifecycle_recipe(backend, "exfat")["key"]
         target = SimpleNamespace(job=Path("/job"), owner={"token": "token", "uid": 17})
         transaction = sha256(("token" + key).encode()).hexdigest()[:32]
         root = f"/var/db/lurker/lab/plain-exfat/{transaction}/backing/data"
@@ -63,13 +63,30 @@ class LateCreateTests(unittest.TestCase):
             "write-mount-error": dict(problem="[Errno 6] Device not configured"),
             "package-inventory": dict(files={"usr/local/bin/lurker": dict(sha256="original")}),
             "create-terminal": terminal | dict(log=str(job / "create/observed.log"), prompts=2,
-                                               argv=[cli, "create", "--method", "cryfs", root + "/vault"]),
+                                               argv=[cli, "create", "--method", backend, root + "/vault"]),
             "write-terminal": terminal | dict(log=str(job / "write/observed.log"), prompts=1,
-                                              argv=[cli, "mount", "--method", "cryfs", root + "/vault", str(job / "payload/mount")]),
+                                              argv=[cli, "mount", "--method", backend, root + "/vault", str(job / "payload/mount")]),
         }
         def inputs():
             return preferences_inputs(target, case, lambda _, label: records[label], "install")[2]
 
+        return inputs, records, steps
+
+    def test_managed_startup_failure_requires_the_original_mount_exit(self):
+        inputs, records, steps = self.folder_inputs("cryptomator")
+        records["preferences-cleanup-error"] = dict(problem="FreeBSD session differs from the native folder mount")
+        steps[-2:] = [dict(id="write-exit", status="FAIL")]
+        records["write-terminal"]["exit"] = 1
+        self.assertEqual(inputs()["close"]["backend"], "cryptomator")
+        for row, change in ((records["preferences-cleanup-error"], dict(problem="other")),
+                            (records["write-terminal"], dict(exit=0)), (steps[-1], dict(status="PASS"))):
+            with patch.dict(row, change), self.assertRaises(ValueError):
+                inputs()
+
+    def test_directory_case_binds_the_original_filesystem_before_close(self):
+        inputs, records, steps = self.folder_inputs("cryfs")
+        prepared = records["preferences-prepare-backing-observation"]
+        root = prepared["directory"]["path"]
         self.assertEqual(inputs()["filesystem"], "exfat")
         self.assertEqual(inputs()["close"]["device"], 7)
         for row, change in ((prepared["directory"], dict(path=root.replace("exfat", "ufs2"))),

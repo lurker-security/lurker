@@ -1,4 +1,4 @@
-"""Verify a late create or a failed CryFS mount before release of a private backing file."""
+"""Verify a late create or a failed folder mount before release of a private backing file."""
 
 import hashlib
 import inspect
@@ -12,9 +12,11 @@ from .freebsd_preferences import freebsd_directory_lifecycle_recipe, freebsd_pre
 
 
 def preferences_inputs(target, case, evidence, install):
-    _, code, _, filesystem, *_ = case["key"].split("/")
+    _, code, backend, filesystem, *_ = case["key"].split("/")
+    if backend != "cryfs" and (backend != "cryptomator" or code != "V02" or case["reason"] != "assertion"):
+        raise ValueError("The failed directory method or operation differs.")
     if code == "V02":
-        recipe = freebsd_directory_lifecycle_recipe("cryfs", filesystem)
+        recipe = freebsd_directory_lifecycle_recipe(backend, filesystem)
         phase = "write"
     else:
         recipe = freebsd_preferences_recipe("cryfs")
@@ -31,9 +33,9 @@ def preferences_inputs(target, case, evidence, install):
             or not re.fullmatch(r"/usr/local/bin/python3\.[0-9]+", python)
             or prepared["transaction"] != transaction or prepared["status"] != "ready"
             or prepared["directory"]["path"] != root
-            or result["argv"] != ["/usr/local/bin/lurker", "create", "--method", "cryfs", root + "/vault"]
+            or result["argv"] != ["/usr/local/bin/lurker", "create", "--method", backend, root + "/vault"]
             or result["log"] != str(job / "create/observed.log") or result["prompts"] != 2):
-        raise ValueError("The original CryFS create and backing records differ.")
+        raise ValueError("The original folder create and backing records differ.")
     claim = dict(transaction=transaction, terminal=result, prepared=prepared, filesystem=filesystem)
     steps = [(s["id"], s["status"]) for s in case["steps"]]
     start = ["installed-artifact-match"]
@@ -51,17 +53,26 @@ def preferences_inputs(target, case, evidence, install):
         mount = evidence(code, phase + "-terminal")
         point = str(job / "payload/mount")
         start += ["create-terminal-protocol", "create-exit", "ciphertext-directory-owned",
-                  phase + "-terminal-protocol", phase + "-exit"]
+                  phase + "-terminal-protocol"]
+        if backend == "cryfs":
+            start.append(phase + "-exit")
+            failed = phase + "-mount-identified"
+            if not evidence(code, phase + "-mount-error")["problem"].startswith("[Errno 6]"):
+                raise ValueError("The unreadable CryFS mount error differs.")
+        else:
+            failed = phase + "-exit"
+            if evidence(code, "preferences-cleanup-error")["problem"] != "FreeBSD session differs from the native folder mount":
+                raise ValueError("The managed startup failure differs.")
         if (case["reason"] != "assertion" or resources != [backing]
-                or steps != [(name, "PASS") for name in start] + [(phase + "-mount-identified", "FAIL")]
-                or mount["argv"] != ["/usr/local/bin/lurker", "mount", "--method", "cryfs", root + "/vault", point]
+                or steps != [(name, "PASS") for name in start] + [(failed, "FAIL")]
+                or mount["argv"] != ["/usr/local/bin/lurker", "mount", "--method", backend, root + "/vault", point]
                 or mount["log"] != str(job / phase / "observed.log") or mount["prompts"] != 1
-                or any(r["status"] != "completed" or r["exit"] != 0 or r["retained"] is not False
-                       or r["protocol_valid"] is not True or r["terminal_eof"] is not True for r in (result, mount))
-                or not evidence(code, phase + "-mount-error")["problem"].startswith("[Errno 6]")):
-            raise ValueError("The failed CryFS mount records differ.")
+                or result["exit"] != 0 or mount["exit"] != (1 if backend == "cryptomator" else 0)
+                or any(r["status"] != "completed" or r["retained"] is not False
+                       or r["protocol_valid"] is not True or r["terminal_eof"] is not True for r in (result, mount))):
+            raise ValueError("The failed folder mount records differ.")
         binary = evidence("B05", "package-inventory")["files"]["usr/local/bin/lurker"]
-        claim["close"] = dict(backend="cryfs", point=point, source=root + "/vault", uid=target.owner["uid"],
+        claim["close"] = dict(backend=backend, point=point, source=root + "/vault", uid=target.owner["uid"],
                               device=prepared["directory"]["device"], sha256=binary["sha256"])
     return python, install, claim, evidence(code, "preferences-storage-before")
 
@@ -111,8 +122,8 @@ def release_backing(target, python, claim):
             from .freebsd_folder_close import close_program
             closed = run(target, python, close_program(), claim["close"], timeout=420)
             if closed != {"closed": True, "source": claim["close"]["source"]}:
-                raise ValueError("The original CryFS mount is unresolved.")
-            atomic_json(target.output / "cryfs-close.json", closed)
+                raise ValueError("The original folder mount is unresolved.")
+            atomic_json(target.output / (claim["close"]["backend"] + "-close.json"), closed)
         atomic_json(marker, end)
     elif load_json(marker.read_bytes()) != end:
         raise ValueError("The late create record changed.")
