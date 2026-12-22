@@ -31,14 +31,17 @@ Setup, Build and packaging tests outside this work.
   and prerequisites. Skip excluded cases before allocation.
   The worker, process, receipt and terminal controls passed. The installed
   run in the acceptance checks must confirm all 11 hosts.
-- [ ] Identify who creates each resource and how to verify ownership and
-  release. Keep the resource manager in the executor.
-- [ ] Separate round resources from case resources. Keep the host lock,
+- [x] Identify who creates each resource and how to verify ownership and
+  release. See the [ownership table](../TEST_SUITES/ROUND.md#host-sequence).
+  The 22 controls for command and workload records passed.
+- [x] Separate round resources from case resources. Keep the host lock,
   installation and report files for the round. Give each case private
   files, credentials, terminals, processes, images and mount points as needed.
   The executor records private grants in the case work area. The 55
   controls passed for A01, private files, process exit and receipts.
-  Complete the transfer of the remaining resources to the executor.
+  The 129 controls passed for private directories, storage inputs and
+  native cases. The executor kept inputs across a restart and removed
+  them after readback. It preserved a replacement directory.
 - [ ] Define how to record the initial host state and the resources that
   Lurker creates. Include sessions, backend processes, mounts, mappings
   and virtual devices. Record intent before each change and identity after it.
@@ -131,6 +134,12 @@ Setup, Build and packaging tests outside this work.
   The executor also owns private Linux LUKS and VeraCrypt images and
   native BSD VeraCrypt images. The 59 controls passed. They included a
   live worker, a changed parent directory and a changed mount.
+  E11 uses an executor grant for the isolated root. The 48 controls
+  passed. The 19 destination and ownership controls passed for V07.
+  For native operations with live handles, the executor keeps the handles
+  and uses one child for the commands. The 51 restart and process checks
+  and 35 macOS checks passed. A malformed OpenBSD mount record now
+  prevents release.
 
 ## Acceptance checks
 

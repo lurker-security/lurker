@@ -14,8 +14,8 @@ the ID of the [published release](../BUILD_AND_PACKAGING/packaging/package-inter
 lurker-test all --build BUILD_ID
 ```
 
-Add `--suite cli` for a complete CLI round on the same hosts. This selection
-omits desktop and helper cases. B05 and B06 still run.
+The [module settings](../../tools/conf/test-modules.toml) enable only the CLI.
+Use `--suite cli` to select it explicitly. B05 and B06 still run.
 
 The command reads `tools/conf/site.toml` and the adjacent
 [exclusion file](CASE_SELECTION.md#host-exclusions). Use `--config PATH` for another
@@ -60,9 +60,9 @@ Use a pilot to run a group or a list of cases. Each pilot has a new ID.
 It cannot replace a result in a full round. Use one host ID or `all`.
 
 ```bash
-lurker-test pilot --build BUILD_ID --host all --suite desktop
+lurker-test pilot --build BUILD_ID --host all --suite smoke
 lurker-test pilot --build BUILD_ID --host debian --suite cli-file
-lurker-test pilot --build BUILD_ID --host freebsd --case S05 --case S10
+lurker-test pilot --build BUILD_ID --host freebsd --case V04
 ```
 
 Use the [group list](CASE_SELECTION.md) and the [case inventory](../../docs/qa/TEST_CASES.html).
@@ -264,6 +264,10 @@ The child sends each observation to the executor over a private socket.
 The executor checks it against the next rule in the saved recipe.
 It saves the first failure and allows cleanup. It writes one receipt for
 the case. The receipt shows the test result and the cleanup result.
+If an adapter must keep a native handle open, the executor keeps that
+handle. It sends the command inputs to the same child for each step.
+The child returns the command result. The executor keeps credentials
+out of the receipt.
 
 The executor saves each grant in `resources.json` in the private case
 directory. It binds the grant to the host, plan, recipe and directory
@@ -271,6 +275,15 @@ identity. It records each private directory before use. It checks the
 original device, inode, owner and mode before removal. An incomplete
 command record or a changed identity prevents removal. A planned restart
 keeps the grant and its digest in the checkpoint.
+
+| Resource | Owner and release check |
+| --- | --- |
+| Host lock and installed package | The executor checks the original host and transaction before B06. It releases the lock after it verifies restoration and publishes the host package. |
+| Home, temporary files, test inputs and key files | The executor grants private directories. It checks the directory identities and open sockets before removal. It keeps the inputs for a planned restart until readback. |
+| Commands and terminals | The case process runs the command. The executor checks the command record, child exit and terminal closure. A workload receipt must match its original claim. |
+| Agent and session processes | The executor checks the process identity and the session source and destination. The adapter verifies exit before release. |
+| File images, mounts and mappings | The adapter records the initial inventory and native identities. The executor requires the original source and mount before close. It checks release before it retires the backing. |
+| Report files | The executor writes the host report outside case work. The coordinator verifies the package and keeps each host in a separate directory. |
 
 If a directory backing remains, the executor checks the original source,
 mount point, session process IDs, command exits and native inventory.
