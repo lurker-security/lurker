@@ -28,6 +28,11 @@ LINK_ERROR = "Choose one regular file without symbolic or additional hard links.
 KEY_WRITTEN = "Key material written."
 SAMPLE = b"A02\x00Private file.\xff\n" * 33
 CMS_FIXTURES = ("cms-provider-match", ("fixture-old", 0), ("fixture-new", 0), "credentials-private")
+HEADERS = {
+    "age": {"armor": False, "passphrase": False},
+    "openssl": {"aes256gcm": True, "encoding": "DER"},
+    "gnupg": {"packets": ["pubkey enc", "encrypted payload"]},
+}
 
 
 def _recipient_steps(exported, mismatch, refused):
@@ -112,6 +117,10 @@ def cli_action_recipes(host):
         checks = [assertion("installed-artifact-match")]
         diagnostics = {}
         for step in steps:
+            if step == "unverified-metadata":
+                checks.append(assertion(step, {"method": backend, "size_difference": 0, "verified": False,
+                                               "header": deepcopy(HEADERS[backend])}))
+                continue
             if isinstance(step, str):
                 checks.append(assertion(step))
                 continue
@@ -121,7 +130,8 @@ def cli_action_recipes(host):
                 diagnostics[label]["gnupg-packet-policy"] = "Only public-key-only GnuPG messages support --add."
             if label == "encrypt-original" and backend == "openssl":
                 diagnostics[label].update(CMS_FAILURES)
-            checks.append(assertion(label, {"completed": True, "exit": code, "messages": True}))
+            checks.append(assertion(label, {"status": "completed", "protocol_valid": True, "exit": code,
+                                            "diagnostics": {key: key.startswith("text-") for key in diagnostics[label]}}))
         checks.extend((assertion("installed-source-unchanged"), assertion("cleanup-complete")))
         recipes.append({
             "schema": 1, "id": "A02", "host": host, "suite": "smoke", "key": "/".join(parts),
@@ -135,9 +145,7 @@ def cli_action_recipes(host):
 
 
 def _check_result(case, label, result):
-    required = {name: name.startswith("text-") for name in case.recipe["parameters"]["private_diagnostics"][label]}
-    observed = {"completed": result["status"] == "completed" and result["protocol_valid"] is True,
-                "exit": result["exit"], "messages": result["diagnostics"] == required}
+    observed = {name: result[name] for name in ("status", "protocol_valid", "exit", "diagnostics")}
     case.check(label, observed, argv=result["argv"], exit_value=result["exit"], duration_ms=result["duration_ms"],
                log=result["published_log"], failure_reason="timeout" if result["status"] == "timeout" else "assertion")
 
@@ -287,18 +295,24 @@ def packet_types(record):
     return [name if name in GPG_PACKET_TYPES else "other" for name in packets]
 
 
-def _metadata(record, method, size):
+def _metadata(record, size):
+    """Return only public header fields. Preserve the original packet classes in evidence."""
     if (not isinstance(record, dict) or set(record) != {"bytes", "method", "verified", "header"}
-            or record["method"] != method or record["bytes"] != size or record["verified"] is not False
-            or not isinstance(record["header"], dict)):
-        return False
-    header = record["header"]
-    if method == "openssl":
-        return set(header) == {"aes256gcm", "encoding"} and header["aes256gcm"] is True and header["encoding"] == "DER"
+            or type(record["bytes"]) is not int or type(record["verified"]) is not bool
+            or not isinstance(record["method"], str) or record["method"] not in HEADERS):
+        return None
+    method, header = record["method"], record["header"]
+    if not isinstance(header, dict) or header.keys() != HEADERS[method].keys():
+        return None
     if method == "gnupg":
-        return set(header) == {"packets"} and header["packets"] in (
-            ["pubkey enc", "encrypted data"], ["pubkey enc", "aead encrypted"])
-    return set(header) == {"armor", "passphrase"} and header["armor"] is False and header["passphrase"] is False
+        header = {"packets": ["encrypted payload" if item in ("encrypted data", "aead encrypted") else item
+                              for item in (packet_types(record) or [])]}
+    elif method == "openssl":
+        header = {"encoding": "DER" if header["encoding"] == "DER" else "other",
+                  "aes256gcm": header["aes256gcm"] if type(header["aes256gcm"]) is bool else None}
+    elif any(type(value) is not bool for value in header.values()):
+        return None
+    return {"method": method, "size_difference": record["bytes"] - size, "verified": record["verified"], "header": header}
 
 
 def _encrypted_body(data, count):
@@ -467,7 +481,7 @@ class _Files:
         record = _private_json(metadata)
         if self.method == "gnupg":
             self.case.add_evidence("packet-types", packet_types(record))
-        self.case.check("unverified-metadata", _metadata(record, self.method, len(cipher)))
+        self.case.check("unverified-metadata", _metadata(record, len(cipher)))
         before, after = ["--private-key", old], ["--private-key", new]
         if self.method == "openssl":
             before += ["--certificate", first]

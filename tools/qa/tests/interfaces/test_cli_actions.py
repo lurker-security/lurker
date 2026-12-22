@@ -369,6 +369,19 @@ class ActionTests(unittest.TestCase):
     def test_broken_metadata_claim_fails(self):
         result = self.execute("age-recipients", FILES.replace("verified=False", "verified=True"))
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "unverified-metadata"))
+        self.assertIs(result["steps"][-1]["observed"]["verified"], True)
+
+    def test_packet_types_and_command_diagnostics_reach_the_executor(self):
+        unknown = FILES.replace("'pubkey enc', 'encrypted data'", "'pubkey enc', 'private-test-content'")
+        step = self.execute("gnupg-recipients", unknown)["steps"][-1]
+        self.assertEqual(step["status"], "FAIL")
+        self.assertEqual(step["observed"]["header"], {"packets": ["pubkey enc", "other"]})
+        aead = FILES.replace("'pubkey enc', 'encrypted data'", "'pubkey enc', 'aead encrypted'")
+        self.assertEqual(self.execute("gnupg-recipients", aead)["status"], "PASS")
+        failed = FILES.replace("print('Recipients added.')", "reject('Only public-key-only GnuPG messages support --add.')")
+        step = self.execute("gnupg-add", failed)["steps"][-1]
+        self.assertEqual((step["status"], step["observed"]["exit"]), ("FAIL", 1))
+        self.assertEqual(step["observed"]["diagnostics"], {"text-0": False, "gnupg-packet-policy": True})
 
     def test_signatures_reject_a_different_signer_and_changed_input(self):
         for method in ("openssl", "gnupg"):
