@@ -41,6 +41,8 @@ class DestinationScopeControls(unittest.TestCase):
             fixture.inputs, fixture.environment = object(), {}
             fixture.backing_action = Mock(return_value=fixture.backing)
             fixture.session_remains = Mock(return_value=False)
+            fixture.adapter = Mock()
+            fixture.adapter.mount_present.return_value = False
 
             def terminal(_label, argv, _cwd, _environment, _inputs, prompts, credentials, timeout_seconds):
                 self.assertEqual(argv[1:4], ['create', '--method', 'cryfs'])
@@ -66,6 +68,8 @@ class DestinationRefusalControls(unittest.TestCase):
         self.inventory = {"valid": True, "mounts": [], "devices": []}
         self.binary = "/usr/lib/lurker/bin/lurker"
         module = "lurker_lab.suites.linux.linux_destination_refusal."
+        self.enterContext(patch('lurker_lab.suites.linux.linux_create_policy.userspace_directory',
+                                return_value=self.work / 'runtime'))
         self.enterContext(patch(module + "capture_storage", return_value=(None, self.inventory)))
         self.enterContext(patch(module + "installed_candidate", side_effect=self.installed))
         self.enterContext(patch(module + "installed_package_unchanged",
@@ -97,6 +101,15 @@ class DestinationRefusalControls(unittest.TestCase):
         self.assertEqual(case.cleanup, "clean")
         self.assertEqual(case.retained, [])
         self.assertFalse((self.work / "payload").exists())
+
+    def test_stale_session_keeps_the_original_destination(self):
+        (self.work / 'runtime').mkdir(mode=0o700)
+        (self.work / 'runtime/volume-1').mkdir()
+        case = self.case("veracrypt", "login-user")
+        with self.assertRaises(CaseFailed):
+            linux_destination_refusal(case, self.inputs, self.identity, {})
+        self.assertEqual(case.cleanup, 'retained')
+        self.assertEqual((self.work / 'payload/existing-container').read_bytes(), SENTINEL)
 
     def test_changed_destination_fails_and_keeps_the_private_fixture(self):
         case = self.case("luks", "mixed")

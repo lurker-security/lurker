@@ -113,6 +113,15 @@ class CaseResources:
         scopes = self.recipients.scopes.values() if self.recipients else ()
         return commands_closed(self.case.work, {scope.root for scope in scopes})
 
+    def run_granted(self, grant, actions):
+        """Run actions only after recording the original fixture identity."""
+        self.record['fixture'] = grant
+        self.save('active')
+        try:
+            self.run_actions(actions)
+        finally:
+            self.begin_release()
+
     def run_isolated(self, transaction, specification, actions):
         self.isolation = transaction
         self.record['isolation'] = {'transaction': transaction.transaction, 'path': transaction.resource['path']}

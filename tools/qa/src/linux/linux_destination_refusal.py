@@ -1,36 +1,21 @@
 """Prove that an installed create refusal preserves its existing destination."""
 
-import fcntl
 import os
 import platform
-from operator import eq
 
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from lurker_lab.suites.file_crypto.file_objects import descriptor_snapshot, object_snapshot
+from lurker_lab.suites.file_crypto.file_objects import object_snapshot
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_create_policy import no_private_sessions
 from .linux_destination_recipe import linux_destination_recipe
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import grant_directories
+from lurker_lab.suites.storage.destination import original_lease_released, run_destination
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 SENTINEL = b"Lurker V07 existing destination\n"
-
-
-def original_lease_released(target, original, *, same_snapshot=eq):
-    descriptor = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
-    try:
-        if not same_snapshot(original, descriptor_snapshot(descriptor)):
-            return False
-        try:
-            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return False
-        return same_snapshot(original, object_snapshot(target))
-    finally:
-        os.close(descriptor)
 
 
 def linux_destination_refusal(case, inputs, identity, state):
@@ -45,15 +30,12 @@ def linux_destination_refusal(case, inputs, identity, state):
     if before.get("valid") is not True:
         case.block("setup", {"capability": "native-storage-inventory"})
     case.check("storage-inventory-readable", True)
-    payload = case.work / "payload"
-    payload.mkdir(mode=0o700)
+    [payload] = grant_directories(case, "payload")
     target = payload / "existing-container"
     atomic_bytes(target, SENTINEL)
     original = object_snapshot(target)
-    case.cleanup = "unknown"
-    clean = {"clean": False}
 
-    try:
+    def actions(case):
         case.check("fixture-ready", original.get("valid") is True and original.get("mode") == 0o100600
                    and original.get("links") == 1 and original.get("uid") == identity.uid
                    and original.get("gid") == os.getgid() and original.get("bytes") == len(SENTINEL))
@@ -76,17 +58,9 @@ def linux_destination_refusal(case, inputs, identity, state):
         installed = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", installed)
         case.check("installed-source-unchanged", installed.get("bytes_match") is True and installed.get("admin_owned") is True)
-    finally:
-        if not case.retained:
-            try:
-                _, final = capture_storage(case, inputs, identity, environment, "storage-at-cleanup", cleanup=True)
-                if (before == final and os.listdir(payload) == [target.name]
-                        and original_lease_released(target, original) and no_private_sessions()):
-                    clean = cleanup_private_trees(case)
-            except (OSError, ValueError):
-                pass
-        case.cleanup = "clean" if clean["clean"] else "retained"
-        if not clean["clean"] and not case.retained:
-            case.retained.append({"kind": "linux-create-destination", "operation": str(case.work), "reason": "protocol"})
-        case.add_evidence("destination-cleanup", clean)
-    case.check("cleanup-complete", clean["clean"])
+
+    def released():
+        _, final = capture_storage(case, inputs, identity, environment, "storage-at-cleanup", cleanup=True)
+        return before == final and original_lease_released(target, original) and no_private_sessions()
+
+    run_destination(case, 'linux', target, original, actions, released)

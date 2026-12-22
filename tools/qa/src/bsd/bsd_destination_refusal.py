@@ -13,9 +13,9 @@ from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.file_crypto.file_objects import object_snapshot, same_protected_object
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
-from lurker_lab.suites.linux.linux_destination_refusal import original_lease_released
+from lurker_lab.suites.storage.destination import original_lease_released, run_destination
 from lurker_lab.suites.packages.pkg_guard import root_path
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import grant_directories
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
@@ -72,7 +72,7 @@ def bsd_destination_refusal(case, inputs, identity, state):
     except (OSError, ValueError) as error:
         case.block('setup', {'capability': 'protected-bsd-sudo', 'problem': str(error)})
 
-    def observe(label, *, cleanup=False):
+    def observe(case, label, *, cleanup=False):
         _, inventory = capture_storage(case, inputs, identity, environment, label + '-storage', cleanup=cleanup)
         if inventory.get('valid') is not True or case.retained:
             raise ValueError('BSD native storage inventory is unavailable')
@@ -84,18 +84,16 @@ def bsd_destination_refusal(case, inputs, identity, state):
         return inventory, native_session_listing(bounded_regular_file(result['log'], 1024**2))
 
     try:
-        before = observe('before')
+        before = observe(case, 'before')
     except (OSError, ValueError, TypeError, KeyError) as error:
         case.block('setup', {'capability': 'native-bsd-storage-state', 'problem': str(error)})
     case.check('native-state-readable', True)
-    payload = case.work / 'payload'
-    payload.mkdir(mode=0o700)
+    [payload] = grant_directories(case, 'payload')
     target = payload / 'existing-container'
     atomic_bytes(target, SENTINEL)
     original = object_snapshot(target)
-    clean = {'clean': False}
-    case.cleanup = 'unknown'
-    try:
+
+    def actions(case):
         case.add_evidence('destination-before', original)
         case.check('fixture-ready', protected_destination(original, payload.lstat(), identity.uid))
         parameters = recipe['parameters']
@@ -109,21 +107,14 @@ def bsd_destination_refusal(case, inputs, identity, state):
         after = object_snapshot(target)
         case.add_evidence('destination-identity', {'before': original, 'after': after})
         case.check('destination-unchanged', same_protected_object(original, after) and os.listdir(payload) == [target.name])
-        case.check('native-state-restored', observe('after') == before)
+        case.check('native-state-restored', observe(case, 'after') == before)
         case.check('no-active-create-lease', original_lease_released(target, original, same_snapshot=same_protected_object))
         installed = installed_package_unchanged(state)
         case.add_evidence('installed-source-final', installed)
         case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
-    finally:
-        if not case.retained:
-            try:
-                if (observe('cleanup', cleanup=True) == before and os.listdir(payload) == [target.name]
-                        and original_lease_released(target, original, same_snapshot=same_protected_object)):
-                    clean = cleanup_private_trees(case)
-            except (OSError, ValueError, TypeError, KeyError) as error:
-                case.add_evidence('destination-cleanup-error', {'error_type': type(error).__name__})
-        case.cleanup = 'clean' if clean['clean'] else 'retained'
-        if not clean['clean'] and not case.retained:
-            case.retained.append({'kind': 'bsd-create-destination', 'operation': str(case.work), 'reason': 'protocol'})
-        case.add_evidence('destination-cleanup', clean)
-    case.check('cleanup-complete', clean['clean'])
+
+    def released():
+        return (observe(case, 'cleanup', cleanup=True) == before
+                and original_lease_released(target, original, same_snapshot=same_protected_object))
+
+    run_destination(case, 'bsd', target, original, actions, released)
