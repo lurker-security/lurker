@@ -29,9 +29,10 @@ def recovery_inputs(target):
             (r['id'] in {'B05', 'B06'} or Path(case_path(r['key'])).stem in retained)]
     ids = sorted(r['id'] for r in rows)
     if (ids != ['B05', 'B06', 'V07'] and not (host == 'openbsd' and ids == ['B05', 'B06', 'S06'])
-            and not (host == 'netbsd' and ids == ['B05', 'B06', 'V05'])):
+            and not (host == 'netbsd' and ids == ['B05', 'B06', 'V05'])
+            and not (host == 'dragonflybsd' and ids == ['A02', 'B05', 'B06'])):
         raise ValueError('One retained BSD case and its installation records are required.')
-    selected = ids[-1]
+    selected, = set(ids) - {'B05', 'B06'}
     cases = {r['id']: bundle.json(case_path(r['key'])) for r in rows}
     prefix = {r['id']: Path(case_path(r['key'])).stem for r in rows}
 
@@ -57,6 +58,9 @@ def recovery_inputs(target):
     work = target.job / 'cases' / prefix[selected]
     if case['artifact_sha256'] != artifact or case['status'] != 'FAIL':
         raise ValueError('The original installed case must have failed.')
+    if selected == 'A02':
+        from ..dragonfly.dragonfly_cli_recovery import refusal_inputs
+        return python, transaction, artifact, work, None, None, refusal_inputs(case, work, evidence)
     if selected == 'V05':
         from ..netbsd.netbsd_close_recovery import pending_close
         check = pending_close(target, case, work, evidence)
@@ -139,15 +143,23 @@ def recover_bsd(root, site, host):
                 if check is not None:
                     from ..netbsd.netbsd_close_recovery import release_closed
                     release_closed(target, python, check)
-                launch = load_json(regular_bytes(root, f'launch/{host}/request.json'))
-                program = '\n'.join(['import json, sys', f'SENTINEL = {SENTINEL!r}',
-                                     inspect.getsource(verify_destination), inspect.getsource(verify_state),
-                                     'print(json.dumps(verify_state(json.load(sys.stdin))))'])
-                request = dict(action='check-storage', work=str(work), uid=target.identity.uid, module=module,
-                               pids=[] if check is not None else resource, released=check is not None,
-                               archive=launch['tools_path'], sha256=sha256_file(root / 'tools.zip'), sudo=target.identity.sudo)
-                if run(target, launch['python'], program, request, timeout=180) != before:
-                    raise ValueError('The original BSD storage inventory changed.')
+                if host == 'dragonflybsd' and before is None:
+                    from ..dragonfly.dragonfly_cli_recovery import finished_refusal
+                    program = ('import json, sys\n' + inspect.getsource(finished_refusal)
+                               + '\nprint(json.dumps(finished_refusal(json.load(sys.stdin))))')
+                    request = dict(terminal=resource, work=str(work), uid=target.identity.uid)
+                    final = run(target, python, program, request)
+                    atomic_json(target.output / 'link-refusal-exit.json', final)
+                else:
+                    launch = load_json(regular_bytes(root, f'launch/{host}/request.json'))
+                    program = '\n'.join(['import json, sys', f'SENTINEL = {SENTINEL!r}',
+                                         inspect.getsource(verify_destination), inspect.getsource(verify_state),
+                                         'print(json.dumps(verify_state(json.load(sys.stdin))))'])
+                    request = dict(action='check-storage', work=str(work), uid=target.identity.uid, module=module,
+                                   pids=[] if check is not None else resource, released=check is not None,
+                                   archive=launch['tools_path'], sha256=sha256_file(root / 'tools.zip'), sudo=target.identity.sudo)
+                    if run(target, launch['python'], program, request, timeout=180) != before:
+                        raise ValueError('The original BSD storage inventory changed.')
                 if desktop:
                     from ..openbsd.openbsd_desktop_recovery import retire_desktop
                     retire_desktop(target, python, desktop)

@@ -152,6 +152,11 @@ command, private session, fence and worker exit record before normal close.
 Check that the monitor exited and the original directory is empty and private.
 Keep the original failure. Release the test image after the CLI removes its session.
 
+For DragonFly BSD A02, keep a timed-out link refusal in the report.
+The recovery command waits for evidence that the CLI and terminal guardian
+have exited. It checks the saved file identity, link and original bytes.
+The package manager checks live references before it restores the installation.
+
 For NetBSD V05, check that the last CLI close succeeded. If the resource
 check failed, verify the original journal before the script checks for
 references again. Keep the first failure. Do not repeat the CLI close.
