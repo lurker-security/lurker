@@ -235,6 +235,18 @@ def restored(system, before, after, *, key=None):
     return ADAPTERS[system].restored(before, after, key=key)
 
 
+def reboot_sessions(case, identity, listing):
+    """Observe a missing OpenBSD registry without creating the login user's runtime."""
+    if identity.system == 'OpenBSD':
+        state = adapter_for(identity).session_tracking()
+        case.add_evidence('reboot-session-tracking', {'state': state})
+        if state == 'absent':
+            return []
+        if state not in ('empty', 'occupied'):
+            raise ValueError('Cannot verify the session directory after restart')
+    return listing('reboot-sessions-before')
+
+
 def capture_storage(case, inputs, identity, environment, label, *, cleanup=False):
     current = CleanupInventory(case) if cleanup else case
     return adapter_for(identity).inventory(current, inputs, identity, environment, label)

@@ -17,7 +17,7 @@ from .openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe
 from .openbsd_storage import reboot_inventory_matches
 from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
 from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
-from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_inventory import capture_storage, reboot_sessions
 
 
 def openbsd_raid1c_reboot_case(case, context):
@@ -72,7 +72,7 @@ def verify_after_reboot(mirror, checkpoint):
     mirror.descriptor_record = checkpoint['descriptor']
     mirror.descriptor_bytes = bounded_regular_file(mirror.descriptor, 4096)
     _, mirror.baseline = capture_storage(case, mirror.inputs, mirror.identity, mirror.environment, 'reboot-storage-before')
-    mirror.original_sessions = mirror.sessions('reboot-sessions-before')
+    mirror.original_sessions = reboot_sessions(case, mirror.identity, mirror.sessions)
     mirror.prepare_storage_mount_observation()
     secret_path = case.work / 'reboot-credential'
     password = regular_bytes(case.work, secret_path.name)

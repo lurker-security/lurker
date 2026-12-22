@@ -49,6 +49,11 @@ class OpenBSDRaid1cRebootTests(unittest.TestCase):
         self.assertEqual(point.parent.parent, work)
         mirror = Mock(work=work, mountpoint=str(point), underlay=mount_root_metadata(point.lstat()), filesystem='ufs2')
         mirror.identity.boot = '100'
+        mirror.identity.system = 'OpenBSD'
+        mirror.identity.host_id = 'openbsd'
+        self.enterContext(patch('platform.system', return_value='OpenBSD'))
+        self.tracking = self.enterContext(patch('lurker_lab.suites.storage.storage_inventory.PlatformAdapter.session_tracking',
+                                                 return_value='absent'))
         mirror.identity.uid = os.getuid()
         mirror.case.work = work
         mirror.case.check.side_effect = self.check_observation
@@ -94,12 +99,27 @@ class OpenBSDRaid1cRebootTests(unittest.TestCase):
     def test_next_boot_reopens_only_the_original_mirror_and_retires_the_secret(self):
         mirror, checkpoint, password = self.checkpoint()
         reboot.verify_after_reboot(mirror, checkpoint)
+        mirror.sessions.assert_not_called()
+        mirror.case.add_evidence.assert_called_once_with('reboot-session-tracking', {'state': 'absent'})
         mirror.open_storage_phase.assert_called_once_with('verify', password, {'id': 'original'})
         self.assertEqual(mirror.members['0']['source'], {'inode': 10})
         self.assertEqual(mirror.members['1']['source'], {'inode': 11})
         mirror.close_storage_phase.assert_called_once()
         mirror.verify_storage_source.assert_called_once_with(checkpoint['profiles'])
         self.assertFalse((mirror.case.work / 'reboot-credential').exists())
+
+    def test_existing_sessions_or_an_unreadable_registry_prevent_readback(self):
+        mirror, checkpoint, _ = self.checkpoint()
+        self.tracking.return_value = 'occupied'
+        mirror.sessions.return_value = [('/old', '/mnt')]
+        with self.assertRaisesRegex(CaseFailed, 'original-reboot-resources-released'):
+            reboot.verify_after_reboot(mirror, checkpoint)
+        mirror.sessions.assert_called_once_with('reboot-sessions-before')
+        for state in ('unavailable', 'unsafe'):
+            self.tracking.return_value = state
+            with self.assertRaisesRegex(ValueError, 'session directory'):
+                reboot.verify_after_reboot(mirror, checkpoint)
+        mirror.open_storage_phase.assert_not_called()
 
     def test_uncertain_release_or_replaced_fixture_retains_both_members_without_reopening(self):
         mirror, checkpoint, _ = self.checkpoint()

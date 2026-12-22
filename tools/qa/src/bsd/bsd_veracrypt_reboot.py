@@ -19,7 +19,7 @@ from lurker_lab.suites.linux.linux_reboot_case import begin_storage_reboot_case,
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.openbsd_guard import administrator_python as openbsd_python
 from lurker_lab.suites.openbsd.openbsd_mount import create_openbsd_reboot_mountpoint, is_openbsd_reboot_mountpoint
-from lurker_lab.suites.storage.storage_inventory import reboot_inventory_matches
+from lurker_lab.suites.storage.storage_inventory import reboot_inventory_matches, reboot_sessions
 from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
 from lurker_lab.suites.packages.pkg_program import administrator_python
 from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
@@ -113,7 +113,7 @@ def verify_after_reboot(lifecycle, checkpoint):
     lifecycle.mountpoint, lifecycle.leaf = str(point), checkpoint['leaf']
     lifecycle.original = checkpoint['source']
     lifecycle.before = lifecycle.inventory('reboot-storage-before')
-    lifecycle.baseline = lifecycle.sessions('reboot-sessions-before')
+    lifecycle.baseline = reboot_sessions(case, lifecycle.identity, lifecycle.sessions)
     lifecycle.prepare_mount_observation(after_reboot=True)
     secret_path = case.work / 'reboot-credential'
     secret = regular_bytes(case.work, secret_path.name)

@@ -51,6 +51,15 @@ Use `--suite bsd-file-storage` for the two VeraCrypt file cases. The suite ident
 
 Use `--suite bsd-file-storage` for the two RAID1C file cases. Use a new pair of files for each filesystem. The suite matches both original file identities to the two online array slots. It checks the inner partition boundaries, filesystem serial, and native writer. Use the explicit RAID1C mount first. Use Auto with the original descriptor for the append and verify phases. After each close, verify that the native inventory and session list match their initial state.
 
+## V10 session check after restart
+
+Check the session directory before RAID1C and VeraCrypt readback.
+If the directory is absent, record an empty list. A CLI query can create
+the temporary root with the login user's identity before the privileged
+command starts. If the directory exists, use the CLI list. An unsafe or
+unreadable directory prevents readback. Compare the list with the saved
+list before opening the vault.
+
 ## V01 device selection
 
 The 12 device cases require disposable SCSI guest disks. Without an assignment, run the 12 file cases and omit the device cases. Keep the results separate.
