@@ -14,7 +14,7 @@ from .cms_reference import private_bytes
 from .cms_selection import select_provider, verified_selection
 from .gpg_passphrase import restored_file
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import private_payload
 
 
 def native_reference(case, inputs, environment, library, label, credential, mode, cipher, destination, *, certificate=None):
@@ -73,11 +73,7 @@ def cms_shared(case, inputs, identity, state, fixture):
     case.check('pinned-input-match', observed.get('regular') is True and observed.get('bytes') == expected['bytes']
                and observed.get('sha256') == expected['sha256'])
     environment = private_environment(case, inputs)
-    payload = case.work / 'payload'
-    payload.mkdir(mode=0o700)
-    cleanup = {'clean': False}
-    case.cleanup = 'unknown'
-    try:
+    with private_payload(case) as payload:
         selection = verified_selection(case, inputs, environment, selected)
         environment = selection.environment
         data = fixture.read_bytes()
@@ -143,10 +139,3 @@ def cms_shared(case, inputs, identity, state, fixture):
         case.check('cms-invocations-bound', proof['valid'] and proof['all_match'] and proof['queries'] == case.recipe['parameters']['openssl_queries'])
         case.check('source-unchanged', sha256_file(fixture) == expected['sha256']
                    and all(file_observation(path).get('sha256') == value for path, value in original.items()))
-    finally:
-        cleanup = cleanup_private_trees(case)
-        case.add_evidence('private-file-cleanup', cleanup)
-        case.cleanup = 'clean' if cleanup['clean'] else 'unknown'
-        if not cleanup['clean'] and not case.retained:
-            case.retained.append({'kind': 'private-fixture', 'path': str(case.work), 'reason': 'ownership'})
-    case.check('cleanup-complete', cleanup['clean'])

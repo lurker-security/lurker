@@ -13,7 +13,7 @@ from .cms_selection import select_provider, verified_selection
 from .cms_shared import native_reference
 from .gpg_passphrase import restored_file
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
+from lurker_lab.suites.interfaces.private_cleanup import private_payload
 
 
 def recipient_profile_matches(profile, parameters, expected_bytes):
@@ -43,11 +43,7 @@ def cms_recipients(case, inputs, identity, state, fixture):
     case.check('pinned-input-match', observation.get('regular') is True and observation.get('bytes') == expected['bytes']
                and observation.get('sha256') == expected['sha256'])
     environment = private_environment(case, inputs)
-    payload = case.work / 'payload'
-    payload.mkdir(mode=0o700)
-    cleanup = {'clean': False}
-    case.cleanup = 'unknown'
-    try:
+    with private_payload(case) as payload:
         selection = verified_selection(case, inputs, environment, selected)
         environment = selection.environment
         data = fixture.read_bytes()
@@ -93,10 +89,3 @@ def cms_recipients(case, inputs, identity, state, fixture):
                    and sha256_file(selected['library']['path']) == selected['library']['sha256'])
         case.check('source-unchanged', sha256_file(fixture) == expected['sha256']
                    and all(file_observation(path).get('sha256') == value for path, value in original.items()))
-    finally:
-        cleanup = cleanup_private_trees(case)
-        case.add_evidence('private-file-cleanup', cleanup)
-        case.cleanup = 'clean' if cleanup['clean'] else 'unknown'
-        if not cleanup['clean'] and not case.retained:
-            case.retained.append({'kind': 'private-fixture', 'path': str(case.work), 'reason': 'ownership'})
-    case.check('cleanup-complete', cleanup['clean'])

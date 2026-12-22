@@ -14,7 +14,7 @@ from .file_objects import descriptor_snapshot, object_snapshot, publication_obse
 from .file_output_recipe import REFUSALS
 from .gpg_isolation import GnuPGIsolation
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, observe_tree
+from lurker_lab.suites.interfaces.private_cleanup import observe_tree, private_payload
 
 
 # A refusal must work without a passphrase. Give the CLI no controlling
@@ -143,111 +143,103 @@ def file_output(case, inputs, identity, state, fixture):
     def native_observation():
         return isolation.observation() if isolation is not None else selection.observation() if selection is not None else {'kind': 'embedded-age'}
 
-    payload = case.work / 'payload'
-    payload.mkdir(mode=0o700)
-    source, cipher, restored = [payload / name for name in ('input.pdf', 'encrypted', 'restored.pdf')]
-    case.cleanup = 'unknown'
-    native = None
-    try:
-        data = fixture.read_bytes()
-        if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
-            raise ValueError('pinned input changed before private staging')
-        atomic_bytes(source, data)
-        original_source = object_snapshot(source)
-        credential = secrets.token_urlsafe(32).encode('ascii')
-        for action, incoming, destination in (('encrypt', source, cipher), ('decrypt', cipher, restored)):
-            label = action + '-force'
-            previous = b'Existing output publication fixture.\n' + secrets.token_bytes(32)
-            atomic_bytes(destination, previous)
-            descriptor = os.open(destination, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-            try:
-                original, input_before = object_snapshot(destination), object_snapshot(incoming)
-                ready = (original == descriptor_snapshot(descriptor) and input_before.get('valid') is True
-                         and original.get('links') == 1 and original.get('uid') == os.getuid()
-                         and (original['device'], original['inode']) != (input_before['device'], input_before['inode']))
-                case.check(label + '-fixture-ready', ready)
-                prompts = ['New passphrase: ', 'Confirm new passphrase: '] if action == 'encrypt' else ['Passphrase: ']
-                result = case.private_terminal_operation(label,
-                    [binary, action, '--method', backend, '--passphrase', '--force', str(incoming), str(destination)],
-                    case.work, environment, inputs, prompts, [credential] * len(prompts))
-                terminal_check(case, label + '-terminal-protocol', result)
-                case.check(label + '-exit', result['exit'])
-                publication = publication_observation(destination, original, descriptor, previous)
-                case.add_evidence(label + '-publication', publication)
-                case.check(label + '-distinct-private-inode', publication['distinct_private_inode'])
-                case.check(label + '-original-inode-preserved', publication['original_inode_preserved'])
-                current = publication['current']
-                matching = (current.get('bytes', 0) > 0 and current.get('sha256') != expected['sha256']) if action == 'encrypt' else (
-                    current.get('bytes') == len(data) and current.get('sha256') == expected['sha256'] and destination.read_bytes() == data)
-                case.check(label + '-bytes-match', matching and current.get('sha256') != hashlib.sha256(previous).hexdigest())
-                current_input = object_snapshot(incoming)
-                if current_input != input_before:
-                    case.add_evidence(label + '-source-changes',
-                                      {'changed': sorted(k for k in input_before if input_before[k] != current_input.get(k))})
-                case.check(label + '-source-unchanged', protected(input_before, current_input))
-                staging = staging_observation(case)
-                case.add_evidence(label + '-staging', staging)
-                case.check(label + '-staging-absent', staging['valid'] and staging['count'] == 0)
-            finally:
-                os.close(descriptor)
-        options = refusal_credentials(case, inputs, binary, environment, payload, backend, credential)
-        command = [inputs.tools['python'], '-I', '-S', '-B', '-c', NO_TERMINAL, binary]
-        for action, incoming in (('encrypt', source), ('decrypt', cipher)):
-            for kind in parameters['refusals']:
-                label = action + '-refuse-' + kind
-                private_input, refused, paths = refusal_fixture(payload, label, kind, incoming.read_bytes())
+    with private_payload(case) as payload:
+        source, cipher, restored = [payload / name for name in ('input.pdf', 'encrypted', 'restored.pdf')]
+        native = None
+        try:
+            data = fixture.read_bytes()
+            if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
+                raise ValueError('pinned input changed before private staging')
+            atomic_bytes(source, data)
+            original_source = object_snapshot(source)
+            credential = secrets.token_urlsafe(32).encode('ascii')
+            for action, incoming, destination in (('encrypt', source, cipher), ('decrypt', cipher, restored)):
+                label = action + '-force'
+                previous = b'Existing output publication fixture.\n' + secrets.token_bytes(32)
+                atomic_bytes(destination, previous)
+                descriptor = os.open(destination, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                try:
+                    original, input_before = object_snapshot(destination), object_snapshot(incoming)
+                    ready = (original == descriptor_snapshot(descriptor) and input_before.get('valid') is True
+                             and original.get('links') == 1 and original.get('uid') == os.getuid()
+                             and (original['device'], original['inode']) != (input_before['device'], input_before['inode']))
+                    case.check(label + '-fixture-ready', ready)
+                    prompts = ['New passphrase: ', 'Confirm new passphrase: '] if action == 'encrypt' else ['Passphrase: ']
+                    result = case.private_terminal_operation(label,
+                        [binary, action, '--method', backend, '--passphrase', '--force', str(incoming), str(destination)],
+                        case.work, environment, inputs, prompts, [credential] * len(prompts))
+                    terminal_check(case, label + '-terminal-protocol', result)
+                    case.check(label + '-exit', result['exit'])
+                    publication = publication_observation(destination, original, descriptor, previous)
+                    case.add_evidence(label + '-publication', publication)
+                    case.check(label + '-distinct-private-inode', publication['distinct_private_inode'])
+                    case.check(label + '-original-inode-preserved', publication['original_inode_preserved'])
+                    current = publication['current']
+                    matching = (current.get('bytes', 0) > 0 and current.get('sha256') != expected['sha256']) if action == 'encrypt' else (
+                        current.get('bytes') == len(data) and current.get('sha256') == expected['sha256'] and destination.read_bytes() == data)
+                    case.check(label + '-bytes-match', matching and current.get('sha256') != hashlib.sha256(previous).hexdigest())
+                    current_input = object_snapshot(incoming)
+                    if current_input != input_before:
+                        case.add_evidence(label + '-source-changes',
+                                          {'changed': sorted(k for k in input_before if input_before[k] != current_input.get(k))})
+                    case.check(label + '-source-unchanged', protected(input_before, current_input))
+                    staging = staging_observation(case)
+                    case.add_evidence(label + '-staging', staging)
+                    case.check(label + '-staging-absent', staging['valid'] and staging['count'] == 0)
+                finally:
+                    os.close(descriptor)
+            options = refusal_credentials(case, inputs, binary, environment, payload, backend, credential)
+            command = [inputs.tools['python'], '-I', '-S', '-B', '-c', NO_TERMINAL, binary]
+            for action, incoming in (('encrypt', source), ('decrypt', cipher)):
+                for kind in parameters['refusals']:
+                    label = action + '-refuse-' + kind
+                    private_input, refused, paths = refusal_fixture(payload, label, kind, incoming.read_bytes())
+                    before = {name: object_snapshot(path) for name, path in paths.items()}
+                    case.check(label + '-fixtures-ready', all(item.get('valid') is True for item in before.values()))
+                    native_before = native_observation()
+                    flags = [] if kind == 'existing' else ['--force']
+                    result = case.private_operation(label,
+                        [*command, action, '--method', backend, *options[action], *flags, str(private_input), str(refused)],
+                        case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
+                    terminal_check(case, label + '-terminal-protocol', result)
+                    case.check(label + '-exit', result['exit'])
+                    diagnostics = result['diagnostics']
+                    case.check(label + '-no-prompt', diagnostics.get('prompt') is False)
+                    case.check(label + '-diagnostic', diagnostics.get('refusal') is True and diagnostics.get('signal') is False)
+                    after = {name: object_snapshot(path) for name, path in paths.items()}
+                    case.add_evidence(label + '-objects', {'before': before, 'after': after})
+                    case.check(label + '-objects-unchanged', all(protected(before[n], after[n]) for n in paths))
+                    native_after = native_observation()
+                    case.add_evidence(label + '-backend', {'before': native_before, 'after': native_after})
+                    case.check(label + '-backend-unused', native_after == native_before)
+                    staging = staging_observation(case)
+                    case.add_evidence(label + '-staging', staging)
+                    case.check(label + '-staging-absent', staging['valid'] and staging['count'] == 0)
+            order = {}
+            for action, incoming in (('encrypt', source), ('decrypt', cipher)):
+                label = action + '-prompt-order'
+                private_input, refused, paths = refusal_fixture(payload, label, 'existing', incoming.read_bytes())
                 before = {name: object_snapshot(path) for name, path in paths.items()}
-                case.check(label + '-fixtures-ready', all(item.get('valid') is True for item in before.values()))
-                native_before = native_observation()
-                flags = [] if kind == 'existing' else ['--force']
                 result = case.private_operation(label,
-                    [*command, action, '--method', backend, *options[action], *flags, str(private_input), str(refused)],
+                    [*command, action, '--method', backend, '--passphrase', str(private_input), str(refused)],
                     case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
-                terminal_check(case, label + '-terminal-protocol', result)
-                case.check(label + '-exit', result['exit'])
-                diagnostics = result['diagnostics']
-                case.check(label + '-no-prompt', diagnostics.get('prompt') is False)
-                case.check(label + '-diagnostic', diagnostics.get('refusal') is True and diagnostics.get('signal') is False)
+                terminal_check(case, label + '-protocol', result)
                 after = {name: object_snapshot(path) for name, path in paths.items()}
-                case.add_evidence(label + '-objects', {'before': before, 'after': after})
                 case.check(label + '-objects-unchanged', all(protected(before[n], after[n]) for n in paths))
-                native_after = native_observation()
-                case.add_evidence(label + '-backend', {'before': native_before, 'after': native_after})
-                case.check(label + '-backend-unused', native_after == native_before)
-                staging = staging_observation(case)
-                case.add_evidence(label + '-staging', staging)
-                case.check(label + '-staging-absent', staging['valid'] and staging['count'] == 0)
-        order = {}
-        for action, incoming in (('encrypt', source), ('decrypt', cipher)):
-            label = action + '-prompt-order'
-            private_input, refused, paths = refusal_fixture(payload, label, 'existing', incoming.read_bytes())
-            before = {name: object_snapshot(path) for name, path in paths.items()}
-            result = case.private_operation(label,
-                [*command, action, '--method', backend, '--passphrase', str(private_input), str(refused)],
-                case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
-            terminal_check(case, label + '-protocol', result)
-            after = {name: object_snapshot(path) for name, path in paths.items()}
-            case.check(label + '-objects-unchanged', all(protected(before[n], after[n]) for n in paths))
-            order[action] = (1 <= result['exit'] <= 255 and result['diagnostics'] == {
-                'refusal': True, 'prompt': False, 'signal': False})
-        native = native_observation()
-        bound = True
-        if isolation is not None:
-            bound = (native['valid'] and native['all_confined'] and native['all_match'] and native['autostart_disabled']
-                     and native['invocations'] == parameters['gpg_invocations'])
-        if selection is not None:
-            bound = native['valid'] and native['all_match'] and native['queries'] == parameters['openssl_queries']
-        case.check('backend-invocations-bound', bound)
-        case.check('source-unchanged', protected(original_source, object_snapshot(source)) and sha256_file(fixture) == expected['sha256'])
-        trees = {name: observe_tree(case.work / name) for name in ('payload', 'home', 'tmp')}
-        case.add_evidence('private-services', trees)
-        case.check('private-services-absent', all(item['private'] and not item['sockets'] and not item['errors'] for item in trees.values()))
-        case.check('refuse-before-prompt', order)
-    finally:
-        cleanup = cleanup_private_trees(case)
-        case.add_evidence('private-file-cleanup', cleanup)
-        case.cleanup = 'clean' if cleanup['clean'] else 'unknown'
-        if not cleanup['clean'] and not case.retained:
-            case.retained.append({'kind': 'private-fixture', 'path': str(case.work), 'reason': 'ownership'})
-        case.add_evidence('backend-invocations', native if native is not None else native_observation())
-    case.check('cleanup-complete', cleanup['clean'])
+                order[action] = (1 <= result['exit'] <= 255 and result['diagnostics'] == {
+                    'refusal': True, 'prompt': False, 'signal': False})
+            native = native_observation()
+            bound = True
+            if isolation is not None:
+                bound = (native['valid'] and native['all_confined'] and native['all_match'] and native['autostart_disabled']
+                         and native['invocations'] == parameters['gpg_invocations'])
+            if selection is not None:
+                bound = native['valid'] and native['all_match'] and native['queries'] == parameters['openssl_queries']
+            case.check('backend-invocations-bound', bound)
+            case.check('source-unchanged', protected(original_source, object_snapshot(source)) and sha256_file(fixture) == expected['sha256'])
+            trees = {name: observe_tree(case.work / name) for name in ('payload', 'home', 'tmp')}
+            case.add_evidence('private-services', trees)
+            case.check('private-services-absent', all(item['private'] and not item['sockets'] and not item['errors'] for item in trees.values()))
+            case.check('refuse-before-prompt', order)
+        finally:
+            case.add_evidence('backend-invocations', native if native is not None else native_observation())
