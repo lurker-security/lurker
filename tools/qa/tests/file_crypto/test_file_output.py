@@ -192,7 +192,10 @@ class FileOutputCaseTests(unittest.TestCase):
    raise SystemExit(1)""")
         result = self.control.execute(host='gentoo')
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'refuse-before-prompt'))
-        self.assertEqual(result['steps'][-1]['observed'], {'encrypt': False, 'decrypt': False})
+        flags = {'prompt': True, 'refusal': False, 'signal': False}
+        self.assertEqual(result['steps'][-1]['observed'], {'encrypt': flags, 'decrypt': flags})
+        exits = [step['observed'] for step in result['steps'] if step['id'].endswith('-prompt-order-exit')]
+        self.assertEqual(exits, [1, 1])
         self.assertIn('decrypt-refuse-fifo-staging-absent', [step['id'] for step in result['steps']])
         self.assertIn('decrypt-force-bytes-match', [step['id'] for step in result['steps']])
         self.assertFalse(self.control.case.retained)

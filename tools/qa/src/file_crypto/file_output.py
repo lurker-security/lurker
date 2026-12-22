@@ -203,9 +203,7 @@ def file_output(case, inputs, identity, state, fixture):
                         case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
                     terminal_check(case, label + '-terminal-protocol', result)
                     case.check(label + '-exit', result['exit'])
-                    diagnostics = result['diagnostics']
-                    case.check(label + '-no-prompt', diagnostics.get('prompt') is False)
-                    case.check(label + '-diagnostic', diagnostics.get('refusal') is True and diagnostics.get('signal') is False)
+                    case.check(label + '-diagnostic', result['diagnostics'])
                     after = {name: object_snapshot(path) for name, path in paths.items()}
                     case.add_evidence(label + '-objects', {'before': before, 'after': after})
                     case.check(label + '-objects-unchanged', all(protected(before[n], after[n]) for n in paths))
@@ -224,10 +222,10 @@ def file_output(case, inputs, identity, state, fixture):
                     [*command, action, '--method', backend, '--passphrase', str(private_input), str(refused)],
                     case.work, environment, inputs, timeout_seconds=parameters['refusal_timeout_seconds'])
                 terminal_check(case, label + '-protocol', result)
+                case.check(label + '-exit', result['exit'])
                 after = {name: object_snapshot(path) for name, path in paths.items()}
                 case.check(label + '-objects-unchanged', all(protected(before[n], after[n]) for n in paths))
-                order[action] = (1 <= result['exit'] <= 255 and result['diagnostics'] == {
-                    'refusal': True, 'prompt': False, 'signal': False})
+                order[action] = result['diagnostics']
             native = native_observation()
             bound = True
             if isolation is not None:

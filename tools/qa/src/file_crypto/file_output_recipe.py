@@ -27,12 +27,13 @@ def file_output_recipe(host, backend):
                        assertion(label + '-source-unchanged'), assertion(label + '-staging-absent')]
     if backend == 'age':
         assertions += [assertion('refusal-key-pair'), assertion('refusal-recipient')]
+    refused = {'refusal': True, 'prompt': False, 'signal': False}
     for action in ('encrypt', 'decrypt'):
         for kind in REFUSALS:
             label = action + '-refuse-' + kind
             assertions += [assertion(label + '-fixtures-ready'), assertion(label + '-terminal-protocol'),
                            assertion(label + '-exit', {'min': 1, 'max': 255}, 'integer-range'),
-                           assertion(label + '-no-prompt'), assertion(label + '-diagnostic'),
+                           assertion(label + '-diagnostic', refused.copy()),
                            assertion(label + '-objects-unchanged'),
                            assertion(label + '-backend-unused'), assertion(label + '-staging-absent')]
             diagnostics[label] = {'refusal': SAME_INPUT if kind in {'same', 'hardlink', 'symlink-input'} else EXISTS,
@@ -41,10 +42,12 @@ def file_output_recipe(host, backend):
     for action in ('encrypt', 'decrypt'):
         label = action + '-prompt-order'
         diagnostics[label] = diagnostics[action + '-refuse-existing'].copy()
-        assertions += [assertion(label + '-protocol'), assertion(label + '-objects-unchanged')]
+        assertions += [assertion(label + '-protocol'),
+                       assertion(label + '-exit', {'min': 1, 'max': 255}, 'integer-range'),
+                       assertion(label + '-objects-unchanged')]
     assertions += [assertion('backend-invocations-bound'), assertion('source-unchanged'),
                    assertion('private-services-absent'),
-                   assertion('refuse-before-prompt', {'encrypt': True, 'decrypt': True}),
+                   assertion('refuse-before-prompt', {'encrypt': refused.copy(), 'decrypt': refused.copy()}),
                    assertion('cleanup-complete')]
     return {'schema': 1, 'key': key_for(host, 'E09', backend=backend), 'id': 'E09', 'host': host, 'suite': 'file',
             'operation': 'file-output', 'artifact_kind': 'installed', 'timeout_seconds': 600,

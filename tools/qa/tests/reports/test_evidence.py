@@ -78,6 +78,19 @@ class PublicEvidenceTests(unittest.TestCase):
         bundle.json = lambda _: ["pubkey enc", "other"]
         self.assertEqual(file_diagnosis(case, bundle, "test"), "GnuPG packet types (pubkey enc, other).")
 
+    def test_prompt_order_uses_only_confirmed_flags_from_the_case(self):
+        from lurker_lab.suites.reports.evidence import file_diagnosis
+        names = [f"evidence/test-{action}-prompt-order-terminal.json" for action in ("encrypt", "decrypt")]
+        case = SimpleNamespace(first_step="refuse-before-prompt", observation={"evidence": names})
+        records = {name: {"status": "completed", "protocol_valid": True, "diagnostics": {"prompt": True}}
+                   for name in names}
+        bundle = SimpleNamespace(json=records.__getitem__)
+        self.assertTrue(file_diagnosis(case, bundle, "test").endswith("(encrypt, decrypt)."))
+        records[names[0]]["diagnostics"]["prompt"] = "private"
+        self.assertTrue(file_diagnosis(case, bundle, "test").endswith("(decrypt)."))
+        records[names[1]]["protocol_valid"] = False
+        self.assertIsNone(file_diagnosis(case, bundle, "test"))
+
     def test_unavailable_case_has_no_manufactured_evidence(self):
         recipe = desktop_controls_recipe("debian")
         files = {}

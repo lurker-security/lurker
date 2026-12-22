@@ -30,6 +30,18 @@ FILE_ERRORS = {
 
 def file_diagnosis(case, bundle, stem):
     step = case.first_step or ""
+    if step == "refuse-before-prompt":
+        actions = []
+        for action in ("encrypt", "decrypt"):
+            name = f"evidence/{stem}-{action}-prompt-order-terminal.json"
+            if name in case.observation["evidence"]:
+                record = bundle.json(name)
+                if (isinstance(record, dict) and record.get("protocol_valid") is True
+                        and record.get("status") == "completed" and isinstance(record.get("diagnostics"), dict)
+                        and record["diagnostics"].get("prompt") is True):
+                    actions.append(action)
+        if actions:
+            return "Lurker tried to read a passphrase for an existing output file (" + ", ".join(actions) + ")."
     if step == "unverified-metadata":
         name = f"evidence/{stem}-packet-types.json"
         if name in case.observation["evidence"]:
