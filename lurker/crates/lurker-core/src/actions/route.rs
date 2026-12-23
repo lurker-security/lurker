@@ -452,6 +452,9 @@ impl Request {
                         "Device creation requires --force and no size.",
                     ))
                 }
+                SourceKind::File if kind == VolumeType::Apple && source.starts_with("/dev") => {
+                    return Err(AppError::new("Select an existing Apple device."))
+                }
                 SourceKind::File if size_gb.is_none() => {
                     return Err(AppError::new("File creation requires --size SIZE."))
                 }

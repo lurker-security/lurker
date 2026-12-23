@@ -479,7 +479,14 @@ fn apfs_create_on_virtual_partition() {
     create.size_gb = None;
     bad(CommandAction::Create(create.clone()));
     create.force = true;
-    ok(CommandAction::Create(create));
+    let mut invalid = create.clone();
+    invalid.target = whole.into();
+    assert!(bad(CommandAction::Create(invalid)).contains("non-system data disk"));
+    let mut invalid = create.clone();
+    invalid.filesystem = Some(lurker_core::CreateFilesystem::Exfat);
+    bad(CommandAction::Create(invalid));
+    ok(CommandAction::Create(create.clone()));
+    assert!(bad(CommandAction::Create(create)).contains("existing APFS container"));
     let path = Path::new(partition);
     let CommandAction::Mount(mut open) = f.mount(path, PASS, VolumeType::Apple) else {
         unreachable!()
@@ -502,8 +509,8 @@ fn apfs_create_on_virtual_partition() {
     ok(CommandAction::Unmount(release));
     assert!(!list_active_volumes().unwrap().iter()
         .any(|v| v.source() == session.source()), "macOS locks APFS when unmounted");
-    ok(f.mount(path, PASS, VolumeType::Auto));
-    ok(unmount(Path::new(partition)));
+    ok(f.mount(Path::new(whole), PASS, VolumeType::Auto));
+    ok(unmount(path));
     bad(f.mount(&image, PASS, VolumeType::Apple));
     ok(f.mount(Path::new(partition), PASS, VolumeType::Auto));
     assert_eq!(

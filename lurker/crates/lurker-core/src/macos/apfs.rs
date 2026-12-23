@@ -1,5 +1,6 @@
 //! Apple Encryption on native APFS data volumes.
 use super::*;
+use std::os::unix::fs::FileTypeExt;
 
 #[derive(Deserialize)]
 struct Containers {
@@ -33,14 +34,32 @@ struct ApfsVolume {
     #[serde(rename = "Roles", default)]
     roles: Vec<String>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 struct DiskInfo {
     #[serde(rename = "DeviceIdentifier")]
     device: String,
     #[serde(rename = "WholeDisk")]
     whole: bool,
-    #[serde(rename = "Internal", default)]
-    internal: bool,
+    #[serde(rename = "ParentWholeDisk")]
+    parent: String,
+    #[serde(rename = "VirtualOrPhysical")]
+    location: Option<String>,
+    #[serde(rename = "PartitionMapPartition", default)]
+    partition: bool,
+    #[serde(rename = "Content", default)]
+    content: String,
+    #[serde(rename = "WritableMedia")]
+    writable: bool,
+    #[serde(rename = "OSInternalMedia", default)]
+    reserved: bool,
+    #[serde(rename = "SystemImage", default)]
+    system: bool,
+    #[serde(rename = "DeviceTreePath")]
+    tree: Option<String>,
+    #[serde(rename = "DiskUUID")]
+    uuid: Option<String>,
+    #[serde(rename = "TotalSize")]
+    size: u64,
     #[serde(rename = "MountPoint")]
     mountpoint: Option<PathBuf>,
 }
@@ -67,9 +86,8 @@ fn select_inner_volume(containers: &[Container], store: &Path) -> AppResult<Opti
         if !container.stores.iter().any(|s| device(&s.device) == store) {
             continue;
         }
-        let invalid = || {
-            AppError::new("Expected one plain APFS volume on the decrypted VeraCrypt disk.")
-        };
+        let invalid =
+            || AppError::new("Expected one plain APFS volume on the decrypted VeraCrypt disk.");
         if container.stores.len() != 1 || container.volumes.len() != 1 || selected.is_some() {
             return Err(invalid());
         }
@@ -89,7 +107,8 @@ fn select_inner_volume(containers: &[Container], store: &Path) -> AppResult<Opti
 fn whole_disk_slice(node: &str, parent: &str) -> bool {
     let decimal = |s: &str| !s.is_empty() && s.bytes().all(|byte| byte.is_ascii_digit());
     parent.strip_prefix("disk").is_some_and(decimal)
-        && node.strip_prefix(parent)
+        && node
+            .strip_prefix(parent)
             .and_then(|s| s.strip_prefix('s'))
             .is_some_and(decimal)
 }
@@ -103,11 +122,17 @@ fn image_owns(image: &Image, container: &Container) -> bool {
     })
 }
 fn encrypted_volume(containers: &[Container], source: &Path) -> AppResult<Option<PathBuf>> {
+    let Some(name) = source.to_str().and_then(|s| s.strip_prefix("/dev/")) else {
+        return Ok(None);
+    };
     let mut selected = None;
     for container in containers {
-        let store = container.stores.iter().any(|s| device(&s.device) == source);
+        let store = container
+            .stores
+            .iter()
+            .any(|s| s.device == name || whole_disk_slice(&s.device, name));
         for v in &container.volumes {
-            if v.encrypted && v.roles.is_empty() && (store || device(&v.device) == source) {
+            if v.encrypted && v.roles.is_empty() && (store || v.device == name) {
                 if selected.is_some() {
                     return Err(AppError::new("Select a single encrypted APFS volume."));
                 }
@@ -161,9 +186,27 @@ pub(super) fn create(c: CreateCommand, output: Output) -> AppResult<()> {
             "Apple device creation erases data and requires --force, no size and no filesystem.",
         ));
     }
+    let selected = creation_target(&c.target)?;
     let mut pass = secret(c.passphrase.as_deref(), true)?;
     pass.push(b'\n');
-    initialize_partition(&c.target, &pass)?;
+    if creation_target(&c.target)? != selected {
+        return Err(AppError::new(
+            "Selected device changed. Check the target and try again.",
+        ));
+    }
+    let store = if selected.whole {
+        let store = partition_disk(&selected.device)?;
+        let partition = creation_target(&device(&store))?;
+        if partition.parent != selected.device || info(&c.target)?.tree != selected.tree {
+            return Err(AppError::new(
+                "The selected disk changed during partitioning.",
+            ));
+        }
+        store
+    } else {
+        selected.device
+    };
+    initialize_partition(&store, &pass)?;
     output.msg2("Created APFS encrypted volume");
     Ok(())
 }
@@ -182,33 +225,143 @@ fn add_volume(container: &str, pass: &[u8]) -> AppResult<()> {
     )?;
     Ok(())
 }
-fn initialize_partition(target: &Path, pass: &[u8]) -> AppResult<()> {
-    let details = info(target)?;
-    if details.whole
-        || details.internal
-        || details
-            .mountpoint
+#[derive(Deserialize)]
+struct DiskList {
+    #[serde(rename = "AllDisksAndPartitions")]
+    disks: Vec<DiskEntry>,
+}
+
+#[derive(Deserialize)]
+struct DiskEntry {
+    #[serde(rename = "DeviceIdentifier")]
+    device: String,
+    #[serde(rename = "Content", default)]
+    content: String,
+    #[serde(rename = "MountPoint")]
+    mountpoint: Option<PathBuf>,
+    #[serde(rename = "Partitions", default)]
+    partitions: Vec<DiskEntry>,
+}
+
+fn partitions(parent: &str) -> AppResult<Vec<DiskEntry>> {
+    let mut list: DiskList = decode(&disk(&args(&["list", "-plist", parent]), None)?.stdout)?;
+    if list.disks.len() != 1
+        || list.disks[0].device != parent
+        || list.disks[0]
+            .partitions
+            .iter()
+            .any(|p| !whole_disk_slice(&p.device, parent))
+    {
+        return Err(AppError::new(
+            "Cannot identify the selected disk's partitions.",
+        ));
+    }
+    Ok(list.disks.remove(0).partitions)
+}
+
+fn safe_parent(inventory: &[Container], root: &str, parent: &str) -> bool {
+    // Refuse every physical store of the startup container, including Fusion drives.
+    inventory
+        .iter()
+        .any(|c| c.reference == root && !c.stores.is_empty())
+        && !inventory.iter().any(|c| {
+            c.stores
+                .iter()
+                .any(|s| s.device == parent || whole_disk_slice(&s.device, parent))
+        })
+}
+
+fn creation_target(target: &Path) -> AppResult<DiskInfo> {
+    let refuse = || {
+        AppError::new("Select an unmounted non-system data disk or partition without an existing APFS container.")
+    };
+    if !fs::symlink_metadata(target).is_ok_and(|m| m.file_type().is_block_device()) {
+        return Err(refuse());
+    }
+    let d = info(target)?;
+    if target != device(&d.device)
+        || d.system
+        || d.reserved
+        || !d.writable
+        || d.mountpoint
             .as_ref()
             .is_some_and(|p| !p.as_os_str().is_empty())
     {
-        return Err(AppError::new("Select an unmounted external data partition. Whole disks and internal disks are refused."));
+        return Err(refuse());
     }
-    // Never initialize an existing APFS container whose other volumes may be mounted.
-    if containers()?
-        .iter()
-        .any(|c| c.stores.iter().any(|s| s.device == details.device))
-    {
-        return Err(AppError::new(
-            "Partition already contains an APFS container.",
-        ));
+    let root: plist::Value = decode(&disk(&args(&["info", "-plist", "/"]), None)?.stdout)?;
+    let reference = root
+        .as_dictionary()
+        .and_then(|d| d.get("APFSContainerReference"))
+        .and_then(|v| v.as_string())
+        .ok_or_else(refuse)?;
+    if !safe_parent(&containers()?, reference, &d.parent) {
+        return Err(refuse());
     }
+    if d.whole {
+        if d.parent != d.device
+            || d.tree.as_deref().is_none_or(str::is_empty)
+            || d.location.as_deref() != Some("Physical")
+            || partitions(&d.device)?.iter().any(|p| {
+                p.mountpoint
+                    .as_ref()
+                    .is_some_and(|p| !p.as_os_str().is_empty())
+                    || !matches!(
+                        p.content.as_str(),
+                        "EFI"
+                            | "Microsoft Basic Data"
+                            | "Apple_HFS"
+                            | "Linux Filesystem"
+                            | "DOS_FAT_32"
+                    )
+            })
+        {
+            return Err(refuse());
+        }
+    } else {
+        if !d.partition
+            || !whole_disk_slice(&d.device, &d.parent)
+            || !matches!(
+                d.content.as_str(),
+                "Microsoft Basic Data" | "Apple_HFS" | "Linux Filesystem"
+            )
+        {
+            return Err(refuse());
+        }
+        let parent = info(&device(&d.parent))?;
+        if !parent.whole || parent.system || parent.reserved || !parent.writable {
+            return Err(refuse());
+        }
+        if parent.location.as_deref() != Some("Physical") {
+            // Only a login-user-owned, plain disk image can act as a test partition.
+            veracrypt_device::identity(target)?;
+        }
+    }
+    Ok(d)
+}
+
+fn partition_disk(parent: &str) -> AppResult<String> {
     disk(
-        &["apfs".into(), "createContainer".into(), target.into()],
+        // Request a data partition without a filesystem. An APFS partition type
+        // would already claim the store before createContainer can initialize it.
+        &args(&["partitionDisk", parent, "GPT", "ExFAT", "%noformat%", "R"]),
         None,
     )?;
+    let mut stores = partitions(parent)?
+        .into_iter()
+        .filter(|p| p.content == "Microsoft Basic Data");
+    stores
+        .next()
+        .filter(|_| stores.next().is_none())
+        .map(|p| p.device)
+        .ok_or_else(|| AppError::new("New data partition was not found."))
+}
+
+fn initialize_partition(store: &str, pass: &[u8]) -> AppResult<()> {
+    disk(&args(&["apfs", "createContainer", store]), None)?;
     let container = containers()?
         .into_iter()
-        .find(|c| c.stores.iter().any(|s| s.device == details.device))
+        .find(|c| c.stores.iter().any(|s| s.device == store))
         .ok_or_else(|| AppError::new("New APFS container was not found."))?;
     add_volume(&container.reference, pass)?;
     let created = containers()?
@@ -228,8 +381,13 @@ pub(super) fn mount(c: MountCommand, output: Output) -> AppResult<()> {
         return Err(AppError::new("APFS accepts a password only."));
     }
     let source = existing(&c.source)?;
-    let mountpoint = if c.open_only { PathBuf::new() } else { target_path(&c.mountpoint)? };
-    if !c.open_only && mountpoint.exists()
+    let mountpoint = if c.open_only {
+        PathBuf::new()
+    } else {
+        target_path(&c.mountpoint)?
+    };
+    if !c.open_only
+        && mountpoint.exists()
         && (!mountpoint.is_dir()
             || fs::read_dir(&mountpoint)
                 .map_err(|e| AppError::io("Inspect mountpoint", e))?
@@ -288,19 +446,26 @@ pub(super) fn mount(c: MountCommand, output: Output) -> AppResult<()> {
 }
 
 pub(super) fn lock(volume: &Volume, force: bool, output: Output) -> AppResult<()> {
-    if force {
-        if let Some(point) = &volume.mountpoint {
-            disk(&["unmount".into(), "force".into(), point.clone().into()], None)?;
-        }
+    if force && volume.mountpoint.is_some() {
+        // macOS also locks an encrypted APFS volume when unmounting it.
+        disk(
+            &[
+                "unmount".into(),
+                "force".into(),
+                volume.source.clone().into(),
+            ],
+            None,
+        )?;
+    } else {
+        disk(
+            &[
+                "apfs".into(),
+                "lockVolume".into(),
+                volume.source.clone().into(),
+            ],
+            None,
+        )?;
     }
-    disk(
-        &[
-            "apfs".into(),
-            "lockVolume".into(),
-            volume.source.clone().into(),
-        ],
-        None,
-    )?;
     output.msg2("Locked APFS volume");
     Ok(())
 }
@@ -313,7 +478,9 @@ mod tests {
     fn veracrypt_inner_apfs_requires_one_plain_volume_on_one_verified_store() {
         let mut containers = vec![Container {
             reference: "disk43".into(),
-            stores: vec![Store { device: "disk42".into() }],
+            stores: vec![Store {
+                device: "disk42".into(),
+            }],
             volumes: vec![ApfsVolume {
                 device: "disk43s1".into(),
                 uuid: "test".into(),
@@ -327,14 +494,19 @@ mod tests {
             select_inner_volume(&containers, store).unwrap().as_deref(),
             Some(Path::new("/dev/disk43s1"))
         );
-        assert_eq!(select_inner_volume(&containers, Path::new("/dev/disk4")).unwrap(), None);
+        assert_eq!(
+            select_inner_volume(&containers, Path::new("/dev/disk4")).unwrap(),
+            None
+        );
         containers[0].volumes[0].encrypted = true;
         assert!(select_inner_volume(&containers, store).is_err());
         containers[0].volumes[0].encrypted = false;
         containers[0].volumes[0].device = "disk430s1".into();
         assert!(select_inner_volume(&containers, store).is_err());
         containers[0].volumes[0].device = "disk43s1".into();
-        containers[0].stores.push(Store { device: "disk55".into() });
+        containers[0].stores.push(Store {
+            device: "disk55".into(),
+        });
         assert!(select_inner_volume(&containers, store).is_err());
     }
     #[test]
@@ -357,6 +529,21 @@ mod tests {
         assert_eq!(find(&containers, "/dev/disk42s2"), Some(volume.clone()));
         assert_eq!(find(&containers, "/dev/disk43s1"), Some(volume));
         assert_eq!(find(&containers, "/dev/disk42s3"), None);
+        assert_eq!(find(&containers, "/dev/disk42"), Some(device("disk43s1")));
+        assert_eq!(find(&containers, "/dev/disk4"), None);
+        assert!(!safe_parent(&containers, "disk43", "disk42"));
+        assert!(!safe_parent(&containers, "unknown", "disk4"));
+        assert!(safe_parent(&containers, "disk43", "disk4"));
+        containers[0].volumes.push(ApfsVolume {
+            device: "disk43s2".into(),
+            uuid: "other".into(),
+            encrypted: true,
+            locked: true,
+            roles: vec![],
+        });
+        assert!(encrypted_volume(&containers, Path::new("/dev/disk42")).is_err());
+        assert_eq!(find(&containers, "/dev/disk43s2"), Some(device("disk43s2")));
+        containers[0].volumes.pop();
         containers[0].volumes[0].encrypted = false;
         assert_eq!(find(&containers, "/dev/disk42s2"), None);
         containers[0].volumes[0].encrypted = true;
