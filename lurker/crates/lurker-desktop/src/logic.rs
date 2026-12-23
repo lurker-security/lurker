@@ -90,8 +90,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         Open | Mount | Close | Unmount | MetadataDump | Check
     ) && tab != 2
     {
-        let index = usize::from(tab == 0 && options.first() == Some(&"veracrypt"));
-        options.insert(index, "Automatic")
+        options.insert(0, "Automatic")
     }
     let default = lurker_core::actions::method_name(lurker_core::VolumeType::default_create());
     let method = choice

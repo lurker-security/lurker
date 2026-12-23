@@ -682,6 +682,15 @@ mod tests {
         let w = MainWindow::new().unwrap();
         bind(&w);
         w.show().unwrap();
+        for action in ["open", "mount", "close", "unmount", "metadataDump"] {
+            w.invoke_change_tab(0);
+            w.invoke_choose_action(action.into());
+            let methods = w.get_methods().iter().map(|m| m.to_string()).collect::<Vec<_>>();
+            assert_eq!(methods.first().map(String::as_str), Some("Automatic"), "{action}");
+            if methods.iter().any(|m| m == "veracrypt") {
+                assert_eq!(methods.get(1).map(String::as_str), Some("veracrypt"), "{action}");
+            }
+        }
         for tab in [0, 1] {
             w.invoke_change_tab(tab);
             assert_eq!(w.get_action(), "session");
@@ -756,7 +765,8 @@ mod tests {
         w.invoke_choose_action("open".into());
         render(&surface);
         assert!(!w.get_methods_expanded());
-        assert_eq!(w.get_methods().row_data(0).unwrap(), "veracrypt");
+        assert_eq!(w.get_methods().row_data(0).unwrap(), "Automatic");
+        assert_eq!(w.get_methods().row_data(1).unwrap(), "veracrypt");
         assert_eq!(w.get_method(), "Automatic");
         w.invoke_choose_method("luks1".into());
         assert_eq!(w.get_method(), "luks1");
