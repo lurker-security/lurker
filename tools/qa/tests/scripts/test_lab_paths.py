@@ -1,0 +1,36 @@
+import importlib.util
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+SPEC = importlib.util.spec_from_file_location('lab_paths', Path(__file__).parents[2] / 'cases/lab_paths.py')
+PATHS = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PATHS)
+
+
+class LabPathTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.object(PATHS, 'BASE', root))
+        self.work = root / 'workspace'
+        self.work.mkdir(mode=0o700)
+
+    def test_login_cases_and_reports_are_separate(self):
+        self.assertEqual(PATHS.fixture_parent(), self.work / 'test')
+        self.assertEqual(PATHS.workspace('results'), self.work / 'results')
+        with self.assertRaises(ValueError):
+            PATHS.protected()
+        with patch.object(os, 'geteuid', return_value=0), self.assertRaises(ValueError):
+            PATHS.workspace()
+
+    def test_reject_shared_parents_and_symlinks(self):
+        (self.work / 'test').symlink_to(self.work)
+        with self.assertRaises(ValueError):
+            PATHS.fixture_parent()
+        self.work.chmod(0o755)
+        with self.assertRaises(ValueError):
+            PATHS.workspace('results')
+        self.assertFalse((self.work / 'results').exists())

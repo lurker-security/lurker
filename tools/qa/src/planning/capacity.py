@@ -93,13 +93,13 @@ def case_capacity(roots, job, environment, host_id, recipe):
         scratch = environment["TMPDIR"] if recipe.get("privilege") == "login-user" else "/tmp"
         allocations["campaign-fixture"] = (scratch, (512 if operation == "firefox" else 320) * MIB)
     elif operation == "io-error":
-        allocations["io-error-fixture"] = ("/var/tmp", 64 * MIB)
+        allocations["io-error-fixture"] = ("/srv/build/lurker/protected/lab", 64 * MIB)
     elif operation == "file-dependencies":
         work = 2 * GIB
     elif operation in {"desktop-smoke", "desktop-mismatch"}:
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
     elif operation == "openbsd-cryfs-authorization":
-        allocations["cryfs-fixture"] = ("/tmp", 64 * MIB)
+        allocations["cryfs-fixture"] = (str(job), 64 * MIB)
     elif operation in {"openbsd-reader-import", "freebsd-reader-import"}:
         allocations["reader-fixture"] = ("/srv/build/lurker/protected/lab", 2 * GIB)
         allocations["reader-auxiliary"] = ("/tmp", GIB)

@@ -13,7 +13,7 @@ SPEC.loader.exec_module(FAULT)
 
 class FolderIOErrorTests(unittest.TestCase):
     def setUp(self):
-        self.backing = FAULT.Backing(Path('/var/tmp/lurker-folder-io-error-example'))
+        self.backing = FAULT.Backing(Path('/srv/build/lurker/protected/lab/lurker-folder-io-error-example'))
 
     def test_changed_mapper_refuses_before_native_mutation(self):
         with patch.object(self.backing, 'table', side_effect=ValueError('changed')), patch.object(FAULT, 'native') as native:
@@ -43,6 +43,21 @@ class FolderIOErrorTests(unittest.TestCase):
         with patch.object(Path, 'read_text', return_value=row):
             self.assertEqual(self.backing.mounted()[0], '20')
 
+    def test_worker_creates_the_login_fixture_outside_the_protected_image_directory(self):
+        import io
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as directory:
+            paths = Mock()
+            paths.workspace.return_value = Path(directory)
+            job = Path(directory) / 'lurker-folder-io-error-abcdefgh'
+            with patch.object(FAULT, 'load_sibling', return_value=paths), \
+                    patch('sys.stdin', io.StringIO('z'*32)):
+                FAULT.worker('create', '/test-binary', 'cryfs', '/private/source', str(job / 'vault-open'))
+            self.assertEqual({p.name for p in job.iterdir()}, {'tmp', 'home', 'vault-open'})
+            self.assertTrue(all(p.stat().st_mode == 0o40700 for p in job.iterdir()))
+            paths.terminal.assert_called_once()
+
     def test_worker_receives_retained_failure_without_reading_root_files(self):
         import io
         import json
@@ -53,6 +68,8 @@ class FolderIOErrorTests(unittest.TestCase):
             package = Mock()
             package.verified_package.return_value = {'selected_backends': ['cryfs']}
             package.digest.return_value = 'b' * 64
+            package.protected.return_value = Path(directory)
+            package.BASE = Path(directory)
             output = io.StringIO()
             with patch.object(FAULT, 'load_sibling', return_value=package), \
                     patch.object(FAULT.tempfile, 'mkdtemp', return_value=directory), \
@@ -62,5 +79,6 @@ class FolderIOErrorTests(unittest.TestCase):
             self.assertEqual(code, 1)
             result = json.loads(output.getvalue())
             self.assertEqual(result.pop('fixture'), directory)
-            self.assertEqual(result, json.loads((Path(directory) / 'result.json').read_text()))
+            self.assertEqual(result['job'], str(Path(directory) / 'workspace/test' / Path(directory).name))
+            self.assertFalse((Path(directory) / 'result.json').exists())
             self.assertEqual((result['cleanup'], result['problem']), ('retained', 'failed preparation'))

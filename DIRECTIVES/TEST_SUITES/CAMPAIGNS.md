@@ -76,7 +76,7 @@ These cases do not change the ordinary QA totals.
 ## Full backing store
 
 C01 runs create and append for gocryptfs, CryFS and Cryptomator.
-The worker mounts a private 16 MiB tmpfs under `/tmp/lurker/lurker-folder-fault-*`.
+The worker mounts a private 16 MiB tmpfs under `/srv/build/lurker/workspace/test/lurker-folder-fault-*`.
 It checks for ENOSPC and verifies the committed files and SQLite rows after reopen.
 It removes the mount only after a successful result, a closed vault and a matching mount identity.
 If the worker cannot verify cleanup, it retains the fixture and records the problem.
@@ -85,7 +85,10 @@ If the worker cannot verify cleanup, it retains the fixture and records the prob
 
 C02 runs once for each of the same three backends.
 Supply loop devices, the device mapper linear and error targets, and `mkfs.ext4`.
-Each case needs 64 MiB for a new image in `/var/tmp`.
+Each case needs 64 MiB for a root-owned image in `/srv/build/lurker/protected/lab/`.
+The login worker keeps its mount point, home and temporary files in `workspace/test/`.
+The executor saves the observation in `workspace/results/`. A standalone
+run drops root privileges before it writes the report.
 The script uses root access for the image and runs the vault operations as the login user.
 It checks for EIO on the device and at the vault. It restores the original mapping.
 It verifies the original file, the SQLite row and a new file after normal reopen.

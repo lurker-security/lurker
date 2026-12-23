@@ -29,7 +29,7 @@ def stage_campaign(inputs, directory, campaign):
     from lurker_lab.suites.campaigns.campaign_assets import stage_scripts
 
     main = {"full-storage": "test-folder-fault.py", "io-error": "test-folder-io-error.py"}[campaign]
-    return stage_scripts(inputs, directory, "linux-recovery", (main, "test-folder-backends.py", "test-linux-package.py"))
+    return stage_scripts(inputs, directory, "linux-recovery", (main, "test-folder-backends.py", "test-linux-package.py", "lab_paths.py"))
 
 
 def verify_fault(report, parameters, commit, cli_sha):

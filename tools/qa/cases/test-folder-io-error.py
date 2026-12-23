@@ -136,6 +136,13 @@ class Backing:
 
 def worker(phase, binary, backend, source, target):
     require(os.getuid() != 0 and os.getuid() == os.geteuid(), 'The directory engine requires a login user')
+    if phase == 'create':
+        workspace = load_sibling('lab_paths').workspace()
+        job = Path(target).parent
+        require(job.parent == workspace and re.fullmatch('lurker-folder-io-error-[a-z0-9_]{8}', job.name),
+                'Unexpected fault test directory')
+        for path in (job, job / 'vault-open', job / 'home', job / 'tmp'):
+            path.mkdir(mode=0o700)
     secret = sys.stdin.read(100)
     require(16 <= len(secret) < 100, 'Missing private test credential')
     terminal = load_sibling('test-folder-backends').terminal
@@ -191,33 +198,36 @@ def campaign(binary, backend, commit, account, *, json_output=False):
     package = load_sibling('test-linux-package')
     manifest = package.verified_package(Path(binary).parent.parent, commit)
     require(backend in manifest['selected_backends'], 'Installed package does not contain the requested backend')
-    space = os.statvfs('/var/tmp')
+    paths = load_sibling('lab_paths')
+    parent = paths.protected()
+    space = os.statvfs(parent)
     available = space.f_bavail * space.f_frsize
-    require(available >= BYTES, f'/var/tmp needs {BYTES} available bytes. It has {available}.')
-    root = Path(tempfile.mkdtemp(prefix='lurker-folder-io-error-', dir='/var/tmp'))
+    require(available >= BYTES, f'{parent} needs {BYTES} available bytes. It has {available}.')
+    root = Path(tempfile.mkdtemp(prefix='lurker-folder-io-error-', dir=parent))
     root.chmod(0o711)
     if not json_output:
         print(str(root), flush=True)
     backing = Backing(root)
-    data, target, home = backing.mount / 'data', root / 'vault-open', root / 'home'
+    # Root owns the mapper and image. Only the unprivileged worker writes in the workspace.
+    job = paths.BASE / 'workspace/test' / root.name
+    data, target, home = backing.mount / 'data', job / 'vault-open', job / 'home'
     source = data / 'vault'
     secret = secrets.token_urlsafe(32)
     result = {'schema': 1, 'status': 'failed', 'backend': backend, 'source_commit': commit,
               'cli_sha256': package.digest(Path(binary)), 'bytes': BYTES, 'cleanup': 'retained'}
 
     def invoke(phase):
-        argv = [sys.executable, '-I', str(SCRIPT), 'worker', phase, binary, backend, str(source), str(target)]
+        argv = [sys.executable, '-I', '-B', str(SCRIPT), 'worker', phase, binary, backend, str(source), str(target)]
         process = subprocess.run(argv, user=account.pw_uid, group=account.pw_gid, extra_groups=[],
-                                 env=ENV | {'HOME': str(home), 'TMPDIR': '/tmp'}, input=secret, text=True,
+                                 env=ENV | {'HOME': str(home), 'TMPDIR': str(job / 'tmp')}, input=secret, text=True,
                                  capture_output=True, timeout=160)
         require(process.returncode == 0, (phase + ': ' + process.stderr).replace(secret, '<redacted>')[-1500:])
         return json.loads(process.stdout)
 
     try:
         backing.prepare()
-        for directory in (data, target, home):
-            directory.mkdir(mode=0o700)
-            os.chown(directory, account.pw_uid, account.pw_gid)
+        data.mkdir(mode=0o700)
+        os.chown(data, account.pw_uid, account.pw_gid)
         invoke('create')
         invoke('open')
         invoke('baseline')
@@ -247,11 +257,20 @@ def campaign(binary, backend, commit, account, *, json_output=False):
         result['status'] = 'passed'
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         result['problem'] = str(error).replace(secret, '<redacted>')[:2000]
-    with (root / 'result.json').open('x') as report:
-        json.dump(result, report, indent=2)
-        report.write('\n')
+    result.update(fixture=str(root), job=str(job))
     if json_output:
-        print(json.dumps(dict(result, fixture=str(root))), flush=True)
+        # The executor stores this observation with the host evidence.
+        print(json.dumps(result), flush=True)
+    else:
+        os.setgroups([])
+        os.setgid(account.pw_gid)
+        os.setuid(account.pw_uid)
+        evidence = paths.workspace('results') / root.name
+        evidence.mkdir(mode=0o700)
+        with (evidence / 'result.json').open('x') as report:
+            json.dump(result, report, indent=2)
+            report.write('\n')
+        print(evidence / 'result.json', flush=True)
     return 0 if result['status'] == 'passed' else 1
 
 

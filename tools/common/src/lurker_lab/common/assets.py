@@ -16,6 +16,7 @@ ASSETS = {"_assets/icon-manifest.json": "assets/branding/generated/manifest.json
           "_assets/report-labels.json": "tools/qa/templates/report-labels.json",
           "_assets/test-modules.toml": "tools/conf/test-modules.toml",
           "_assets/reader-seeds.json": "tools/qa/fixtures/reader-seeds.json",
+          "_assets/linux-recovery/lab_paths.py": "tools/qa/cases/lab_paths.py",
           "_assets/linux-recovery/test-folder-crash.py": "tools/qa/cases/test-folder-crash.py",
           "_assets/linux-recovery/test-folder-fault.py": "tools/qa/cases/test-folder-fault.py",
           "_assets/linux-recovery/test-folder-io-error.py": "tools/qa/cases/test-folder-io-error.py",

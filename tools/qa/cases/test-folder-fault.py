@@ -28,6 +28,8 @@ SPEC = importlib.util.spec_from_file_location("linux_package", Path(__file__).wi
 PACKAGE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PACKAGE)
 
+TEST_ROOT = Path("/srv/build/lurker/workspace/test")
+
 BACKENDS = {
     "cryfs": "cryfs",
     "gocryptfs": "gocryptfs",
@@ -50,8 +52,8 @@ def fsync(path):
 
 def fixture_backing(path):
     root = path.resolve(strict=True)
-    if path.is_symlink() or root.parent != Path("/tmp/lurker") or not root.name.startswith("lurker-folder-fault-"):
-        raise ValueError("Use a private /tmp/lurker/lurker-folder-fault-* fixture")
+    if path.is_symlink() or root.parent != TEST_ROOT or not root.name.startswith("lurker-folder-fault-"):
+        raise ValueError("Use a private /srv/build/lurker/workspace/test/lurker-folder-fault-* fixture")
     backing = root / "backing"
     for directory in (root, backing):
         if not directory.is_dir() or directory.is_symlink():
