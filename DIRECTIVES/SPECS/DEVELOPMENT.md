@@ -12,6 +12,13 @@ Edit on the coordinator. [Prepare](../ENVIRONMENT_SETUP/README.md),
 [build](../BUILD_AND_PACKAGING/README.md) and [test](../TEST_SUITES/README.md)
 on the target by default. Commit coherent changes and identify the revision tested.
 
+## Development files
+
+For Build, Packaging and Test Suites, prefer `/srv/build/lurker/` on the
+coordinator and build hosts. Group work files, caches, artifacts, logs,
+test fixtures and reports under this directory where practical. Other
+locations are permitted.
+
 ## Release targets
 
 Build and test the native package for each of the [eleven targets](CATALOGS/README.md#platforms)

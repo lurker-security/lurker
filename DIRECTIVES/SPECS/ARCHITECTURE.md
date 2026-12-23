@@ -38,6 +38,10 @@ needed for recovery. Never delete shared system data to meet this rule.
 This is the design target. [Sessions](#sessions) and [UI rules](#ui-rules)
 describe the current paths.
 
+The three-location limit applies to the installed product. For Build,
+Packaging and Test Suites, consolidation under `/srv/build/lurker/` is
+[recommended](DEVELOPMENT.md#development-files) and optional.
+
 ## Product Model
 
 Lurker protects vaults, directories and individual files. The CLI and desktop share the [28 actions](../../docs/actions.md), routing, credential rules and storage workflows.
