@@ -624,6 +624,14 @@ mod tests {
             assert_eq!(c.scope, scope);
             assert_eq!(c.mounted_session(vec![row.clone()]).unwrap(), row);
             assert!(c.mounted_session(vec![row.clone(), row.clone()]).is_err());
+            #[cfg(target_os = "linux")]
+            {
+                let mut tagged = c.clone();
+                tagged.tag = Some(" work vault ".into());
+                let mut other = row.clone();
+                other.mapper_name = "lurker_work_vault".into();
+                assert_eq!(tagged.mounted_session(vec![row.clone(), other.clone()]).unwrap(), other);
+            }
             let mut stale = row.clone();
             stale.mountpoint = None;
             assert!(c.mounted_session(vec![stale]).is_err());

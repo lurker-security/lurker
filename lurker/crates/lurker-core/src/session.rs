@@ -82,12 +82,16 @@ impl ActiveVolume {
 
 impl UnmountCommand {
     pub(crate) fn mounted_session(&self, volumes: Vec<ActiveVolume>) -> AppResult<ActiveVolume> {
+        #[cfg(target_os = "linux")]
+        let mapper = self.tag.as_deref().map(crate::linux::mapper_name_for_tag).transpose()?;
+        #[cfg(not(target_os = "linux"))]
+        let mapper: Option<String> = None;
         let mut matches = volumes.into_iter().filter(|v| {
             v.mountpoint.is_some()
                 && crate::actions::matches_session(v, &self.target)
                 && (self.volume_type == VolumeType::Auto
                     || crate::actions::method_name(self.volume_type) == v.method)
-                && self.tag.as_ref().is_none_or(|tag| v.mapper_name == format!("lurker_{tag}"))
+                && mapper.as_ref().is_none_or(|name| name == &v.mapper_name)
         });
         let row = matches.next().ok_or_else(|| AppError::new("No matching mounted session."))?;
         if matches.next().is_some() {
