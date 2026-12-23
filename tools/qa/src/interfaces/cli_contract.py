@@ -11,7 +11,7 @@ from .private_cleanup import private_payload
 
 
 OPERATION = "cli-contract"
-VAULTS = "luks1 luks2 veracrypt apple apfs geli cgd softraid raid1c"
+VAULTS = "luks1 luks2 veracrypt apple geli cgd softraid raid1c"
 FOLDERS = "gocryptfs cryfs cryptomator pefs"
 FILES = "age gnupg openssl"
 STORAGE = VAULTS + " " + FOLDERS
@@ -37,11 +37,11 @@ COMMANDS = {
     "removeKey": ("SOURCE", "method key-slot key-file", "luks1 luks2 geli"),
     "changeKey": ("SOURCE", "method key-slot key-file new-key-file upgrade-kdf recovery-key",
                   VAULTS + " gocryptfs cryptomator"),
-    "testKey": ("SOURCE", "method key-slot key-file", "luks1 luks2 veracrypt apfs geli pefs"),
+    "testKey": ("SOURCE", "method key-slot key-file", "luks1 luks2 veracrypt apple geli pefs"),
     "generatePassphrase": ("", "", ALL),
     "generateKeyFile": ("FILE", "", "luks1 luks2 veracrypt geli pefs openssl"),
     "generateKeyPair": ("", "method output user-id", FILES),
-    "metadataDump": ("SOURCE", "method json", "luks1 luks2 veracrypt apple apfs geli cgd " + FOLDERS + " " + FILES),
+    "metadataDump": ("SOURCE", "method json", "luks1 luks2 veracrypt apple geli cgd " + FOLDERS + " " + FILES),
     "metadataBackup": ("SOURCE", "method output", BACKUP),
     "metadataRestore": ("SOURCE", "method input", BACKUP),
     "metadataRepair": ("SOURCE", "method", "luks1 luks2"),

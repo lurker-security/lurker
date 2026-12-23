@@ -184,4 +184,4 @@ def snapshot_inputs(source, target, references, architecture, commit, assets):
     license_path = source / 'LICENSE'
     expected['Contents/Resources/LICENSE.txt'] = {'sha256': assets['LICENSE'], 'bytes': license_path.stat().st_size, 'mode': 0o644}
     return {'schema': 1, 'source_commit': commit, 'architecture': architecture, 'files': expected, 'provenance': provenance,
-            'backends': ['apfs', 'apple', 'cryfs', 'cryptomator', 'gocryptfs', 'veracrypt'], 'assets': assets}
+            'backends': ['apple', 'cryfs', 'cryptomator', 'gocryptfs', 'veracrypt'], 'assets': assets}

@@ -216,6 +216,6 @@ def audit_app(root: Path, product_commit):
         if external != required:
             raise ValueError(f"unexpected Mac FUSE dependency for {name}")
     inputs = {"schema": 1, "source_commit": product_commit, "architecture": "arm64", "files": expected,
-              "provenance": provenance, "backends": ["apfs", "apple", "cryfs", "cryptomator", "gocryptfs", "veracrypt"],
+              "provenance": provenance, "backends": ["apple", "cryfs", "cryptomator", "gocryptfs", "veracrypt"],
               "assets": ASSETS.copy()}
     return audited, inputs

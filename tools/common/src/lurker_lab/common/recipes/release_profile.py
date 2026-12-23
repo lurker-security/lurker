@@ -7,7 +7,7 @@ BACKENDS = {
     "freebsd": ["geli", "pefs", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
     "netbsd": ["cgd", "cryfs"], "openbsd": ["softraid", "raid1c", "veracrypt", "cryfs"],
     "dragonflybsd": ["luks1", "veracrypt"],
-    "macos": ["apple", "apfs", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
+    "macos": ["apple", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
 }
 
 # Match the absolute formatter and mount paths used by the native vault adapters.

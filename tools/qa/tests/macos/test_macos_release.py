@@ -52,7 +52,7 @@ class MacReleaseProtocolControls(unittest.TestCase):
                      'sha256': request['sha256'], 'bytes': request['bytes'], 'source_commit': request['commit'],
                      'app': str(journal / 'Lurker.app'), 'app_audit': str(journal / 'app-audit.json'),
                      'products': ['lurker', 'lurker-helper', 'lurker-desktop'],
-                     'backends': ['apfs', 'apple', 'cryfs', 'cryptomator', 'gocryptfs', 'veracrypt']}
+                     'backends': ['apple', 'cryfs', 'cryptomator', 'gocryptfs', 'veracrypt']}
             exit_value = 0 if self.audit_valid else 1
         atomic_json(output, value)
         return {'status': 'completed', 'exit': exit_value, 'duration_ms': 1, 'argv': argv,

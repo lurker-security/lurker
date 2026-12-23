@@ -64,7 +64,7 @@ def validate_inputs(expected, request):
     if (expected['schema'] != 1 or expected['source_commit'] != digest(request['commit'], git=True)
             or expected['architecture'] != request['architecture'] or set(request['assets']) != set(ASSETS)
             or expected['assets'] != request['assets']
-            or expected['backends'] != ['apfs', 'apple', 'cryfs', 'cryptomator', 'gocryptfs', 'veracrypt']
+            or expected['backends'] != ['apple', 'cryfs', 'cryptomator', 'gocryptfs', 'veracrypt']
             or expected['files']['Contents/Resources/LICENSE.txt']['sha256'] != request['assets']['LICENSE']):
         raise ValueError('DMG input manifest differs from its frozen source and backend selection')
     files = expected['files']

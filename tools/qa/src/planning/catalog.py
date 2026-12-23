@@ -14,7 +14,7 @@ from lurker_lab.suites.schema import case_key, digest, fields, sequence, slug
 DIMENSIONS = ("backend", "filesystem", "role", "source", "privilege", "frontend", "credential", "cipher", "variant")
 PILOT_IDS = ("B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01")
 CLI_ACTIONS = (
-    "create open close mount unmount encrypt decrypt suspend resume "
+    "create open close mount unmount encrypt decrypt "
     "session addKey removeKey changeKey testKey "
     "generatePassphrase generateKeyFile generateKeyPair metadataDump metadataBackup "
     "metadataRestore metadataRepair recipientList recipientExport recipientSet "

@@ -28,7 +28,7 @@ class MacDistributionAuditControls(unittest.TestCase):
                      'backend-licenses/gocryptfs/NOTICE', 'backend-licenses/cryfs/NOTICE', 'backend-licenses/cryptomator/NOTICE'):
             files['Contents/Resources/' + name] = {'sha256': 'b' * 64, 'bytes': 12, 'mode': 0o644}
         self.expected = {'schema': 1, 'source_commit': 'a' * 40, 'architecture': 'arm64', 'assets': self.assets,
-                         'backends': ['apfs', 'apple', 'cryfs', 'cryptomator', 'gocryptfs', 'veracrypt'], 'files': files, 'provenance': {}}
+                         'backends': ['apple', 'cryfs', 'cryptomator', 'gocryptfs', 'veracrypt'], 'files': files, 'provenance': {}}
 
     def put(self, name, data):
         path = self.root / name

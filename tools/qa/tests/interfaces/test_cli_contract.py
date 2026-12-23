@@ -20,7 +20,7 @@ CREATE_HELP = """lurker create [OPTIONS] SOURCE
 Initialize encrypted storage
 
 Methods
-  luks1 luks2 veracrypt apple apfs geli cgd softraid raid1c gocryptfs cryfs cryptomator pefs
+  luks1 luks2 veracrypt apple geli cgd softraid raid1c gocryptfs cryfs cryptomator pefs
 
 Options
   --method METHOD
@@ -50,7 +50,7 @@ CREATE = {
 }
 GENERATE = {
     ("help", "generatePassphrase"): (0, "lurker generatePassphrase [OPTIONS]\nGenerate a random password\n\n"
-                                     "Methods\n  luks1 luks2 veracrypt apple apfs geli cgd softraid raid1c gocryptfs "
+                                     "Methods\n  luks1 luks2 veracrypt apple geli cgd softraid raid1c gocryptfs "
                                      "cryfs cryptomator pefs age gnupg openssl\n\nOptions\n  --color auto|always|never"),
     ("generatePassphrase", "--color=never", "--", "-one", "two", "three"):
         (1, "lurker: Invalid arguments for generatePassphrase. Run lurker generatePassphrase --help."),
@@ -101,12 +101,12 @@ sys.exit(code)
         return result, case
 
     def test_each_host_has_one_installed_cli_case_per_action(self):
-        self.assertEqual(len(contract.COMMANDS), 30)
+        self.assertEqual(len(contract.COMMANDS), 28)
         self.assertEqual(set(contract.RULES), set(CLI_ACTIONS))
         for host in HOST_IDS:
             recipes = contract.cli_contract_recipes(host)
             self.assertEqual([recipe["parameters"]["action"] for recipe in recipes], CLI_ACTIONS)
-            self.assertEqual(len({recipe["key"] for recipe in recipes}), 30)
+            self.assertEqual(len({recipe["key"] for recipe in recipes}), 28)
             for recipe in recipes:
                 self.assertEqual(case_key(row(recipe)["key"])[6:8], ["login-user", "cli"])
                 self.assertEqual(recipe["requires"], [key_for(host, "B05")])
