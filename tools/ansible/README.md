@@ -4,7 +4,8 @@ Run from the repository root. Use Ansible with `community.general` on the
 coordinator. The full Ansible distribution includes this collection.
 
 ```sh
-uv tool install ansible --with-executables-from ansible-core
+sh tools/install.sh
+export PATH="/srv/build/lurker/workspace/tools/bin:$PATH"
 cp -n tools/conf/ansible.cfg.example tools/conf/ansible.cfg
 cp -n tools/conf/inventory.example.yml tools/conf/inventory.yml
 ```

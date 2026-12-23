@@ -17,9 +17,14 @@ Run the examples from the repository root on a Unix coordinator with Python 3.11
 uv, Git and OpenSSH. For development, install from the checkout and create the private site file once.
 
 ```sh
-uv tool install ./tools
+sh tools/install.sh
+export PATH="/srv/build/lurker/workspace/tools/bin:$PATH"
 cp -n tools/conf/site.toml.example tools/conf/site.toml
 ```
+
+The installer uses sudo only if it must prepare the workspace. It keeps
+both the lab commands and Ansible in `workspace/tools/`. Set the search
+path in each lab shell. On macOS, use `/opt/srv/build/lurker/workspace/`.
 
 Edit `tools/conf/site.toml`. Git ignores this private copy of the [site template](conf/site.toml.example).
 
