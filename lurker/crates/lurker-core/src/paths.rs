@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 pub(crate) fn private(path: &Path) -> bool {
     path.is_absolute()
         && fs::symlink_metadata(path)
-            .is_ok_and(|m| m.is_dir() && m.uid() == effective_uid() && m.mode() & 0o777 == 0o700)
+            .is_ok_and(|m| m.is_dir() && m.uid() == effective_uid() && m.mode() & 0o7777 == 0o700)
 }
 
 fn ensure(path: PathBuf) -> io::Result<PathBuf> {
@@ -159,18 +159,32 @@ fn boot() -> io::Result<Vec<u8>> {
     Ok(bytes[..n].to_vec())
 }
 
+// A damaged boot ID must not turn the current boot into a stale one.
+fn marker_bytes(identity: &[u8]) -> Vec<u8> {
+    let mut bytes = crate::sha256::hex_digest(identity).into_bytes();
+    bytes.extend_from_slice(identity);
+    bytes
+}
+
 fn read_marker(path: &Path) -> io::Result<Vec<u8>> {
     let file = File::options()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(path)?;
     let meta = file.metadata()?;
-    if !meta.is_file() || meta.uid() != effective_uid() || meta.mode() & 0o077 != 0 {
+    if !meta.is_file()
+        || meta.nlink() != 1
+        || meta.uid() != effective_uid()
+        || meta.mode() & 0o077 != 0
+    {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
     let mut bytes = Vec::new();
-    file.take(65).read_to_end(&mut bytes)?;
-    Ok(bytes)
+    file.take(129).read_to_end(&mut bytes)?;
+    if !(65..=128).contains(&bytes.len()) || marker_bytes(&bytes[64..]) != bytes {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(bytes.split_off(64))
 }
 
 fn check_boot(path: &Path) -> AppResult<()> {
@@ -198,7 +212,7 @@ fn check_boot(path: &Path) -> AppResult<()> {
     }
     let mut file =
         tempfile::NamedTempFile::new_in(path).map_err(|e| AppError::io("Create boot marker", e))?;
-    file.write_all(&identity)
+    file.write_all(&marker_bytes(&identity))
         .and_then(|_| file.persist(marker).map(|_| ()).map_err(|e| e.error))
         .map_err(|e| AppError::io("Record kernel boot identity", e))
 }
@@ -311,7 +325,12 @@ mod tests {
         check_boot(&run).unwrap();
         let mut old = boot().unwrap();
         old[0] ^= 1;
-        fs::write(&marker, old).unwrap();
+        let mut damaged = fs::read(&marker).unwrap();
+        damaged[64] ^= 1;
+        fs::write(&marker, damaged).unwrap();
+        assert!(check_boot(&run).is_err());
+        assert!(journal.exists());
+        fs::write(&marker, marker_bytes(&old)).unwrap();
         check_boot(&run).unwrap();
         assert!(!journal.exists());
         assert!(session.join("record").exists());
