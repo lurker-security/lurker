@@ -14,7 +14,7 @@ import uuid
 
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.lock import HostLock
-from lurker_lab.common.scratch import scratch_root
+from lurker_lab.common.scratch import qa_workspace
 from lurker_lab.common.records import atomic_json,json_bytes,sha256_file
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.suites.storage.encrypted_control import encrypted_control_unreferenced
@@ -28,10 +28,15 @@ from lurker_lab.suites.linux.linux_process_identity import linux_process_identit
 from lurker_lab.common.checks.native_probe import native_query
 
 
+def native_lease_endpoint(uid, token):
+    parent = 'protected/tmp' if uid == 0 else 'workspace/test'
+    return Path('/srv/build/lurker') / parent / f'lab-lease-{uid}-{token}' / 'control.sock'
+
+
 def native_lease_holder_source(*,root_client=False):
     if type(root_client) is not bool:raise ValueError('native lease control requires an explicit caller or root client role')
     source=lease_primitives_source()+'\n'+inspect.getsource(root_directory)+'\n'+inspect.getsource(save_record)
-    source+='\nROOT_CLIENT='+repr(root_client)+'\n'
+    source+='\n'+inspect.getsource(native_lease_endpoint)+'\nROOT_CLIENT='+repr(root_client)+'\n'
     return source+r'''
 import array,errno,fcntl,os,socket,struct
 from pathlib import Path
@@ -40,7 +45,7 @@ try:
  raw=sys.stdin.buffer.read(16385);request=load_json(raw)
  if len(raw)>16384 or set(request)!={'schema','lock','image','expected_image','socket'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native lease control')
  owner=guard_owner(request['lock']);client_uid=0 if ROOT_CLIENT else owner['uid']
- expected='/tmp/lurker/lab-lease-'+str(client_uid)+'-'+owner['token']+'/control.sock'
+ expected=str(native_lease_endpoint(client_uid,owner['token']))
  if request['socket']!=expected:raise ValueError('native lease control socket differs from original owner')
  directory=open_mount_directory(str(Path(expected).parent))
  try:
@@ -146,6 +151,12 @@ class FrozenNativeLeaseControlPrograms(unittest.TestCase):
             for forbidden in ('import lurker_lab','from lurker_lab','ctypes.CDLL','os.kill','shutil.rmtree'):
                 self.assertNotIn(forbidden,program)
 
+    def test_lease_endpoints_are_private_and_fit_a_unix_socket(self):
+        for uid, parent in ((0, 'protected/tmp'), (4294967294, 'workspace/test')):
+            endpoint = native_lease_endpoint(uid, 'a'*32)
+            self.assertEqual(endpoint.parent.parent, Path('/srv/build/lurker') / parent)
+            self.assertLess(len(bytes(endpoint)), 108)
+
     def test_native_lease_client_role_cannot_be_an_arbitrary_uid_or_truthy_selector(self):
         for value in (0,1,1000,None,'root'):
             with self.assertRaises(ValueError):native_lease_holder_source(root_client=value)
@@ -157,7 +168,7 @@ class NativeLinuxLeaseJoinControls(unittest.TestCase):
     def test_real_source_descriptor_loop_and_original_control_peer_retire_only_after_natural_eof(self):
         identity=Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_bytes()))
         self.assertEqual((identity.uid,identity.system),(os.getuid(),'Linux'))
-        journal=Path.cwd()/('lease-join-control-'+uuid.uuid4().hex);journal.mkdir(mode=0o700)
+        journal=qa_workspace()/('lease-join-control-'+uuid.uuid4().hex);journal.mkdir(mode=0o700)
         counter=0;uncertain=False
         def command(argv):
             nonlocal counter,uncertain
@@ -176,8 +187,9 @@ class NativeLinuxLeaseJoinControls(unittest.TestCase):
         owner=lock.acquire();atomic_json(journal/'owner.json',owner)
         image=journal/'image';source_fd=os.open(image,os.O_RDWR|os.O_CREAT|os.O_EXCL,0o600);os.ftruncate(source_fd,536870912)
         source=storage_source_record(os.fstat(source_fd));os.close(source_fd);source_fd=os.open(image,os.O_RDONLY|os.O_NOFOLLOW)
-        directory=scratch_root()/('lab-lease-'+str(os.getuid())+'-'+owner['token']);directory.mkdir(mode=0o700)
-        endpoint=directory/'control.sock';server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);server.settimeout(30);server.bind(str(endpoint));server.listen(1)
+        endpoint=native_lease_endpoint(os.getuid(),owner['token'])
+        directory=endpoint.parent;directory.mkdir(mode=0o700)
+        server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);server.settimeout(30);server.bind(str(endpoint));server.listen(1)
         process=connection=watch=None;retired=False;claim=None
         def query(program,request):
             packet=journal/('request-'+str(counter+1)+'.json');atomic_json(packet,request)
