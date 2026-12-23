@@ -203,7 +203,7 @@ def probe(output: Path, transport: str, results: Path, debug: bool) -> bool:
             or any(built.get(name) != value for name, value in SOURCES.items())):
         raise RuntimeError("candidate identity differs from the build record or selected release")
     env = dict(os.environ, LURKER_EXPERIMENT_FUSE_T_TRANSPORT=transport)
-    scratch = scratch_root(create_mode=0o1700)
+    scratch = scratch_root()
     root = Path(tempfile.mkdtemp(prefix="lurker-gocryptfs-fuset-", dir=scratch))
     source, point = root / "encrypted", root / "view"
     source.mkdir()

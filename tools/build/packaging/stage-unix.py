@@ -1162,7 +1162,7 @@ def audit_dependencies(prefix):
         info = inspect(path)
         if info is None:
             if path.suffix == ".jar" and path.is_relative_to(prefix):
-                scratch = scratch_root(create_mode=0o1700)
+                scratch = scratch_root()
                 with zipfile.ZipFile(path) as jar, tempfile.TemporaryDirectory(prefix="lurker-jar-audit-", dir=scratch) as temporary:
                     for member in jar.infolist():
                         if member.is_dir():

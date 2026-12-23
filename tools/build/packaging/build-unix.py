@@ -368,7 +368,7 @@ def main():
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--source-manifest", type=Path)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--cache-root", type=Path, default=Path.home() / ".cache/lurker/build-unix")
+    parser.add_argument("--cache-root", type=Path, default=Path("/opt/srv/build/lurker" if sys.platform == "darwin" else "/srv/build/lurker") / "workspace/cache/build-unix")
     parser.add_argument("--backend", action="append", default=[], metavar="KIND=DIRECTORY")
     parser.add_argument("--select", action="append", default=[], metavar="BACKEND")
     parser.add_argument("--cli-only", action="store_true", help="Build a CLI-only development package instead of both products")

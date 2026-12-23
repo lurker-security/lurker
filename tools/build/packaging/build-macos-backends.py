@@ -30,7 +30,7 @@ def toolchain_suffix(cache, toolchain):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache-dir", type=Path, default=Path.home() / ".cache/lurker/macos-backends")
+    parser.add_argument("--cache-dir", type=Path, default=Path("/opt/srv/build/lurker/workspace/cache/macos-backends"))
     parser.add_argument("--output-dir", type=Path, default=ROOT / "target/release/macos-backends")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 2))
     parser.add_argument("--offline", action="store_true")

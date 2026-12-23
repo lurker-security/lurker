@@ -112,7 +112,7 @@ def render(check):
         sys.path.pop(0)
     version = subprocess.check_output(["rsvg-convert", "--version"], text=True).splitlines()[0]
     source = read_file(SOURCE)
-    scratch = scratch_root(create_mode=0o1700)
+    scratch = scratch_root()
     with tempfile.TemporaryDirectory(prefix="lurker-icons-", dir=scratch) as tmp:
         icons = {}
         for size in SIZES:
