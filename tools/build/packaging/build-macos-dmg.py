@@ -22,6 +22,7 @@ from macos_backend import (
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
+    from lurker_lab.common.layout import use_build_defaults
     from lurker_lab.common.formats.macos_app import FILESYSTEM_HELPERS, verify_filesystem_stage
 finally:
     sys.path.pop(0)
@@ -120,6 +121,7 @@ def main():
     options = parser.parse_args()
     if sys.platform != "darwin":
         raise SystemExit("Build the macOS DMG on macOS with Rust and Xcode command-line tools.")
+    use_build_defaults()
     DSStore, Alias = layout_tools()
     metadata = json.loads(run("cargo", "metadata", "--manifest-path", "lurker/Cargo.toml", "--no-deps", "--format-version", "1", capture=True))
     version = next(p["version"] for p in metadata["packages"] if p["name"] == "lurker-desktop")

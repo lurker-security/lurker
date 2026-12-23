@@ -39,6 +39,21 @@ def tool_environment_paths(roots):
     }
 
 
+def use_build_defaults():
+    """Give direct builds the same defaults without replacing managed job paths."""
+    import os
+    from . import scratch
+
+    workspace = scratch.BASE / "workspace"
+    defaults = tool_environment_paths({"temp_root": workspace / "tmp", "cache_root": workspace / "cache"})
+    os.environ["TMPDIR"] = str(scratch.scratch_root())
+    maven = os.environ.get("MAVEN_OPTS", "")
+    if "-Dmaven.repo.local=" not in maven:
+        os.environ["MAVEN_OPTS"] = (maven + " " + defaults["MAVEN_OPTS"]).strip()
+    for name, value in defaults.items():
+        os.environ.setdefault(name, value)
+
+
 def setup_base(site):
     return site.roots["setup_root"]
 

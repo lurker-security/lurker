@@ -5,9 +5,24 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common import scratch
+from lurker_lab.common.layout import use_build_defaults
 
 
 class ScratchTests(unittest.TestCase):
+    def test_standalone_build_uses_lab_defaults_and_respects_managed_paths(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(scratch, "BASE", Path(temp).resolve()), \
+                patch.dict(os.environ, {"MAVEN_OPTS": "-Xmx1g"}, clear=True):
+            workspace = scratch.BASE / "workspace"
+            use_build_defaults()
+            self.assertEqual(os.environ["TMPDIR"], str(workspace / "tmp"))
+            self.assertEqual(os.environ["MAVEN_OPTS"], f"-Xmx1g -Dmaven.repo.local={workspace}/cache/maven")
+            for key, leaf in (("CARGO_HOME", "cargo"), ("GOPATH", "go"), ("GOCACHE", "go-build")):
+                self.assertEqual(os.environ[key], str(workspace / "cache" / leaf))
+            os.environ.update(CARGO_HOME="/other/cargo", MAVEN_OPTS="-Dmaven.repo.local=/custom")
+            use_build_defaults()
+            self.assertEqual(os.environ["CARGO_HOME"], "/other/cargo")
+            self.assertEqual(os.environ["MAVEN_OPTS"], "-Dmaven.repo.local=/custom")
+
     def test_qa_mounts_use_the_persistent_job_root_even_with_another_tmpdir(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(scratch, "BASE", Path(temp).resolve()):
             work = scratch.BASE / "workspace"

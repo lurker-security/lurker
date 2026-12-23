@@ -19,6 +19,12 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+try:
+    from lurker_lab.common.layout import use_build_defaults
+finally:
+    sys.path.pop(0)
+
 
 
 def stager():
@@ -386,6 +392,7 @@ def main():
             raise ValueError("Build natively on Linux or a supported BSD as the login user, without sudo")
         if args.jobs < 1 or args.stage_timeout < 1 or args.minimum_free_mib < 1:
             raise ValueError("worker count, stage timeout and free-space floor must be positive")
+        use_build_defaults()
         selected = set(args.select) or {name for name, systems in module.ALLOW.items() if system in systems}
         if any(system not in module.ALLOW.get(name, ()) for name in selected):
             raise ValueError("selected backend is outside the locked scope for this OS")

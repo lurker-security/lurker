@@ -25,6 +25,12 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+try:
+    from lurker_lab.common.layout import use_build_defaults
+finally:
+    sys.path.pop(0)
+
 SOURCE = ROOT / 'lurker/native/folder/cryptomator'
 PORT = SOURCE / 'freebsd'
 
@@ -138,6 +144,7 @@ def main():
     args = parser.parse_args()
     if not native_host():
         parser.error('Use a native FreeBSD amd64 login user; no root/cross/masquerade build')
+    use_build_defaults()
     output = args.output.absolute()
     output.mkdir(mode=0o700)
     cache = args.source_cache.absolute()
