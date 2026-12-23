@@ -174,7 +174,6 @@ mod tests {
             ("linux", Luks1, linux),
             ("linux", Veracrypt, linux),
             ("macos", Apple, &[Fs::Apfs, Exfat, Fat32, Ntfs, Zfs]),
-            ("macos", VolumeType::Apfs, &[Fs::Apfs]),
             (
                 "macos",
                 Veracrypt,
@@ -207,8 +206,7 @@ mod tests {
             }
         }
         assert_eq!(Fs::for_vault("macos", Veracrypt, Block), [Exfat]);
-        assert_eq!(Fs::for_vault("macos", VolumeType::Apfs, Block), [Fs::Apfs]);
-        assert!(Fs::for_vault("macos", Apple, Block).is_empty());
+        assert_eq!(Fs::for_vault("macos", Apple, Block), [Fs::Apfs]);
         assert!(Fs::for_vault("linux", Gocryptfs, SourceKind::Directory).is_empty());
         assert!(Fs::for_vault("netbsd", Veracrypt, File).is_empty());
         assert_eq!(

@@ -108,17 +108,16 @@ pub(super) fn mount(image: &OpenImage, target: &Path, readonly: bool) -> AppResu
     if is_apfs && apfs::veracrypt_volume(&image.device)?.as_ref() != Some(&selected.device) {
         return Err(AppError::new("The APFS store changed before mount."));
     }
-    mount_selected(&selected, target, readonly)?;
+    mount_selected(&selected, target, readonly, is_apfs)?;
     Ok(true)
 }
 
-fn mount_selected(selected: &Info, target: &Path, readonly: bool) -> AppResult<()> {
-    let is_apfs = selected.filesystem.as_deref() == Some("apfs");
+fn mount_selected(selected: &Info, target: &Path, readonly: bool, owners: bool) -> AppResult<()> {
     let mut arguments = args(&["mount"]);
     if readonly {
         arguments.push("readOnly".into());
     }
-    let options = if is_apfs {
+    let options = if owners {
         "owners,nosuid,nodev"
     } else {
         "nosuid,nodev"
@@ -152,10 +151,7 @@ pub(super) fn observe(volume: &mut Volume) -> AppResult<()> {
 
 pub(super) fn change(volume: &Volume, target: Option<&Path>) -> AppResult<bool> {
     let mut devices = volume.devices.clone();
-    if volume.kind == VolumeType::Apfs {
-        // The first entry is the unlocked APFS volume. Never mount its physical stores.
-        devices.truncate(1);
-    } else {
+    if !volume.source.starts_with("/dev") || volume.kind == VolumeType::Veracrypt {
         for device in &volume.devices {
             if let Some(inner) = apfs::veracrypt_volume(device)? {
                 if !devices.contains(&inner) { devices.push(inner); }
@@ -180,7 +176,10 @@ pub(super) fn change(volume: &Volume, target: Option<&Path>) -> AppResult<bool> 
     match (target, current) {
         (Some(path), None) => {
             prepare_target(path)?;
-            mount_selected(disk, path, volume.readonly)?;
+            // Keep macOS ownership defaults for portable encrypted APFS devices.
+            let owners = disk.filesystem.as_deref() == Some("apfs")
+                && !(volume.kind == VolumeType::Apple && volume.source.starts_with("/dev"));
+            mount_selected(disk, path, volume.readonly, owners)?;
         }
         (None, Some(_)) => {
             checked(Path::new(DISKUTIL), &["unmount".into(), disk.device.clone().into()], None)?;

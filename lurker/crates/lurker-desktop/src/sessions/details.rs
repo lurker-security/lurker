@@ -194,7 +194,7 @@ pub fn open(w: &MainWindow, index: i32, row: &SessionRow, live: Option<&ActiveVo
         w.set_inspection_status("This method has no metadata report on this host.".into());
         return;
     }
-    if v.method == "apple" {
+    if v.backend.as_deref() == Some("hdiutil") {
         w.set_inspection_status("Choose Information to unlock the image metadata.".into());
         return;
     }

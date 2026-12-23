@@ -128,6 +128,9 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (Decrypt, 2) => "Write a separate plaintext file using one matching credential.",
         (Open, _) => "Unlock the vault without mounting its filesystem.",
         (Close, _) => "Unmount if needed, then lock the vault.",
+        (Unmount, 0) if cfg!(target_os = "macos") => {
+            "Unmount the filesystem. macOS locks encrypted APFS devices. Vault files stay open."
+        }
         (Unmount, 0) => "Unmount the filesystem and keep the vault unlocked.",
         (Unmount, 1) => "Unmount the plaintext directory and end the session.",
         (Mount, _) => "Unlock the source and expose its contents at a mountpoint.",

@@ -63,8 +63,7 @@ impl ActiveVolume {
         let volume_type = self
             .directory_method()
             .unwrap_or(match self.backend.as_deref() {
-                Some("diskutil") => VolumeType::Apfs,
-                Some("hdiutil") => VolumeType::Apple,
+                Some("diskutil" | "hdiutil") => VolumeType::Apple,
                 Some("veracrypt-macfuse") => VolumeType::Veracrypt,
                 _ => VolumeType::Auto,
             });
@@ -162,6 +161,8 @@ impl SessionCommand {
         crate::macos::change_session(row, destination)?;
         output.success(if destination.is_some() {
             "Vault mounted."
+        } else if row.backend.as_deref() == Some("diskutil") {
+            "APFS volume unmounted and locked."
         } else {
             "Filesystem unmounted. Vault remains open."
         });

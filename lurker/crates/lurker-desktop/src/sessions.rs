@@ -265,7 +265,7 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
             "details" if w.get_detail_index() == i => return details::close(&w),
             "details" | "reload" => return details::open(&w, i, &row, snapshot),
             "Information"
-                if snapshot.is_some_and(|v| v.method != "apple") && w.get_detail_index() == i =>
+                if snapshot.is_some_and(|v| v.backend.as_deref() != Some("hdiutil")) && w.get_detail_index() == i =>
             {
                 return details::open(&w, i, &row, snapshot);
             }

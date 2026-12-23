@@ -427,89 +427,6 @@ fn external_host_failure_preserves_existing_container() {
 }
 
 #[test]
-#[ignore = "creates a disposable plain disk image containing an encrypted APFS volume"]
-fn apfs_encrypted_image_and_virtual_partition() {
-    use std::io::Write;
-    use std::process::Command;
-    let f = Fixture::new();
-    let mut c = f.create(VolumeType::Apfs, CreateCipher::Aes);
-    c.size_gb = Some("0.25".into());
-    ok(CommandAction::Create(c.clone()));
-    ok(f.mount(&c.target, PASS, VolumeType::Apfs));
-    let payload = f.0.join("mounted vault/payload");
-    let mut file = fs::File::create(&payload).unwrap();
-    file.write_all(b"APFS encrypted round trip").unwrap();
-    file.sync_all().unwrap();
-    drop(file);
-    let row = list_active_volumes()
-        .unwrap()
-        .into_iter()
-        .find(|v| v.source_path.as_ref() == Some(&c.target))
-        .unwrap();
-    assert_eq!(row.filesystem_type.as_deref(), Some("apfs"));
-    ok(unmount(&c.target));
-    bad(f.mount(&c.target, "wrong password", VolumeType::Apfs));
-    ok(f.mount(&c.target, PASS, VolumeType::Auto));
-    assert_eq!(fs::read(&payload).unwrap(), b"APFS encrypted round trip");
-    ok(unmount(&f.0.join("mounted vault")));
-    // Attach the outer image with no credentials. Only its APFS volume is locked.
-    let attached = Command::new("/usr/bin/hdiutil")
-        .args(["attach", "-nomount", "-plist"])
-        .arg(&c.target)
-        .output()
-        .unwrap();
-    assert!(attached.status.success());
-    let tree: plist::Value = plist::from_bytes(&attached.stdout).unwrap();
-    let outer = tree.as_dictionary().unwrap()["system-entities"]
-        .as_array()
-        .unwrap()[0]
-        .as_dictionary()
-        .unwrap()["dev-entry"]
-        .as_string()
-        .unwrap()
-        .to_owned();
-    let _attachment = ApfsTestAttachment(outer.clone());
-    let listed = Command::new("/usr/sbin/diskutil")
-        .args(["apfs", "list", "-plist"])
-        .output()
-        .unwrap();
-    let list: plist::Value = plist::from_bytes(&listed.stdout).unwrap();
-    let container = list.as_dictionary().unwrap()["Containers"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|c| {
-            c.as_dictionary().unwrap()["PhysicalStores"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|s| {
-                    s.as_dictionary().unwrap()["DeviceIdentifier"]
-                        .as_string()
-                        .unwrap()
-                        .starts_with(outer.trim_start_matches("/dev/"))
-                })
-        })
-        .unwrap()
-        .as_dictionary()
-        .unwrap();
-    let volume = container["Volumes"].as_array().unwrap()[0]
-        .as_dictionary()
-        .unwrap();
-    assert_eq!(volume["FileVault"].as_boolean(), Some(true));
-    assert_eq!(volume["Locked"].as_boolean(), Some(true));
-    let native = PathBuf::from(format!(
-        "/dev/{}",
-        volume["DeviceIdentifier"].as_string().unwrap()
-    ));
-    ok(f.mount(&native, PASS, VolumeType::Apfs));
-    assert_eq!(fs::read(&payload).unwrap(), b"APFS encrypted round trip");
-    ok(unmount(&native));
-    // The wrapper closes the owned image as well, even through the native-volume entry point.
-    assert!(!f.0.join("mounted vault").exists() || !payload.exists());
-}
-
-#[test]
 #[ignore = "initializes only a partition inside a disposable disk image"]
 fn apfs_create_on_virtual_partition() {
     use std::process::Command;
@@ -537,12 +454,11 @@ fn apfs_create_on_virtual_partition() {
     let entities = tree.as_dictionary().unwrap()["system-entities"]
         .as_array()
         .unwrap();
-    let _attachment = ApfsTestAttachment(
-        entities[0].as_dictionary().unwrap()["dev-entry"]
-            .as_string()
-            .unwrap()
-            .into(),
-    );
+    let whole = entities.iter().find_map(|e| {
+        let node = e.as_dictionary()?.get("dev-entry")?.as_string()?;
+        node.strip_prefix("/dev/disk")?.parse::<u32>().ok().map(|_| node)
+    }).unwrap();
+    let _attachment = ApfsTestAttachment(whole.into());
     let partition = entities
         .iter()
         .find(|e| {
@@ -557,22 +473,44 @@ fn apfs_create_on_virtual_partition() {
         .unwrap()["dev-entry"]
         .as_string()
         .unwrap();
-    let mut create = f.create(VolumeType::Apfs, CreateCipher::Aes);
+    let mut create = f.create(VolumeType::Apple, CreateCipher::Aes);
     create.target = partition.into();
     create.source_kind = SourceKind::Block;
     create.size_gb = None;
     bad(CommandAction::Create(create.clone()));
     create.force = true;
     ok(CommandAction::Create(create));
-    ok(f.mount(Path::new(partition), PASS, VolumeType::Apfs));
+    let path = Path::new(partition);
+    let CommandAction::Mount(mut open) = f.mount(path, PASS, VolumeType::Apple) else {
+        unreachable!()
+    };
+    open.open_only = true;
+    open.mountpoint.clear();
+    ok(CommandAction::Mount(open));
+    let session = list_active_volumes().unwrap().into_iter()
+        .find(|v| v.backend.as_deref() == Some("diskutil") && v.mountpoint.is_none())
+        .expect("APFS open must leave an unlocked data volume");
+    assert_eq!(session.method, "apple");
+    let CommandAction::Mount(mut remount) = f.mount(path, PASS, VolumeType::Apple) else {
+        unreachable!()
+    };
+    remount.passphrase = None;
+    ok(CommandAction::Mount(remount));
     fs::write(f.0.join("mounted vault/payload"), b"virtual partition").unwrap();
+    let CommandAction::Unmount(mut release) = unmount(path) else { unreachable!() };
+    release.scope = lurker_core::CloseScope::Unmount;
+    ok(CommandAction::Unmount(release));
+    assert!(!list_active_volumes().unwrap().iter()
+        .any(|v| v.source() == session.source()), "macOS locks APFS when unmounted");
+    ok(f.mount(path, PASS, VolumeType::Auto));
     ok(unmount(Path::new(partition)));
-    ok(f.mount(&image, PASS, VolumeType::Apfs));
+    bad(f.mount(&image, PASS, VolumeType::Apple));
+    ok(f.mount(Path::new(partition), PASS, VolumeType::Auto));
     assert_eq!(
         fs::read(f.0.join("mounted vault/payload")).unwrap(),
         b"virtual partition"
     );
-    ok(unmount(&image));
+    ok(unmount(Path::new(partition)));
 }
 
 struct ApfsTestAttachment(String);

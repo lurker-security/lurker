@@ -144,7 +144,13 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
     if req.needs_confirmation() && !confirmed {
         window.set_error(false);
         window.set_confirm(true);
-        window.set_message(format!("{} on\n{}\n\nCheck the target and your backup before continuing. This action can interrupt access or replace existing data.",window.get_heading(),req.paths.iter().map(|p|p.display().to_string()).collect::<Vec<_>>().join("\n")).into());
+        let warning = if window.get_action() == "create" && window.get_method() == "apple" && window.get_device_target() {
+            "Creating encrypted APFS erases all data on the selected target. Check your backup before continuing."
+        } else {
+            "Check the target and your backup before continuing. This action can interrupt access or replace existing data."
+        };
+        let targets = req.paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n");
+        window.set_message(format!("{} on\n{targets}\n\n{warning}", window.get_heading()).into());
         return Ok(());
     }
     window.set_busy(true);

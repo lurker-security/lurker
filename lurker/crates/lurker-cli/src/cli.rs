@@ -65,11 +65,11 @@ fn help(name: Option<&str>) -> AppResult<()> {
         }
         use Action::*;
         match spec.action {
-            Create => line!("\nStorage   lurker {} --method METHOD [--size SIZE] SOURCE\nFiles require --size. Devices require --force. Directories take neither.",name),
+            Create => line!("\nStorage   lurker {} --method METHOD [--size SIZE] SOURCE\nFiles require --size. Devices require --force. Directories take neither.\nApple Encryption (--method apple) uses encrypted disk images for files and encrypted APFS for devices. Omit --filesystem for Apple devices.",name),
             Session => line!("\nlurker session [list] [--json]\nlurker session status TARGET [--json]\nSelect a tracked source, mapping or mountpoint."),
             Open => line!("\nOpen leaves the vault unlocked without mounting a filesystem."),
             Close => line!("\nClose a vault by source or current mountpoint. Busy volumes stay open unless native --force succeeds."),
-            Unmount => line!("\nVaults remain unlocked. Use close to lock them. Only directories accept unmount --timeout."),
+            Unmount => line!("\nVaults remain unlocked except encrypted APFS devices, which macOS locks on unmount. Use close to lock other vaults. Only directories accept unmount --timeout."),
             Mount => line!("\nStorage   lurker {} [--method METHOD] SOURCE MOUNTPOINT\nChoose --method veracrypt for an unidentified VeraCrypt volume.",name),
             ChangeKey => line!("\nLUKS requires --key-slot."),
             GeneratePassphrase => line!("\nThe default is a URL-safe password. Choose character sets to include at least one character from each and exclude all others. Combine --space with another set."),
@@ -92,7 +92,7 @@ fn help(name: Option<&str>) -> AppResult<()> {
         }
         line!("  {:<21} {}", spec.name, spec.purpose);
     }
-    line!("\nStorage   --method luks1|luks2|veracrypt|apple|apfs|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--mode privileged|unprivileged   LUKS and VeraCrypt file vaults only\nIf only one mode is supported, either value uses it.\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
+    line!("\nStorage   --method luks1|luks2|veracrypt|apple|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--mode privileged|unprivileged   LUKS and VeraCrypt file vaults only\nIf only one mode is supported, either value uses it.\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
     Ok(())
 }
 

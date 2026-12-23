@@ -17,6 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
 mod apfs;
+pub(crate) use apfs::resolve as apple_device;
 mod authority;
 mod filesystems;
 pub(crate) use filesystems::change_session;
@@ -476,8 +477,8 @@ pub(crate) fn selected_volumes(selected: &[PathBuf]) -> AppResult<Vec<ActiveVolu
             suspended: false,
             backend: match v.kind {
                 VolumeType::Veracrypt => Some("veracrypt-macfuse".into()),
+                VolumeType::Apple if v.source.starts_with("/dev") => Some("diskutil".into()),
                 VolumeType::Apple => Some("hdiutil".into()),
-                VolumeType::Apfs => Some("diskutil".into()),
                 _ => None,
             },
             privilege_mode: authority::mode(&v),
@@ -544,37 +545,34 @@ fn plain_image_info(bytes: &[u8]) -> AppResult<Option<bool>> {
     Ok((format.class_name != "CRawDiskImage" || format.properties.partitioned).then_some(false))
 }
 
-pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
-    match &command {
-        CommandAction::Unmount(c) if c.privilege_mode == crate::PrivilegeMode::Unprivileged => {
-            return unmount(c.clone(), output);
+// Resolve an APFS store to its data volume before matching an open session.
+pub(crate) fn resolve_device(mut command: CommandAction) -> AppResult<CommandAction> {
+    let (kind, path) = match &mut command {
+        CommandAction::Mount(c) => (&mut c.volume_type, &mut c.source),
+        CommandAction::Unmount(c) => (&mut c.volume_type, &mut c.target),
+        _ => return Ok(command),
+    };
+    if matches!(*kind, VolumeType::Apple | VolumeType::Auto) && path.starts_with("/dev") {
+        if let Some(volume) = apple_device(path)? {
+            *path = volume;
+            *kind = VolumeType::Apple;
         }
-        CommandAction::Create(c) if c.volume_type == VolumeType::Apfs => {
-            return apfs::create(c.clone(), output);
+    }
+    Ok(command)
+}
+
+pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
+    match command {
+        CommandAction::Create(c)
+            if c.volume_type == VolumeType::Apple && c.source_kind == SourceKind::Block =>
+        {
+            apfs::create(c, output)
         }
         CommandAction::Mount(c)
-            if c.volume_type == VolumeType::Apfs
-                || c.volume_type == VolumeType::Auto
-                    && (encrypted_apple(&c.source)? != Some(true) && apfs::detects(&c.source)?) =>
+            if c.volume_type == VolumeType::Apple && c.source.starts_with("/dev") =>
         {
-            return apfs::mount(c.clone(), output);
+            apfs::mount(c, output)
         }
-        CommandAction::Unmount(c)
-            if c.volume_type == VolumeType::Apfs
-                || c.volume_type == VolumeType::Auto
-                    && apfs::list()?.iter().any(|v| {
-                        same_path(&v.source, &c.target)
-                            || v.mountpoint
-                                .as_ref()
-                                .is_some_and(|p| same_path(p, &c.target))
-                            || v.devices.iter().any(|p| same_path(p, &c.target))
-                    }) =>
-        {
-            return apfs::unmount(c.clone(), output);
-        }
-        _ => {}
-    }
-    match command {
         CommandAction::Create(c) => create(c, output),
         CommandAction::Mount(c) => mount(c, output),
         CommandAction::Unmount(c) => unmount(c, output),
@@ -1090,6 +1088,9 @@ fn unmount(c: UnmountCommand, output: Output) -> AppResult<()> {
         .into_iter()
         .filter(matches_target)
         .collect();
+    if matches!(c.volume_type, VolumeType::Apple | VolumeType::Auto) && !target.is_file() {
+        matches.extend(apfs::list()?.into_iter().filter(matches_target));
+    }
     if matches.is_empty() && c.volume_type != VolumeType::Apple {
         matches = vera_volumes()?.into_iter().filter(matches_target).collect();
     }
@@ -1103,6 +1104,9 @@ fn unmount(c: UnmountCommand, output: Output) -> AppResult<()> {
         return Err(AppError::new(
             "Target does not match the requested container type.",
         ));
+    }
+    if volume.kind == VolumeType::Apple && volume.source.starts_with("/dev") {
+        return apfs::lock(volume, c.force, output);
     }
     detach_with_flags(volume, c.force)?;
     output.msg2(&format!("Unmounted {}", volume.source.display()));

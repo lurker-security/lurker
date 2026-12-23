@@ -42,7 +42,7 @@ pub(crate) fn change_session(row: &ActiveVolume, destination: Option<&Path>) -> 
     }
     if let Some(point) = target {
         let image = match volume.kind {
-            VolumeType::Apple => identified_apple_image(&volume.source)?,
+            VolumeType::Apple if volume.source.is_file() => identified_apple_image(&volume.source)?,
             VolumeType::Veracrypt if volume.source.is_file() => identified_image(&volume.source)?,
             _ => return Err(AppError::new("No supported filesystem on the open device.")),
         };

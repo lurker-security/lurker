@@ -414,6 +414,13 @@ mod tests {
         Request::parse(&args.split_whitespace().map(Into::into).collect::<Vec<_>>())
     }
     #[test]
+    fn apple_is_one_method_and_apfs_is_a_filesystem() {
+        assert!(parse("create --method apple --size 1GiB --filesystem apfs vault").is_ok());
+        assert!(parse("create --method apfs --size 1GiB vault").is_err());
+        assert!(parse("open --method apfs vault").is_err());
+    }
+
+    #[test]
     fn exact_vocabulary() {
         assert_eq!(ACTIONS.len(), 28);
         for s in ACTIONS {

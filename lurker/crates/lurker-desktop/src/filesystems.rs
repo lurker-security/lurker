@@ -22,9 +22,15 @@ fn label(fs: Fs) -> &'static str {
     }
 }
 
-fn options(method: VolumeType, target: SourceKind, previous: &str) -> Field {
-    let formats = Fs::for_vault(std::env::consts::OS, method, target);
-    let choices = logic::strings(formats.into_iter().map(label));
+fn options(os: &str, method: VolumeType, target: SourceKind, previous: &str) -> Field {
+    let formats = Fs::for_vault(os, method, target);
+    let choices = logic::strings(formats.into_iter().map(|fs| {
+        if method == VolumeType::Apple && target == SourceKind::Block {
+            "APFS (Encrypted)"
+        } else {
+            label(fs)
+        }
+    }));
     let value = choices
         .iter()
         .find(|s| s == previous)
@@ -42,7 +48,7 @@ fn options(method: VolumeType, target: SourceKind, previous: &str) -> Field {
 
 pub fn initial(method: &str) -> Option<Field> {
     let method = volume_type(method)?;
-    Some(options(method, SourceKind::File, ""))
+    Some(options(std::env::consts::OS, method, SourceKind::File, ""))
 }
 
 // Only a device path changes the offered routes. Never probe the supplied
@@ -80,7 +86,11 @@ pub fn refresh(window: &MainWindow, force: bool) {
     let revision = window.get_filesystem_revision().wrapping_add(1);
     window.set_filesystem_revision(revision);
     window.set_filesystem_device(device);
-    let mut pending = options(method, target, &previous.value);
+    let mut pending = options(std::env::consts::OS, method, target, &previous.value);
+    if device && method == VolumeType::Apple {
+        fields.set_row_data(index, pending);
+        return;
+    }
     pending.reasons = logic::strings(pending.choices.iter().map(|_| "Checking…"));
     fields.set_row_data(index, pending);
 
@@ -130,4 +140,15 @@ pub fn argument(field: &Field) -> Result<Option<&'static str>, String> {
     Fs::parse(&field.value.to_ascii_lowercase())
         .map(|fs| Some(fs.as_str()))
         .ok_or_else(|| "Choose a supported filesystem.".into())
+}
+
+#[test]
+fn apple_device_displays_only_encrypted_apfs_and_sends_no_override() {
+    let device = options("macos", VolumeType::Apple, SourceKind::Block, "exFAT");
+    assert_eq!(device.choices.row_count(), 1);
+    assert_eq!(device.value, "APFS (Encrypted)");
+    assert_eq!(argument(&device), Ok(None));
+    let image = options("macos", VolumeType::Apple, SourceKind::File, &device.value);
+    assert_eq!(image.value, "APFS");
+    assert!(image.choices.iter().any(|name| name == "exFAT"));
 }

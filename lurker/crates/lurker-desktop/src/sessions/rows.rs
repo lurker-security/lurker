@@ -51,6 +51,7 @@ fn options(tab: i32, live: Option<&ActiveVolume>, os: &str) -> Vec<Action> {
         }
         let methods = navigation::methods(a.spec(), tab, os);
         match live {
+            Some(v) if *a == TestKey && v.backend.as_deref() == Some("hdiutil") => false,
             Some(v) => methods.contains(&v.method.as_str()),
             None => !methods.is_empty(),
         }

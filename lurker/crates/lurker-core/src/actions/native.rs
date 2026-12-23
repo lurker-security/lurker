@@ -78,7 +78,7 @@ impl Request {
             self.only("method")?;
             return crate::bsd::softraid_password(kind, &self.paths[0], secrets);
         }
-        if matches!(kind, VolumeType::Apple | VolumeType::Apfs) {
+        if kind == VolumeType::Apple {
             return self.apple(kind, secrets);
         }
         #[cfg(target_os = "freebsd")]

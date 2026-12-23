@@ -25,8 +25,7 @@ fn forced(v: &ActiveVolume, current: &[ActiveVolume]) -> Result<UnmountCommand, 
             v.source().to_owned()
         };
     let volume_type = v.directory_method().unwrap_or(match backend {
-        Some("diskutil") => VolumeType::Apfs,
-        Some("hdiutil") => VolumeType::Apple,
+        Some("diskutil" | "hdiutil") => VolumeType::Apple,
         Some("veracrypt-macfuse") => VolumeType::Veracrypt,
         _ => VolumeType::Auto,
     });

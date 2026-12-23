@@ -93,7 +93,7 @@ export component SessionDetails inherits Rectangle {
                     Rule { background: Style.divider; }
                     Small { text: "METADATA"; }
                     if root.entry.metadata.length > 0: Actions {
-                        items: root.entry.metadata; refresh: root.entry.live && root.entry.method != "Apple Image";
+                        items: root.entry.metadata; refresh: root.entry.live && (root.entry.method != "Apple Encryption" || root.entry.kind == SessionKind.device);
                         choose(item) => { root.activate(item); }
                     }
                     if root.status != "": DetailText {

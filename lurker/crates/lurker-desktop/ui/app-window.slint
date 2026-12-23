@@ -183,7 +183,7 @@ export component MainWindow inherits Window {
         : method == "age" ? "https://age-encryption.org/"
         : method == "gnupg" ? "https://gnupg.org/"
         : method == "openssl" ? "https://openssl.org/"
-        : method == "apple" || method == "apfs" ? "https://www.apple.com/"
+        : method == "apple" ? "https://www.apple.com/"
         : method == "geli" ? "https://www.freebsd.org/"
         : method == "cgd" ? "https://www.netbsd.org/"
         : method == "softraid" || method == "raid1c" ? "https://www.openbsd.org/"
@@ -395,6 +395,7 @@ export component MainWindow inherits Window {
                                 padding-left: 20px * Style.z; padding-right: 14px * Style.z;
                         for f[i] in root.fields: VerticalLayout {
                             property <bool> show-field: (f.depends == "" || f.depends == root.auth || root.auth == "Combined")
+                                && !(root.device-target && root.method == "apple" && root.action == "metadataDump" && f.key == "$current")
                                 && !(f.kind == "size" && root.device-target) && !(f.key == "$new" && root.upgrade);
                             if i > 0 && show-field: Rule { background: Style.divider; }
                             if show-field: field-row := VerticalLayout {

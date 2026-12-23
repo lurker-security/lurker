@@ -18,7 +18,14 @@ fn pass_input(secrets: &Secrets, current: bool, new: bool, end: u8) -> AppResult
 impl Request {
     pub(super) fn apple(&self, kind: VolumeType, secrets: &Secrets) -> AppResult<String> {
         let source = self.paths[0].canonicalize().map_err(io_error)?;
-        let apfs = kind == VolumeType::Apfs;
+        let apfs = source.starts_with("/dev");
+        #[cfg(target_os = "macos")]
+        let source = if apfs {
+            crate::macos::apple_device(&source)?
+                .ok_or_else(|| AppError::new("Select an encrypted APFS data volume."))?
+        } else {
+            source
+        };
         let mut command = Command::new(if apfs {
             "/usr/sbin/diskutil"
         } else {
@@ -26,11 +33,6 @@ impl Request {
         });
         if apfs {
             self.only("method json")?;
-            if !source.starts_with("/dev") {
-                return Err(AppError::new(
-                    "Select the APFS volume device, e.g. /dev/disk4s1.",
-                ));
-            }
         } else if !source.is_file() {
             return Err(AppError::new("Choose an Apple disk image."));
         }
@@ -39,7 +41,7 @@ impl Request {
             MetadataDump if apfs => {
                 command.arg("info").arg(source);
             }
-            MetadataDump | Check => {
+            MetadataDump | Check if !apfs => {
                 self.only("method json")?;
                 let verb = match self.action {
                     Check => "verify",
@@ -80,6 +82,8 @@ impl Request {
                 }
                 input = pass_input(secrets, true, self.action == ChangeKey, b'\n')?;
             }
+            Check => return Err(AppError::new("Apple check requires an encrypted disk image.")),
+            TestKey => return Err(AppError::new("Apple testKey requires an APFS device.")),
             _ => return Err(AppError::new("Unsupported Apple operation.")),
         }
         let output = run_piped(&mut command, &input)?;

@@ -444,6 +444,9 @@ impl Request {
             };
             let size_gb = self.text("size").map(size_gib).transpose()?;
             match source_kind {
+                SourceKind::Block if kind == VolumeType::Apple && self.has("filesystem") => {
+                    return Err(AppError::new("Apple devices always use encrypted APFS. Omit --filesystem."))
+                }
                 SourceKind::Block if !force || size_gb.is_some() => {
                     return Err(AppError::new(
                         "Device creation requires --force and no size.",

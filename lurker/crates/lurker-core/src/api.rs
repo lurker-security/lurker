@@ -140,8 +140,7 @@ impl CreateCommand {
                     self.volume_type,
                     VolumeType::Luks | VolumeType::Luks1 | VolumeType::Veracrypt
                 ))
-                || (os == "macos"
-                    && matches!(self.volume_type, VolumeType::Apfs | VolumeType::Veracrypt))
+                || (os == "macos" && self.volume_type == VolumeType::Veracrypt)
                 || (os == "openbsd"
                     && matches!(
                         self.volume_type,
@@ -160,11 +159,6 @@ impl CreateCommand {
         {
             return Err(crate::AppError::new(
                 "Filesystem selection requires a supported encrypted file container or native device route.",
-            ));
-        }
-        if self.volume_type == VolumeType::Apfs && self.filesystem != Some(CreateFilesystem::Apfs) {
-            return Err(crate::AppError::new(
-                "Native APFS encryption requires the APFS filesystem.",
             ));
         }
         Ok(())
@@ -215,8 +209,7 @@ impl CreateFilesystem {
         }
         let mut formats = Self::stable(os).to_vec();
         match (os, method, target) {
-            ("macos", VolumeType::Apfs, _) => formats.retain(|&f| f == Apfs),
-            ("macos", VolumeType::Apple, SourceKind::Block) => return vec![],
+            ("macos", VolumeType::Apple, SourceKind::Block) => formats.retain(|&f| f == Apfs),
             ("macos", VolumeType::Apple, _) => formats.retain(|f| !matches!(f, Btrfs | Xfs)),
             ("macos", VolumeType::Veracrypt, SourceKind::Block) => formats.retain(|&f| f == Exfat),
             ("macos", VolumeType::Veracrypt, _) => formats.sort_by_key(|&f| f != Exfat),
@@ -512,9 +505,11 @@ mod tests {
             assert!(command.validate_filesystem("linux").is_err());
             command.privilege_mode = PrivilegeMode::Privileged;
         }
-        command.volume_type = VolumeType::Apfs;
-        command.filesystem = Some(CreateFilesystem::Apfs);
+        command.volume_type = VolumeType::Apple;
+        command.filesystem = None;
         assert!(command.validate_filesystem("macos").is_ok());
+        command.filesystem = Some(CreateFilesystem::Apfs);
+        assert!(command.validate_filesystem("macos").is_err());
         command.filesystem = Some(CreateFilesystem::Exfat);
         assert!(command.validate_filesystem("macos").is_err());
         command.volume_type = VolumeType::Cgd;

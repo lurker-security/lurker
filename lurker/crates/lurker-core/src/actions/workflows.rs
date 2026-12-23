@@ -99,7 +99,6 @@ fn tool(method: &str) -> &str {
         }
         "veracrypt" => "private VeraCrypt backend",
         "apple" => "hdiutil",
-        "apfs" => "diskutil",
         "cgd" => "cgdconfig",
         "softraid" | "raid1c" => "bioctl",
         "cryptomator" => "lurker-cryptomator",

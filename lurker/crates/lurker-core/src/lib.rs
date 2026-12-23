@@ -82,6 +82,8 @@ pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
 }
 
 pub fn run_observed(command: CommandAction, output: Output, observe: impl FnOnce(SessionUpdate)) -> AppResult<()> {
+    #[cfg(target_os = "macos")]
+    let command = macos::resolve_device(command)?;
     let source = match &command {
         CommandAction::Mount(c) => {
             if !c.open_only && !c.volume_type.is_directory() && !c.source.is_dir() {
