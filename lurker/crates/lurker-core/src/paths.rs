@@ -12,12 +12,15 @@ pub(crate) fn private(path: &Path) -> bool {
             .is_ok_and(|m| m.is_dir() && m.uid() == effective_uid() && m.mode() & 0o7777 == 0o700)
 }
 
-fn ensure(path: PathBuf) -> io::Result<PathBuf> {
-    match fs::DirBuilder::new().mode(0o700).create(&path) {
-        Ok(()) => (),
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => (),
-        Err(e) => return Err(e),
+fn create_directory(path: &Path) -> io::Result<()> {
+    match fs::DirBuilder::new().mode(0o700).create(path) {
+        Err(e) if e.kind() != io::ErrorKind::AlreadyExists => Err(e),
+        _ => Ok(()),
     }
+}
+
+fn ensure(path: PathBuf) -> io::Result<PathBuf> {
+    create_directory(&path)?;
     if !private(&path) {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
@@ -34,7 +37,7 @@ fn directory(path: PathBuf, create: bool) -> io::Result<PathBuf> {
     }
 }
 
-fn user_path(home: &Path, leaf: &str, create: bool) -> io::Result<PathBuf> {
+fn checked_parent(home: &Path) -> io::Result<PathBuf> {
     if !home.is_absolute() {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -42,7 +45,21 @@ fn user_path(home: &Path, leaf: &str, create: bool) -> io::Result<PathBuf> {
     if !m.is_dir() || m.uid() != effective_uid() || m.mode() & 0o022 != 0 {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
-    let base = directory(home.canonicalize()?.join(".lurker"), create)?;
+    home.canonicalize()
+}
+
+/// The desktop can use an isolated HOME for preferences. Reading a setting
+/// never creates the parent. Other applications can share an existing .config.
+pub fn preferences_directory(home: &Path, create: bool) -> io::Result<PathBuf> {
+    let parent = checked_parent(home)?.join(".config");
+    if create {
+        create_directory(&parent)?;
+    }
+    directory(checked_parent(&parent)?.join("lurker"), create)
+}
+
+fn user_path(home: &Path, leaf: &str, create: bool) -> io::Result<PathBuf> {
+    let base = directory(checked_parent(home)?.join(".lurker"), create)?;
     directory(base.join(leaf), create)
 }
 
@@ -286,6 +303,28 @@ mod tests {
         check_boot(&run).unwrap();
         assert!(run.join("journal").exists());
         assert!(!sessions.exists());
+    }
+
+    #[test]
+    fn preferences_are_lazy_and_do_not_follow_config_links() {
+        let home = temporary_fixture().unwrap();
+        let home = home.path();
+        assert!(preferences_directory(home, false).is_err());
+        let config = home.join(".config");
+        assert!(!config.exists());
+        let other = temporary_fixture().unwrap();
+        symlink(other.path(), &config).unwrap();
+        assert!(preferences_directory(home, true).is_err());
+        assert!(!other.path().join("lurker").exists());
+        fs::remove_file(&config).unwrap();
+        fs::create_dir(&config).unwrap();
+        fs::set_permissions(&config, fs::Permissions::from_mode(0o755)).unwrap();
+        let dir = preferences_directory(home, true).unwrap();
+        assert!(private(&dir));
+        assert_eq!(preferences_directory(home, false).unwrap(), dir);
+        assert!(!home.join(".lurker").exists());
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(preferences_directory(home, true).is_err());
     }
 
     #[test]

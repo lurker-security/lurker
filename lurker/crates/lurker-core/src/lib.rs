@@ -27,7 +27,7 @@ mod model;
 mod new_filesystem;
 mod output;
 mod paths;
-pub use paths::{runtime as runtime_directory, temporary_directory, temporary_fixture};
+pub use paths::{preferences_directory, runtime as runtime_directory, temporary_directory, temporary_fixture};
 mod session;
 mod tracking;
 pub use tracking::{cli_sessions, native_sources, sessions, SessionUpdate};
