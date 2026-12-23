@@ -148,7 +148,7 @@ def main():
             parser.error('Native JDK tool missing: ' + name)
     env = dict(os.environ, JAVA_HOME=str(java),
                PATH=str(java / 'bin') + os.pathsep + os.environ.get('PATH', ''),
-               PYTHONDONTWRITEBYTECODE='1', MAVEN_OPTS='-Xmx768m')
+               PYTHONDONTWRITEBYTECODE='1', MAVEN_OPTS=(os.environ.get('MAVEN_OPTS', '') + ' -Xmx768m').strip())
     for name in ['JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS', 'CLASSPATH']:
         env.pop(name, None)
     source_manifest = {str(p.relative_to(ROOT)): digest(p)

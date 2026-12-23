@@ -51,7 +51,9 @@ def observe(job, host, identity, roots, python, temporary, report, *, profile, s
     # An explicit system Python or Git must not shadow other selected SDKs.
     search = [str(Path(path).parent) for path in configured.values()]
     search = [path for path in search if path not in ("/usr/bin", "/bin")]
-    if os.environ.get("CARGO_HOME"):
+    tools = cache.parent / "tools"
+    search.extend([str(tools / "bin"), str(tools / "go/bin")])
+    if os.environ.get("CARGO_HOME") and Path(os.environ["CARGO_HOME"]) != cache / "cargo":
         search.append(str(Path(os.environ["CARGO_HOME"]) / "bin"))
     search.extend([str(home / ".local/bin"), str(home / ".cargo/bin")])
     search.extend(str(home / path[2:]) if path.startswith("~/") else path for path in profile.get("tool_search", []))
@@ -66,7 +68,7 @@ def observe(job, host, identity, roots, python, temporary, report, *, profile, s
     env = tool_environment_paths(roots)
     env.update(HOME=str(home), PATH=search_path, CARGO_HOME=str(cache / "cargo"),
                CARGO_TARGET_DIR=str(job / "cargo-target"), TMPDIR=str(temporary), PYTHONDONTWRITEBYTECODE="1")
-    for name in ("RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "LURKER_GO_LICENSE_DIR"):
+    for name in ("RUSTUP_HOME", "LURKER_GO_LICENSE_DIR"):
         if os.environ.get(name):
             env[name] = os.environ[name]
     rows = check(host, identity, configured, env, minimums=profile["minimums"], source=source, deadline=deadline)

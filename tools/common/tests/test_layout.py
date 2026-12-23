@@ -30,8 +30,10 @@ class LayoutTests(unittest.TestCase):
         self.assertNotIn("source_root", site.roots)
         for host in site.selected():
             paths = host.resolved_roots("/different/login")
-            self.assertEqual(Path(paths.pop("source_root")) / "build-1", base / "source/build-1")
-            self.assertEqual({key: Path(value) for key, value in paths.items()}, site.roots)
+            native = Path("/opt/srv/build/lurker/workspace") if host.id == "macos" else base
+            self.assertEqual(Path(paths.pop("source_root")) / "build-1", native / "source/build-1")
+            self.assertEqual({key: Path(value).relative_to(native) for key, value in paths.items()},
+                             {key: value.relative_to(base) for key, value in site.roots.items()})
 
     def test_only_workers_have_source_and_all_stages_share_the_layout(self):
         site = self.load(self.text)
@@ -96,7 +98,13 @@ class LayoutTests(unittest.TestCase):
         from lurker_lab.common.commands import BUILD_ENVIRONMENT
         paths = self.load(self.text).hosts["debian"].resolved_roots(str(self.base))
         environment = tool_environment_paths(paths)
-        self.assertTrue({"RUSTUP_HOME", "CARGO_HOME", "UV_PYTHON_INSTALL_DIR"}.isdisjoint(environment))
+        self.assertNotIn("RUSTUP_HOME", environment)
+        tools = self.base / "lab/tools"
+        self.assertEqual(Path(environment.pop("UV_TOOL_DIR")), tools)
+        self.assertEqual(Path(environment.pop("UV_TOOL_BIN_DIR")), tools / "bin")
+        self.assertEqual(Path(environment.pop("UV_PYTHON_INSTALL_DIR")), tools / "python")
+        self.assertEqual(environment.pop("MAVEN_OPTS"), "-Dmaven.repo.local=" + paths["cache_root"] + "/maven")
+        self.assertEqual(Path(environment.pop("HOMEBREW_LOGS")), self.base / "lab/results/homebrew")
         self.assertFalse(set(environment) - BUILD_ENVIRONMENT)
         self.assertEqual(environment.pop("TMPDIR"), paths["temp_root"])
         self.assertEqual(environment.pop("PYTHONDONTWRITEBYTECODE"), "1")

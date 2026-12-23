@@ -67,12 +67,16 @@ The coordinator uses `environment/`, `build/`, `packages/` and `test/`. It can a
 | `build_root` | `build/build-…/` | Build plan, source bundle, tools, worker files, staging, checks, logs and report. |
 | `package_root` | `packages/build-…/` | Finished installers under the host IDs and a manifest. Each worker publishes its own package. The mother collects the verified set. QA reads both in place. |
 | `test_root` | `test/` | `rounds/`, `pilots/`, `campaigns/`, and the mother's `full-report/`. Each run keeps its frozen inputs and evidence. |
-| `cache_root` | `cache/` | Downloads, DMG libraries and Cargo, Go, uv and XDG caches. |
+| `cache_root` | `cache/` | Downloads, DMG libraries and Cargo, Go, Maven, Homebrew, uv and XDG caches. |
 | `fixture_cache` | `fixtures/` | Verified reusable test inputs. |
 | `work_root` | `work/` | Transfers and staging for collection. |
 | `result_root` | `results/` | Worker setup receipts, host facts and test bundles for collection. |
 | `temp_root` | `tmp/` | Short private scratch directories. Uncertain cleanup retains the original evidence. |
 | `source_root` | `source/` | Build hosts only. The mother reads the existing repository supplied with `--repo`. |
+
+The lab uses `tools/bin/` for private commands, `tools/python/` for managed
+Python and `tools/go/` for the private Go SDK. Lab processes set their own
+cache variables. Keep shared Rust toolchains and credentials in place.
 
 Setup Apply creates `source/development/` when absent and preserves an
 existing clone. Prerequisites built from the selected checkout use

@@ -102,7 +102,7 @@ allow_hardware_stress_tests = true
 
 [hosts.macos]
 ssh = "qa-mac"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/opt/srv/build/lurker/workspace"
 allow_reboot = false
 allow_physical_device_tests = false
 allow_hardware_stress_tests = false

@@ -3,7 +3,6 @@
   "id": "gentoo",
   "release_pattern": "(?:[0-9]+(?:[.][0-9]+)*)?",
   "tool_search": [
-    "~/.local/opt/lurker-go/bin",
     "/usr/lib64/openjdk-25/bin"
   ]
 }

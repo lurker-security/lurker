@@ -24,8 +24,16 @@ def tool_environment_paths(roots):
     if "temp_root" not in roots:
         return {}
     cache = Path(roots["cache_root"])
+    tools = Path(roots["temp_root"]).parent / "tools"
     return {
         "UV_CACHE_DIR": str(cache / "uv"),
+        "UV_PYTHON_INSTALL_DIR": str(tools / "python"),
+        "UV_TOOL_DIR": str(tools),
+        "UV_TOOL_BIN_DIR": str(tools / "bin"),
+        "CARGO_HOME": str(cache / "cargo"),
+        "HOMEBREW_CACHE": str(cache / "homebrew"),
+        "HOMEBREW_LOGS": str(Path(roots.get("result_root", cache.parent / "results")) / "homebrew"),
+        "MAVEN_OPTS": "-Dmaven.repo.local=" + str(cache / "maven"),
         "GOPATH": str(cache / "go"),
         "GOCACHE": str(cache / "go-build"),
         "XDG_CACHE_HOME": str(cache / "xdg"),

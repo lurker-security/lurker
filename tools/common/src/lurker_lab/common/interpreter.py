@@ -1,8 +1,25 @@
 """Locate an existing compatible Python without installing or invoking Git."""
 
 from pathlib import PurePosixPath
+import shlex
 
 from lurker_lab.common.transport.ssh import RemoteError
+
+
+def search_script(host, script):
+    """Find the same private interpreter before and after Env installs tools."""
+    roots = getattr(host, "roots", {})
+    if "temp_root" not in roots:
+        return script
+    def quote(path):
+        return '"$HOME"/' + shlex.quote(path[2:]) if path.startswith("~/") else shlex.quote(path)
+
+    tools = str(PurePosixPath(roots["temp_root"]).parent / "tools")
+    settings = (f'tools={quote(tools)}\n'
+                f'export UV_CACHE_DIR={quote(roots["cache_root"])}/uv\n'
+                'export UV_PYTHON_INSTALL_DIR="$tools/python"\n'
+                'PATH="$tools/bin:$tools/go/bin:$PATH"\n')
+    return script.replace("export PATH\n", settings + "export PATH\n", 1)
 
 
 PROBE = r'''
@@ -45,7 +62,7 @@ def resolve(transport, *, managed_request=None):
     args = [tools.get("python", ""), tools.get("uv", "")]
     if managed_request:
         args.append(managed_request)
-    path = transport.shell(PROBE, args).stdout.decode().rstrip("\n")
+    path = transport.shell(search_script(transport.host, PROBE), args).stdout.decode().rstrip("\n")
     if path and (not path.isprintable() or not PurePosixPath(path).is_absolute()):
         raise RemoteError("unexpected Python interpreter path")
     return {"python": path}
