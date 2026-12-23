@@ -30,7 +30,7 @@ mod paths;
 pub use paths::{runtime as runtime_directory, temporary_directory, temporary_fixture};
 mod session;
 mod tracking;
-pub use tracking::{native_sources, sessions, SessionUpdate};
+pub use tracking::{cli_sessions, native_sources, sessions, SessionUpdate};
 use std::path::PathBuf;
 pub use session::{SessionCommand, SessionOperation};
 mod sha256;
