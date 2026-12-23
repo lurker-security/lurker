@@ -265,7 +265,16 @@ impl Request {
     pub fn sessions(&self, mut list: Vec<ActiveVolume>) -> AppResult<String> {
         let single = self.paths.len() == 2;
         if single {
-            list.retain(|row|matches_session(row, &self.paths[1]));
+            let target = &self.paths[1];
+            #[cfg(target_os = "macos")]
+            let resolved = if target.starts_with("/dev") {
+                crate::macos::apple_device(target)?
+            } else {
+                None
+            };
+            #[cfg(target_os = "macos")]
+            let target = resolved.as_ref().unwrap_or(target);
+            list.retain(|row| matches_session(row, target));
             if list.is_empty() { return Err(AppError::new("Target is untracked.")); }
             if list.len() != 1 { return Err(AppError::new("Ambiguous session target.")); }
         }

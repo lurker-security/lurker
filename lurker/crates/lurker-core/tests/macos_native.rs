@@ -494,10 +494,17 @@ fn apfs_create_on_virtual_partition() {
     open.open_only = true;
     open.mountpoint.clear();
     ok(CommandAction::Mount(open));
-    let session = list_active_volumes().unwrap().into_iter()
-        .find(|v| v.backend.as_deref() == Some("diskutil") && v.mountpoint.is_none())
-        .expect("APFS open must leave an unlocked data volume");
-    assert_eq!(session.method, "apple");
+    let status = |target: &str| {
+        actions::Request::parse(&["session".into(), "status".into(), target.into(), "--json".into()])
+            .unwrap()
+            .sessions(list_active_volumes().unwrap())
+    };
+    let session = status(partition).unwrap();
+    assert_eq!(status(whole).unwrap(), session);
+    let row: serde_json::Value = serde_json::from_str(&session).unwrap();
+    assert_eq!(row["method"], "apple");
+    assert_eq!(row["backend"], "diskutil");
+    assert!(row["mountpoint"].is_null());
     let CommandAction::Mount(mut remount) = f.mount(path, PASS, VolumeType::Apple) else {
         unreachable!()
     };
@@ -507,8 +514,7 @@ fn apfs_create_on_virtual_partition() {
     let CommandAction::Unmount(mut release) = unmount(path) else { unreachable!() };
     release.scope = lurker_core::CloseScope::Unmount;
     ok(CommandAction::Unmount(release));
-    assert!(!list_active_volumes().unwrap().iter()
-        .any(|v| v.source() == session.source()), "macOS locks APFS when unmounted");
+    assert!(status(partition).is_err(), "macOS locks APFS when unmounted");
     ok(f.mount(Path::new(whole), PASS, VolumeType::Auto));
     ok(unmount(path));
     bad(f.mount(&image, PASS, VolumeType::Apple));
