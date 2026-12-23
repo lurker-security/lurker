@@ -278,7 +278,7 @@ def supervise(case, operation, resources, *, commands=False):
 
 
 def execute_child(case, operation, *, context=None):
-    from .operations import DIRECTORY_CASES, PRIVATE_VAULT_CASES, NATIVE_CASES
+    from .operations import DIRECTORY_CASES, PRIVATE_VAULT_CASES, NATIVE_CASES, LINUX_DIRECTORY_REBOOT
 
     if context is not None and case.recipe["artifact_kind"] == "installed":
         installed = digest(context["state"]["installed"]["sha256"])
@@ -307,6 +307,9 @@ def execute_child(case, operation, *, context=None):
 
     try:
         operation_id = case.recipe["operation"]
+        if (context and context.get("test_in_home") is True and operation_id.startswith("linux-")
+                and operation_id in DIRECTORY_CASES | PRIVATE_VAULT_CASES | {LINUX_DIRECTORY_REBOOT, "linux-cross-mode"}):
+            resources.home_mount()
         if (operation_id in DIRECTORY_CASES or operation_id in PRIVATE_VAULT_CASES
                 or operation_id in NATIVE_CASES and case.planned["host"] != "macos"):
             case.resources = resources

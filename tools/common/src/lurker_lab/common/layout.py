@@ -2,15 +2,12 @@
 
 from pathlib import Path
 
-from .inventory import HOME_TEST_DIRECTORY
 from .source import private_directory
 
 
 def prepare_layout(roots, *needed):
     """Validate existing paths. Create only directories required before first use."""
-    # A login FUSE policy can limit case mounts to the login home.
-    parents = {Path(value).parent for key, value in roots.items()
-               if key != "test_root" or Path(value) != Path.home() / HOME_TEST_DIRECTORY}
+    parents = {Path(value).parent for value in roots.values()}
     if len(parents) != 1:
         raise ValueError("the shared layout needs one output root")
     private_directory(parents.pop())

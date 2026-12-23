@@ -90,7 +90,7 @@ class LinuxWorkerLoss(DirectoryWorkerLoss, LinuxDirectory):
     interrupt_worker = interrupt_with_writer
 
     def backing_action(self, action, label, *, cleanup=False):
-        parent = self.point.parent
+        parent = self.backing_parent
         if action == 'prepare':
             self.case.resources.grant(['payload'])
             parent.mkdir(mode=0o700)
@@ -147,7 +147,8 @@ def linux_folder_recovery_case(case, inputs, identity, state, owner):
         raise ValueError("Linux recovery requires its frozen Linux login-user case")
     fixture = LinuxWorkerLoss(case, inputs, identity, state, owner)
     fixture.state = state
-    fixture.point = case.work / 'payload' / f'lurker-folder-crash-{backend}-{fixture.transaction}' / 'mounted vault'
+    fixture.backing_parent = case.work / 'payload' / f'lurker-folder-crash-{backend}-{fixture.transaction}'
+    fixture.point = vars(case).get('fuse_parent', fixture.backing_parent) / 'mounted vault'
     runtime = case.operation("folder-recovery-runtime", [inputs.tools["python"], "-I", "-S", "-B", "-c", RUNTIME],
                              case.work, fixture.environment, timeout_seconds=30)
     if runtime["status"] == "completed" and runtime["exit"] != 0 and not case.retained:

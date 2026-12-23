@@ -557,7 +557,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
     if qa and host.id == "macos":
         from .macos.macos_guard import case_directory
         case_root = case_directory(job)
-    context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
+    context = {"inputs": inputs, "identity": identity, "test_in_home": host.test_in_home, "state": state, "roots": roots, "lock": owner,
                "confirmed_boot_history": tuple(boot_ids),
                "assigned_devices": (), "allow_reboot": host.allow_reboot,
                "allow_hardware_stress_tests": host.allow_hardware_stress_tests,

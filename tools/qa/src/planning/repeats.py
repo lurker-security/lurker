@@ -30,7 +30,8 @@ def runtime_inputs(host, preflight, assignment):
     platform = {field: identity[field] for field in ("system", "arch", "distribution", "distribution_release", "uid")}
     platform["kernel"] = host["kernel"]
     tools = sorted((tool["name"], tool["version"], tool["sha256"]) for tool in host["tools"])
-    settings = {"allow_hardware_stress_tests": assignment.get("allow_hardware_stress_tests", False),
+    settings = {"test_in_home": assignment.get("test_in_home", False),
+                "allow_hardware_stress_tests": assignment.get("allow_hardware_stress_tests", False),
                 "allow_physical_device_tests": assignment.get("allow_physical_device_tests", False),
                 "devices": assignment["devices"], "allow_reboot": assignment.get("allow_reboot", assignment.get("reboot_guest", False)),
                 "tool_ready": preflight["tool_ready"], "capabilities": {}}

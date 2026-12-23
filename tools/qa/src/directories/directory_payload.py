@@ -35,7 +35,8 @@ def directory_payload(request):
     private_directory(work)
     phase, mount = request['phase'], request['mount']
     if system == 'Linux':
-        target = str(work / 'payload/mount')
+        from ..linux.fuse_mounts import payload_parent
+        target = str(payload_parent(work) / 'mount')
         if not isinstance(mount, dict) or mount.get('mountpoint') != target or not writable_fuse(mount):
             raise ValueError('directory payload requires the assigned writable FUSE mount')
         workload = MountGuard(target, mount, os.getuid())

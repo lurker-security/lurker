@@ -151,7 +151,7 @@ class CrossMode:
         return prove_login_backing(self.source, self.claim, mount, row, self.login_sessions(), self.loop_records())
 
     def closed(self):
-        roots = (self.runtime, self.directory, userspace_directory())
+        roots = (self.runtime, self.directory, userspace_directory(), *self.mounts.values())
         return (not any(path.is_relative_to(root) for path, _ in mounts() for root in roots)
                 and not self.login_sessions() and not self.loop_records())
 
@@ -214,7 +214,7 @@ class CrossMode:
 
         def remaining():
             return [(p, r) for p, r in mounts() if p.is_relative_to(self.directory.parent)
-                    or p.is_relative_to(path.parent.parent)]
+                    or p.is_relative_to(path.parent.parent) or p.is_relative_to(target)]
 
         active = remaining()
         if (any(session.get(name) != value for name, value in expected.items()) or session["readonly"] is not False
@@ -268,7 +268,8 @@ class CrossMode:
         if self.retained:
             return False
         if self.claim is None:
-            return (not any(path.is_relative_to(self.runtime) or path.is_relative_to(self.directory) for path, _ in mounts())
+            roots = (self.runtime, self.directory, *self.mounts.values())
+            return (not any(path.is_relative_to(root) for path, _ in mounts() for root in roots)
                     and not self.login_sessions() and not os.path.lexists(self.source))
         if self.closed():
             return True
@@ -282,7 +283,9 @@ class CrossMode:
 def main():
     binary, sudo, losetup, directory, runtime = sys.argv[1:]
     os.umask(0o077)
+    from .fuse_mounts import payload_parent
     case = CrossMode(binary, sudo, losetup, Path(directory), Path(runtime))
+    case.mounts["unprivileged"] = payload_parent(case.directory.parent) / "unprivileged"
     facts = {}
     try:
         for name, passed in zip(STEPS, case.check()):

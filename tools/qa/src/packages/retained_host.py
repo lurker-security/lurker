@@ -139,6 +139,7 @@ class RetainedHost:
         self.plan, self.sha, self.bundle, self.request = plan, sha, bundle, request
         self.recipes = frozen['catalog']['recipes']
         self.transport, self.identity, self.job = transport, identity, job
+        self.test_in_home = host.test_in_home
         self.lock, self.owner, self.output = lock, owner, output
         self.expected = identity.record()
         self.binding = dict(schema=1, round=identifier, host=host_id, manifest_sha256=manifest)
