@@ -191,6 +191,8 @@ export component MainWindow inherits Window {
         : "";
     in-out property <[string]> method-labels;
     in-out property <int> method-index;
+    in-out property <int> method-overflow: -1;
+    in-out property <bool> methods-expanded;
     property <int> hovered-method: -1;
     property <int> inspected-method: hovered-method >= 0 ? hovered-method : method-index;
     out property <string> method-notice: !dialog-live && inspected-method >= 0 && inspected-method < method-reasons.length
@@ -198,7 +200,7 @@ export component MainWindow inherits Window {
     callback choose-variant(int);
     changed session-dialog => { if session-dialog { form-keys.focus(); } }
     changed tab => { nav.viewport-y = 0; }
-    changed action => { form.viewport-y = 0; root.hovered-method = -1; }
+    changed action => { form.viewport-y = 0; root.hovered-method = -1; root.methods-expanded = false; }
     changed method => { form.viewport-y = 0; }
 
     property <length> form-height: (258px + root.fields.length * 58px
@@ -366,6 +368,7 @@ export component MainWindow inherits Window {
                         if root.group != "Recipients" && root.group != "Signatures": ChoiceRow {
                             label: "Method"; options: root.method-labels; reasons: root.method-reasons;
                             selected: root.method-index; busy: root.busy;
+                            overflow-index: root.method-overflow; expanded <=> root.methods-expanded;
                             hovered(i, inside) => {
                                 if inside { root.hovered-method = i; }
                                 else if root.hovered-method == i { root.hovered-method = -1; }

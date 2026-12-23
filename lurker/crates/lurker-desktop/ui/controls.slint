@@ -374,6 +374,9 @@ export component ChoiceRow inherits Rectangle {
     in property <int> selected;
     in property <bool> busy;
     in property <bool> inset;
+    in property <int> overflow-index: -1;
+    in-out property <bool> expanded;
+    property <bool> collapsed: overflow-index >= 0 && !expanded && selected != overflow-index;
     callback choose(int);
     callback hovered(int, bool);
     property <length> gap: 8px * Style.z;
@@ -402,12 +405,18 @@ export component ChoiceRow inherits Rectangle {
     for item[i] in root.options: ModeChoice {
         x: caption.x + root.label-width + mod(i, root.columns) * (root.button-width + root.gap);
         y: root.controls-top + floor(i / root.columns) * (Style.control-height + root.gap);
-        width: root.button-width;
-        label: item;
+        width: root.collapsed && i == root.overflow-index ? root.button-width / 2 : root.button-width;
+        label: root.collapsed && i == root.overflow-index ? "..." : item;
+        accessible-label: root.collapsed && i == root.overflow-index ? "Show " + item : self.label + (self.selected ? ", selected" : "") + (self.reason == "" ? "" : ", " + self.reason);
         selected: root.selected == i;
         busy: root.busy;
-        reason: i < root.reasons.length ? root.reasons[i] : "";
-        hovered(inside) => { root.hovered(i, inside); }
-        choose => { if !self.selected { root.choose(i); } }
+        reason: root.collapsed && i == root.overflow-index ? "" : i < root.reasons.length ? root.reasons[i] : "";
+        hovered(inside) => {
+            root.hovered(i, inside && !(root.collapsed && i == root.overflow-index));
+        }
+        choose => {
+            if root.collapsed && i == root.overflow-index { root.expanded = true; }
+            else if !self.selected { root.choose(i); }
+        }
     }
 }

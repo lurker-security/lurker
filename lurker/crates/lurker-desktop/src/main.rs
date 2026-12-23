@@ -729,6 +729,44 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
+    fn linux_luks1_button_reveals_before_selecting() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        w.invoke_choose_action("create".into());
+        w.set_method_reasons(Default::default());
+        assert_eq!(w.get_methods().iter().map(|m| m.to_string()).collect::<Vec<_>>(),
+            ["veracrypt", "luks2", "luks1"]);
+        assert_eq!(w.get_method(), "luks2");
+        assert_eq!(w.get_method_overflow(), 2);
+        assert!(!w.get_methods_expanded());
+        render(&surface);
+        snapshot(&surface, "vault-methods-collapsed");
+        click(&w, 720., 213.);
+        render(&surface);
+        assert!(w.get_methods_expanded());
+        assert_eq!(w.get_method(), "luks2");
+        snapshot(&surface, "vault-methods-expanded");
+        click(&w, 720., 213.);
+        render(&surface);
+        assert_eq!(w.get_method(), "luks1");
+        w.invoke_choose_action("open".into());
+        render(&surface);
+        assert!(!w.get_methods_expanded());
+        assert_eq!(w.get_methods().row_data(0).unwrap(), "veracrypt");
+        assert_eq!(w.get_method(), "Automatic");
+        w.invoke_choose_method("luks1".into());
+        assert_eq!(w.get_method(), "luks1");
+        w.invoke_change_tab(2);
+        assert_eq!(w.get_method_overflow(), -1);
+        w.hide().unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
     fn filesystem_popup_ignores_disabled_rows_and_applies_enabled_choices() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let surface = setup_test_window();

@@ -70,6 +70,18 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (methods(spec, tab, os), action)
     };
     let spec = action.spec();
+    if tab == 0 {
+        if let Some(index) = options.iter().position(|m| *m == "veracrypt") {
+            let method = options.remove(index);
+            options.insert(0, method);
+        }
+    }
+    if tab == 0 && os == "linux" {
+        if let Some(index) = options.iter().position(|m| *m == "luks1") {
+            let method = options.remove(index);
+            options.push(method);
+        }
+    }
     let name = spec.name;
     if action == Session || !spec.accepts("method") {
         options.clear()
@@ -78,10 +90,21 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         Open | Mount | Close | Unmount | MetadataDump | Check
     ) && tab != 2
     {
-        options.insert(0, "Automatic")
+        let index = usize::from(tab == 0 && options.first() == Some(&"veracrypt"));
+        options.insert(index, "Automatic")
     }
+    let default = lurker_core::actions::method_name(lurker_core::VolumeType::default_create());
     let method = choice
         .filter(|m| options.contains(m))
+        .or_else(|| {
+            if options.contains(&"Automatic") {
+                Some("Automatic")
+            } else if action == Create && tab == 0 && options.contains(&default) {
+                Some(default)
+            } else {
+                None
+            }
+        })
         .or_else(|| options.first().copied())
         .unwrap_or("");
     let unified = matches!(spec.group, "Keys" | "Metadata");
@@ -111,6 +134,9 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
             .into(),
         );
     }
+    window.set_method_overflow(if os == "linux" && tab == 0 {
+        options.iter().position(|m| *m == "luks1").map_or(-1, |i| i as i32)
+    } else { -1 });
     window.set_method_index(options.iter().position(|m| *m == method).unwrap_or(0) as i32);
     window.set_method_labels(strings(options.iter().map(|m| navigation::method_label(m))));
     let noun = ["vault", "directory", "file", "file"][tab as usize];
@@ -754,17 +780,16 @@ mod tests {
     }
 
     #[test]
-    fn initial_vault_matches_each_hosts_native_cli_default() {
-        for (os, method) in [
-            ("linux", "luks2"),
-            ("macos", "apple"),
-            ("freebsd", "geli"),
-            ("netbsd", "cgd"),
-            ("openbsd", "softraid"),
-            ("dragonfly", "luks1"),
-        ] {
-            assert_eq!(methods(Create.spec(), 0, os).first(), Some(&method), "{os}");
+    fn veracrypt_is_first_for_available_vault_methods() {
+        for os in ["linux", "macos", "freebsd", "openbsd", "netbsd", "dragonfly"] {
+            for spec in lurker_core::actions::ACTIONS {
+                let choices = methods(spec, 0, os);
+                if choices.contains(&"veracrypt") {
+                    assert_eq!(choices.first(), Some(&"veracrypt"), "{os} {}", spec.name);
+                }
+            }
         }
+        assert_eq!(methods(Create.spec(), 0, "netbsd"), ["cgd"]);
     }
 
     #[test]

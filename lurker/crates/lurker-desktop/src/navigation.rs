@@ -39,12 +39,17 @@ pub fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
             _ => true,
         })
         .collect::<Vec<_>>();
-    let preferred = lurker_core::VolumeType::default_create_for(os);
+    let preferred = if tab == 0 && result.contains(&"veracrypt") {
+        lurker_core::VolumeType::Veracrypt
+    } else {
+        lurker_core::VolumeType::default_create_for(os)
+    };
     if let Some(i) = result
         .iter()
         .position(|m| volume_type(m) == Some(preferred))
     {
-        result.swap(0, i)
+        let method = result.remove(i);
+        result.insert(0, method);
     }
     result
 }
