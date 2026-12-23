@@ -25,7 +25,7 @@ data in a temporary directory. Some files are necessary to unlock a vault.
 | `/var/run/lurker/` | FreeBSD | Filesystem initialization and optional shutdown operations |
 | `/var/db/lurker/` | NetBSD, OpenBSD | Physical CGD parameters on NetBSD, physical RAID1C descriptors and CryFS integrity data on OpenBSD |
 | `/tmp/lurker/` | Linux, BSD | Temporary work |
-| `/private/tmp/lurker/` | macOS | Temporary work. The patched XFS formatter can also create this directory. |
+| `/private/tmp/lurker/` | macOS | Temporary work. |
 | `~/.lurker/run/` | All | Private backend state and internal mounts |
 | `~/.lurker/session/` | All | Disposable records for the user who started the operation |
 | `/run/lurker-run/0/` | Linux | Privileged backend state |
@@ -124,15 +124,11 @@ the private session directory and opens the filesystem log. The patched
 filesystem driver writes the log output and creates the readiness and
 shutdown records inside that directory.
 
-On macOS, the patched XFS formatter can create `/private/tmp/lurker/`
-if it is absent. It creates a scratch file there and removes the name
-while the file is open.
+On macOS, Lurker passes its private run directory to the XFS formatter.
+The formatter creates `xfs-scratch-XXXXXX` there. It removes the name
+before it uses the file.
 
 ## Operating system services
-
-| File | Creator and use |
-| --- | --- |
-| `/etc/rc.conf.local` | On OpenBSD, `rcctl` can create or change this shared file when the Lurker installation or removal hook enables or disables the service. |
 
 External programs and operating system services can create additional
 caches, logs and temporary files. Their paths depend on the host configuration.
