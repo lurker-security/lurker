@@ -68,13 +68,11 @@ fn invalid_options_and_actions_fail_without_crypto_tools() {
 fn missing_tools_are_reported_before_creating_a_file() {
     let dir = lurker_core::temporary_directory().unwrap().join(format!("lurker-cli-{}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
-    for verb in ["create", "encrypt"] {
-        let file = dir.join(format!("{verb}.img"));
-        let out = cli(&[verb, "--size", "256MiB", file.to_str().unwrap()]);
-        assert!(!out.status.success());
-        assert!(String::from_utf8_lossy(&out.stderr).contains("cryptsetup"));
-        assert!(!file.exists());
-    }
+    let file = dir.join("create.img");
+    let out = cli(&["create", "--size", "256MiB", file.to_str().unwrap()]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("cryptsetup"));
+    assert!(!file.exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -100,26 +98,35 @@ fn help_and_usage_have_the_same_contract() {
         ] {
             let marker = format!("<tr id=\"{group}-{}\">", spec.name);
             let count = guide.matches(&marker).count();
-            // Storage aliases share the create and mount rows.
-            if group != "file" && matches!(spec.name, "encrypt" | "decrypt") {
-                assert_eq!(count, 0);
-                assert!(spec
-                    .methods
-                    .split_whitespace()
-                    .any(|m| methods.split_whitespace().any(|p| p == m)));
-                continue;
-            }
             let expected = usize::from(methods.split_whitespace().any(|m| spec.supports(m)));
             assert_eq!(count, expected, "{marker}");
             rows += count;
         }
     }
-    assert_eq!(rows, 46);
+    assert_eq!(rows, 44);
 }
+#[test]
+fn file_commands_reject_storage_before_dispatch() {
+    for verb in ["encrypt", "decrypt"] {
+        let help = cli(&[verb, "--help"]);
+        let text = String::from_utf8(help.stdout).unwrap();
+        assert!(text.contains("INPUT OUTPUT") && text.contains("age gnupg openssl"));
+        assert!(!text.contains("Storage") && !text.contains("--mode"));
+        for method in ["luks2", "cryfs"] {
+            let result = cli(&[verb, "--method", method, "source", "destination"]);
+            assert!(!result.status.success());
+            assert!(String::from_utf8_lossy(&result.stderr).contains("Unsupported method"));
+        }
+    }
+    assert!(!cli(&["encrypt", "source"]).status.success());
+}
+
 #[test]
 fn reject_retired_names() {
     for action in [
         "createvc",
+        "suspend",
+        "resume",
         "umount",
         "keyslots",
         "add-key",

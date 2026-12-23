@@ -152,13 +152,6 @@ impl Request {
                 }
                 cmd.arg("restore").arg(copy);
             }
-            Suspend => {
-                cmd.arg("suspend");
-            }
-            Resume => {
-                cmd.arg("resume");
-                input = credential(&mut cmd, current, secrets)?;
-            }
             TestKey => {
                 verify(
                     provider,

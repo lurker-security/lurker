@@ -3,7 +3,7 @@
 use crate::{logic::strings, navigation, SessionKind, SessionRow};
 use lurker_core::{
     actions::Action::{self, *},
-    ActiveVolume, PrivilegeMode,
+    ActiveVolume,
 };
 use slint::Model;
 
@@ -12,8 +12,6 @@ fn label(action: Action, tab: i32) -> &'static str {
         Create => "Create",
         Open => "Open",
         Mount => "Mount",
-        Suspend => "Suspend",
-        Resume => "Resume",
         Unmount => "Unmount",
         Close => "Close",
         _ => navigation::variant_title(action, tab),
@@ -33,9 +31,6 @@ fn options(tab: i32, live: Option<&ActiveVolume>, os: &str) -> Vec<Action> {
             let mut choices = Vec::new();
             if v.mountpoint.is_none() && !v.suspended {
                 choices.push(Mount);
-            }
-            if v.privilege_mode == PrivilegeMode::Privileged {
-                choices.push(if v.suspended { Resume } else { Suspend });
             }
             if v.mountpoint.is_some() {
                 choices.push(Unmount);
@@ -150,6 +145,7 @@ pub fn merge(live: &[ActiveVolume], old: &slint::ModelRc<SessionRow>) -> Vec<Ses
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lurker_core::PrivilegeMode;
     #[test]
     fn menus_follow_backend_and_state() {
         let mut v: ActiveVolume = serde_json::from_value(serde_json::json!({
@@ -163,11 +159,11 @@ mod tests {
                 .filter(|a| a.spec().group == "Core")
                 .collect::<Vec<_>>()
         };
-        assert_eq!(core(&v), [Mount, Suspend, Close]);
+        assert_eq!(core(&v), [Mount, Close]);
         v.mountpoint = Some("/mount".into());
-        assert_eq!(core(&v), [Suspend, Unmount, Close]);
+        assert_eq!(core(&v), [Unmount, Close]);
         v.suspended = true;
-        assert_eq!(core(&v), [Resume, Unmount, Close]);
+        assert_eq!(core(&v), [Unmount, Close]);
         v.suspended = false;
         v.privilege_mode = PrivilegeMode::Unprivileged;
         assert_eq!(core(&v), [Unmount, Close]);

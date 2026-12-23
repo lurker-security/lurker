@@ -187,52 +187,7 @@ impl Request {
         Ok(format!("Replaced slot {old} with verified slot {next}."))
     }
 
-    fn mapping(&self, secrets: &Secrets) -> AppResult<String> {
-        let target = &self.paths[0];
-        let sessions = crate::list_active_volumes()?;
-        let mut matching = sessions.iter().filter(|v| {
-            super::matches_session(v, target)
-                && v.mapper_path.starts_with("/dev/mapper")
-                && v.mapper_name.starts_with("lurker_")
-        });
-        let volume = matching
-            .next()
-            .ok_or_else(|| AppError::new("Select an active Lurker LUKS mapping."))?;
-        if matching.next().is_some() {
-            return Err(AppError::new("Ambiguous session."));
-        }
-        let name = &volume.mapper_name;
-        let status = run_piped(tool("status")?.arg(name), &[])?;
-        let text = String::from_utf8_lossy(&status);
-        let field = |key: &str| {
-            text.lines()
-                .find_map(|l| l.trim().strip_prefix(key).map(str::trim))
-        };
-        let method = field("type:").unwrap_or("").to_ascii_lowercase();
-        if !matches!(method.as_str(), "luks1" | "luks2")
-            || self.method().is_some_and(|m| m != method)
-        {
-            return Err(AppError::new("Target is not the expected LUKS mapping."));
-        }
-        match self.action {
-            Suspend => {
-                run_piped(tool("luksSuspend")?.arg(name), &[])?;
-            }
-            Resume => {
-                let input = auth(self, secrets, false)?;
-                let mut cmd = tool("luksResume")?;
-                key(&mut cmd, &input);
-                run_piped(cmd.arg(name), &input)?;
-            }
-            _ => unreachable!(),
-        }
-        Ok(format!("{} complete for {name}.", self.action.spec().name))
-    }
-
     pub(super) fn luks(&self, kind: VolumeType, secrets: &Secrets) -> AppResult<String> {
-        if matches!(self.action, Suspend | Resume) {
-            return self.mapping(secrets);
-        }
         let source = self.paths[0].canonicalize().map_err(io_error)?;
         if crate::linux::source_kind_for_path(&source).is_none() {
             return Err(AppError::new("Select a file or device."));

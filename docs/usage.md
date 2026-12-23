@@ -67,12 +67,12 @@ Keep `lurker-run/` intact while storage is active.
 
 Choose `--method` to select a format. Files require a binary size such as `512MiB`. Device creation uses the entire selected device or partition, requires `--force` and destroys existing data. Directory creation takes no size. Use `--cipher aes|serpent|twofish` for LUKS or VeraCrypt and `--filesystem NAME` on platforms that offer a choice. Mount access follows the filesystem and driver. Choose an empty mountpoint.
 
-For vaults and directories `encrypt` initializes storage and `decrypt` mounts it. Neither operation converts existing plaintext files in place. To move data between methods, mount both locations, copy the files and verify the copy before deleting any originals.
+Use `create` to initialize a vault or encrypted directory and `mount` to access its contents. To move data between methods, mount both locations, copy the files and verify the copy before deleting any originals.
 
 ### LUKS and VeraCrypt file modes
 
 Use `--mode privileged` or `--mode unprivileged` for a regular file with
-`create`, `open`, `mount` or the vault forms of `encrypt` and `decrypt`.
+`create`, `open` or `mount`.
 The choice applies to one operation. After closing the vault you can open
 the same file in another supported mode without conversion.
 
@@ -406,11 +406,11 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 
 ## CLI action reference
 
-**30 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
+**28 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Removed actions](#3-removed-actions)
 
-✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.
+✓ means at least one method applies. — means none. Value estimates user benefit. Coverage depends on the host and provider.
 
 ### 1. Main actions
 
@@ -421,10 +421,8 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 | `close` | ✓ | — | — | Critical | Unmount if needed, then lock |
 | `mount` | ✓ | ✓ | — | Critical | Expose a plaintext view |
 | `unmount` | ✓ | ✓ | — | Critical | Unmount and lock |
-| `encrypt` | → create | → create | ✓ | Critical | Create encrypted storage or encrypt a file |
-| `decrypt` | → mount | → mount | ✓ | Critical | Mount encrypted storage or decrypt a file |
-| `suspend` | ✓ | — | — | Medium | Block I/O and evict keys |
-| `resume` | ✓ | — | — | Medium | Reauthenticate and resume I/O |
+| `encrypt` | — | — | ✓ | Critical | Encrypt a file |
+| `decrypt` | — | — | ✓ | Critical | Decrypt a file |
 | `session` | ✓ | ✓ | — | High | List or inspect tracked sessions |
 | `addKey` | ✓ | — | — | High | Enroll a new credential |
 | `removeKey` | ✓ | — | — | High | Remove a slot, preserving access |
@@ -449,9 +447,7 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 
 - `lurker scramble FILE` and `lurker shred FILE` require typing the action name at a terminal. Both overwrite one regular file without an encryption method. Earlier copies may survive on SSDs, in snapshots or in backups.
 
-- For vaults and directories, `encrypt` runs `create` with the same options and overwrite rules. It initializes empty storage.
-- For vaults and directories, `decrypt` runs `mount` with `SOURCE MOUNTPOINT`. The source stays encrypted. Use `unmount` to end access. To unlock a vault without mounting, use `open`.
-- For individual files, `encrypt` and `decrypt` take `INPUT OUTPUT` and write a separate file. If `decrypt` cannot distinguish a file from a vault or directory, specify `--method`.
+- For individual files, `encrypt` and `decrypt` take `INPUT OUTPUT` and write a separate file. Decryption can detect a supported file header.
 - `close` refuses busy storage by default. `--force` requests a native forced close where supported. Unsaved writes can be lost.
 - Save a binary copy of the original header before running `metadataRepair`. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use `metadataRestore` to restore a known-good backup.
 - `generateKeyFile` and `generatePassphrase` need no method. `generateKeyPair` requires `--method age|gnupg|openssl`. CMS recipients also need a matching X.509 certificate.
@@ -467,10 +463,8 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `close` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
 | `mount` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `unmount` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `encrypt` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
-| `decrypt` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
-| `suspend` | LUKS, GELI | — | — |
-| `resume` | LUKS, GELI | — | — |
+| `encrypt` | — | — | age, GnuPG, CMS |
+| `decrypt` | — | — | age, GnuPG, CMS |
 | `session` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `addKey` | LUKS, GELI | — | — |
 | `removeKey` | LUKS, GELI | — | — |

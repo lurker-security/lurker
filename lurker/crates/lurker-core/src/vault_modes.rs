@@ -149,8 +149,8 @@ pub fn closing(action: Action) -> bool {
 fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice {
     use Action::*;
     use Mode::*;
-    let create = matches!(action, Create | Encrypt);
-    let mount = matches!(action, Mount | Decrypt);
+    let create = action == Create;
+    let mount = action == Mount;
     let mut c = Choice {
         platform: os.to_owned(),
         build_version: env!("CARGO_PKG_VERSION"),
@@ -186,7 +186,7 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> C
     if !eligible(os, kind)
         || !matches!(
             action,
-            Open | Create | Mount | Encrypt | Decrypt | Close | Unmount
+            Open | Create | Mount | Close | Unmount
         )
         || mode == Unknown
     {
@@ -500,8 +500,6 @@ mod tests {
                 Action::Open,
                 Action::Mount,
                 Action::Create,
-                Action::Encrypt,
-                Action::Decrypt,
             ] {
                 for (mode, want) in [(Mode::Privileged, privileged), (Mode::Unprivileged, user)] {
                     assert_eq!(file_modes(os, kind).contains(&mode), want, "{os} {kind}");

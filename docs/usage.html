@@ -94,7 +94,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <header>
 <div class="eyebrow">Command reference · 2026-12-18</div>
 <h1>Lurker CLI actions</h1>
-<p>Select a check mark or alias to see the Lurker command and its native equivalents. Method headings link to the tool references.</p>
+<p>Select a check mark to see the Lurker command and its native equivalents. Method headings link to the tool references.</p>
 <nav aria-label="CLI reference">
 <a href="#cli-action-reference">Actions by category</a>
 <a href="#commands">Search commands</a>
@@ -106,9 +106,9 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>30 public actions.</strong> Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
+<p><strong>28 public actions.</strong> Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
 <p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-removed-actions">Removed actions</a></p>
-<p>✓ means at least one method applies. → points to the action an alias runs. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
+<p>✓ means at least one method applies. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
 <div class="table-wrap actions" role="region" aria-label="Main actions" tabindex="0">
 <table>
@@ -121,10 +121,8 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>close</code></th><td><a href="#vault-close" aria-label="close · vault">✓</a></td><td>—</td><td>—</td><td>Critical</td><td>Unmount if needed, then lock</td></tr>
 <tr><th scope="row"><code>mount</code></th><td><a href="#vault-mount" aria-label="mount · vault">✓</a></td><td><a href="#directory-mount" aria-label="mount · directory">✓</a></td><td>—</td><td>Critical</td><td>Expose a plaintext view</td></tr>
 <tr><th scope="row"><code>unmount</code></th><td><a href="#vault-unmount" aria-label="unmount · vault">✓</a></td><td><a href="#directory-unmount" aria-label="unmount · directory">✓</a></td><td>—</td><td>Critical</td><td>Unmount and lock</td></tr>
-<tr><th scope="row"><code>encrypt</code></th><td><a href="#vault-create" aria-label="encrypt · vault alias for create">→ create</a></td><td><a href="#directory-create" aria-label="encrypt · directory alias for create">→ create</a></td><td><a href="#file-encrypt" aria-label="encrypt · file">✓</a></td><td>Critical</td><td>Create encrypted storage or encrypt a file</td></tr>
-<tr><th scope="row"><code>decrypt</code></th><td><a href="#vault-mount" aria-label="decrypt · vault alias for mount">→ mount</a></td><td><a href="#directory-mount" aria-label="decrypt · directory alias for mount">→ mount</a></td><td><a href="#file-decrypt" aria-label="decrypt · file">✓</a></td><td>Critical</td><td>Mount encrypted storage or decrypt a file</td></tr>
-<tr><th scope="row"><code>suspend</code></th><td><a href="#vault-suspend" aria-label="suspend · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Block I/O and evict keys</td></tr>
-<tr><th scope="row"><code>resume</code></th><td><a href="#vault-resume" aria-label="resume · vault">✓</a></td><td>—</td><td>—</td><td>Medium</td><td>Reauthenticate and resume I/O</td></tr>
+<tr><th scope="row"><code>encrypt</code></th><td>—</td><td>—</td><td><a href="#file-encrypt" aria-label="encrypt · file">✓</a></td><td>Critical</td><td>Encrypt a file</td></tr>
+<tr><th scope="row"><code>decrypt</code></th><td>—</td><td>—</td><td><a href="#file-decrypt" aria-label="decrypt · file">✓</a></td><td>Critical</td><td>Decrypt a file</td></tr>
 <tr><th scope="row"><code>session</code></th><td><a href="#vault-session" aria-label="session · vault">✓</a></td><td><a href="#directory-session" aria-label="session · directory">✓</a></td><td>—</td><td>High</td><td>List or inspect tracked sessions</td></tr>
 <tr><th scope="row"><code>addKey</code></th><td><a href="#vault-addKey" aria-label="addKey · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Enroll a new credential</td></tr>
 <tr><th scope="row"><code>removeKey</code></th><td><a href="#vault-removeKey" aria-label="removeKey · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Remove a slot, preserving access</td></tr>
@@ -149,9 +147,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </tbody>
 </table></div>
 <ul>
-<li>For vaults and directories, <code>encrypt</code> runs <code>create</code> with the same options and overwrite rules. It initializes empty storage. Mount both locations, copy the files and verify them before deleting originals.</li>
-<li>For vaults and directories, <code>decrypt</code> runs <code>mount</code> with <code>SOURCE MOUNTPOINT</code>. The source stays encrypted. Use <code>unmount</code> to end access. To unlock a vault without mounting, use <code>open</code>.</li>
-<li>For individual files, <code>encrypt</code> and <code>decrypt</code> take <code>INPUT OUTPUT</code> and write a separate file. If <code>decrypt</code> cannot distinguish a file from a vault or directory, specify <code>--method</code>.</li>
+<li>For individual files, <code>encrypt</code> and <code>decrypt</code> take <code>INPUT OUTPUT</code> and write a separate file. Decryption can detect a supported file header.</li>
 <li><code>lurker scramble FILE</code> and <code>lurker shred FILE</code> require typing the action name at a terminal. Both overwrite one regular file without an encryption method. Earlier copies may survive on SSDs, in snapshots or in backups.</li>
 <li><code>close</code> refuses busy storage by default. <code>--force</code> requests a native forced close where supported. Unsaved writes can be lost.</li>
 <li>Save a binary copy of the original header before running <code>metadataRepair</code>. It can fix certain metadata errors but cannot reconstruct destroyed key material. Use <code>metadataRestore</code> to restore a known-good backup.</li>
@@ -170,10 +166,8 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>close</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>mount</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>unmount</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>encrypt</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>decrypt</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>suspend</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>resume</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
+<tr><th scope="row"><code>encrypt</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>decrypt</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>session</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>addKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>removeKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
@@ -235,7 +229,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <div class="controls"><label for="filter">Find an action, method or option</label><input id="filter" type="search" placeholder="e.g. metadataDump, pefs testKey, --recipient" autocomplete="off"><span id="filter-status" role="status" aria-live="polite"></span></div>
 <div class="legend"><span><strong>[ ]</strong> Optional argument</span><span><strong>1. 2.</strong> Run in order, continuing only on success</span><span><strong>Lurker</strong> Managed by Lurker</span><span><strong>—</strong> Action does not apply</span></div>
 <section id="disk">
-<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="20">20 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
+<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="18">18 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
 <p class="section-note">Use <code>open</code> for an unlocked device or <code>mount</code> for a plaintext filesystem. Both <code>unmount</code> and <code>close</code> return a mounted vault to Closed.</p>
 <details>
 <summary>Command placeholders, encryption methods and shared options</summary>
@@ -268,7 +262,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/softraid.md">softraid RAID1C</a><small>bioctl</small></th>
 </tr></thead><tbody>
 <tr id="vault-create">
-<th scope="row"><code>create</code><small>Alias <code class="alias">encrypt</code></small><small>Initialization</small></th>
+<th scope="row"><code>create</code><small>Initialization</small></th>
 <td class="syntax">
 <code>lurker create <span>[--method METHOD]</span> [OPTIONS] FILE <span>--size SIZE</span> <span>[--force]</span></code>
 <code>lurker create <span>[--method METHOD]</span> [OPTIONS] DEVICE --force</code>
@@ -323,7 +317,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
 </tr>
 <tr id="vault-mount">
-<th scope="row"><code>mount</code><small>Alias <code class="alias">decrypt</code></small><small>Closed → Mounted</small></th>
+<th scope="row"><code>mount</code><small>Closed → Mounted</small></th>
 <td class="syntax">
 <code>lurker mount <span>[--method METHOD]</span> [OPTIONS] SOURCE MOUNTPOINT</code>
 <p><code>lurker decrypt --method luks2 vault.img view/</code> mounts the vault at <code>view/</code>. The image stays encrypted.</p>
@@ -356,38 +350,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>umount MOUNTPOINT</code></li><li><code>cgdconfig -u CGD</code></li></ol></td>
 <td class="method"><ol><li><code>umount MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
 <td class="method"><ol><li><code>umount MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
-</tr>
-<tr id="vault-suspend">
-<th scope="row"><code>suspend</code><small>Pause access</small></th>
-<td class="syntax">
-<code>lurker suspend TARGET</code>
-<p>Block I/O and evict the active keys while keeping the mapping. Keep the tools and credentials for <code>resume</code> accessible outside the vault. Cached plaintext can persist.</p>
-</td>
-<td class="method"><code>cryptsetup luksSuspend NAME</code><small>Keep the resume tools outside the suspended mapping.</small></td>
-<td class="method"><code>cryptsetup luksSuspend NAME</code><small>Keep the resume tools outside the suspended mapping.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>geli suspend PROVIDER</code><small>Requires a persistent provider.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-</tr>
-<tr id="vault-resume">
-<th scope="row"><code>resume</code><small>Restore access</small></th>
-<td class="syntax">
-<code>lurker resume TARGET</code>
-<p>Authenticate to reload keys and resume I/O on the suspended mapping.</p>
-</td>
-<td class="method"><code>cryptsetup luksResume NAME</code></td>
-<td class="method"><code>cryptsetup luksResume NAME</code></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>geli resume PROVIDER</code></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="vault-session">
 <th scope="row"><code>session</code><small>Active vaults</small></th>
@@ -626,7 +588,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/pefs.md">PEFS</a><small>FreeBSD pefs</small></th>
 </tr></thead><tbody>
 <tr id="directory-create">
-<th scope="row"><code>create</code><small>Alias <code class="alias">encrypt</code></small><small>New → Closed</small></th>
+<th scope="row"><code>create</code><small>New → Closed</small></th>
 <td class="syntax">
 <code>lurker create <span>--method METHOD</span> <span>[--key-file FILE]</span> DIRECTORY</code>
 <p><code>lurker encrypt --method gocryptfs private/</code> creates an empty store. Mount it and copy files into the plaintext view to encrypt them.</p>
@@ -639,7 +601,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>mkdir -m 700 DIRECTORY</code></li><li><code>ln -s aes256-xts:600000 DIRECTORY/.pefs.conf</code></li><li><code>pefs addchain <span>-fZ</span> <span>-a aes256-xts</span> <span>-i 600000</span> <span>[-p -k FILE]</span> DIRECTORY</code></li></ol><small>Set the profile and create a verifier in .pefs.db before loading any key.</small></td>
 </tr>
 <tr id="directory-mount">
-<th scope="row"><code>mount</code><small>Alias <code class="alias">decrypt</code></small><small>Closed → Mounted</small></th>
+<th scope="row"><code>mount</code><small>Closed → Mounted</small></th>
 <td class="syntax">
 <code>lurker mount <span>[--method METHOD]</span> <span>[--key-file FILE]</span> DIRECTORY MOUNTPOINT</code>
 <p><code>lurker decrypt --method gocryptfs private/ view/</code> exposes files at <code>view/</code> until you unmount. The files in <code>private/</code> stay encrypted.</p>
@@ -964,13 +926,12 @@ const sections = [...document.querySelectorAll('main section')].map(section => {
   const rows = [...section.querySelectorAll('tbody tr')].map(row => {
     const methods = headings.filter((_, i) => !row.cells[i + 2].classList.contains('empty'));
     const action = row.querySelector('th code').textContent.toLowerCase();
-    const alias = row.querySelector('th .alias')?.textContent.toLowerCase();
     const content = [section.querySelector('h2'), ...row.cells, ...methods.map(method => method.cell)]
       .map(cell => cell.textContent).join(' ').toLowerCase();
     const exclusiveOptions = new Map([...row.querySelectorAll('td[data-exclusive-option]')].map(cell =>
       [cell.dataset.exclusiveOption, headings[cell.cellIndex - 2].names]
     ));
-    return { row, action, alias, content, exclusiveOptions, names: methods.flatMap(method => method.names) };
+    return { row, action, content, exclusiveOptions, names: methods.flatMap(method => method.names) };
   });
   return { id: section.id, rows, count: section.querySelector('.count'), methods: headings.length };
 });
@@ -982,12 +943,12 @@ function filterRows() {
   const shown = new Set();
   for (const { id, rows, count, methods } of sections) {
     let visible = 0;
-    for (const { row, action, alias, content, names, exclusiveOptions } of rows) {
+    for (const { row, action, content, names, exclusiveOptions } of rows) {
       const option = terms.find(term => exclusiveOptions.has(term));
       const eligibleMethods = exclusiveOptions.get(option) || names;
       row.hidden = !terms.every(term => {
         if (scopes.has(term)) return scopes.get(term) === id;
-        if (actions.has(term)) return term === action || term === alias;
+        if (actions.has(term)) return term === action;
         if (methodNames.has(term)) return eligibleMethods.includes(term);
         return content.includes(term);
       });

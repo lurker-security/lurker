@@ -65,11 +65,11 @@ fn help(name: Option<&str>) -> AppResult<()> {
         }
         use Action::*;
         match spec.action {
-            Create|Encrypt => line!("\nStorage   lurker {} --method METHOD [--size SIZE] SOURCE\nFiles require --size. Devices require --force. Directories take neither.",name),
+            Create => line!("\nStorage   lurker {} --method METHOD [--size SIZE] SOURCE\nFiles require --size. Devices require --force. Directories take neither.",name),
             Session => line!("\nlurker session [list] [--json]\nlurker session status TARGET [--json]\nSelect a tracked source, mapping or mountpoint."),
             Open => line!("\nOpen leaves the vault unlocked without mounting a filesystem."),
             Close => line!("\nUnmount before locking. Busy volumes stay open unless native --force succeeds."),
-            Mount|Decrypt => line!("\nStorage   lurker {} [--method METHOD] SOURCE MOUNTPOINT\nChoose --method veracrypt for an unidentified VeraCrypt volume.",name),
+            Mount => line!("\nStorage   lurker {} [--method METHOD] SOURCE MOUNTPOINT\nChoose --method veracrypt for an unidentified VeraCrypt volume.",name),
             ChangeKey => line!("\nLUKS requires --key-slot."),
             GeneratePassphrase => line!("\nThe default is a URL-safe password. Choose character sets to include at least one character from each and exclude all others. Combine --space with another set."),
             GenerateKeyPair => line!("\nUse --output for age or OpenSSL, --user-id for GnuPG."),

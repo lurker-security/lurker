@@ -75,12 +75,6 @@ pub(crate) fn geli_maintenance(
     let path = req.paths[0]
         .canonicalize()
         .map_err(|e| AppError::io("Resolve GELI source", e))?;
-    if matches!(req.action, Suspend | Resume) {
-        if !path.starts_with("/dev") {
-            return Err(AppError::new("Select an active GELI provider under /dev."));
-        }
-        return req.geli_provider(&path, secrets);
-    }
     if !path.is_file() {
         native::physical_device(&path)?;
         if matches!(

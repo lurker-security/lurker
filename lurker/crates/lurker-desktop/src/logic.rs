@@ -75,7 +75,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         options.clear()
     } else if matches!(
         action,
-        Open | Mount | Close | Unmount | MetadataDump | Decrypt | Check
+        Open | Mount | Close | Unmount | MetadataDump | Check
     ) && tab != 2
     {
         options.insert(0, "Automatic")
@@ -306,7 +306,7 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             Create => ("Destination", "save", "New container path or device"),
             Check if file => ("Input file", "file", "Leave blank to check a key"),
             Unmount if directory => ("Target", "folder", "Encrypted directory or mount point"),
-            Unmount | Suspend | Resume => ("Target", "text", "Source, mapping or mountpoint"),
+            Unmount => ("Target", "text", "Source, mapping or mountpoint"),
             _ if file => ("Input file", "file", "Choose a regular file"),
             _ if directory => ("Directory", "folder", "Encrypted directory path"),
             _ => ("Source", "file", "Container path or device"),
@@ -478,7 +478,7 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     } else {
         matches!(
             a,
-            Open | Mount | Resume | AddKey | RemoveKey | ChangeKey | TestKey
+            Open | Mount | AddKey | RemoveKey | ChangeKey | TestKey
         )
     };
     let new = if file {

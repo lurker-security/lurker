@@ -12,7 +12,7 @@ fn scope(tab: i32, action: Action, source: &Path) -> bool {
     tab == 0
         && matches!(
             action,
-            Action::Create | Action::Open | Action::Mount | Action::Encrypt | Action::Decrypt
+            Action::Create | Action::Open | Action::Mount
         )
         && !source.starts_with("/dev")
 }
@@ -99,7 +99,7 @@ pub fn refresh(w: &MainWindow) {
     let tagged = !field("tag").is_empty();
     let requested = Mode::parse(&w.get_requested_mode());
     let credential = vault_modes::Credential::from_keyfile(w.get_auth() == "Keyfile");
-    let cipher = matches!(action, Action::Create | Action::Encrypt)
+    let cipher = (action == Action::Create)
         .then(|| CreateCipher::parse(&field("cipher").to_ascii_lowercase()).unwrap_or_default());
     w.set_mode_visible(typed);
     w.set_mode_blocked(true);

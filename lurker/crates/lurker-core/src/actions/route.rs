@@ -215,11 +215,11 @@ fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Privilege
     use PrivilegeMode::*;
     if !matches!(
         req.action,
-        Action::Create | Action::Encrypt | Action::Mount | Action::Open | Action::Decrypt
+        Action::Create | Action::Mount | Action::Open
     ) {
         return Ok(Privileged);
     }
-    let create = matches!(req.action, Action::Create | Action::Encrypt);
+    let create = req.action == Action::Create;
     let file = if create {
         !kind.is_directory() && storage_kind(source)? == SourceKind::File
     } else {
@@ -324,13 +324,14 @@ impl Request {
             .paths
             .first()
             .ok_or_else(|| AppError::new("Supply a source or choose a file method."))?;
-        let create = matches!(action, Create | Encrypt);
-        let mount = matches!(action, Mount | Decrypt | Open);
+        let create = action == Create;
+        let mount = matches!(action, Mount | Open);
         let close = matches!(action, Unmount | Close);
-        if action == Encrypt && self.paths.len() == 2 {
-            return Err(AppError::new(
-                "File encryption requires --method age, gnupg or openssl.",
-            ));
+        if action == Decrypt {
+            return file_crypto::operations::detect(source)?
+                .and_then(FileBackend::parse)
+                .map(Route::File)
+                .ok_or_else(|| AppError::new("Unrecognized encrypted file. Choose --method age, gnupg or openssl."));
         }
         let mut kind = self.method().and_then(volume_type).unwrap_or_else(|| {
             if create {
@@ -369,16 +370,11 @@ impl Request {
                     }
                     kind = actual;
                 } else if kind == VolumeType::Auto
-                    && matches!(action, Decrypt | MetadataDump | Check)
+                    && matches!(action, MetadataDump | Check)
                 {
                     if let Some(backend) =
                         file_crypto::operations::detect(source)?.and_then(FileBackend::parse)
                     {
-                        if self.has("mode") {
-                            return Err(AppError::new(
-                                "--mode does not apply to single-file encryption.",
-                            ));
-                        }
                         return Ok(Route::File(backend));
                     }
                 }
@@ -651,27 +647,23 @@ mod tests {
 
     #[test]
     #[cfg(target_os = "linux")]
-    fn alias_and_unlock_routes_are_distinct() {
+    fn storage_and_file_actions_are_distinct() {
         let dir = crate::temporary_fixture().unwrap();
         let file = dir.path().join("container");
         let path = file.to_str().unwrap();
-        for spelling in ["create", "encrypt"] {
-            assert!(matches!(
-                route(&[spelling, "--size", "64MiB", path]).unwrap(),
-                Route::Storage(CommandAction::Create(_))
-            ));
-        }
+        assert!(matches!(route(&["create", "--size", "64MiB", path]).unwrap(),
+            Route::Storage(CommandAction::Create(_))));
         fs::write(path, b"LUKS\xba\xbe\0\x01").unwrap();
-        assert!(
-            matches!(route(&["open",path]).unwrap(),Route::Storage(CommandAction::Mount(c)) if c.open_only&&c.volume_type==VolumeType::Luks1)
-        );
+        assert!(matches!(route(&["open", path]).unwrap(),
+            Route::Storage(CommandAction::Mount(c)) if c.open_only && c.volume_type == VolumeType::Luks1));
+        assert!(matches!(route(&["mount", path, "mnt"]).unwrap(),
+            Route::Storage(CommandAction::Mount(c)) if !c.open_only));
         assert!(route(&["mount", path]).is_err());
         assert!(route(&["open", "--method", "luks2", path]).is_err());
-        for spelling in ["mount", "decrypt"] {
-            assert!(
-                matches!(route(&[spelling,path,"mnt"]).unwrap(),Route::Storage(CommandAction::Mount(c)) if !c.open_only)
-            );
-        }
+        assert!(route(&["decrypt", path, "mnt"]).is_err());
+        assert!(route(&["decrypt", dir.path().to_str().unwrap(), "mnt"]).is_err());
+        fs::write(path, b"age-encryption.org/v1\n").unwrap();
+        assert!(matches!(route(&["decrypt", path, "output"]).unwrap(), Route::File(FileBackend::Age)));
         fs::write(path, b"unidentified").unwrap();
         assert!(route(&["open", path]).is_err());
     }

@@ -57,7 +57,7 @@ def _vault_actions(system):
     # Skip Sessions. Selecting it would query the host for live volumes.
     yield from (("open", 171), ("close", 209), ("mount", 247), ("unmount", 285))
     if system in {"Linux", "FreeBSD"}:
-        yield from (("suspend", 323), ("resume", 361), ("add-key", 521), ("remove-key", 559),
+        yield from (("add-key", 521), ("remove-key", 559),
                     ("change-key", 597), ("test-key", 635), ("backup", 871), ("restore", 909))
         if system == "Linux":
             yield "repair", 947
