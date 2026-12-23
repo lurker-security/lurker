@@ -112,10 +112,6 @@ def pkg_package(system, prefix, work, files, version, description, paths):
                 "maintainer": "Lurker maintainers", "desc": description, "categories": ["security"],
                 "licenses": ["GPLv3"], "deps": dependencies,
                 "annotations": {system + "_version": osreldate}}
-    metadata["scripts"] = {
-        "post-install": "/bin/sh /usr/local/share/lurker/lurker_runtime install",
-        "pre-deinstall": "/bin/sh /usr/local/share/lurker/lurker_runtime remove",
-    }
     (meta / "+MANIFEST").write_text(json.dumps(metadata))
     plist = work / "plist"
     plist.write_text("@owner root\n@group wheel\n" + "\n".join(files) + "\n")
@@ -136,8 +132,6 @@ def netbsd_package(prefix, work, files, version, description, paths):
     plist = work / "plist"
     plist.write_text("@owner root\n@group wheel\n" + "\n".join(files) + "\n")
     with plist.open("a") as listing:
-        listing.write("@exec /bin/sh /usr/pkg/share/lurker/lurker_runtime install\n"
-                      "@unexec /bin/sh /etc/rc.d/lurker_runtime remove\n")
     args = ["/usr/sbin/pkg_create", "-c", "-Encrypted storage manager", "-d", "-" + description,
             "-B", str(build_info), "-f", str(plist), "-p", str(prefix), "-I", PREFIXES["NetBSD"],
             "-u", "root", "-g", "wheel"]
@@ -177,8 +171,6 @@ def openbsd_package(prefix, work, files, version, description, libraries, paths)
     plist = work / "plist"
     plist.write_text("@owner root\n@group wheel\n" + "\n".join(files) + "\n")
     with plist.open("a") as listing:
-        listing.write("@exec /bin/sh /usr/local/share/lurker/lurker_runtime install\n"
-                      "@unexec /bin/sh /etc/rc.d/lurker_runtime remove\n")
     ports = work / "ports"
     ports.mkdir()
     args = ["/usr/sbin/pkg_create", "-B", str(root), "-p", install, "-D", "FULLPKGPATH=security/lurker",

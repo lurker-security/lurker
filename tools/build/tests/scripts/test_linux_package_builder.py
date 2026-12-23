@@ -41,7 +41,7 @@ class NativeSelection(unittest.TestCase):
             image = work / "root"
             builder.copy_layout(self.prefix, image)
             config = "usr/lib/tmpfiles.d/lurker.conf"
-            self.assertEqual((image / config).read_bytes(), (Path(__file__).resolve().parents[4] / "lurker/native/linux/lurker.conf").read_bytes())
+            self.assertFalse((image / config).exists())
             desktop = {str(p.relative_to(image / "usr")) for p in (image / "usr/share").rglob("*") if p.is_file()}
             self.assertEqual(len(desktop), 13)
             self.assertEqual(desktop, set(builder.unix_paths().values()))
@@ -54,7 +54,7 @@ class NativeSelection(unittest.TestCase):
             with patch.object(builder, "glibc_floor", return_value="2.39"), patch.object(builder.subprocess, "run"):
                 builder.build_rpm(image, work / "candidate.rpm", "0.1.0", self.manifest, "fedora")
             files = (work / "lurker.spec").read_text().split("%files")[1].splitlines()
-            self.assertIn("/" + config, files)
+            self.assertNotIn("/" + config, files)
             self.assertEqual({line for line in files if line.startswith("/usr/share")}, {"/usr/" + p for p in desktop})
 
     def test_requires_the_bundled_filesystem_helper(self):

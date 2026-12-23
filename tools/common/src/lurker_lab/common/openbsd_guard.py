@@ -12,9 +12,6 @@ def root_path(value, directory=False, single=False):
         raise ValueError('administrator OpenBSD path is not canonical')
     for entry in (path, *path.parents):
         info = entry.lstat()
-        if (entry == Path('/var/run/lurker-run') and path.is_relative_to(entry / '0')
-                and info.st_uid == 0 and info.st_mode == stat.S_IFDIR | 0o1777):
-            continue
         # OpenBSD base files legitimately use group bin. Root ownership and
         # the absence of group/world write access define this native boundary.
         if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):

@@ -1,5 +1,10 @@
 # Unix staging and package inputs
 
+The installed core creates its [runtime and session directories](../../SPECS/ARCHITECTURE.md#sessions)
+on first use. Omit runtime startup scripts, tmpfiles rules and runtime
+installation hooks. The optional NetBSD ZFS test hook belongs to Env.
+
+
 From a clean checkout at an exact commit, `tools/build/packaging/build-unix.py` builds both
 products, builds missing private engines, and stages the applicable locked scope:
 

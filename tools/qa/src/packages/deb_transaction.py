@@ -257,12 +257,6 @@ def mutate_transaction(data, *, recovery_boot=None):
             require(control_tar.stat().st_size <= 2 * 1024**2, "candidate controls exceed their bound")
             with tarfile.open(control_tar, "r:") as archive:
                 members = [item for item in archive if item.name not in {".", "./"}]
-                for script in list(members):
-                    if script.name in {"postinst", "./postinst"}:
-                        expected = b"#!/bin/sh\nset -e\n/usr/bin/install -d -m 1777 /run/lurker-run /run/lurker-session\n"
-                        require(len(members) == 2 and script.isfile() and script.mode == 0o755
-                                and archive.extractfile(script).read() == expected, "unexpected runtime setup")
-                        members.remove(script)
                 require(len(members) == 1 and members[0].name in {"control", "./control"} and members[0].isfile(), "candidate has executable or unexpected package controls")
             metadata = subprocess.run(["/usr/bin/dpkg-deb", "-f", str(candidate), "Package", "Version", "Architecture"],
                                       stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, env=environment, timeout=30)

@@ -5,7 +5,7 @@ normal use. A directory entry covers its contents. Other components can
 write inside that directory. Angle brackets indicate variable path names.
 
 The inventory excludes package contents and destinations that the user
-selects. It includes files that installation hooks create or change.
+selects. Packages do not install a runtime service or prepare shared runtime directories.
 
 - **Linux** includes Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo.
 - **BSD** includes FreeBSD, NetBSD, OpenBSD and DragonFly BSD.
@@ -24,18 +24,18 @@ data in a temporary directory. Some files are necessary to unlock a vault.
 | `~/.config/lurker/` | All | Desktop appearance, saved only when the user selects a setting |
 | `/var/run/lurker/` | FreeBSD | Filesystem initialization and optional shutdown operations |
 | `/var/db/lurker/` | NetBSD, OpenBSD | Physical CGD parameters on NetBSD, physical RAID1C descriptors and CryFS integrity data on OpenBSD |
-| `/tmp/lurker/` | Linux, BSD | Temporary work and fallback storage |
+| `/tmp/lurker/` | Linux, BSD | Temporary work |
 | `/private/tmp/lurker/` | macOS | Temporary work. The patched XFS formatter can also create this directory. |
-| `<DARWIN_USER_CACHE_DIR>/lurker-run/` | macOS | Backend state |
-| `<DARWIN_USER_TEMP_DIR>/lurker-session/` | macOS | User session records |
-| `$XDG_RUNTIME_DIR/lurker-run/` | Linux, BSD | Fallback for backend state |
-| `$XDG_RUNTIME_DIR/lurker-session/` | Linux, BSD | Fallback for session records |
+| `~/.lurker/run/` | All | Private backend state and internal mounts |
+| `~/.lurker/session/` | All | Disposable records for the user who started the operation |
+| `/run/lurker-run/0/` | Linux | Privileged backend state |
+| `/var/run/lurker-run/0/` | BSD | Privileged backend state |
+| `/private/var/run/lurker-run/0/` | macOS | Privileged backend state |
 
-Lurker selects the runtime and session directories independently. If a
-system directory is absent, a non-root user can use a private
-`$XDG_RUNTIME_DIR`. For root and users without a valid private runtime
-directory, the fallback is a private directory under `/tmp/lurker/`.
-On macOS, the system supplies the cache and temporary paths for each user.
+The core creates private directories on first use. Clearing the session
+list leaves the actual volumes open. Keep runtime directories intact
+until close and recovery finish. Exclude the user runtime from backups
+and synchronization because mounts can expose decrypted data.
 
 ### Staging directories near user data
 
@@ -66,21 +66,6 @@ On macOS, the system supplies the cache and temporary paths for each user.
 On NetBSD, `cgdconfig` generates the CGD parameters. Lurker writes the
 parameter file. Lurker also creates the temporary exFAT image before
 `mkexfatfs` formats it.
-
-## Lurker installation and startup scripts
-
-| Top-level path | Platform | Creator and use |
-| --- | --- | --- |
-| `/run/lurker-run/` | Linux | Package hook or `systemd-tmpfiles` creates the parent for backend state |
-| `/run/lurker-session/` | Linux | Package hook or `systemd-tmpfiles` creates the parent for user session records |
-| `/var/run/lurker-run/` | BSD | The Lurker service script creates the parent for backend state |
-| `/var/run/lurker-session/` | BSD | The Lurker service script creates the parent for user session records |
-| `/usr/local/etc/rc.d/lurker_runtime` | FreeBSD, DragonFly BSD | The installation hook copies the startup script here |
-| `/etc/rc.d/lurker_runtime` | NetBSD, OpenBSD | The installation hook copies the startup script here |
-
-Lurker creates private directories for each user ID under the shared
-parents. Privileged backend operations use UID 0. Session records belong
-to the user who started the operation.
 
 ## Lurker adapters and patches in encryption engines
 

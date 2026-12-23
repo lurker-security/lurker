@@ -31,8 +31,7 @@ def repository_files(version, commit, architecture, glibc_floor):
               'SRC_URI="' + payload + '"\nS="${WORKDIR}/lurker-install"\nLICENSE="GPL-3"\n'
               'SLOT="0"\nKEYWORDS="~' + keyword + '"\nRESTRICT="fetch mirror strip"\nRDEPEND="\n'
               + ''.join('    ' + atom + '\n' for atom in requirements)
-              + '"\n\nsrc_install() {\n    cp -a usr "${ED}" || die "copying verified Lurker payload failed"\n}\n'
-              '\npkg_postinst() {\n    install -d -m 1777 "${EROOT}"/run/lurker-{run,session} || die\n}\n')
+              + '"\n\nsrc_install() {\n    cp -a usr "${ED}" || die "copying verified Lurker payload failed"\n}\n')
     return {**REPOSITORY, 'repository/app-crypt/lurker/lurker-' + version + '.ebuild': ebuild.encode()}, payload
 
 

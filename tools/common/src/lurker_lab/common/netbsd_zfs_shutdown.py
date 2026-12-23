@@ -45,8 +45,7 @@ printf '%s\n' "$device" | grep -Eq '^/dev/cgd(0|[1-9][0-9]{0,4})a$'
 
 [ "$(/sbin/zpool list -H -p -o guid,health "$pool")" = "$(printf '%s\tONLINE' "$guid")" ]
 link=/var/run/lurker-run/0/bsd/zfs-$pool/device
-[ "$(/usr/bin/find /var/run/lurker-run -prune -type d -user root -perm 1777 -print)" = /var/run/lurker-run ]
-for path in /var/run /var/run/lurker-run/0 /var/run/lurker-run/0/bsd "${link%/*}"; do
+for path in /var/run /var/run/lurker-run /var/run/lurker-run/0 /var/run/lurker-run/0/bsd "${link%/*}"; do
     trusted "$path" d
 done
 [ -L "$link" ] && [ "$(readlink "$link")" = "$device" ]
@@ -95,27 +94,13 @@ scripts=$(for rcd in ${rc_directories:-/etc/rc.d}; do test ! -d "$rcd" || echo "
 '''
 
 
-# NetBSD reverses the selected output of rcorder for shutdown. The package
-# startup script can warn about FILESYSTEMS even when it is not selected.
-SHUTDOWN_ORDER = r'''status=0
-order=$(rcorder -k shutdown ${rcshutdown_rcorder_flags:-} $scripts 2>&1) || status=$?
-if [ "$status" -ne 0 ]; then
-    warning=$(printf '%s\n' "$order" | grep -v '^/')
-    printf '%s\n' "$warning" >&2
-    test "$status" = 1
-    test "$warning" = "rcorder: requirement \`FILESYSTEMS' in file \`/etc/rc.d/lurker_runtime' has no providers."
-    if printf '%s\n' "$order" | grep -Fqx /etc/rc.d/lurker_runtime; then exit 1; fi
-fi
-printf '%s\n' "$order" | grep -Fx "$target"
-'''
-
-
-VERIFY = VERIFY_FILES + r"""order=$(rcorder -k shutdown ${rcshutdown_rcorder_flags:-} $scripts)
+SHUTDOWN_ORDER = r"""order=$(rcorder -k shutdown ${rcshutdown_rcorder_flags:-} $scripts)
 printf '%s\n' "$order" | grep -Fx "$target"
 """
+VERIFY = VERIFY_FILES + SHUTDOWN_ORDER
 
 
 def hook_command(sudo, action):
     if action != 'verify':
         raise ValueError('QA can only verify the installed NetBSD shutdown hook')
-    return [sudo, '-n', '/bin/sh', '-c', CHECK + VERIFY_FILES + SHUTDOWN_ORDER, 'lurker-netbsd-zfs-hook', action]
+    return [sudo, '-n', '/bin/sh', '-c', CHECK + VERIFY, 'lurker-netbsd-zfs-hook', action]

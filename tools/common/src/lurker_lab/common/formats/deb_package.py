@@ -17,7 +17,6 @@ from lurker_lab.common.formats.unix_stage import resolve_link
 from .linux_payload import DIRECTORIES, PUBLIC, validate_files
 
 
-POSTINST = b"#!/bin/sh\nset -e\n/usr/bin/install -d -m 1777 /run/lurker-run /run/lurker-session\n"
 DPKG_DEB = "/usr/bin/dpkg-deb"
 CONTROL_FIELDS = {"package", "version", "architecture", "section", "priority", "maintainer", "depends", "description", "installed-size"}
 DEPENDENCIES = {"libc6", "cryptsetup-bin", "btrfs-progs", "util-linux", "mount", "fuse3", "libfuse2t64", "libfuse3-4",
@@ -116,9 +115,6 @@ def inspect_deb(package, expected_sha256, expected_files, version, architecture,
     validate_files(expected_files)
     scratch.mkdir(mode=0o700)
     controls, contents = tar_inventory(native_tar(package, "ctrl-tarfile", scratch), control=True)
-    if "postinst" in controls:
-        if contents["postinst"] != POSTINST or not controls.pop("postinst").get("executable"):
-            raise ValueError("unexpected DEB maintainer scripts")
     if set(controls) != {"control"} or controls["control"].get("executable") is not False:
         raise ValueError("candidate package contains maintainer scripts or other executable control inputs")
     header = Parser().parsestr(contents["control"].decode("utf-8", errors="strict"))

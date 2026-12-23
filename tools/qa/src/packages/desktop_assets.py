@@ -21,8 +21,6 @@ def desktop_digests(prefix):
     hashes = icon_digests()
     hashes[ENTRY] = hashlib.sha256(asset_bytes("_assets/lurker.desktop")).hexdigest()
     assets = {prefix + path: hashes[name] for name, path in DESKTOP_ASSETS.items()}
-    if prefix == "usr/":
-        assets["usr/lib/tmpfiles.d/lurker.conf"] = hashlib.sha256(asset_bytes("_assets/lurker.conf")).hexdigest()
     return assets
 
 

@@ -136,8 +136,6 @@ def _provenance(metadata, files):
             if files[path] != {'sha256': sha, 'executable': False}:
                 raise ValueError('OpenBSD private backend notice differs: ' + path)
     expected.update(verify_desktop(files))
-    if "share/lurker/lurker_runtime" in files:
-        expected.add("share/lurker/lurker_runtime")
     if set(files) != expected | EXECUTABLES | {CRYFS, VERACRYPT, RUST}:
         raise ValueError('unexpected OpenBSD package payload')
     return revision
