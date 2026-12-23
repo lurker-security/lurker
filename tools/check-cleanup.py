@@ -80,11 +80,18 @@ def check(base, mounts):
         if any(path.is_relative_to(home / '.lurker-test') for path in mounts):
             raise ValueError('Login FUSE test mount is active')
 
+    cache = work / 'cache'
+    build_caches = (cache / 'product-builds', cache / 'lurker/build-unix')
     pending, released = set(), set()
     for raw, dirs, files, descriptor in os.fwalk(base, onerror=fail, follow_symlinks=False):
         path = Path(raw)
+        if 'build.lock' in dirs or 'build.lock' in files:
+            raise ValueError(f'Build cache lock at {path}')
         if path == work:
-            dirs[:] = [d for d in dirs if d not in {'cache', 'source', 'tools', 'fixtures'}]
+            dirs[:] = [d for d in dirs if d not in {'source', 'tools', 'fixtures'}]
+        if path.is_relative_to(cache) and path not in build_caches:
+            # Check each platform's lock without scanning compiler outputs.
+            dirs[:] = [d for d in dirs if any(root.is_relative_to(path / d) for root in build_caches)]
         if path == base:
             dirs[:] = [d for d in dirs if d in {'workspace', 'protected'}]
         if path == lab.parent:

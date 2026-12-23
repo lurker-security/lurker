@@ -29,11 +29,15 @@ The stager verifies sources and patches against the [release inputs](../BUILD.md
 and checks notices, file hashes and native dependencies. Each engine uses
 its own input hashes so unrelated Rust changes can reuse native objects.
 Rust has its own reusable cache, or respects
-an explicit `CARGO_TARGET_DIR`. A cache lock prevents overlapping orchestrator
-builds; reconcile a recorded owner before removing a stale lock.
+an explicit `CARGO_TARGET_DIR`. Each platform cache uses `build.lock/`.
+The default cache root for direct builds is
+`/srv/build/lurker/workspace/cache/lurker/build-unix/`. Managed builds
+use `workspace/cache/product-builds/`. Keep the tree until the build
+releases the lock. Check the recorded owner before removing a stale lock.
 
-Each invocation writes stage logs and `result.json` beneath
-`/srv/build/lurker/workspace/cache/lurker/build-unix/`, printing only stage exits and result locations.
+Each invocation writes stage logs and `result.json` under
+`run-<UTC>-<pid>/` beside the requested output. The console shows stage
+exits and result locations.
 `--cache-root`, `--jobs` and `--stage-timeout` bound build resources. The remote
 runner can supply `--source-manifest` for its verified deployed Git archive.
 Successful packaging is build evidence; native lifecycle qualification remains

@@ -69,6 +69,14 @@ class CleanupGuardTests(unittest.TestCase):
         put(self.work / "packages/build/.using-test-1")
         self.blocked()
 
+    def test_managed_and_direct_build_locks(self):
+        for directory in ("product-builds", "lurker/build-unix"):
+            lock = self.work / "cache" / directory / "Linux-x86_64/build.lock"
+            lock.mkdir(parents=True)
+            self.blocked()
+            lock.rmdir()
+            guard.check(self.base, [])
+
     def test_regular_terminal_abort_and_recovery(self):
         launch = self.round / "launch/debian"
         state = launch / "state.json"
