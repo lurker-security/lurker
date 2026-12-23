@@ -1657,7 +1657,7 @@ fn mount(runtime: &Runtime, tools: &Tools, mut c: MountCommand, output: Output) 
 }
 
 // Reuse the live crypto worker. A failed drain leaves the journal intact for close.
-pub(crate) fn change_session(row: &ActiveVolume, destination: Option<&Path>) -> AppResult<()> {
+pub(crate) fn change_session(row: &ActiveVolume, path: &Path) -> AppResult<()> {
     require_login_user()?;
     let runtime = Runtime::lock()?;
     let (dir, mut session) = matching_session(&runtime.path, row.source(), true)?
@@ -1668,31 +1668,23 @@ pub(crate) fn change_session(row: &ActiveVolume, destination: Option<&Path>) -> 
     if raw != row.mapper_path || !owns_raw(&dir, &session, &mount)? {
         return Err(AppError::new("Decrypted image changed. Refresh sessions."));
     }
-    let tools = Tools::for_operation(None, destination.is_some())?;
-    if let Some(path) = destination {
-        if session.filesystem_mount_id.is_some() && mount_at(&session.mountpoint)?.is_none() {
-            drain_filesystem(&tools, &dir, &session)?;
-            reset_view(&runtime, &dir, &mut session)?;
-        }
-        if session.filesystem_mount_id.is_some() || session.process.is_some() || needs_recovery(&dir)? {
-            return Err(AppError::new("Close the previous filesystem session before mounting again."));
-        }
-        let path = absolute_path(path)?;
-        if path.starts_with(&runtime.path) || mount_at(&path)?.is_some()
-            || fs::read_dir(&path).map_err(|e| AppError::io("Inspect mountpoint", e))?.next().is_some()
-        {
-            return Err(AppError::new("Choose an empty, unmounted directory outside session storage."));
-        }
-        session.mountpoint = path;
-        save_session(&dir, &session)?;
-        start_filesystem(&tools, &dir, &mut session, None)?;
-    } else {
-        if row.mountpoint.as_ref() != Some(&session.mountpoint) || session.filesystem_mount_id.is_none() {
-            return Err(AppError::new("The filesystem mount changed. Refresh sessions."));
-        }
+    let tools = Tools::for_operation(None, true)?;
+    if session.filesystem_mount_id.is_some() && mount_at(&session.mountpoint)?.is_none() {
         drain_filesystem(&tools, &dir, &session)?;
         reset_view(&runtime, &dir, &mut session)?;
     }
+    if session.filesystem_mount_id.is_some() || session.process.is_some() || needs_recovery(&dir)? {
+        return Err(AppError::new("Close the previous filesystem session before mounting again."));
+    }
+    let path = absolute_path(path)?;
+    if path.starts_with(&runtime.path) || mount_at(&path)?.is_some()
+        || fs::read_dir(&path).map_err(|e| AppError::io("Inspect mountpoint", e))?.next().is_some()
+    {
+        return Err(AppError::new("Choose an empty, unmounted directory outside session storage."));
+    }
+    session.mountpoint = path;
+    save_session(&dir, &session)?;
+    start_filesystem(&tools, &dir, &mut session, None)?;
     Ok(())
 }
 
@@ -1865,7 +1857,7 @@ fn create(runtime: &Runtime, tools: &Tools, mut c: CreateCommand, output: Output
             .ok_or_else(|| AppError::new("File container size is required."))?,
     )?;
     let filesystem = c.filesystem.unwrap_or(crate::api::CreateFilesystem::Btrfs);
-    crate::vault_modes::admit(crate::actions::Action::Create, c.volume_type, PrivilegeMode::Unprivileged, Some(filesystem))?;
+    crate::vault_modes::admit(crate::vault_modes::Operation::Create, c.volume_type, PrivilegeMode::Unprivileged, Some(filesystem))?;
     let formatter_name = crate::system::linux_formatter(Some(filesystem))?;
     let minimum = if filesystem == crate::api::CreateFilesystem::Xfs {
         384

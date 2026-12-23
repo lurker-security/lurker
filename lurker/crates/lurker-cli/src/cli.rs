@@ -44,7 +44,7 @@ fn help(name: Option<&str>) -> AppResult<()> {
         for key in spec.options.split_whitespace() {
             let hint = match key {
                 _ if FLAGS.contains(&key) => String::new(),
-                "mode" if lurker_core::vault_modes::closing(spec.action) => {
+                "mode" if spec.action == Action::Close => {
                     " privileged|unprivileged (assert the owner where both modes exist)".into()
                 }
                 "mode" => " privileged|unprivileged (LUKS or VeraCrypt file vault)".into(),
@@ -67,10 +67,8 @@ fn help(name: Option<&str>) -> AppResult<()> {
         match spec.action {
             Create => line!("\nStorage   lurker {} --method METHOD [--size SIZE] SOURCE\nFiles require --size. Devices require --force. Directories take neither.\nApple Encryption (--method apple) uses encrypted disk images for files and encrypted APFS for devices. Omit --filesystem for Apple devices.",name),
             Session => line!("\nlurker session [list] [--json]\nlurker session status TARGET [--json]\nSelect a tracked source, mapping or mountpoint."),
-            Open => line!("\nOpen leaves the vault unlocked without mounting a filesystem."),
-            Close => line!("\nClose a vault by source or current mountpoint. Busy volumes stay open unless native --force succeeds."),
-            Unmount => line!("\nVaults remain unlocked except encrypted APFS devices, which macOS locks on unmount. Use close to lock other vaults. Only directories accept unmount --timeout."),
-            Mount => line!("\nStorage   lurker {} [--method METHOD] SOURCE MOUNTPOINT\nChoose --method veracrypt for an unidentified VeraCrypt volume.",name),
+            Open => line!("\nAlias: mount\nVault only: lurker open [OPTIONS] --no-mount SOURCE\nOmit the mountpoint to unlock only with --no-mount. Choose --method veracrypt for an unidentified VeraCrypt vault."),
+            Close => line!("\nAlias: unmount\nUse the source or current mountpoint. Both names lock vaults and end directory sessions. --force is vault-only."),
             ChangeKey => line!("\nLUKS requires --key-slot."),
             GeneratePassphrase => line!("\nThe default is a URL-safe password. Choose character sets to include at least one character from each and exclude all others. Combine --space with another set."),
             GenerateKeyPair => line!("\nUse --output for age or OpenSSL, --user-id for GnuPG."),
@@ -84,6 +82,7 @@ fn help(name: Option<&str>) -> AppResult<()> {
         return Ok(());
     }
     line!("Lurker   ·   Vault / Directory / File / Shredder\n\nUsage   lurker ACTION [OPTIONS] [--] OPERANDS\n        lurker ACTION --help");
+    line!("\nAliases   mount = open, unmount = close (including vault locking)");
     let mut group = "";
     for spec in ACTIONS {
         if group != spec.group {

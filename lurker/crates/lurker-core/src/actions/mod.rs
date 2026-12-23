@@ -29,6 +29,7 @@ use std::{
 
 pub const FLAGS: &[&str] = &[
     "passphrase",
+    "no-mount",
     "degraded",
     "force",
     "json",
@@ -352,6 +353,15 @@ impl Request {
             return Err(AppError::new("--tag requires Linux LUKS."));
         }
         match self.action {
+            Open if self.has("no-mount") => {
+                if n != 1 || self.method().and_then(volume_type).is_some_and(VolumeType::is_directory) {
+                    return Err(AppError::new("--no-mount requires a vault source without a mountpoint."));
+                }
+            }
+            Open if n != 2 => return Err(invalid()),
+            Close if self.has("force") && self.method().and_then(volume_type).is_some_and(VolumeType::is_directory) => {
+                return Err(AppError::new("--force is unavailable for encrypted directories."));
+            }
             GeneratePassphrase => {
                 self.passphrase_options()?;
             }
@@ -390,9 +400,6 @@ impl Request {
         if self.has("timeout") {
             self.only("method mode timeout")?;
             self.required("method")?;
-            if self.action == Unmount && !self.method().and_then(volume_type).is_some_and(VolumeType::is_directory) {
-                return Err(AppError::new("Use close --timeout for vaults."));
-            }
             if cfg!(target_os = "macos")
                 || !self.paths[0].is_absolute()
                 || !matches!(
@@ -422,7 +429,7 @@ mod tests {
 
     #[test]
     fn exact_vocabulary() {
-        assert_eq!(ACTIONS.len(), 28);
+        assert_eq!(ACTIONS.len(), 26);
         for s in ACTIONS {
             assert_eq!(Action::parse(s.name), Some(s.action));
             assert_eq!(s.action.spec().name, s.name);
@@ -465,7 +472,7 @@ mod tests {
                 Some(crate::PrivilegeMode::Privileged)
             );
         }
-        assert_eq!(parse("open vault").unwrap().requested_mode(), None);
+        assert_eq!(parse("open vault view").unwrap().requested_mode(), None);
         for args in [
             "open --mode auto vault",
             "open --mode unknown vault",
@@ -478,6 +485,23 @@ mod tests {
             "addKey --mode privileged vault",
         ] {
             assert!(parse(args).is_err(), "{args}");
+        }
+    }
+    #[test]
+    fn lifecycle_aliases_share_arguments_and_validation() {
+        for name in ["open", "mount"] {
+            for args in ["vault view", "--no-mount vault", "--method cryfs dir view"] {
+                assert_eq!(parse(&format!("{name} {args}")).unwrap().action, Action::Open);
+            }
+            for args in ["vault", "--no-mount vault view", "--no-mount --method cryfs dir"] {
+                assert!(parse(&format!("{name} {args}")).is_err());
+            }
+        }
+        for name in ["close", "unmount"] {
+            for args in ["target", "--force vault", "--method cryfs dir"] {
+                assert_eq!(parse(&format!("{name} {args}")).unwrap().action, Action::Close);
+            }
+            assert!(parse(&format!("{name} --force --method cryfs dir")).is_err());
         }
     }
     #[test]

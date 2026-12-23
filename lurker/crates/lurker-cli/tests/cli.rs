@@ -103,7 +103,20 @@ fn help_and_usage_have_the_same_contract() {
             rows += count;
         }
     }
-    assert_eq!(rows, 44);
+    assert_eq!(rows, 42);
+    assert!(guide.contains("lurker open --no-mount"));
+}
+
+#[test]
+fn lifecycle_aliases_have_identical_help_and_errors() {
+    for (alias, name) in [("mount", "open"), ("unmount", "close")] {
+        let help = cli(&[name, "--help"]);
+        assert!(help.status.success());
+        assert_eq!(cli(&[alias, "--help"]).stdout, help.stdout);
+        let invalid = cli(&[alias]);
+        assert!(!invalid.status.success());
+        assert_eq!(invalid.stderr, cli(&[name]).stderr);
+    }
 }
 #[test]
 fn file_commands_reject_storage_before_dispatch() {

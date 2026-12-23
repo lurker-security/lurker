@@ -252,7 +252,7 @@ If cipher choices change, also update:
 - Size is specified in MiB. File containers only, minimum 32 MiB for native defaults and 384 MiB for ext4/NTFS/ZFS. Password only; keyfiles are rejected.
 - Encryption protects the virtual disk image; the selected inner filesystem is not separately encrypted. APFS remains the default.
 - AES-256 is fixed. Reject Serpent/Twofish instead of silently ignoring the selected cipher.
-- Mount uses `hdiutil attach -stdinpass`; any access restriction follows the actual storage/driver capability rather than a user-selectable mode. Unmount leaves the image attached. Close detaches it.
+- Open uses `hdiutil attach -stdinpass` with `-nomount` for `--no-mount`. Access restrictions follow the actual storage/driver capability rather than a user-selectable mode. Close and its unmount alias detach the image.
 - macOS VeraCrypt retains the existing cipher names, SHA-512, PIM 0, password-or-keyfile authentication and full initialization. Its default inner filesystem is exFAT. Explicit APFS, FAT32, NTFS and ZFS use host drivers. The [ext4 and UFS2 writers](FILESYSTEMS.md#experimental-paths) remain experimental. Explicit XFS/Btrfs regular-file containers use the separately installed native guardian prerequisites described above; that route refuses Apple/mapped/physical and read-only providers and never selects the legacy VM transport.
 
 ### Devices
@@ -260,4 +260,4 @@ If cipher choices change, also update:
 - Apple Encryption accepts a password and requires `--force`. Creating a vault erases the selected disk or partition. Omit `--size`, `--cipher` and `--filesystem`. The desktop shows **APFS (Encrypted)** as the only filesystem.
 - Lurker checks the target before and after password entry. It rejects mounted targets, system media, disks with existing APFS containers and ambiguous devices. Whole disks must be physical. An owned plain disk image can supply a disposable partition for [native tests](../../TEST_SUITES/platforms/MACOS.md).
 - Whole-disk creation prepares an unformatted GPT data partition. `diskutil apfs createContainer` initializes the partition. `addVolume -stdinpassphrase` creates an encrypted volume. Creation leaves it locked.
-- Open unlocks one encrypted APFS data volume without mounting. Mount uses an open volume or unlocks one first. macOS locks the volume on unmount. Close locks an open volume and unmounts it if needed.
+- Open unlocks and mounts one encrypted APFS data volume. Use `--no-mount` to unlock only. Close unmounts if needed and locks the volume. macOS also locks the volume on an external unmount.

@@ -5,6 +5,8 @@ inner filesystem or volume size. See [mount supervision](../FOLDER_SUPERVISION.m
 for close and recovery behavior and the [folder tables](README.md#folder-encryption)
 for platform coverage.
 
+`open SOURCE MOUNTPOINT` mounts the directory. `close TARGET` unmounts it and finishes the backend session. The CLI also accepts `mount` and `unmount` as exact aliases. Directories have no unlock-only mode.
+
 ## Directory create profiles
 
 Use [stable upstream releases](../DEVELOPMENT.md#encryption-sources)

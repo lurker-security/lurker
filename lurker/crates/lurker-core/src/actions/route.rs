@@ -215,11 +215,18 @@ fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Privilege
     use PrivilegeMode::*;
     if !matches!(
         req.action,
-        Action::Create | Action::Mount | Action::Open
+        Action::Create | Action::Open
     ) {
         return Ok(Privileged);
     }
     let create = req.action == Action::Create;
+    let operation = if create {
+        vault_modes::Operation::Create
+    } else if req.has("no-mount") {
+        vault_modes::Operation::Unlock
+    } else {
+        vault_modes::Operation::Mount
+    };
     let file = if create {
         !kind.is_directory() && storage_kind(source)? == SourceKind::File
     } else {
@@ -232,13 +239,13 @@ fn access(req: &Request, kind: VolumeType, source: &Path) -> AppResult<Privilege
         }
         let mode = req.fixed_file_mode(std::env::consts::OS, kind).unwrap_or(mode);
         let cipher = create.then(|| req.text("cipher").and_then(CreateCipher::parse).unwrap_or_default());
-        return vault_modes::choice_with_tag(req.action, kind, mode, fs, req.has("tag"))
+        return vault_modes::choice_with_tag(operation, kind, mode, fs, req.has("tag"))
             .for_profile(vault_modes::Credential::from_keyfile(req.has("key-file")), cipher)
             .require();
     }
     if file {
         return Ok(vault_modes::preferred_file_mode(kind, || {
-            vault_modes::choice(req.action, kind, Unprivileged, fs).available
+            vault_modes::choice(operation, kind, Unprivileged, fs).available
         }));
     }
     Ok(Privileged)
@@ -253,7 +260,7 @@ impl Request {
             [only] => Some(*only),
             // Only the authorized BSD process can read the session registry.
             // It checks that the target is an owned LUKS or VeraCrypt file.
-            [] if kind == VolumeType::Auto && vault_modes::closing(self.action)
+            [] if kind == VolumeType::Auto && self.action == Action::Close
                 && matches!(os, "freebsd" | "openbsd" | "dragonfly") =>
             {
                 Some(PrivilegeMode::Privileged)
@@ -334,8 +341,9 @@ impl Request {
             .first()
             .ok_or_else(|| AppError::new("Supply a source or choose a file method."))?;
         let create = action == Create;
-        let mount = matches!(action, Mount | Open);
-        let close = matches!(action, Unmount | Close);
+        let mount = action == Open;
+        let open_only = self.has("no-mount");
+        let close = action == Close;
         if action == Decrypt {
             return file_crypto::operations::detect(source)?
                 .and_then(FileBackend::parse)
@@ -357,7 +365,7 @@ impl Request {
         if self.has("mode") && mount && file_identity.is_none() {
             return Err(AppError::new("--mode requires a regular file vault."));
         }
-        let open_vault = if action == Mount && !source.is_dir() {
+        let open_vault = if mount && !open_only && !source.is_dir() {
             crate::tracking::source_row(source)
         } else { None };
         if kind == VolumeType::Auto {
@@ -410,8 +418,8 @@ impl Request {
                 )));
             }
         }
-        if action == Open && source.is_dir() {
-            return Err(AppError::new("Use mount for a directory."));
+        if open_only && (kind.is_directory() || source.is_dir()) {
+            return Err(AppError::new("--no-mount is available only for vaults."));
         }
         let privilege_mode = if let Some(row) = open_vault.filter(|_|self.requested_mode().is_none()) {
             row.privilege_mode
@@ -499,7 +507,7 @@ impl Request {
                 keyfile,
             })
         } else if mount {
-            self.only("method mode key-file tag member degraded")?;
+            self.only("method mode no-mount key-file tag member degraded")?;
             if kind.is_directory() && tag.is_some() {
                 return Err(AppError::new("Tags require LUKS."));
             }
@@ -508,7 +516,7 @@ impl Request {
             }
             CommandAction::Mount(MountCommand {
                 file_identity: file_identity.filter(|_| vault_modes::eligible(std::env::consts::OS, kind)),
-                open_only: action == Open,
+                open_only,
                 source: source.clone(),
                 mountpoint: self.paths.get(1).cloned().unwrap_or_default(),
                 privilege_mode,
@@ -522,7 +530,6 @@ impl Request {
             })
         } else if close {
             let close = UnmountCommand {
-                scope: if action == Close { CloseScope::Vault } else { CloseScope::Unmount },
                 assert_file_vault: self.requested_mode().is_some(),
                 target: source.clone(),
                 tag,
@@ -607,7 +614,7 @@ mod tests {
         use PrivilegeMode::{Privileged, Unprivileged};
         use VolumeType::{Auto, Luks, Luks1, Veracrypt};
         for value in ["privileged", "unprivileged"] {
-            let mut req = Request::parse(&["open".into(), "vault".into()]).unwrap();
+            let mut req = Request::parse(&["open".into(), "vault".into(), "view".into()]).unwrap();
             assert_eq!(req.fixed_file_mode("macos", Veracrypt), None);
             // Simulate a parsed option independently of the test runner's uid.
             req.options.insert("mode".into(), vec![value.into()]);
@@ -620,23 +627,22 @@ mod tests {
             assert_eq!(req.fixed_file_mode("linux", Luks), None);
             assert_eq!(req.fixed_file_mode("linux", Veracrypt), None);
             assert_eq!(req.fixed_file_mode("macos", Luks1), None);
-            req.action = Action::Unmount;
+            req.action = Action::Close;
             assert_eq!(req.fixed_file_mode("openbsd", Auto), Some(Privileged));
             assert_eq!(req.fixed_file_mode("linux", Auto), None);
         }
     }
     #[test]
-    fn unmount_preserves_the_vault_and_close_requires_a_vault() {
+    fn close_and_unmount_resolve_the_same_live_target() {
         let row: ActiveVolume = serde_json::from_value(serde_json::json!({
             "mapper_name":"lurker_test", "mapper_path":"/dev/mapper/lurker_test",
             "source_path":"/example/vault", "mountpoint":"/example/view",
             "method":"luks2", "backend":"cryptsetup", "privilege_mode":"privileged"
         })).unwrap();
-        for (action, scope) in [("unmount", CloseScope::Unmount), ("close", CloseScope::Vault)] {
+        for action in ["unmount", "close"] {
             let Route::Storage(cmd) = route(&[action, "/example/view"]).unwrap() else { panic!() };
             let wire = serde_json::to_vec(&cmd).unwrap();
             let CommandAction::Unmount(c) = serde_json::from_slice(&wire).unwrap() else { panic!() };
-            assert_eq!(c.scope, scope);
             assert_eq!(c.mounted_session(vec![row.clone()]).unwrap(), row);
             assert!(c.mounted_session(vec![row.clone(), row.clone()]).is_err());
             #[cfg(target_os = "linux")]
@@ -653,9 +659,27 @@ mod tests {
             let mut directory = row.clone();
             directory.backend = Some("cryfs".into());
             directory.method = "cryfs".into();
-            assert_eq!(c.mounted_session(vec![directory]).is_ok(), action == "unmount");
+            assert!(c.mounted_session(vec![directory]).is_ok());
         }
-        assert!(route(&["unmount", "--method", "luks2", "--timeout", "5", "/example/vault"]).is_err());
+        #[cfg(target_os = "linux")]
+        assert!(matches!(route(&["unmount", "--method", "luks2", "--timeout", "5", "/example/vault"]), Ok(Route::Shutdown(_))));
+    }
+
+    #[test]
+    #[cfg(not(target_os = "dragonfly"))]
+    fn directory_open_requires_a_mountpoint_and_close_ends_the_session() {
+        let dir = crate::temporary_fixture().unwrap();
+        fs::write(dir.path().join("cryfs.config"), []).unwrap();
+        let path = dir.path().to_str().unwrap();
+        for name in ["open", "mount"] {
+            assert!(matches!(route(&[name, path, "view"]).unwrap(),
+                Route::Storage(CommandAction::Mount(c)) if !c.open_only && c.volume_type == VolumeType::Cryfs));
+            assert!(route(&[name, "--no-mount", path]).is_err());
+        }
+        for name in ["close", "unmount"] {
+            assert!(matches!(route(&[name, "--method", "cryfs", path]).unwrap(),
+                Route::Storage(CommandAction::Unmount(c)) if c.volume_type == VolumeType::Cryfs));
+        }
     }
 
     #[test]
@@ -678,7 +702,7 @@ mod tests {
         let alias = dir.path().join("alias");
         fs::write(&source, b"LUKS\xba\xbe\0\x02").unwrap();
         std::os::unix::fs::symlink(&source, &alias).unwrap();
-        let Route::Storage(request) = route(&["open", alias.to_str().unwrap()]).unwrap() else {
+        let Route::Storage(request) = route(&["open", "--no-mount", alias.to_str().unwrap()]).unwrap() else {
             panic!("Expected a vault");
         };
         let payload = serde_json::to_vec(&request).unwrap();
@@ -698,17 +722,17 @@ mod tests {
         assert!(matches!(route(&["create", "--size", "64MiB", path]).unwrap(),
             Route::Storage(CommandAction::Create(_))));
         fs::write(path, b"LUKS\xba\xbe\0\x01").unwrap();
-        assert!(matches!(route(&["open", path]).unwrap(),
+        assert!(matches!(route(&["open", "--no-mount", path]).unwrap(),
             Route::Storage(CommandAction::Mount(c)) if c.open_only && c.volume_type == VolumeType::Luks1));
         assert!(matches!(route(&["mount", path, "mnt"]).unwrap(),
             Route::Storage(CommandAction::Mount(c)) if !c.open_only));
         assert!(route(&["mount", path]).is_err());
-        assert!(route(&["open", "--method", "luks2", path]).is_err());
+        assert!(route(&["open", "--method", "luks2", path, "mnt"]).is_err());
         assert!(route(&["decrypt", path, "mnt"]).is_err());
         assert!(route(&["decrypt", dir.path().to_str().unwrap(), "mnt"]).is_err());
         fs::write(path, b"age-encryption.org/v1\n").unwrap();
         assert!(matches!(route(&["decrypt", path, "output"]).unwrap(), Route::File(FileBackend::Age)));
         fs::write(path, b"unidentified").unwrap();
-        assert!(route(&["open", path]).is_err());
+        assert!(route(&["open", "--no-mount", path]).is_err());
     }
 }

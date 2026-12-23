@@ -149,7 +149,7 @@ pub(super) fn observe(volume: &mut Volume) -> AppResult<()> {
     Ok(())
 }
 
-pub(super) fn change(volume: &Volume, target: Option<&Path>) -> AppResult<bool> {
+pub(super) fn change(volume: &Volume, target: &Path) -> AppResult<bool> {
     let mut devices = volume.devices.clone();
     if !volume.source.starts_with("/dev") || volume.kind == VolumeType::Veracrypt {
         for device in &volume.devices {
@@ -170,22 +170,14 @@ pub(super) fn change(volume: &Volume, target: Option<&Path>) -> AppResult<bool> 
         return Err(AppError::new("Expected one native filesystem on this attachment."));
     };
     let current = disk.mountpoint.as_deref().filter(|p| !p.as_os_str().is_empty());
-    if current != volume.mountpoint.as_deref() {
+    if current.is_some() || volume.mountpoint.is_some() {
         return Err(AppError::new("Native mount changed. Refresh sessions."));
     }
-    match (target, current) {
-        (Some(path), None) => {
-            prepare_target(path)?;
-            // Keep macOS ownership defaults for portable encrypted APFS devices.
-            let owners = disk.filesystem.as_deref() == Some("apfs")
-                && !(volume.kind == VolumeType::Apple && volume.source.starts_with("/dev"));
-            mount_selected(disk, path, volume.readonly, owners)?;
-        }
-        (None, Some(_)) => {
-            checked(Path::new(DISKUTIL), &["unmount".into(), disk.device.clone().into()], None)?;
-        }
-        _ => return Err(AppError::new("Native session changed. Refresh sessions.")),
-    }
+    prepare_target(target)?;
+    // Keep macOS ownership defaults for portable encrypted APFS devices.
+    let owners = disk.filesystem.as_deref() == Some("apfs")
+        && !(volume.kind == VolumeType::Apple && volume.source.starts_with("/dev"));
+    mount_selected(disk, target, volume.readonly, owners)?;
     Ok(true)
 }
 

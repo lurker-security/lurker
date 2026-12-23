@@ -17,7 +17,7 @@ FILES = "age gnupg openssl"
 STORAGE = VAULTS + " " + FOLDERS
 ALL = STORAGE + " " + FILES
 BACKUP = "luks1 luks2 veracrypt geli cgd raid1c " + FOLDERS
-FLAGS = {"passphrase", "force", "degraded", "json", "upgrade-kdf", "add"}
+FLAGS = {"no-mount", "passphrase", "force", "degraded", "json", "upgrade-kdf", "add"}
 HINTS = {"color": "auto|always|never", "mode": "privileged|unprivileged", "cipher": "aes|serpent|twofish",
          "key-slot": "N", "new-key-slot": "N", "timeout": "SECONDS", "member": "PATH"}
 DEFAULTS = {"Linux": ("luks2", "btrfs"), "Darwin": ("apple", "apfs"), "FreeBSD": ("geli", "ufs2"),
@@ -26,10 +26,8 @@ DEFAULTS = {"Linux": ("luks2", "btrfs"), "Darwin": ("apple", "apfs"), "FreeBSD":
 # Keep the operands, options and methods independent of the installed help.
 COMMANDS = {
     "create": ("SOURCE", "method mode size filesystem cipher key-file force member", STORAGE),
-    "open": ("SOURCE", "method mode key-file tag member degraded", VAULTS),
-    "close": ("TARGET", "method mode tag force timeout", VAULTS),
-    "mount": ("SOURCE MOUNTPOINT", "method mode key-file tag member degraded", STORAGE),
-    "unmount": ("TARGET", "method mode tag timeout", STORAGE),
+    "open": ("SOURCE MOUNTPOINT", "method mode no-mount key-file tag member degraded", STORAGE),
+    "close": ("TARGET", "method mode tag force timeout", STORAGE),
     "encrypt": ("INPUT OUTPUT", "method passphrase passphrase-file key-file recipient force", FILES),
     "decrypt": ("INPUT OUTPUT", "method passphrase passphrase-file key-file private-key certificate force", FILES),
     "session": ("[list | status TARGET]", "json", STORAGE),
@@ -63,10 +61,8 @@ MODE_REQUIRED = "--mode requires a regular file vault."
 SLOT_RANGE = "Slot must be in 0–31."
 RULES = {
     "create": ("--size 1GiB .", "Choose a regular file or native device. Directory creation requires a directory method."),
-    "open": ("--mode=unprivileged missing", MODE_REQUIRED),
+    "open": ("--no-mount --mode=unprivileged missing", MODE_REQUIRED),
     "close": ("--mode privileged --method apple missing", "--mode applies only to LUKS and VeraCrypt file vaults."),
-    "mount": ("--mode privileged -- -missing view", MODE_REQUIRED),
-    "unmount": ("--timeout 4 missing", "unmount requires --method."),
     "encrypt": ("--method age --recipient one --recipient=two -- -input", "Invalid arguments for encrypt. Run lurker encrypt --help."),
     "decrypt": ("--method age --passphrase-file key in out", "--passphrase-file is GnuPG-only."),
     "session": ("status --json", "Invalid arguments for session. Run lurker session --help."),
@@ -137,6 +133,9 @@ def _probes(name, system):
     yield "unknown-option", [name, "--qa-invalid"], "Invalid option --qa-invalid. Run lurker help."
     arguments, error = RULES[name]
     yield "argument-rule", [name, *arguments.split()], error
+    if name in ("open", "close"):
+        alias = "mount" if name == "open" else "unmount"
+        yield "alias-rule", [alias, *arguments.split()], error
 
 
 def _command(label, code, output):

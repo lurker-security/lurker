@@ -314,22 +314,9 @@ fn legacy_readonly<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<
     Ok(false)
 }
 
-/// Direct public requests distinguish vault close from filesystem unmount.
-/// Internal teardown (including session close) releases the whole backend.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CloseScope {
-    #[default]
-    Full,
-    Vault,
-    Unmount,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UnmountCommand {
-    #[serde(default)]
-    pub scope: CloseScope,
     /// An explicit --mode can only assert an existing file vault's owner.
     /// Carry that scope through authorization and recheck the actual session.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

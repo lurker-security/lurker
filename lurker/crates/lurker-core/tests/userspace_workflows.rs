@@ -250,7 +250,6 @@ fn mount(source: &Path, at: &Path) -> CommandAction {
 }
 fn unmount(target: &Path) -> CommandAction {
     CommandAction::Unmount(UnmountCommand {
-        scope: Default::default(),
         assert_file_vault: false,
         force: false,
         privilege_mode: PrivilegeMode::Unprivileged,

@@ -32,7 +32,7 @@ macro_rules! catalog {
         impl Action {
             pub fn spec(self) -> &'static Spec { &ACTIONS[self as usize] }
             pub fn parse(name: &str) -> Option<Self> {
-                match name { $($name => Some(Action::$variant),)+ _ => None }
+                match name { "mount" => Some(Action::Open), "unmount" => Some(Action::Close), $($name => Some(Action::$variant),)+ _ => None }
             }
         }
     };
@@ -41,13 +41,9 @@ macro_rules! catalog {
 catalog! {
     Create => ("create", "Core", "Initialize encrypted storage", "SOURCE", 1, 1, "method mode size filesystem cipher key-file force member",
         "luks1 luks2 veracrypt apple geli cgd softraid raid1c gocryptfs cryfs cryptomator pefs"),
-    Open => ("open", "Core", "Unlock without mounting", "SOURCE", 1, 1, "method mode key-file tag member degraded",
-        "luks1 luks2 veracrypt apple geli cgd softraid raid1c"),
-    Close => ("close", "Core", "Unmount if needed, then lock", "TARGET", 1, 1, "method mode tag force timeout",
-        "luks1 luks2 veracrypt apple geli cgd softraid raid1c"),
-    Mount => ("mount", "Core", "Expose a plaintext view", "SOURCE MOUNTPOINT", 2, 2, "method mode key-file tag member degraded",
+    Open => ("open", "Core", "Unlock and mount a vault or encrypted directory", "SOURCE MOUNTPOINT", 1, 2, "method mode no-mount key-file tag member degraded",
         "luks1 luks2 veracrypt apple geli cgd softraid raid1c gocryptfs cryfs cryptomator pefs"),
-    Unmount => ("unmount", "Core", "Unmount a vault filesystem or end a directory session", "TARGET", 1, 1, "method mode tag timeout",
+    Close => ("close", "Core", "Unmount and lock a vault or end a directory session", "TARGET", 1, 1, "method mode tag force timeout",
         "luks1 luks2 veracrypt apple geli cgd softraid raid1c gocryptfs cryfs cryptomator pefs"),
     Encrypt => ("encrypt", "Core", "Encrypt a file", "INPUT OUTPUT", 2, 2, "method passphrase passphrase-file key-file recipient force",
         "age gnupg openssl"),

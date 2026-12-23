@@ -22,8 +22,8 @@ pub fn target(action: Action) -> Field {
             alternative("Vault File", "file", "Select a vault file")
         },
     ];
-    if matches!(action, Action::Close | Action::Unmount) {
-        options.push(alternative("Mount Point", "folder", "Unmount only"));
+    if action == Action::Close {
+        options.push(alternative("Mount Point", "folder", "Current mount point"));
     }
     Field {
         key: "@source".into(),
@@ -252,11 +252,6 @@ pub fn set_target(field: &mut Field, value: &str) {
 fn refresh(w: &MainWindow) {
     let fields = w.get_fields();
     let target = fields.iter().find(|field| field.key == "@source");
-    w.set_mount_target(
-        target
-            .as_ref()
-            .is_some_and(|f| f.kind == "folder" && f.alternatives.row_count() > 0),
-    );
     w.set_device_target(target.as_ref().is_some_and(|f| f.kind == "device"));
     let auth = fields
         .iter()
@@ -368,13 +363,12 @@ pub fn bind(window: &MainWindow) {
 mod tests {
     use super::*;
     #[test]
-    fn mounted_targets_never_close_and_devices_omit_size() {
+    fn mounted_targets_close_and_devices_omit_size() {
         let mut field = target(Action::Close);
         activate(&mut field, 2);
         field.value = "/point".into();
-        assert!(logic::prepare("close", "Automatic", vec![field.clone()], false).is_err());
-        let (args, _) = logic::prepare("unmount", "Automatic", vec![field], false).unwrap();
-        assert_eq!(args, ["unmount", "--", "/point"]);
+        let (args, _) = logic::prepare("close", "Automatic", vec![field], false).unwrap();
+        assert_eq!(args, ["close", "--", "/point"]);
 
         let mut field = target(Action::Create);
         set_target(&mut field, "/dev/example");

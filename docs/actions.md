@@ -1,12 +1,14 @@
 # Lurker CLI actions
 
-The [CLI action reference](usage.md#cli-action-reference) defines 28 public actions across vaults, directories and files.
+The [CLI action reference](usage.md#cli-action-reference) defines 26 public actions across vaults, directories and files.
+
+`mount` and `unmount` are exact aliases for `open` and `close`. Both close commands lock vaults. Use `open --no-mount SOURCE` to unlock a vault without mounting it.
 
 ## Main actions
 
 | Group | Actions |
 | --- | --- |
-| Core | `create`, `open`, `close`, `mount`, `unmount`, `encrypt`, `decrypt` |
+| Core | `create`, `open`, `close`, `encrypt`, `decrypt` |
 | Sessions | `session` |
 | Keys | `addKey`, `removeKey`, `changeKey`, `testKey` |
 | Generation | `generatePassphrase`, `generateKeyFile`, `generateKeyPair` |
@@ -17,7 +19,7 @@ The [CLI action reference](usage.md#cli-action-reference) defines 28 public acti
 | Validation | `check` |
 | Shredder | `scramble`, `shred` |
 
-[28 actions and their purpose](usage.md#1-main-actions) · [Coverage by encryption method](usage.md#2-main-actions-by-encryption-method)
+[26 actions and their purpose](usage.md#1-main-actions) · [Coverage by encryption method](usage.md#2-main-actions-by-encryption-method)
 
 ## Removed actions
 

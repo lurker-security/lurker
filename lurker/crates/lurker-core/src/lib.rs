@@ -51,7 +51,7 @@ mod userspace;
 mod workflow;
 
 pub use api::{
-    ActiveVolume, CloseScope, CommandAction, CreateCommand, CreateFilesystem, KeyslotOperation, KeyslotsCommand,
+    ActiveVolume, CommandAction, CreateCommand, CreateFilesystem, KeyslotOperation, KeyslotsCommand,
     MountCommand, NativeVolumeListResponse, OperationResponse, SystemProbe, ToolStatus, UnmountCommand,
 };
 pub use credentials::{generate_keyfile, generate_passphrase};
@@ -128,17 +128,13 @@ fn run_storage(command: CommandAction, output: Output) -> AppResult<()> {
     validate_platform(&command)?;
     credentials::validate_request(&command)?;
     if !native_directory_request(&command) && folder::handles(&command)? {
-        if matches!(&command, CommandAction::Unmount(c) if c.scope == CloseScope::Vault) {
-            return Err(AppError::new("Use unmount for an encrypted directory."));
+        if matches!(&command, CommandAction::Unmount(c) if c.force) {
+            return Err(AppError::new("--force is unavailable for encrypted directories."));
         }
         return folder::run(command, output);
     }
     if let CommandAction::Unmount(c) = &command {
-        if c.scope == CloseScope::Unmount && !c.volume_type.is_directory() {
-            let session = c.mounted_session(list_active_volumes()?)?;
-            return SessionCommand { session, operation: SessionOperation::Unmount }.run(output);
-        }
-        if c.scope == CloseScope::Vault && c.target.is_dir() {
+        if !c.volume_type.is_directory() && c.target.is_dir() {
             // A former mountpoint must never select a stale journal entry.
             c.mounted_session(list_active_volumes()?)?;
         }
@@ -307,9 +303,9 @@ fn validate_platform(command: &CommandAction) -> AppResult<()> {
         }
         if vault_modes::eligible(std::env::consts::OS, command.volume_type()) {
             let (action, fs) = match command {
-                CommandAction::Create(c) => (actions::Action::Create,c.filesystem),
-                CommandAction::Mount(c) => (if c.open_only { actions::Action::Open } else { actions::Action::Mount },None),
-                CommandAction::Unmount(_) => (actions::Action::Unmount,None),
+                CommandAction::Create(c) => (vault_modes::Operation::Create,c.filesystem),
+                CommandAction::Mount(c) => (if c.open_only { vault_modes::Operation::Unlock } else { vault_modes::Operation::Mount },None),
+                CommandAction::Unmount(_) => (vault_modes::Operation::Close,None),
                 CommandAction::Keyslots(_) => return Err(AppError::new("LUKS keyslot management requires Privileged mode.")),
             };
             vault_modes::admit(action,command.volume_type(),command.privilege_mode(),fs)?;
@@ -347,7 +343,7 @@ fn validate_platform(command: &CommandAction) -> AppResult<()> {
             c.check_file_identity(&c.source.metadata().map_err(|e| AppError::io("Inspect selected vault", e))?)?;
         }
         if c.open_only != c.mountpoint.as_os_str().is_empty() || (c.open_only && (c.volume_type.is_directory() || c.source.is_dir())) {
-            return Err(AppError::new("Open requires a vault and no mountpoint. Mount requires a mountpoint."));
+            return Err(AppError::new("Supply a mountpoint unless opening a vault with --no-mount."));
         }
     }
     command.validate_raid1c_options(std::env::consts::OS)?;

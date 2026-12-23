@@ -134,7 +134,6 @@ export component MainWindow inherits Window {
 
     in-out property <bool> can-drop;
     in-out property <bool> device-target;
-    in-out property <bool> mount-target;
     callback expand(int, int);
     callback generate-into(int);
     in-out property <bool> upgrade;
@@ -142,7 +141,6 @@ export component MainWindow inherits Window {
     callback choose-action(string);
     callback choose-method(string);
     callback submit(bool);
-    callback unmount-only();
     callback browse(int);
     callback reset;
     callback devices;
@@ -438,13 +436,13 @@ export component MainWindow inherits Window {
                                         generate => { root.generate-into(i); }
                                         browse => { root.browse(i); }
                                     }
-                                    property <bool> unmount-path: root.form-tab == 1 && root.action == "unmount" && f.key == "@source";
-                                    if !locked && unmount-path: RowPath {
+                                    property <bool> close-path: root.form-tab == 1 && root.action == "close" && f.key == "@source";
+                                    if !locked && close-path: RowPath {
                                         path: f.value; label: f.hint;
                                         edit(v) => { f.value = v; root.destination-edited(); }
                                         choose => { root.browse(i); }
                                     }
-                                    if !locked && !unmount-path && f.alternatives.length == 0: Editor { field: f;
+                                    if !locked && !close-path && f.alternatives.length == 0: Editor { field: f;
                                         valid-number(v) => { return root.valid-number(v, f.minimum, f.maximum); }
                                         step-value(delta) => { return root.step-value(f.value, f.minimum, f.maximum, delta); }
                                         unit(v) => { f.unit = v; }
@@ -516,11 +514,7 @@ export component MainWindow inherits Window {
                             enabled: !root.busy;
                             clicked => { if root.session-dialog { root.cancel-dialog(); } else { root.reset(); } }
                         }
-                        if root.action == "close": Press {
-                            y: (parent.height - self.height) / 2; compact: form-keys.width < 420px * Style.z; label: "Unmount Only"; soft: true;
-                            enabled: !root.busy; clicked => { root.unmount-only(); }
-                        }
-                        Press { y: (parent.height - self.height) / 2; compact: form-keys.width < 420px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && !root.mount-target && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; clicked => { root.submit(false); } }
+                        Press { y: (parent.height - self.height) / 2; compact: form-keys.width < 420px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; clicked => { root.submit(false); } }
                     }
                 }
             }

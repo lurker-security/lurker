@@ -5,8 +5,7 @@ the [shutdown and reboot rule](../SPECS/CATALOGS/PLATFORMS.md#shutdown-and-reboo
 Never make power-off or reboot conditional on a successful close. Do not
 ask for confirmation, prompt for credentials or request more shutdown time.
 
-For a managed application session, call `close --timeout SECONDS` for vaults or
-`unmount --timeout SECONDS` for directories after
+For a managed application session, call `close --timeout SECONDS` for vaults and directories after
 its consumers stop. Use the same mount namespace while the vault source,
 mount and native tools are available. For example, a Linux administrator
 can close a native LUKS2 vault from a service stop script.

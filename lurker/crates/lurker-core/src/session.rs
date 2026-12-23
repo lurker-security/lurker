@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum SessionOperation {
     Mount(PathBuf),
-    Unmount,
     Close,
 }
 
@@ -71,7 +70,6 @@ impl ActiveVolume {
             target,
             volume_type,
             privilege_mode: self.privilege_mode,
-            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             tag: None,
@@ -96,9 +94,6 @@ impl UnmountCommand {
         if matches.next().is_some() {
             return Err(AppError::new("Ambiguous target. Select a single mountpoint."));
         }
-        if self.scope == crate::CloseScope::Vault && row.directory_method().is_some() {
-            return Err(AppError::new("Use unmount for an encrypted directory."));
-        }
         if row.privilege_mode != self.privilege_mode
             || (self.assert_file_vault && !row.source().is_file())
         {
@@ -121,13 +116,12 @@ impl SessionCommand {
         }
         match &self.operation {
             Mount(_) if row.directory_method().is_some() => {
-                Err(AppError::new("Use mount to open an encrypted directory."))
+                Err(AppError::new("Open an encrypted directory from its source."))
             }
             Mount(_) if row.mountpoint.is_some() => {
                 Err(AppError::new("Session is already mounted."))
             }
             Mount(path) if !path.is_absolute() => Err(AppError::new("Use an absolute mountpoint.")),
-            Unmount if row.mountpoint.is_none() => Err(AppError::new("Session is not mounted.")),
             _ => Ok(()),
         }
     }
@@ -141,31 +135,20 @@ impl SessionCommand {
             ));
         }
         let close = row.close_command();
-        if matches!(self.operation, SessionOperation::Close) || row.directory_method().is_some() {
+        let SessionOperation::Mount(path) = &self.operation else {
             return crate::run_storage(CommandAction::Unmount(close), output);
-        }
-        let destination = match &self.operation {
-            SessionOperation::Mount(path) => Some(path.as_path()),
-            SessionOperation::Unmount => None,
-            SessionOperation::Close => unreachable!(),
         };
         #[cfg(target_os = "linux")]
         if row.privilege_mode == PrivilegeMode::Unprivileged {
-            crate::userspace::change_session(row, destination)?;
+            crate::userspace::change_session(row, path)?;
         } else {
-            crate::workflow::change_session(row, close, destination, output.clone())?;
+            crate::workflow::change_session(row, close, path, output.clone())?;
         }
         #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-        crate::bsd::change_session(row, destination)?;
+        crate::bsd::change_session(row, path)?;
         #[cfg(target_os = "macos")]
-        crate::macos::change_session(row, destination)?;
-        output.success(if destination.is_some() {
-            "Vault mounted."
-        } else if row.backend.as_deref() == Some("diskutil") {
-            "APFS volume unmounted and locked."
-        } else {
-            "Filesystem unmounted. Vault remains open."
-        });
+        crate::macos::change_session(row, path)?;
+        output.success("Vault mounted.");
         Ok(())
     }
 }
@@ -183,13 +166,12 @@ fn session_transitions_follow_observed_state_and_authority() {
     };
     assert_eq!(cmd.session.state(), "Opened");
     cmd.validate().unwrap();
-    cmd.operation = Unmount;
-    assert!(cmd.validate().is_err());
     cmd.session.mountpoint = Some("/view".into());
     assert_eq!(cmd.session.state(), "Mounted");
+    assert!(cmd.validate().is_err());
+    cmd.operation = Close;
     cmd.validate().unwrap();
     cmd.operation = Mount("/other".into());
-    assert!(cmd.validate().is_err());
     cmd.session.mountpoint = None;
     cmd.session.backend = Some("cryfs".into());
     assert_eq!(cmd.session.category(), "Directory");

@@ -3,7 +3,7 @@
 use crate::{
     AppError, AppResult, CreateFilesystem as Fs, PrivilegeMode as Mode, SourceKind,
     VolumeType as Kind,
-    actions::{Action, method_name},
+    actions::method_name,
 };
 use serde::Serialize;
 
@@ -45,7 +45,7 @@ pub enum Reason {
 pub struct Choice {
     pub platform: String,
     pub build_version: &'static str,
-    pub operation: &'static str,
+    pub operation: Operation,
     pub source_kind: SourceKind,
     pub method: &'static str,
     pub mode: Mode,
@@ -139,28 +139,32 @@ pub fn preferred_file_mode(kind: Kind, login_ready: impl FnOnce() -> bool) -> Mo
     }
 }
 
-pub fn closing(action: Action) -> bool {
-    matches!(
-        action,
-        Action::Close | Action::Unmount
-    )
+// Keep the helper's raw unlock and filesystem preflights distinct.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Operation {
+    Create,
+    #[serde(rename = "open")]
+    Unlock,
+    Mount,
+    Close,
 }
 
-fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice {
-    use Action::*;
+fn policy(os: &str, action: Operation, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice {
+    use Operation::*;
     use Mode::*;
     let create = action == Create;
     let mount = action == Mount;
     let mut c = Choice {
         platform: os.to_owned(),
         build_version: env!("CARGO_PKG_VERSION"),
-        operation: action.spec().name,
+        operation: action,
         source_kind: SourceKind::File,
         method: method_name(kind),
         mode,
         credential: None,
         cipher: None,
-        credential_classes: if closing(action) {
+        credential_classes: if action == Operation::Close {
             &[]
         } else {
             &[Credential::Passphrase, Credential::Keyfile]
@@ -184,10 +188,6 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> C
         dependencies: Vec::new(),
     };
     if !eligible(os, kind)
-        || !matches!(
-            action,
-            Open | Create | Mount | Close | Unmount
-        )
         || mode == Unknown
     {
         return c.disabled(
@@ -229,7 +229,7 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> C
             ("openbsd", _, _) => "veracrypt-vnd",
             _ => unreachable!(),
         });
-    if closing(action) {
+    if action == Operation::Close {
         c.reason_code = Reason::SessionOwner;
         c.reason = "Must match the active file vault owner.".into();
         return c;
@@ -303,27 +303,27 @@ fn policy(os: &str, action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> C
     c
 }
 
-pub(crate) fn admit(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> AppResult<Mode> {
+pub(crate) fn admit(action: Operation, kind: Kind, mode: Mode, fs: Option<Fs>) -> AppResult<Mode> {
     policy(std::env::consts::OS, action, kind, mode, fs)
         .for_caller(crate::effective_uid() == 0)
         .require()
 }
 
 /// Only probe the selected path. Never prompt, create state or enumerate devices.
-pub fn choice(action: Action, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice {
+pub fn choice(action: Operation, kind: Kind, mode: Mode, fs: Option<Fs>) -> Choice {
     choice_with_tag(action, kind, mode, fs, false)
 }
 
 /// Form compatibility only. The backend checks the caller and tools on dispatch.
 pub fn selection(
-    action: Action,
+    action: Operation,
     kind: Kind,
     mode: Mode,
     fs: Option<Fs>,
     tagged: bool,
 ) -> Choice {
     let c = policy(std::env::consts::OS, action, kind, mode, fs);
-    if !c.available || closing(action) {
+    if !c.available || action == Operation::Close {
         return c;
     }
     if tagged
@@ -340,14 +340,14 @@ pub fn selection(
 }
 
 pub fn choice_with_tag(
-    action: Action,
+    action: Operation,
     kind: Kind,
     mode: Mode,
     fs: Option<Fs>,
     tagged: bool,
 ) -> Choice {
     let c = selection(action, kind, mode, fs, tagged).for_caller(crate::effective_uid() == 0);
-    if !c.available || closing(action) {
+    if !c.available || action == Operation::Close {
         return c;
     }
     #[cfg(target_os = "linux")]
@@ -358,7 +358,7 @@ pub fn choice_with_tag(
                     return c.disabled(Reason::MissingPrerequisite, e.message);
                 }
             }
-            let probe = crate::userspace::readiness(kind, action != Action::Open);
+            let probe = crate::userspace::readiness(kind, action != Operation::Unlock);
             if let Err(e) = probe {
                 let reason = if e.message.starts_with("Incompatible") {
                     Reason::IncompatibleHelper
@@ -410,7 +410,7 @@ pub fn choice_with_tag(
 #[serde(deny_unknown_fields)]
 pub struct Preflight {
     protocol: u32,
-    operation: String,
+    operation: Operation,
     method: Kind,
     mode: Mode,
     filesystem: Option<Fs>,
@@ -427,16 +427,16 @@ impl Preflight {
         }
         let (operation, filesystem, cipher, keyfile) = match command {
             Create(c) if c.source_kind == SourceKind::File => (
-                Action::Create,
+                Operation::Create,
                 c.filesystem,
                 Some(c.cipher),
                 c.keyfile.is_some(),
             ),
             Mount(c) if c.source.is_file() => (
                 if c.open_only {
-                    Action::Open
+                    Operation::Unlock
                 } else {
-                    Action::Mount
+                    Operation::Mount
                 },
                 None,
                 None,
@@ -446,7 +446,7 @@ impl Preflight {
         };
         Some(Self {
             protocol: PROTOCOL,
-            operation: operation.spec().name.into(),
+            operation,
             method,
             mode: command.privilege_mode(),
             filesystem,
@@ -456,12 +456,11 @@ impl Preflight {
     }
 
     pub fn response(&self) -> AppResult<serde_json::Value> {
-        let operation = Action::parse(&self.operation)
-            .filter(|a| matches!(a, Action::Create | Action::Open | Action::Mount))
-            .ok_or_else(|| AppError::new("Invalid vault operation."))?;
-        if self.protocol != PROTOCOL
-            || self.cipher.is_some() != (operation == Action::Create)
-            || (self.filesystem.is_some() && operation != Action::Create)
+        let operation = self.operation;
+        if operation == Operation::Close
+            || self.protocol != PROTOCOL
+            || self.cipher.is_some() != (operation == Operation::Create)
+            || (self.filesystem.is_some() && operation != Operation::Create)
         {
             return Err(AppError::new("Invalid vault preflight."));
         }
@@ -471,7 +470,7 @@ impl Preflight {
             return Err(AppError::new(choice.reason));
         }
         Ok(
-            serde_json::json!({"request":self,"plan":choice,"detect_after_unlock":operation==Action::Mount}),
+            serde_json::json!({"request":self,"plan":choice,"detect_after_unlock":operation==Operation::Mount}),
         )
     }
 }
@@ -497,9 +496,9 @@ mod tests {
             ("linux", Cryfs, false, false),
         ] {
             for action in [
-                Action::Open,
-                Action::Mount,
-                Action::Create,
+                Operation::Unlock,
+                Operation::Mount,
+                Operation::Create,
             ] {
                 for (mode, want) in [(Mode::Privileged, privileged), (Mode::Unprivileged, user)] {
                     assert_eq!(file_modes(os, kind).contains(&mode), want, "{os} {kind}");
@@ -527,7 +526,7 @@ mod tests {
                 fs,
             )
         };
-        let create = plan(Action::Create, Some(Fs::Zfs));
+        let create = plan(Operation::Create, Some(Fs::Zfs));
         assert!(create.available);
         assert_eq!(create.backend, Some("veracrypt-macfuse"));
         assert_eq!(create.mode, Mode::Unprivileged);
@@ -537,12 +536,12 @@ mod tests {
             ["format", "mount", "unmount", "export"]
         );
         assert_eq!(
-            plan(Action::Mount, None).reason_code,
+            plan(Operation::Mount, None).reason_code,
             Reason::PendingDetection
         );
-        assert!(plan(Action::Open, None).filesystem_authorization.is_empty());
+        assert!(plan(Operation::Unlock, None).filesystem_authorization.is_empty());
         assert!(
-            plan(Action::Create, Some(Fs::Exfat))
+            plan(Operation::Create, Some(Fs::Exfat))
                 .filesystem_authorization
                 .is_empty()
         );
@@ -559,14 +558,14 @@ mod tests {
                 None,
             )
         };
-        assert!(!vc(Action::Open).dependencies.contains(&"lurker-fs"));
-        assert!(vc(Action::Mount).dependencies.contains(&"lurker-fs"));
-        assert!(vc(Action::Close).dependencies.is_empty());
-        assert_eq!(vc(Action::Mount).reason_code, Reason::PendingDetection);
+        assert!(!vc(Operation::Unlock).dependencies.contains(&"lurker-fs"));
+        assert!(vc(Operation::Mount).dependencies.contains(&"lurker-fs"));
+        assert!(vc(Operation::Close).dependencies.is_empty());
+        assert_eq!(vc(Operation::Mount).reason_code, Reason::PendingDetection);
         assert!(
             !policy(
                 "linux",
-                Action::Create,
+                Operation::Create,
                 Kind::Veracrypt,
                 Mode::Unprivileged,
                 Some(Fs::Zfs),

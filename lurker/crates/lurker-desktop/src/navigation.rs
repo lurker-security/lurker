@@ -28,9 +28,7 @@ pub fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
                 spec.action,
                 Create
                     | Open
-                    | Mount
                     | Close
-                    | Unmount
                     | Session
                     | GenerateKeyFile
                     | GeneratePassphrase
@@ -70,7 +68,6 @@ pub fn actions(tab: i32, os: &str) -> Vec<&'static Spec> {
         match spec.action {
             Session | GeneratePassphrase | GenerateKeyFile | GenerateKeyPair | Benchmark
             | Check => continue,
-            Mount | Unmount if tab == 0 => continue,
             TestKey if tab == 1 => continue,
             _ => (),
         }
@@ -142,8 +139,6 @@ pub fn method_label(method: &str) -> &str {
 pub fn title(a: Action) -> String {
     match a {
         Session => return "Sessions".into(),
-        Open | Mount => return "Open".into(),
-        Close | Unmount => return "Close".into(),
         _ => (),
     }
     let mut label = String::new();
@@ -172,8 +167,6 @@ fn icon(a: Action) -> Image {
         AddKey | RemoveKey | TestKey | ChangeKey => svg!("key"),
         Open | Decrypt => svg!("lock-open"),
         Close | Encrypt => svg!("lock"),
-        Mount => svg!("drive"),
-        Unmount => svg!("eject"),
         Session => svg!("sessions"),
         MetadataDump | MetadataBackup | MetadataRestore | MetadataRepair => svg!("info"),
         Check | SignatureVerify => svg!("check"),

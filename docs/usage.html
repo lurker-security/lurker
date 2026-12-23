@@ -92,7 +92,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style></head><body>
 <header>
-<div class="eyebrow">Command reference · 2026-12-18</div>
+<div class="eyebrow">Command reference · 2026-12-24</div>
 <h1>Lurker CLI actions</h1>
 <p>Select a check mark to see the Lurker command and its native equivalents. Method headings link to the tool references.</p>
 <nav aria-label="CLI reference">
@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>28 public actions.</strong> Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
+<p><strong>26 public actions.</strong> <code>mount</code> and <code>unmount</code> are exact aliases of <code>open</code> and <code>close</code>. Both close commands lock vaults. Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
 <p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -117,10 +117,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </thead>
 <tbody>
 <tr><th scope="row"><code>create</code></th><td><a href="#vault-create" aria-label="create · vault">✓</a></td><td><a href="#directory-create" aria-label="create · directory">✓</a></td><td>—</td><td>Critical</td><td>Initialize encrypted storage</td></tr>
-<tr><th scope="row"><code>open</code></th><td><a href="#vault-open" aria-label="open · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Unlock without mounting</td></tr>
-<tr><th scope="row"><code>close</code></th><td><a href="#vault-close" aria-label="close · vault">✓</a></td><td>—</td><td>—</td><td>Critical</td><td>Unmount if needed, then lock</td></tr>
-<tr><th scope="row"><code>mount</code></th><td><a href="#vault-mount" aria-label="mount · vault">✓</a></td><td><a href="#directory-mount" aria-label="mount · directory">✓</a></td><td>—</td><td>Critical</td><td>Expose a plaintext view</td></tr>
-<tr><th scope="row"><code>unmount</code></th><td><a href="#vault-unmount" aria-label="unmount · vault">✓</a></td><td><a href="#directory-unmount" aria-label="unmount · directory">✓</a></td><td>—</td><td>Critical</td><td>Unmount vault or close directory</td></tr>
+
+
+<tr><th scope="row"><code>open</code></th><td><a href="#vault-open" aria-label="open · vault">✓</a></td><td><a href="#directory-open" aria-label="open · directory">✓</a></td><td>—</td><td>Critical</td><td>Unlock and mount</td></tr>
+<tr><th scope="row"><code>close</code></th><td><a href="#vault-close" aria-label="close · vault">✓</a></td><td><a href="#directory-close" aria-label="close · directory">✓</a></td><td>—</td><td>Critical</td><td>Unmount and lock a vault or end a directory session</td></tr>
 <tr><th scope="row"><code>encrypt</code></th><td>—</td><td>—</td><td><a href="#file-encrypt" aria-label="encrypt · file">✓</a></td><td>Critical</td><td>Encrypt a file</td></tr>
 <tr><th scope="row"><code>decrypt</code></th><td>—</td><td>—</td><td><a href="#file-decrypt" aria-label="decrypt · file">✓</a></td><td>Critical</td><td>Decrypt a file</td></tr>
 <tr><th scope="row"><code>session</code></th><td><a href="#vault-session" aria-label="session · vault">✓</a></td><td><a href="#directory-session" aria-label="session · directory">✓</a></td><td>—</td><td>High</td><td>List or inspect tracked sessions</td></tr>
@@ -162,10 +162,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </thead>
 <tbody>
 <tr><th scope="row"><code>create</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>open</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>close</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>mount</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>unmount</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+
+
+<tr><th scope="row"><code>open</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>close</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>encrypt</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>decrypt</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>session</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
@@ -229,8 +229,8 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <div class="controls"><label for="filter">Find an action, method or option</label><input id="filter" type="search" placeholder="e.g. metadataDump, pefs testKey, --recipient" autocomplete="off"><span id="filter-status" role="status" aria-live="polite"></span></div>
 <div class="legend"><span><strong>[ ]</strong> Optional argument</span><span><strong>1. 2.</strong> Run in order, continuing only on success</span><span><strong>Lurker</strong> Managed by Lurker</span><span><strong>—</strong> Action does not apply</span></div>
 <section id="disk">
-<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="18">18 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
-<p class="section-note">Use <code>open</code> for an unlocked device or <code>mount</code> for a plaintext filesystem. <code>unmount</code> keeps vault files unlocked. macOS locks encrypted APFS devices on unmount. Use <code>close</code> to lock it.</p>
+<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="17">17 rows · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
+<p class="section-note">Open mounts the vault unless you specify <code>--no-mount</code>. Close unmounts if needed and locks the vault. If locking fails, release any remaining handles and retry Close by source.</p>
 <details>
 <summary>Command placeholders, encryption methods and shared options</summary>
 <p><strong>Native examples.</strong> Use a prepared backing device or image with the required privileges and filesystem tools. Creation initializes new storage. The examples use representative filesystems and native defaults. For an existing vault, use its actual filesystem. Supply passwords at the tool’s prompt. Uppercase tokens such as APFS, AES and SHA-512 that name formats or algorithms are literal.</p>
@@ -282,10 +282,29 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>bioctl -c 1C -l CHUNK,PEER softraid0</code></li><li><code>disklabel -E DISK</code></li><li><code>newfs -O 2 RAW_PART</code></li><li><code>bioctl -d DISK</code></li></ol><small>Create partition a for FFS on the new virtual mirror in the label editor.</small></td>
 </tr>
 <tr id="vault-open">
-<th scope="row"><code>open</code><small>Closed → Unlocked</small></th>
+<th scope="row"><code>open</code><small>Closed or unlocked → Mounted</small></th>
 <td class="syntax">
-<code>lurker open <span>[--method METHOD]</span> <span>[--key-file FILE]</span> SOURCE</code>
-<p>Unlock without mounting. Print the decrypted device or volume path for maintenance. Linux LUKS accepts <code>--tag TAG</code>.</p>
+<code>lurker open <span>[--method METHOD]</span> [OPTIONS] SOURCE MOUNTPOINT</code>
+<p><code>lurker open --method luks2 vault.img view/</code> mounts the vault at <code>view/</code>. The image stays encrypted.</p>
+<p>Unlock the vault and mount its filesystem. Reuse an unlocked vault where supported. The driver determines write access.</p>
+<p>Use <code>--method METHOD</code> to require a specific encryption method, <code>--key-file FILE</code> for a keyfile or <code>--tag TAG</code> to name a Linux LUKS mapping.</p>
+<p>OpenBSD RAID1C accepts <code>--member PATH</code>. Use <code>--degraded</code> explicitly to recover an existing mirror from one survivor.</p>
+</td>
+<td class="method"><ol><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mount /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
+<td class="method"><ol><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mount /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
+<td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t VOLUME MOUNTPOINT</code><strong>DragonFly tcplay</strong><ol><li><code>tcplay <span>--map</span> NAME <span>--device</span> DEV</code></li><li><code>mount -t ufs /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
+<td class="method"><code>hdiutil attach IMAGE -mountpoint MOUNTPOINT</code></td>
+<td class="method"><code>diskutil apfs unlockVolume VOLUME -mountpoint MOUNTPOINT</code></td>
+<td class="method"><ol><li><code>geli attach PROVIDER</code></li><li><code>mount -t ufs PROVIDER.eli MOUNTPOINT</code></li></ol></td>
+<td class="method"><ol><li><code>cgdconfig CGD DEV PARAMS</code></li><li><code>mount -t ffs BLOCK_CGD MOUNTPOINT</code></li></ol></td>
+<td class="method"><ol><li><code>bioctl -c C -l CHUNK softraid0</code></li><li><code>mount -t ffs PART MOUNTPOINT</code></li></ol></td>
+<td class="method"><ol><li><code>bioctl -c 1C -l CHUNK,PEER softraid0</code></li><li><code>mount -t ffs PART MOUNTPOINT</code></li></ol><small>For degraded recovery of an existing mirror, supply only the surviving chunk.</small></td>
+</tr>
+<tr id="vault-no-mount">
+<th scope="row"><code>open --no-mount</code><small>Closed → Unlocked</small></th>
+<td class="syntax">
+<code>lurker open --no-mount <span>[--method METHOD]</span> <span>[--key-file FILE]</span> SOURCE</code>
+<p>Unlock without mounting. Omit the mountpoint. Use the source to close the vault later. Linux LUKS accepts <code>--tag TAG</code>.</p>
 </td>
 <td class="method"><code>cryptsetup open <span>--type</span> luks DEV NAME</code></td>
 <td class="method"><code>cryptsetup open <span>--type</span> luks DEV NAME</code></td>
@@ -316,41 +335,8 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
 </tr>
-<tr id="vault-mount">
-<th scope="row"><code>mount</code><small>Closed → Mounted</small></th>
-<td class="syntax">
-<code>lurker mount <span>[--method METHOD]</span> [OPTIONS] SOURCE MOUNTPOINT</code>
-<p><code>lurker mount --method luks2 vault.img view/</code> mounts the vault at <code>view/</code>. The image stays encrypted.</p>
-<p>Unlock the vault and mount its filesystem at the given directory. The driver determines write access.</p>
-<p>Use <code>--method METHOD</code> to require a specific encryption method, <code>--key-file FILE</code> for a keyfile or <code>--tag TAG</code> to name a Linux LUKS mapping.</p>
-<p>OpenBSD RAID1C accepts <code>--member PATH</code>. Use <code>--degraded</code> explicitly to recover an existing mirror from one survivor.</p>
-</td>
-<td class="method"><ol><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mount /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
-<td class="method"><ol><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mount /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
-<td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t VOLUME MOUNTPOINT</code><strong>DragonFly tcplay</strong><ol><li><code>tcplay <span>--map</span> NAME <span>--device</span> DEV</code></li><li><code>mount -t ufs /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
-<td class="method"><code>hdiutil attach IMAGE -mountpoint MOUNTPOINT</code></td>
-<td class="method"><code>diskutil apfs unlockVolume VOLUME -mountpoint MOUNTPOINT</code></td>
-<td class="method"><ol><li><code>geli attach PROVIDER</code></li><li><code>mount -t ufs PROVIDER.eli MOUNTPOINT</code></li></ol></td>
-<td class="method"><ol><li><code>cgdconfig CGD DEV PARAMS</code></li><li><code>mount -t ffs BLOCK_CGD MOUNTPOINT</code></li></ol></td>
-<td class="method"><ol><li><code>bioctl -c C -l CHUNK softraid0</code></li><li><code>mount -t ffs PART MOUNTPOINT</code></li></ol></td>
-<td class="method"><ol><li><code>bioctl -c 1C -l CHUNK,PEER softraid0</code></li><li><code>mount -t ffs PART MOUNTPOINT</code></li></ol><small>For degraded recovery of an existing mirror, supply only the surviving chunk.</small></td>
-</tr>
-<tr id="vault-unmount">
-<th scope="row"><code>unmount</code><small>Unmount filesystem</small></th>
-<td class="syntax">
-<code>lurker unmount <span>[--method METHOD]</span> TARGET</code>
-<p>Unmount by source or current mountpoint. macOS locks encrypted APFS devices on unmount. For other vaults use <code>close</code> with the source to lock them. Linux LUKS accepts <code>--tag TAG</code>. A busy filesystem blocks unmounting.</p>
-</td>
-<td class="method"><code>umount MOUNTPOINT</code></td>
-<td class="method"><code>umount MOUNTPOINT</code></td>
-<td class="method"><code>umount MOUNTPOINT</code></td>
-<td class="method"><code>diskutil unmount MOUNTPOINT</code></td>
-<td class="method"><code>diskutil unmount MOUNTPOINT</code></td>
-<td class="method"><code>umount MOUNTPOINT</code></td>
-<td class="method"><code>umount MOUNTPOINT</code></td>
-<td class="method"><code>umount MOUNTPOINT</code></td>
-<td class="method"><code>umount MOUNTPOINT</code></td>
-</tr>
+
+
 <tr id="vault-session">
 <th scope="row"><code>session</code><small>Active vaults</small></th>
 <td class="syntax">
@@ -568,7 +554,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </tbody></table></div></section>
 <section id="directory">
 <div class="section-heading"><h2>Directory encryption</h2><span class="count" data-total="13">13 actions · 4 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
-<p class="section-note">A directory goes from Closed to Mounted and back. <code>mount</code> exposes the files at a mountpoint and <code>unmount</code> closes the session. There is no decrypted block device to manage with <code>open</code> or <code>close</code>.</p>
+<p class="section-note">Open mounts the directory. Close unmounts it and ends the session. Directories require a mountpoint and cannot use <code>--no-mount</code>.</p>
 <details>
 <summary>Directory paths, format detection and credentials</summary>
 <p><strong>Methods.</strong> Choose <code>gocryptfs</code>, <code>cryfs</code>, <code>cryptomator</code> or <code>pefs</code> at creation. For an existing directory, identify the method from <code>gocryptfs.conf</code>, <code>cryfs.config</code>, <code>vault.cryptomator</code> or the PEFS pair <code>.pefs.conf</code> and <code>.pefs.db</code>. Reject missing, conflicting or mismatched metadata. Never initialize a directory during mount.</p>
@@ -600,11 +586,11 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Development CLI only</strong><code>cryptomator-cli create <span>--password:stdin</span> DIRECTORY</code><small>Creates a new format 8 directory with SIV_GCM. CLI 0.6.2 has no create command.</small></td>
 <td class="method"><ol><li><code>mkdir -m 700 DIRECTORY</code></li><li><code>ln -s aes256-xts:600000 DIRECTORY/.pefs.conf</code></li><li><code>pefs addchain <span>-fZ</span> <span>-a aes256-xts</span> <span>-i 600000</span> <span>[-p -k FILE]</span> DIRECTORY</code></li></ol><small>Set the profile and create a verifier in .pefs.db before loading any key.</small></td>
 </tr>
-<tr id="directory-mount">
-<th scope="row"><code>mount</code><small>Closed → Mounted</small></th>
+<tr id="directory-open">
+<th scope="row"><code>open</code><small>Closed → Mounted</small></th>
 <td class="syntax">
-<code>lurker mount <span>[--method METHOD]</span> <span>[--key-file FILE]</span> DIRECTORY MOUNTPOINT</code>
-<p><code>lurker mount --method gocryptfs private/ view/</code> exposes files at <code>view/</code> until you unmount. The files in <code>private/</code> stay encrypted.</p>
+<code>lurker open <span>[--method METHOD]</span> <span>[--key-file FILE]</span> DIRECTORY MOUNTPOINT</code>
+<p><code>lurker open --method gocryptfs private/ view/</code> exposes files at <code>view/</code> until you unmount. The files in <code>private/</code> stay encrypted.</p>
 <p>Detect the directory format, authenticate and expose plaintext at an empty mountpoint. Use <code>--method</code> to require a match. A PEFS mount must load the verified key before it counts as Mounted.</p>
 </td>
 <td class="method"><code>gocryptfs DIRECTORY MOUNTPOINT</code></td>
@@ -612,10 +598,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>cryptomator-cli list-mounters</code></li><li><code>cryptomator-cli unlock <span>--password:stdin</span> <span>--mounter CLASS</span> <span>--mountPoint MOUNTPOINT</span> DIRECTORY</code></li></ol><small>Leave the unlock process running.</small></td>
 <td class="method"><ol><li><code>pefs mount DIRECTORY MOUNTPOINT</code></li><li><code>pefs addkey -c <span>-a aes256-xts</span> <span>-i 600000</span> <span>[-p -k FILE]</span> MOUNTPOINT</code></li></ol><small>If key verification fails, unmount the view just created.</small></td>
 </tr>
-<tr id="directory-unmount">
-<th scope="row"><code>unmount</code><small>Mounted → Closed</small></th>
+<tr id="directory-close">
+<th scope="row"><code>close</code><small>Mounted → Closed</small></th>
 <td class="syntax">
-<code>lurker unmount <span>[--method METHOD]</span> TARGET</code>
+<code>lurker close <span>[--method METHOD]</span> TARGET</code>
 <p>Find the session by encrypted directory or mountpoint. If supplied, the method must match the session. Wait for the mount and its worker to finish. If busy, keep the session available for retry.</p>
 </td>
 <td class="method"><strong>Linux</strong><code>fusermount3 -u MOUNTPOINT</code><strong>macOS or BSD</strong><code>umount MOUNTPOINT</code></td>

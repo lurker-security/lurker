@@ -106,7 +106,6 @@ impl Drop for Fixture {
 
 fn unmount(target: &Path) -> CommandAction {
     CommandAction::Unmount(UnmountCommand {
-        scope: Default::default(),
         assert_file_vault: false,
         force: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,
@@ -234,7 +233,6 @@ fn lifecycle(kind: VolumeType, cipher: CreateCipher) {
         VolumeType::Apple
     };
     bad(CommandAction::Unmount(UnmountCommand {
-        scope: Default::default(),
         assert_file_vault: false,
         force: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,
@@ -511,10 +509,8 @@ fn apfs_create_on_virtual_partition() {
     remount.passphrase = None;
     ok(CommandAction::Mount(remount));
     fs::write(f.0.join("mounted vault/payload"), b"virtual partition").unwrap();
-    let CommandAction::Unmount(mut release) = unmount(path) else { unreachable!() };
-    release.scope = lurker_core::CloseScope::Unmount;
-    ok(CommandAction::Unmount(release));
-    assert!(status(partition).is_err(), "macOS locks APFS when unmounted");
+    ok(unmount(path));
+    assert!(status(partition).is_err(), "Close must lock APFS");
     ok(f.mount(Path::new(whole), PASS, VolumeType::Auto));
     ok(unmount(path));
     bad(f.mount(&image, PASS, VolumeType::Apple));

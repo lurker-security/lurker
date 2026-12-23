@@ -87,7 +87,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         options.clear()
     } else if matches!(
         action,
-        Open | Mount | Close | Unmount | MetadataDump | Check
+        Open | Close | MetadataDump | Check
     ) && tab != 2
     {
         options.insert(0, "Automatic")
@@ -140,7 +140,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     window.set_method_labels(strings(options.iter().map(|m| navigation::method_label(m))));
     let noun = ["vault", "directory", "file", "file"][tab as usize];
     let heading = match action {
-        Create | Mount | Unmount | Open | Close | Encrypt | Decrypt => {
+        Create | Open | Close | Encrypt | Decrypt => {
             format!("{} {noun}", title(action))
         }
         _ if unified => navigation::variant_title(action, tab).to_owned(),
@@ -151,14 +151,10 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (Create, 1) => "Initialize an empty encrypted directory. Open it to add files.",
         (Encrypt, 2) => "Write an encrypted copy and leave the original file intact.",
         (Decrypt, 2) => "Write a separate plaintext file using one matching credential.",
-        (Open, _) => "Unlock the vault and optionally mount its filesystem.",
-        (Close, _) => "Unmount to keep a vault unlocked, or close it to lock it.",
-        (Unmount, 0) if cfg!(target_os = "macos") => {
-            "Unmount the filesystem. macOS locks encrypted APFS devices. Vault files stay open."
-        }
-        (Unmount, 0) => "Unmount the filesystem and keep the vault unlocked.",
-        (Unmount, 1) => "Close the encrypted directory session and end plaintext access.",
-        (Mount, _) => "Unlock the source and expose its contents at a mountpoint.",
+        (Open, 0) => "Unlock the vault and optionally mount its filesystem.",
+        (Close, 0) => "Unmount the filesystem if needed and lock the vault.",
+        (Open, 1) => "Mount the encrypted directory at an empty mount point.",
+        (Close, 1) => "Close the encrypted directory session and end plaintext access.",
         (ChangeKey, 0) if method == "veracrypt" => {
             "Answer VeraCrypt’s prompts in the next dialog. Send each credential only when requested."
         }
@@ -167,8 +163,8 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         _ => spec.purpose,
     };
     window.set_button_label(match action {
-        Open => "Open Vault".into(),
-        Close => "Close Vault".into(),
+        Open if tab == 0 => "Open Vault".into(),
+        Close if tab == 0 => "Close Vault".into(),
         _ => heading.as_str().into(),
     });
     window.set_heading(if unified && !window.get_session_dialog() {
@@ -243,8 +239,11 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
                     .iter()
                     .any(|f| f.key == "@source" && f.kind == "file"),
     );
-    if window.get_dialog_live() && action == Mount {
+    if window.get_dialog_live() && action == Open {
         fields.retain(|f| matches!(f.key.as_str(), "@source" | "@dest"));
+        if let Some(point) = fields.iter_mut().find(|f| f.key == "@dest") {
+            *point = Field { value: point.value.clone(), ..field("@dest", "Mount Point", "folder", "Choose an empty mount point") };
+        }
         window.set_description("Expose this open vault at an empty mount point.".into());
     }
     apply_fields(window, fields);
@@ -260,11 +259,6 @@ fn apply_fields(window: &MainWindow, mut fields: Vec<Field>) {
     window.set_upgrade(false);
     window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
     window.set_filesystem_device(false);
-    window.set_mount_target(
-        fields
-            .iter()
-            .any(|f| f.key == "@source" && f.alternatives.row_count() > 0 && f.kind == "folder"),
-    );
     window.set_device_target(fields.iter().any(|f| f.kind == "device"));
     window.set_fields(model(fields));
     crate::filesystems::refresh(window, true);
@@ -335,8 +329,7 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
             Create if directory => ("Directory", "save", "New or empty encrypted directory"),
             Create => ("Destination", "save", "New container path or device"),
             Check if file => ("Input file", "file", "Leave blank to check a key"),
-            Unmount if directory => ("Target", "folder", "Encrypted directory or mount point"),
-            Unmount => ("Target", "text", "Source, mapping or mountpoint"),
+            Close if directory => ("Target", "folder", "Encrypted directory or mount point"),
             _ if file => ("Input file", "file", "Choose a regular file"),
             _ if directory => ("Directory", "folder", "Encrypted directory path"),
             _ => ("Source", "file", "Container path or device"),
@@ -345,7 +338,8 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     }
     if a.spec().max == 2 {
         match a {
-            Mount => add(
+            Open if !directory => (),
+            Open => add(
                 "@dest",
                 "Mount Point",
                 "folder",
@@ -508,7 +502,7 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     } else {
         matches!(
             a,
-            Open | Mount | AddKey | RemoveKey | ChangeKey | TestKey
+            Open | AddKey | RemoveKey | ChangeKey | TestKey
         )
     };
     let new = if file {
@@ -607,7 +601,7 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     if tab == 0 && fields.first().is_some_and(|f| f.key == "@source") {
         fields[0] = crate::choices::target(a);
     }
-    if a == Open {
+    if a == Open && !directory {
         fields.push(Field {
             checked: true,
             ..field("@dest", "Mount", "mount", "Choose or enter a mount point")
@@ -665,11 +659,6 @@ pub fn prepare(
         return Err("Choose a file credential.".into());
     }
     let fields = crate::choices::project(fields);
-    let action = if action == "open" && fields.iter().any(|f| f.kind == "mount" && f.checked) {
-        "mount"
-    } else {
-        action
-    };
     let device = fields.iter().any(|f| f.kind == "device");
     let mut args = vec![action.to_owned()];
     let mut paths = vec![];
@@ -710,15 +699,13 @@ pub fn prepare(
             return Err("Select a device path under /dev.".into());
         }
         if f.key == "@source" && f.alternatives.row_count() > 0 {
-            if f.kind == "folder" && action == "close" {
-                return Err("Select Unmount Only for a mount point.".into());
-            }
             if f.kind != "device" && Path::new(f.value.as_str()).starts_with("/dev") {
                 return Err("Choose Device to use a device path.".into());
             }
         }
         if f.kind == "mount" {
             if !f.checked {
+                args.push("--no-mount".into());
                 continue;
             }
             if f.value.is_empty() {
@@ -799,10 +786,10 @@ mod tests {
         let point = fields.iter().position(|f| f.kind == "mount").unwrap();
         fields[point].value = "/view".into();
         let (args, _) = prepare("open", "Automatic", fields.clone(), false).unwrap();
-        assert_eq!(args, ["mount", "--", "/vault", "/view"]);
+        assert_eq!(args, ["open", "--", "/vault", "/view"]);
         fields[point].checked = false;
         let (args, _) = prepare("open", "Automatic", fields, false).unwrap();
-        assert_eq!(args, ["open", "--", "/vault"]);
+        assert_eq!(args, ["open", "--no-mount", "--", "/vault"]);
     }
 
     #[test]

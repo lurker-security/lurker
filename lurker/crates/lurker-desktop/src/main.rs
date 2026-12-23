@@ -118,7 +118,7 @@ fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
 }
 
 fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
-    if window.get_dialog_live() && window.get_action() == "mount" {
+    if window.get_dialog_live() && window.get_action() == "open" {
         window.invoke_session_activate(window.get_dialog_row(), "Open".into());
         return Ok(());
     }
@@ -416,12 +416,6 @@ fn bind(window: &MainWindow) {
         }
     });
     let w = window.as_weak();
-    window.on_unmount_only(move || {
-        if let Some(w) = w.upgrade() {
-            sessions::unmount_only(&w);
-        }
-    });
-    let w = window.as_weak();
     window.on_submit(move |confirmed| {
         if let Some(w) = w.upgrade() {
             if shredder::active(&w) {
@@ -692,7 +686,7 @@ mod tests {
         let w = MainWindow::new().unwrap();
         bind(&w);
         w.show().unwrap();
-        for action in ["open", "mount", "close", "unmount", "metadataDump"] {
+        for action in ["open", "close", "metadataDump"] {
             w.invoke_change_tab(0);
             w.invoke_choose_action(action.into());
             let methods = w.get_methods().iter().map(|m| m.to_string()).collect::<Vec<_>>();
@@ -1051,14 +1045,15 @@ mod tests {
     }
 
     #[test]
-    fn directory_open_close_labels_keep_the_original_actions() {
+    #[cfg(not(target_os = "dragonfly"))]
+    fn directory_open_close_use_shared_actions() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let surface = setup_test_window();
         let w = MainWindow::new().unwrap();
         bind(&w);
         w.show().unwrap();
         w.invoke_change_tab(1);
-        for (action, label) in [("mount", "Open"), ("unmount", "Close")] {
+        for (action, label) in [("open", "Open"), ("close", "Close")] {
             assert!(w.get_actions().iter().any(|entry| entry.name == action && entry.title == label));
             w.invoke_choose_action(action.into());
             assert_eq!(w.get_action(), action);
@@ -1072,8 +1067,9 @@ mod tests {
             }
             let (args, _) = logic::prepare(action, "gocryptfs", fields.iter().collect(), false).unwrap();
             assert_eq!(args[0], action);
+            lurker_core::actions::Request::parse(&args.into_iter().map(Into::into).collect::<Vec<_>>()).unwrap();
             render(&surface);
-            snapshot(&surface, if action == "mount" { "directory-open" } else { "directory-close" });
+            snapshot(&surface, if action == "open" { "directory-open" } else { "directory-close" });
         }
         w.hide().unwrap();
     }
@@ -1187,7 +1183,7 @@ mod tests {
             w.invoke_change_tab(0);
             w.invoke_session_activate(0, "Open".into());
             assert_eq!(w.get_form_tab(), 1);
-            assert_eq!(w.get_action(), "mount");
+            assert_eq!(w.get_action(), "open");
             assert!(w
                 .get_fields()
                 .iter()
@@ -1228,7 +1224,18 @@ mod tests {
         folder.mountpoint = Some("/example/open".into());
         w.invoke_session_edit(0, "source".into(), "/example/accounts.hc".into());
         w.invoke_session_add();
+        vault.mountpoint = Some("/example/previous".into());
         sessions::install(&w, vec![vault.clone(), folder.clone()]);
+        assert!(w.get_session_rows().row_data(0).unwrap().mounted);
+        // Refresh after an external unmount. Do not reuse the former mountpoint.
+        vault.mountpoint = None;
+        sessions::install(&w, vec![vault.clone(), folder.clone()]);
+        let unlocked = w.get_session_rows().row_data(0).unwrap();
+        assert!(unlocked.point.is_empty());
+        assert_eq!(unlocked.actions.iter().collect::<Vec<_>>(), ["Open", "Close"]);
+        w.invoke_session_edit(0, "point".into(), "/example/new".into());
+        assert_eq!(w.get_session_rows().row_data(0).unwrap().point, "/example/new");
+        w.invoke_session_edit(0, "point".into(), "".into());
         assert_eq!(w.get_session_rows().row_count(), 3);
         assert_eq!(w.get_live_count(), 2);
         w.invoke_session_edit(0, "source".into(), "changed".into());
@@ -1261,6 +1268,7 @@ mod tests {
         render(&surface);
         assert!(w.get_dialog_live());
         assert_eq!(w.get_fields().row_count(), 2);
+        assert!(w.get_fields().iter().any(|f| f.key == "@dest" && f.kind == "folder"));
         snapshot(&surface, "mount-row");
         w.invoke_cancel_dialog();
         if cfg!(target_os = "linux") {

@@ -30,7 +30,7 @@ fn mounted<T>(
         .map_err(io_error)?
         .keep();
     let mut mount = req.clone();
-    mount.action = Mount;
+    mount.action = Open;
     mount.paths.push(path.clone());
     if let Err(e) = operation(&mount, secrets, run) {
         let _ = fs::remove_dir(&path);
@@ -38,11 +38,7 @@ fn mounted<T>(
     }
     let outcome = job(&path, run);
     let mut close = req.clone();
-    close.action = if req.method().and_then(super::volume_type).is_some_and(VolumeType::is_directory) {
-        Unmount
-    } else {
-        Close
-    };
+    close.action = Close;
     close.options.retain(|k, _| k == "method");
     if let Err(error) = operation(&close, &Secrets::default(), run) {
         return Err(AppError::new(format!(

@@ -480,7 +480,6 @@ mod tests {
                 tag: None, volume_type: kind, passphrase: Some("fixture password".into()), keyfile: None, readonly: false,
             }));
             commands.push(CommandAction::Unmount(UnmountCommand {
-                scope: Default::default(),
                 assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged, target: directory.join("mount"), tag: None, volume_type: kind,
@@ -532,7 +531,6 @@ mod tests {
                 readonly: false,
             }));
             commands.push(CommandAction::Unmount(UnmountCommand {
-                scope: Default::default(),
                 assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged,
@@ -787,7 +785,6 @@ fi
                 passphrase: Some("synthetic test password".into()), keyfile: None, readonly: false,
             }),
             CommandAction::Unmount(lurker_core::UnmountCommand {
-                scope: Default::default(),
                 assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged,
@@ -946,7 +943,6 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Privileged,
@@ -1028,7 +1024,6 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Privileged,
@@ -1101,7 +1096,6 @@ fi
         fs::write(&helper, "#!/bin/sh\nif [ \"$1\" = capabilities ]; then printf '%s\\n' '{\"protocol_version\":2}'; else : > \"${0}.ran\"; fi\n").unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Privileged,
@@ -1139,7 +1133,6 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
@@ -1167,7 +1160,6 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
@@ -1207,7 +1199,6 @@ fi
             fs::set_permissions(&helper, fs::Permissions::from_mode(0o700)).unwrap();
             for volume_type in [VolumeType::Luks1, VolumeType::Luks] {
                 let command = CommandAction::Unmount(UnmountCommand {
-                    scope: Default::default(),
                     assert_file_vault: true, force: false, privilege_mode: PrivilegeMode::Unprivileged,
                     target: dir.join("unused"), tag: None, volume_type,
                 });
@@ -1245,7 +1236,6 @@ fi
 "#).unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
@@ -1301,7 +1291,6 @@ fi
         assert!(!directory.join("helper.request").exists());
         fs::remove_file(directory.join("helper.readiness")).unwrap();
         let close = CommandAction::Unmount(UnmountCommand {
-            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
@@ -1381,7 +1370,6 @@ fi
             .contains("durable userspace backend protocol"));
         assert!(!directory.join("helper.request").exists());
         let close = CommandAction::Unmount(UnmountCommand {
-            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Unprivileged,
@@ -1420,7 +1408,6 @@ fi
         .unwrap();
         fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let command = CommandAction::Unmount(UnmountCommand {
-            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             privilege_mode: PrivilegeMode::Privileged,

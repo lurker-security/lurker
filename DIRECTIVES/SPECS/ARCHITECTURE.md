@@ -44,12 +44,20 @@ Packaging and Test Suites, consolidation under `/srv/build/lurker/` is
 
 ## Product Model
 
-Lurker protects vaults, directories and individual files. The CLI and desktop share the [28 actions](../../docs/actions.md), routing, credential rules and storage workflows.
+Lurker protects vaults, directories and individual files. The CLI and desktop share the [26 actions](../../docs/actions.md), routing, credential rules and storage workflows.
 
 - `lurker`: CLI for terminal/scripting use
 - `lurker-desktop`: Slint desktop app with Vault, Directory, File and Utilities tabs
 
 Both frontends share `lurker-core`. Desktop privilege escalation goes through `lurker-helper`.
+
+## Storage lifecycle
+
+Vaults and directories use `create`, `open` and `close`. The parser resolves `mount` to `open` and `unmount` to `close` before validation. Both spellings share arguments, authorization and teardown.
+
+- `open SOURCE MOUNTPOINT` unlocks and mounts storage. For a verified unlocked vault, reuse its existing mapping where supported. `open --no-mount SOURCE` unlocks a vault without mounting. Directories always require a mountpoint.
+- `close TARGET` accepts the source or current mountpoint. Unmount if needed and lock the vault or finish the directory backend. A former vault mountpoint cannot identify the mapping.
+- If a new unlock succeeds but mounting fails, attempt cleanup. Preserve a pre-existing unlocked mapping on a failed mount. Busy unmounts stop normal close. If locking fails after unmount, report failure and allow retry by source.
 
 ## CLI Terminology
 
@@ -164,10 +172,10 @@ check out or rebuild Lurker.
   Apply the [driver eligibility rules](DEVELOPMENT.md#filesystem-sources)
   to each route, including any embedded filesystem code.
 
-- Aim for creation and read/write access on each target. The single mount
+- Aim for creation and read/write access on each target. The Open
   action selects a writer when available, otherwise an eligible reader.
   Enforce read-only access at every layer without a mode switch or prompt.
-  Keep one unmount action. See [access rules](CATALOGS/FILESYSTEMS.md#access-rules)
+  Close ends the entire session. See [access rules](CATALOGS/FILESYSTEMS.md#access-rules)
   and [folder backing limits](CATALOGS/FOLDERS.md#backing-filesystem-limits).
 - Use the [filesystem benchmark](../TEST_SUITES/SUPPORT.md) to verify creation,
   writes and persistence across close and reopen. Record any limits.
@@ -185,7 +193,7 @@ check out or rebuild Lurker.
 - The helper is an implementation detail for desktop privilege escalation. Protocol 3 covers directory-backend capability negotiation. Directory engines normally run as the login user even when an older request supplies the default privileged mode. PEFS and OpenBSD CryFS use native authorization. OpenBSD CryFS confines vault/state I/O to the invoking account, regains root only for native FUSE setup, and permanently drops privilege before filesystem initialization. Its supervisor and per-caller session registry remain root controlled. Privileged operations require the protocol-3 trusted-tool capability, including plain password requests. Protocol 2 remains accepted only for compatible login-session credential operations. Additive capabilities require supervised directory lifecycle (`folder_supervision_protocol: 1`), owned Linux loop leases (`linux_loop_lease_protocol: 1`), OpenBSD mirror members (`raid1c_members`), authorized BSD native discovery (`native_volume_listing: 1`), macOS Cryptomator underlay fencing (`cryptomator_fence_protocol: 1`), and DragonFly caller-owned directory lifecycle hooks (`dragonfly_directory_protocol: 1`). The Cryptomator fence contract also gates every macOS Auto request so source/session detection cannot bypass an older helper's missing protection. FreeBSD uses the additive `cryptomator_managed_close_protocol: 1` capability for explicit Cryptomator and every Auto request, preventing an older helper from applying generic teardown to a managed JVM session before format/session detection. For native guardian sessions, require protocol 3 and version 1 of `freebsd_native_guardian_protocol` or `macos_native_guardian_protocol` on the corresponding OS. Selecting the DragonFly VeraCrypt filesystem requires `dragonfly_veracrypt_filesystem`. Check these capabilities before sending the request.
 - File-backed create uses same-directory temp files, atomic no-clobber publication without force, and atomic rename with force.
 - The CLI and desktop share [file vault mode selection](../../docs/usage.md#luks-and-veracrypt-file-modes). A mode selects crypto authority for one operation. Existing sessions keep their owner. Where both modes exist, an explicit mode on close must match that owner. Where only one exists, the CLI accepts either valid `--mode` value, reports the supported mode and uses it. A missing legacy session mode is unknown and cannot authorize teardown.
-- The desktop checks helper protocol 3 and `vault_mode_protocol: 2` for file vaults. It compares the helper's `vault-plan` with the local plan before sending credentials. Login-user LUKS also requires `luks_session_protocol: 2`. Open and mount record the file device and inode for revalidation across helper dispatch.
+- The desktop checks helper protocol 3 and `vault_mode_protocol: 2` for file vaults. It compares the helper's `vault-plan` with the local plan before sending credentials. Login-user LUKS also requires `luks_session_protocol: 2`. Both forms of Open record the file device and inode for revalidation across helper dispatch.
 - Privileged Linux mounts use cryptsetup-managed `lurker_*` mappings. The restricted private VeraCrypt creator and its ancestors must be administrator-controlled. If a package supplies a private library directory or manifest, verify the creator and its libraries against that inventory before elevation.
 - On Linux, `lurker-luks` protocol 2 and `lurker-veracrypt` protocol 4 each serve a private FUSE image as the login user. A raw open needs only its own transport. Create and mount also use `lurker-fs` protocol 5 with embedded LKL. Standard user FUSE mounting uses `fusermount3`. No login-user vault operation retries with elevation.
 - Verify source and mount identities, access flags and provider acknowledgements. A reported I/O failure or malformed shutdown record retains the image and session. Only an absent acknowledgement after a crash permits automatic journal recovery. Owned sessions use their running processes for teardown even if backend executables have been removed.
@@ -215,11 +223,10 @@ Backend operations and filesystem remounts remain independent of tracking.
 The desktop starts on a shared Sessions page for Vault and Directory.
 Live rows carry the observed session identity. Draft sources and mount
 points stay in the window. Users can add rows or remove any empty draft.
-The Action menu follows session state. The details sidebar shows the
+The action button follows session state. The details sidebar shows the
 selected row, method-specific metadata and key actions. Live inspection
 runs the existing metadata action off the UI thread and discards stale
-results when the selection changes. Unmount uses the
-session protocol to detach a vault filesystem while keeping the vault open.
+results when the selection changes. The session protocol mounts an unlocked vault or closes the selected session.
 
 Both close-all actions target the displayed tracked sessions after five
 seconds. Close All requests normal session closes. FORCE Close All checks
@@ -246,7 +253,7 @@ belongs to root. User records are best effort and never grant authority.
 ## UI Rules
 
 - Derive actions and methods from the shared catalog. Vault and Directory group key and metadata actions into one form each. File retains its groups, recipients and signatures. Utilities collects Scramble, Shredder, Generate, Benchmark and Check.
-- Show supported methods as buttons in core forms, with Auto first wherever applicable, followed by VeraCrypt in Vault wherever available. On Linux, LUKS1 appears after clicking a half-width three-dot button. Auto remains the initial choice for actions that offer it, and Create keeps the native method as its initial selection. Desktop Vault offers Open with optional mounting and Close with an Unmount Only option. Desktop Vault and Directory use Open and Close labels in the sidebar, forms and Sessions. Directory Open runs mount and Close runs unmount. Vault Open defaults to mount, while Close runs close. Session rows show Open or Close directly. An open, unmounted vault uses a split Open button that runs mount, with Close in its dropdown. Single and split action buttons have the same total width. Vault sessions never offer Unmount. Session menus never offer Create. Creation stays in the sidebar. CLI vaults have separate Open, Close, Mount and Unmount actions. CLI directories use Mount and Unmount. Both desktop categories retain Create in the sidebar. Files use Encrypt and Decrypt. File drop accepts one regular file.
+- Show supported methods as buttons in core forms, with Auto first wherever applicable, followed by VeraCrypt in Vault wherever available. On Linux, LUKS1 appears after clicking a half-width three-dot button. Auto remains the initial choice for actions that offer it, and Create keeps the native method as its initial selection. Vault and Directory use Open and Close throughout the desktop. Vault Open has Mount checked by default. Clearing it requests `--no-mount`. Session rows show Open or Close directly. An unlocked, unmounted vault uses a split Open button with Close in its dropdown. Single and split buttons have the same total width. Create stays in the sidebar. Files use Encrypt and Decrypt. File drop accepts one regular file.
 - Each credential editor keeps its inactive choices only in the current form. Submit the active choice and clear the credential drafts. Never pass secrets as command arguments. Interactive VeraCrypt key operations run the shared action in an unprivileged desktop worker with a private terminal. Only explicit user replies go to the console.
 - Hide hardcoded expert defaults instead of exposing more knobs.
 - Derive create choices from the core's implemented capabilities and use the native OS default. Directory targets hide size and generic cipher fields; fixed native profiles hide alternate ciphers. Show keyfiles and physical-device creation only where the backend supports them.

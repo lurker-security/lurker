@@ -168,7 +168,7 @@ fn mount_device(ctx: &mut AppContext, mut command: MountCommand) -> AppResult<()
 pub(crate) fn change_session(
     row: &crate::ActiveVolume,
     close: UnmountCommand,
-    destination: Option<&Path>,
+    destination: &Path,
     output: Output,
 ) -> AppResult<()> {
     let mut ctx = AppContext::new(&CommandAction::Unmount(close), output)?;
@@ -186,23 +186,9 @@ pub(crate) fn change_session(
     } else {
         None
     };
-    if let Some(path) = destination {
-        let target = MountTarget::pin(path)?;
-        ctx.tools.mount = Some(crate::trusted_system_executable("mount")?);
-        return mount_open_mapper(&mut ctx, &active.mapper_name, &target, row.readonly);
-    }
-    let point = active.mountpoint.as_deref().ok_or_else(|| AppError::new("No mounted filesystem."))?;
-    let mount = mount_at_target(&read_mountinfo()?, point)?
-        .ok_or_else(|| AppError::new("The mount is no longer active."))?;
-    if mount.fs_type == "zfs" && mount.source.as_deref() == Some(Path::new(&active.mapper_name)) {
-        return export_zfs(&mut ctx, &active.mapper_name, Some(point));
-    }
-    if mount.source.as_deref().map(crate::linux::canonical_device_path)
-        != Some(crate::linux::canonical_device_path(&active.mapper_path))
-    {
-        return Err(AppError::new("Mount source changed. Refresh sessions."));
-    }
-    unmount_unchanged(&mut ctx, &mount)
+    let target = MountTarget::pin(destination)?;
+    ctx.tools.mount = Some(crate::trusted_system_executable("mount")?);
+    mount_open_mapper(&mut ctx, &active.mapper_name, &target, row.readonly)
 }
 
 fn unmount_device(ctx: &mut AppContext, command: UnmountCommand) -> AppResult<()> {

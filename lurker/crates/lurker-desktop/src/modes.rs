@@ -12,7 +12,7 @@ fn scope(tab: i32, action: Action, source: &Path) -> bool {
     tab == 0
         && matches!(
             action,
-            Action::Create | Action::Open | Action::Mount
+            Action::Create | Action::Open
         )
         && !source.starts_with("/dev")
 }
@@ -22,7 +22,7 @@ fn selectable(kind: lurker_core::VolumeType) -> bool {
 }
 
 fn preview(
-    action: Action,
+    action: vault_modes::Operation,
     method: &str,
     source: &Path,
     fs: Option<Fs>,
@@ -76,9 +76,6 @@ pub fn refresh(w: &MainWindow) {
     let Some(action) = Action::parse(&w.get_action()) else {
         return clear(w);
     };
-    let action = if action == Action::Open && w.get_fields().iter().any(|f| f.kind == "mount" && f.checked) {
-        Action::Mount
-    } else { action };
     let field = |key: &str| {
         w.get_fields()
             .iter()
@@ -95,11 +92,18 @@ pub fn refresh(w: &MainWindow) {
     if w.get_dialog_live() || w.get_device_target() || !scope(w.get_form_tab(), action, Path::new(&source)) || (!typed && !automatic) {
         return clear(w);
     }
+    let action = if action == Action::Create {
+        vault_modes::Operation::Create
+    } else if w.get_fields().iter().any(|f| f.kind == "mount" && !f.checked) {
+        vault_modes::Operation::Unlock
+    } else {
+        vault_modes::Operation::Mount
+    };
     let fs = Fs::parse(&field("filesystem").to_ascii_lowercase());
     let tagged = !field("tag").is_empty();
     let requested = Mode::parse(&w.get_requested_mode());
     let credential = vault_modes::Credential::from_keyfile(w.get_auth() == "Keyfile");
-    let cipher = (action == Action::Create)
+    let cipher = (action == vault_modes::Operation::Create)
         .then(|| CreateCipher::parse(&field("cipher").to_ascii_lowercase()).unwrap_or_default());
     w.set_mode_visible(typed);
     w.set_mode_blocked(true);
@@ -184,7 +188,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     fn tagged_vault_disables_login_mode_before_probing_the_worker() {
         let [_, user] = preview(
-            Action::Open,
+            vault_modes::Operation::Mount,
             "luks2",
             Path::new(""),
             None,
@@ -200,7 +204,7 @@ mod tests {
     fn vault_scope_excludes_device_and_maintenance() {
         assert!(scope(0, Action::Create, Path::new("new-file")));
         assert!(!scope(0, Action::Open, Path::new("/dev/example")));
-        assert!(!scope(1, Action::Mount, Path::new("dir")));
+        assert!(!scope(1, Action::Open, Path::new("dir")));
         assert!(!scope(2, Action::Encrypt, Path::new("file")));
         assert!(!scope(0, Action::Check, Path::new("vault")));
         assert!(!scope(0, Action::Close, Path::new("vault")));

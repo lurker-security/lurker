@@ -55,7 +55,7 @@ def _warning(rows):
 
 def _vault_actions(system):
     # Skip Sessions. Selecting it would query the host for live volumes.
-    yield from (("open", 171), ("close", 209), ("mount", 247), ("unmount", 285))
+    yield from (("open", 171), ("close", 209))
     if system in {"Linux", "FreeBSD"}:
         yield from (("add-key", 521), ("remove-key", 559),
                     ("change-key", 597), ("test-key", 635), ("backup", 871), ("restore", 909))
@@ -248,7 +248,7 @@ class _Controls:
         self.click(TABS["directory"], 36)
         rows = self.observe("directory", lambda r: _page(r, "directory", empty=system == "DragonFly"))
         if system != "DragonFly":
-            self.actions(rows, (("mount-directory", 171), ("unmount-directory", 209)))
+            self.actions(rows, (("open-directory", 171), ("close-directory", 209)))
         self.file()
         self.click(TABS["shredder"], 36)
         rows = self.observe("shredder", lambda r: _page(r, "shredder") and _paint(r, 937, 780, "444347"))

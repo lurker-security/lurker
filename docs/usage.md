@@ -37,19 +37,24 @@ Use `lurker help` for supported actions and methods and `lurker ACTION --help` f
 ```sh
 lurker create vault.img --size 4GiB
 mkdir vault
-lurker mount vault.img vault
+lurker open vault.img vault
 lurker session status vault
-lurker unmount vault
+lurker close vault
 lurker session
-lurker close vault.img
 ```
 
-| Action | Initial state | Result |
+| Command | Vault | Encrypted directory |
 | --- | --- | --- |
-| `open` | Closed | Opened without a filesystem mount |
-| `close` | Opened or mounted | Unmount if necessary, then lock |
-| `mount` | Closed or opened | Mounted |
-| `unmount` | Mounted | Vault stays open except on encrypted APFS devices, which macOS locks |
+| `open SOURCE MOUNTPOINT` | Unlock and mount | Mount |
+| `open --no-mount SOURCE` | Unlock only | Unavailable |
+| `close TARGET` | Unmount if needed and lock | Unmount and end the session |
+
+`mount` is an exact alias of `open`. `unmount` is an exact alias of `close`.
+**Both close commands lock vaults.** Use the source or current mountpoint.
+After an external unmount, use the source if the vault remains unlocked.
+To mount an unlocked vault, run `open SOURCE MOUNTPOINT`. Some drivers
+require closing the vault first. If locking fails after unmount, release
+any open handles and retry `close SOURCE`.
 
 Close refuses busy storage by default. `close --force` requests a forced close on supported backends and can lose unsaved writes. See [noninteractive shutdown](../DIRECTIVES/ENVIRONMENT_SETUP/SHUTDOWN.md) for timed close.
 
@@ -65,12 +70,12 @@ Keep `lurker-run/` intact while storage is active.
 
 Choose `--method` to select a format. Files require a binary size such as `512MiB`. Device creation uses the entire selected device or partition, requires `--force` and destroys existing data. Directory creation takes no size. Use `--cipher aes|serpent|twofish` for LUKS or VeraCrypt and `--filesystem NAME` on platforms that offer a choice. Mount access follows the filesystem and driver. Choose an empty mountpoint.
 
-Use `create` to initialize a vault or encrypted directory and `mount` to access its contents. To move data between methods, mount both locations, copy the files and verify the copy before deleting any originals.
+Use `create` to initialize a vault or encrypted directory and `open` to access its contents. To move data between methods, mount both locations, copy the files and verify the copy before deleting any originals.
 
 ### LUKS and VeraCrypt file modes
 
 Use `--mode privileged` or `--mode unprivileged` for a regular file with
-`create`, `open` or `mount`.
+`create` or `open`.
 The choice applies to one operation. After closing the vault you can open
 the same file in another supported mode without conversion.
 
@@ -80,7 +85,7 @@ mount it through the native kernel driver.
 ```sh
 lurker create --method luks2 --mode unprivileged --size 1GiB vault.luks
 mkdir private
-lurker mount --mode=privileged vault.luks private
+lurker open --mode=privileged vault.luks private
 lurker session status private
 lurker close private
 ```
@@ -103,7 +108,7 @@ administrator approval.
 
 On Linux, a missing prerequisite stops an explicitly selected mode.
 Lurker never retries a failed unlock with more privilege. Omit `--mode`
-on `close` and `unmount` to use the session owner. Where
+on `close` to use the session owner. Where
 both modes exist, a supplied mode must match the owner.
 Devices, directories, individual-file encryption and maintenance have
 their own authorization rules and reject `--mode`.
@@ -132,7 +137,7 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 
 Lurker opens on **Sessions**. **Vault** and **Directory** share the same
 rows. Select **Device**, **Vault File** or **Directory** under **Kind**.
-Type or browse for the source and mount point, then choose **Action**.
+Type or browse for the source and mount point, then select **Open**.
 Use **Add Row** for another target. The **×** at the end of an empty row removes it, even
 when it is the last row. Closing a session removes its row.
 
@@ -149,12 +154,12 @@ to adjust the view from 80% to 250%. Click the percentage to reset it.
   button again to start immediately. **A double-click skips the wait.**
   A forced close can lose unsaved changes. Support depends on the backend.
 
-In desktop **Vault**, **Open** unlocks and mounts when its **Mount** checkbox
-is selected. Clear it to unlock without mounting. **Close** unmounts and
-locks the vault. Its **Unmount Only** button leaves vault files open.
-macOS locks encrypted APFS devices on unmount. Vault and Directory use **Open / Close** labels throughout the desktop.
-Directory Open runs `mount` and Close runs `unmount`. An open, unmounted vault
-shows a split **Open** button that runs `mount`, with **Close** in its dropdown.
+**Vault** and **Directory** both use **Open** and **Close**. Vault Open has
+**Mount** selected by default. Clear it for the equivalent of `open --no-mount`.
+Directory Open always requires a mountpoint. An unlocked, unmounted vault
+shows a split **Open** button with **Close** in its dropdown. After an external
+unmount, refresh Sessions, choose a mountpoint and select **Open** to reuse
+the unlocked vault. If the mountpoint is empty, Open prompts for one.
 Session buttons retain the same width with or without a dropdown. Create is
 available only in the sidebar.
 
@@ -190,7 +195,7 @@ Use the sun or moon beside **Lurker** to switch between light and dark. Open the
 ```sh
 lurker create --method veracrypt vault.hc --size 1GiB
 mkdir private
-lurker mount --method veracrypt --mode unprivileged vault.hc private
+lurker open --method veracrypt --mode unprivileged vault.hc private
 lurker close private
 ```
 
@@ -209,8 +214,8 @@ The native VeraCrypt console owns the entropy and confirmation prompts for `chan
 
 ```bash
 lurker create --method gocryptfs ./encrypted-profile
-lurker mount ./encrypted-profile ./profile-mount
-lurker unmount ./profile-mount
+lurker open ./encrypted-profile ./profile-mount
+lurker close ./profile-mount
 ```
 
 Choose `gocryptfs`, `cryfs`, `cryptomator` or FreeBSD `pefs` where
@@ -234,7 +239,7 @@ On NetBSD, identify the intended GPT wedge before using destructive creation:
 
 ```sh
 sudo lurker create --method cgd --filesystem ufs2 /dev/dkN --force
-sudo lurker mount --method cgd /dev/dkN /mnt/vault
+sudo lurker open --method cgd /dev/dkN /mnt/vault
 sudo lurker close /mnt/vault
 ```
 
@@ -269,7 +274,7 @@ cryptography system-wide for that device (`kern.cryptodevallowsoft=1`).
 ```bash
 lurker create --method veracrypt --cipher aes ./vault.hc --size 1GiB
 mkdir ./vault-mount
-lurker mount --method veracrypt ./vault.hc ./vault-mount
+lurker open --method veracrypt ./vault.hc ./vault-mount
 lurker session
 lurker close ./vault-mount
 ```
@@ -308,13 +313,13 @@ Specify the size of each member of the two-file mirror.
 ```bash
 lurker create --method raid1c --member ./mirror-b.img ./mirror-a.img --size 1GiB
 mkdir ./mirror-mount
-lurker mount --method raid1c --member ./mirror-b.img ./mirror-a.img ./mirror-mount
+lurker open --method raid1c --member ./mirror-b.img ./mirror-a.img ./mirror-mount
 lurker close ./mirror-mount
 ```
 
 Keep both members and the `.raid1c.json` descriptor. To unlock an existing
 array with only one surviving member, use
-`lurker mount --method raid1c --degraded ./mirror-a.img ./mirror-mount`.
+`lurker open --method raid1c --degraded ./mirror-a.img ./mirror-mount`.
 RAID1C uses a password and refuses forced replacement of existing files.
 
 ## macOS Drag-and-Drop Installer
@@ -339,7 +344,7 @@ lurker create ./vault.dmg --size 4GiB
 lurker create --method apple ./apple-vault.dmg --size 4GiB
 lurker create --method veracrypt --cipher serpent ./vault.hc --size 4GiB
 mkdir -p "$HOME/vault-mount"
-lurker mount ./vault.dmg "$HOME/vault-mount"
+lurker open ./vault.dmg "$HOME/vault-mount"
 lurker close "$HOME/vault-mount"
 ```
 
@@ -406,7 +411,7 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 
 ## CLI action reference
 
-**28 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
+**26 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Removed actions](#3-removed-actions)
 
@@ -417,10 +422,8 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 | Action | Vault | Directory | File | Value | Purpose |
 | --- | :---: | :---: | :---: | :---: | --- |
 | `create` | ✓ | ✓ | — | Critical | Initialize encrypted storage |
-| `open` | ✓ | — | — | High | Unlock without mounting |
-| `close` | ✓ | — | — | Critical | Unmount if needed, then lock |
-| `mount` | ✓ | ✓ | — | Critical | Expose a plaintext view |
-| `unmount` | ✓ | ✓ | — | Critical | Keep vault open or close directory |
+| `open` | ✓ | ✓ | — | Critical | Unlock and mount, with optional vault-only `--no-mount` |
+| `close` | ✓ | ✓ | — | Critical | Unmount and lock a vault or end a directory session |
 | `encrypt` | — | — | ✓ | Critical | Encrypt a file |
 | `decrypt` | — | — | ✓ | Critical | Decrypt a file |
 | `session` | ✓ | ✓ | — | High | List or inspect tracked sessions |
@@ -459,10 +462,8 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPT
 | Action | Vault | Directory | File |
 | --- | --- | --- | --- |
 | `create` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `open` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | — | — |
-| `close` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | — | — |
-| `mount` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `unmount` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `open` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `close` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `encrypt` | — | — | age, GnuPG, CMS |
 | `decrypt` | — | — | age, GnuPG, CMS |
 | `session` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |

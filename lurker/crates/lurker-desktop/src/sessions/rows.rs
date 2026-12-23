@@ -10,21 +10,20 @@ use slint::Model;
 fn label(action: Action, tab: i32) -> &'static str {
     match action {
         Create => "Create",
-        Open | Mount => "Open",
-        Close | Unmount => "Close",
+        Open => "Open",
+        Close => "Close",
         _ => navigation::variant_title(action, tab),
     }
 }
 
 fn options(tab: i32, live: Option<&ActiveVolume>, os: &str) -> Vec<Action> {
     let mut choices = match live {
-        None if tab == 0 => vec![Open],
-        None => vec![Mount],
-        Some(_) if tab == 1 => vec![Unmount],
+        None => vec![Open],
+        Some(_) if tab == 1 => vec![Close],
         Some(v) => {
             let mut choices = Vec::new();
             if v.mountpoint.is_none() && !v.suspended {
-                choices.push(Mount);
+                choices.push(Open);
             }
             choices.push(Close);
             choices
@@ -41,7 +40,7 @@ fn options(tab: i32, live: Option<&ActiveVolume>, os: &str) -> Vec<Action> {
         TestKey,
     ]);
     choices.retain(|a| {
-        if live.is_some() && matches!(a, Mount | Unmount | Close) {
+        if live.is_some() && matches!(a, Open | Close) {
             return true;
         }
         let methods = navigation::methods(a.spec(), tab, os);
@@ -158,13 +157,13 @@ mod tests {
         assert_eq!(action(&draft_row, None, "Open"), Some(Open));
         let directory_row = entry(SessionKind::Directory, None);
         assert_eq!(directory_row.actions.iter().collect::<Vec<_>>(), ["Open"]);
-        assert_eq!(action(&directory_row, None, "Open"), Some(Mount));
+        assert_eq!(action(&directory_row, None, "Open"), Some(Open));
         let open_row = entry(SessionKind::VaultFile, Some(&v));
         assert_eq!(open_row.actions.iter().collect::<Vec<_>>(), ["Open", "Close"]);
-        assert_eq!(action(&open_row, Some(&v), "Open"), Some(Mount));
+        assert_eq!(action(&open_row, Some(&v), "Open"), Some(Open));
         assert_eq!(action(&open_row, Some(&v), "Close"), Some(Close));
         assert!(!options(1, None, "linux").contains(&Create));
-        assert_eq!(core(&v), [Mount, Close]);
+        assert_eq!(core(&v), [Open, Close]);
         v.mountpoint = Some("/mount".into());
         assert_eq!(core(&v), [Close]);
         v.suspended = true;
@@ -183,11 +182,11 @@ mod tests {
         v.method = "gocryptfs".into();
         let directory_row = entry(SessionKind::Directory, Some(&v));
         assert_eq!(directory_row.actions.iter().collect::<Vec<_>>(), ["Close"]);
-        assert_eq!(action(&directory_row, Some(&v), "Close"), Some(Unmount));
+        assert_eq!(action(&directory_row, Some(&v), "Close"), Some(Close));
         assert_eq!(
             options(1, Some(&v), "linux"),
             [
-                Unmount,
+                Close,
                 MetadataDump,
                 MetadataBackup,
                 MetadataRestore,

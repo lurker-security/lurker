@@ -249,7 +249,7 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
         let Some(w) = weak.upgrade() else { return };
         let mounting = w.get_dialog_live()
             && w.get_dialog_row() == i
-            && w.get_action() == "mount"
+            && w.get_action() == "open"
             && item == "Open"
             && !w.get_busy();
         if !ready(&w) && !mounting {
@@ -285,7 +285,7 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
         };
         if let Some(session) = snapshot {
             let operation = match action {
-                Action::Mount if mounting => {
+                Action::Open if mounting => {
                     let point = w
                         .get_fields()
                         .iter()
@@ -298,11 +298,10 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
                     dismiss(&w);
                     SessionOperation::Mount(point.as_str().into())
                 }
-                Action::Mount if !row.point.is_empty() => {
+                Action::Open if !row.point.is_empty() => {
                     SessionOperation::Mount(row.point.as_str().into())
                 }
                 Action::Close => SessionOperation::Close,
-                Action::Unmount => SessionOperation::Unmount,
                 _ => return dialog(&w, i, row, snapshot, action),
             };
             let session = session.clone();
@@ -351,57 +350,5 @@ pub(super) fn bind(window: &MainWindow) {
                 dismiss(&w);
             }
         }
-    });
-}
-
-// The Close form offers filesystem-only unmount through the shared action.
-pub(super) fn unmount_only(w: &MainWindow) {
-    if w.get_busy() || w.get_action() != "close" {
-        return;
-    }
-    let fields = w.get_fields().iter().collect();
-    let Ok((args, _)) = crate::logic::prepare("unmount", &w.get_method(), fields, false) else {
-        return show(
-            w,
-            Err("Choose a mounted vault and clear the close override.".into()),
-        );
-    };
-    w.set_busy(true);
-    let weak = w.as_weak();
-    thread::spawn(move || {
-        let result = (|| {
-            let req = lurker_core::actions::Request::parse(
-                &args.into_iter().map(Into::into).collect::<Vec<_>>(),
-            )
-            .map_err(|e| e.message)?;
-            let helper = helper::resolve_helper_path()?;
-            let live = helper::list_desktop_volumes(Some(&helper))?;
-            let mut matches = live.into_iter().filter(|row| {
-                row.directory_method().is_none()
-                    && row.mountpoint.is_some()
-                    && lurker_core::actions::matches_session(row, &req.paths[0])
-                    && req.method().is_none_or(|m| m == row.method)
-                    && req
-                        .text("tag")
-                        .is_none_or(|tag| row.mapper_name.strip_prefix("lurker_") == Some(tag))
-            });
-            let row = matches
-                .next()
-                .ok_or("Choose a mounted vault listed in Sessions.")?;
-            if matches.next().is_some() {
-                return Err("Select one vault by its mount point.".into());
-            }
-            let apfs = row.backend.as_deref() == Some("diskutil");
-            operate(row, SessionOperation::Unmount)?;
-            Ok(if apfs {
-                "APFS volume unmounted and locked."
-            } else {
-                "Filesystem unmounted. The vault remains open."
-            }.into())
-        })();
-        let _ = weak.upgrade_in_event_loop(move |w| {
-            w.set_busy(false);
-            show(&w, result);
-        });
     });
 }

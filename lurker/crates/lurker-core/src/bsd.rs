@@ -1596,7 +1596,7 @@ fn unmount_view(registry: &Registry, s: &mut Session, force: bool) -> AppResult<
     Ok(())
 }
 
-pub(crate) fn change_session(row: &ActiveVolume, target: Option<&Path>) -> AppResult<()> {
+pub(crate) fn change_session(row: &ActiveVolume, path: &Path) -> AppResult<()> {
     let registry = Registry::open()?;
     let mut session = registry.records()?.into_iter().find(|s| {
         row.mapper_name == format!("lurker_{}", s.id) && row.source() == s.source
@@ -1621,9 +1621,6 @@ pub(crate) fn change_session(row: &ActiveVolume, target: Option<&Path>) -> AppRe
         session.intended_mountpoint = row.mountpoint.clone();
         registry.save(&session)?;
     }
-    let Some(path) = target else {
-        return unmount_view(&registry, &mut session, false);
-    };
     if session.intended_mountpoint.is_some() || mounts()?.iter().any(|m| matches_session_filesystem(&session, m)) {
         return Err(AppError::new("An existing mount must be closed first."));
     }
@@ -2662,7 +2659,6 @@ mod tests {
         let (output, messages) = Output::buffered();
         run(
             CommandAction::Unmount(UnmountCommand {
-                scope: Default::default(),
                 assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged,
@@ -2721,7 +2717,6 @@ mod tests {
         let close = || {
             unmount(
                 UnmountCommand {
-                    scope: Default::default(),
                     assert_file_vault: false,
                     force: false,
                     privilege_mode: PrivilegeMode::Privileged,
@@ -2973,7 +2968,6 @@ mod tests {
             );
             unmount(
                 UnmountCommand {
-                    scope: Default::default(),
                     assert_file_vault: false,
                     force: false,
                     privilege_mode: PrivilegeMode::Privileged,
