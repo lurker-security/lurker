@@ -33,7 +33,7 @@ STEPS = (
     'advanced-closed', 'show-new', 'hide-new', 'show-confirm', 'hide-confirm',
     'size-edited', 'size-reset', 'empty-source-refused', 'escape-dismissed',
     'empty-source-repeated', 'done-dismissed',
-    'method-menu', 'apfs-selected', 'method-reset', 'directory-create', 'file-encrypt',
+    'method-menu', 'veracrypt-selected', 'method-reset', 'directory-create', 'file-encrypt',
     'credential-menu', 'file-recipient', 'credential-reset', 'shredder-scramble', 'empty-shredder-disabled',
     'zoom-out', 'zoom-minimum',
     *(tab + '-' + action + '-form' for tab, rows in TABS.items() for action, _ in rows),
@@ -173,7 +173,7 @@ class MacDesktopForms:
         self.observe('done-dismissed', vault, (831, 551))
         method = (864, 203, 190, 26)
         self.observe('method-menu', lambda f: changed(f, start, 925, 246, 120, 100), (1060, 216))
-        self.observe('apfs-selected', lambda f: changed(f, start, *method), (1060, 331))
+        self.observe('veracrypt-selected', lambda f: changed(f, start, *method), (1060, 290))
         self.observe('method-reset', lambda f: not changed(f, start, *method), (850, 781))
 
         self.observe('directory-create', lambda f: selected(f, 1, 133, previous=start), (tab_x(1, 1), 36))

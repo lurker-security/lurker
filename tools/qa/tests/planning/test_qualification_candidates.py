@@ -50,10 +50,10 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_mac_native_image_storage_freezes_the_full_workload(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         images = [row for row in rows if row['id'] == 'V01' and '/inner/file/' in row['key']
-                  and row['key'].split('/')[2] in {'apple', 'apfs'}]
+                  and row['key'].split('/')[2] == 'apple']
         required = {key for key in storage_scope_keys('macos') if '/inner/file/' in key
                     and tuple(key.split('/')[2:4]) in {('apple', 'apfs'), ('apple', 'exfat'), ('apple', 'ext4'),
-                                                        ('apple', 'fat32'), ('apple', 'ntfs'), ('apple', 'zfs'), ('apfs', 'apfs')}}
+                                                        ('apple', 'fat32'), ('apple', 'ntfs'), ('apple', 'zfs')}}
         self.assertEqual({row['key'] for row in images}, required)
         for row in images:
             recipe = catalog['recipes'][row['recipe_sha256']]

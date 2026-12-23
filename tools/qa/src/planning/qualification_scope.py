@@ -33,8 +33,7 @@ DISK_SCOPE = {
     ),
     "macos": (
         (("apple",), ("file",), ("apfs", "exfat", "ext4", "ntfs", "zfs", "fat32"), "login-user", "default"),
-        (("apfs",), ("file",), ("apfs",), "login-user", "default"),
-        (("apfs",), ("device",), ("apfs",), "mixed", "default"),
+        (("apple",), ("device",), ("apfs",), "mixed", "default"),
         (("veracrypt",), ("file",), ("apfs", "exfat", "ext4", "ntfs", "ufs2", "zfs", "btrfs", "xfs", "fat32"), "login-user", "default"),
         (("veracrypt",), ("device",), ("exfat",), "mixed", "default"),
     ),
@@ -57,7 +56,7 @@ DEFAULT_FILE_ROUTES = {
     "netbsd": (("cgd", "ufs2"),),
     "openbsd": (("softraid", "ufs2"), ("raid1c", "ufs2"), ("veracrypt", "ufs2")),
     "dragonflybsd": (("luks1", "ufs1"), ("veracrypt", "hammer2")),
-    "macos": (("apple", "apfs"), ("apfs", "apfs"), ("veracrypt", "exfat")),
+    "macos": (("apple", "apfs"), ("veracrypt", "exfat")),
 }
 DEFAULT_BACKING = {
     "linux": "btrfs",
@@ -89,7 +88,7 @@ def storage_scope_keys(host, *, mac_usb_assigned=False):
         keys.append("/".join((host, "V03", "veracrypt", filesystem, "inner", "file",
                               "mixed", "cli", "passphrase", "none", "reader")))
     if mac_usb_assigned:
-        for backend, filesystem in (("apfs", "apfs"), ("veracrypt", "exfat")):
+        for backend, filesystem in (("apple", "apfs"), ("veracrypt", "exfat")):
             keys.append("/".join((host, "V01", backend, filesystem, "inner", "physical-sample",
                                   "mixed", "cli", "passphrase", "aes", "usb")))
     if len(keys) != len(set(keys)):

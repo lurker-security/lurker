@@ -155,7 +155,7 @@ class ReportCommandTests(unittest.TestCase):
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
         site = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example", package_qa=True)
-        absent = "macos/V01/apfs/apfs/inner/device/mixed/cli/passphrase/aes/default"
+        absent = "macos/V01/apple/apfs/inner/device/mixed/cli/passphrase/aes/default"
 
         def incomplete_candidates(lockfile, registered):
             catalog, rows = qualification_candidates(lockfile, registered)

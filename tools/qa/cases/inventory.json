@@ -241,7 +241,7 @@
       "Verify capacity, cluster size, alignment and caller access."
     ],
     "M01": [
-      "Create and close the specified Apple image or APFS vault. Open it again.",
+      "Create and close an encrypted Apple disk image. Open it again.",
       "Check the native authentication method and the unlocked volume."
     ],
     "M02": [

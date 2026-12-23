@@ -20,13 +20,11 @@ A01,none/none/none/none/login-user/cli/none/none/recipient-export,X,X,X,X,X,X,X,
 A01,none/none/none/none/login-user/cli/none/none/recipient-list,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/recipient-set,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/remove-key,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
-A01,none/none/none/none/login-user/cli/none/none/resume,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/scramble,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/session,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/shred,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/signature-create,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/signature-verify,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
-A01,none/none/none/none/login-user/cli/none/none/suspend,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/test-key,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/unmount,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A02,age/none/none/file/login-user/cli/none/none/age-benchmark,X,X,X,X,X,X,X,X,X,X,X,CLI action and result checks
@@ -75,14 +73,12 @@ L03,luks/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Fo
 L03,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Forced file replacement
 L06,luks/ext4/container/file/privileged/cli/keyfile/aes/tagged-source-close,X,X,X,X,X,X,-,-,-,-,-,Tagged LUKS mapping
 L07,none/none/none/none/login-user/desktop/none/none/wayland-headless,disabled,disabled,disabled,disabled,disabled,disabled,-,-,-,-,-,Desktop on Wayland
-M01,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Apple image and native APFS unlock
-M01,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Apple image and native APFS unlock
+M01,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Apple disk image unlock
 M02,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/apple-refusal,-,-,-,-,-,-,-,-,-,-,X,VeraCrypt Btrfs and XFS
 M02,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,VeraCrypt Btrfs and XFS
 M02,veracrypt/xfs/inner/file/login-user/cli/passphrase/aes/apple-refusal,-,-,-,-,-,-,-,-,-,-,X,VeraCrypt Btrfs and XFS
 M02,veracrypt/xfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,VeraCrypt Btrfs and XFS
 M03,cryfs/exfat/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Directory namespace and permissions
-M05,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Extra normal reopen
 M05,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Extra normal reopen
 M05,cryfs/exfat/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Extra normal reopen
 M05,cryptomator/exfat/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Extra normal reopen
@@ -178,7 +174,6 @@ S09,none/none/none/none/login-user/desktop/none/none/x11-recipient,disabled,disa
 S10,age/none/none/file/login-user/desktop/passphrase/none/file-round-trip,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,Desktop file actions
 S10,none/none/none/file/login-user/desktop/none/none/file-credentials,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,Desktop file actions
 S10,none/none/none/file/login-user/desktop/none/none/shredder-file,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop file actions
-V01,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
 V01,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
 V01,apple/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
 V01,apple/fat32/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
@@ -284,7 +279,6 @@ V02,pefs/ufs1/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,
 V02,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encrypted directory lifecycle
 V02,pefs/zfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Encrypted directory lifecycle
 V03,veracrypt/ext4/inner/file/mixed/cli/passphrase/none/reader,-,-,-,-,-,-,-,-,X,-,-,Read-only import
-V04,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Wrong credential
 V04,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Wrong credential
 V04,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Wrong credential
 V04,cryfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Wrong credential
@@ -308,7 +302,6 @@ V04,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,
 V04,veracrypt/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Wrong credential
 V04,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Wrong credential
 V04,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Wrong credential
-V05,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Duplicate mount
 V05,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Duplicate mount
 V05,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Duplicate mount
 V05,cryfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Duplicate mount
@@ -332,7 +325,6 @@ V05,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,
 V05,veracrypt/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Duplicate mount
 V05,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Duplicate mount
 V05,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Duplicate mount
-V06,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Busy close
 V06,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Busy close
 V06,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Busy close
 V06,cryfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Busy close
@@ -356,7 +348,6 @@ V06,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,
 V06,veracrypt/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Busy close
 V06,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Busy close
 V06,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Busy close
-V07,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Protected destination
 V07,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Protected destination
 V07,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Protected destination
 V07,cryfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Protected destination
@@ -386,7 +377,6 @@ V08,geli/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,
 V08,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Invalid mount or filesystem option
 V08,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Invalid mount or filesystem option
 V08,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Invalid mount or filesystem option
-V09,apfs/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
 V09,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata
 V09,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Encryption metadata
 V09,cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,-,-,-,X,Encryption metadata

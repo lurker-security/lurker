@@ -1,4 +1,4 @@
-"""Run V01 on the installed Apple image and encrypted APFS file routes."""
+"""Run V01 on installed Apple disk images."""
 
 import os
 
@@ -28,7 +28,7 @@ def macos_image_storage_recipe(backend, filesystem='apfs'):
     original = macos_image_recipe(backend)
     if filesystem != 'apfs' and (backend != 'apple' or filesystem not in APPLE_MOUNT_PROBE_TYPES):
         raise ValueError('Mac image storage requires an assigned native filesystem and backend')
-    prefix = original['assertions'][:8 if backend == 'apfs' else 7]
+    prefix = original['assertions'][:7]
     prefix.insert(1, assertion('pinned-inputs-match'))
     parameters = {name: value for name, value in original['parameters'].items() if name != 'payload_sha256'}
     parameters['filesystem'] = filesystem
@@ -66,12 +66,10 @@ class MacImageStorage(MacImageLifecycle):
         table = self.native(label, ['/sbin/mount'], cleanup=cleanup).decode('utf-8')
         return sorted(table.splitlines()), registry_sessions()
 
-    def observe(self, label, *, locked=False, cleanup=False):
+    def observe(self, label, *, cleanup=False):
         filesystem = self.case.recipe['parameters']['filesystem']
         if filesystem == 'apfs':
-            return super().observe(label, locked=locked, cleanup=cleanup)
-        if locked:
-            raise ValueError('the selected image filesystem has no APFS volume to inspect')
+            return super().observe(label, cleanup=cleanup)
         if not self.source_unchanged():
             raise ValueError('test image changed its original file identity')
         current = self.inventory(label + '-topology', cleanup=cleanup)
@@ -109,7 +107,7 @@ class MacImageStorage(MacImageLifecycle):
         case = self.case
         filesystem = case.recipe['parameters']['filesystem']
         self.mount_parent.mkdir(mode=0o700)
-        locked_uuid = self.create_image(passphrase)
+        self.create_image(passphrase)
         compiled = probe = None
         if filesystem in APPLE_MOUNT_PROBE_TYPES:
             compiled, probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
@@ -136,7 +134,7 @@ class MacImageStorage(MacImageLifecycle):
                 permissions = mount['root'] if filesystem == 'ntfs' else mount_permissions(self.mountpoint, volume_id)
             original = original or identity
             case.add_evidence(phase + '-root-permissions', permissions)
-            case.check(phase + '-original-native-mount', identity == original and locked_uuid in {None, self.volume.get('uuid')})
+            case.check(phase + '-original-native-mount', identity == original)
             verify_macos_storage_workload(self, phase, mount, compiled=compiled)
             if phase == 'write':
                 verify_macos_storage_workload(self, 'namespace', mount, compiled=compiled)

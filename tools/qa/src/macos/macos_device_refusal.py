@@ -16,8 +16,8 @@ from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 
 
 SENTINEL = b'Lurker M06 private HFS+ data partition.\n'
-UNSAFE = 'Select an unmounted external data partition. Whole disks and internal disks are refused.'
-REFUSALS = {'no-force': 'APFS partition creation erases data and requires --force.',
+UNSAFE = 'Select an unmounted non-system data disk or partition without an existing APFS container.'
+REFUSALS = {'no-force': 'Device creation requires --force and no size.',
             'whole-disk': UNSAFE, 'mounted-partition': UNSAFE}
 
 
@@ -33,13 +33,13 @@ def macos_device_policy_recipe():
             'artifact_kind': 'installed', 'timeout_seconds': 900, 'requires': [key_for('macos', 'B05')],
             'fixture': 'private-virtual-gpt-partition', 'privilege': 'mixed', 'phase': 'exercise',
             'cleanup': 'release-owned-storage', 'assertions': checks,
-            'parameters': {'backend': 'apfs', 'volume_encrypted': False, 'negative': True,
+            'parameters': {'backend': 'apple', 'volume_encrypted': False, 'negative': True,
                            'private_diagnostics': {label: {'refused': text} for label, text in REFUSALS.items()}}}
 
 
 class MacDeviceRefusal(MacVirtualPartition):
     def __init__(self, case, inputs, identity, state):
-        super().__init__(case, inputs, state, 'apfs')
+        super().__init__(case, inputs, state, 'apple')
         self.identity, self.package = identity, state
         self.partition = self.whole_node = self.digest = None
         self.mounted = False
@@ -79,8 +79,8 @@ class MacDeviceRefusal(MacVirtualPartition):
         force = [] if label == 'no-force' else ['--force']
         before = self.verify(label + '-before')
         result = case.private_terminal_operation(
-            label, [self.binary, 'create', '--method', 'apfs', *force, target], case.work, self.environment, self.inputs,
-            ['Passphrase: ', 'Confirm passphrase: '], [passphrase, passphrase], timeout_seconds=90)
+            label, [self.binary, 'create', '--method', 'apple', *force, target], case.work, self.environment, self.inputs,
+            [], [], timeout_seconds=90)
         terminal_check(case, label + '-terminal-protocol', result)
         case.check(label + '-exit', result['exit'])
         case.check(label + '-diagnostic', result['diagnostics']['refused'])

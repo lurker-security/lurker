@@ -19,7 +19,7 @@ class QualificationStorageScopeTests(unittest.TestCase):
             "archlinux": (78, 30, 0), "debian": (78, 30, 0), "fedora": (78, 30, 0),
             "gentoo": (78, 30, 0), "opensuse": (78, 30, 0), "ubuntu": (78, 30, 0),
             "freebsd": (36, 26, 1), "netbsd": (16, 6, 0), "openbsd": (24, 3, 3),
-            "dragonflybsd": (21, 0, 0), "macos": (18, 18, 0),
+            "dragonflybsd": (21, 0, 0), "macos": (17, 18, 0),
         }
         self.assertEqual(set(expected), set(HOST_IDS))
         for host, counts in expected.items():
@@ -53,7 +53,7 @@ class QualificationStorageScopeTests(unittest.TestCase):
         self.assertTrue(usual < extended)
         extra = [case_key(key) for key in extended - usual]
         self.assertEqual({(key[2], key[3], key[5]) for key in extra},
-                         {("apfs", "apfs", "physical-sample"), ("veracrypt", "exfat", "physical-sample")})
+                         {("apple", "apfs", "physical-sample"), ("veracrypt", "exfat", "physical-sample")})
         with self.assertRaisesRegex(ValueError, "requires the macOS profile"):
             storage_scope_keys("freebsd", mac_usb_assigned=True)
 
@@ -77,7 +77,7 @@ class QualificationStorageScopeTests(unittest.TestCase):
                 self.assertEqual({p[-1] for p in parts}, {"default"})
 
     def test_metadata_selects_only_supported_cipher_and_credential_pairs(self):
-        counts = {"linux": 27, "freebsd": 13, "netbsd": 2, "openbsd": 9, "dragonflybsd": 12, "macos": 11}
+        counts = {"linux": 27, "freebsd": 13, "netbsd": 2, "openbsd": 9, "dragonflybsd": 12, "macos": 10}
         for host in HOST_IDS:
             with self.subTest(host=host):
                 family = "linux" if host in LINUX else host
@@ -87,7 +87,7 @@ class QualificationStorageScopeTests(unittest.TestCase):
                 cases = [case_key(key) for key in keys]
                 self.assertEqual({p[2] for p in cases}, set(BACKENDS[family]))
                 self.assertTrue(all(p[8] == "passphrase" for p in cases if p[2] in
-                                    {"apple", "apfs", "cgd", "softraid", "raid1c", "cryfs"}))
+                                    {"apple", "cgd", "softraid", "raid1c", "cryfs"}))
                 if family == "freebsd":
                     self.assertEqual({(p[8], p[9]) for p in cases if p[2] == "geli"},
                                      {("passphrase", "aes"), ("keyfile", "aes")})

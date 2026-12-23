@@ -24,7 +24,7 @@ from lurker_lab.suites.storage.veracrypt_listing import expected_veracrypt_profi
 
 
 OPERATION = 'macos-partition-storage'
-FILESYSTEMS = {'apfs': 'apfs', 'veracrypt': 'exfat'}
+FILESYSTEMS = {'apple': 'apfs', 'veracrypt': 'exfat'}
 
 
 def macos_partition_storage_recipe(backend):
@@ -44,7 +44,7 @@ def macos_partition_storage_recipe(backend):
             'id': 'V01', 'host': 'macos', 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
             'timeout_seconds': 2400, 'requires': [key_for('macos', 'B05')], 'fixture': 'private-virtual-gpt-partition',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
-            'parameters': {'backend': backend, 'filesystem': filesystem, 'volume_encrypted': backend == 'apfs',
+            'parameters': {'backend': backend, 'filesystem': filesystem, 'volume_encrypted': backend == 'apple',
                            'inputs': storage_sources()}, 'assertions': checks})
 
 
@@ -132,7 +132,7 @@ class MacPartitionStorage(MacVirtualPartition):
 
     def observe(self, label, *, cleanup=False):
         current = self.inventory(label + '-current', cleanup=cleanup)
-        if self.backend == 'apfs':
+        if self.backend == 'apple':
             volume = self.observe_apfs(label, current, locked=False, cleanup=cleanup)
             volume['device'] = volume['volume']
         else:
@@ -164,29 +164,11 @@ class MacPartitionStorage(MacVirtualPartition):
         partition = self.observe_partition(label, self.partition['content'], current=current, cleanup=cleanup)
         if partition != self.partition or mount_root_metadata(Path(self.mountpoint).lstat()) != self.underlay:
             return False
-        if self.backend == 'apfs':
+        if self.backend == 'apple':
             return self.observe_apfs(label, current, locked=True, cleanup=cleanup)['uuid'] == self.apfs_uuid
         return (current == self.idle_inventory and macos_partition_only(current, self.before, partition)
                 and self.listing(label + '-engine', cleanup=cleanup) == self.baseline
                 and self.mounts(label + '-mounts', cleanup=cleanup) == self.idle_mounts)
-
-    def reattach_closed_apfs(self, label):
-        if self.backend != 'apfs' or not self.detached(label + '-after-close'):
-            return
-        if (not self.source_unchanged()
-                or mount_root_metadata(Path(self.mountpoint).lstat()) != self.underlay):
-            raise ValueError('closed APFS partition lost its original fixture')
-        self.native(label + '-reattach-image', [HDIUTIL, 'attach', '-nomount', '-plist', str(self.source)])
-        partition = self.observe_partition(label + '-reattached-partition', 'Apple_APFS')
-        geometry = ('content', 'uuid', 'offset', 'bytes', 'sector_bytes')
-        previous_siblings = [{key: value for key, value in row.items() if key != 'DeviceIdentifier'}
-                             for row in self.partition['siblings']]
-        current_siblings = [{key: value for key, value in row.items() if key != 'DeviceIdentifier'}
-                            for row in partition['siblings']]
-        if (any(partition[key] != self.partition[key] for key in geometry)
-                or current_siblings != previous_siblings):
-            raise ValueError('reattached image changed its original APFS data partition')
-        self.partition = partition
 
     def exercise(self, passphrase):
         case = self.case
@@ -205,9 +187,10 @@ class MacPartitionStorage(MacVirtualPartition):
         if (self.observe_partition('before-device-create', 'Apple_HFS', current=current) != initial
                 or not macos_partition_only(current, self.before, initial)):
             raise ValueError('Mac data partition changed before create')
-        self.terminal('create', 'create', ['--force', '--filesystem', self.filesystem, initial['source']], passphrase)
+        options = [] if self.backend == 'apple' else ['--filesystem', self.filesystem]
+        self.terminal('create', 'create', ['--force', *options, initial['source']], passphrase)
         headers = None
-        if self.backend == 'apfs':
+        if self.backend == 'apple':
             current = self.inventory('created-encrypted-container')
             created = self.observe_partition('created-data-store', 'Apple_APFS', current=current)
             fields = ('whole', 'partition', 'source', 'offset', 'bytes', 'sector_bytes', 'siblings')
@@ -244,7 +227,6 @@ class MacPartitionStorage(MacVirtualPartition):
             self.closing = True
             case.command(phase + '-close-exit', self.close_arguments(), self.case.work, self.environment)
             self.volume = None
-            self.reattach_closed_apfs(phase)
             case.check(phase + '-partition-closed', self.closed(phase))
         if headers is not None:
             after = macos_partition_headers(self.partition)
@@ -264,11 +246,6 @@ class MacPartitionStorage(MacVirtualPartition):
                     if self.closing or self.observe('cleanup-owned-volume', cleanup=True) != self.volume:
                         return {'clean': False, 'problem': 'native-device-ownership-unresolved'}
                     self.native('cleanup-close-volume', self.close_arguments(), cleanup=True)
-                    if self.backend == 'apfs' and self.detached('fixture-after-close', cleanup=True):
-                        if (not self.source_unchanged()
-                                or mount_root_metadata(Path(self.mountpoint).lstat()) != self.underlay):
-                            return {'clean': False, 'problem': 'detached-apfs-fixture-identity-changed'}
-                        return cleanup_private_trees(self.case)
                 if self.apfs_uuid is not None or self.idle_inventory is not None:
                     if not self.closed('cleanup', cleanup=True):
                         return {'clean': False, 'problem': 'original-device-volume-not-closed'}

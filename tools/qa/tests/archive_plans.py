@@ -155,7 +155,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "openbsd-device-storage": "build and installed OpenBSD V01 CRYPTO and RAID1C whole disks and VeraCrypt data partitions",
                      "netbsd": "build, NetBSD N02 and V01 on the assigned CGD wedge, N03 NTFS access, N05 CryFS mapping, V09 CGD metadata, S01 and age passphrase cases",
                      "netbsd-wedge": "build, NetBSD N02 and V01 on the assigned CGD wedge, V01 file cases, S01 and age passphrase cases",
-                     "macos-images": "build, macOS M01 Apple and APFS file cases, Apple, native APFS and VeraCrypt V09 profiles, S01 and age passphrase cases",
+                     "macos-images": "build, macOS M01 Apple disk image case, Apple and VeraCrypt V09 profiles, S01 and age passphrase cases",
                      "macos-storage": "build, V01 Apple, APFS and VeraCrypt files, V01 APFS and VeraCrypt virtual GPT partitions, and V02 directory engines on plain APFS, ext4, exFAT, UFS2, NTFS and ZFS",
                      "macos-reopen": "build, macOS M05 on six backends with M01, M03 and M04 prerequisites, S01 and age passphrase cases",
                      "macos-platform": "build, macOS M02 through M04 file-backed cases, M06 private GPT refusals, S01 and age passphrase cases",

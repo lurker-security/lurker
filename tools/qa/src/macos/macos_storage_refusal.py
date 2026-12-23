@@ -94,7 +94,7 @@ class StorageRefusals:
             self.source_identity = image_identity(self.source, os.getuid())
             case.check('private-vault-created', self.source.stat().st_size == 512 * 1024**2)
         else:
-            uuid = self.create_image(passphrase)
+            self.create_image(passphrase)
         case.check('create-left-no-attachment', self.closed_fixture('vault-created'))
         for phase in ('open', 'reopen'):
             self.terminal(phase, 'mount', [str(self.source), self.mountpoint], passphrase)

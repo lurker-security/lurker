@@ -19,8 +19,6 @@ BUSY = {'resource-busy': 'Resource busy', 'device-busy': 'Device busy', 'volume-
         'failed-unmount': 'failed to unmount', 'unable-to-unmount': 'Unable to unmount'}
 WRONG = {
     'apple': {'authentication': 'Authentication error', 'password': 'incorrect password'},
-    'apfs': {'passphrase': 'Passphrase incorrect', 'password': 'password is incorrect',
-             'incorrect': 'incorrect passphrase'},
     'veracrypt': {'password': 'Incorrect password', 'password-or-format': 'Incorrect password or not a VeraCrypt volume'},
     'gocryptfs': {'startup': 'gocryptfs mount failed (', 'password': 'Password incorrect'},
     'cryfs': {'startup': 'cryfs mount failed (', 'password': 'Wrong password'},
@@ -37,8 +35,6 @@ def mac_vault_checks(identifier, backend, directory):
     else:
         checks.extend((assertion('private-image-created'), assertion('create-left-image-detached'),
                        assertion('image-level-encryption', backend == 'apple')))
-        if backend == 'apfs':
-            checks.append(assertion('new-apfs-volume-locked'))
     checks.append(assertion('create-left-no-attachment'))
     for phase in ('open', 'reopen'):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
@@ -88,7 +84,6 @@ def macos_storage_refusal_recipe(key):
             diagnostics = {'busy': {'busy-close-refused': DIRECTORY_BUSY} if directory else BUSY}
         else:
             duplicate = (FOLDER_DIAGNOSTIC if directory else
-                         'Disk image is already attached. Close it before opening again.' if backend == 'apfs' else
                          'Container or mount point is already in use.')
             diagnostics = {label: {'duplicate-vault': duplicate} for label in PATHS}
             if not directory:
@@ -99,7 +94,7 @@ def macos_storage_refusal_recipe(key):
     checks.extend((assertion('installed-source-unchanged'), assertion('native-negative-procedure-completed'),
                    assertion('cleanup-complete')))
     parameters = {'backend': backend, 'filesystem': filesystem, 'negative_tests_permitted': True,
-                  'volume_encrypted': backend == 'apfs', 'size_gb': '0.5', 'force': False,
+                  'volume_encrypted': False, 'size_gb': '0.5', 'force': False,
                   'private_diagnostics': diagnostics}
     return {'schema': 1, 'key': key, 'id': identifier, 'host': 'macos', 'suite': 'storage',
             'operation': OPERATION, 'artifact_kind': 'installed', 'timeout_seconds': 900,

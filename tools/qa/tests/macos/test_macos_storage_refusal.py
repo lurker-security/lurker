@@ -17,7 +17,7 @@ from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics
 from lurker_lab.suites.interfaces.terminal_worker import output_options
 
 
-BACKENDS = ('apple', 'apfs', 'veracrypt', *DIRECTORY_ENGINES)
+BACKENDS = ('apple', 'veracrypt', *DIRECTORY_ENGINES)
 SECRET = b'opaque-test-only'
 MODULE = 'lurker_lab.suites.macos.macos_storage_refusal'
 
@@ -80,7 +80,6 @@ class MacStorageRefusalControls(unittest.TestCase):
         fixture = self.fixture(identifier, backend)
         case = fixture.case
         fixture.volume = fixture.source_identity = None
-        fixture.encrypted_volume = backend == 'apfs'
         root = {'device': 15, 'inode': 18}
         fixture.observe = Mock(return_value={'root': root} if backend in DIRECTORY_ENGINES else {'uuid': 'native-id'})
 
@@ -93,7 +92,6 @@ class MacStorageRefusalControls(unittest.TestCase):
 
         self.enterContext(patch('lurker_lab.suites.macos.macos_refusal_checks.case_sessions', side_effect=sessions))
         fixture.native = Mock(return_value=plistlib.dumps({'encrypted': backend == 'apple'}))
-        fixture.probe_locked = Mock(return_value='native-id')
 
         proof = Path(fixture.mountpoint) / 'refusal-proof.bin'
         sealed = case.work / 'closed-proof'
@@ -151,7 +149,7 @@ class MacStorageRefusalControls(unittest.TestCase):
             command.side_effect = mutate
             with self.assertRaisesRegex(CaseFailed, 'wrong-source-unchanged'):
                 fixture.exercise(SECRET)
-        fixture = self.vault('V04', 'apfs')
+        fixture = self.vault('V04', 'apple')
         fixture.closed_fixture.side_effect = [True, True, True, False]
         with self.assertRaisesRegex(CaseFailed, 'wrong-native-resources-absent'):
             fixture.exercise(SECRET)
@@ -184,7 +182,7 @@ class MacStorageRefusalControls(unittest.TestCase):
                     self.assertTrue(path.samefile(fixture.source))
                     self.assertNotEqual(str(other), fixture.mountpoint)
                     self.assertTrue(other.is_dir())
-                    expected = directory or (backend == 'apfs' and label == 'alias-source')
+                    expected = directory
                     self.assertEqual(credentials, [SECRET] if expected else [])
                     diagnostics = case.recipe['parameters']['private_diagnostics'][label]
                     tracked = terminal_diagnostics(b'lurker: Session is already mounted.', diagnostics)

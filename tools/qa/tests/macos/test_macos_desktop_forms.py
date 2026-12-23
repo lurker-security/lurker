@@ -130,7 +130,7 @@ class MacFormsTests(unittest.TestCase):
                 paint(image, 280, 245, 90, 10, b'\xffyk')
             if name == 'method-menu':
                 paint(image, 930, 248, 90, 15)
-            if name == 'apfs-selected':
+            if name == 'veracrypt-selected':
                 paint(image, 875, 205, 22, 16)
             if name == 'credential-menu':
                 paint(image, 930, 401, 67, 10)

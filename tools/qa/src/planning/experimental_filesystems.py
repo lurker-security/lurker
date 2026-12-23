@@ -16,7 +16,7 @@ WRITABLE = {
     "openbsd": dict.fromkeys(("softraid", "raid1c", "veracrypt"), OPENBSD_FORMATS),
     "netbsd": {"cgd": ("ufs2", "ufs1", "fat32", "ntfs", "exfat", "hammer2", "zfs")},
     "dragonflybsd": {"luks1": ("ufs1", "hammer2"), "veracrypt": ("hammer2", "ufs1", "fat32")},
-    "macos": {"apfs": ("apfs",), "apple": APPLE_FORMATS, "veracrypt": (*APPLE_FORMATS, "btrfs", "xfs")},
+    "macos": {"apple": APPLE_FORMATS, "veracrypt": (*APPLE_FORMATS, "btrfs", "xfs")},
 }
 READ_ONLY = {("openbsd", "veracrypt", "ext4")}
 

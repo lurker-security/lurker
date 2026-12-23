@@ -62,7 +62,7 @@
     "O05": "Reader import and create refusal",
     "Y02": "HAMMER2 vault file",
     "Y08": "FAT32 exchange file",
-    "M01": "Apple image and native APFS unlock",
+    "M01": "Apple disk image unlock",
     "M02": "VeraCrypt Btrfs and XFS",
     "M03": "Directory namespace and permissions",
     "M05": "Extra normal reopen"

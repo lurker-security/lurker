@@ -13,16 +13,14 @@ from lurker_lab.suites.storage.payload_spec import storage_sources
 
 class MacExtraReopenControls(unittest.TestCase):
     def test_frozen_case_depends_on_matching_m01_and_uses_all_pinned_sources(self):
-        for backend in ('apple', 'apfs'):
-            with self.subTest(backend=backend):
-                recipe = macos_reopen_recipe(backend)
-                self.assertEqual(recipe['requires'], [macos_image_recipe(backend)['key']])
-                self.assertEqual(recipe['parameters']['inputs'], storage_sources())
-                self.assertNotIn('payload_sha256', recipe['parameters'])
-                identifiers = [check['id'] for check in recipe['assertions']]
-                self.assertLess(identifiers.index('verify-detached'), identifiers.index('extra-terminal-protocol'))
-                self.assertLess(identifiers.index('extra-payload-matches'), identifiers.index('extra-close-exit'))
-                self.assertEqual(identifiers[-2:], ['final-boot-matched', 'cleanup-complete'])
+        recipe = macos_reopen_recipe('apple')
+        self.assertEqual(recipe['requires'], [macos_image_recipe('apple')['key']])
+        self.assertEqual(recipe['parameters']['inputs'], storage_sources())
+        self.assertNotIn('payload_sha256', recipe['parameters'])
+        identifiers = [check['id'] for check in recipe['assertions']]
+        self.assertLess(identifiers.index('verify-detached'), identifiers.index('extra-terminal-protocol'))
+        self.assertLess(identifiers.index('extra-payload-matches'), identifiers.index('extra-close-exit'))
+        self.assertEqual(identifiers[-2:], ['final-boot-matched', 'cleanup-complete'])
 
     def test_reopen_reads_and_records_the_boot_session_uuid(self):
         boot = 'C81E5907-BC84-42B8-A8E3-0042A1B6B619'

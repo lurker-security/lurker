@@ -98,10 +98,7 @@ class MacImageLifecycle:
         self.environment = private_environment(case, inputs)
         self.source = case.work / 'payload/vault.dmg'
         self.mountpoint = str(self.source.with_name('mount'))
-        self.encrypted_volume = case.recipe['parameters']['volume_encrypted']
         self.source_identity = self.volume = None
-        self.inspection = None
-        self.apfs_create_profile = None
 
     def inventory(self, label, *, cleanup=False):
         _, value = capture_state(self.case, self.inputs, self.environment, label, cleanup=cleanup)
@@ -158,40 +155,20 @@ class MacImageLifecycle:
         finally:
             os.close(fd)
 
-    def observe(self, label, *, locked=False, cleanup=False):
+    def observe(self, label, *, cleanup=False):
         if not self.source_unchanged():
             raise ValueError('test image changed its original file identity')
         current = self.inventory(label + '-topology', cleanup=cleanup)
         topology = image_topology(current, self.before, str(self.source))
-        if locked and topology['mount'] is not None:
-            raise ValueError('locked test APFS volume has an unexpected mount')
         apfs = self.native(label + '-apfs', [DISKUTIL, 'apfs', 'list', '-plist', topology['container']], cleanup=cleanup)
-        identity = apfs_volume(apfs, topology, encrypted=self.encrypted_volume, locked=locked,
-                               include_profile=self.encrypted_volume and self.case.recipe['id'] == 'V09')
-        if locked:
-            observed = topology | identity
-        else:
-            details = self.native(label + '-info', [DISKUTIL, 'info', '-plist', self.mountpoint], cleanup=cleanup)
-            observed = mounted_volume(details, topology, identity, self.mountpoint)
+        identity = apfs_volume(apfs, topology, encrypted=False, locked=False)
+        details = self.native(label + '-info', [DISKUTIL, 'info', '-plist', self.mountpoint], cleanup=cleanup)
+        observed = mounted_volume(details, topology, identity, self.mountpoint)
         self.case.add_evidence(label + '-identity', observed)
         return observed
 
     def detached(self, label, *, cleanup=False):
         return self.inventory(label, cleanup=cleanup) == self.before
-
-    def probe_locked(self, label):
-        if not self.source_unchanged() or not self.detached(label + '-before'):
-            raise ValueError('locked APFS inspection requires the isolated detached case image')
-        self.native(label + '-attach', [HDIUTIL, 'attach', '-nomount', '-nobrowse', '-readonly', '-plist', str(self.source)])
-        observed = self.observe(label + '-locked', locked=True)
-        self.inspection = observed
-        if label == 'created':
-            self.apfs_create_profile = observed.get('profile')
-        self.native(label + '-detach', [HDIUTIL, 'detach', observed['carrier']])
-        if not self.detached(label + '-after'):
-            raise ValueError('native APFS inspection did not restore the initial topology')
-        self.inspection = None
-        return observed['uuid']
 
     def close_arguments(self):
         return [self.binary, 'close', '--method', self.backend, self.mountpoint]
@@ -206,11 +183,7 @@ class MacImageLifecycle:
             if self.case.retained:
                 return {'clean': False, 'problem': 'retained-command'}
             if not self.detached('final-inventory', cleanup=True):
-                if self.inspection is not None:
-                    observed = self.observe('reconcile-locked', locked=True, cleanup=True)
-                    if observed == self.inspection:
-                        self.native('detached-inspection', [HDIUTIL, 'detach', observed['carrier']], cleanup=True)
-                elif self.volume is not None:
+                if self.volume is not None:
                     observed = self.observe('reconcile-mounted', cleanup=True)
                     if observed == self.volume:
                         self.native('closed-volume', self.close_arguments(), cleanup=True)
@@ -264,19 +237,11 @@ class MacImageLifecycle:
         case.check('create-left-image-detached', self.detached('after-create'))
         encrypted = self.native('outer-encryption', [HDIUTIL, 'isencrypted', '-plist', str(self.source)])
         case.check('image-level-encryption', disk_image_encryption(encrypted))
-        locked_uuid = self.probe_locked('created') if self.encrypted_volume else None
-        if self.encrypted_volume:
-            case.check('new-apfs-volume-locked', bool(locked_uuid))
-        return locked_uuid
 
     def exercise(self, passphrase):
         case, expected = self.case, self.case.recipe['parameters']
-        locked_uuid = self.create_image(passphrase)
+        self.create_image(passphrase)
         if case.recipe['id'] == 'V09':
-            if self.encrypted_volume:
-                case.check('native-apfs-create-profile-match', self.apfs_create_profile == expected['native_profile']
-                           and self.source_unchanged())
-                return
             profile = self.apple_create_profile()
             case.add_evidence('apple-image-create-profile', profile)
             case.check('apple-image-create-profile-match', profile == expected['native_profile'])
@@ -284,30 +249,18 @@ class MacImageLifecycle:
         self.terminal('open', 'mount', operands, passphrase)
         self.volume = self.observe('opened')
         first_uuid = self.volume['uuid']
-        case.check('mounted-volume-identified', locked_uuid is None or locked_uuid == first_uuid)
-        if self.encrypted_volume:
-            first_permissions = mount_permissions(self.mountpoint, self.volume['volume'])
-            case.add_evidence('opened-root-permissions', first_permissions)
-            case.check('mounted-root-permissions-recorded', True)
-        else:
-            digest = payload_digest(self.mountpoint, self.volume['volume'], write=True)
-            case.check('native-payload-written', digest == expected['payload_sha256'])
+        case.check('mounted-volume-identified', bool(first_uuid))
+        digest = payload_digest(self.mountpoint, self.volume['volume'], write=True)
+        case.check('native-payload-written', digest == expected['payload_sha256'])
         self.close('close', 'volume-identity-before-close')
         case.check('first-close-detached', self.detached('after-close'))
         self.volume = None
-        if self.encrypted_volume:
-            case.check('closed-apfs-volume-locked', self.probe_locked('closed') == first_uuid)
         self.terminal('reopen', 'mount', operands, passphrase)
         self.volume = self.observe('reopened')
         case.check('reopened-volume-identified', self.volume['uuid'] == first_uuid)
-        if self.encrypted_volume:
-            permissions = mount_permissions(self.mountpoint, self.volume['volume'])
-            case.add_evidence('reopened-root-permissions', permissions)
-            case.check('reopened-root-permissions-match', permissions == first_permissions)
-        else:
-            digest = payload_digest(self.mountpoint, self.volume['volume'])
-            case.add_evidence('payload-digest', {'expected': expected['payload_sha256'], 'reopened': digest})
-            case.check('reopened-payload-digest', digest == expected['payload_sha256'])
+        digest = payload_digest(self.mountpoint, self.volume['volume'])
+        case.add_evidence('payload-digest', {'expected': expected['payload_sha256'], 'reopened': digest})
+        case.check('reopened-payload-digest', digest == expected['payload_sha256'])
         self.close('final-close', 'volume-identity-before-final-close')
         case.check('final-close-detached', self.detached('after-final-close'))
 

@@ -43,7 +43,6 @@ class MacStorageLifecycle(MacImageLifecycle):
         self.mountpoint = str(self.source.with_name('mnt'))
         self.source_identity = self.volume = self.open_phase = None
         self.original_volume_uuid = None
-        self.encrypted_volume = False
 
     def admit_frontend(self, owner):
         frontend = HelperStorageFrontend if self.helper else CliStorageFrontend

@@ -218,25 +218,23 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertTrue(all(row["requires"] == [install["key"]] for row in readers))
         self.assertTrue(read_json(root / "fixtures.json")["reader_seeds"]["available"])
 
-    def test_macos_image_selection_freezes_two_file_cases_with_installed_dependency(self):
+    def test_macos_image_selection_freezes_one_file_case_with_installed_dependency(self):
         frozen = verify_archive(self.prepare(host='macos', suite='macos-images'))
         rows = frozen['plan']['plan']
         images = [row for row in rows if row['id'] == 'M01']
         install = next(row for row in rows if row['id'] == 'B05')
         self.assertEqual(frozen['catalog']['kind'], 'macos-images-pilot')
-        self.assertEqual(len(rows), 18)
-        self.assertEqual({row['key'].split('/')[2] for row in images}, {'apfs', 'apple'})
+        self.assertEqual(len(rows), 16)
+        self.assertEqual({row['key'].split('/')[2] for row in images}, {'apple'})
         for row in images:
             self.assertEqual(row['requires'], [install['key']])
             self.assertEqual(row['key'].split('/')[5], 'file')
             self.assertIn('macos-native-image', supported_operations('macos'))
         metadata = {row['key'].split('/')[2]: row for row in rows if row['id'] == 'V09' and '/veracrypt/' not in row['key']}
-        self.assertEqual(set(metadata), {'apfs', 'apple'})
+        self.assertEqual(set(metadata), {'apple'})
         for backend, row in metadata.items():
             self.assertEqual(row['key'], f'macos/V09/{backend}/apfs/inner/file/login-user/cli/passphrase/aes/default')
             self.assertEqual(row['requires'], [install['key']])
-        self.assertEqual(metadata['apfs']['assertions'][-3:],
-                         ['new-apfs-volume-locked', 'native-apfs-create-profile-match', 'cleanup-complete'])
         self.assertIn('apple-image-create-profile-match', metadata['apple']['assertions'])
         vera = [row for row in rows if row['id'] == 'V09' and '/veracrypt/' in row['key']]
         self.assertEqual({row['key'] for row in vera},
@@ -244,7 +242,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                           for cipher in ('aes', 'serpent', 'twofish') for credential in ('passphrase', 'keyfile')})
         self.assertTrue(all(row['requires'] == [install['key']] and 'original-headers-preserved' in row['assertions'] for row in vera))
         self.assertNotIn('macos-native-image', supported_operations('freebsd'))
-        self.assertIn('M01 Apple and APFS file cases', frozen['presentation']['limits'][0])
+        self.assertIn('M01 Apple disk image case', frozen['presentation']['limits'][0])
         with self.assertRaisesRegex(ValueError, 'requires the macOS host'):
             self.prepare(host='freebsd', suite='macos-images')
 
@@ -285,10 +283,10 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         root = self.prepare(host='macos', suite='macos-reopen')
         frozen = verify_archive(root)
         self.assertEqual(frozen['catalog']['kind'], 'macos-reopen-pilot')
-        self.assertEqual(len(frozen['plan']['plan']), 19)
+        self.assertEqual(len(frozen['plan']['plan']), 17)
         cases = [row for row in frozen['plan']['plan'] if row['id'] == 'M05']
-        self.assertEqual({row['key'].split('/')[2] for row in cases}, {'apfs', 'apple', 'veracrypt', 'gocryptfs', 'cryfs', 'cryptomator'})
-        prerequisites = {'apfs': 'M01', 'apple': 'M01', 'veracrypt': 'M04', 'gocryptfs': 'M03', 'cryfs': 'M03', 'cryptomator': 'B05'}
+        self.assertEqual({row['key'].split('/')[2] for row in cases}, {'apple', 'veracrypt', 'gocryptfs', 'cryfs', 'cryptomator'})
+        prerequisites = {'apple': 'M01', 'veracrypt': 'M04', 'gocryptfs': 'M03', 'cryfs': 'M03', 'cryptomator': 'B05'}
         keys = {row['key'] for row in frozen['plan']['plan']}
         for row in cases:
             _, _, backend, filesystem, *_ = row['key'].split('/')

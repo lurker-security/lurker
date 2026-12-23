@@ -1,4 +1,4 @@
-"""Run independent M05 extra reopens on the two native file routes."""
+"""Run independent M05 extra reopens on Apple disk images."""
 
 from pathlib import Path
 
@@ -21,7 +21,7 @@ def macos_reopen_recipe(backend):
     original = macos_image_recipe(backend)
     prefix = [step for step in original['assertions'] if step['id'] in {
         'installed-artifact-match', 'native-inventory-readable', 'create-terminal-protocol', 'create-exit',
-        'private-image-created', 'create-left-image-detached', 'image-level-encryption', 'new-apfs-volume-locked'}]
+        'private-image-created', 'create-left-image-detached', 'image-level-encryption'}]
     prefix.insert(1, assertion('pinned-inputs-match'))
     prefix.append(assertion('initial-boot-matched'))
     for label, _ in MOUNTS:
@@ -107,7 +107,8 @@ class MacReopenLifecycle(MacImageLifecycle):
 
     def exercise(self, passphrase):
         case = self.case
-        expected_uuid = self.create_image(passphrase)
+        self.create_image(passphrase)
+        expected_uuid = None
         original_boot = boot_fields(self.identity.boot)
         case.check('initial-boot-matched', self.boot('boot-before') == original_boot)
         for label, phase in MOUNTS:

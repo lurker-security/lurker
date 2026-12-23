@@ -179,7 +179,7 @@ def duplicate_opens(lifecycle, passphrase):
             original = alias.lstat()
             case.check('duplicate-alias-matches', alias_matches(lifecycle, alias, original))
         try:
-            secret = passphrase if directory or (path == alias and lifecycle.backend == 'apfs') else None
+            secret = passphrase if directory else None
             refuse(lifecycle, label, [lifecycle.binary, 'mount', '--method', lifecycle.backend, str(path), str(point)], secret)
         finally:
             if path == alias and not case.retained and duplicate_clear(lifecycle) and alias_matches(lifecycle, alias, original):
