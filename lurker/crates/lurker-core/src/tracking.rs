@@ -234,7 +234,7 @@ mod tests {
     }
     #[test]
     fn only_saved_rows_follow_live_mounts_and_deletions() {
-        let root = tempfile::tempdir().unwrap();
+        let root = crate::temporary_fixture().unwrap();
         let path = root.path();
         let mut live = vec![row("/one/vault"), row("/two/vault"), row("/external")];
         save(path, &live[0]).unwrap();

@@ -255,7 +255,7 @@ mod tests {
 
     #[test]
     fn user_state_is_private_lazy_and_independent() {
-        let home = tempfile::tempdir().unwrap();
+        let home = crate::temporary_fixture().unwrap();
         let home = home.path();
         assert!(user_path(home, "session", false).is_err());
         assert!(!home.join(".lurker").exists());
@@ -276,8 +276,8 @@ mod tests {
 
     #[test]
     fn invalid_user_roots_and_links_never_redirect_state() {
-        let home = tempfile::tempdir().unwrap();
-        let other = tempfile::tempdir().unwrap();
+        let home = crate::temporary_fixture().unwrap();
+        let other = crate::temporary_fixture().unwrap();
         let base = home.path().join(".lurker");
         assert!(user_path(Path::new("relative"), "run", true).is_err());
         symlink(other.path(), &base).unwrap();
@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn boot_cleanup_rejects_unverified_marker_and_preserves_sessions() {
-        let home = tempfile::tempdir().unwrap();
+        let home = crate::temporary_fixture().unwrap();
         let run = user_path(home.path(), "run", true).unwrap();
         let session = user_path(home.path(), "session", true).unwrap();
         let marker = run.join(".boot");

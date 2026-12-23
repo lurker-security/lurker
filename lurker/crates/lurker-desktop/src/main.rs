@@ -1320,7 +1320,7 @@ mod tests {
         bind(&w);
         w.show().unwrap();
         w.invoke_change_tab(0);
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir_in(crate::test_directory()).unwrap();
         std::fs::write(
             dir.path().join("gocryptfs.conf"),
             br#"{"Version":2,"EncryptedKey":"placeholder","ScryptObject":{"N":65536},"FeatureFlags":["HKDF"]}"#,
