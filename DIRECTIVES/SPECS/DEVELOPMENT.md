@@ -4,6 +4,10 @@ The specifications in `DIRECTIVES/` and `docs/` take precedence over
 current code, scripts and tests. Use the [support catalog](CATALOGS/README.md)
 for scope and [plans](../PLAN/) for implementation gaps.
 
+Apply the [minimal filesystem footprint](ARCHITECTURE.md#minimal-filesystem-footprint)
+rule to every product change. For each automatic write, check why it is
+necessary, where it goes and when it is removed. Include writes by dependencies.
+
 Edit on the coordinator. [Prepare](../ENVIRONMENT_SETUP/README.md),
 [build](../BUILD_AND_PACKAGING/README.md) and [test](../TEST_SUITES/README.md)
 on the target by default. Commit coherent changes and identify the revision tested.

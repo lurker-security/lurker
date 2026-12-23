@@ -1,5 +1,43 @@
 # Lurker architecture
 
+## Product mission
+
+Protect the user's data and leave the smallest possible footprint on the
+host. **Create no file or directory unless the operation requires it.**
+This rule applies on every platform to the CLI, desktop, core, helpers and
+the tools, encryption engines and filesystem drivers they invoke.
+
+### Minimal filesystem footprint
+
+Keep automatic application state in at most three locations per platform
+and security context. Create each location only when needed. Use one
+shared path policy in the core. No feature or backend gets its own
+top-level directory.
+
+| Location | Purpose | Lifetime |
+| --- | --- | --- |
+| `lurker-run/` | Private working files, locks, sockets, internal mounts and recovery journals | Remove each item as soon as the operation can safely release it. |
+| `lurker-session/` | The user's optional list of open sessions | Remove closed entries. The user can clear the list without affecting storage. |
+| `lurker-config/` | Explicit preferences and essential persistent state | Keep only what must survive a restart. Separate integrity and recovery data from preferences. |
+
+Avoid temporary copies of plaintext and keys. Keep no activity history,
+diagnostic logs or caches by default. Direct controllable writes from
+external tools into the same locations. Keep privileged state under
+administrator control.
+
+User-selected outputs include the metadata required by their storage
+format. The only permitted extra persistent file outside these locations
+is the required NetBSD CGD parameter file. Temporary work beside a target
+is limited to operations that require it for atomic publication or safe
+removal.
+
+On success, cancellation, failure or recovery after interruption, remove
+only verified, unused work. Preserve live mounts, user data and records
+needed for recovery. Never delete shared system data to meet this rule.
+
+This is the design target. [Sessions](#sessions) and [UI rules](#ui-rules)
+describe the current paths.
+
 ## Product Model
 
 Lurker protects vaults, directories and individual files. The CLI and desktop share the [28 actions](../../docs/actions.md), routing, credential rules and storage workflows.
