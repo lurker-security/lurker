@@ -1051,6 +1051,51 @@ mod tests {
     }
 
     #[test]
+    fn session_action_buttons_run_directly_and_only_split_mount_offers_close() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(0);
+        let activated = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+        let events = activated.clone();
+        w.on_session_activate(move |i, action| {
+            assert_eq!(i, 0);
+            events.borrow_mut().push(action.to_string());
+        });
+        for (kind, actions) in [
+            (SessionKind::VaultFile, vec!["Open"]),
+            (SessionKind::VaultFile, vec!["Close"]),
+            (SessionKind::Directory, vec!["Mount"]),
+            (SessionKind::Directory, vec!["Unmount"]),
+            (SessionKind::VaultFile, vec!["Mount", "Close"]),
+        ] {
+            w.set_session_rows(logic::model(vec![SessionRow {
+                kind, actions: logic::strings(actions.iter().copied()),
+                source: "/example/session".into(), ..Default::default()
+            }]));
+            activated.borrow_mut().clear();
+            render(&surface);
+            snapshot(&surface, if actions.len() > 1 { "session-split" } else { actions[0] });
+            click(&w, 1100., 260.);
+            render(&surface);
+            assert_eq!(*activated.borrow(), [actions[0]], "{actions:?}");
+            if actions.len() == 2 {
+                click(&w, 1150., 260.);
+                render(&surface);
+                assert_eq!(*activated.borrow(), ["Mount"]);
+                snapshot(&surface, "session-close-menu");
+                key(&w, slint::platform::Key::DownArrow);
+                key(&w, slint::platform::Key::Return);
+                render(&surface);
+                assert_eq!(*activated.borrow(), ["Mount", "Close"]);
+            }
+        }
+        w.hide().unwrap();
+    }
+
+    #[test]
     fn session_drafts_and_dialogs_are_shared_across_tabs() {
         use slint::platform::Key;
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -1100,8 +1145,6 @@ mod tests {
         assert!(!w.get_details_open() && w.get_message().is_empty());
         click(&w, 1100., 332.);
         render(&surface);
-        snapshot(&surface, "actions");
-        click(&w, 1100., 376.);
         animate(&surface);
         assert!(w.get_session_dialog());
         assert_eq!(w.get_tab(), 1);

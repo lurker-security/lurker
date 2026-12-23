@@ -62,11 +62,44 @@ export component RowPath inherits Rectangle {
     }
 }
 
+component SessionAction inherits Rectangle {
+    in property <[string]> actions;
+    in property <bool> busy;
+    callback activate(string);
+    property <bool> split: actions.length > 1;
+    height: Style.control-height;
+    border-radius: 8px * Style.z;
+    background: busy ? Style.disabled : Style.primary;
+    clip: true;
+    Press {
+        x: 0; y: 0;
+        width: parent.width - (root.split ? 32px * Style.z : 0px);
+        height: parent.height; border-radius: 8px * Style.z;
+        label: root.actions.length > 0 ? root.actions[0] : "";
+        primary: true; compact: true; enabled: !root.busy && root.actions.length > 0;
+        clicked => { root.activate(root.actions[0]); }
+    }
+    if root.split: Selector {
+        x: parent.width - self.width; width: 32px * Style.z;
+        y: 0; height: parent.height; border-radius: 8px * Style.z;
+        value: ""; items: [root.actions[1]];
+        primary: true; compact: true; enabled: !root.busy;
+        accessible-label: "More session actions";
+        choose(item) => { root.activate(item); }
+    }
+    if root.split: Rectangle {
+        x: parent.width - 32px * Style.z; width: 1px;
+        y: 8px * Style.z; height: parent.height - 16px * Style.z;
+        background: #ffffff60;
+    }
+}
+
 component SessionLine inherits Rectangle {
     in property <SessionRow> entry;
     in property <bool> compact;
     in property <bool> stacked;
     in property <bool> selected;
+    in property <bool> busy;
     in property <length> path-width;
     in property <length> gap;
     callback edit(string, string);
@@ -115,9 +148,9 @@ component SessionLine inherits Rectangle {
     HorizontalLayout {
         x: parent.width - self.width; y: root.top;
         height: Style.control-height; width: 168px * Style.z; spacing: 9px * Style.z;
-        Selector {
-            width: 88px * Style.z; value: "Action"; items: root.entry.actions;
-            primary: true; compact: true; choose(item) => { root.activate(item); }
+        SessionAction {
+            width: 88px * Style.z; actions: root.entry.actions; busy: root.busy;
+            activate(item) => { root.activate(item); }
         }
         ToolIcon {
             label: "Session details"; icon: @image-url("icons/info.svg");
@@ -200,7 +233,7 @@ component SessionList inherits Rectangle {
                     for item[i] in root.rows: VerticalLayout {
                         if i > 0 || !root.compact: Rule { background: Style.divider; }
                         SessionLine {
-                            entry: item; compact: root.compact; stacked: root.stacked; gap: root.gap;
+                            entry: item; busy: root.busy; compact: root.compact; stacked: root.stacked; gap: root.gap;
                             path-width: root.path-width; selected: root.selected == i;
                             edit(key, value) => { root.edit(i, key, value); }
                             activate(item) => { root.activate(i, item); }
