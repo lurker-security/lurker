@@ -55,9 +55,9 @@ def protected_directory(path,mode=0o755):
  trusted(path)
  assert path.is_dir()
  return path
-trusted('/var/db/lurker/lab/active')
-owner=json.loads(Path('/var/db/lurker/lab/active/owner.json').read_text())
-assert owner==data['lock'] and Path('/var/db/lurker/lab/active/token').read_text().strip()==owner['token']
+trusted('/srv/build/lurker/protected/lab/active')
+owner=json.loads(Path('/srv/build/lurker/protected/lab/active/owner.json').read_text())
+assert owner==data['lock'] and Path('/srv/build/lurker/protected/lab/active/token').read_text().strip()==owner['token']
 assert owner['uid']>0
 files=data['files']
 assert 0<len(files)<=20000
@@ -126,7 +126,7 @@ if changed:
    observed=subprocess.run(['/usr/bin/procstat','--libxo','json','-a','-b'],capture_output=True,text=True,check=True,timeout=30)
    active=freebsd_executable_users(json.loads(observed.stdout),identity,binary)
   assert not active, 'host tool is still running: '+str(active)
-  backups=protected_directory('/var/db/lurker/lab/install-backups/'+data['role'],0o700)
+  backups=protected_directory('/srv/build/lurker/protected/lab/install-backups/'+data['role'],0o700)
   backup=backups/before['sha256']
   if not backup.exists():
    with target.open('rb') as incoming,backup.open('xb') as outgoing:shutil.copyfileobj(incoming,outgoing)
@@ -155,7 +155,7 @@ assert digest(target)==files[binary]['sha256']
 receipt={'schema':1,'role':data['role'],'path':str(target),'artifact':key,'before':before,
          'sha256':files[binary]['sha256'],'changed':changed,'backup':str(backup) if backup else None,
          'manifest':str(destination/'.installation.json')}
-receipt_path=Path('/var/db/lurker/lab')/(data['role']+'-installation.json')
+receipt_path=Path('/srv/build/lurker/protected/lab')/(data['role']+'-installation.json')
 with tempfile.NamedTemporaryFile(dir=receipt_path.parent,delete=False) as output:
  temporary=Path(output.name)
  output.write((json.dumps(receipt,sort_keys=True)+'\n').encode());output.flush();os.fsync(output.fileno())
@@ -202,7 +202,7 @@ def observe_installation(role, binary):
     target, expected = paths[role]
     if binary != expected:
         raise ValueError("unexpected host artifact executable")
-    receipt_path = Path("/var/db/lurker/lab") / (role + "-installation.json")
+    receipt_path = Path("/srv/build/lurker/protected/lab") / (role + "-installation.json")
     if not receipt_path.exists():
         return None
     trusted_path(receipt_path)

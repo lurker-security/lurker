@@ -112,7 +112,7 @@ class HelperCreateStageControls(unittest.TestCase):
             inspect.assert_not_called()
 
     def test_fixed_fixture_namespace_rejects_arbitrary_paths_before_protected_journal_reads(self):
-        for image in ('/dev/sda','/owned/image','/var/db/lurker/lab/storage-fixtures/../source/image'):
+        for image in ('/dev/sda','/owned/image','/srv/build/lurker/protected/lab/storage-fixtures/../source/image'):
             with patch.object(policy,'root_path') as root_path,self.assertRaises(ValueError):policy.helper_create_fixture(image,{'uid':1000})
             root_path.assert_not_called()
 

@@ -494,7 +494,7 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Co
 
 Use the saved package to run F06 on GELI and XFS and V10 on GELI and UFS2.
 Set `hosts.freebsd.allow_reboot = true` for the assigned disposable guest.
-Have the guest administrator enable the FreeBSD shutdown service for one private test mountpoint under `/var/db/lurker/lab/freebsd-shutdown-fixture/`.
+Have the guest administrator enable the FreeBSD shutdown service for one private test mountpoint under `/srv/build/lurker/protected/lab/freebsd-shutdown-fixture/`.
 The service plan must list that mountpoint for the `root` account.
 Before the run, create the mountpoint with mode `0700` and give ownership to the SSH login account.
 Keep the parent directory under root ownership with write access for root only.

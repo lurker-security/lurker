@@ -32,7 +32,7 @@ info=original.lstat()
 assert stat.S_ISREG(info.st_mode) and info.st_uid==info.st_gid==0 and not info.st_mode&0o022
 assert 0<info.st_size<=64*1024**2
 digest=hashlib.sha256(original.read_bytes()).hexdigest()
-base=root_directory('/var/db/lurker/lab/exec-watch-controls',0o755)
+base=root_directory('/srv/build/lurker/protected/lab/exec-watch-controls',0o755)
 prefix=base/owner['token'];assert not prefix.exists();prefix.mkdir(mode=0o755);prefix.chmod(0o755)
 path=prefix/'true';shutil.copyfile(original,path);path.chmod(0o755)
 root_path(path);assert hashlib.sha256(path.read_bytes()).hexdigest()==digest

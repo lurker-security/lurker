@@ -47,7 +47,7 @@ class CryfsProfileCloseTests(unittest.TestCase):
             command.assert_not_called()
 
     def test_netbsd_requires_the_original_native_puffs_source_with_normal_options(self):
-        source = Path('/var/db/lurker/lab/netbsd-plain-ffs/fixture/vault')
+        source = Path('/srv/build/lurker/protected/lab/netbsd-plain-ffs/fixture/vault')
         native = {'system': 'NetBSD', 'filesystem': ('puffs|cryfs@' + str(source))[:31],
                   'source': '/dev/puffs', 'readonly': False}
         self.assertTrue(assigned_mount(native, source))

@@ -14,16 +14,16 @@ set -eu
 export PATH=/sbin:/bin:/usr/sbin:/usr/bin LC_ALL=C
 umask 077
 
-active=/var/db/lurker/lab/active
+active=/srv/build/lurker/protected/lab/active
 request=$active/n06-zfs-export.request
 receipt=$active/n06-zfs-export.receipt
 [ -e "$request" ] || exit 0
 
 trusted() {
-    [ ! -L "$1" ] && [ "$(/usr/bin/find "$1" -prune -type "$2" -user root -group wheel ! -perm -0022 -print)" = "$1" ]
+    [ ! -L "$1" ] && [ "$(/usr/bin/find "$1" -prune -type "$2" -user root -group wheel ! -perm -0020 ! -perm -0002 -print)" = "$1" ]
 }
 
-for path in /var /var/db /var/db/lurker/lab "$active" "$active/reboot-handoff"; do
+for path in /srv /srv/build /srv/build/lurker /srv/build/lurker/protected /srv/build/lurker/protected/lab "$active" "$active/reboot-handoff"; do
     trusted "$path" d
 done
 for path in "$request" "$active/token" "$active/reboot-handoff/from"; do
@@ -71,23 +71,29 @@ test "$(id -u)" = 0
 target=/etc/rc.d/lurker_qa_zfs
 for path in /etc /etc/rc.d; do
     test ! -L "$path"
-    test "$(find "$path" -prune -type d -user root -group wheel ! -perm -0022 -print)" = "$path"
+    test "$(find "$path" -prune -type d -user root -group wheel ! -perm -0020 ! -perm -0002 -print)" = "$path"
 done
 set +u
 . /etc/rc.subr
 . /etc/rc.conf
 set -u
 checkyesno do_rcshutdown
-test -d /tmp/lurker || mkdir -m 1777 /tmp/lurker
-test "$(find /tmp/lurker -prune -type d -user root -perm 1777 -print)" = /tmp/lurker
-proposed=$(mktemp /tmp/lurker/zfs-hook.XXXXXXXX)
+for path in /srv /srv/build /srv/build/lurker /srv/build/lurker/protected; do
+    test ! -L "$path"
+    test "$(find "$path" -prune -type d -user root -group wheel ! -perm -0020 ! -perm -0002 -print)" = "$path"
+done
+scratch=/srv/build/lurker/protected/tmp
+test -d "$scratch" || mkdir -m 700 "$scratch"
+test ! -L "$scratch"
+test "$(find "$scratch" -prune -type d -user root -group wheel -perm 0700 -print)" = "$scratch"
+proposed=$(mktemp "$scratch/zfs-hook.XXXXXXXX")
 stage=
 trap 'rm -f "$proposed"; if [ -n "$stage" ]; then rm -f "$stage"; fi' EXIT
 cat > "$proposed"
 '''
 
 VERIFY_FILES = r'''test ! -L "$target"
-test "$(find "$target" -prune -type f -user root -group wheel -links 1 ! -perm -0022 -print)" = "$target"
+test "$(find "$target" -prune -type f -user root -group wheel -links 1 ! -perm -0020 ! -perm -0002 -print)" = "$target"
 test -x "$target"
 cmp -s "$target" "$proposed"
 scripts=$(for rcd in ${rc_directories:-/etc/rc.d}; do test ! -d "$rcd" || echo "$rcd"/*; done)

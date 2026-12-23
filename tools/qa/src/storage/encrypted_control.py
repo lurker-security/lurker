@@ -12,7 +12,7 @@ from .mounted_identity import linux_mount_identity,mount_unescape
 from .storage_native_command import storage_native_command
 
 
-CONTROL_BASE='/var/db/lurker/lab/encrypted-controls'
+CONTROL_BASE='/srv/build/lurker/protected/lab/encrypted-controls'
 
 
 def encrypted_control_tools():

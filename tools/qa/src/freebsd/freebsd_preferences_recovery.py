@@ -52,7 +52,7 @@ def preferences_inputs(target, case, evidence, install):
     python = evidence(code, "preferences-prepare-backing-command")["argv"][3]
     result = evidence(code, "create-terminal")
     resources = evidence(code, "retained-resources")["resources"]
-    root = f"/var/db/lurker/lab/plain-{filesystem}/{transaction}/backing/data"
+    root = f"/srv/build/lurker/protected/lab/plain-{filesystem}/{transaction}/backing/data"
     backing = dict(kind="freebsd-preferences-backing", reason="protocol", transaction=transaction)
     if (case["key"] != recipe["key"] or case["status"] != "FAIL"
             or not re.fullmatch(r"/usr/local/bin/python3\.[0-9]+", python)

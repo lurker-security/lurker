@@ -41,7 +41,7 @@ def observe_prelaunch(round_id, job_path, source_path, result_path, request_sha2
         observed = subprocess.run([sudo, '-n', '/usr/sbin/lsof', '+D', str(path)], capture_output=True, timeout=25)
         if observed.returncode != 1 or observed.stdout or observed.stderr:
             raise ValueError('original Mac job still has open files or their absence is unverified')
-    for base in ('/private/var/db/lurker/lab/macos-app-transactions/',
+    for base in ('/opt/srv/build/lurker/protected/lab/macos-app-transactions/',
                  '/opt/srv/build/lurker/protected/macos-apps/', '/opt/srv/build/lurker/protected/macos-app-inputs/'):
         observed = subprocess.run([sudo, '-n', '/bin/sh', '-c', 'test ! -e "$1" && test ! -L "$1"',
                                    'observe-transaction', base + transaction], capture_output=True, timeout=10)

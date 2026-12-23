@@ -68,7 +68,9 @@ def volume(path):
 
 def measure(roots, system, build_jobs, reserve_bytes):
     processor = processor_memory(system)
-    paths = roots | {"installation": "/usr/local", "installation_records": "/var/db", "temporary": "/tmp"}
+    base = "/opt/srv/build/lurker" if system == "Darwin" else "/srv/build/lurker"
+    paths = roots | {"installation": "/usr/local", "installation_records": base + "/protected/lab",
+                     "temporary": roots.get("temp_root", base + "/workspace/tmp")}
     if system == "Darwin":
         paths |= {"application": "/Applications", "native_tools": "/opt/homebrew"}
     required = {name: min(reserve_bytes, 64 * 1024**2) if name in ("temporary", "installation_records") else reserve_bytes

@@ -110,7 +110,7 @@ def _recover_macos(root, site):
     if current not in (None, owner):
         raise ValueError('Mac machine lock belongs to a different operation')
     if current is not None:
-        original = transport.run([identity.sudo, '-n', '/bin/cat', '/var/db/lurker/lab/active/owner.json']).stdout
+        original = transport.run([identity.sudo, '-n', '/bin/cat', '/opt/srv/build/lurker/protected/lab/active/owner.json']).stdout
         if load_json(original) != owner:
             raise ValueError('Mac machine lock changed during recovery')
         native = transport.run([request['python'], '-I', '-B', '-c', NATIVE_PROBE, round_id, str(job), source, results,

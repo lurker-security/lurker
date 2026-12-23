@@ -25,7 +25,7 @@ from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.checks.native_probe import native_query
 
 
-ROOT_BASE = '/var/db/lurker/lab/file-roots'
+ROOT_BASE = '/srv/build/lurker/protected/lab/file-roots'
 
 
 def root_record(path):

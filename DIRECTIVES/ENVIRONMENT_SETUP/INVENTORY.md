@@ -81,13 +81,16 @@ in its own `source/build-…/` checkout. After successful release collection
 the worker removes that checkout following identity checks. Package QA uses
 the supplied installers and creates no source tree.
 
-The root covers lab files. System packages and their databases, protected
-locks and privileged receipts under `/var/db/lurker/lab`, native installation
-prefixes, device changes, system logs, and OS or product socket locations
-remain machine state. Some native mounts and privileged fixtures require
-specific `/tmp` or `/var/tmp` paths. Before the configured scratch directory
-exists, read-only inspection uses a temporary system directory. Deleting
-the output root cannot undo installation or recover a retained lock.
+The login account owns `workspace/`. Root controls its sibling `protected/`.
+The first Env lock creates and checks the protected path before Ansible
+starts. Host locks, package transactions, privileged fixtures and recovery
+records use `/srv/build/lurker/protected/lab/`. On macOS the base is
+`/opt/srv/build/lurker/`. The lock directory `active/` is private to root.
+Keep the complete tree while a lock, mount or recovery is active.
+
+Packages and their databases, device changes, system logs and product
+files keep their native locations. Before the workspace exists, first
+inspection can use a private system temporary directory.
 
 ### Configuration fields
 

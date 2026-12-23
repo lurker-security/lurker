@@ -11,7 +11,7 @@ from lurker_lab.suites.file_crypto.isolation_references import root_references
 from .payload_mfs import control_mfs_provider, control_mfs_terminal
 
 
-PAYLOAD_CONTROL_BASE = '/var/db/lurker/lab/payload-controls'
+PAYLOAD_CONTROL_BASE = '/srv/build/lurker/protected/lab/payload-controls'
 
 
 def control_mount_signature(path):

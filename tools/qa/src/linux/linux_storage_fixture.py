@@ -19,7 +19,7 @@ from .linux_luks2_profile import read_luks2_profile
 from lurker_lab.suites.storage.storage_commands import linux_create_cipher, linux_veracrypt_create_cipher
 
 
-STORAGE_FIXTURE_BASE='/var/db/lurker/lab/storage-fixtures'
+STORAGE_FIXTURE_BASE='/srv/build/lurker/protected/lab/storage-fixtures'
 
 
 def storage_fixture_directories(claim, *, mounted=False):
@@ -126,7 +126,7 @@ def storage_fixture_reboot(action, claim, state, boot):
         state['reboot_filesystems'] = filesystems
         return claim
 
-    previous = root_path('/var/db/lurker/lab/active/reboot-handoff/from').read_text().strip()
+    previous = root_path('/srv/build/lurker/protected/lab/active/reboot-handoff/from').read_text().strip()
     if state.get('reboot_from') != previous or chain['boot'] != previous or previous == boot:
         raise ValueError('the confirmed reboot differs from the original open append phase')
     filesystems = state.get('reboot_filesystems')

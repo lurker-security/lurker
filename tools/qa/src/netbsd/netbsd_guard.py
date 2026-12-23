@@ -76,7 +76,7 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
             or not isinstance(owner['operation'], str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}', owner['operation']) is None
             or not isinstance(owner['boot'], str) or re.fullmatch('[1-9][0-9]{0,18}', owner['boot']) is None):
         raise ValueError('invalid NetBSD administrator or machine-lock identity')
-    active = root_path('/var/db/lurker/lab/active', True)
+    active = root_path('/srv/build/lurker/protected/lab/active', True)
     if load_json(root_path(active/'owner.json', single=True).read_bytes()) != owner or root_path(active/'token', single=True).read_text().strip() != owner['token']:
         raise ValueError('NetBSD administrator operation does not own the active machine lock')
     if Path('/etc/machine-id').is_file():

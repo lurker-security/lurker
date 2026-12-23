@@ -69,7 +69,7 @@ def prepare_pkg(data):
         finally:
             os.close(descriptor)
 
-    active = trusted("/var/db/lurker/lab/active", True)
+    active = trusted("/srv/build/lurker/protected/lab/active", True)
     require(load_json(trusted(active / "owner.json").read_bytes()) == owner
             and trusted(active / "token").read_text().strip() == owner["token"], "PKG preparation does not own the machine lock")
     if Path("/etc/machine-id").is_file():
@@ -81,7 +81,7 @@ def prepare_pkg(data):
     else:
         raise ValueError("native BSD machine identity is unavailable")
     require(owner["machine"] == hashlib.sha256(machine.encode()).hexdigest(), "PKG machine identity changed")
-    root = directory("/var/db/lurker/lab/pkg-transactions/" + data["transaction"], 0o700)
+    root = directory("/srv/build/lurker/protected/lab/pkg-transactions/" + data["transaction"], 0o700)
     descriptor = os.open(root / "guard", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(descriptor, "a+b") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)

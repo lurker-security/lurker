@@ -106,7 +106,7 @@ Do not import a user-controlled tool archive in the privileged process.
 | `retire-unprepared` | Require the original created inode, a stopped preparer, no execution or device intent, and no native users. Remove only an ordinary incomplete tree. |
 | `retire-device-preparation` | Apply the incomplete-tree checks. Require the saved native mount lease. Normally unmount that same device filesystem before removing the ordinary tree. |
 
-Use `/var/db/lurker/lab/file-roots/TRANSACTION` for the root-owned journal.
+Use `/srv/build/lurker/protected/lab/file-roots/TRANSACTION` for the root-owned journal.
 Require a private mode-0700 journal and an exclusive native file lock.
 Keep the claim and specification digest unchanged across requests.
 Record the original preparation PID and native process birth before copying runtime files.

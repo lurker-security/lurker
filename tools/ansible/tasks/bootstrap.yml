@@ -9,8 +9,12 @@
     esac
     id -u
     echo "$HOME"
-    if [ -d /var/db/lurker/lab/active ]; then
-      sudo -n cat /var/db/lurker/lab/active/owner.json
+    case "$(uname -s)" in
+      Darwin) lab=/opt/srv/build/lurker/protected/lab ;;
+      *) lab=/srv/build/lurker/protected/lab ;;
+    esac
+    if [ -d "$lab/active" ]; then
+      sudo -n cat "$lab/active/owner.json"
     else
       echo '{}'
     fi

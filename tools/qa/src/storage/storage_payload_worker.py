@@ -150,7 +150,7 @@ def storage_payload_manifest(path):
             raise ValueError(f'encrypted mounted payload lacks its original {native} source chain')
     if policy['system'] != 'Linux' and (not isinstance(value['compiler'], str) or not Path(value['compiler']).is_absolute()):
         raise ValueError('encrypted mounted payload lacks its native descriptor probe compiler')
-    root='/var/db/lurker/lab/'+policy['directory']+'/'+value['transaction']
+    root='/srv/build/lurker/protected/lab/'+policy['directory']+'/'+value['transaction']
     if (request['image']!=root+'/source/image' or request['mountpoint']!=root+'/mnt'
             or (policy['native_control'] and request['lock'].get('token')!=value['transaction'])):
         raise ValueError('encrypted mounted payload changed its independently owned fixture paths')

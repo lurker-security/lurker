@@ -27,7 +27,7 @@ child=None;gate_read=gate_write=None;journal=None;completed=False
 try:
  raw=sys.stdin.buffer.readline(16385);request=load_json(raw)
  if len(raw)>16384 or set(request)!={'schema','lock'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid zombie control request')
- owner=guard_owner(request['lock']);journal=root_directory('/var/db/lurker/lab/lease-zombie-controls/'+owner['token'])
+ owner=guard_owner(request['lock']);journal=root_directory('/srv/build/lurker/protected/lab/lease-zombie-controls/'+owner['token'])
  save_record(journal/'intent.json',{'schema':1,'scope':'native-root-zombie-control','lock':owner,'supervisor':linux_process_identity(os.getpid())})
  gate_read,gate_write=os.pipe();child=os.fork()
  if child==0:

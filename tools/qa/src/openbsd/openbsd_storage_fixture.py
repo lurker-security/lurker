@@ -33,7 +33,7 @@ from .openbsd_mount import observe_openbsd_mount
 from .openbsd_storage import parse_disks, vnode_nodes
 
 
-OPENBSD_FIXTURE_BASE = '/var/db/lurker/lab/openbsd-storage-fixtures'
+OPENBSD_FIXTURE_BASE = '/srv/build/lurker/protected/lab/openbsd-storage-fixtures'
 OPENBSD_FIXTURE_SCOPE = 'installed-openbsd-storage-fixture'
 OPENBSD_FIXTURE_PHASES = ('write', 'append', 'verify')
 
@@ -213,7 +213,7 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
                 raise ValueError('OpenBSD reboot requires the original open append fixture')
             state['reboot_from'] = boot
         elif action == 'observe-reboot':
-            marker = root_path('/var/db/lurker/lab/active/reboot-handoff/from', single=True)
+            marker = root_path('/srv/build/lurker/protected/lab/active/reboot-handoff/from', single=True)
             previous = marker.read_text().strip()
             if (state.get('reboot_from') != previous or state['current_chain']['boot'] != previous
                     or state['boot'] != previous or previous == boot or 'reboot_after' in state):

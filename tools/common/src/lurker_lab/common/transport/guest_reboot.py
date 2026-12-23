@@ -34,12 +34,12 @@ set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH LC_ALL=C
 test "$(uname -s)" != Darwin
-for path in /var/db/lurker /var/db/lurker/lab /var/db/lurker/lab/active; do
+for path in /srv /srv/build /srv/build/lurker /srv/build/lurker/protected /srv/build/lurker/protected/lab /srv/build/lurker/protected/lab/active; do
     test ! -L "$path"
-    test -n "$(find "$path" -prune -type d -user root ! -perm -0022)"
+    test -n "$(find "$path" -prune -type d -user root ! -perm -0020 ! -perm -0002)"
 done
-test "$(cat /var/db/lurker/lab/active/token)" = "$1"
-test "$(cat /var/db/lurker/lab/active/owner.json)" = "$2"
+test "$(cat /srv/build/lurker/protected/lab/active/token)" = "$1"
+test "$(cat /srv/build/lurker/protected/lab/active/owner.json)" = "$2"
 case "$(uname -s)" in
 Darwin) exit 64;;
 Linux)
@@ -61,14 +61,14 @@ REBOOT = "\n".join(("set -eu", 'test "$(uname -s)" != Darwin',
                     '"$1" -n /bin/sh -c ' + shlex.quote(ROOT_REBOOT) + ' guest-reboot "$3" "$4"', ""))
 
 HANDOFF_MARKER = r'''
-marker=/var/db/lurker/lab/active/reboot-handoff
+marker=/srv/build/lurker/protected/lab/active/reboot-handoff
 trusted_marker() {
     test ! -L "$marker"
-    test -n "$(find "$marker" -prune -type d -user root ! -perm -0022)"
+    test -n "$(find "$marker" -prune -type d -user root ! -perm -0020 ! -perm -0002)"
 }
 trusted_file() {
     test ! -L "$1"
-    test -n "$(find "$1" -prune -type f -user root ! -perm -0022 -links 1)"
+    test -n "$(find "$1" -prune -type f -user root ! -perm -0020 ! -perm -0002 -links 1)"
 }
 '''
 
@@ -107,11 +107,11 @@ set -eu
 umask 077
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH LC_ALL=C TZ=UTC
-active=/var/db/lurker/lab/active
+active=/srv/build/lurker/protected/lab/active
 ''' + HANDOFF_MARKER + r'''
-for path in /var/db/lurker /var/db/lurker/lab "$active"; do
+for path in /srv /srv/build /srv/build/lurker /srv/build/lurker/protected /srv/build/lurker/protected/lab "$active"; do
     test ! -L "$path"
-    test -n "$(find "$path" -prune -type d -user root ! -perm -0022)"
+    test -n "$(find "$path" -prune -type d -user root ! -perm -0020 ! -perm -0002)"
 done
 trusted_marker
 for path in "$active/token" "$active/owner.json" "$marker/owner.json" "$marker/release"; do

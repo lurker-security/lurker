@@ -18,7 +18,7 @@ from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
 from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 
-FIXTURE_ROOT = Path('/var/db/lurker/lab/freebsd-shutdown-fixture')
+FIXTURE_ROOT = Path('/srv/build/lurker/protected/lab/freebsd-shutdown-fixture')
 BOOT_QUERY = ['/sbin/sysctl', '-n', 'kern.boottime']
 SHUTDOWN_CASES = {'F06': ('xfs', 'fusefs'), 'V10': ('ufs2', 'ufs')}
 

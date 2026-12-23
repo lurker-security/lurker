@@ -92,7 +92,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         uid,gid=os.getuid(),os.getgid();source={'uid':uid,'gid':gid,'mode':0o100600,'links':1,'bytes':536870912,'device':2049,'inode':73}
         profile={'format':'luks2','cipher':'aes-xts-plain64','key_bits':512,'kdf':'argon2id',
                  'metadata_copies':2,'metadata_checksums_valid':True,'payload_bytes':520093696}
-        root='/var/db/lurker/lab/storage-fixtures/'+'c'*32
+        root='/srv/build/lurker/protected/lab/storage-fixtures/'+'c'*32
         claim={'source_parent':root+'/source','source_parent_identity':{},'image':root+'/source/image',
                'mountpoint':root+'/mnt','mountpoint_identity':{},'source':None,'profile':None}
         if case.recipe['parameters']['profile']['backend']=='luks1':

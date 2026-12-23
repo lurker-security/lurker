@@ -40,7 +40,7 @@ class StorageHelperFrontendControls(unittest.TestCase):
         self.source=self.enterContext(patch('lurker_lab.suites.storage.storage_helper_frontend.installed_package_unchanged',
                                            return_value={'bytes_match':True,'admin_owned':True}))
         self.enterContext(patch('platform.system',return_value='Linux'))
-        self.image='/var/db/lurker/lab/storage-fixtures/'+('a'*32)+'/source/image';self.mountpoint=self.image.rsplit('/source/image',1)[0]+'/mnt'
+        self.image='/srv/build/lurker/protected/lab/storage-fixtures/'+('a'*32)+'/source/image';self.mountpoint=self.image.rsplit('/source/image',1)[0]+'/mnt'
         self.original_source={'device':2049,'inode':17,'mode':0o100600,'uid':os.getuid(),'gid':os.getgid(),'links':1,'bytes':536870912}
         self.frontend=HelperStorageFrontend(self.case,SimpleNamespace(),self.identity,self.state, {'HOME':str(self.root)},owner=self.owner)
         path=self.root/'capabilities.json';path.write_text(json.dumps(recipe['parameters']['capabilities']))

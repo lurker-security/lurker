@@ -22,7 +22,7 @@ from lurker_lab.suites.storage.mounted_identity import linux_mount_identity, mou
 from lurker_lab.suites.storage.storage_native_command import storage_native_command
 
 
-PLAIN_UFS2 = '/var/db/lurker/lab/plain-ufs2'
+PLAIN_UFS2 = '/srv/build/lurker/protected/lab/plain-ufs2'
 DRIVER = '/usr/local/bin/fuse-ufs'
 MOUNT_RESTRICTIONS = ',nosuid,nodev,noexec'
 

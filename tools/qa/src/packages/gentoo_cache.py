@@ -19,7 +19,7 @@ def portage_account():
 def check_distdir(root, reference):
     root_path(root, True)
     root_path(reference, True)
-    if (root.parent != Path('/var/db/lurker/lab/gentoo-transactions') or root.name != reference.name
+    if (root.parent != Path('/srv/build/lurker/protected/lab/gentoo-transactions') or root.name != reference.name
             or reference.parent != Path('/srv/build/lurker/protected/gentoo-candidates')):
         raise ValueError('Portage work lease differs from its fixed candidate transaction')
     value = load_json(root_path(root/'distdir.json').read_bytes())
@@ -49,7 +49,7 @@ def create_distdir(root, reference):
     claim = load_json(root_path(root/'claim.json').read_bytes())
     if claim['lock']['uid'] == uid:
         raise ValueError('the SSH login user cannot be the native Portage service account')
-    if (root.parent != Path('/var/db/lurker/lab/gentoo-transactions') or root.name != reference.name
+    if (root.parent != Path('/srv/build/lurker/protected/lab/gentoo-transactions') or root.name != reference.name
             or reference.parent != Path('/srv/build/lurker/protected/gentoo-candidates')):
         raise ValueError('Portage work lease is outside its fixed transaction namespace')
     parent = root_directory('/var/cache/lurker-lab/gentoo-distfiles', 0o755)

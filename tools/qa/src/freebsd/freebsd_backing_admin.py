@@ -98,7 +98,7 @@ def backing_result(scratch, credential):
 def administer_backing(request):
     owner = read_backing_request(request)
     credential = request["credential"]
-    root = root_directory("/var/db/lurker/lab/freebsd-pefs-fixtures", mode=0o755)
+    root = root_directory("/srv/build/lurker/protected/lab/freebsd-pefs-fixtures", mode=0o755)
     directory = root / request["transaction"]
     claim = {key: value for key, value in request.items() if key != "action"}
     if request["action"] == "run":

@@ -13,7 +13,7 @@ from ..directories.directory_preferences import case_sessions
 def mount_inputs(owner, case, job, evidence, package):
     host = owner["host_id"]
     transaction = sha256((owner["token"] + case["key"]).encode()).hexdigest()[:32]
-    source = f"/var/db/lurker/lab/plain-btrfs/{transaction}/backing/data/vault"
+    source = f"/srv/build/lurker/protected/lab/plain-btrfs/{transaction}/backing/data/vault"
     point = str(job / "payload/mount")
     cli = "/usr/lib/lurker/bin/lurker"
     python = evidence("R02", "preferences-prepare-backing-command")["argv"][3]

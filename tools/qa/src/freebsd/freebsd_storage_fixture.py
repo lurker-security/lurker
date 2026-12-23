@@ -20,7 +20,7 @@ from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.packages.pkg_guard import guard_owner, root_directory, root_path
 
 
-FREEBSD_STORAGE_FIXTURE_BASE = '/var/db/lurker/lab/freebsd-storage-fixtures'
+FREEBSD_STORAGE_FIXTURE_BASE = '/srv/build/lurker/protected/lab/freebsd-storage-fixtures'
 
 
 def freebsd_fixture_directories(claim, query, *, mounted=False):

@@ -46,7 +46,7 @@ class LateCreateTests(unittest.TestCase):
         key = freebsd_directory_lifecycle_recipe(backend, "exfat")["key"]
         target = SimpleNamespace(job=Path("/job"), owner={"token": "token", "uid": 17})
         transaction = sha256(("token" + key).encode()).hexdigest()[:32]
-        root = f"/var/db/lurker/lab/plain-exfat/{transaction}/backing/data"
+        root = f"/srv/build/lurker/protected/lab/plain-exfat/{transaction}/backing/data"
         job = target.job / case_path(key).removesuffix(".json")
         names = ["installed-artifact-match", "pinned-inputs-match", "native-inventory-readable", "plain-exfat-backing",
                  "create-terminal-protocol", "create-exit", "ciphertext-directory-owned", "write-terminal-protocol", "write-exit"]

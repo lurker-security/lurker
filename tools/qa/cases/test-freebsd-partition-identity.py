@@ -77,7 +77,7 @@ def check_lun(luns, assignment):
 
 
 def backing_identity(path, size):
-    if (not re.fullmatch(r"/var/db/lurker/lab/freebsd-guardian-fixtures/disk-[0-9a-f]{32}/disk\.img", str(path))
+    if (not re.fullmatch(r"/srv/build/lurker/protected/lab/freebsd-guardian-fixtures/disk-[0-9a-f]{32}/disk\.img", str(path))
             or path.resolve(strict=True) != path or not stat.S_ISREG(path.lstat().st_mode)):
         raise ValueError("The private disk image path changed")
     for parent in path.parents:
@@ -108,7 +108,7 @@ def verify_backing(assignment, *, online):
         raise ValueError("The local port or backing image identity changed")
     # The installed command can run after preparation in a different process.
     # Match the protected journal to the live machine lock on every observation.
-    active = Path("/var/db/lurker/lab/active")
+    active = Path("/srv/build/lurker/protected/lab/active")
     claim = json.loads(private_record(image.with_name("claim.json")))
     owner = json.loads(private_record(active / "owner.json"))
     if (claim["assignment"] != assignment or claim["request"]["owner"] != owner

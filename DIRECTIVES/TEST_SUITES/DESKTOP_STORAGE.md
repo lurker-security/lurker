@@ -48,7 +48,7 @@ Require an empty native list after each unmount.
 
 ## Ordered actions
 
-Use the original owned fixture below the indicated directory in `/var/db/lurker/lab/`.
+Use the original owned fixture below the indicated directory in `/srv/build/lurker/protected/lab/`.
 
 | Host | Fixture directory | Format |
 | --- | --- | --- |
