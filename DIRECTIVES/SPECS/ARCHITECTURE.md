@@ -228,9 +228,11 @@ Escape or Cancel stops either countdown. Clicking FORCE Close All again
 starts the force request immediately. Both actions report failures and refresh the inventory.
 
 The core creates `~/.lurker/run/` for user operations and
-`~/.lurker/session/` for the optional list. An elevated CLI drops privileges
-and uses the caller's account home for the list. Desktop applies helper
-updates in the login process. User records never grant authority.
+`~/.lurker/session/` for the optional list. Both paths use the account
+home. A change to the process `HOME` cannot hide a live mount or split the
+list between the CLI and Desktop. An elevated CLI drops privileges before
+it reads the caller's account home. Desktop applies helper updates in the
+login process. User records never grant authority.
 
 Root operations use `/run/lurker-run/0/` on Linux,
 `/private/var/run/lurker-run/0/` on macOS and `/var/run/lurker-run/0/` on BSD.

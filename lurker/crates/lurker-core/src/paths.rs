@@ -46,13 +46,10 @@ fn user_path(home: &Path, leaf: &str, create: bool) -> io::Result<PathBuf> {
     directory(base.join(leaf), create)
 }
 
+// A private HOME for a subprocess must not hide a live mount or select a
+// different session list after sudo, doas or a desktop authorization request.
 fn home() -> io::Result<PathBuf> {
-    if effective_uid() == 0 {
-        return crate::new_filesystem::account_home().map_err(io::Error::other);
-    }
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .ok_or_else(|| io::ErrorKind::NotFound.into())
+    crate::new_filesystem::account_home().map_err(io::Error::other)
 }
 
 fn root_runtime() -> AppResult<PathBuf> {
@@ -96,12 +93,6 @@ pub fn temporary_fixture() -> io::Result<tempfile::TempDir> {
 
 pub(crate) fn tracking(create: bool) -> io::Result<PathBuf> {
     user_path(&home()?, "session", create)
-}
-
-/// A re-executed CLI can inherit root's HOME even after it drops privileges.
-pub(crate) fn caller_tracking(create: bool) -> io::Result<PathBuf> {
-    let home = crate::new_filesystem::account_home().map_err(io::Error::other)?;
-    user_path(&home, "session", create)
 }
 
 pub fn runtime() -> AppResult<PathBuf> {

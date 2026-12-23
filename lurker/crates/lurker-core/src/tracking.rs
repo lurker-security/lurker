@@ -178,18 +178,14 @@ pub enum SessionUpdate {
 
 impl SessionUpdate {
     pub fn apply(&self) {
-        self.update(paths::tracking);
-    }
-
-    fn update(&self, tracking: fn(bool) -> io::Result<PathBuf>) {
         match self {
             Self::Opened(row) => {
-                if let Ok(root) = tracking(true) {
+                if let Ok(root) = paths::tracking(true) {
                     let _ = save(&root, row);
                 }
             }
             Self::Closed(live, scope) => {
-                if let Ok(root) = tracking(false) {
+                if let Ok(root) = paths::tracking(false) {
                     reconcile(records(&root), live, *scope);
                 }
             }
@@ -212,10 +208,8 @@ impl SessionUpdate {
             {
                 return;
             }
-            self.update(paths::caller_tracking);
-        } else {
-            self.apply();
         }
+        self.apply();
     }
 }
 
