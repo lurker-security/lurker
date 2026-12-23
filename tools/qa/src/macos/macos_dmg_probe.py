@@ -6,27 +6,7 @@ import subprocess
 import sys
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.runtime_inputs import inputs, RUNTIMES
-
-
-CHECK = """
-import importlib.metadata as metadata, json, pathlib, sys, tempfile
-site = pathlib.Path(sys.argv[1])
-sys.path.insert(0, str(site))
-import ds_store, mac_alias
-for module in (ds_store, mac_alias):
-    if not pathlib.Path(module.__file__).resolve().is_relative_to(site.resolve()):
-        raise ValueError("packaging library loaded outside the selected site")
-with tempfile.TemporaryDirectory() as root:
-    target = pathlib.Path(root) / "sample"
-    target.touch()
-    mac_alias.Alias.for_file(str(target))
-    with ds_store.DSStore.open(str(target.parent / ".DS_Store"), "w+") as store:
-        store["."]["vstl"] = ("type", b"icnv")
-        if len(store) != 1:
-            raise ValueError("DMG metadata probe failed")
-print(json.dumps({name: metadata.version(name) for name in ("ds-store", "mac-alias")}))
-"""
+from lurker_lab.common.runtime_inputs import DMG_PROBE, inputs, RUNTIMES
 
 
 def inventory(site):
@@ -58,7 +38,7 @@ def packaging_runtime(python, environment, cache):
             continue
         try:
             files = inventory(site)
-            result = subprocess.run([python, "-I", "-B", "-c", CHECK, str(site)], env=environment,
+            result = subprocess.run([python, "-I", "-B", "-c", DMG_PROBE, str(site)], env=environment,
                                     capture_output=True, timeout=30, check=True)
             actual = json.loads(result.stdout)
             if any(actual.get(name) != version for name, version in versions.items()):
