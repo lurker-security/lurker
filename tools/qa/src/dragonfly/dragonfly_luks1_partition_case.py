@@ -188,7 +188,7 @@ class DragonFlyLuks1Partition:
         mountpoint.mkdir(mode=0o700)
         self.mountpoint = str(mountpoint)
         original_leaf = mount_root_metadata(mountpoint.lstat())
-        self.close_argv = [self.sudo, '-n', '--', self.binary, 'unmount', '--method', 'luks1', self.mountpoint]
+        self.close_argv = [self.sudo, '-n', '--', self.binary, 'close', '--method', 'luks1', self.mountpoint]
         case.cleanup = 'unknown'
         try:
             self.exercise(payloads)

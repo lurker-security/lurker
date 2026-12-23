@@ -236,7 +236,7 @@ class Case:
         sudo_prefix = {'freebsd': '/usr/local/bin', 'dragonflybsd': '/usr/local/bin',
                        'netbsd': '/usr/pkg/bin', 'openbsd': '/usr/local/bin'}.get(host)
         close = argv[3:] if sudo_prefix else argv
-        if (len(close)!=3 or close[1]!='unmount'
+        if (len(close)!=3 or close[1]!='close'
                 or any(not value.startswith('/') or str(PurePosixPath(value))!=value or '..' in PurePosixPath(value).parts
                        or any(ord(char)<32 for char in value) for value in (close[0],close[2]))
                 or close[2]=='/' or PurePosixPath(close[2]).is_relative_to('/dev')):

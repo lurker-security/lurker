@@ -39,7 +39,7 @@ class TaggedMountTests(unittest.TestCase):
                  patch.object(fixture, "execute_product", return_value=0) as command:
                 self.assertTrue(fixture.close("privileged"))
             self.assertEqual(command.call_args.args[0], [
-                "/usr/lib/lurker/bin/lurker", "unmount", "--method", "luks2", "--tag",
+                "/usr/lib/lurker/bin/lurker", "close", "--method", "luks2", "--tag",
                 "l06-0123456789abcdef-target", str(root / "volume.img"),
             ])
 

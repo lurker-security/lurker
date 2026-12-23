@@ -262,7 +262,7 @@ def main():
             if actual != result["expected_sha256"]:
                 raise RuntimeError("Imported PDF/text hashes changed")
             result[f"observed_sha256_{cycle}"] = actual
-            status = payload.terminal([str(args.binary), "unmount", "--method", "veracrypt", "--color=never", str(mountpoint)],
+            status = payload.terminal([str(args.binary), "close", "--method", "veracrypt", "--color=never", str(mountpoint)],
                                       None, 180, directory / f"cli-unmount-{cycle}.log")
             result[f"cli_unmount_{cycle}"] = status
             if status["exit_code"] or status["timed_out"] or os.path.ismount(mountpoint):
@@ -278,7 +278,7 @@ def main():
         if cli_mounted or os.path.ismount(mountpoint):
             try:
                 result["cleanup"] = payload.terminal(
-                    [str(args.binary), "unmount", "--method", "veracrypt", "--color=never", str(mountpoint)],
+                    [str(args.binary), "close", "--method", "veracrypt", "--color=never", str(mountpoint)],
                     None, 180, directory / "cleanup.log",
                 )
                 if result["cleanup"]["exit_code"] != 0 or result["cleanup"]["timed_out"]:

@@ -202,7 +202,7 @@ class UserspaceVault(PrivateVault):
                             and guard.check(writable=True) == mount)
                     case.add_evidence('busy-consumer', {'pid': os.getpid(), 'cwd_is_owned_mount': held})
                     case.check('busy-consumer-admitted', held)
-                    result = case.private_operation('busy', self.argv('unmount', [self.target]), case.work,
+                    result = case.private_operation('busy', self.argv('close', [self.target]), case.work,
                                                     self.environment, self.inputs, timeout_seconds=90)
                     terminal_check(case, 'busy-terminal-protocol', result)
                     case.check('busy-close-refused', type(result['exit']) is int and result['exit'] > 0
@@ -242,7 +242,7 @@ class UserspaceVault(PrivateVault):
                 self.duplicate(mount, digest)
             elif phase == 'write' and case.recipe['id'] == 'V06':
                 self.busy(mount, digest)
-            case.command(phase + '-close-exit', self.argv('unmount', [self.target]), case.work, self.environment)
+            case.command(phase + '-close-exit', self.argv('close', [self.target]), case.work, self.environment)
             case.check(phase + '-resources-released', self.released(phase + '-closed'))
             if phase == 'write' and case.recipe['id'] == 'V04':
                 before = self.hash()
@@ -263,7 +263,7 @@ class UserspaceVault(PrivateVault):
                 mount = self.observe('cleanup-owned', cleanup=True)
                 if self.volume is not None and self.volume != mount:
                     return {'clean': False, 'problem': 'mount-identity-changed'}
-                result = case.cleanup_operation('cleanup-close', self.argv('unmount', [self.target]), case.work,
+                result = case.cleanup_operation('cleanup-close', self.argv('close', [self.target]), case.work,
                                                 self.environment, timeout_seconds=120)
                 if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
                     return {'clean': False, 'problem': 'original-volume-close-unverified'}

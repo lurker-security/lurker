@@ -146,7 +146,7 @@ def exercise(case, reboot, secret, shutdown_reserve):
     case.cli('create', 'create', secret)
     case.cli('open-write', 'mount', secret)
     case.payload('write')
-    case.cli('close-write', 'unmount')
+    case.cli('close-write', 'close')
     case.cohort('write-released', '--closed')
     case.cli('open-append', 'mount', secret)
     appended = case.payload('append')
@@ -162,7 +162,7 @@ def verify_shutdown(case, secret, ready, appended, boot):
     reopened = case.cohort('after-reboot', '--after-reboot', '-', input_record=ready)
     case.cli('open-verify', 'mount', secret)
     verified = case.payload('verify', appended)
-    case.cli('close-verify', 'unmount')
+    case.cli('close-verify', 'close')
     closed = case.cohort('verify-released', '--closed')
     if verified['files'] != appended['files'] or verified['files'] != payload_expectations('verify'):
         raise ValueError('The five FreeBSD shutdown payload hashes differ after reboot')

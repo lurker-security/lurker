@@ -210,7 +210,7 @@ def gentoo_ufs1_device(case, inputs, identity, state, archive, owner):
             case.check('open-' + phase + '-driver-match', loaded['ready'] and
                        loaded['module']['sha256'] == driver['module']['sha256'])
             exercise_payload(case, phase, fixture, mounted, payload)
-            release = [*cli, 'unmount', '--method', 'luks2', point]
+            release = [*cli, 'close', '--method', 'luks2', point]
             case.command('close-' + phase + '-exit', release, case.work, env)
             mounted = None
             closed = fixture.observe('closed') == {'loop': expected_loop}
@@ -222,7 +222,7 @@ def gentoo_ufs1_device(case, inputs, identity, state, archive, owner):
     finally:
         if prepared and not case.retained:
             if not closed and mounted is not None and fixture.observe('mounted', cleanup=True) == mounted:
-                close = case.cleanup_operation('device-unmount', [*cli, 'unmount', '--method', 'luks2', point],
+                close = case.cleanup_operation('device-unmount', [*cli, 'close', '--method', 'luks2', point],
                                                case.work, env)
                 if close['exit'] == 0:
                     closed = fixture.observe('closed', cleanup=True) == {'loop': expected_loop}

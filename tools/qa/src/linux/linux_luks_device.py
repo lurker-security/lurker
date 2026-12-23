@@ -205,7 +205,7 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
         # Cryptsetup names the verified backing image of an existing loop in its prompt.
         passphrase_prompt = f"Enter passphrase for {fixture.claim['image']}:"
         from lurker_lab.suites.storage.storage_commands import method_options
-        release = [*cli, 'unmount', *method_options(backend), point]
+        release = [*cli, 'close', *method_options(backend), point]
         case.check('device-identity-before-create', fixture.observe('closed') == closed)
         prompts = ['Enter password:', 'Re-enter password:', passphrase_prompt] if veracrypt else [
             passphrase_prompt, 'Verify passphrase:', passphrase_prompt,

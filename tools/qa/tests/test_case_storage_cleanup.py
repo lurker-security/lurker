@@ -17,7 +17,7 @@ class CaseStorageCleanupControls(unittest.TestCase):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
         self.inputs=SimpleNamespace(tools={'python':'/assigned/python'},tools_archive='/assigned/tools.zip',tools_sha256='1'*64)
         self.set_case('debian')
-        self.argv=['/installed/lurker','unmount','/owned/fixture/mnt']
+        self.argv=['/installed/lurker','close','/owned/fixture/mnt']
         self.result={'status':'completed','retained':False,'exit':0,'protocol_valid':True,
                      'guardian':{'pid':2001,'signature':'original guardian'},'process':{'pid':2002,'signature':'original CLI'}}
         def execute(argv,cwd,environment,root,*args,**kwargs):

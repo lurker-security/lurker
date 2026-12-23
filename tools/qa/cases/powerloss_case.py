@@ -92,7 +92,7 @@ def exercise(root, phase, identifier, cli, digest, backend, expected):
             report["raw_database"] = io["preserve_database"](mount, root / "pre-replay")
             report["readback"] = io["application_recovery"](mount, expected)
         finally:
-            report["closed"] = command("unmount", source) and not os.path.ismount(mount)
+            report["closed"] = command("unmount" if backend == "gocryptfs" else "close", source) and not os.path.ismount(mount)
     return report
 
 

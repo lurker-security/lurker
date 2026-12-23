@@ -173,7 +173,7 @@ class BSDVeraCryptKeyfile(PrivateVault):
         return result
 
     def close_argv(self):
-        return [*self.sudo, self.binary, 'unmount', '--method', 'veracrypt', self.mountpoint]
+        return [*self.sudo, self.binary, 'close', '--method', 'veracrypt', self.mountpoint]
 
     def exercise(self):
         case = self.case

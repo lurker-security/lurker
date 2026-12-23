@@ -25,7 +25,7 @@ def pending_close(target, case, work, evidence):
             or claim["transaction"] != transaction or claim["lock"] != target.owner or not claim["source"]
             or state["status"] != "open" or state["sequence"] != 7 or state["next_phase"] != 2
             or state["pending_action"] is not None or not state["current_chain"]
-            or close["argv"] != [target.identity.sudo, "-n", "--", "/usr/pkg/bin/lurker", "unmount", claim["mountpoint"]]
+            or close["argv"] != [target.identity.sudo, "-n", "--", "/usr/pkg/bin/lurker", "close", claim["mountpoint"]]
             or close["status"] != "completed" or close["retained"] or close["exit"] != 0
             or observation["status"] != "completed" or observation["retained"] or observation["exit"] != 1):
         raise ValueError("The original NetBSD close did not complete before the failed observation.")

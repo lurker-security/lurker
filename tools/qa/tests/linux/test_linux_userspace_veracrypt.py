@@ -23,7 +23,7 @@ class LoginUserRefusals(unittest.TestCase):
         self.assertLessEqual(set(self.session.environment), BUILD_ENVIRONMENT)
         self.assertEqual(self.session.environment['TMPDIR'], str(self.case.work / 'tmp'))
         self.assertEqual(self.session.runtime, Path('/tmp/lurker') / str(os.getuid()) / 'lurker-run/userspace')
-        for action in ('create', 'mount', 'unmount'):
+        for action in ('create', 'mount', 'close'):
             self.assertEqual(self.session.argv(action, ['entry']),
                              ['/installed/lurker', action, '--method', 'veracrypt', '--mode', 'unprivileged', 'entry'])
 

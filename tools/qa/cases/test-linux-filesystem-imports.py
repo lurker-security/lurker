@@ -90,14 +90,14 @@ def main():
             row['payload_sha256']={name:h.file_hash(mount/name) for name in expected}
             if row['payload_sha256']!=expected:raise RuntimeError('Imported PDF/text hash mismatch')
             st=mount.stat();row['root_metadata']={'uid':st.st_uid,'gid':st.st_gid,'mode':oct(st.st_mode&0o777)}
-            cli('unmount',[mount]);mounted=False
+            cli('close',[mount]);mounted=False
             row['ciphertext_sha256_before']=before;row['ciphertext_sha256_after']=h.file_hash(source)
             if row['ciphertext_sha256_after']!=before:raise RuntimeError('Read-only import changed ciphertext')
             row['status']='passed';source.unlink();row['passed_ciphertext_removed']=True
         except Exception as error:row['status']='failed';row['error']=str(error)
         finally:
             if mounted or os.path.ismount(mount):
-                try:cli('unmount',[mount])
+                try:cli('close',[mount])
                 except Exception as error:row['cleanup_error']=str(error)
             if raw_open:
                 try:native([args[0],'close',mapper_name],password)

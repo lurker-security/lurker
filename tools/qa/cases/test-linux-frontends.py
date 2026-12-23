@@ -167,11 +167,11 @@ def main():
                 if not UNPRIVILEGED:
                     subprocess.run(['sudo', '-n', 'chown', f'{os.getuid()}:{os.getgid()}', str(at)], check=True)
                 (at / 'cli-data').write_text('CLI persisted data')
-                terminal(['unmount', str(source)], root)
+                terminal(['close', str(source)], root)
                 assert terminal(['mount', '--method', ty, str(source), str(at)], root) == 1
                 assert (at / 'cli-data').read_text() == 'CLI persisted data'
                 (at / 'cli-reopened').write_text('CLI remains writable after reopen')
-                terminal(['unmount', str(at)], root)
+                terminal(['close', str(at)], root)
                 # Desktop helper receives passphrases on stdin as JSON and preserves its response contract.
                 action = dict(action='mount', source=str(source), mountpoint=str(at), volume_type='luks' if ty == 'luks2' else ty, tag=None, passphrase=PASSWORD)
                 must_succeed(helper(action))
@@ -184,7 +184,7 @@ def main():
                 assert not helper(action)['ok']
                 invalid = subprocess.run(helper_command(), input=b'{invalid', capture_output=True, timeout=10)
                 assert not json.loads(invalid.stdout)['ok']
-                print(f'PASS {ty}: interactive CLI create/mount/reopen/unmount; helper JSON success and failures', flush=True)
+                print(f'PASS {ty}: interactive CLI create/mount/reopen/close; helper JSON success and failures', flush=True)
             finally:
                 # Only our fresh mountpoint/source can be passed to cleanup.
                 helper(dict(action='unmount', target=str(at), volume_type='auto', tag=None))

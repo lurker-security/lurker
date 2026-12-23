@@ -162,7 +162,7 @@ class MacDesktopStorage(MacStorageLifecycle):
                     counts = owner.delivery.counts
                     self.workflow(secret.decode('ascii'))
                 case.add_evidence('mac-input-delivery', counts)
-                # Mount and unmount use five and three clicks. Create uses five.
+                # Mount and close use five and three clicks. Create uses five.
                 clicks = 8 if self.handoff else 29
                 return counts['keyboard'] > 0 and counts['mouse_down'] == counts['mouse_up'] == clicks
             except Exception as failure:

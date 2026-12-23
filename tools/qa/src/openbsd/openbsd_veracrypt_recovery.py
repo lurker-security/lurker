@@ -173,7 +173,7 @@ def close_exchange(target, python, claim, observe, before):
     if not matches or sessions() != [session] or target.lock.inspect() != target.owner:
         raise ValueError("The test mount or machine owner changed.")
     atomic_json(target.output / "verified-provider.json", proof)
-    result = target.transport.run([*admin, CLI, "unmount", "--method", "veracrypt", claim["source"]],
+    result = target.transport.run([*admin, CLI, "close", "--method", "veracrypt", claim["source"]],
                                   timeout=420, check=False)
     if result.returncode or sessions() != []:
         raise ValueError("The normal OpenBSD VeraCrypt close did not release the original session.")

@@ -262,7 +262,7 @@ def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignm
         case.block('device', {'capability': 'verified-idle-netbsd-gpt-wedge'})
     case.check('assigned-gpt-wedge-ready', prepared is not None)
     fixture.partition, fixture.mountpoint = prepared['partition'], prepared['mountpoint']
-    fixture.close_command = [*fixture.sudo, fixture.binary, 'unmount', '--method', 'cgd', fixture.mountpoint]
+    fixture.close_command = [*fixture.sudo, fixture.binary, 'close', '--method', 'cgd', fixture.mountpoint]
     case.cleanup = 'unknown'
     try:
         case.check('private-mountpoint-ready', fixture.observe('prepare', 'private-mountpoint') == prepared)

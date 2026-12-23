@@ -53,7 +53,7 @@ class CrossModeRecovery(unittest.TestCase):
         scope['CrossMode'].loop_records = Mock(return_value=[])
 
     def release(self, argv):
-        self.assertEqual(argv, [self.request['binary'], 'unmount', '--method', 'veracrypt', str(self.target)])
+        self.assertEqual(argv, [self.request['binary'], 'close', '--method', 'veracrypt', str(self.target)])
         self.active.clear()
         self.session.unlink()
         return Mock(returncode=0)

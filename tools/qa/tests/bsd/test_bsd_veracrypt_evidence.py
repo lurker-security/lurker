@@ -35,7 +35,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
         life.case.add_evidence.assert_called_once()
         self.assertEqual(life.volume["reported_mountpoint"], "/tmp/aux")
         self.assertEqual(life.observe("cleanup-owned", cleanup=True), life.volume)
-        self.assertEqual(life.close_argv(), ["sudo", "/cli", "unmount", "--method", "veracrypt", str(life.source)])
+        self.assertEqual(life.close_argv(), ["sudo", "/cli", "close", "--method", "veracrypt", str(life.source)])
         life.native.return_value = b'{"mount_id":"other"}'
         self.assertNotEqual(life.observe("cleanup-owned", cleanup=True), life.volume)
         life.engine_volume.return_value["auxiliary"] = "/tmp/other"

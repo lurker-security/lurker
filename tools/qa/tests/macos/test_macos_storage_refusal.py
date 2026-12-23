@@ -238,7 +238,7 @@ class MacStorageRefusalControls(unittest.TestCase):
                 def inspect(label, argv, work, environment, inputs, prompts, credentials, **kwargs):
                     self.assertEqual(label, 'busy')
                     self.assertEqual(os.getcwd(), fixture.mountpoint)
-                    self.assertEqual(argv, [fixture.binary, 'unmount', '--method', backend, fixture.mountpoint])
+                    self.assertEqual(argv, [fixture.binary, 'close', '--method', backend, fixture.mountpoint])
                     self.assertEqual((prompts, credentials), ([], []))
                     return command.return_value
 

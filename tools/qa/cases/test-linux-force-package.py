@@ -100,20 +100,20 @@ elif phase=='reopen':
                 call(create + ["--force"])
                 call(create, success=False)
                 call(command("mount", "--key-file", key, source, point)); io_check("old")
-                call(command("unmount", point))
+                call(command("close", point))
                 original = (source.stat().st_dev, source.stat().st_ino)
                 call(create + ["--force"])
                 assert (source.stat().st_dev, source.stat().st_ino) != original, "Force did not replace the original inode"
                 call(command("mount", "--key-file", key, source, point)); io_check("new")
-                call(command("unmount", point))
+                call(command("close", point))
                 call(command("mount", "--key-file", key, source, point)); io_check("reopen")
-                call(command("unmount", point))
+                call(command("close", point))
                 assert not mounted(point)
                 source.unlink()
                 entry.update(status="passed", checks=6, closed_fixture_data_reclaimed=True)
             finally:
                 if mounted(point):
-                    try: call(command("unmount", point))
+                    try: call(command("close", point))
                     except Exception as error: entry["cleanup_error"] = str(error)
                 entry["duration_seconds"] = round(time.monotonic() - started, 3); save()
         report["status"] = "passed"

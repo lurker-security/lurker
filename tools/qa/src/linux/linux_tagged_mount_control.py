@@ -36,7 +36,7 @@ class TaggedSource(CrossMode):
         self.timeout_process = None
 
     def command(self, action, mode, *arguments):
-        if mode != "privileged" or action not in {"create", "mount", "unmount"}:
+        if mode != "privileged" or action not in {"create", "mount", "close"}:
             raise ValueError("L06 admits only its ordinary privileged LUKS operations")
         tag = [] if action == "create" else ["--tag", self.tag]
         return [self.binary, action, "--method", "luks2", *tag, *map(str, arguments)]
@@ -91,7 +91,7 @@ class TaggedSource(CrossMode):
 
     def close(self, mode):
         self.identify(mode)
-        result = self.execute_product(self.command("unmount", mode, self.source))
+        result = self.execute_product(self.command("close", mode, self.source))
         return result == 0 and self.closed()
 
     def closed(self):

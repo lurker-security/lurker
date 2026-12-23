@@ -34,11 +34,11 @@ class FreeBSDShutdownConsoleTests(unittest.TestCase):
         self.assertEqual(observed['cleanup'], 'clean')
         self.assertEqual(native.mock_calls, [
             call.cli('create', 'create', secret), call.cli('open-write', 'mount', secret), call.payload('write'),
-            call.cli('close-write', 'unmount'), call.cohort('write-released', '--closed'),
+            call.cli('close-write', 'close'), call.cohort('write-released', '--closed'),
             call.cli('open-append', 'mount', secret), call.payload('append'), call.cohort('measure', '--measure'),
             call.cli('open-reboot', 'mount', secret), call.cohort('ready', '--rehearsal', '-', input_record={'status': 'ready'}),
             call.reboot(ready, appended), call.cohort('after-reboot', '--after-reboot', '-', input_record=ready),
-            call.cli('open-verify', 'mount', secret), call.payload('verify', appended), call.cli('close-verify', 'unmount'),
+            call.cli('open-verify', 'mount', secret), call.payload('verify', appended), call.cli('close-verify', 'close'),
             call.cohort('verify-released', '--closed'), call.cohort('retire', '--retire', '-', input_record={'status': 'closed'}),
         ])
 

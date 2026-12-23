@@ -40,7 +40,7 @@ class PhaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "acknowledgement"):
                 exercise(root, "recover", *args, "c" * 64)
             result = exercise(root, "recover", *args, setup["ready"]["sha256"])
-        self.assertEqual(calls, ["create", "mount", "mount", "capture", "readback", "unmount"])
+        self.assertEqual(calls, ["create", "mount", "mount", "capture", "readback", "close"])
         self.assertTrue(result["closed"])
         self.assertEqual(result["readback"]["file"]["status"], "failed")
         self.assertNotIn((root / "passphrase").read_text(), json.dumps([setup, result]))

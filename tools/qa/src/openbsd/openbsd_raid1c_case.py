@@ -137,7 +137,7 @@ class OpenBSDRaid1c:
         return load_json(snapshot)
 
     def close_argv(self):
-        return [*self.sudo, self.binary, 'unmount', '--method', 'raid1c', str(self.target)]
+        return [*self.sudo, self.binary, 'close', '--method', 'raid1c', str(self.target)]
 
     def mount_command(self, *, primary=None, peer=None, target=None):
         return ['mount', '--method', 'raid1c', '--member', str(peer or self.peer),

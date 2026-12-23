@@ -49,7 +49,7 @@ class MacStorageControls:
         self.field(470, confirmation)
 
     def submit(self, action):
-        if action not in {'create', 'mismatch', 'unlock', 'unmount'}:
+        if action not in {'create', 'mismatch', 'unlock', 'close'}:
             raise ValueError('unknown desktop action')
         self.click(1004, 780)
 
@@ -64,6 +64,6 @@ class MacStorageControls:
         self.field(468, password)
 
     def close_row(self, mountpoint):
-        self.click(75, 283)
+        self.click(75, 209)
         self.field(297, str(mountpoint))
-        self.submit('unmount')
+        self.submit('close')

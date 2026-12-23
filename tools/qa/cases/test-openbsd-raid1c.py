@@ -225,7 +225,7 @@ class MirrorSuite(BASE.Suite):
                 raise AssertionError("Mounted mirror has no recoverable ownership journal")
 
     def close(self, target=None):
-        self.cli(self.command("unmount", target or self.mountpoint))
+        self.cli(self.command("close", target or self.mountpoint))
         if os.path.ismount(self.mountpoint):
             raise AssertionError("CLI reported close but its owned mount remains")
         self.mounted = False
@@ -380,7 +380,7 @@ class MirrorSuite(BASE.Suite):
         for point in [self.other_mount, self.mountpoint]:
             if os.path.ismount(point):
                 try:
-                    self.cli(self.command("unmount", point))
+                    self.cli(self.command("close", point))
                 except Exception as error:
                     errors.append(str(error))
         # An acquisition may fail before filesystem attachment. Only ask the
@@ -389,7 +389,7 @@ class MirrorSuite(BASE.Suite):
             source = record.get("source")
             if record.get("backend") == "raid1c" and owned_path(source, self.root):
                 try:
-                    self.cli(self.command("unmount", Path(source)))
+                    self.cli(self.command("close", Path(source)))
                 except Exception as error:
                     errors.append(str(error))
         self.result["cleanup_errors"] = errors

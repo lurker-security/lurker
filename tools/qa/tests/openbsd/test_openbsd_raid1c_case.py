@@ -57,7 +57,7 @@ class OpenBSDRaid1cCaseTests(unittest.TestCase):
             'reopen-close-exit', [*mirror.sudo, mirror.binary, 'close', '--method', 'raid1c', '/case/image'],
             mirror.case.work, {})
         mirror.released.assert_called_once_with('closed')
-        self.assertEqual(mirror.close_argv(), [*mirror.sudo, mirror.binary, 'unmount', '--method', 'raid1c', '/case/mnt'])
+        self.assertEqual(mirror.close_argv(), [*mirror.sudo, mirror.binary, 'close', '--method', 'raid1c', '/case/mnt'])
 
     def test_o03_requires_the_correct_diagnostic_and_exit_code_for_each_refusal(self):
         mirror = self.mirror

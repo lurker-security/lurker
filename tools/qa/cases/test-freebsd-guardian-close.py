@@ -227,7 +227,7 @@ def bound_guardian(source, target, backend, filesystem, uid, partition=None):
 def close_volume(source, target, backend, filesystem, uid, partition=None):
     with bound_guardian(source, target, backend, filesystem, uid, partition) as binding:
         journal, session, provider, status, frame, running = binding
-        output = native([protected(CLI), "unmount", "--method", backend, "--color=never", target], timeout=None)
+        output = native([protected(CLI), "close", "--method", backend, "--color=never", target], timeout=None)
         terminal_frame = os.pread(status.fileno(), FRAME + 1, 0)
         terminal = guardian_frame(terminal_frame, 7)
         if (terminal["sequence"] <= running["sequence"] or frame[40:72] != terminal_frame[40:72]
@@ -479,7 +479,7 @@ def main():
                     return
                 proof = observe_native_partition(args.source, args.target, args.backend, args.filesystem, claim["identity"])
                 if args.action == "unmount":
-                    native([protected(CLI), "unmount", "--method", args.backend, "--color=never", args.target], timeout=90)
+                    native([protected(CLI), "close", "--method", args.backend, "--color=never", args.target], timeout=90)
                     proof["partition"] = checked_partition(claim, observe)
                     if args.backend == "veracrypt":
                         if os.path.lexists(proof["provider"]) or any(row.split()[1:2] == [proof["auxiliary"]]

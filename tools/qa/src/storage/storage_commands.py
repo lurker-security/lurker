@@ -135,7 +135,7 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
     if action.startswith('open-'):
         backend=profile['backend'] if action=='open-write' or host=='netbsd' else 'auto'
         return [binary,'mount',*method_options(backend),image,mountpoint]
-    return [binary,'unmount',mountpoint]
+    return [binary,'close',mountpoint]
 
 
 def storage_helper_request(host, action, image, mountpoint, passphrase=None):

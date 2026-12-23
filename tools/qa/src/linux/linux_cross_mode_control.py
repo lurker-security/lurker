@@ -185,7 +185,7 @@ class CrossMode:
 
     def close(self, mode):
         reference = self.identify(mode)
-        result = self.run(self.command("unmount", mode, self.mounts[mode]))
+        result = self.run(self.command("close", mode, self.mounts[mode]))
         if result.returncode == 0 and self.closed():
             return True
         self.failed_close = dict(mode=mode, exit=result.returncode, identity=reference)
@@ -222,7 +222,7 @@ class CrossMode:
                 or active[0][1][2] != "fuse.veracrypt" or "rw" not in active[0][1][4]
                 or target.lstat().st_mode != 0o40700 or target.lstat().st_uid != os.getuid()):
             raise ValueError("The remaining mount differs from the recorded login session.")
-        result = self.run(self.command("unmount", "unprivileged", target))
+        result = self.run(self.command("close", "unprivileged", target))
         return (result.returncode == 0 and not remaining() and self.source.lstat()[:7] == info[:7]
                 and self.closed())
 

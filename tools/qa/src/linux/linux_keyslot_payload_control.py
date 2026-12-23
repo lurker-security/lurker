@@ -100,7 +100,7 @@ class PayloadVolume(CrossMode):
 
     def close(self, mode):
         self.identify(mode)
-        return self.storage_command("unmount", self.mounts[mode]) == 0 and self.original_closed()
+        return self.storage_command("close", self.mounts[mode]) == 0 and self.original_closed()
 
     def cleanup_owned(self):
         if self.retained:

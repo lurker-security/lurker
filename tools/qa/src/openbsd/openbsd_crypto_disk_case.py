@@ -191,7 +191,7 @@ class OpenBSDSoftraidDiskCase:
         case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
 
     def close_argv(self):
-        return [*self.sudo, self.binary, 'unmount', '--method', self.backend, self.mountpoint]
+        return [*self.sudo, self.binary, 'close', '--method', self.backend, self.mountpoint]
 
     def cleanup(self, before, underlay):
         if self.case.retained:

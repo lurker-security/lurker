@@ -702,7 +702,8 @@ def main():
 
     def cli(action, operands):
         backend = "auto" if args.auto_detect and action == "mount" and args.backend not in {"cgd", "veracrypt"} else args.backend
-        command = (["/usr/local/bin/sudo", "-n"] if args.sudo_cli else []) + [str(binary), action, "--color=never"]
+        verb = "close" if action == "unmount" and args.backend not in DIRECTORIES else action
+        command = (["/usr/local/bin/sudo", "-n"] if args.sudo_cli else []) + [str(binary), verb, "--color=never"]
         if backend != "auto":
             command.extend(["--method", "luks2" if backend == "luks" else backend])
         if action == "create" and args.cipher:

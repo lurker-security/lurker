@@ -53,7 +53,8 @@ def run_power(case, context, *, checkpoint=None, result=None):
         case.check("mount-vault", completed("mount") and mounted, **detail)
         case.check("durable-acknowledgement", report["ready"]["run"] == identifier, **detail)
         raise RebootCasePending({"round": identifier, "pid": report["pid"], "ready": report["ready"]})
-    closed = report.get("closed") is True and completed("unmount")
+    close_action = "unmount" if case.recipe["parameters"]["backend"] == "gocryptfs" else "close"
+    closed = report.get("closed") is True and completed(close_action)
     case.cleanup = "clean" if closed else "retained"
     case.check("normal-reopen", completed("mount") and mounted, **detail)
     file, database = report["readback"]["file"], report["readback"]["sqlite"]

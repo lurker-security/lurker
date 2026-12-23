@@ -25,7 +25,7 @@ class MacStorageControlsTest(unittest.TestCase):
         self.owner.shortcut.assert_not_called()
         self.owner.click.assert_called_once_with(1004, 808)
 
-    def test_mount_and_unmount_target_the_same_mountpoint(self):
+    def test_mount_and_close_target_the_same_mountpoint(self):
         self.controls.unlock('/owned/image.dmg', 'pass', '/owned/mnt')
         self.controls.submit('unlock')
         self.controls.dismiss()
@@ -35,7 +35,7 @@ class MacStorageControlsTest(unittest.TestCase):
             call('/owned/image.dmg'), call('/owned/mnt'), call('pass'), call('/owned/mnt')])
         self.assertEqual(self.owner.click.call_args_list, [
             call(75, 274), call(600, 381), call(600, 439), call(600, 496), call(1004, 808),
-            call(75, 311), call(600, 325), call(1004, 808)])
+            call(75, 237), call(600, 325), call(1004, 808)])
 
     def test_changed_binary_or_lost_focus_withholds_text(self):
         self.digest.return_value = 'changed'

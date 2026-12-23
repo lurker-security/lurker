@@ -549,7 +549,8 @@ class Suite:
         atomic_json(self.report_root / "result.json", self.result)
 
     def args(self, action, *operands):
-        kind = "auto" if self.options.auto_detect and action in {"mount", "unmount"} else self.options.backend
+        detect = self.options.auto_detect and action in {"mount", "unmount", "close"} and "--timeout" not in operands
+        kind = "auto" if detect else self.options.backend
         args = [str(self.options.binary), "--color=never", action]
         if kind == "auto" and action == "mount" and self.options.backend in {"veracrypt", "cgd"}:
             kind = self.options.backend
@@ -608,8 +609,12 @@ class Suite:
                 raise AssertionError("CLI succeeded without a mount at the owned mountpoint")
             self.mounted = target == self.mountpoint
 
+    @property
+    def close_action(self):
+        return "unmount" if self.options.backend in DIRECTORIES else "close"
+
     def close(self, *, by_source=False):
-        self.cli(self.args("unmount", self.source) if by_source else self.close_args())
+        self.cli(self.args(self.close_action, self.source) if by_source else self.close_args())
         if os.path.ismount(self.mountpoint):
             raise AssertionError("CLI reported success but owned mount remains attached")
         self.mounted = False
@@ -649,11 +654,11 @@ class Suite:
 
     def close_args(self):
         if getattr(self.options, "session_close", False):
-            return self.args("close", "--timeout", "30", self.source)
-        return self.args("unmount", self.mountpoint)
+            return self.args(self.close_action, "--timeout", "30", self.source)
+        return self.args(self.close_action, self.mountpoint)
 
     def reject_mountpoint_as_source(self):
-        outcome = self.cli(self.args("close", "--timeout", "30", self.mountpoint), expected=False)
+        outcome = self.cli(self.args(self.close_action, "--timeout", "30", self.mountpoint), expected=False)
         assert outcome["exit_code"] != 124, "Mountpoint rejection did not complete"
         assert os.path.ismount(self.mountpoint), "Hook detached a vault addressed by mountpoint"
         self.verify()
@@ -1017,7 +1022,7 @@ class Suite:
             hammer2 = self.result["os"] == "DragonFly" and self.options.backend == "veracrypt" and not fat32
             dismount = getattr(self.options, "native_dismount", False)
             baseline = self.native_inventory() if dismount else None
-            self.result["close_command"] = "close" if hook else "unmount"
+            self.result["close_command"] = self.close_action
             for name, function in [("create", self.create), ("no-overwrite", self.no_overwrite),
                                    ("unlock", self.mount)]:
                 self.case(name, function)

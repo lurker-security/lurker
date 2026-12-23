@@ -22,7 +22,7 @@ CLI = '/usr/local/bin/lurker'
 IMAGE_BYTES = 512 * 1024**2
 MINIMUM_FREE = IMAGE_BYTES + 256 * 1024**2
 PROMPTS = {'create': ['Passphrase: ', 'Confirm passphrase: '],
-           'mount': ['Passphrase: '], 'unmount': []}
+           'mount': ['Passphrase: '], 'close': []}
 
 
 def volume_command(action, binary, mountpoint, *, case_id='F06'):
@@ -32,7 +32,7 @@ def volume_command(action, binary, mountpoint, *, case_id='F06'):
         operands = ['--filesystem', filesystem, str(source), '--size=512MiB']
     elif action == 'mount':
         operands = [str(source), str(mountpoint)]
-    elif action == 'unmount':
+    elif action == 'close':
         operands = [str(source)]
     else:
         raise ValueError('unknown FreeBSD shutdown CLI action')
@@ -49,7 +49,7 @@ def verify_fixture(action, mountpoint, uid):
             or info.st_uid != uid):
         raise ValueError('the FreeBSD shutdown mountpoint is not the original private caller directory')
     mounted = os.path.ismount(mountpoint)
-    if action == 'unmount':
+    if action == 'close':
         if not mounted:
             raise ValueError('the expected populated shutdown fixture is not mounted')
     elif mounted or any(mountpoint.iterdir()):

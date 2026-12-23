@@ -137,5 +137,5 @@ class LoginUserLuksTests(unittest.TestCase):
                     self.assertNotIn(credentials[0].decode(), str((argv, environment)))
                 self.assertEqual(case.command.call_count, 3)
                 for call in case.command.call_args_list:
-                    self.assertEqual(call.args[1][1:], ['unmount', '--method', method, '--mode', 'unprivileged',
+                    self.assertEqual(call.args[1][1:], ['close', '--method', method, '--mode', 'unprivileged',
                                                         str(session.target)])

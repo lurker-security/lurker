@@ -237,7 +237,7 @@ class UserspaceFile(UserspaceVault):
             if phase == 'verify':
                 self.access(mount, filesystem)
             case.check(phase + '-source-stable', self.observe(phase + '-before-close') == mount and self.filesystem() == filesystem)
-            case.command(phase + '-close-exit', self.argv('unmount', [self.target]), case.work, self.environment)
+            case.command(phase + '-close-exit', self.argv('close', [self.target]), case.work, self.environment)
             case.check(phase + '-resources-released', self.released(phase + '-closed'))
 
 

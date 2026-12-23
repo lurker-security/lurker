@@ -30,7 +30,7 @@ class BSDVeraCryptKeyfileTests(unittest.TestCase):
                 case.command.side_effect = lambda identifier, *args: check(identifier, 0)
                 lifecycle = BSDVeraCryptKeyfile.__new__(BSDVeraCryptKeyfile)
                 lifecycle.case, lifecycle.environment = case, {}
-                lifecycle.close_argv = Mock(return_value=['/installed/cli', 'unmount', '/tmp/owned/mnt'])
+                lifecycle.close_argv = Mock(return_value=['/installed/cli', 'close', '/tmp/owned/mnt'])
                 lifecycle.keyfile_command = Mock(side_effect=keyfile_command)
                 lifecycle.source_record = Mock(return_value={'device': 1, 'inode': 2})
                 lifecycle.image_hash = Mock(return_value='original-ciphertext')

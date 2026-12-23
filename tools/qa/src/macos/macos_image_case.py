@@ -194,7 +194,7 @@ class MacImageLifecycle:
         return observed['uuid']
 
     def close_arguments(self):
-        return [self.binary, 'unmount', '--method', self.backend, self.mountpoint]
+        return [self.binary, 'close', '--method', self.backend, self.mountpoint]
 
     def close(self, label, assertion):
         observed = self.observe(label + '-before')

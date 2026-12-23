@@ -106,7 +106,7 @@ def main():
     def close():
         while opened:
             route, point = opened[-1]
-            execute(command(route, "unmount", point))
+            execute(command(route, "close", point))
             if is_mounted(point): raise RuntimeError("Fixture remained mounted after close")
             opened.pop()
 

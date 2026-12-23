@@ -232,7 +232,7 @@ def main():
                 if not result["readonly_observed"]:
                     raise RuntimeError("Mount did not enforce read-only mode")
                 result["write_probe"] = require_refused_write(target)
-                cli("unmount", [target], auth=False); cli_mounted = False
+                cli("close", [target], auth=False); cli_mounted = False
                 if sealed is not None:
                     result["resources_restored"] = (native(["/sbin/mdconfig", "-l"]).split() == initial_units
                                                     and native(["/sbin/mount", "-p"]) == initial_mounts)
@@ -248,7 +248,7 @@ def main():
                 if sealed is not None:
                     sealed.close()
                 if cli_mounted or os.path.ismount(target):
-                    try: cli("unmount", [target], auth=False)
+                    try: cli("close", [target], auth=False)
                     except Exception as error: result["cleanup_error"] = str(error)
                 if native_vc:
                     native([engine, "--text", "--dismount", image])

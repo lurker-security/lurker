@@ -82,5 +82,5 @@ class MacGuardianCaseControls(unittest.TestCase):
         lifecycle.binary, lifecycle.backend = '/case/installed/lurker', 'veracrypt'
         lifecycle.source = Path('/case/vault.hc')
         lifecycle.mountpoint = '/case/payload/mount'
-        self.assertEqual(lifecycle.close_arguments(), ['/case/installed/lurker', 'unmount', '--method',
+        self.assertEqual(lifecycle.close_arguments(), ['/case/installed/lurker', 'close', '--method',
                                                        'veracrypt', '/case/payload/mount'])

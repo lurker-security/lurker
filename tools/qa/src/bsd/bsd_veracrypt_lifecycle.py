@@ -142,7 +142,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
 
     def close_argv(self):
         if self.volume and 'reported_mountpoint' in self.volume:
-            return [*self.sudo, self.binary, 'unmount', '--method', 'veracrypt', str(self.source)]
+            return [*self.sudo, self.binary, 'close', '--method', 'veracrypt', str(self.source)]
         return super().close_argv()
 
     def read_mount_as_administrator(self, path):

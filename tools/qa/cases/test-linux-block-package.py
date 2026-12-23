@@ -79,18 +79,18 @@ def main():
                     run([cli, "mount", "--method", method, "--key-file", key, device, point])
                     with (point / "durable.bin").open("wb") as file:
                         file.write(b"block profile persistence\n"); file.flush(); os.fsync(file.fileno())
-                    run([cli, "unmount", "--method", method, point])
+                    run([cli, "close", "--method", method, point])
                     run([cli, "mount", "--method", method, "--key-file", key, device, point])
                     if (point / "durable.bin").read_bytes() != b"block profile persistence\n": raise RuntimeError("Block data did not survive reopen")
                     with (point / "durable.bin").open("ab") as file:
                         file.write(b"writable after reopen\n"); file.flush(); os.fsync(file.fileno())
-                    run([cli, "unmount", "--method", method, point])
+                    run([cli, "close", "--method", method, point])
                     entry["status"] = "passed"
                 except Exception as error:
                     entry.update(status="failed", diagnostic=str(error)); raise
                 finally:
                     if os.path.ismount(point):
-                        try: run([cli, "unmount", "--method", method, point])
+                        try: run([cli, "close", "--method", method, point])
                         except Exception as error: entry["cleanup_error"] = str(error)
                     if device and not os.path.ismount(point):
                         try:

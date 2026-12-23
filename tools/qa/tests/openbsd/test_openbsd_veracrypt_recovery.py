@@ -29,7 +29,7 @@ class ExchangeRecoveryTests(unittest.TestCase):
                 return SimpleNamespace(stdout=json_bytes(self.rows))
             if "--list" in argv:
                 return SimpleNamespace(stdout=self.engine.encode())
-            if "unmount" in argv:
+            if "close" in argv:
                 self.rows = []
                 return SimpleNamespace(returncode=0)
             self.fail("Unexpected command")
@@ -46,8 +46,8 @@ class ExchangeRecoveryTests(unittest.TestCase):
 
     def test_close_by_original_file_only(self):
         self.close()
-        self.assertEqual([argv for argv in self.commands if "unmount" in argv],
-                         [["/usr/local/bin/sudo", "-n", "--", recovery.CLI, "unmount", "--method", "veracrypt", "/job/image"]])
+        self.assertEqual([argv for argv in self.commands if "close" in argv],
+                         [["/usr/local/bin/sudo", "-n", "--", recovery.CLI, "close", "--method", "veracrypt", "/job/image"]])
         self.assertEqual(self.run.call_args.args[-1]["provider"], "/dev/vnd1a")
 
     def test_hard_link_refusal_binds_both_mounts_and_the_ffs_identity(self):
@@ -57,7 +57,7 @@ class ExchangeRecoveryTests(unittest.TestCase):
         self.run.side_effect = [self.files, expected | {"id": "different"}]
         with self.assertRaisesRegex(ValueError, "owner changed"):
             self.close()
-        self.assertFalse(any("unmount" in argv for argv in self.commands))
+        self.assertFalse(any("close" in argv for argv in self.commands))
         self.run.side_effect = [self.files, expected]
         self.close()
         self.assertEqual(self.run.call_args.args[-1]["source"], "/dev/vnd1a")
@@ -96,7 +96,7 @@ class ExchangeRecoveryTests(unittest.TestCase):
         self.engine = self.engine.replace("vnd1c", "vnd2c")
         with self.assertRaisesRegex(ValueError, "engine"):
             self.close()
-        self.assertFalse(any("unmount" in argv for argv in self.commands))
+        self.assertFalse(any("close" in argv for argv in self.commands))
 
     def test_changed_session_or_mount_blocks_close(self):
         self.rows = []
@@ -107,7 +107,7 @@ class ExchangeRecoveryTests(unittest.TestCase):
         self.mounted = {"mounts": ["other"]}
         with self.assertRaisesRegex(ValueError, "mounts or session"):
             self.close()
-        self.assertFalse(any("unmount" in argv for argv in self.commands))
+        self.assertFalse(any("close" in argv for argv in self.commands))
 
     def test_another_owner_or_filesystem_blocks_close(self):
         for owner, filesystem in (({}, "exfat"), (self.target.owner, "ntfs")):
@@ -115,4 +115,4 @@ class ExchangeRecoveryTests(unittest.TestCase):
             self.target.lock.inspect.return_value = owner
             with self.assertRaisesRegex(ValueError, "owner changed"):
                 self.close()
-        self.assertFalse(any("unmount" in argv for argv in self.commands))
+        self.assertFalse(any("close" in argv for argv in self.commands))

@@ -128,7 +128,7 @@ def main():
                     else:
                         raise RuntimeError("CLI readonly NTFS unexpectedly accepted a write")
                 finally:
-                    status = harness.terminal([str(binary), "unmount", "--method", "apple", "--color=never", str(mount)],
+                    status = harness.terminal([str(binary), "close", "--method", "apple", "--color=never", str(mount)],
                                                None, 60, root / f"ntfs-ro-{attempt}-close.log")
                     case["close"] = status
                     if status["exit_code"] or status["timed_out"] or os.path.ismount(mount):

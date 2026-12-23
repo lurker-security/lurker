@@ -501,6 +501,17 @@ sys.exit(0 if answers == ['  密碼 delayed secret  '] * 2 else 1)
             with self.assertRaisesRegex(AssertionError, "bypassed duplicate"):
                 suite.aliased_duplicate()
 
+    def test_cleanup_locks_vaults_and_unmounts_directories(self):
+        for backend, action in [("gocryptfs", "unmount"), ("veracrypt", "close")]:
+            options = self.options("--auto-detect")
+            options.backend = backend
+            suite = harness.Suite(options)
+            self.assertEqual(suite.close_args()[2:], [action, str(suite.mountpoint)])
+            options.session_close = True
+            self.assertEqual(suite.close_args()[2:], [
+                action, "--method", backend, "--timeout", "30", str(suite.source)
+            ])
+
     def test_auto_mode_keeps_create_explicit_and_routes_mounts_through_auto(self):
         suite = harness.Suite(self.options("--auto-detect"))
         create = suite.create_args()

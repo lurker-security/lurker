@@ -154,7 +154,7 @@ def close_mount(request):
     finally:
         os.close(descriptor)
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LOGNAME", "USER")}
-    subprocess.run([str(cli), "unmount", point], check=True, env=env, stdin=subprocess.DEVNULL,
+    subprocess.run([str(cli), "close", point], check=True, env=env, stdin=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return helper
 

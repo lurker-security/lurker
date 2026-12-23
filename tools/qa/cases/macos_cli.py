@@ -76,17 +76,17 @@ def main():
         try:
             invoke(["mount", source, mount], [(b"Passphrase: ", password)])
             (mount / "saved.txt").write_text("CLI persistence")
-            invoke(["unmount", source])
+            invoke(["close", source])
             invoke(["mount", "--method", "apple", source, mount], [(b"Passphrase: ", password)])
             assert (mount / "saved.txt").read_text() == "CLI persistence"
-            invoke(["unmount", mount])
+            invoke(["close", mount])
             invoke(["create", root / "mismatch.dmg", "--size=32MiB"], [(b"Passphrase: ", password), (b"Confirm passphrase: ", b"different")], succeeds=False)
             assert not (root / "mismatch.dmg").exists()
             invoke(["create", "--method", "luks2", root / "unsupported.img", "--size=1GiB"], succeeds=False)
             invoke(["create", "--cipher", "serpent", root / "unsupported.dmg", "--size=1GiB"], succeeds=False)
         finally:
-            subprocess.run([str(binary), "unmount", str(source)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    print("Native macOS CLI prompts, create, mount, persistence, unmount, and errors passed.")
+            subprocess.run([str(binary), "close", str(source)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print("Native macOS CLI prompts, create, mount, persistence, close, and errors passed.")
 
 
 if __name__ == "__main__":

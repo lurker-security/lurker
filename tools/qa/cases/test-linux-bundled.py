@@ -90,7 +90,7 @@ def main():
                     replacement.write_text("atomic")
                     replacement.rename(mountpoint / "renamed")
                     run(["mount", "--method", method, "--key-file", key, source, mountpoint], success=False)
-                    run(["unmount", "--method", method, mountpoint])
+                    run(["close", "--method", method, mountpoint])
                     opened.remove(mountpoint)
                     run(["mount", "--method", method, "--key-file", key, source, mountpoint])
                     opened.add(mountpoint)
@@ -103,7 +103,7 @@ def main():
                         output.write(b"writable after reopen\n")
                         output.flush()
                         os.fsync(output.fileno())
-                    run(["unmount", "--method", method, mountpoint])
+                    run(["close", "--method", method, mountpoint])
                     opened.remove(mountpoint)
                     source.unlink()  # Reclaim tmpfs after verified close, before the next case.
                     case["status"] = "passed"
@@ -117,7 +117,7 @@ def main():
     finally:
         for mountpoint in list(opened):
             try:
-                run(["unmount", mountpoint])
+                run(["close", mountpoint])
                 opened.remove(mountpoint)
             except Exception:
                 pass
