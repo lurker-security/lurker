@@ -24,9 +24,14 @@ fn mounted<T>(
     job: impl FnOnce(&Path, &mut Run) -> AppResult<T>,
 ) -> AppResult<T> {
     // Never recursively delete a mountpoint, even after a partial mount.
+    let parent = if cfg!(target_os = "linux") {
+        crate::paths::runtime()?
+    } else {
+        crate::temporary_directory().map_err(io_error)?
+    };
     let path = tempfile::Builder::new()
         .prefix("lurker-view-")
-        .tempdir_in(crate::temporary_directory().map_err(io_error)?)
+        .tempdir_in(parent)
         .map_err(io_error)?
         .keep();
     let mut mount = req.clone();
