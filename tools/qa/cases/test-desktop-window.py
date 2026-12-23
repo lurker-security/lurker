@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Qualify a real X11/winit window as the login user, without storage operations."""
+import runpy
 import argparse
 import hashlib
 import json
@@ -27,13 +28,17 @@ def system_tool(name):
     raise PrerequisiteError("Missing X11 test tool: " + name)
 
 
+def result_root():
+    return runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["workspace"]("results")
+
+
 def private_output(requested=None):
-    temporary = Path(tempfile.gettempdir()).resolve()
+    temporary = result_root()
     if requested is None:
         return Path(tempfile.mkdtemp(prefix="lurker-desktop-window-", dir=temporary))
     path = Path(requested).absolute()
     if not path.parent.resolve().is_relative_to(temporary):
-        raise ValueError("output must have an existing parent under the temporary directory")
+        raise ValueError("output must have a parent under the results directory")
     path.mkdir(mode=0o700, exist_ok=False)
     info = path.lstat()
     if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:

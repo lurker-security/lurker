@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Bounded Linux loop-descriptor lifetime tests on fresh private /tmp files.
+"""Bounded Linux loop-descriptor lifetime tests on fresh private lab files.
 
 Root in a disposable VM only. No encryption, mounts, existing devices, forced
 unmounts or detach-by-name cleanup. SIGKILL targets recorded owned processes.
 """
+import runpy
 import argparse
 import array
 import fcntl
@@ -83,10 +84,7 @@ def main():
     user = pwd.getpwnam(options.user)
     if user.pw_uid == 0:
         parser.error("The fixture owner must be unprivileged")
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     root = Path(tempfile.mkdtemp(prefix='lurker-loop-lifetime-', dir=scratch)); root.chmod(0o755)
     report = {'schema': 1, 'status': 'running', 'source_commit': options.source_commit,
               'helper_sha256': hashlib.sha256(helper.read_bytes()).hexdigest(), 'harness_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -160,7 +158,7 @@ def main():
             with source.open('xb') as stream: stream.truncate(16 * 1024 * 1024)
             key = directory / 'key.bin'; key.write_bytes(os.urandom(32)); key.chmod(0o600)
             point = directory / 'mount'; point.mkdir(mode=0o700)
-            tools = Path(tempfile.mkdtemp(prefix='loop-fault-tools-', dir=options.result.parent)); tools.chmod(0o755)
+            tools = Path(tempfile.mkdtemp(prefix='loop-fault-tools-', dir=runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["protected"]("tmp"))); tools.chmod(0o755)
             wrapper = tools / 'cryptsetup'
             wrapper.write_text("#!/usr/bin/python\nimport json,os,sys,time\nfrom pathlib import Path\np=Path(os.environ['LURKER_LOOP_GATE'])\np.joinpath('ready.json').write_text(json.dumps({'pid':os.getpid(),'parent':os.getppid()}))\nparent=os.getppid();deadline=time.monotonic()+20\nwhile os.getppid()==parent and time.monotonic()<deadline:time.sleep(.01)\nraise SystemExit(71)\n")
             wrapper.chmod(0o755); trusted(wrapper)

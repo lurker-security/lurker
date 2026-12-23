@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check the packaged private creator's argument boundary without creating a volume."""
+import runpy
 import argparse
 import json
 import hashlib
@@ -13,12 +14,8 @@ import tempfile
 
 
 def check_companion_trust(original_cli, cases, failures, user):
-    # /run and every executable ancestor are administrator-owned. The rejected
-    # boundary is therefore the library/receipt itself, not an unsafe /tmp CLI.
-    parent = Path("/var/run/lurker")
-    parent.mkdir(mode=0o755, exist_ok=True)
-    if parent.is_symlink() or parent.stat().st_uid != 0 or parent.stat().st_mode & 0o022:
-        raise ValueError("Unsafe runtime directory")
+    # The parent is trusted. Only the companion under test can fail the trust check.
+    parent = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["protected"]("tmp")
     with tempfile.TemporaryDirectory(prefix="creator-library-", dir=parent.resolve(strict=True)) as directory:
         root = Path(directory)
         cli = root / "lurker"
@@ -67,7 +64,7 @@ def check_companion_trust(original_cli, cases, failures, user):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--creator", type=Path, required=True)
-    parser.add_argument("--cli", type=Path, help="Also check root refuses a private backend beneath writable /tmp")
+    parser.add_argument("--cli", type=Path, help="Also check root refuses a private backend in a writable backend directory")
     parser.add_argument("--user", default=os.environ.get("SUDO_USER"), help="Unprivileged fixture owner")
     args = parser.parse_args()
     if args.cli and os.geteuid() != 0:
@@ -78,10 +75,8 @@ def main():
     if version.returncode or version.stdout != b"lurker-creator-1\n":
         raise SystemExit("Incompatible creator")
     failures = []
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    paths = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))
+    scratch = paths["protected"]("tmp") if os.geteuid() == 0 else paths["workspace"]()
     with tempfile.TemporaryDirectory(prefix="lurker-creator-guard-", dir=scratch) as directory:
         target = str(Path(directory) / "never-created.img")
         prefix = ["-t", "--create", "--filesystem=none"]
@@ -109,6 +104,8 @@ def main():
             shutil.copy2(args.cli.resolve(strict=True), cli)
             backends = root / "backends"
             backends.mkdir()
+            # Reproduce the untrusted ancestor inside a root-only test directory.
+            backends.chmod(0o777)
             creator = backends / "lurker-veracrypt-create"
             marker = root / "untrusted-backend-executed"
             creator.write_text("#!/bin/sh\ntouch -- " + shlex.quote(str(marker)) + "\n")

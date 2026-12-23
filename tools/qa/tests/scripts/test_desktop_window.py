@@ -14,6 +14,8 @@ spec.loader.exec_module(probe)
 
 class WindowEvidence(unittest.TestCase):
     def setUp(self):
+        self.results = Path(self.enterContext(tempfile.TemporaryDirectory(dir=scratch_root())))
+        self.enterContext(mock.patch.object(probe, "result_root", return_value=self.results))
         self.app = mock.Mock(pid=2231)
         self.app.poll.return_value = None
         self.window = {"pid": 2231, "window": "0x200001", "visible": True, "found": True,
@@ -49,14 +51,14 @@ class WindowEvidence(unittest.TestCase):
             self.assertNotIn("LD_PRELOAD", server)
 
     def test_existing_output_is_never_overwritten(self):
-        with tempfile.TemporaryDirectory(prefix="lurker-window-unit-", dir=scratch_root()) as root:
+        with tempfile.TemporaryDirectory(prefix="lurker-window-unit-", dir=self.results) as root:
             output = probe.private_output(Path(root) / "new")
             self.assertEqual(0o700, output.stat().st_mode & 0o777)
             with self.assertRaises(FileExistsError):
                 probe.private_output(output)
 
-    def test_output_outside_temporary_directory_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "temporary directory"):
+    def test_output_outside_results_directory_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "results directory"):
             probe.private_output(Path.home() / "not-a-lurker-test-output")
 
 

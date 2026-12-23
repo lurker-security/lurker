@@ -2,6 +2,7 @@
 """Smoke-test the real winit/software event loop in a private virtual Wayland session.
 Requires kwin_wayland and dbus-run-session. No host display or config is used.
 """
+import runpy
 import os
 import json
 from pathlib import Path
@@ -13,10 +14,7 @@ import time
 
 binary = Path(sys.argv[1] if len(sys.argv) > 1 else 'lurker/target/release/lurker-desktop').resolve()
 x11 = '--x11' in sys.argv[2:]
-scratch = Path("/tmp/lurker")
-scratch.mkdir(mode=0o1700, exist_ok=True)
-if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-    raise ValueError("Unsafe temporary directory")
+scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
 with tempfile.TemporaryDirectory(prefix='lurker-wayland-', dir=scratch) as directory:
     root = Path(directory)
     env = os.environ.copy()
