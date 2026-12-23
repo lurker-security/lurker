@@ -35,6 +35,7 @@ pub fn directory(uid: u32) -> io::Result<PathBuf> {
         let temp = std::env::temp_dir();
         if temp == Path::new("/tmp")
             || temp == Path::new("/var/tmp")
+            || temp == Path::new("/private/tmp")
             || (cfg!(target_os = "macos")
                 && (temp.starts_with("/var/folders") || temp.starts_with("/private/var/folders")))
         {

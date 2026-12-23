@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT
- * For source checks only. The lab prepares these directories before use. */
+ * For source checks only. The lab prepares the workspace and protected parents. */
 #ifndef LURKER_TEST_SCRATCH_H
 #define LURKER_TEST_SCRATCH_H
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,10 +30,13 @@ static inline const char *lab_scratch(void) {
         }
         dir = LAB_BASE "/protected/tmp";
     } else if (!dir || !*dir || !strcmp(dir, "/tmp") || !strcmp(dir, "/var/tmp")
+               || !strcmp(dir, "/private/tmp")
                || !strncmp(dir, "/var/folders/", 13) || !strncmp(dir, "/private/var/folders/", 21)) {
         dir = LAB_BASE "/workspace/tmp";
     }
-    if (*dir != '/' || lstat(dir, &st) || !S_ISDIR(st.st_mode) ||
+    if (*dir != '/' || (mkdir(dir, 0700) && errno != EEXIST))
+        return NULL;
+    if (lstat(dir, &st) || !S_ISDIR(st.st_mode) ||
         st.st_uid != geteuid() || (st.st_mode & 0777) != 0700)
         return NULL;
     return dir;
