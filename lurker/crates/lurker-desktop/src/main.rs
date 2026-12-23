@@ -119,7 +119,7 @@ fn execute(args: Vec<String>, secrets: Secrets) -> AppResult<String> {
 
 fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
     if window.get_dialog_live() && window.get_action() == "mount" {
-        window.invoke_session_activate(window.get_dialog_row(), "Mount".into());
+        window.invoke_session_activate(window.get_dialog_row(), "Open".into());
         return Ok(());
     }
     if window.get_busy() {
@@ -1051,7 +1051,35 @@ mod tests {
     }
 
     #[test]
-    fn session_action_buttons_run_directly_and_only_split_mount_offers_close() {
+    fn directory_open_close_labels_keep_the_original_actions() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(1);
+        for (action, label) in [("mount", "Open"), ("unmount", "Close")] {
+            assert!(w.get_actions().iter().any(|entry| entry.name == action && entry.title == label));
+            w.invoke_choose_action(action.into());
+            assert_eq!(w.get_action(), action);
+            assert_eq!(w.get_heading(), format!("{label} directory"));
+            assert_eq!(w.get_button_label(), format!("{label} directory"));
+            let fields = w.get_fields();
+            for (i, mut field) in fields.iter().enumerate() {
+                if field.key == "@source" { field.value = "/example/ciphertext".into(); }
+                if field.key == "@dest" { field.value = "/example/plaintext".into(); }
+                fields.set_row_data(i, field);
+            }
+            let (args, _) = logic::prepare(action, "gocryptfs", fields.iter().collect(), false).unwrap();
+            assert_eq!(args[0], action);
+            render(&surface);
+            snapshot(&surface, if action == "mount" { "directory-open" } else { "directory-close" });
+        }
+        w.hide().unwrap();
+    }
+
+    #[test]
+    fn session_action_buttons_use_open_close_and_only_split_open_offers_close() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let surface = setup_test_window();
         let w = MainWindow::new().unwrap();
@@ -1067,9 +1095,9 @@ mod tests {
         for (kind, actions) in [
             (SessionKind::VaultFile, vec!["Open"]),
             (SessionKind::VaultFile, vec!["Close"]),
-            (SessionKind::Directory, vec!["Mount"]),
-            (SessionKind::Directory, vec!["Unmount"]),
-            (SessionKind::VaultFile, vec!["Mount", "Close"]),
+            (SessionKind::Directory, vec!["Open"]),
+            (SessionKind::Directory, vec!["Close"]),
+            (SessionKind::VaultFile, vec!["Open", "Close"]),
         ] {
             w.set_session_rows(logic::model(vec![SessionRow {
                 kind, actions: logic::strings(actions.iter().copied()),
@@ -1084,12 +1112,12 @@ mod tests {
             if actions.len() == 2 {
                 click(&w, 1150., 260.);
                 render(&surface);
-                assert_eq!(*activated.borrow(), ["Mount"]);
+                assert_eq!(*activated.borrow(), ["Open"]);
                 snapshot(&surface, "session-close-menu");
                 key(&w, slint::platform::Key::DownArrow);
                 key(&w, slint::platform::Key::Return);
                 render(&surface);
-                assert_eq!(*activated.borrow(), ["Mount", "Close"]);
+                assert_eq!(*activated.borrow(), ["Open", "Close"]);
             }
         }
         w.hide().unwrap();
@@ -1157,7 +1185,7 @@ mod tests {
         assert_eq!(w.get_action(), "session");
         if !cfg!(target_os = "dragonfly") {
             w.invoke_change_tab(0);
-            w.invoke_session_activate(0, "Mount".into());
+            w.invoke_session_activate(0, "Open".into());
             assert_eq!(w.get_form_tab(), 1);
             assert_eq!(w.get_action(), "mount");
             assert!(w
@@ -1229,7 +1257,7 @@ mod tests {
         surface.set_size(PhysicalSize::new(1280, 900));
         w.invoke_session_activate(0, "details".into());
         assert!(!w.get_details_open());
-        w.invoke_session_activate(0, "Mount".into());
+        w.invoke_session_activate(0, "Open".into());
         render(&surface);
         assert!(w.get_dialog_live());
         assert_eq!(w.get_fields().row_count(), 2);

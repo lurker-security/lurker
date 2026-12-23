@@ -140,8 +140,11 @@ pub fn method_label(method: &str) -> &str {
 }
 
 pub fn title(a: Action) -> String {
-    if a == Session {
-        return "Sessions".into();
+    match a {
+        Session => return "Sessions".into(),
+        Open | Mount => return "Open".into(),
+        Close | Unmount => return "Close".into(),
+        _ => (),
     }
     let mut label = String::new();
     for (i, c) in a.spec().name.chars().enumerate() {

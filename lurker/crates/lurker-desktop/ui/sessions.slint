@@ -200,7 +200,7 @@ component SessionList inherits Rectangle {
                             color: Style.ink; font-size: (root.height < 185px * Style.z ? 24px : 32px) * Style.z;
                         }
                         if root.height >= 185px * Style.z: Text {
-                            text: root.live-count == 0 ? (root.compact ? "No active sessions" : "Open a vault or mount an encrypted directory.")
+                            text: root.live-count == 0 ? (root.compact ? "No active sessions" : "Open a vault or encrypted directory.")
                                 : root.live-count == 1 ? "1 active session" : root.live-count + " active sessions";
                             font-size: 15px * Style.z; color: Style.secondary;
                         }

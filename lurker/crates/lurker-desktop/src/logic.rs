@@ -148,7 +148,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     };
     let description = match (action, tab) {
         (Create, 0) => "Initialize a new encrypted container or a dedicated device.",
-        (Create, 1) => "Initialize an empty encrypted directory. Mount it to add files.",
+        (Create, 1) => "Initialize an empty encrypted directory. Open it to add files.",
         (Encrypt, 2) => "Write an encrypted copy and leave the original file intact.",
         (Decrypt, 2) => "Write a separate plaintext file using one matching credential.",
         (Open, _) => "Unlock the vault and optionally mount its filesystem.",
@@ -157,12 +157,12 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
             "Unmount the filesystem. macOS locks encrypted APFS devices. Vault files stay open."
         }
         (Unmount, 0) => "Unmount the filesystem and keep the vault unlocked.",
-        (Unmount, 1) => "Unmount the plaintext directory and end the session.",
+        (Unmount, 1) => "Close the encrypted directory session and end plaintext access.",
         (Mount, _) => "Unlock the source and expose its contents at a mountpoint.",
         (ChangeKey, 0) if method == "veracrypt" => {
             "Answer VeraCrypt’s prompts in the next dialog. Send each credential only when requested."
         }
-        (Session, _) => "View open vaults and mounted directories.",
+        (Session, _) => "View open vaults and encrypted directories.",
         (GeneratePassphrase, _) => "Choose a length and the characters to include.",
         _ => spec.purpose,
     };

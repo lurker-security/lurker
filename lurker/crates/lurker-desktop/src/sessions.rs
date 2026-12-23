@@ -250,7 +250,7 @@ pub fn install(w: &MainWindow, live: Vec<ActiveVolume>) {
         let mounting = w.get_dialog_live()
             && w.get_dialog_row() == i
             && w.get_action() == "mount"
-            && item == "Mount"
+            && item == "Open"
             && !w.get_busy();
         if !ready(&w) && !mounting {
             return;

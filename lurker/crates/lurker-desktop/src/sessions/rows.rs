@@ -10,10 +10,8 @@ use slint::Model;
 fn label(action: Action, tab: i32) -> &'static str {
     match action {
         Create => "Create",
-        Open => "Open",
-        Mount => "Mount",
-        Unmount => "Unmount",
-        Close => "Close",
+        Open | Mount => "Open",
+        Close | Unmount => "Close",
         _ => navigation::variant_title(action, tab),
     }
 }
@@ -156,6 +154,15 @@ mod tests {
         let draft = options(0, None, "linux").into_iter()
             .filter(|a| a.spec().group == "Core").collect::<Vec<_>>();
         assert_eq!(draft, [Open]);
+        let draft_row = entry(SessionKind::VaultFile, None);
+        assert_eq!(action(&draft_row, None, "Open"), Some(Open));
+        let directory_row = entry(SessionKind::Directory, None);
+        assert_eq!(directory_row.actions.iter().collect::<Vec<_>>(), ["Open"]);
+        assert_eq!(action(&directory_row, None, "Open"), Some(Mount));
+        let open_row = entry(SessionKind::VaultFile, Some(&v));
+        assert_eq!(open_row.actions.iter().collect::<Vec<_>>(), ["Open", "Close"]);
+        assert_eq!(action(&open_row, Some(&v), "Open"), Some(Mount));
+        assert_eq!(action(&open_row, Some(&v), "Close"), Some(Close));
         assert!(!options(1, None, "linux").contains(&Create));
         assert_eq!(core(&v), [Mount, Close]);
         v.mountpoint = Some("/mount".into());
@@ -174,6 +181,9 @@ mod tests {
         };
         assert_eq!(keys(&v, 0, "linux"), [ChangeKey, TestKey]);
         v.method = "gocryptfs".into();
+        let directory_row = entry(SessionKind::Directory, Some(&v));
+        assert_eq!(directory_row.actions.iter().collect::<Vec<_>>(), ["Close"]);
+        assert_eq!(action(&directory_row, Some(&v), "Close"), Some(Unmount));
         assert_eq!(
             options(1, Some(&v), "linux"),
             [
