@@ -47,7 +47,7 @@ compare the recovered contents with the original.
 
 - **Wrap** platform facilities and tightly coupled modules at the latest
   stable version supported by the target OS. Examples include LUKS,
-  APFS Encrypted, FreeBSD PEFS and DragonFly BSD's `tcplay` for VeraCrypt.
+  Apple Encryption, FreeBSD PEFS and DragonFly BSD's `tcplay` for VeraCrypt.
   GnuPG and OpenSSL CMS use optional installed tools.
 - **Bundle** portable engines such as age and, where needed, VeraCrypt.
   Include the upstream source, preferably the latest stable release, and

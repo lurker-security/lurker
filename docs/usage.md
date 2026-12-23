@@ -12,7 +12,7 @@ Use your package manager to update system tools. Bundled engines update with Lur
 | --- | --- |
 | age or a portable directory engine | Lurker includes the engines [supported on your platform](../DIRECTIVES/SPECS/CATALOGS/README.md). |
 | VeraCrypt | DragonFly BSD supplies `tcplay`. Lurker includes VeraCrypt on Linux, macOS, FreeBSD and OpenBSD. |
-| LUKS, Apple disk images, APFS Encrypted or native BSD encryption | Use the OS tools. Linux needs `cryptsetup` for LUKS. FreeBSD uses `pefs-kmod` for PEFS. |
+| LUKS, Apple Encryption or native BSD encryption | Use the OS tools. Linux needs `cryptsetup` for LUKS. FreeBSD uses `pefs-kmod` for PEFS. |
 | GnuPG or OpenSSL CMS | Install the corresponding supported tool if it is missing. CMS needs OpenSSL 3 or newer and its matching libcrypto. |
 | An additional filesystem | Prefer your OS's official stable formatter and driver packages. Check the [filesystem requirements](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md) for any separate helper or extension. |
 
@@ -49,15 +49,14 @@ lurker close vault.img
 | `open` | Closed | Opened without a filesystem mount |
 | `close` | Opened or mounted | Unmount if necessary, then lock |
 | `mount` | Closed or opened | Mounted |
-| `unmount` | Mounted | Vault stays open |
+| `unmount` | Mounted | Vault stays open except on encrypted APFS devices, which macOS locks |
 
 Close refuses busy storage by default. `close --force` requests a forced close on supported backends and can lose unsaved writes. See [noninteractive shutdown](../DIRECTIVES/ENVIRONMENT_SETUP/SHUTDOWN.md) for timed close.
 
 Use `lurker session [list] [--json]` or `lurker session status TARGET [--json]`.
 Select one source, mapping or mountpoint. Desktop Sessions shows the same
 tracked vaults and directories. Use OS `mount` and `umount` for filesystem-only
-changes where supported. A suspended LUKS or GELI vault keeps its Opened or
-Mounted state with a Suspended indicator.
+changes where supported.
 
 Deleting a named entry under `lurker-session/` forgets it. Deleting that
 directory forgets all entries. Direct storage operations still work, and
@@ -151,7 +150,7 @@ to adjust the view from 80% to 250%. Click the percentage to reset it.
   A forced close can lose unsaved changes. Support depends on the backend.
 
 In **Vault**, **Open** unlocks without mounting. **Mount** unlocks if needed
-and mounts the filesystem. **Unmount** keeps the vault unlocked. **Close**
+and mounts the filesystem. **Unmount** keeps vault files unlocked. macOS locks encrypted APFS devices on unmount. **Close**
 unmounts if needed and locks the vault. After unmounting, close by source.
 Unmounting an encrypted directory also closes it.
 
@@ -320,8 +319,7 @@ Open the DMG for your Mac, drag **Lurker.app** to **Applications** and
 eject the image. The app includes the desktop, helper and CLI. Run the
 CLI at `/Applications/Lurker.app/Contents/MacOS/lurker`.
 
-The same app works with either FUSE provider or both. Apple disk images
-and APFS use built-in tools. Install macFUSE for VeraCrypt and enable its
+The same app works with either FUSE provider or both. Apple Encryption uses built-in tools. Install macFUSE for VeraCrypt and enable its
 kernel extension. For gocryptfs, CryFS and Cryptomator mounts, install
 FUSE-T and enable its FSKit extension on macOS 26 or later. The desktop shows missing prerequisites.
 
@@ -329,8 +327,7 @@ FUSE-T and enable its FSKit extension on macOS 26 or later. The desktop shows mi
 
 | Method | What it encrypts | Requirements |
 | --- | --- | --- |
-| Apple disk image (default) | An AES-256 encrypted disk image with APFS inside by default | Built-in `hdiutil` |
-| APFS Encrypted | The APFS volume inside a plain image or on an external data partition | Built-in `diskutil` and a password |
+| Apple Encryption (default) | An AES-256 disk image for files or an encrypted APFS volume for devices | A password and the built-in `hdiutil` and `diskutil` tools |
 | VeraCrypt | A volume with exFAT inside by default | Bundled engine and separately installed macFUSE with its kernel extension approved |
 
 ```bash
@@ -346,7 +343,7 @@ For Apple disk images, use a new file of at least 32 MiB and an empty
 mountpoint. Enter the passphrase at the prompt. Spaces are preserved.
 NUL and newline characters are rejected.
 
-The Vault tab supports Apple images, APFS and VeraCrypt. Sessions shows only tracked entries.
+The Vault tab supports Apple Encryption and VeraCrypt. Sessions shows only tracked entries.
 
 For exchange with Linux, use VeraCrypt with exFAT. Opening Btrfs or XFS
 on macOS requires the [guardian](../DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#macos)
@@ -358,23 +355,24 @@ Lurker on macOS cannot open LUKS containers.
 If macOS refuses to create an encrypted APFS image on a mounted exFAT
 disk image, create it on a supported filesystem and copy it after closing.
 
-### Native APFS vaults on macOS
+### Apple Encryption targets
 
-```bash
-lurker create --method apfs ./native-apfs.dmg --size 1GiB
-mkdir -p ~/vault-mount
-lurker mount --method apfs ./native-apfs.dmg ~/vault-mount
-lurker close ~/vault-mount
-```
+Choose **Apple Encryption** in the desktop or use `--method apple` in the CLI.
 
-Lurker detects APFS vaults automatically. The plain image can attach while
-the inner volume stays locked. For maintenance, select the volume device
-with `--method apfs`.
+- **Vault File** creates an encrypted disk image. Pick APFS (default), exFAT,
+  FAT32, NTFS or ZFS. Some filesystems require additional tools.
+- **Device** displays **APFS (Encrypted)** as the only filesystem. Omit
+  `--filesystem`, `--size` and `--cipher`. Use an unmounted, dedicated data
+  disk or partition. Lurker rejects startup disks and disks with existing
+  APFS containers.
 
-**Creating an APFS vault on an external partition erases that partition.**
-Select an unmounted data partition and use `--force`. Lurker refuses
-whole disks, internal disks and existing APFS containers. See the
-[device limits](../DIRECTIVES/SPECS/CATALOGS/VAULTS.md#native-apfs-encrypted-data-volumes-macos).
+**Creating a device vault erases the selected target.** A whole disk loses
+all partitions. Check the device identifier and your backup before using
+`--force` or confirming the desktop override.
+
+On another Mac, choose the image file or the encrypted APFS data volume and
+enter its password. macOS locks encrypted APFS devices on unmount. For
+vault files, use `close` to detach the image.
 
 ## Credentials and LUKS keyslots
 
@@ -452,26 +450,26 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 
 ### 2. Main actions by encryption method
 
-LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO and RAID1C = OpenBSD softraid · CMS = OpenSSL CMS.
+LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPTO and RAID1C = OpenBSD softraid · CMS = OpenSSL CMS.
 
 | Action | Vault | Directory | File |
 | --- | --- | --- | --- |
-| `create` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `open` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
-| `close` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | — | — |
-| `mount` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `unmount` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `create` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `open` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | — | — |
+| `close` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | — | — |
+| `mount` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `unmount` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `encrypt` | — | — | age, GnuPG, CMS |
 | `decrypt` | — | — | age, GnuPG, CMS |
-| `session` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `session` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `addKey` | LUKS, GELI | — | — |
 | `removeKey` | LUKS, GELI | — | — |
-| `changeKey` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator³ | — |
-| `testKey` | LUKS, VC (Linux or tcplay), APFS, GELI | PEFS | — |
-| `generatePassphrase` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `changeKey` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator³ | — |
+| `testKey` | LUKS, VC (Linux or tcplay), Apple (devices), GELI | PEFS | — |
+| `generatePassphrase` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `generateKeyFile` | LUKS, VC, GELI | PEFS | CMS |
 | `generateKeyPair` | — | — | age, GnuPG, CMS |
-| `metadataDump` | LUKS, VC¹, DMG, APFS, GELI, CGD² | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `metadataDump` | LUKS, VC¹, Apple, GELI, CGD² | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `metadataBackup` | LUKS, VC, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `metadataRestore` | LUKS, VC, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `metadataRepair` | LUKS | — | — |
@@ -480,8 +478,8 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO 
 | `recipientSet` | — | — | age, GnuPG, CMS |
 | `signatureCreate` | — | — | GnuPG, CMS |
 | `signatureVerify` | — | — | GnuPG, CMS |
-| `benchmark` | LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
-| `check` | LUKS, VC, DMG, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `benchmark` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `check` | LUKS, VC, Apple (files), GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 
 ¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.
 

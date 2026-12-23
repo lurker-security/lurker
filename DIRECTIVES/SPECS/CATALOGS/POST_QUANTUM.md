@@ -32,8 +32,7 @@ uses 32 random bytes for a passphrase or keyfile.
 | VeraCrypt | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | ✓ |
 | LUKS2 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | - | - | - | - |
 | LUKS1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | - | - | - | - | ✓ |
-| Apple Encrypted Disk Image | - | - | - | - | - | - | △ | - | - | - | - |
-| APFS Encrypted | - | - | - | - | - | - | △ | - | - | - | - |
+| Apple Encryption | - | - | - | - | - | - | △ | - | - | - | - |
 | GELI | - | - | - | - | - | - | - | ✓ | - | - | - |
 | softraid CRYPTO | - | - | - | - | - | - | - | - | ✓ | - | - |
 | softraid RAID1C | - | - | - | - | - | - | - | - | ✓ | - | - |
@@ -45,11 +44,9 @@ public-key exchange. For AES-XTS, a 512-bit key pair contains two 256-bit
 keys. For VeraCrypt and LUKS, the ticks apply to the AES option. Both
 Linux VeraCrypt privilege modes use the same encryption profile.
 
-- **Apple Encrypted Disk Image** requests AES-256 from `hdiutil`. Lurker
-  does not verify how macOS wraps the image key under the password.
-- **APFS Encrypted** delegates encryption to `diskutil`. Lurker does not
-  verify the key sizes and wrapping for images or external volumes.
-  Internal startup-volume protection cannot establish either rating.
+- **Apple Encryption** requests AES-256 from `hdiutil` for files and native APFS
+  encryption from `diskutil` for devices. Lurker does not independently verify
+  the key wrapping used by macOS.
 
 ## Directory encryption
 

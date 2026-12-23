@@ -61,7 +61,7 @@ Protect disks, containers, directories and individual files with the CLI or the 
       <td>○</td>
     </tr>
     <tr height="60">
-      <td align="left">Apple&nbsp;Encrypted<br>Disk&nbsp;Image</td>
+      <td align="left">Apple<br>Encryption</td>
       <td><sup>—</sup></td>
       <td><img src="assets/readme/status/onion.png" width="24" align="absmiddle" alt="Wrapper"></td>
       <td><sup>—</sup></td>

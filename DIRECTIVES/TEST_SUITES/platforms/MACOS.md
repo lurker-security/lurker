@@ -13,13 +13,13 @@ refusal and the preserved data.
 
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
-| V01 | Apple encrypted image file | apfs, exfat, ext4, ntfs, zfs, fat32 |
-| V01 | APFS encrypted data volume in an image or on an identified data partition | apfs |
+| V01 | Apple Encryption on a vault file | apfs, exfat, ext4, ntfs, zfs, fat32 |
+| V01 | Apple Encryption on an identified data partition | apfs |
 | V01 | VeraCrypt file | apfs, exfat, ext4, ntfs, ufs2, zfs, btrfs, xfs, fat32 |
 | V01 | VeraCrypt data partition | exfat |
 | V02 | gocryptfs, CryFS and Cryptomator on file-backed native mounts | apfs, exfat, ext4, ntfs, ufs2, zfs |
 
-Use APFS backing for the default directory cases. Apple images and APFS encryption use passwords only.
+Use APFS backing for the default directory cases. Apple Encryption accepts passwords only.
 For VeraCrypt, test AES, Serpent and Twofish with password and binary keyfile.
 Use a virtual partition in a private disk image. Keep physical USB tests deferred.
 The separate USB sample covers APFS encryption on a data partition and VeraCrypt on an exFAT partition.
@@ -27,7 +27,7 @@ UFS1 and HAMMER2 have no qualified product route.
 
 | ID | Procedure | Required result |
 | --- | --- | --- |
-| M01 | Inspect a new Apple image and a new native APFS vault. Lock each and reopen it. | The Apple image requires hdiutil authentication. The APFS data volume requires diskutil unlock. Check the volume UUID before lock and image detach. |
+| M01 | Create, close and reopen an encrypted Apple disk image. | Check image authentication, the volume UUID and the payload digest. |
 | M02 | Create VeraCrypt Btrfs and XFS regular files with the native guardian. Try an ineligible Apple image on each route. | Require native mount identity and normal guardian completion. Reject the Apple route. No VM or network mount supplies the result. |
 | M03 | Run the gocryptfs ext4 namespace and AppleDouble checks. Run CryFS mkdir and chmod on exFAT. | Verify actual file names, bytes and reopen. Use native macFUSE for these ciphertext backings and local FSKit for plaintext. |
 | M04 | Try a cross-parent directory move on UFS2. Perform a same-parent rename on a fresh fixture. | The first operation refuses the move and preserves contents. The second succeeds. Close and verify both fixtures. |
@@ -62,20 +62,19 @@ lurker-test pilot --build BUILD_ID --host macos --suite macos-images --case M01
 ```
 
 The pilot uses the supplied DMG, verifies the installed app, runs two M01 cases, and restores the initial package state.
-Each M01 case uses a new 256 MiB image file in its private work directory.
+M01 uses a new 256 MiB image file in its private work directory.
 Use the installed CLI as the login user.
 Send the test passphrase through the private console channel.
 
 - For the Apple route, verify that `hdiutil` reports an encrypted image. Verify that the inner APFS volume has no separate encryption. Write the small fixture and verify its digest after reopen.
-- For the APFS route, verify that `hdiutil` reports a plain image. Attach it read-only without mounting the volume. Verify the locked volume with `diskutil` before the first open and after the first close. Record the mounted root permissions before close and after reopen. M05 checks the login user's write access.
-- For both routes, identify the APFS store and volume from the case's image path. Record the volume UUID before each close. Verify the same UUID after reopen.
+- Identify the APFS store and volume from the case's image path. Record the volume UUID before each close. Verify the same UUID after reopen.
 - Close only the verified case image. Check the initial disk and attachment inventories before removing the private files. Keep the original evidence and the machine lock if ownership is unresolved.
 
 This selection covers the two file cases. Use private images only.
 
 ## V01 file storage pilot
 
-Use `--suite macos-storage` for the Apple encrypted image, the native encrypted APFS volume in an image, and the VeraCrypt files. Use the installed CLI as the login user. Use a separate file for each case.
+Use `--suite macos-storage` for the Apple encrypted image, the encrypted APFS device, and the VeraCrypt files. Use the installed CLI as the login user. Use a separate file for each case.
 
 - For the Apple and native APFS cases, check the layer that holds the encryption. Check the same volume UUID on each open. For Apple exFAT and FAT32, also match the mounted device to the original image attachment and record the native ownership policy.
 - For VeraCrypt Btrfs and XFS, verify the original filesystem through the provider file and the native guardian mount. For UFS2, use the native UFS2 driver and check the original superblock.
@@ -92,7 +91,7 @@ Open the first time with the explicit backend. Write and sync the four initial f
 
 The `macos-storage` selection has an encrypted APFS case and a VeraCrypt exFAT case. Require the matching file case to pass before its partition case. Each case creates a private 768 MiB disk image. Use the native writable format for a blank image. The case attaches the image without mounting it. It checks the original image, the virtual GPT disk, and the unmounted data partition before it runs the installed CLI. It checks the GPT identity, byte offset, and partition size. The VeraCrypt case requires native macFUSE.
 
-Run the write, append, and verify phases on the same partition. Use the specified backend for the first open and Auto for both reopens. Check the encrypted APFS volume UUID or the authenticated VeraCrypt session and exFAT UUID. If ordinary APFS close detaches the original image, verify the initial disk inventory and the original mount directory. Attach the same image without mounting it. Verify the GPT partition and locked volume again before the next open. Require the same partition UUID and geometry if the disk number changes. Check both VeraCrypt header digests after the final close. Detach the original image only after the native checks confirm closure. Check that the disk inventory returns to its initial state.
+Run the write, append, and verify phases on the same partition. Use the specified backend for the first open and Auto for both reopens. Check the encrypted APFS volume UUID or the authenticated VeraCrypt session and exFAT UUID. APFS close locks the volume and leaves the fixture attached. Verify the locked volume before the next open. Check both VeraCrypt header digests after the final close. Detach the original image only after the native checks confirm closure. Check that the disk inventory returns to its initial state.
 
 ## V02 directory storage pilot
 
@@ -104,10 +103,10 @@ For ZFS, supply the [native OpenZFS utilities and driver](../../ENVIRONMENT_SETU
 
 ## M05 console pilot
 
-Use `--suite macos-reopen` to run the six M05 cases. Run M01 for Apple and APFS, M03 for gocryptfs and CryFS, and the positive M04 case for VeraCrypt UFS2 first. After package installation, use a separate exFAT backing file for Cryptomator.
+Use `--suite macos-reopen` to run the five M05 cases. Run M01 for Apple Encryption, M03 for gocryptfs and CryFS, and the positive M04 case for VeraCrypt UFS2 first. After package installation, use a separate exFAT backing file for Cryptomator.
 Use a new fixture for M05. Write and sync the first four files. Close and reopen the vault. Append to the page and add the fifth file.
 Close and reopen the vault to verify all five files. Close it and reopen it again for the M05 check.
-Compare the five hashes during the last open. For Apple and APFS, compare the volume UUID. For VeraCrypt UFS2 and the directory engines, verify the native mount identity during each open. Close the plaintext mount before you close a directory backing mount.
+Compare the five hashes during the last open. For Apple Encryption, compare the volume UUID. For VeraCrypt UFS2 and the directory engines, verify the native mount identity during each open. Close the plaintext mount before you close a directory backing mount.
 Check the kernel boot session UUID before the first open and after the final close. Compare it with the UUID recorded at host admission. Record the last reopen separately for each backend.
 
 ## Native platform console pilot

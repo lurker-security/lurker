@@ -25,14 +25,14 @@ does not establish security or recovery qualification.
 ## Physical-device setup scope
 
 - Support physical-device encryption setup where feasible on Linux, macOS, FreeBSD, DragonFly BSD, NetBSD and OpenBSD. Qualify each backend and device type on its native OS before advertising support.
-- Physical-device adapters cover Linux, FreeBSD GELI/VeraCrypt, NetBSD CGD, OpenBSD CRYPTO/RAID1C/VeraCrypt and DragonFly LUKS1/VeraCrypt. FreeBSD checks the complete GEOM topology, partition identity and disk serial before destructive operations; system disks, mounted or consumed providers, and whole disks carrying partitions are refused. NetBSD stores mandatory recovery parameters persistently by checked GPT partition UUID under `/var/db/lurker/cgd/`; wedge numbers are not stable identifiers. OpenBSD mirrored recovery descriptors remain under `/var/db/lurker/raid1c/`. DragonFly verifies the GPT storage UUID, offset, size, native device identity and whole-disk consumers before initialization. macOS APFS and VeraCrypt accept guarded external data partitions. Implemented adapters do not establish completed package or full filesystem-matrix qualification.
-- The APFS Encrypted scope covers native data-volume setup and unlocking, mounting, and locking existing encrypted APFS volumes via `diskutil`. Apple Encrypted Disk Image uses the existing `hdiutil` backend. The earlier FileVault name referred to this APFS data-volume integration; startup-volume FileVault management is outside the planned scope.
+- Physical-device adapters cover Linux, FreeBSD GELI/VeraCrypt, NetBSD CGD, OpenBSD CRYPTO/RAID1C/VeraCrypt and DragonFly LUKS1/VeraCrypt. FreeBSD checks the complete GEOM topology, partition identity and disk serial before destructive operations; system disks, mounted or consumed providers, and whole disks carrying partitions are refused. NetBSD stores mandatory recovery parameters persistently by checked GPT partition UUID under `/var/db/lurker/cgd/`; wedge numbers are not stable identifiers. OpenBSD mirrored recovery descriptors remain under `/var/db/lurker/raid1c/`. DragonFly verifies the GPT storage UUID, offset, size, native device identity and whole-disk consumers before initialization. On macOS, Apple Encryption accepts eligible non-startup data disks and partitions. VeraCrypt accepts guarded external data partitions. Implemented adapters do not establish completed package or full filesystem-matrix qualification.
+- Apple Encryption (`apple`) uses `hdiutil` for encrypted image files and `diskutil` for encrypted APFS devices. Startup disks and FileVault management are outside scope.
 
 ## Create Profile Scope
 
 - Applies to create flows only.
-- `--filesystem` selects the inner filesystem of a file container or a supported device where supported by the native adapter and installed filesystem tools. Native macOS APFS data partitions may explicitly select APFS. It does not select a different encryption engine or alter cipher/KDF profiles. Omitting it preserves existing native defaults. Directory engines do not accept this option; native APFS encryption accepts APFS only.
-- Supported `--cipher` values: `aes`, `serpent`, `twofish` for LUKS/VeraCrypt. Apple images accept only `aes`.
+- `--filesystem` selects the inner filesystem for file containers and supported devices. It does not select a different encryption engine or alter cipher/KDF profiles. Omitting it preserves existing native defaults. Directory engines and Apple devices reject this option.
+- Supported `--cipher` values: `aes`, `serpent`, `twofish` for LUKS/VeraCrypt. Apple Encryption uses fixed native profiles and rejects `--cipher`.
 - No cascades.
 - No user-tunable low-level crypto knobs.
 - Keep these profiles hardcoded in code.
@@ -242,7 +242,9 @@ If cipher choices change, also update:
 - `lurker/crates/lurker-desktop/src/logic.rs`
 - `lurker/crates/lurker-desktop/ui/app-window.slint`
 
-## Apple Encrypted Disk Image (macOS)
+## Apple Encryption (macOS)
+
+### Vault files
 
 - Create defaults to `apple` on macOS; Linux defaults to `luks`.
 - Native default: `hdiutil create -type UDIF -fs APFS -volname Lurker -encryption AES-256 -stdinpass`; explicit exFAT or FAT32 uses the same fixed crypto profile.
@@ -250,15 +252,12 @@ If cipher choices change, also update:
 - Size is specified in MiB. File containers only, minimum 32 MiB for native defaults and 384 MiB for ext4/NTFS/ZFS. Password only; keyfiles are rejected.
 - Encryption protects the virtual disk image; the selected inner filesystem is not separately encrypted. APFS remains the default.
 - AES-256 is fixed. Reject Serpent/Twofish instead of silently ignoring the selected cipher.
-- Mount uses `hdiutil attach -stdinpass`; any access restriction follows the actual storage/driver capability rather than a user-selectable mode. Unmount detaches the virtual disk without force.
+- Mount uses `hdiutil attach -stdinpass`; any access restriction follows the actual storage/driver capability rather than a user-selectable mode. Unmount leaves the image attached. Close detaches it.
 - macOS VeraCrypt retains the existing cipher names, SHA-512, PIM 0, password-or-keyfile authentication and full initialization. Its default inner filesystem is exFAT. Explicit APFS, FAT32, NTFS and ZFS use host drivers. The [ext4 and UFS2 writers](FILESYSTEMS.md#experimental-paths) remain experimental. Explicit XFS/Btrfs regular-file containers use the separately installed native guardian prerequisites described above; that route refuses Apple/mapped/physical and read-only providers and never selects the legacy VM transport.
 
-## Native APFS encrypted data volumes (macOS)
+### Devices
 
-- See [macOS cases](../../TEST_SUITES/platforms/MACOS.md) for image and assigned partition coverage.
-- Explicit `apfs` uses `/usr/sbin/diskutil apfs` and its native encryption profile. Password only.
-- File vaults use a plain GUID-partitioned disk image carrying one encrypted APFS volume. The password unlocks the APFS volume.
-- New volumes are encrypted from creation with `addVolume -stdinpassphrase`. File creation stages and publishes through the existing atomic image workflow.
-- Partition creation requires `--force` and an unmounted external data partition. Whole disks, internal disks, and existing APFS containers are refused.
-- Unlock and mount are separate native operations. Close locks the volume before detaching its containing image.
-- Qualification includes disposable disk images, their virtual partitions and the recorded external physical sample. Startup-volume FileVault management and in-place encryption conversion remain unqualified.
+- Apple Encryption accepts a password and requires `--force`. Creating a vault erases the selected disk or partition. Omit `--size`, `--cipher` and `--filesystem`. The desktop shows **APFS (Encrypted)** as the only filesystem.
+- Lurker checks the target before and after password entry. It rejects mounted targets, system media, disks with existing APFS containers and ambiguous devices. Whole disks must be physical. An owned plain disk image can supply a disposable partition for [native tests](../../TEST_SUITES/platforms/MACOS.md).
+- Whole-disk creation prepares an unformatted GPT data partition. `diskutil apfs createContainer` initializes the partition. `addVolume -stdinpassphrase` creates an encrypted volume. Creation leaves it locked.
+- Open unlocks one encrypted APFS data volume without mounting. Mount uses an open volume or unlocks one first. macOS locks the volume on unmount. Close locks an open volume and unmounts it if needed.

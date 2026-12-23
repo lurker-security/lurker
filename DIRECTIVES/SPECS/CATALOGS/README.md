@@ -33,8 +33,7 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 | VeraCrypt | Privileged | ✓ | ✓ | ✓ | — | `tcplay` |
 | LUKS2 | ✓ | — | — | — | — | — |
 | LUKS1 | ✓ | — | — | — | — | ✓ |
-| Apple Encrypted Disk Image | — | ✓ | — | — | — | — |
-| APFS Encrypted | — | ✓ | — | — | — | — |
+| Apple Encryption | — | ✓ | — | — | — | — |
 | GELI | — | — | ✓ | — | — | — |
 | softraid CRYPTO | — | — | — | ✓ | — | — |
 | softraid RAID1C | — | — | — | ✓ | — | — |

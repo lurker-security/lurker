@@ -47,7 +47,7 @@ blocks and FAT32 needs a vault of at least 280 MiB.
 APFS, exFAT and FAT32 use system facilities. NTFS writes require the
 TT NTFS Native FSKit extension. OpenZFS uses its native driver and tools.
 See [Apple image prerequisites](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
-Encrypted APFS data volumes always use APFS.
+Apple Encryption uses APFS for devices. The desktop shows only **APFS (Encrypted)** for this target and omits `--filesystem`.
 
 The [LKL guardian](../../ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md)
 adds Btrfs and XFS on **VeraCrypt regular files only**. Apple disk images

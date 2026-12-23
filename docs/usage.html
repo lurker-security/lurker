@@ -120,7 +120,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>open</code></th><td><a href="#vault-open" aria-label="open · vault">✓</a></td><td>—</td><td>—</td><td>High</td><td>Unlock without mounting</td></tr>
 <tr><th scope="row"><code>close</code></th><td><a href="#vault-close" aria-label="close · vault">✓</a></td><td>—</td><td>—</td><td>Critical</td><td>Unmount if needed, then lock</td></tr>
 <tr><th scope="row"><code>mount</code></th><td><a href="#vault-mount" aria-label="mount · vault">✓</a></td><td><a href="#directory-mount" aria-label="mount · directory">✓</a></td><td>—</td><td>Critical</td><td>Expose a plaintext view</td></tr>
-<tr><th scope="row"><code>unmount</code></th><td><a href="#vault-unmount" aria-label="unmount · vault">✓</a></td><td><a href="#directory-unmount" aria-label="unmount · directory">✓</a></td><td>—</td><td>Critical</td><td>Keep vault open or close directory</td></tr>
+<tr><th scope="row"><code>unmount</code></th><td><a href="#vault-unmount" aria-label="unmount · vault">✓</a></td><td><a href="#directory-unmount" aria-label="unmount · directory">✓</a></td><td>—</td><td>Critical</td><td>Unmount vault or close directory</td></tr>
 <tr><th scope="row"><code>encrypt</code></th><td>—</td><td>—</td><td><a href="#file-encrypt" aria-label="encrypt · file">✓</a></td><td>Critical</td><td>Encrypt a file</td></tr>
 <tr><th scope="row"><code>decrypt</code></th><td>—</td><td>—</td><td><a href="#file-decrypt" aria-label="decrypt · file">✓</a></td><td>Critical</td><td>Decrypt a file</td></tr>
 <tr><th scope="row"><code>session</code></th><td><a href="#vault-session" aria-label="session · vault">✓</a></td><td><a href="#directory-session" aria-label="session · directory">✓</a></td><td>—</td><td>High</td><td>List or inspect tracked sessions</td></tr>
@@ -154,29 +154,29 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <li><code>generateKeyFile</code> and <code>generatePassphrase</code> need no method. <code>generateKeyPair</code> requires <code>--method age|gnupg|openssl</code>. CMS recipients also need a matching X.509 certificate.</li>
 </ul>
 <h3 id="2-main-actions-by-encryption-method">2. Main actions by encryption method</h3>
-<p>LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · DMG = Apple disk image · CRYPTO and RAID1C = OpenBSD softraid · CMS = OpenSSL CMS.</p>
+<p>LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPTO and RAID1C = OpenBSD softraid · CMS = OpenSSL CMS.</p>
 <div class="table-wrap coverage" role="region" aria-label="Main actions by encryption method" tabindex="0">
 <table>
 <thead>
 <tr><th scope="col">Action</th><th scope="col">Vault</th><th scope="col">Directory</th><th scope="col">File</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row"><code>create</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>open</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>close</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>mount</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>unmount</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>create</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>open</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>—</td><td>—</td></tr>
+<tr><th scope="row"><code>close</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>—</td><td>—</td></tr>
+<tr><th scope="row"><code>mount</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>unmount</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>encrypt</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>decrypt</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>session</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>session</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>addKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>removeKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>changeKey</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, Cryptomator³</td><td>—</td></tr>
-<tr><th scope="row"><code>testKey</code></th><td>LUKS, VC (Linux or tcplay), APFS, GELI</td><td>PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>generatePassphrase</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>changeKey</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, Cryptomator³</td><td>—</td></tr>
+<tr><th scope="row"><code>testKey</code></th><td>LUKS, VC (Linux or tcplay), Apple (devices), GELI</td><td>PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>generatePassphrase</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>generateKeyFile</code></th><td>LUKS, VC, GELI</td><td>PEFS</td><td>CMS</td></tr>
 <tr><th scope="row"><code>generateKeyPair</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>metadataDump</code></th><td>LUKS, VC¹, DMG, APFS, GELI, CGD²</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>metadataDump</code></th><td>LUKS, VC¹, Apple, GELI, CGD²</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>metadataBackup</code></th><td>LUKS, VC, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>metadataRestore</code></th><td>LUKS, VC, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>metadataRepair</code></th><td>LUKS</td><td>—</td><td>—</td></tr>
@@ -185,8 +185,8 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="row"><code>recipientSet</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>signatureCreate</code></th><td>—</td><td>—</td><td>GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>signatureVerify</code></th><td>—</td><td>—</td><td>GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>benchmark</code></th><td>LUKS, VC, DMG, APFS, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>check</code></th><td>LUKS, VC, DMG, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>benchmark</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>check</code></th><td>LUKS, VC, Apple (files), GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 </tbody>
 </table></div>
 <p>¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.</p>
@@ -230,7 +230,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <div class="legend"><span><strong>[ ]</strong> Optional argument</span><span><strong>1. 2.</strong> Run in order, continuing only on success</span><span><strong>Lurker</strong> Managed by Lurker</span><span><strong>—</strong> Action does not apply</span></div>
 <section id="disk">
 <div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="18">18 actions · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
-<p class="section-note">Use <code>open</code> for an unlocked device or <code>mount</code> for a plaintext filesystem. <code>unmount</code> keeps the vault unlocked. Use <code>close</code> to lock it.</p>
+<p class="section-note">Use <code>open</code> for an unlocked device or <code>mount</code> for a plaintext filesystem. <code>unmount</code> keeps vault files unlocked. macOS locks encrypted APFS devices on unmount. Use <code>close</code> to lock it.</p>
 <details>
 <summary>Command placeholders, encryption methods and shared options</summary>
 <p><strong>Native examples.</strong> Use a prepared backing device or image with the required privileges and filesystem tools. Creation initializes new storage. The examples use representative filesystems and native defaults. For an existing vault, use its actual filesystem. Supply passwords at the tool’s prompt. Uppercase tokens such as APFS, AES and SHA-512 that name formats or algorithms are literal.</p>
@@ -240,7 +240,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <p><strong>NetBSD.</strong> <code>CGD</code> is the mapping name. For example, on amd64, <code>cgd0</code> corresponds to <code>RAW_CGD</code> at <code>/dev/rcgd0d</code> and <code>BLOCK_CGD</code> at <code>/dev/cgd0d</code>. <code>PARAMS</code> and <code>NEW_PARAMS</code> are separate private parameter files for the same backing device.</p>
 <p><strong>OpenBSD.</strong> <code>CHUNK</code> and <code>PEER</code> are RAID partitions. The same bioctl command creates or assembles a volume, so verify existing members before unlocking. <code>DISK</code> is the resulting virtual disk name. For a virtual disk named <code>sdN</code>, partition a has raw path <code>/dev/rsdNa</code> (<code>RAW_PART</code>) and block path <code>/dev/sdNa</code> (<code>PART</code>).</p>
 <p><strong>Paths.</strong> <code>SOURCE</code> identifies a backing file, device or volume. <code>TARGET</code> identifies an active vault by its source or mountpoint. Brackets mark optional arguments and a vertical bar separates alternatives.</p>
-<p><strong>Encryption methods.</strong> <code>--method METHOD</code> accepts <code>luks1</code>, <code>luks2</code>, <code>veracrypt</code>, <code>apple</code>, <code>apfs</code>, <code>geli</code>, <code>cgd</code>, <code>softraid</code> and <code>raid1c</code> where supported. Use stored metadata or an active session when available. A failed LUKS probe cannot identify VeraCrypt. Select <code>--method veracrypt</code> for an unidentified VeraCrypt source and authenticate the header locally. NetBSD CGD requires the original parameters even with <code>--method cgd</code>. An explicit mismatch fails without conversion.</p>
+<p><strong>Encryption methods.</strong> <code>--method METHOD</code> accepts <code>luks1</code>, <code>luks2</code>, <code>veracrypt</code>, <code>apple</code>, <code>geli</code>, <code>cgd</code>, <code>softraid</code> and <code>raid1c</code> where supported. On macOS <code>apple</code> creates encrypted disk images for files and encrypted APFS volumes for devices. Omit <code>--filesystem</code> for Apple devices. Use stored metadata or an active session when available. A failed LUKS probe cannot identify VeraCrypt. Select <code>--method veracrypt</code> for an unidentified VeraCrypt source and authenticate the header locally. NetBSD CGD requires the original parameters even with <code>--method cgd</code>. An explicit mismatch fails without conversion.</p>
 <p><strong>Credentials.</strong> Each credential is a prompted password or one binary keyfile where supported. <code>--key-file FILE</code> supplies the initial or authorizing credential. <code>--new-key-file FILE</code> supplies the credential being enrolled. Neither option accepts a raw volume key.</p>
 <p><strong>Linux.</strong> Lurker uses the login-user path for eligible VeraCrypt files when the helpers are ready. Other operations request authorization when needed. Authentication failures never trigger an elevated retry. A LUKS <code>--tag TAG</code> identifies a mapping for its lifetime.</p>
 <p><strong>Output.</strong> <code>--json</code> returns structured results without color or secrets. <code>--color auto|always|never</code> controls human-readable output. <code>--help</code> displays command usage.</p>
@@ -254,8 +254,8 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/cryptsetup.md">LUKS1</a><small>cryptsetup 2.8.9</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/cryptsetup.md">LUKS2</a><small>cryptsetup 2.8.9</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/veracrypt.md">VeraCrypt</a><small>1.26.31 / DragonFly tcplay</small></th>
-<th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/hdiutil.md">Apple disk image</a><small>hdiutil / diskutil image</small></th>
-<th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/diskutil-apfs.md">APFS Encrypted</a><small>diskutil apfs</small></th>
+<th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/hdiutil.md">Apple Encryption (files)</a><small>hdiutil / diskutil image</small></th>
+<th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/diskutil-apfs.md">Apple Encryption (APFS devices)</a><small>diskutil apfs</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/geli.md">GELI</a><small>geli / geom eli</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/cgd.md">CGD</a><small>cgdconfig</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/softraid.md">softraid CRYPTO</a><small>bioctl</small></th>
@@ -275,7 +275,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>cryptsetup luksFormat <span>--type</span> luks2 DEV</code></li><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mkfs.btrfs /dev/mapper/NAME</code></li><li><code>cryptsetup close NAME</code></li></ol></td>
 <td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t <span>--create</span> VOLUME <span>--size</span> SIZE <span>--volume-type</span> normal <span>--encryption</span> AES <span>--hash</span> SHA-512 <span>--filesystem</span> exFAT</code><small>File example. For a device, omit --size.</small><strong>DragonFly tcplay</strong><ol><li><code>tcplay <span>--create</span> <span>--device</span> DEV <span>--cipher</span> AES-256-XTS <span>--pbkdf-prf</span> SHA512-VC</code></li><li><code>tcplay <span>--map</span> NAME <span>--device</span> DEV</code></li><li><code>newfs /dev/mapper/NAME</code></li><li><code>tcplay <span>--unmap</span> NAME</code></li></ol></td>
 <td class="method"><code>hdiutil create -size SIZE -type UDIF -fs APFS -volname LABEL -encryption AES-256 IMAGE</code></td>
-<td class="method"><code>diskutil apfs addVolume CONTAINER APFS LABEL -passprompt -nomount</code><small>Use an existing APFS container.</small></td>
+<td class="method"><code>diskutil apfs addVolume CONTAINER APFS LABEL -passprompt -nomount</code><small>Lurker first creates a new APFS container on the selected data partition.</small></td>
 <td class="method"><ol><li><code>geli init -e AES-XTS -l 256 PROVIDER</code></li><li><code>geli attach PROVIDER</code></li><li><code>newfs -U PROVIDER.eli</code></li><li><code>geli detach PROVIDER</code></li></ol></td>
 <td class="method"><ol><li><code>cgdconfig -g -k argon2id -V ffs -o PARAMS aes-xts 512</code></li><li><code>cgdconfig -V re-enter CGD DEV PARAMS</code></li><li><code>newfs -I -O 2 RAW_CGD</code></li><li><code>cgdconfig -u CGD</code></li></ol></td>
 <td class="method"><ol><li><code>bioctl -c C -l CHUNK softraid0</code></li><li><code>disklabel -E DISK</code></li><li><code>newfs -O 2 RAW_PART</code></li><li><code>bioctl -d DISK</code></li></ol><small>Create partition a for FFS on the new virtual disk in the label editor.</small></td>
@@ -310,7 +310,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>cryptsetup close NAME</code></li></ol><small>Force depends on filesystem support. A busy mapping can still block closure. Deferred removal does not count as Closed.</small></td>
 <td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t <span>[--force]</span> <span>--unmount</span> VOLUME</code><strong>DragonFly tcplay</strong><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>tcplay <span>--unmap</span> NAME</code></li></ol></td>
 <td class="method"><code>hdiutil detach DEVICE [-force]</code></td>
-<td class="method"><code>diskutil apfs lockVolume VOLUME</code><strong>Busy mount with --force</strong><ol><li><code>diskutil unmount force VOLUME</code></li><li><code>diskutil apfs lockVolume VOLUME</code></li></ol></td>
+<td class="method"><code>diskutil apfs lockVolume VOLUME</code><strong>Busy mount with --force</strong><code>diskutil unmount force VOLUME</code></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>geli detach [-f] PROVIDER</code></li></ol></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>cgdconfig -u CGD</code></li></ol></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
@@ -336,10 +336,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>bioctl -c 1C -l CHUNK,PEER softraid0</code></li><li><code>mount -t ffs PART MOUNTPOINT</code></li></ol><small>For degraded recovery of an existing mirror, supply only the surviving chunk.</small></td>
 </tr>
 <tr id="vault-unmount">
-<th scope="row"><code>unmount</code><small>Mounted → Unlocked</small></th>
+<th scope="row"><code>unmount</code><small>Unmount filesystem</small></th>
 <td class="syntax">
 <code>lurker unmount <span>[--method METHOD]</span> TARGET</code>
-<p>Unmount by source or current mountpoint. The vault remains unlocked. Use <code>close</code> with the source to lock it. Linux LUKS accepts <code>--tag TAG</code>. A busy filesystem blocks unmounting.</p>
+<p>Unmount by source or current mountpoint. macOS locks encrypted APFS devices on unmount. For other vaults use <code>close</code> with the source to lock them. Linux LUKS accepts <code>--tag TAG</code>. A busy filesystem blocks unmounting.</p>
 </td>
 <td class="method"><code>umount MOUNTPOINT</code></td>
 <td class="method"><code>umount MOUNTPOINT</code></td>
@@ -919,7 +919,7 @@ const sections = [...document.querySelectorAll('main section')].map(section => {
     const names = link.textContent.toLowerCase().split(/\W+/);
     if (names.some(name => /^luks[12]$/.test(name))) names.push('luks');
     if (names.includes('veracrypt')) names.push('vc', 'tcplay');
-    if (names.includes('apple')) names.push('dmg');
+    if (names.includes('apple') && names.includes('files')) names.push('dmg');
     for (const name of names) methodNames.add(name);
     return { cell: link.closest('th'), names };
   });
