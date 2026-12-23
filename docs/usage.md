@@ -154,7 +154,7 @@ is selected. Clear it to unlock without mounting. **Close** unmounts and
 locks the vault. Its **Unmount Only** button leaves vault files open.
 macOS locks encrypted APFS devices on unmount. Vault Sessions offers Close for open vaults and Mount only when a vault is
 open without a mounted filesystem. It never offers Unmount. Directory sessions
-use Mount and Unmount.
+use Mount and Unmount. Create is available only in the sidebar.
 
 Choose a method and target in the sidebar forms. **Privileged** and
 **Unprivileged** appear when the OS supports both modes for the file

@@ -20,8 +20,8 @@ fn label(action: Action, tab: i32) -> &'static str {
 
 fn options(tab: i32, live: Option<&ActiveVolume>, os: &str) -> Vec<Action> {
     let mut choices = match live {
-        None if tab == 0 => vec![Open, Create],
-        None => vec![Mount, Create],
+        None if tab == 0 => vec![Open],
+        None => vec![Mount],
         Some(_) if tab == 1 => vec![Unmount],
         Some(v) => {
             let mut choices = Vec::new();
@@ -155,7 +155,8 @@ mod tests {
         };
         let draft = options(0, None, "linux").into_iter()
             .filter(|a| a.spec().group == "Core").collect::<Vec<_>>();
-        assert_eq!(draft, [Open, Create]);
+        assert_eq!(draft, [Open]);
+        assert!(!options(1, None, "linux").contains(&Create));
         assert_eq!(core(&v), [Mount, Close]);
         v.mountpoint = Some("/mount".into());
         assert_eq!(core(&v), [Close]);
