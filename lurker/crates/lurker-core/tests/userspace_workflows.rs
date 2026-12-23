@@ -2,6 +2,9 @@
 //! Full userspace stack, run as an ordinary user on fresh disposable files:
 //! LURKER_USERSPACE_DIR=$PWD/target/release/userspace cargo test -p lurker-core
 //! --test userspace_workflows -- --ignored --nocapture --test-threads=1
+#[path = "../../test_scratch.rs"]
+mod test_scratch;
+
 use lurker_core::*;
 use std::fs;
 use std::io::{Seek, SeekFrom, Write};
@@ -116,7 +119,7 @@ impl Fixture {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = lurker_core::temporary_directory().unwrap().join(format!(
+        let root = test_scratch::directory(lurker_core::effective_uid()).unwrap().join(format!(
             "lurker-userspace-test-{}-{nonce}",
             std::process::id()
         ));

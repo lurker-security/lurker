@@ -66,7 +66,17 @@ fn root_runtime() -> AppResult<PathBuf> {
         .map_err(|e| AppError::io("Prepare root runtime", e))
 }
 
-/// Private scratch space for temporary mounts, snapshots and fixtures.
+#[cfg(test)]
+#[path = "../../test_scratch.rs"]
+mod test_scratch;
+
+#[cfg(test)]
+pub fn temporary_directory() -> io::Result<PathBuf> {
+    test_scratch::directory(effective_uid())
+}
+
+/// Private scratch space for installed commands.
+#[cfg(not(test))]
 pub fn temporary_directory() -> io::Result<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     let uid = effective_uid();
@@ -229,6 +239,19 @@ fn discard_old(path: &Path) -> AppResult<()> {
 mod tests {
     use super::*;
     use std::os::unix::fs::{symlink, PermissionsExt};
+
+    #[test]
+    fn source_scratch_is_private_and_outside_product_storage() {
+        let path = temporary_directory().unwrap();
+        assert!(private(&path));
+        assert!(!path.starts_with("/tmp/lurker"));
+        assert!(!path.starts_with("/private/tmp/lurker"));
+        let fixture = temporary_fixture().unwrap();
+        assert_eq!(fixture.path().parent(), Some(path.as_path()));
+        if effective_uid() == 0 {
+            assert!(path.ends_with("protected/tmp"));
+        }
+    }
 
     #[test]
     fn user_state_is_private_lazy_and_independent() {

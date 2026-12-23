@@ -1,6 +1,9 @@
 #![cfg(target_os = "macos")]
 //! Opt-in tests use only disposable file containers, never physical disks.
 //! cargo test -p lurker-core --test macos_native -- --ignored --test-threads=1
+#[path = "../../test_scratch.rs"]
+mod test_scratch;
+
 use lurker_core::*;
 use std::fs;
 use std::os::unix::fs::{symlink, PermissionsExt};
@@ -11,7 +14,7 @@ const PASS: &str = "  Lurker native test passphrase ü!  ";
 struct Fixture(PathBuf);
 impl Fixture {
     fn new() -> Self {
-        let path = lurker_core::temporary_directory().unwrap().join(format!(
+        let path = test_scratch::directory(lurker_core::effective_uid()).unwrap().join(format!(
             "lurker-native-{}-{}",
             std::process::id(),
             SystemTime::now()

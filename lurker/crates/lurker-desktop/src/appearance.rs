@@ -71,7 +71,7 @@ mod tests {
 
     #[test]
     fn choice_round_trips_and_startup_does_not_write() {
-        let temp = lurker_core::temporary_fixture().unwrap();
+        let temp = tempfile::tempdir_in(crate::test_directory()).unwrap();
         let path = temp.path().join("lurker/appearance");
         assert!(load(&path).is_err());
         assert!(!path.parent().unwrap().exists());
@@ -86,7 +86,7 @@ mod tests {
 
     #[test]
     fn a_link_cannot_redirect_the_preference_write() {
-        let temp = lurker_core::temporary_fixture().unwrap();
+        let temp = tempfile::tempdir_in(crate::test_directory()).unwrap();
         let path = temp.path().join("appearance");
         let other = temp.path().join("other");
         fs::write(&other, "system\n").unwrap();

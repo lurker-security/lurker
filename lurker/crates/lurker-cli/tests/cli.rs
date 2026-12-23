@@ -1,5 +1,8 @@
 #![cfg(target_os = "linux")]
 
+#[path = "../../test_scratch.rs"]
+mod test_scratch;
+
 use std::process::Command;
 
 fn cli(args: &[&str]) -> std::process::Output {
@@ -66,7 +69,7 @@ fn invalid_options_and_actions_fail_without_crypto_tools() {
 }
 #[test]
 fn missing_tools_are_reported_before_creating_a_file() {
-    let dir = lurker_core::temporary_directory().unwrap().join(format!("lurker-cli-{}", std::process::id()));
+    let dir = test_scratch::directory(lurker_core::effective_uid()).unwrap().join(format!("lurker-cli-{}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
     let file = dir.join("create.img");
     let out = cli(&["create", "--size", "256MiB", file.to_str().unwrap()]);
@@ -157,7 +160,7 @@ fn reject_retired_names() {
 
 #[test]
 fn shredder_requires_a_single_file_and_terminal_confirmation() {
-    let dir = lurker_core::temporary_fixture().unwrap();
+    let dir = tempfile::tempdir_in(test_scratch::directory(lurker_core::effective_uid()).unwrap()).unwrap();
     let path = dir.path().join("input");
     std::fs::write(&path, b"unchanged").unwrap();
     let file = path.to_str().unwrap();
@@ -178,7 +181,7 @@ fn shredder_requires_a_single_file_and_terminal_confirmation() {
 
 #[test]
 fn retired_actions_leave_the_source_untouched() {
-    let dir = lurker_core::temporary_fixture().unwrap();
+    let dir = tempfile::tempdir_in(test_scratch::directory(lurker_core::effective_uid()).unwrap()).unwrap();
     let source = dir.path().join("source");
     std::fs::write(&source, b"untouched").unwrap();
     let path = source.to_str().unwrap();

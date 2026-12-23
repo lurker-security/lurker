@@ -14,6 +14,12 @@ with `lurker-build validate`. A release uses `lurker-build all` or
 | B02 | Run `cargo test --manifest-path lurker/Cargo.toml --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
 | B03 | Run script unit tests from `tools/{build,environment,qa}/tests/scripts/` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
 
+Build gives source checks a short, private `TMPDIR` in `workspace/tmp/`.
+Root checks use `protected/tmp/` and reject unsafe path components.
+The Linux failure test verifies each root executable before use. Source
+fixtures never use the temporary directories of the installed commands.
+Keep a fixture if an operation still has an open resource.
+
 On Linux and BSD, R05 runs `session_close::tests::timeout_leaves_worker_alive_to_complete`
 in the checkout. Verify that the deadline expires while the worker is still
 alive. Record the worker observation. The CLI reserves exit code 124 for
