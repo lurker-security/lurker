@@ -3,7 +3,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Style } from "theme.slint";
 
 export struct Alternative { key: string, generate: bool, label: string, kind: string, hint: string, draft: string }
-export struct Field { minimum: int, maximum: int, depends: string, alternatives: [Alternative], active: int, pending: bool, key: string, label: string, value: string, hint: string, kind: string, unit: string, choices: [string], reasons: [string] }
+export struct Field { minimum: int, maximum: int, depends: string, alternatives: [Alternative], active: int, pending: bool, key: string, label: string, value: string, hint: string, kind: string, unit: string, checked: bool, choices: [string], reasons: [string] }
 
 export component Small inherits Text {
     font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
@@ -284,7 +284,8 @@ export component Editor inherits Rectangle {
         if root.content == "" { root.reveal = false; }
     }
     property <bool> secret: field.kind == "secret";
-    property <bool> browseable: field.kind == "file" || field.kind == "save" || field.kind == "folder";
+    property <bool> enabled: field.kind != "mount" || field.checked;
+    property <bool> browseable: field.kind == "mount" || field.kind == "file" || field.kind == "save" || field.kind == "folder";
     height: (field.kind == "flag" ? (self.width < 260px * Style.z && field.hint.character-count > 36 ? 62px : 46px) : 39px) * Style.z;
     if field.kind == "select": Selector {
         x: 0; width: min(parent.width, (self.filesystem ? 224px : 176px) * Style.z);
@@ -333,18 +334,20 @@ export component Editor inherits Rectangle {
     if field.kind != "flag" && field.kind != "select": Rectangle {
         x: root.numeric ? root.offset : 0px;
         width: root.numeric ? root.number-width : parent.width;
-        background: Style.field; border-color: input.has-focus ? Style.highlight : Style.field-edge; border-width: input.has-focus ? 2px : 1px;
+        opacity: root.enabled ? 1 : 0.45;
+        background: root.enabled ? Style.field : Style.disabled; border-color: input.has-focus ? Style.highlight : Style.field-edge; border-width: input.has-focus ? 2px : 1px;
         border-radius: 8px * Style.z;
         HorizontalLayout { padding-left: 13px * Style.z; padding-right: (root.numeric ? 13px : 4px) * Style.z; spacing: 5px * Style.z;
             Rectangle {
                 clip: true;
                 if input.text == "": Text { width: parent.width; horizontal-alignment: root.numeric ? center : left; text: root.field.hint; vertical-alignment: center; color: Style.hint; font-size: 14px * Style.z; overflow: elide; }
                 preview := PathPreview { width: parent.width;
-                    path: self.visible ? root.content : ""; directory: root.field.kind == "folder";
+                    path: self.visible ? root.content : ""; directory: root.field.kind == "folder" || root.field.kind == "mount";
                     visible: !input.has-focus && root.content != "" && (root.browseable || (root.field.kind == "text" && (root.field.key == "@source" || root.field.key == "recipient" || root.field.key == "private-key")));
                 }
                 input := TextInput {
                     opacity: preview.visible ? 0 : 1;
+                    enabled: root.enabled;
                     width: parent.width; height: parent.height; horizontal-alignment: root.numeric ? center : left; text <=> root.content; font-size: 15px * Style.z; color: Style.ink; vertical-alignment: center; single-line: true;
                     input-type: root.field.kind == "size" ? InputType.decimal
                         : root.secret && !root.reveal ? InputType.password
@@ -361,7 +364,7 @@ export component Editor inherits Rectangle {
             if root.browseable || root.secret: Rectangle {
                 width: 40px * Style.z;
                 Image { width: 18px * Style.z; x: (parent.width - self.width) / 2; source: root.secret ? (root.reveal ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg")) : @image-url("icons/folder.svg"); image-fit: contain; colorize: bt.has-hover ? Style.highlight : Style.secondary; }
-                bt := TouchArea { mouse-cursor: pointer; clicked => { if root.secret { root.reveal = !root.reveal; } else { root.browse(); } } }
+                bt := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { if root.secret { root.reveal = !root.reveal; } else { root.browse(); } } }
             }
         }
     }

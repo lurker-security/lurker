@@ -20,16 +20,13 @@ fn label(action: Action, tab: i32) -> &'static str {
 
 fn options(tab: i32, live: Option<&ActiveVolume>, os: &str) -> Vec<Action> {
     let mut choices = match live {
-        None if tab == 0 => vec![Open, Mount, Create],
+        None if tab == 0 => vec![Open, Create],
         None => vec![Mount, Create],
         Some(_) if tab == 1 => vec![Unmount],
         Some(v) => {
             let mut choices = Vec::new();
             if v.mountpoint.is_none() && !v.suspended {
                 choices.push(Mount);
-            }
-            if v.mountpoint.is_some() {
-                choices.push(Unmount);
             }
             choices.push(Close);
             choices
@@ -156,14 +153,17 @@ mod tests {
                 .filter(|a| a.spec().group == "Core")
                 .collect::<Vec<_>>()
         };
+        let draft = options(0, None, "linux").into_iter()
+            .filter(|a| a.spec().group == "Core").collect::<Vec<_>>();
+        assert_eq!(draft, [Open, Create]);
         assert_eq!(core(&v), [Mount, Close]);
         v.mountpoint = Some("/mount".into());
-        assert_eq!(core(&v), [Unmount, Close]);
+        assert_eq!(core(&v), [Close]);
         v.suspended = true;
-        assert_eq!(core(&v), [Unmount, Close]);
+        assert_eq!(core(&v), [Close]);
         v.suspended = false;
         v.privilege_mode = PrivilegeMode::Unprivileged;
-        assert_eq!(core(&v), [Unmount, Close]);
+        assert_eq!(core(&v), [Close]);
         v.method = "veracrypt".into();
         let keys = |v: &ActiveVolume, tab: i32, os| {
             options(tab, Some(v), os)

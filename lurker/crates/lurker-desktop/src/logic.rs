@@ -151,8 +151,8 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         (Create, 1) => "Initialize an empty encrypted directory. Mount it to add files.",
         (Encrypt, 2) => "Write an encrypted copy and leave the original file intact.",
         (Decrypt, 2) => "Write a separate plaintext file using one matching credential.",
-        (Open, _) => "Unlock the vault without mounting its filesystem.",
-        (Close, _) => "Unmount if needed, then lock the vault.",
+        (Open, _) => "Unlock the vault and optionally mount its filesystem.",
+        (Close, _) => "Unmount to keep a vault unlocked, or close it to lock it.",
         (Unmount, 0) if cfg!(target_os = "macos") => {
             "Unmount the filesystem. macOS locks encrypted APFS devices. Vault files stay open."
         }
@@ -230,6 +230,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
                     } else {
                         field.value = v.value;
                         field.unit = v.unit;
+                        field.checked = v.checked;
                     }
                 }
             }
@@ -251,6 +252,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
 
 fn apply_fields(window: &MainWindow, mut fields: Vec<Field>) {
     fields.sort_by_key(|field| match field.key.as_str() {
+        "@dest" if field.kind == "mount" => 3,
         "filesystem" | "cipher" | "force" | "tag" | "degraded" => 2,
         "key-slot" | "new-key-slot" | "upgrade-kdf" => 1,
         _ => 0,
@@ -258,6 +260,11 @@ fn apply_fields(window: &MainWindow, mut fields: Vec<Field>) {
     window.set_upgrade(false);
     window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
     window.set_filesystem_device(false);
+    window.set_mount_target(
+        fields
+            .iter()
+            .any(|f| f.key == "@source" && f.alternatives.row_count() > 0 && f.kind == "folder"),
+    );
     window.set_device_target(fields.iter().any(|f| f.kind == "device"));
     window.set_fields(model(fields));
     crate::filesystems::refresh(window, true);
@@ -600,6 +607,12 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     if tab == 0 && fields.first().is_some_and(|f| f.key == "@source") {
         fields[0] = crate::choices::target(a);
     }
+    if a == Open {
+        fields.push(Field {
+            checked: true,
+            ..field("@dest", "Mount", "mount", "Choose or enter a mount point")
+        });
+    }
     fields
 }
 
@@ -652,6 +665,11 @@ pub fn prepare(
         return Err("Choose a file credential.".into());
     }
     let fields = crate::choices::project(fields);
+    let action = if action == "open" && fields.iter().any(|f| f.kind == "mount" && f.checked) {
+        "mount"
+    } else {
+        action
+    };
     let device = fields.iter().any(|f| f.kind == "device");
     let mut args = vec![action.to_owned()];
     let mut paths = vec![];
@@ -692,8 +710,19 @@ pub fn prepare(
             return Err("Select a device path under /dev.".into());
         }
         if f.key == "@source" && f.alternatives.row_count() > 0 {
+            if f.kind == "folder" && action == "close" {
+                return Err("Select Unmount Only for a mount point.".into());
+            }
             if f.kind != "device" && Path::new(f.value.as_str()).starts_with("/dev") {
                 return Err("Choose Device to use a device path.".into());
+            }
+        }
+        if f.kind == "mount" {
+            if !f.checked {
+                continue;
+            }
+            if f.value.is_empty() {
+                return Err("Choose a mount point or turn off Mount.".into());
             }
         }
         if f.key == "filesystem" {
@@ -763,19 +792,17 @@ pub fn drop_path(paths: &[PathBuf]) -> Result<&str, String> {
 mod tests {
     use super::*;
     #[test]
-    fn open_and_mount_have_distinct_operands() {
+    fn open_routes_to_mount_only_when_checked() {
         let mut fields = form(Open, 0, "Automatic");
         fields[0].value = "/vault".into();
-        assert!(!fields.iter().any(|f| f.key == "@dest"));
+        assert!(prepare("open", "Automatic", fields.clone(), false).is_err());
+        let point = fields.iter().position(|f| f.kind == "mount").unwrap();
+        fields[point].value = "/view".into();
+        let (args, _) = prepare("open", "Automatic", fields.clone(), false).unwrap();
+        assert_eq!(args, ["mount", "--", "/vault", "/view"]);
+        fields[point].checked = false;
         let (args, _) = prepare("open", "Automatic", fields, false).unwrap();
         assert_eq!(args, ["open", "--", "/vault"]);
-
-        let mut fields = form(Mount, 0, "Automatic");
-        fields[0].value = "/vault".into();
-        assert!(prepare("mount", "Automatic", fields.clone(), false).is_err());
-        fields.iter_mut().find(|f| f.key == "@dest").unwrap().value = "/view".into();
-        let (args, _) = prepare("mount", "Automatic", fields, false).unwrap();
-        assert_eq!(args, ["mount", "--", "/vault", "/view"]);
     }
 
     #[test]

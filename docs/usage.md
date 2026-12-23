@@ -149,10 +149,12 @@ to adjust the view from 80% to 250%. Click the percentage to reset it.
   button again to start immediately. **A double-click skips the wait.**
   A forced close can lose unsaved changes. Support depends on the backend.
 
-In **Vault**, **Open** unlocks without mounting. **Mount** unlocks if needed
-and mounts the filesystem. **Unmount** keeps vault files unlocked. macOS locks encrypted APFS devices on unmount. **Close**
-unmounts if needed and locks the vault. After unmounting, close by source.
-Unmounting an encrypted directory also closes it.
+In desktop **Vault**, **Open** unlocks and mounts when its **Mount** checkbox
+is selected. Clear it to unlock without mounting. **Close** unmounts and
+locks the vault. Its **Unmount Only** button leaves vault files open.
+macOS locks encrypted APFS devices on unmount. Vault Sessions offers Close for open vaults and Mount only when a vault is
+open without a mounted filesystem. It never offers Unmount. Directory sessions
+use Mount and Unmount.
 
 Choose a method and target in the sidebar forms. **Privileged** and
 **Unprivileged** appear when the OS supports both modes for the file
