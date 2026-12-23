@@ -1259,17 +1259,22 @@ Version needs section '.gnu.version_r' contains 2 entries:
                 with self.assertRaisesRegex(ValueError, "desktop native operations require"):
                     stager.desktop_authorization({backend}, True)
 
-    def test_raid1c_stages_base_tools_without_private_runtime_or_qualification_claim(self):
+    def test_raid1c_stages_host_tools_without_private_runtime_or_qualification_claim(self):
         args, source = self._raid1c_stage_fixture()
-        tools = ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"]
-        with mock.patch.object(stager, "Source", return_value=source), mock.patch.object(stager.platform, "system", return_value="OpenBSD"), mock.patch.object(stager.shutil, "which", side_effect=lambda name, **kwargs: "/sbin/" + name) as lookup, mock.patch.object(stager, "audit_dependencies", return_value=[]), mock.patch.object(stager, "validate_backend") as private_runtime:
+        base = ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"]
+        drivers = ["/usr/local/sbin/mkntfs", "/usr/local/bin/ntfs-3g",
+                   "/usr/local/sbin/mkexfatfs", "/usr/local/sbin/mount.exfat-fuse"]
+        tools = base + drivers
+        paths = {tool: "/sbin/" + tool for tool in base} | {tool: tool for tool in drivers}
+        with mock.patch.object(stager, "Source", return_value=source), mock.patch.object(stager.platform, "system", return_value="OpenBSD"), mock.patch.object(stager.shutil, "which", side_effect=lambda name, **kwargs: paths[name]) as lookup, mock.patch.object(stager, "audit_dependencies", return_value=[]), mock.patch.object(stager, "validate_backend") as private_runtime:
             self.assertEqual(0, stager.stage(args))
         self.assertEqual(tools, [call.args[0] for call in lookup.call_args_list])
         private_runtime.assert_not_called()
         manifest = json.loads((args.output / "share/lurker/manifest.json").read_text())
         self.assertEqual(["raid1c"], manifest["selected_backends"])
         self.assertEqual({"raid1c": tools}, manifest["host_tool_requirements"])
-        self.assertEqual({tool: "/sbin/" + tool for tool in tools}, manifest["host_tools"])
+        self.assertEqual({Path(tool).name: path for tool, path in paths.items()}, manifest["host_tools"])
+        self.assertFalse((args.output / "share/lurker/lurker_runtime").exists())
         self.assertEqual([], manifest["bundled_artifacts"])
         self.assertFalse(manifest["self_contained"])
         self.assertEqual("not performed by staging", manifest["native_operation_qualification"])
