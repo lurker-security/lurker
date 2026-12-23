@@ -32,7 +32,10 @@ data in a temporary directory. Some files are necessary to unlock a vault.
 | `/var/run/lurker-run/0/` | BSD | Privileged backend state |
 | `/private/var/run/lurker-run/0/` | macOS | Privileged backend state |
 
-The core creates private directories on first use. Clearing the session
+The core creates private directories on first use. On Linux, a private
+runtime directory sets the initial ownership of a new filesystem. Some
+methods mount the filesystem there. Lurker removes the directories only
+when they are empty. Clearing the session
 list leaves the actual volumes open. Keep runtime directories intact
 until close and recovery finish. Exclude the user runtime from backups
 and synchronization because mounts can expose decrypted data.
