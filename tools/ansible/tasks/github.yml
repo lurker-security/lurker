@@ -53,6 +53,7 @@
       block:
         - name: Allocate a temporary archive
           ansible.builtin.tempfile:
+            path: "{{ lab_tmp }}"
             suffix: .tar.gz
           register: archive
           changed_when: false

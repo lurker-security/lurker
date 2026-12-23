@@ -18,6 +18,8 @@ Git ignores the private copies and `tools/conf/keys/`.
 ## Run directly
 
 ```sh
+export TMPDIR=/srv/build/lurker/workspace/tmp
+export ANSIBLE_HOME="$TMPDIR/ansible"
 export ANSIBLE_CONFIG="$PWD/tools/conf/ansible.cfg"
 ansible-playbook tools/ansible/packages.yml --tags list
 ansible-playbook tools/ansible/packages.yml --limit debian
@@ -41,9 +43,12 @@ installs both `argo` and `additional` without requiring Argo. It uses the login
 account for language tools and Homebrew. Approve [macOS extensions](../../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
 at the console.
 
-Set `lurker_output_root` in the inventory to prepare workspace permissions.
-On macOS this also locates the DMG libraries under `cache/`. Match the site
-paths when using both commands.
+The first raw SSH tasks check the lock and prepare the login workspace
+before any module transfer. Use `/srv/build/lurker/workspace/` on Linux
+and BSD and `/opt/srv/build/lurker/workspace/` on macOS. If the site uses
+custom paths, match the inventory and the local Ansible configuration.
+Ansible uses `tmp/` for transfers and `tools/` for private commands.
+It leaves native packages and the shared Rust toolchain in place.
 
 ## Run through Setup
 

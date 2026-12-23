@@ -19,6 +19,7 @@
 
     - name: Prepare a temporary installer directory
       ansible.builtin.tempfile:
+        path: "{{ lab_tmp }}"
         state: directory
       register: installer
       when: rustup.rc != 0
