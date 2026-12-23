@@ -23,9 +23,10 @@ int main(int argc, char **argv) {
   unsigned long long dev = strtoull(argv[2], &end, 10);
   if (!*argv[2] || *end)
     return 77;
+  static const char prefix[] = "/opt/srv/build/lurker/workspace/tmp/boundary-";
   char point[PATH_MAX], source[PATH_MAX];
   if (!realpath(argv[3], point) || !realpath(argv[4], source) ||
-      strncmp(point, "/private/tmp/lurker/boundary-", 29))
+      strncmp(point, prefix, sizeof prefix - 1))
     return 77;
   struct stat st;
   struct statfs fs;

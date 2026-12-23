@@ -1,9 +1,10 @@
 // Standalone native regression linked against the patched CryFS build.
-// Run only on a dedicated remote host and an explicitly supplied private /tmp.
+// Run only on a dedicated remote host and a private fixture in the lab workspace.
 #include <blockstore/implementations/ondisk/OnDiskBlockStore2.h>
 #include <cpp-utils/io/DurableFile.h>
 #include <cryfs/impl/localstate/LocalStateMetadata.h>
 #include <boost/filesystem.hpp>
+#include "../../../../lurker/native/shared/test-scratch.h"
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/utsname.h>
@@ -42,7 +43,9 @@ int main(int argc, char** argv) {
     require(::uname(&host) == 0 && std::string(host.nodename) != "endeavour", "Use a dedicated native test host");
     require(argc == 2 || (argc == 3 && std::string(argv[2]) == "--finite-tmpfs"), "Usage: durability-test PRIVATE_TMP_DIRECTORY [--finite-tmpfs]");
     const bf::path root = bf::canonical(argv[1]);
-    require(root.string().find("/tmp/lurker/cryfs-durable-") == 0, "Private /tmp fixture required");
+    const char *scratch = lab_scratch();
+    require(scratch && root.parent_path() == bf::canonical(scratch) &&
+            root.filename().string().find("cryfs-durable-") == 0, "Private lab fixture required");
     struct stat metadata{};
     require(::stat(root.c_str(), &metadata) == 0 && metadata.st_uid == ::geteuid() && !(metadata.st_mode & 0077), "Fixture must belong privately to this uid");
     const auto base = root / "blocks";

@@ -9,6 +9,7 @@
 #undef main
 #undef fuse_get_context
 #undef fuse_getgroups
+#include "../../shared/test-scratch.h"
 #include <assert.h>
 #include <sys/wait.h>
 static struct fuse_context control_context;
@@ -106,11 +107,8 @@ static void native_snapshot_edges(void) {
          "groups_overflow=refused capacity=refused\n");
 }
 static void native_mount_identity_edges(void) {
-  struct stat scratch;
-  assert(mkdir("/private/tmp/lurker", 01700) == 0 || errno == EEXIST);
-  assert(lstat("/private/tmp/lurker", &scratch) == 0 && S_ISDIR(scratch.st_mode));
-  assert((scratch.st_uid == 0 || scratch.st_uid == geteuid()) && (scratch.st_mode & S_ISVTX));
-  char path[] = "/private/tmp/lurker/native-mount-gate-XXXXXX";
+  char path[PATH_MAX];
+  assert(lab_template(path, "native-mount-gate-XXXXXX"));
   assert(mkdtemp(path));
   struct native_mount_watch w = {.point = path, .captured_ok = 1};
   assert(!lstat(path, &w.underlay));
@@ -130,6 +128,7 @@ static void native_mount_identity_edges(void) {
   memset(&w.captured, 0, sizeof w.captured);
   char moved[PATH_MAX];
   size_t len = strlen(path);
+  assert(len + sizeof("-moved") <= sizeof moved);
   memcpy(moved, path, len);
   memcpy(moved + len, "-moved", 7);
   assert(!rename(path, moved));
