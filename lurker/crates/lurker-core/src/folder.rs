@@ -1749,9 +1749,8 @@ fn unmount_managed(dir: &Path, session: &Session, output: Output) -> AppResult<(
         }
         std::thread::sleep(Duration::from_millis(25));
     }
-    let result = supervisor::check_managed_close(dir);
+    supervisor::check_managed_close(dir)?;
     fs::remove_dir_all(dir).map_err(|e| AppError::io("Cannot remove closed managed session", e))?;
-    result?;
     output.success("Directory vault closed.");
     Ok(())
 }

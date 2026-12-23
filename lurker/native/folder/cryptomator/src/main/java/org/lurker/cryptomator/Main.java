@@ -275,6 +275,8 @@ public final class Main {
         var owner = sessionDirectory.getFileSystem().getUserPrincipalLookupService()
                 .lookupPrincipalByName(System.getProperty("user.name"));
         var control = ManagedClose.open(sessionDirectory, token, owner);
+        // One managed session per JVM. The supervisor retires its files after close.
+        System.setProperty("org.lurker.cryptomator.session", control.socketPath().getParent().toString());
         org.cryptomator.cryptofs.CryptoFileSystem fs = null;
         boolean attached = false;
         try {

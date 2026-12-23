@@ -283,6 +283,7 @@ def main():
         worker_evidence.mkdir(mode=0o700)
         lifecycle_log = run('native-lifecycle-controls', [runtime_java,
             '-Djava.io.tmpdir=' + str(worker_evidence),
+            '-Dorg.lurker.cryptomator.session=' + str(worker_evidence.resolve()),
             '--enable-native-access=org.cryptomator.jfuse.freebsd.amd64',
             '--module-path', image / 'mods', '--patch-module',
             'org.cryptomator.jfuse.freebsd.amd64=' + str(lifecycle),

@@ -44,7 +44,15 @@ final class FreeBsdUnmount {
         // fixtures. Production has no test mode or caller-selected worker argv.
         Worker(FreeBsdMounts.Entry owned,List<String> testCommand) throws IOException {
             this.owned=owned;this.testCommand=testCommand==null?null:List.copyOf(testCommand);
-            directory=Files.createTempDirectory("lurker-freebsd-close-",PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            String configured=System.getProperty("org.lurker.cryptomator.session");
+            if (configured==null) throw new IOException("Missing managed session");
+            Path session=Path.of(configured);
+            if (!session.isAbsolute() || !session.equals(session.toRealPath()) ||
+                    !Files.isDirectory(session,LinkOption.NOFOLLOW_LINKS) ||
+                    (int)Files.getAttribute(session,"unix:uid",LinkOption.NOFOLLOW_LINKS)!=FreeBsdNative.uid() ||
+                    ((int)Files.getAttribute(session,"unix:mode",LinkOption.NOFOLLOW_LINKS) & 0777)!=0700)
+                throw new IOException("Unsafe managed session");
+            directory=Files.createTempDirectory(session,"lurker-freebsd-close-",PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
             stdout=directory.resolve("stdout.txt");stderr=directory.resolve("stderr.txt");
             Files.createFile(stdout,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
             Files.createFile(stderr,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));

@@ -80,7 +80,7 @@ engine or its adapter.
 | `.lurker-<random>.key` | Cryptomator Java adapter | Temporary master key file inside the vault during a credential change |
 | `.<name>.tmp-<random>` | CryFS patches | Temporary file beside a state file or encrypted block |
 | `/tmp/.veracrypt_aux_mnt-<nonce>/` | FreeBSD and OpenBSD VeraCrypt patch | Auxiliary mount |
-| `<Java temporary directory>/lurker-freebsd-close-<random>/` | FreeBSD Cryptomator adapter | Unmount records that remain after a successful unmount |
+| `~/.lurker/run/folders/<session>/lurker-freebsd-close-<random>/` | FreeBSD Cryptomator adapter | Worker records. Lurker removes them with the session after verified close. |
 
 ## Encryption engines and native tools
 
