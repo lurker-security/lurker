@@ -5,7 +5,7 @@ from pathlib import Path
 import platform
 import secrets
 import tempfile
-from lurker_lab.common.scratch import scratch_root
+from lurker_lab.common.scratch import qa_workspace
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
@@ -183,7 +183,7 @@ class DragonFlyLuks1Partition:
         self.partition = admitted['partition']
         _, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
         self.probe.dragonfly_authority = self.read_mount_authority
-        parent = Path(tempfile.mkdtemp(prefix='lurker-v01-', dir=scratch_root()))
+        parent = Path(tempfile.mkdtemp(prefix='lurker-v01-', dir=qa_workspace()))
         mountpoint = parent / 'mnt'
         mountpoint.mkdir(mode=0o700)
         self.mountpoint = str(mountpoint)

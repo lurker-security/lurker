@@ -5,7 +5,7 @@ from pathlib import Path
 import platform
 import secrets
 import tempfile
-from lurker_lab.common.scratch import scratch_root
+from lurker_lab.common.scratch import qa_workspace
 
 from lurker_lab.common.records import json_bytes
 
@@ -248,7 +248,7 @@ class OpenBSDSoftraidDiskCase:
         case.add_evidence('assigned-disk-identity', self.assigned)
         _, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
         self.probe.openbsd_authority = self.read_mount
-        parent = Path(tempfile.mkdtemp(prefix='lurker-v01-', dir=scratch_root()))
+        parent = Path(tempfile.mkdtemp(prefix='lurker-v01-', dir=qa_workspace()))
         self.point = parent / 'mnt'
         self.point.mkdir(mode=0o700)
         self.mountpoint = str(self.point)

@@ -513,7 +513,9 @@ If collection stops after a reboot request, use `lurker-test collect --round ROU
 
 ### BSD VeraCrypt file reboot
 
-Use the saved package and an assigned disposable guest with `allow_reboot = true`. Use a guest that keeps `/var/tmp` across a normal reboot and starts SSH again. Select one of these keys.
+Use the saved package and an assigned disposable guest with `allow_reboot = true`. Use a guest that keeps `/srv/build/lurker/workspace/test/` across a normal reboot and starts SSH again.
+Use the same short directory for BSD mount points before and after reboot.
+Verify the original owner, mount point and backing before release. Select one of these keys.
 
 | Host | Selection | Full case key |
 | --- | --- | --- |

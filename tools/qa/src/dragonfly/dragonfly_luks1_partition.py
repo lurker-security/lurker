@@ -133,7 +133,7 @@ def observe_dragonfly_luks1_partition(request, filesystem):
             or request['action'] not in {'admit', 'idle', 'header', 'mounted'}
             or (request['partition'] is None) != (request['action'] == 'admit')
             or (request['target'] is not None) != (request['action'] == 'mounted')
-            or request['target'] is not None and re.fullmatch(r'/tmp/lurker/lurker-v01-[a-z0-9_]{8}/mnt', request['target']) is None):
+            or request['target'] is not None and re.fullmatch(r'/srv/build/lurker/workspace/test/lurker-v01-[a-z0-9_]{8}/mnt', request['target']) is None):
         raise ValueError('DragonFly LUKS1 partition requires the assigned request and private mountpoint')
     closed_crypt = request.get('closed_crypt')
     if closed_crypt is not None and (request['action'] not in {'idle', 'header'} or not isinstance(closed_crypt, str)

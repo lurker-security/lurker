@@ -11,6 +11,16 @@ from .source import private_directory
 BASE = Path("/opt/srv/build/lurker" if sys.platform == "darwin" else "/srv/build/lurker")
 
 
+def qa_workspace():
+    """Short paths for native test mounts. Reboot checks use the same root."""
+    if not os.getuid() or os.getuid() != os.geteuid():
+        raise ValueError("Test mounts require the login user")
+    work = BASE / "workspace"
+    if work.resolve(strict=True) != work:
+        raise ValueError("The test workspace is not canonical")
+    return private_directory(private_directory(work) / "test")
+
+
 def scratch_root():
     """Use the job TMPDIR, or the workspace default for a direct invocation."""
     if os.geteuid() == 0:

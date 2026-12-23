@@ -18,6 +18,7 @@ from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
 from lurker_lab.suites.linux.linux_reboot_case import begin_storage_reboot_case, confirmed_round_handoff
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.openbsd_guard import administrator_python as openbsd_python
+from lurker_lab.common.scratch import qa_workspace
 from lurker_lab.suites.openbsd.openbsd_mount import create_openbsd_reboot_mountpoint, is_openbsd_reboot_mountpoint
 from lurker_lab.suites.storage.storage_inventory import reboot_inventory_matches, reboot_sessions
 from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
@@ -70,7 +71,7 @@ def prepare_reboot(lifecycle, archive):
     if lifecycle.identity.system == 'OpenBSD':
         point = create_openbsd_reboot_mountpoint(lifecycle.identity.uid)
     else:
-        parent = Path(tempfile.mkdtemp(prefix='lurker-v10-', dir='/var/tmp'))
+        parent = Path(tempfile.mkdtemp(prefix='lurker-v10-', dir=qa_workspace()))
         point = parent / 'mnt'
         point.mkdir(mode=0o700)
     lifecycle.mountpoint = str(point)
@@ -106,7 +107,7 @@ def verify_after_reboot(lifecycle, checkpoint):
     if lifecycle.identity.system == 'OpenBSD':
         valid_mountpoint = is_openbsd_reboot_mountpoint(checkpoint['mountpoint'], lifecycle.identity.uid)
     else:
-        valid_mountpoint = (re.fullmatch(r'/var/tmp/lurker-v10-[a-z0-9_]{8}/mnt', str(point)) is not None
+        valid_mountpoint = (re.fullmatch(r'/srv/build/lurker/workspace/test/lurker-v10-[a-z0-9_]{8}/mnt', str(point)) is not None
                             and point == point.resolve(strict=True))
     if not valid_mountpoint:
         raise ValueError('The reboot checkpoint does not name the original VeraCrypt mountpoint')

@@ -47,7 +47,7 @@ def exchange_inputs(target, case, work, evidence):
     else:
         raise ValueError("Expected a retained OpenBSD VeraCrypt file.")
     if (case["key"] != recipe["key"] or case["cleanup"] != "retained" or case["reason"] != "assertion"
-            or not re.fullmatch(r"/tmp/lurker/lurker-" + code.lower() + r"-[a-z0-9_]{8}/mnt", point)
+            or not re.fullmatch(r"/srv/build/lurker/workspace/test/lurker-" + code.lower() + r"-[a-z0-9_]{8}/mnt", point)
             or [s["id"] for s in steps] != [s["id"] for s in recipe["assertions"][:len(steps)]]
             or steps[-1]["id"] != failed or steps[-1]["status"] != "FAIL"
             or any(s["status"] != "PASS" for s in steps[:-1])

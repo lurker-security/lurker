@@ -21,7 +21,7 @@ class BSDVeraCryptRebootTests(unittest.TestCase):
         lifecycle.identity.uid = os.getuid()
         lifecycle.case.work = home
         lifecycle.open_phase.return_value = ('mounted', 'ufs2')
-        with (patch('pwd.getpwuid', return_value=SimpleNamespace(pw_dir=str(home))),
+        with (patch('lurker_lab.suites.openbsd.openbsd_mount.TEST_ROOT', str(home)),
               patch.object(reboot, 'prepare_storage_case_inputs', return_value=home),
               patch.object(reboot, 'load_payload_inputs'),
               patch.object(reboot, 'verify_bsd_vault_payload')):
