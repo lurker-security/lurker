@@ -1,11 +1,16 @@
-//! Initial ownership for newly created storage only. Unlocking existing data
-//! must preserve its owners and permissions. Callers own and verify any mounts;
-//! this module operates exclusively on already-open file descriptors.
+//! Resolve the caller for session tracking and new storage.
+//! Assign ownership only through open descriptors for new filesystems.
+//! Preserve existing owners and permissions when unlocking storage.
 use crate::{AppError, AppResult};
-use std::ffi::{CStr, CString};
+use std::ffi::{CStr, CString, OsStr};
+#[cfg(not(target_os = "macos"))]
 use std::fs::{File, Permissions};
+#[cfg(not(target_os = "macos"))]
 use std::os::fd::AsRawFd;
+use std::os::unix::ffi::OsStrExt;
+#[cfg(not(target_os = "macos"))]
 use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Owner {
@@ -82,9 +87,18 @@ pub(crate) fn invoking_owner() -> AppResult<Owner> {
         pkexec.as_deref(),
         doas.as_deref(),
     )?)
+    .map(|(owner, _)| owner)
 }
 
-fn account(caller: Caller) -> AppResult<Owner> {
+pub(crate) fn account_home() -> AppResult<PathBuf> {
+    let (_, home) = account(Caller::Uid(crate::effective_uid()))?;
+    if !home.is_absolute() {
+        return Err(AppError::new("The account has no absolute home directory."));
+    }
+    Ok(home)
+}
+
+fn account(caller: Caller) -> AppResult<(Owner, PathBuf)> {
     let name = match &caller {
         Caller::Name(name) => {
             Some(CString::new(name.as_str()).map_err(|_| AppError::new("Invalid account name."))?)
@@ -134,13 +148,26 @@ fn account(caller: Caller) -> AppResult<Owner> {
         if unsafe { CStr::from_ptr(entry.pw_name) }.is_empty() {
             return Err(AppError::new("Invoking user's account has no name."));
         }
-        return Ok(Owner {
-            uid: entry.pw_uid,
-            gid: entry.pw_gid,
-        });
+        // Copy the home before dropping the account buffer. A missing
+        // home must not prevent closing storage.
+        let home = if entry.pw_dir.is_null() {
+            PathBuf::new()
+        } else {
+            PathBuf::from(OsStr::from_bytes(
+                unsafe { CStr::from_ptr(entry.pw_dir) }.to_bytes(),
+            ))
+        };
+        return Ok((
+            Owner {
+                uid: entry.pw_uid,
+                gid: entry.pw_gid,
+            },
+            home,
+        ));
     }
 }
 
+#[cfg(not(target_os = "macos"))]
 fn assign(file: &File, owner: Owner, directory: bool) -> AppResult<()> {
     let metadata = file
         .metadata()
@@ -166,11 +193,13 @@ fn assign(file: &File, owner: Owner, directory: bool) -> AppResult<()> {
         .map_err(|e| AppError::io("Sync newly created storage ownership", e))
 }
 
+#[cfg(not(target_os = "macos"))]
 /// The caller must supply a newly staged image or recovery-metadata file.
 pub(crate) fn assign_file(file: &File, owner: Owner) -> AppResult<()> {
     assign(file, owner, false)
 }
 
+#[cfg(not(target_os = "macos"))]
 /// The caller must have journaled and verified a private mount of a newly
 /// formatted filesystem before opening its root directory with O_NOFOLLOW.
 pub(crate) fn assign_root(directory: &File, owner: Owner) -> AppResult<()> {
@@ -212,7 +241,8 @@ mod tests {
 
     #[test]
     fn account_groups_come_from_native_database() {
-        let owner = account(Caller::Uid(unsafe { libc::getuid() })).unwrap();
+        let (owner, home) = account(Caller::Uid(unsafe { libc::getuid() })).unwrap();
+        assert!(home.is_absolute());
         assert_eq!(owner.uid, unsafe { libc::getuid() });
     }
 }

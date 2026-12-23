@@ -107,7 +107,7 @@ fn keyfile_only_userspace_workflows() {
 }
 struct Fixture {
     root: PathBuf,
-    old_runtime: Option<std::ffi::OsString>,
+    old_home: Option<std::ffi::OsString>,
     old_path: Option<std::ffi::OsString>,
 }
 impl Fixture {
@@ -126,9 +126,9 @@ impl Fixture {
         let runtime = root.join("runtime");
         fs::create_dir(&runtime).unwrap();
         fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
-        let old_runtime = std::env::var_os("XDG_RUNTIME_DIR");
+        let old_home = std::env::var_os("HOME");
         let old_path = std::env::var_os("PATH");
-        std::env::set_var("XDG_RUNTIME_DIR", &runtime);
+        std::env::set_var("HOME", &runtime);
         let deny = root.join("deny-elevation");
         fs::create_dir(&deny).unwrap();
         for name in [
@@ -155,7 +155,7 @@ impl Fixture {
         std::env::set_var("PATH", std::env::join_paths(path).unwrap());
         Self {
             root,
-            old_runtime,
+            old_home,
             old_path,
         }
     }
@@ -194,9 +194,9 @@ impl Drop for Fixture {
         } else {
             clean = false;
         }
-        match &self.old_runtime {
-            Some(v) => std::env::set_var("XDG_RUNTIME_DIR", v),
-            None => std::env::remove_var("XDG_RUNTIME_DIR"),
+        match &self.old_home {
+            Some(v) => std::env::set_var("HOME", v),
+            None => std::env::remove_var("HOME"),
         }
         match &self.old_path {
             Some(v) => std::env::set_var("PATH", v),
@@ -392,7 +392,7 @@ fn real_userspace_veracrypt_workflows() {
             let raw = f.active(&source).mapper_path;
             let state_root = f
                 .path("runtime")
-                .join("lurker-run/userspace");
+                .join(".lurker/run/userspace");
             let session_file = fs::read_dir(state_root)
                 .unwrap()
                 .filter_map(Result::ok)
@@ -634,7 +634,7 @@ exit 1
     ok(mount(&source, &at));
     let session_file = fs::read_dir(
         f.path("runtime")
-            .join("lurker-run/userspace"),
+            .join(".lurker/run/userspace"),
     )
     .unwrap()
     .filter_map(Result::ok)

@@ -58,10 +58,18 @@ Select one source, mapping or mountpoint. Desktop Sessions shows the same
 tracked vaults and directories. Use OS `mount` and `umount` for filesystem-only
 changes where supported.
 
-Deleting a named entry under `lurker-session/` forgets it. Deleting that
+Deleting a named entry under `~/.lurker/session/` forgets it. Deleting that
 directory forgets all entries. Direct storage operations still work, and
 remounting an open vault leaves it forgotten until close and reopen.
-Keep `lurker-run/` intact while storage is active.
+Keep `~/.lurker/run/` intact while storage is active. Use a local home
+directory. Exclude this runtime directory from backup and synchronization.
+An internal mount can expose decrypted data there. A shared home can mix
+runtime records from different hosts.
+
+Privileged operations use a separate root-owned runtime directory.
+Linux uses `/run/lurker-run/0/`, BSD uses `/var/run/lurker-run/0/` and
+macOS uses `/private/var/run/lurker-run/0/`. Keep it intact until close
+and recovery finish.
 
 Choose `--method` to select a format. Files require a binary size such as `512MiB`. Device creation uses the entire selected device or partition, requires `--force` and destroys existing data. Directory creation takes no size. Use `--cipher aes|serpent|twofish` for LUKS or VeraCrypt and `--filesystem NAME` on platforms that offer a choice. Mount access follows the filesystem and driver. Choose an empty mountpoint.
 

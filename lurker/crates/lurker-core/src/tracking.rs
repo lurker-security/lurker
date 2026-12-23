@@ -178,23 +178,26 @@ pub enum SessionUpdate {
 
 impl SessionUpdate {
     pub fn apply(&self) {
+        self.update(paths::tracking);
+    }
+
+    fn update(&self, tracking: fn(bool) -> io::Result<PathBuf>) {
         match self {
             Self::Opened(row) => {
-                if let Ok(root) = paths::tracking(true) {
+                if let Ok(root) = tracking(true) {
                     let _ = save(&root, row);
                 }
             }
             Self::Closed(live, scope) => {
-                if let Ok(root) = paths::tracking(false) {
+                if let Ok(root) = tracking(false) {
                     reconcile(records(&root), live, *scope);
                 }
             }
         }
     }
 
-    // The BSD CLI re-execs under sudo/doas and exits immediately after this.
+    // An elevated CLI exits immediately after this.
     // Never write into the caller's directory with administrator privileges.
-    #[cfg(not(target_os = "macos"))]
     pub fn finish_cli(self) {
         if crate::effective_uid() == 0 {
             let Ok(owner) = crate::new_filesystem::invoking_owner() else {
@@ -209,8 +212,10 @@ impl SessionUpdate {
             {
                 return;
             }
+            self.update(paths::caller_tracking);
+        } else {
+            self.apply();
         }
-        self.apply();
     }
 }
 
@@ -235,7 +240,7 @@ mod tests {
     }
     #[test]
     fn only_saved_rows_follow_live_mounts_and_deletions() {
-        let root = crate::temporary_fixture().unwrap();
+        let root = tempfile::tempdir().unwrap();
         let path = root.path();
         let mut live = vec![row("/one/vault"), row("/two/vault"), row("/external")];
         save(path, &live[0]).unwrap();

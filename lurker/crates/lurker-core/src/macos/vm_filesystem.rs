@@ -109,30 +109,6 @@ fn login_user() -> AppResult<()> {
     Ok(())
 }
 
-fn home() -> AppResult<PathBuf> {
-    let mut buffer = vec![0u8; 65536];
-    let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
-    let mut found = std::ptr::null_mut();
-    // SAFETY: all output storage remains alive until pw_dir has been copied.
-    let code = unsafe {
-        libc::getpwuid_r(
-            crate::effective_uid(),
-            &mut entry,
-            buffer.as_mut_ptr().cast(),
-            buffer.len(),
-            &mut found,
-        )
-    };
-    if code != 0 || found.is_null() || entry.pw_dir.is_null() {
-        return Err(AppError::new(
-            "Cannot locate the login user's anylinuxfs profile.",
-        ));
-    }
-    Ok(PathBuf::from(OsStr::from_bytes(
-        unsafe { CStr::from_ptr(entry.pw_dir) }.to_bytes(),
-    )))
-}
-
 fn directory(path: &Path, private: bool) -> AppResult<PathBuf> {
     let metadata = fs::symlink_metadata(path)
         .map_err(|error| AppError::io("Inspect private VM directory", error))?;
@@ -148,7 +124,7 @@ fn directory(path: &Path, private: bool) -> AppResult<PathBuf> {
 }
 
 fn rootfs() -> AppResult<PathBuf> {
-    let path = home()?.join(".anylinuxfs/alpine/rootfs");
+    let path = crate::new_filesystem::account_home()?.join(".anylinuxfs/alpine/rootfs");
     directory(&path, false).map_err(|error| AppError::new(format!("The prepared anylinuxfs Alpine rootfs is missing or unsafe: {}. Initialize anylinuxfs and install guest btrfs-progs, openssh-server and openssh-sftp-server before using Btrfs.", error.message)))
 }
 

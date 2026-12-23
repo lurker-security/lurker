@@ -112,12 +112,12 @@ File creation uses private staging in the destination directory. Publication
 follows initialization and close. Existing vaults and partially initialized
 directories are protected against accidental replacement.
 
-Backend locks in `lurker-run/` guard against duplicate opens and conflicting
+Backend locks in the [private runtime](../ARCHITECTURE.md#sessions) guard against duplicate opens and conflicting
 attachment modes. Private journals store the source, owner, mount and backing
 identities, backend version, process identity and lifecycle stage as needed.
 The backend replaces journals atomically and removes them after close.
 
-Optional `lurker-session/` records select the rows in
+Optional `~/.lurker/session/` records select the rows in
 [Sessions](../ARCHITECTURE.md#sessions). Deleting them leaves storage,
 recovery and close operations unaffected.
 
