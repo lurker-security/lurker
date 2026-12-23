@@ -175,7 +175,9 @@ Use `gentoo_prepare.py` to make the protected candidate reference under the acti
 Repeat the independent audit with the native OS Python.
 Publish only the verified repository controls and distfile in that reference.
 Set the repository list for each native Portage process. Preserve the host configuration and selected package lists.
-Use a private download and build directory for each transaction. Permit access through the native non-login Portage service account.
+Use `/srv/build/lurker/protected/gentoo-distfiles/TRANSACTION/` for downloads and
+scratch files. The native Portage account owns this private directory.
+Root keeps the lock and the transaction journal in `protected/lab/`.
 Bind each preparation to its immutable claim. Replay its saved result only after checking the protected reference again.
 Retain ownership when a native child or preparation intent remains unresolved.
 
