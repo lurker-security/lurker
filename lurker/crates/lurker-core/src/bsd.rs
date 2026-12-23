@@ -2662,6 +2662,7 @@ mod tests {
         let (output, messages) = Output::buffered();
         run(
             CommandAction::Unmount(UnmountCommand {
+                scope: Default::default(),
                 assert_file_vault: false,
                 force: false,
                 privilege_mode: PrivilegeMode::Privileged,
@@ -2720,6 +2721,7 @@ mod tests {
         let close = || {
             unmount(
                 UnmountCommand {
+                    scope: Default::default(),
                     assert_file_vault: false,
                     force: false,
                     privilege_mode: PrivilegeMode::Privileged,
@@ -2971,6 +2973,7 @@ mod tests {
             );
             unmount(
                 UnmountCommand {
+                    scope: Default::default(),
                     assert_file_vault: false,
                     force: false,
                     privilege_mode: PrivilegeMode::Privileged,

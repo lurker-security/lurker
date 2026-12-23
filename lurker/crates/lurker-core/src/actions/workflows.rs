@@ -38,9 +38,12 @@ fn mounted<T>(
     }
     let outcome = job(&path, run);
     let mut close = req.clone();
-    close.action = Unmount;
+    close.action = if req.method().and_then(super::volume_type).is_some_and(VolumeType::is_directory) {
+        Unmount
+    } else {
+        Close
+    };
     close.options.retain(|k, _| k == "method");
-    close.paths = vec![path.clone()];
     if let Err(error) = operation(&close, &Secrets::default(), run) {
         return Err(AppError::new(format!(
             "Close failed. Check the session at {}. {error} {}",

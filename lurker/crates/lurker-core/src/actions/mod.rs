@@ -390,6 +390,9 @@ impl Request {
         if self.has("timeout") {
             self.only("method mode timeout")?;
             self.required("method")?;
+            if self.action == Unmount && !self.method().and_then(volume_type).is_some_and(VolumeType::is_directory) {
+                return Err(AppError::new("Use close --timeout for vaults."));
+            }
             if cfg!(target_os = "macos")
                 || !self.paths[0].is_absolute()
                 || !matches!(

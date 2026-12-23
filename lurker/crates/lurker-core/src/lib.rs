@@ -51,7 +51,7 @@ mod userspace;
 mod workflow;
 
 pub use api::{
-    ActiveVolume, CommandAction, CreateCommand, CreateFilesystem, KeyslotOperation, KeyslotsCommand,
+    ActiveVolume, CloseScope, CommandAction, CreateCommand, CreateFilesystem, KeyslotOperation, KeyslotsCommand,
     MountCommand, NativeVolumeListResponse, OperationResponse, SystemProbe, ToolStatus, UnmountCommand,
 };
 pub use credentials::{generate_keyfile, generate_passphrase};
@@ -126,7 +126,20 @@ fn run_storage(command: CommandAction, output: Output) -> AppResult<()> {
     validate_platform(&command)?;
     credentials::validate_request(&command)?;
     if !native_directory_request(&command) && folder::handles(&command)? {
+        if matches!(&command, CommandAction::Unmount(c) if c.scope == CloseScope::Vault) {
+            return Err(AppError::new("Use unmount for an encrypted directory."));
+        }
         return folder::run(command, output);
+    }
+    if let CommandAction::Unmount(c) = &command {
+        if c.scope == CloseScope::Unmount && !c.volume_type.is_directory() {
+            let session = c.mounted_session(list_active_volumes()?)?;
+            return SessionCommand { session, operation: SessionOperation::Unmount }.run(output);
+        }
+        if c.scope == CloseScope::Vault && c.target.is_dir() {
+            // A former mountpoint must never select a stale journal entry.
+            c.mounted_session(list_active_volumes()?)?;
+        }
     }
     #[cfg(target_os = "macos")]
     {

@@ -410,12 +410,6 @@ fn bind(window: &MainWindow) {
         }
     });
     let w = window.as_weak();
-    window.on_unmount_only(move || {
-        if let Some(w) = w.upgrade() {
-            sessions::unmount_only(&w);
-        }
-    });
-    let w = window.as_weak();
     window.on_submit(move |confirmed| {
         if let Some(w) = w.upgrade() {
             if shredder::active(&w) {
@@ -443,11 +437,7 @@ fn bind(window: &MainWindow) {
         let kind = if shredder::active(&w) {
             "file".to_owned()
         } else if let Some(field) = choices::editing(&w, index) {
-            if field.kind == "mount" {
-                "folder".to_owned()
-            } else {
-                field.kind.to_string()
-            }
+            field.kind.to_string()
         } else {
             return;
         };
@@ -1614,7 +1604,16 @@ mod tests {
         }
         assert!(!visible.contains(&(0, "suspend")));
         assert!(!visible.contains(&(0, "resume")));
-        for (tab, count) in [(0, 6), (1, 6), (2, 8), (3, 5)] {
+        for (tab, expected) in [
+            (0, &["create", "open", "close", "mount", "unmount"][..]),
+            (1, &["create", "mount", "unmount"][..]),
+            (2, &["encrypt", "decrypt"][..]),
+        ] {
+            for name in ["create", "open", "close", "mount", "unmount", "encrypt", "decrypt"] {
+                assert_eq!(visible.contains(&(tab, name)), expected.contains(&name), "{tab} {name}");
+            }
+        }
+        for (tab, count) in [(0, 8), (1, 6), (2, 8), (3, 5)] {
             assert_eq!(visible.iter().filter(|(t, _)| *t == tab).count(), count);
         }
     }

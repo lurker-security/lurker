@@ -176,7 +176,7 @@ points stay in the window. Users can add rows or remove any empty draft.
 The Action menu follows session state. The details sidebar shows the
 selected row, method-specific metadata and key actions. Live inspection
 runs the existing metadata action off the UI thread and discards stale
-results when the selection changes. Unmount Only uses the
+results when the selection changes. Unmount uses the
 session protocol to detach a vault filesystem while keeping the vault open.
 
 Both close-all actions target the displayed tracked sessions after five
@@ -204,7 +204,7 @@ belongs to root. User records are best effort and never grant authority.
 ## UI Rules
 
 - Derive actions and methods from the shared catalog. Vault and Directory group key and metadata actions into one form each. File retains its groups, recipients and signatures. Utilities collects Scramble, Shredder, Generate, Benchmark and Check.
-- Show supported methods as buttons in core forms, with Auto first where available. Open optionally mounts the vault. Close also offers Unmount Only. File drop accepts one regular file.
+- Show supported methods as buttons in core forms, with Auto first where available. Vaults have separate Open, Close, Mount and Unmount actions. Directories use Mount and Unmount. Both support Create. Files use Encrypt and Decrypt. File drop accepts one regular file.
 - Each credential editor keeps its inactive choices only in the current form. Submit the active choice and clear the credential drafts. Never pass secrets as command arguments. Interactive VeraCrypt key operations run the shared action in an unprivileged desktop worker with a private terminal. Only explicit user replies go to the console.
 - Hide hardcoded expert defaults instead of exposing more knobs.
 - Derive create choices from the core's implemented capabilities and use the native OS default. Directory targets hide size and generic cipher fields; fixed native profiles hide alternate ciphers. Show keyfiles and physical-device creation only where the backend supports them.

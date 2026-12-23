@@ -23,7 +23,7 @@ pub fn target(action: Action) -> Field {
         },
     ];
     if matches!(action, Action::Close | Action::Unmount) {
-        options.push(alternative("Mount Point", "folder", "Unmount only"));
+        options.push(alternative("Mount Point", "folder", "Current mount point"));
     }
     Field {
         key: "@source".into(),
@@ -252,11 +252,6 @@ pub fn set_target(field: &mut Field, value: &str) {
 fn refresh(w: &MainWindow) {
     let fields = w.get_fields();
     let target = fields.iter().find(|field| field.key == "@source");
-    w.set_mount_target(
-        target
-            .as_ref()
-            .is_some_and(|f| f.kind == "folder" && f.alternatives.row_count() > 0),
-    );
     w.set_device_target(target.as_ref().is_some_and(|f| f.kind == "device"));
     let auth = fields
         .iter()
@@ -368,13 +363,15 @@ pub fn bind(window: &MainWindow) {
 mod tests {
     use super::*;
     #[test]
-    fn mounted_targets_never_close_and_devices_omit_size() {
-        let mut field = target(Action::Close);
-        activate(&mut field, 2);
-        field.value = "/point".into();
-        assert!(logic::prepare("close", "Automatic", vec![field.clone()], false).is_err());
-        let (args, _) = logic::prepare("unmount", "Automatic", vec![field], false).unwrap();
-        assert_eq!(args, ["unmount", "--", "/point"]);
+    fn mounted_targets_keep_the_selected_action_and_devices_omit_size() {
+        for action in [Action::Unmount, Action::Close] {
+            let mut field = target(action);
+            activate(&mut field, 2);
+            field.value = "/point".into();
+            let name = action.spec().name;
+            let (args, _) = logic::prepare(name, "Automatic", vec![field], false).unwrap();
+            assert_eq!(args, [name, "--", "/point"]);
+        }
 
         let mut field = target(Action::Create);
         set_target(&mut field, "/dev/example");

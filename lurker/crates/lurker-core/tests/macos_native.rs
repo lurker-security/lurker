@@ -106,6 +106,7 @@ impl Drop for Fixture {
 
 fn unmount(target: &Path) -> CommandAction {
     CommandAction::Unmount(UnmountCommand {
+        scope: Default::default(),
         assert_file_vault: false,
         force: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,
@@ -233,6 +234,7 @@ fn lifecycle(kind: VolumeType, cipher: CreateCipher) {
         VolumeType::Apple
     };
     bad(CommandAction::Unmount(UnmountCommand {
+        scope: Default::default(),
         assert_file_vault: false,
         force: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,

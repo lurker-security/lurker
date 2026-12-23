@@ -14,7 +14,7 @@ import "fonts/JetBrainsMono-Medium.ttf";
 export struct Entry { group: string, name: string, title: string, icon: image }
 import { ConsoleDialog } from "console.slint";
 import { Expander } from "expander.slint";
-import { Alternative, Field, Tick, Small, Rule, ChoiceRow, Press, Selector, Editor } from "controls.slint";
+import { Alternative, Field, Small, Rule, ChoiceRow, Press, Selector, Editor } from "controls.slint";
 export { Field, Alternative }
 
 import { CloseAll } from "close-all.slint";
@@ -134,7 +134,6 @@ export component MainWindow inherits Window {
 
     in-out property <bool> can-drop;
     in-out property <bool> device-target;
-    in-out property <bool> mount-target;
     callback expand(int, int);
     callback generate-into(int);
     in-out property <bool> upgrade;
@@ -142,7 +141,6 @@ export component MainWindow inherits Window {
     callback choose-action(string);
     callback choose-method(string);
     callback submit(bool);
-    callback unmount-only();
     callback browse(int);
     callback reset;
     callback devices;
@@ -414,14 +412,6 @@ export component MainWindow inherits Window {
                                         width: field-row.label-width; wrap: word-wrap;
                                         vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
                                     }
-                                    if f.kind == "mount": Rectangle {
-                                        width: 34px * Style.z; height: Style.control-height;
-                                        Tick {
-                                            x: 0; y: (parent.height - self.height) / 2;
-                                            label: "Mount"; checked: f.checked;
-                                            toggle => { f.checked = !f.checked; root.destination-edited(); }
-                                        }
-                                    }
                                     property <bool> locked: root.dialog-live && f.key == "@source";
                                     if locked: PathPreview { height: Style.control-height; path: f.value; directory: root.form-tab == 1; }
                                     if !locked && f.alternatives.length > 0: Expander {
@@ -512,11 +502,7 @@ export component MainWindow inherits Window {
                             enabled: !root.busy;
                             clicked => { if root.session-dialog { root.cancel-dialog(); } else { root.reset(); } }
                         }
-                        if root.action == "close": Press {
-                            y: (parent.height - self.height) / 2; compact: form-keys.width < 420px * Style.z; label: "Unmount Only"; soft: true;
-                            enabled: !root.busy; clicked => { root.unmount-only(); }
-                        }
-                        Press { y: (parent.height - self.height) / 2; compact: form-keys.width < 420px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && !root.mount-target && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; clicked => { root.submit(false); } }
+                        Press { y: (parent.height - self.height) / 2; compact: form-keys.width < 420px * Style.z; primary: true; enabled: !root.busy && !root.mode-blocked && (!root.shredder || root.selected-file != ""); label: root.busy ? "Working…" : root.button-label; clicked => { root.submit(false); } }
                     }
                 }
             }

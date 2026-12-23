@@ -45,13 +45,13 @@ The worker supplies each password prompt through its private terminal adapter.
 lurker create --method luks2 --filesystem ext4 CASE/vault.img --size 1GiB
 lurker mount --method luks2 CASE/vault.img CASE/mnt
 python tools/qa/cases/test-mounted-payload.py write CASE/mnt FIXTURES --third-paper transformer.pdf
-lurker unmount CASE/mnt
+lurker close CASE/vault.img
 lurker mount CASE/vault.img CASE/mnt
 python tools/qa/cases/test-mounted-payload.py append CASE/mnt FIXTURES --third-paper transformer.pdf
-lurker unmount CASE/mnt
+lurker close CASE/vault.img
 lurker mount CASE/vault.img CASE/mnt
 python tools/qa/cases/test-mounted-payload.py verify CASE/mnt FIXTURES --third-paper transformer.pdf
-lurker unmount CASE/mnt
+lurker close CASE/vault.img
 ```
 
 Replace CASE and FIXTURES with verified absolute paths as individual arguments.

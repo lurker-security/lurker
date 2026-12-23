@@ -145,6 +145,7 @@ fn mount(source: &Path, at: &Path, ty: VolumeType, tag: Option<&str>) -> Command
 }
 fn unmount(target: &Path, ty: VolumeType, tag: Option<&str>) -> CommandAction {
     CommandAction::Unmount(UnmountCommand {
+        scope: Default::default(),
         assert_file_vault: false,
         force: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,

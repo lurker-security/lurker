@@ -27,7 +27,7 @@ DEFAULTS = {"Linux": ("luks2", "btrfs"), "Darwin": ("apple", "apfs"), "FreeBSD":
 COMMANDS = {
     "create": ("SOURCE", "method mode size filesystem cipher key-file force member", STORAGE),
     "open": ("SOURCE", "method mode key-file tag member degraded", VAULTS),
-    "close": ("SOURCE", "method mode tag force timeout", VAULTS),
+    "close": ("TARGET", "method mode tag force timeout", VAULTS),
     "mount": ("SOURCE MOUNTPOINT", "method mode key-file tag member degraded", STORAGE),
     "unmount": ("TARGET", "method mode tag timeout", STORAGE),
     "encrypt": ("INPUT OUTPUT", "method passphrase passphrase-file key-file recipient force", FILES),

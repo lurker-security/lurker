@@ -20,13 +20,9 @@ fn label(action: Action, tab: i32) -> &'static str {
 
 fn options(tab: i32, live: Option<&ActiveVolume>, os: &str) -> Vec<Action> {
     let mut choices = match live {
-        None if tab == 0 => vec![Open, Create],
+        None if tab == 0 => vec![Open, Mount, Create],
         None => vec![Mount, Create],
-        Some(v) if tab == 1 => vec![if v.mountpoint.is_some() {
-            Unmount
-        } else {
-            Close
-        }],
+        Some(_) if tab == 1 => vec![Unmount],
         Some(v) => {
             let mut choices = Vec::new();
             if v.mountpoint.is_none() && !v.suspended {

@@ -40,7 +40,6 @@ mkdir vault
 lurker mount vault.img vault
 lurker session status vault
 lurker unmount vault
-lurker open vault.img
 lurker session
 lurker close vault.img
 ```
@@ -50,7 +49,7 @@ lurker close vault.img
 | `open` | Closed | Opened without a filesystem mount |
 | `close` | Opened or mounted | Unmount if necessary, then lock |
 | `mount` | Closed or opened | Mounted |
-| `unmount` | Mounted | Unmounted and locked |
+| `unmount` | Mounted | Vault stays open |
 
 Close refuses busy storage by default. `close --force` requests a forced close on supported backends and can lose unsaved writes. See [noninteractive shutdown](../DIRECTIVES/ENVIRONMENT_SETUP/SHUTDOWN.md) for timed close.
 
@@ -84,7 +83,7 @@ lurker create --method luks2 --mode unprivileged --size 1GiB vault.luks
 mkdir private
 lurker mount --mode=privileged vault.luks private
 lurker session status private
-lurker unmount private
+lurker close private
 ```
 
 - Linux defaults to privileged LUKS1 and LUKS2. VeraCrypt prefers the
@@ -135,7 +134,6 @@ The original stays intact. Use fresh output paths. `--force` permits replacing a
 Lurker opens on **Sessions**. **Vault** and **Directory** share the same
 rows. Select **Device**, **Vault File** or **Directory** under **Kind**.
 Type or browse for the source and mount point, then choose **Action**.
-This menu includes **Suspend** or **Resume** for eligible sessions.
 Use **Add Row** for another target. The **×** at the end of an empty row removes it, even
 when it is the last row. Closing a session removes its row.
 
@@ -152,9 +150,9 @@ to adjust the view from 80% to 250%. Click the percentage to reset it.
   button again to start immediately. **A double-click skips the wait.**
   A forced close can lose unsaved changes. Support depends on the backend.
 
-In **Vault → Open**, leave **Mount** checked to open and mount together.
-Clear it to unlock without mounting. In **Vault → Close**, use **Unmount
-Only** to keep a tracked vault unlocked or **Close Vault** to lock it.
+In **Vault**, **Open** unlocks without mounting. **Mount** unlocks if needed
+and mounts the filesystem. **Unmount** keeps the vault unlocked. **Close**
+unmounts if needed and locks the vault. After unmounting, close by source.
 Unmounting an encrypted directory also closes it.
 
 Choose a method and target in the sidebar forms. **Privileged** and
@@ -190,7 +188,7 @@ Use the sun or moon beside **Lurker** to switch between light and dark. Open the
 lurker create --method veracrypt vault.hc --size 1GiB
 mkdir private
 lurker mount --method veracrypt --mode unprivileged vault.hc private
-lurker unmount private
+lurker close private
 ```
 
 Specify `--method veracrypt` if Lurker cannot identify the volume.
@@ -234,7 +232,7 @@ On NetBSD, identify the intended GPT wedge before using destructive creation:
 ```sh
 sudo lurker create --method cgd --filesystem ufs2 /dev/dkN --force
 sudo lurker mount --method cgd /dev/dkN /mnt/vault
-sudo lurker unmount /mnt/vault
+sudo lurker close /mnt/vault
 ```
 
 Physical CGD recovery parameters live in
@@ -270,7 +268,7 @@ lurker create --method veracrypt --cipher aes ./vault.hc --size 1GiB
 mkdir ./vault-mount
 lurker mount --method veracrypt ./vault.hc ./vault-mount
 lurker session
-lurker unmount ./vault-mount
+lurker close ./vault-mount
 ```
 
 New DragonFly VeraCrypt files use HAMMER2 with the `DATA` label. The filesystem
@@ -295,7 +293,7 @@ still report success and close can stall. Free space on the filesystem that
 holds the container, let any pending close finish, then retry close as needed.
 
 Close a busy mount after stopping its users. If an operation is interrupted,
-retry `lurker unmount` by source or mountpoint to let Lurker check and release
+retry `lurker close` by source to let Lurker check and release
 the journaled resources. After an interrupted create, close by the original
 destination and inspect the staging path reported by Lurker. Keep the original
 image and use the native filesystem recovery tools on a verified copy.
@@ -308,7 +306,7 @@ Specify the size of each member of the two-file mirror.
 lurker create --method raid1c --member ./mirror-b.img ./mirror-a.img --size 1GiB
 mkdir ./mirror-mount
 lurker mount --method raid1c --member ./mirror-b.img ./mirror-a.img ./mirror-mount
-lurker unmount ./mirror-mount
+lurker close ./mirror-mount
 ```
 
 Keep both members and the `.raid1c.json` descriptor. To unlock an existing
@@ -341,7 +339,7 @@ lurker create --method apple ./apple-vault.dmg --size 4GiB
 lurker create --method veracrypt --cipher serpent ./vault.hc --size 4GiB
 mkdir -p "$HOME/vault-mount"
 lurker mount ./vault.dmg "$HOME/vault-mount"
-lurker unmount "$HOME/vault-mount"
+lurker close "$HOME/vault-mount"
 ```
 
 For Apple disk images, use a new file of at least 32 MiB and an empty
@@ -366,7 +364,7 @@ disk image, create it on a supported filesystem and copy it after closing.
 lurker create --method apfs ./native-apfs.dmg --size 1GiB
 mkdir -p ~/vault-mount
 lurker mount --method apfs ./native-apfs.dmg ~/vault-mount
-lurker unmount ~/vault-mount
+lurker close ~/vault-mount
 ```
 
 Lurker detects APFS vaults automatically. The plain image can attach while
@@ -420,7 +418,7 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 | `open` | ✓ | — | — | High | Unlock without mounting |
 | `close` | ✓ | — | — | Critical | Unmount if needed, then lock |
 | `mount` | ✓ | ✓ | — | Critical | Expose a plaintext view |
-| `unmount` | ✓ | ✓ | — | Critical | Unmount and lock |
+| `unmount` | ✓ | ✓ | — | Critical | Keep vault open or close directory |
 | `encrypt` | — | — | ✓ | Critical | Encrypt a file |
 | `decrypt` | — | — | ✓ | Critical | Decrypt a file |
 | `session` | ✓ | ✓ | — | High | List or inspect tracked sessions |

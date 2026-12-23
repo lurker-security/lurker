@@ -72,10 +72,36 @@ impl ActiveVolume {
             target,
             volume_type,
             privilege_mode: self.privilege_mode,
+            scope: Default::default(),
             assert_file_vault: false,
             force: false,
             tag: None,
         }
+    }
+}
+
+impl UnmountCommand {
+    pub(crate) fn mounted_session(&self, volumes: Vec<ActiveVolume>) -> AppResult<ActiveVolume> {
+        let mut matches = volumes.into_iter().filter(|v| {
+            v.mountpoint.is_some()
+                && crate::actions::matches_session(v, &self.target)
+                && (self.volume_type == VolumeType::Auto
+                    || crate::actions::method_name(self.volume_type) == v.method)
+                && self.tag.as_ref().is_none_or(|tag| v.mapper_name == format!("lurker_{tag}"))
+        });
+        let row = matches.next().ok_or_else(|| AppError::new("No matching mounted session."))?;
+        if matches.next().is_some() {
+            return Err(AppError::new("Ambiguous target. Select a single mountpoint."));
+        }
+        if self.scope == crate::CloseScope::Vault && row.directory_method().is_some() {
+            return Err(AppError::new("Use unmount for an encrypted directory."));
+        }
+        if row.privilege_mode != self.privilege_mode
+            || (self.assert_file_vault && !row.source().is_file())
+        {
+            return Err(AppError::new("Mode does not match the mounted vault."));
+        }
+        Ok(row)
     }
 }
 

@@ -404,11 +404,6 @@ impl Request {
         if action == Open && source.is_dir() {
             return Err(AppError::new("Use mount for a directory."));
         }
-        if action == Close && source.is_dir() {
-            return Err(AppError::new(
-                "Use close with the vault source or unmount with a mountpoint.",
-            ));
-        }
         let privilege_mode = if let Some(row) = open_vault.filter(|_|self.requested_mode().is_none()) {
             row.privilege_mode
         } else if close && (kind == VolumeType::Auto
@@ -512,6 +507,7 @@ impl Request {
             })
         } else if close {
             let close = UnmountCommand {
+                scope: if action == Close { CloseScope::Vault } else { CloseScope::Unmount },
                 assert_file_vault: self.requested_mode().is_some(),
                 target: source.clone(),
                 tag,
@@ -614,6 +610,31 @@ mod tests {
             assert_eq!(req.fixed_file_mode("linux", Auto), None);
         }
     }
+    #[test]
+    fn unmount_preserves_the_vault_and_close_requires_a_vault() {
+        let row: ActiveVolume = serde_json::from_value(serde_json::json!({
+            "mapper_name":"lurker_test", "mapper_path":"/dev/mapper/lurker_test",
+            "source_path":"/example/vault", "mountpoint":"/example/view",
+            "method":"luks2", "backend":"cryptsetup", "privilege_mode":"privileged"
+        })).unwrap();
+        for (action, scope) in [("unmount", CloseScope::Unmount), ("close", CloseScope::Vault)] {
+            let Route::Storage(cmd) = route(&[action, "/example/view"]).unwrap() else { panic!() };
+            let wire = serde_json::to_vec(&cmd).unwrap();
+            let CommandAction::Unmount(c) = serde_json::from_slice(&wire).unwrap() else { panic!() };
+            assert_eq!(c.scope, scope);
+            assert_eq!(c.mounted_session(vec![row.clone()]).unwrap(), row);
+            assert!(c.mounted_session(vec![row.clone(), row.clone()]).is_err());
+            let mut stale = row.clone();
+            stale.mountpoint = None;
+            assert!(c.mounted_session(vec![stale]).is_err());
+            let mut directory = row.clone();
+            directory.backend = Some("cryfs".into());
+            directory.method = "cryfs".into();
+            assert_eq!(c.mounted_session(vec![directory]).is_ok(), action == "unmount");
+        }
+        assert!(route(&["unmount", "--method", "luks2", "--timeout", "5", "/example/vault"]).is_err());
+    }
+
     #[test]
     fn authority_selection_is_lazy_and_least_privileged() {
         use vault_modes::preferred_file_mode;

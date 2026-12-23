@@ -1006,6 +1006,7 @@ fn create_common(runtime: &Runtime, c: CreateCommand, output: Output) -> AppResu
             unmount(
                 runtime,
                 UnmountCommand {
+                    scope: Default::default(),
                     assert_file_vault: false,
                     force: false,
                     privilege_mode: initialize_privilege,
