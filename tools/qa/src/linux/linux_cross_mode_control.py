@@ -22,11 +22,11 @@ PAYLOAD = b"Lurker cross-mode regular-file fixture\n"
 
 
 def userspace_directory():
-    """The private CLI environment has no XDG_RUNTIME_DIR. Lurker ignores TMPDIR here."""
-    base = Path("/run/lurker-run")
-    uid = str(os.getuid())
-    root = base / uid if base.exists() else Path("/tmp/lurker") / uid / "lurker-run"
-    return root / "userspace"
+    import pwd
+    home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    if not home.is_absolute():
+        raise ValueError("Invalid login home")
+    return home.resolve(strict=True) / ".lurker/run/userspace"
 
 
 def mounts():

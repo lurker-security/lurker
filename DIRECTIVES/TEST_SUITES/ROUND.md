@@ -346,11 +346,12 @@ before it issues a cleanup command. It never repeats a recorded close.
 
 The platform adapter checks the session directory before the CLI lists
 sessions. It permits an absent or empty private directory. A failed
-query blocks the list. For Linux and BSD, the private CLI environment
-has no `XDG_RUNTIME_DIR`. The adapter checks the system directory first.
-It uses the private temporary path only if the system directory is absent.
-On macOS, it uses the user cache for directory mounts and the user
-temporary directory for session tracking.
+query blocks the list. Use the login account's
+`~/.lurker/run/` and `~/.lurker/session/` on every system. Cases keep a
+private process `HOME` for their other inputs. The executor only observes
+the app directories. It never creates them or changes their permissions.
+The privileged runtime ends in `lurker-run/0/` under `/run` on Linux,
+`/var/run` on BSD and `/private/var/run` on macOS.
 
 The executor saves each grant in `resources.json` in the private case
 directory. It binds the grant to the host, plan, recipe and directory

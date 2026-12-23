@@ -1,4 +1,5 @@
 import os
+import pwd
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -22,7 +23,7 @@ class LoginUserRefusals(unittest.TestCase):
     def test_private_runtime_and_explicit_mode_for_all_operations(self):
         self.assertLessEqual(set(self.session.environment), BUILD_ENVIRONMENT)
         self.assertEqual(self.session.environment['TMPDIR'], str(self.case.work / 'tmp'))
-        self.assertEqual(self.session.runtime, Path('/tmp/lurker') / str(os.getuid()) / 'lurker-run/userspace')
+        self.assertEqual(self.session.runtime, Path(pwd.getpwuid(os.getuid()).pw_dir).resolve() / '.lurker/run/userspace')
         for action in ('create', 'mount', 'close'):
             self.assertEqual(self.session.argv(action, ['entry']),
                              ['/installed/lurker', action, '--method', 'veracrypt', '--mode', 'unprivileged', 'entry'])

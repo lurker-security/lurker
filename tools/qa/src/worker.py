@@ -594,10 +594,6 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         def actions(child):
             return execute_case(child, arguments)
 
-        if identity.system in {"Darwin", "FreeBSD"}:
-            from .interfaces.private_temporary import private_temporary
-            with private_temporary(current, identity, resume="reboot_result" in arguments):
-                return execute_child(current, actions, context=arguments)
         return execute_child(current, actions, context=arguments)
 
     isolated = {}

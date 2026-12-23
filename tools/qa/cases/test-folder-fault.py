@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import pwd
 import shlex
 import sqlite3
 import subprocess
@@ -281,7 +282,7 @@ def main():
             require(result["full_close_exit"] != 0,
                     "Closing with an unflushed directory while full must not report success")
             require("backend close failed" in result["full_close_diagnostic"], "Close failure must be explicit")
-            registry = Path(f"/run/lurker-run/{os.geteuid()}/folders")
+            registry = Path(pwd.getpwuid(os.geteuid()).pw_dir).resolve(strict=True) / ".lurker/run/folders"
             for record in registry.glob("*session-*/session.json"):
                 require(json.loads(record.read_text())["source"] != str(vault), "Closed runtime remains")
             result["runtime_removed"] = True

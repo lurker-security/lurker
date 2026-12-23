@@ -31,11 +31,11 @@ class CrossModeTests(unittest.TestCase):
         self.assertTrue(record["admission_enforced"])
         self.assertFalse(record["ready"])
 
-    def test_session_root_matches_the_installed_cli_in_both_layouts(self):
-        with patch.object(Path, "exists", return_value=True):
-            self.assertEqual(userspace_directory(), Path("/run/lurker-run") / str(os.getuid()) / "userspace")
-        with patch.object(Path, "exists", return_value=False):
-            self.assertEqual(userspace_directory(), Path("/tmp/lurker") / str(os.getuid()) / "lurker-run/userspace")
+    def test_session_root_uses_the_account_home(self):
+        import pwd
+        home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
+        with patch.dict(os.environ, HOME="/other"):
+            self.assertEqual(userspace_directory(), home / ".lurker/run/userspace")
 
     def test_login_mode_binds_a_nested_native_raw_mount_inside_its_session(self):
         with tempfile.TemporaryDirectory() as directory:

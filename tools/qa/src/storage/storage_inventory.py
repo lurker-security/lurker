@@ -49,40 +49,31 @@ def registered_native_mount_matches(identity, mount, system):
 
 
 def runtime_root(name):
-    """Follow the installed CLI in its private environment without XDG_RUNTIME_DIR."""
-    if platform.system() == 'Darwin':
-        import subprocess
-        key = 'DARWIN_USER_CACHE_DIR' if name == 'lurker-run' else 'DARWIN_USER_TEMP_DIR'
-        value = subprocess.check_output(['/usr/bin/getconf', key], stderr=subprocess.DEVNULL, timeout=10)
-        if (not value.startswith(b'/') or not value.endswith(b'\n') or value.count(b'\n') != 1
-                or len(value) > 4096 or b'\0' in value):
-            raise ValueError('The Mac runtime path is invalid')
-        return Path(os.fsdecode(value[:-1])) / name
-    uid = str(os.getuid())
-    base = Path('/run' if platform.system() == 'Linux' else '/var/run') / name
+    """Observe the login account even when the CLI has a private test HOME."""
+    import pwd
+    uid = os.getuid()
     try:
-        info = base.lstat()
-    except FileNotFoundError:
-        temporary = Path('/tmp/lurker')
+        home = Path(pwd.getpwuid(uid).pw_dir)
+    except KeyError as exc:
+        raise ValueError('Missing login account') from exc
+    if name not in ('run', 'session') or not home.is_absolute():
+        raise ValueError('Invalid login runtime')
+    info = home.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != uid or info.st_mode & 0o022:
+        raise ValueError('Unsafe login home')
+    base = home.resolve(strict=True) / '.lurker'
+    for path in (base, base / name):
         try:
-            shared = temporary.lstat()
-            if (not stat.S_ISDIR(shared.st_mode) or shared.st_uid not in {0, os.getuid()}
-                    or not shared.st_mode & stat.S_ISVTX):
-                raise ValueError('The shared temporary directory is unsafe')
-            private = (temporary / uid).lstat()
-            if (not stat.S_ISDIR(private.st_mode) or private.st_uid != os.getuid()
-                    or stat.S_IMODE(private.st_mode) != 0o700):
-                raise ValueError('The private temporary directory is unsafe')
+            info = path.lstat()
         except FileNotFoundError:
-            pass
-        return temporary / uid / name
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o1777 != 0o1777:
-        raise ValueError('The system runtime directory is unsafe')
-    return base / uid
+            break
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != uid or stat.S_IMODE(info.st_mode) != 0o700:
+            raise ValueError('Unsafe Lurker directory')
+    return base / name
 
 
 def directory_runtime():
-    return runtime_root('lurker-run') / 'folders'
+    return runtime_root('run') / 'folders'
 
 
 def case_sessions(vault, point):
@@ -138,9 +129,8 @@ class PlatformAdapter:
 
     def session_tracking(self):
         """Listing can change stale entries. Check for an idle tracking directory first."""
-        import subprocess
         try:
-            root = runtime_root('lurker-session')
+            root = runtime_root('session')
             try:
                 descriptor = os.open(root, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
             except FileNotFoundError:
@@ -153,7 +143,7 @@ class PlatformAdapter:
                     return 'empty' if next(entries, None) is None else 'occupied'
             finally:
                 os.close(descriptor)
-        except (OSError, ValueError, subprocess.SubprocessError):
+        except (OSError, ValueError):
             return 'unavailable'
 
     def inventory(self, case, inputs, identity, environment, label):

@@ -27,11 +27,11 @@ class GuardianRegistryTests(unittest.TestCase):
         self.assertEqual(OBSERVE["COMPONENT"], Path("/usr/local") / FREEBSD_BINARY)
         self.assertEqual(GUARDIAN, str(OBSERVE["COMPONENT"]))
 
-    def test_only_the_system_sticky_directory_may_be_shared(self):
+    def test_shared_runtime_parents_are_rejected(self):
         path = OBSERVE["REGISTRY"]
         shared = Path("/var/run/lurker-run")
         check = OBSERVE["protected"]
-        metadata = {shared: (0, 0o1777)}
+        metadata = {shared: (0, 0o700)}
 
         def inspect(entry):
             uid, mode = metadata.get(entry, (0, 0o700))
@@ -40,7 +40,7 @@ class GuardianRegistryTests(unittest.TestCase):
         with patch.object(Path, "resolve", return_value=path), patch.object(Path, "lstat", inspect), \
              patch.object(Path, "is_dir", return_value=True):
             self.assertEqual(check(path, directory=True), path)
-            for entry, values in ((shared, (0, 0o777)), (shared, (50, 0o1777)),
+            for entry, values in ((shared, (0, 0o1777)), (shared, (0, 0o777)), (shared, (50, 0o1777)),
                                   (path.parent, (0, 0o1777)), (path, (0, 0o770))):
                 with patch.dict(metadata, {entry: values}), self.assertRaises(ValueError):
                     check(path, directory=True)
