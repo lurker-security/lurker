@@ -78,8 +78,7 @@ for each fixture. Keep [build allocations](../BUILD_AND_PACKAGING/CHECKS.md#buil
 out of the QA calculation.
 
 Use one short, private `TMPDIR` per host and round, including saved-package runs.
-Version 2 creates `l-*` under the configured `temp_root` with mode `0700`.
-Version 1 creates `ll-*` under the resolved `/var/tmp` directory.
+Create `l-*` under the configured `temp_root` with mode `0700`.
 Check the recorded path against the assigned parent before cleanup.
 If the worker cannot allocate or verify the directory, block the affected work before execution.
 Keep this path short to stay within the native Unix socket address limit.
