@@ -6,6 +6,7 @@
 .antigravity
 .idea
 *.iml
+.envrc
 
 # Cargo build output (workspace and standalone crates)
 target/
