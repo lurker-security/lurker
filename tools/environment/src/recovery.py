@@ -20,7 +20,7 @@ PACKAGE_PROCESSES = {
 }
 
 
-def observe_recovery(root, request_sha256, token, *, reconcile_resources=False, temp_root="/tmp"):
+def observe_recovery(root, request_sha256, token, *, reconcile_resources=False, temp_root=None):
     root = private_directory(root)
     claim = read_json(root / "claim.json")
     if claim["module"] != "lurker_lab.environment.worker" or claim["request_sha256"] != request_sha256 or claim["token"] != token:
@@ -117,7 +117,7 @@ def recover(site, host, identity, operation):
     job_root = str(setup_directory(roots, operation))
     observed = transport.python(request["python"], REMOTE_PROBE,
                                 [remote_tools, artifact["sha256"], job_root, sha256_file(request_path),
-                                 request["token"], roots.get("temp_root", "/tmp")])
+                                 request["token"], roots["temp_root"]])
     proof = json.loads(observed.stdout)
     record = {"schema": 1, "operation": operation, "host_id": host.id, "identity": identity.record(),
               "tools_commit": version["commit"], "proof": proof, "status": "blocked"}

@@ -1,5 +1,7 @@
 """Fixed NetBSD shutdown hook for the ZFS pool in one assigned test."""
 
+from .scratch import NETBSD_PRIVATE_TMP
+
 HOOK_PATH = '/etc/rc.d/lurker_qa_zfs'
 REQUEST_NAME = 'n06-zfs-export.request'
 RECEIPT_NAME = 'n06-zfs-export.receipt'
@@ -78,15 +80,7 @@ set +u
 . /etc/rc.conf
 set -u
 checkyesno do_rcshutdown
-for path in /srv /srv/build /srv/build/lurker /srv/build/lurker/protected; do
-    test ! -L "$path"
-    test "$(find "$path" -prune -type d -user root -group wheel ! -perm -0020 ! -perm -0002 -print)" = "$path"
-done
-scratch=/srv/build/lurker/protected/tmp
-test -d "$scratch" || mkdir -m 700 "$scratch"
-test ! -L "$scratch"
-test "$(find "$scratch" -prune -type d -user root -group wheel -perm 0700 -print)" = "$scratch"
-proposed=$(mktemp "$scratch/zfs-hook.XXXXXXXX")
+''' + NETBSD_PRIVATE_TMP + r'''proposed=$(mktemp "$scratch/zfs-hook.XXXXXXXX")
 stage=
 trap 'rm -f "$proposed"; if [ -n "$stage" ]; then rm -f "$stage"; fi' EXIT
 cat > "$proposed"

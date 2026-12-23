@@ -10,6 +10,7 @@ from lurker_lab.common.checks.probes import capability
 from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import atomic_json
+from lurker_lab.common.scratch import NETBSD_PRIVATE_TMP
 from .packages import command
 from .profiles import bsd_python
 from .protected_install import trusted_path
@@ -140,7 +141,7 @@ X11_SETS = {
 }
 INSTALL_X11 = r'''
 set -eu
-archive=$(/usr/bin/mktemp /var/tmp/lurker-x11.XXXXXXXX)
+''' + NETBSD_PRIVATE_TMP + r'''archive=$(/usr/bin/mktemp "$scratch/lurker-x11.XXXXXXXX")
 trap '/bin/rm -f "$archive"' EXIT
 trap 'exit 1' HUP INT TERM
 /bin/cat > "$archive"

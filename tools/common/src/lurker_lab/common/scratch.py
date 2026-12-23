@@ -28,3 +28,15 @@ def scratch_root():
     if not path.is_absolute() or ".." in path.parts or path.is_symlink():
         raise ValueError("Unsafe temporary directory")
     return private_directory(path).resolve(strict=True)
+
+
+NETBSD_PRIVATE_TMP = r'''umask 077
+for path in /srv /srv/build /srv/build/lurker /srv/build/lurker/protected; do
+    test ! -L "$path"
+    test "$(/usr/bin/find "$path" -prune -type d -user root -group wheel ! -perm -0020 ! -perm -0002 -print)" = "$path"
+done
+scratch=/srv/build/lurker/protected/tmp
+test -d "$scratch" || /bin/mkdir -m 700 "$scratch"
+test ! -L "$scratch"
+test "$(/usr/bin/find "$scratch" -prune -type d -user root -group wheel -perm 0700 -print)" = "$scratch"
+'''
