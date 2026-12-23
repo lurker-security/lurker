@@ -1383,7 +1383,7 @@ fn drain_filesystem(tools: &Tools, dir: &Path, session: &Session) -> AppResult<(
         let deadline = Instant::now() + DRAIN_TIMEOUT;
         while process_alive(process) {
             if Instant::now() >= deadline {
-                return Err(AppError::new("Filesystem is still flushing. The encrypted image remains open; retry unmount after it finishes."));
+                return Err(AppError::new("Filesystem is still flushing. The encrypted image remains open. To lock it, retry close by source after flushing finishes."));
             }
             thread::sleep(Duration::from_millis(25));
         }
@@ -2131,7 +2131,7 @@ pub fn check_privileged_conflicts(command: &CommandAction) -> AppResult<()> {
     let identity = fs::metadata(&source).ok().map(|m| (m.dev(), m.ino()));
     for (_, s) in sessions_in(&runtime_path()?)? {
         if s.source == source || identity == Some((s.source_device, s.source_inode)) {
-            return Err(AppError::new("Container has an active unprivileged session. Unmount it before using the privileged route."));
+            return Err(AppError::new("Container has an active unprivileged session. Close it before using the privileged route."));
         }
     }
     Ok(())

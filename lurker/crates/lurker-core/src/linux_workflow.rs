@@ -877,7 +877,7 @@ fn assert_file_not_attached(ctx: &mut AppContext, source: &File) -> AppResult<()
         .iter()
         .any(|(_, backing)| *backing == identity)
     {
-        return Err(AppError::new("Container is already attached to a kernel loop device. Unmount it before opening it again."));
+        return Err(AppError::new("Container is already attached to a kernel loop device. Close it before opening it again."));
     }
     Ok(())
 }

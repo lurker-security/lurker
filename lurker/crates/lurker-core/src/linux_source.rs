@@ -43,7 +43,7 @@ pub(crate) fn lock_file_source(path: &Path) -> AppResult<File> {
     }
     // SAFETY: source owns this live file descriptor. Closing it releases flock.
     if unsafe { libc::flock(source.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-        return Err(AppError::new("Container is already in use or another operation is starting. Unmount it before opening it again."));
+        return Err(AppError::new("Container is already in use or another operation is starting. Close it before opening it again."));
     }
     verify_path_identity(&source, path)?;
     Ok(source)

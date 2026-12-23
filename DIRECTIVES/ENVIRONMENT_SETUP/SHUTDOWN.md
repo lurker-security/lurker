@@ -20,7 +20,7 @@ container file. Native hooks require existing administrator authority and an
 administrator-owned CLI installation and vault source parent hierarchy. Run
 login-user directory backends and Linux user-mode VeraCrypt as the account
 that opened the vault, with its runtime directory available. Use manual
-`unmount` for tagged mappings or physical devices.
+`close` for tagged mappings or physical devices.
 
 The hook option `--timeout` limits how long the caller waits, in seconds.
 For shutdown, export the same `LURKER_SHUTDOWN_DEADLINE` (Unix seconds)
