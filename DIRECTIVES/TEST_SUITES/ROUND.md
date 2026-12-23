@@ -5,6 +5,16 @@ and the [installed product scope](SCOPE.md). `TEST_ROOT` is the coordinator
 test directory. The [default](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout)
 is `/srv/build/lurker/workspace/test`.
 
+Keep jobs in `workspace/test/` and host evidence in `workspace/results/`.
+On macOS, use `/opt/srv/build/lurker/` as the base. Root owns the private
+storage fixtures in `protected/lab/` and the root checks in `protected/tmp/`.
+Standalone checks use the same defaults. Keep failed backing files in
+their original job directory. Never move an image with an open resource.
+
+On Gentoo, set `LURKER_FEATURE_RECEIPTS` to
+`workspace/results/<run>/gentoo/features/` below the base.
+The standalone feature check selects a new run name if the variable is absent.
+
 ## Package console
 
 Run this command in Bash from the repository root. Replace `BUILD_ID` with

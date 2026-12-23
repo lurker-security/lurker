@@ -4,6 +4,7 @@
 No storage operation runs until --binary and --backend are explicitly supplied.
 The runner never force-unmounts, detaches devices itself, or repairs storage.
 """
+import runpy
 import argparse
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
@@ -212,6 +213,24 @@ def administrator_executable(path):
         if metadata.st_uid != 0 or metadata.st_mode & 0o022:
             raise ValueError("Native authorization requires administrator-owned paths: " + str(entry))
     return path
+
+
+PROTECTED_LAB = Path('/srv/build/lurker/protected/lab')
+
+
+def check_protected_root(parser, options):
+    if options.root is None:
+        return
+    root = options.root.resolve(strict=True)
+    if not root.is_relative_to(PROTECTED_LAB) or not root.is_dir():
+        parser.error("--root must name a protected lab directory")
+    directory = root
+    while directory != PROTECTED_LAB:
+        info = directory.lstat()
+        if info.st_uid != 0 or info.st_mode & 0o022:
+            parser.error("--root must be under administrator control")
+        directory = directory.parent
+    options.root = root
 
 
 def validate_full_storage(parser, options):
@@ -504,12 +523,12 @@ def terminal(args, password, timeout, log):
 class Suite:
     def __init__(self, options):
         self.options = options
-        parent = Path(options.root).resolve()
-        if parent == Path("/tmp").resolve():
-            parent = parent / "lurker"
-            parent.mkdir(mode=0o1700, exist_ok=True)
-            if parent.is_symlink() or parent.stat().st_uid not in (0, os.geteuid()) or not parent.stat().st_mode & 0o1000:
-                raise ValueError("Unsafe temporary directory")
+        self.standalone = None
+        if options.root is None:
+            self.standalone = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))
+            parent = self.standalone["fixture_parent"]()
+        else:
+            parent = Path(options.root).resolve(strict=True)
         if not parent.is_dir():
             raise ValueError("--root must name an existing parent directory")
         self.root = Path(tempfile.mkdtemp(prefix="lurker-conformance-", dir=parent))
@@ -1097,7 +1116,7 @@ def parse_args(argv=None):
                         help="Exercise recovery after a native unmount of the owned DragonFly VeraCrypt fixture")
     parser.add_argument("--native-folder-authorization", action="store_true",
                         help="Authorize native DragonFly directory operations with sudo -n; Go/Cryptomator create and all payload I/O stay in the login session")
-    parser.add_argument("--root", default="/tmp", help="Existing parent; a new private child is always allocated")
+    parser.add_argument("--root", help="Existing parent for a new private fixture")
     parser.add_argument("--report-root", type=Path,
                         help="Separate existing parent for reports/logs, outside the filesystem being exhausted")
     parser.add_argument("--mount-root", type=Path,
@@ -1184,6 +1203,12 @@ def parse_args(argv=None):
     return options
 
 
+def result_path(suite):
+    if suite.standalone and not getattr(suite.options, 'report_root', None):
+        return suite.standalone["publish_json"](Path(suite.root.name) / "result.json", worker_report(suite))
+    return suite.report_root / "result.json"
+
+
 def worker_report(suite):
     """Keep private fixture logs accessible to the original worker after sudo."""
     logs = {}
@@ -1210,7 +1235,7 @@ def main(argv=None):
             return 0 if result["status"] == "passed" else 1
         print(json.dumps({"schema": SCHEMA, "status": result["status"], "backend": result["backend"],
                           "counts": result["counts"], "duration_seconds": result["duration_seconds"],
-                          "result": str(suite.report_root / "result.json"), "diagnostic": result.get("diagnostic")}))
+                          "result": str(result_path(suite)), "diagnostic": result.get("diagnostic")}))
         return 0 if result["status"] == "passed" else 1
     except (OSError, ValueError) as error:
         print(json.dumps({"schema": SCHEMA, "status": "error" if started else "blocked", "diagnostic": str(error)}))

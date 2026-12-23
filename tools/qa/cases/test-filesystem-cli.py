@@ -4,6 +4,7 @@
 Uses the established conformance terminal prompt handling. Every invocation
 allocates a fresh private fixture and retains receipt/logs, including failures.
 """
+import runpy
 import argparse
 import errno
 import hashlib
@@ -559,7 +560,7 @@ def main():
     parser.add_argument("--credential", choices=("password", "keyfile"), default="password")
     parser.add_argument("--auto-detect", action="store_true", help="Reopen with --type auto")
     parser.add_argument("--filesystem", help="Create selection; backing-store label only for directory engines")
-    parser.add_argument("--root", type=Path, default=Path(tempfile.gettempdir()))
+    parser.add_argument("--root", type=Path)
     parser.add_argument("--mount-root", type=Path,
                         help="Separate plaintext mount parent for directory backing-store tests")
     parser.add_argument("--mountpoint", type=Path,
@@ -625,7 +626,8 @@ def main():
             metadata = path.lstat()
             if metadata.st_uid != 0 or metadata.st_mode & 0o022 or stat.S_ISLNK(metadata.st_mode):
                 raise ValueError("Privileged CLI and every ancestor must be administrator-controlled")
-    parent = args.root.resolve(strict=True)
+    paths = runpy.run_path(str(Path(__file__).with_name("lab_paths.py"))) if args.root is None else None
+    parent = paths["fixture_parent"]() if paths else args.root.resolve(strict=True)
     directory = Path(tempfile.mkdtemp(prefix="lurker-fs-cli-", dir=parent))
     directory.chmod(0o700)
     if args.mountpoint:
@@ -783,6 +785,8 @@ def main():
         result["mount_remaining"] = mount_present()
         result["finished"] = time.time()
         atomic_json(receipt, result)
+    if paths:
+        receipt = paths["publish_json"](Path(directory.name) / "result.json", result)
     print(json.dumps({"status": result["status"], "receipt": str(receipt),
                       "cases": len(result["cases"]), "mount_remaining": result["mount_remaining"]}))
     return 0 if result["status"] == "passed" and not result["mount_remaining"] else 1

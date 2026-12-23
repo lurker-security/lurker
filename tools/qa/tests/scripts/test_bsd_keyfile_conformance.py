@@ -20,6 +20,7 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="lurker-keyfile-selftest-", dir=scratch_root())
         self.addCleanup(self.temporary.cleanup)
         self.parent = Path(self.temporary.name).resolve()
+        self.enterContext(patch.object(HARNESS.BASE, "PROTECTED_LAB", self.parent))
         os.chown(self.parent, -1, os.getegid())
 
     def suite(self, backend="geli"):
@@ -215,10 +216,10 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     HARNESS.parse_args(self.arguments())
 
-    def test_parser_requires_exact_sha_and_private_tmp_parent(self):
+    def test_parser_requires_exact_sha_and_protected_lab_parent(self):
         with patch.object(HARNESS.platform, "system", return_value="FreeBSD"), patch.object(
                 HARNESS.os, "geteuid", return_value=0), patch.object(HARNESS, "private_binary"):
-            for extra in [["--commit", "main"], ["--root", "/"], ["--timeout", "nan"], ["--size-gb", "NaN"], ["--size-gb", "100"]]:
+            for extra in [["--commit", "main"], ["--root", "/"], ["--root", "/tmp"], ["--timeout", "nan"], ["--size-gb", "NaN"], ["--size-gb", "100"]]:
                 with self.assertRaises(SystemExit):
                     HARNESS.parse_args(self.arguments(*extra))
             options = HARNESS.parse_args(self.arguments())

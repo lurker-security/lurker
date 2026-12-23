@@ -2,7 +2,7 @@
 """Reuse native CLI conformance with binary keyfile-only VeraCrypt credentials.
 
 Requires an explicit CLI artifact and a dedicated test host. Fixtures stay in
-the chosen private /tmp parent; failures retain evidence and never force-close.
+the assigned lab directory. Keep evidence after a failure. Never force a close.
 """
 import importlib.util
 import json
@@ -55,7 +55,7 @@ def main(argv=None):
         print(json.dumps({"schema": 1, "status": result["status"], "backend": "veracrypt",
                           "authentication": result["authentication"], "counts": result["counts"],
                           "duration_seconds": result["duration_seconds"],
-                          "result": str(suite.report_root / "result.json"), "diagnostic": result.get("diagnostic")}))
+                          "result": str(conformance.result_path(suite)), "diagnostic": result.get("diagnostic")}))
         return 0 if result["status"] == "passed" else 1
     except (OSError, ValueError) as error:
         print(json.dumps({"schema": 1, "status": "blocked", "diagnostic": str(error)}))

@@ -41,3 +41,53 @@ def protected(area='lab'):
 
 def fixture_parent():
     return protected() if os.geteuid() == 0 else workspace()
+
+
+def publish_json(relative, value):
+    """Publish one new standalone receipt. Only the workspace owner writes it."""
+    import json
+
+    relative = Path(relative)
+    if relative.is_absolute() or '..' in relative.parts or relative.suffix != '.json':
+        raise ValueError('Expected a relative evidence file name')
+    data = (json.dumps(value, indent=2, ensure_ascii=False) + '\n').encode()
+
+    def write():
+        parent = workspace('results')
+        for name in relative.parts[:-1]:
+            parent /= name
+            parent.mkdir(mode=0o700, exist_ok=True)
+            info = parent.lstat()
+            if info.st_mode != 0o40700 or info.st_uid != os.getuid():
+                raise ValueError('Unsafe evidence directory')
+        path = parent / relative.name
+        temporary = path.with_suffix('.tmp')
+        with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as stream:
+            stream.write(data)
+        try:
+            os.link(temporary, path)
+        finally:
+            temporary.unlink()
+
+    if os.geteuid() == 0:
+        import pwd
+        protected()
+        info = (BASE / 'workspace').lstat()
+        if info.st_mode != 0o40700 or info.st_uid == 0:
+            raise ValueError('Expected the private login workspace')
+        account = pwd.getpwuid(info.st_uid)
+        pid = os.fork()
+        if pid == 0:
+            try:
+                os.setgroups([])
+                os.setgid(account.pw_gid)
+                os.setuid(account.pw_uid)
+                write()
+            except BaseException:
+                os._exit(1)
+            os._exit(0)
+        if os.waitpid(pid, 0)[1] != 0:
+            raise OSError('The login user could not publish the evidence')
+    else:
+        write()
+    return BASE / 'workspace/results' / relative

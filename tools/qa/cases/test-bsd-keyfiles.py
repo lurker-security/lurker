@@ -2,7 +2,7 @@
 """Binary-keyfile CLI conformance for GELI, PEFS and DragonFly LUKS1.
 
 Reuse the qualified native CLI/PTY workload suite. Only fresh private children
-of /tmp are used. Full evidence is retained; no forced unmount, native detach,
+of the protected lab directory are used. Keep all evidence. No forced unmount, native detach,
 repair, package installation or automatic recovery is performed by this script.
 """
 import argparse
@@ -256,7 +256,7 @@ def parse_args(argv=None):
     parser.add_argument("--cipher", choices=["aes", "serpent", "twofish"],
                         help="LUKS1 create cipher (default AES)")
     parser.add_argument("--commit", required=True, help="Verified exact full source Git SHA of the supplied CLI")
-    parser.add_argument("--root", type=Path, default=Path("/tmp"))
+    parser.add_argument("--root", type=Path)
     parser.add_argument("--payload", type=Path, help="Directory containing the fixed mounted payload files")
     parser.add_argument("--size-gb", default="0.125")
     parser.add_argument("--timeout", type=float, default=180)
@@ -275,9 +275,7 @@ def parse_args(argv=None):
             raise InvalidOperation
     except InvalidOperation:
         parser.error("Disposable file images must be between 0.0625 and 1 GiB")
-    options.root = options.root.resolve(strict=True)
-    if not options.root.is_dir() or not options.root.is_relative_to(Path("/tmp").resolve()):
-        parser.error("--root must name an existing directory beneath /tmp")
+    BASE.check_protected_root(parser, options)
     if options.payload is not None:
         options.payload = options.payload.resolve()
         if not options.payload.is_dir():
@@ -300,7 +298,7 @@ def main(argv=None):
         print(json.dumps({"schema": 1, "suite": result["suite"], "status": result["status"],
                           "backend": result["backend"], "authentication": result["authentication"],
                           "source_commit": result["source_commit"], "counts": result["counts"],
-                          "duration_seconds": result["duration_seconds"], "result": str(suite.root / "result.json"),
+                          "duration_seconds": result["duration_seconds"], "result": str(BASE.result_path(suite)),
                           "diagnostic": result.get("diagnostic")}))
         return 0 if result["status"] == "passed" else 1
     except (OSError, ValueError) as error:

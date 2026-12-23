@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Actual CLI RAID1C conformance on fresh private /tmp file members.
+"""Actual CLI RAID1C conformance on private file members in the lab.
 
 Run as root on a disposable OpenBSD guest with an exact CLI artifact and source
 SHA. Requires test-backends.py beside this script for its qualified PTY/password
@@ -632,7 +632,7 @@ def parse_args(argv=None):
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--worker-report", action="store_true", help="Return the result and private logs as JSON")
     parser.add_argument("--commit", required=True, help="Exact full source Git SHA of the supplied CLI artifact")
-    parser.add_argument("--root", type=Path, default=Path("/tmp"))
+    parser.add_argument("--root", type=Path)
     parser.add_argument("--size-gb", default="0.125", help="Size per member, at least 0.0625 GiB")
     parser.add_argument("--timeout", type=float, default=180)
     parser.add_argument("--long-parent", action="store_true", help="Put encrypted members and descriptor beneath a120-character directory; keep native mountpoints short")
@@ -660,9 +660,7 @@ def parse_args(argv=None):
         options.firefox = options.firefox.resolve()
         if not options.firefox.is_file() or not os.access(options.firefox, os.X_OK):
             parser.error("--firefox requires an executable Firefox")
-    options.root = options.root.resolve(strict=True)
-    if not options.root.is_dir() or not options.root.is_relative_to(Path("/tmp").resolve()):
-        parser.error("--root must be an existing directory beneath /tmp")
+    BASE.check_protected_root(parser, options)
     options.binary = options.binary.resolve(strict=True)
     private_binary(options.binary)
     options.backend = "raid1c"; options.cipher = "aes"; options.auto_detect = True
@@ -687,7 +685,7 @@ def main(argv=None):
             return 0 if result["status"] == "passed" else 1
         print(json.dumps({"schema": 1, "suite": result["suite"], "status": result["status"],
                           "source_commit": result["source_commit"], "counts": result["counts"],
-                          "duration_seconds": result["duration_seconds"], "result": str(suite.root / "result.json"),
+                          "duration_seconds": result["duration_seconds"], "result": str(BASE.result_path(suite)),
                           "diagnostic": result.get("diagnostic"), "cleanup_diagnostic": result.get("cleanup_diagnostic")}))
         return 0 if result["status"] == "passed" else 1
     except (OSError, ValueError) as error:
