@@ -131,7 +131,6 @@ def netbsd_package(prefix, work, files, version, description, paths):
     build_info.chmod(0o644)  # pkg_create preserves this mode for +BUILD_INFO.
     plist = work / "plist"
     plist.write_text("@owner root\n@group wheel\n" + "\n".join(files) + "\n")
-    with plist.open("a") as listing:
     args = ["/usr/sbin/pkg_create", "-c", "-Encrypted storage manager", "-d", "-" + description,
             "-B", str(build_info), "-f", str(plist), "-p", str(prefix), "-I", PREFIXES["NetBSD"],
             "-u", "root", "-g", "wheel"]
@@ -170,7 +169,6 @@ def openbsd_package(prefix, work, files, version, description, libraries, paths)
     prefix.rename(destination)
     plist = work / "plist"
     plist.write_text("@owner root\n@group wheel\n" + "\n".join(files) + "\n")
-    with plist.open("a") as listing:
     ports = work / "ports"
     ports.mkdir()
     args = ["/usr/sbin/pkg_create", "-B", str(root), "-p", install, "-D", "FULLPKGPATH=security/lurker",

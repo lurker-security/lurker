@@ -1,6 +1,7 @@
 import hashlib
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import sys
@@ -18,6 +19,23 @@ SPEC.loader.exec_module(BSD)
 
 
 class NativeDependencyTests(unittest.TestCase):
+    def test_fresh_packages_have_no_service_hooks(self):
+        for system in ("FreeBSD", "DragonFly", "NetBSD", "OpenBSD"):
+            with self.subTest(system=system), tempfile.TemporaryDirectory() as temp, \
+                    patch.object(BSD, "command", return_value="test"):
+                work = Path(temp)
+                prefix = work / "prefix"
+                prefix.mkdir()
+                args = (prefix, work, ["bin/lurker"], "1.0.0", "Lurker")
+                if system == "NetBSD":
+                    BSD.netbsd_package(*args, [])
+                elif system == "OpenBSD":
+                    BSD.openbsd_package(*args, {}, [])
+                else:
+                    BSD.pkg_package(system, *args, [])
+                    self.assertNotIn("scripts", json.loads((work / "meta/+MANIFEST").read_text()))
+                self.assertEqual((work / "plist").read_text(), "@owner root\n@group wheel\nbin/lurker\n")
+
     def test_freebsd_uses_the_native_pefs_utility_owner(self):
         manifest = {"selected_backends": ["pefs"], "host_tools": {"pefs": "/usr/local/sbin/pefs"},
                     "native_dependencies": []}
