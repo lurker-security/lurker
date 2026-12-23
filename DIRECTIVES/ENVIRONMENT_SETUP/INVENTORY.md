@@ -91,6 +91,16 @@ starts. Host locks, package transactions, privileged fixtures and recovery
 records use `/srv/build/lurker/protected/lab/`. On macOS the base is
 `/opt/srv/build/lurker/`. The lock directory `active/` is private to root.
 Keep the complete tree while a lock, mount or recovery is active.
+Automatic retention can remove individual jobs. It cannot remove the lab,
+the workspace root or the protected tree.
+
+Before manual cleanup, stop new jobs on all machines. Run the read-only
+`tools/check-cleanup.py` on the coordinator and each target as root. Use
+an administrator-controlled Python interpreter in isolated mode. The check
+reads the local mount table, locks, package claims, transaction records
+and recovery records. It also checks the login account's FUSE test mounts.
+A nonzero exit blocks cleanup. Keep jobs stopped until cleanup is complete.
+The check covers the standard paths only. Check custom output roots separately.
 
 Packages and their databases, device changes, system logs and product
 files keep their native locations. Before the workspace exists, first

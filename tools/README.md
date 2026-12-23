@@ -146,6 +146,12 @@ cleanup. Each defaults to five. A repeated full run uses one test slot.
 A pilot, a campaign and an incomplete collection have separate retention rules.
 Copy reports that you want to keep before the next cleanup.
 
+Before manual cleanup of a full lab tree, stop new jobs. Check every machine
+with [the cleanup guard](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md).
+Use the trusted system Python path for that machine. For example, run
+`sudo -n /usr/bin/python3 -ISB - < tools/check-cleanup.py` from a trusted
+checkout on Linux. The check deletes nothing. A nonzero exit blocks cleanup.
+
 [Test inventory](../docs/qa/TEST_CASES.html) · [QA guide](../DIRECTIVES/TEST_SUITES/README.md) · [Report format](../DIRECTIVES/TEST_SUITES/REPORT.md)
 
 ## Other files in tools/

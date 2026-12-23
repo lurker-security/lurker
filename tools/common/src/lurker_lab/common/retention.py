@@ -36,6 +36,13 @@ def remove_tree(root):
     if root.is_absolute() and ".." not in root.parts and len(root.parents) >= 3:
         base = root.parents[2]
         root = base.resolve(strict=True) / root.relative_to(base)
+    # Expiration owns individual operations. It must never clear the lab,
+    # its login workspace or the administrator records.
+    for base in (root, *root.parents):
+        if base.parts[-3:] == ("srv", "build", "lurker"):
+            relative = root.relative_to(base)
+            if relative.parts in ((), ("workspace",)) or relative.parts[:1] == ("protected",):
+                raise ValueError(f"refusing full lab cleanup at {root}")
     info = root.lstat()
     if (not stat.S_ISDIR(info.st_mode) or root.resolve() != root or info.st_uid != os.getuid()
             or info.st_mode & 0o077 or not shutil.rmtree.avoids_symlink_attacks):
