@@ -251,7 +251,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         else:
             recipes = ((freebsd_guardian, {"tool.gcc14", "tool.python", "tool.make", "tool.pkg-config", "tool.readelf"}),)
         for module, required in recipes:
-            label = "Prepare " + module.ROLE.replace("-", " ")
+            label = "Prepare FreeBSD filesystem helper" if identity.system == "FreeBSD" else "Prepare Linux filesystem helper"
             if request["action"] != "doctor":
                 atomic_json(job / "progress.json", {"detail": label, "step": label})
             blocked_build = sorted(name for name in required if observed_capabilities.get(name, {}).get("status") != "ready")
