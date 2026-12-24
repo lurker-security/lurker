@@ -46,8 +46,22 @@ link = pathlib.Path('/dev/puffs')
 config = pathlib.Path('/etc/sysctl.conf')
 
 
+def managed_group():
+    try:
+        return grp.getgrnam(group_name)
+    except KeyError:
+        return None
+
+
+def group_label(gid):
+    try:
+        return grp.getgrgid(gid).gr_name
+    except KeyError:
+        return f'unmapped GID {gid}'
+
+
 def observe():
-    group = next((entry for entry in grp.getgrall() if entry.gr_name == group_name), None)
+    group = managed_group()
     boot = {}
     if config.exists():
         for line in config.read_text().splitlines():
@@ -67,9 +81,9 @@ def observe():
         'at_boot': boot.get('vfs.generic.usermount'),
         'sbmax': int(subprocess.check_output(['/sbin/sysctl', '-n', 'kern.sbmax'])),
         'sbmax_at_boot': int(boot.get('kern.sbmax', 0)),
-        'device_group': grp.getgrgid(device_info.st_gid).gr_name,
+        'device_group': group_label(device_info.st_gid),
         'device_mode': stat.S_IMODE(device_info.st_mode),
-        'link_group': grp.getgrgid(link_info.st_gid).gr_name,
+        'link_group': group_label(link_info.st_gid),
         'link_mode': stat.S_IMODE(link_info.st_mode),
         'member': bool(group and group.gr_gid in os.getgrouplist(account.pw_name, account.pw_gid)),
         'login_access': access,
@@ -77,17 +91,19 @@ def observe():
 
 
 def apply_settings():
-    assert stat.S_ISCHR(device.stat().st_mode) and device.stat().st_uid == 0
+    info = device.lstat()
+    assert stat.S_ISCHR(info.st_mode) and info.st_uid == 0
     assert link.is_symlink() and os.readlink(link) == 'putter' and link.lstat().st_uid == 0
-    if group_name not in {entry.gr_name for entry in grp.getgrall()}:
+    group = managed_group()
+    if group is None:
         subprocess.run(['/usr/sbin/groupadd', group_name], check=True, capture_output=True)
-    group = grp.getgrnam(group_name)
+        group = grp.getgrnam(group_name)
     old_groups = set(os.getgrouplist(account.pw_name, account.pw_gid))
     if group.gr_gid not in old_groups:
-        names = {grp.getgrgid(gid).gr_name for gid in old_groups} | {group_name}
-        subprocess.run(['/usr/sbin/usermod', '-G', ','.join(sorted(names)), account.pw_name],
+        # NetBSD usermod -G adds a secondary group and keeps existing memberships.
+        subprocess.run(['/usr/sbin/usermod', '-G', group_name, account.pw_name],
                        check=True, capture_output=True)
-        assert old_groups <= set(os.getgrouplist(account.pw_name, account.pw_gid))
+        assert old_groups | {group.gr_gid} <= set(os.getgrouplist(account.pw_name, account.pw_gid))
     os.chown(device, 0, group.gr_gid)
     os.chmod(device, 0o660)
     os.lchown(link, 0, group.gr_gid)

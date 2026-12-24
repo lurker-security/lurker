@@ -7,10 +7,17 @@ check the mapped provider files and access-policy versions.
 
 ## CryFS
 
-Enable `vfs.generic.usermount=1` and grant the login group read/write
-access to `/dev/puffs` (the `/dev/putter` device). Keep the device restricted
-to the intended group. Lurker checks both settings before changing vault
-data. Shared writable mappings and SQLite WAL remain unsupported.
+On the build host, `lurker-env apply` enables `vfs.generic.usermount=1`
+and adds the build account to `lurker-lab-fuse`. Root keeps ownership of
+`/dev/putter` (mode `0660`) and its link `/dev/puffs` (mode `0770`).
+Both use the restricted group. Sign out and back in after a group change.
+
+If a group was deleted, Doctor reports the unmapped numeric group ID.
+Apply creates the missing group and uses its current ID for both paths.
+It preserves the account's other groups.
+
+For an installed application, see [NetBSD CryFS access](../../../../docs/usage.md#netbsd-cryfs-access).
+Shared writable mappings and SQLite WAL remain unsupported.
 
 ## CGD with exFAT
 

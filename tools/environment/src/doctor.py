@@ -16,6 +16,27 @@ def describe(observed):
     return " ".join(str(item) for item in (first, observed.get("path")) if item)
 
 
+def puffs_settings(values, keys):
+    labels = {
+        "device_group": "/dev/putter group", "device_mode": "/dev/putter mode",
+        "link_group": "/dev/puffs group", "link_mode": "/dev/puffs mode",
+        "member": "group membership", "login_access": "login access",
+        "usermount": "user mounts", "at_boot": "user mounts at boot",
+        "sbmax_ready": "socket limit ready", "sbmax_at_boot_ready": "socket limit ready at boot",
+    }
+    parts = []
+    for key in keys:
+        value = values.get(key)
+        if value is None:
+            value = "unset"
+        elif isinstance(value, bool):
+            value = "yes" if value else "no"
+        elif key.endswith("_mode"):
+            value = f"{value:04o}"
+        parts.append(f"{labels.get(key, key)} {value}")
+    return ", ".join(parts)
+
+
 def checklist(profile, identity, bootstrap, native):
     rows = []
 
@@ -68,6 +89,12 @@ def checklist(profile, identity, bootstrap, native):
             add("Host", "Homebrew", "arm64", describe(check["observed"]), check["status"], check["action"])
             continue
         expected = check.get("expected", {})
+        if name == "setting.netbsd.puffs" and check["status"] == "blocked":
+            observed = check["observed"]
+            differences = [key for key in expected if observed.get(key) != expected[key]]
+            add("System and storage", name, puffs_settings(expected, differences),
+                puffs_settings(observed, differences), "blocked", check["action"])
+            continue
         minimum = None
         if isinstance(expected, dict):
             minimum = expected.get("minimum_major") or expected.get("minimum_version")

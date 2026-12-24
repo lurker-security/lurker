@@ -1,16 +1,97 @@
 import json
 from pathlib import Path
+import stat
 from types import SimpleNamespace
 import tempfile
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import unittest
 
+from lurker_lab.environment.doctor import checklist
 from lurker_lab.environment.netbsd import EXPECTED, MIN_SOCKBUF, prepare, snapshot
 from lurker_lab.environment import netbsd
 from lurker_lab.environment.profiles import load_profile
 
 
 class NetBSDSettingsTests(unittest.TestCase):
+    def test_orphaned_device_groups_are_reported_and_repaired_with_the_new_gid(self):
+        identity = SimpleNamespace(sudo="/usr/pkg/bin/sudo", uid=1300)
+        account = SimpleNamespace(pw_name="builder", pw_gid=1300)
+        groups, memberships = {}, [1300, 1700]
+        group = SimpleNamespace(gr_name=netbsd.GROUP, gr_gid=2300)
+        device, link, config = Mock(), Mock(), Mock()
+        device.stat.return_value = device.lstat.return_value = SimpleNamespace(
+            st_uid=0, st_gid=1000, st_mode=stat.S_IFCHR | 0o600)
+        link.lstat.return_value = SimpleNamespace(st_uid=0, st_gid=1001, st_mode=stat.S_IFLNK | 0o777)
+        config.read_text.return_value = f"vfs.generic.usermount=1\nkern.sbmax={MIN_SOCKBUF}\n"
+        paths = {"/dev/putter": device, "/dev/puffs": link, "/etc/sysctl.conf": config}
+        os, process = Mock(), Mock()
+        os.geteuid.return_value = 0
+        os.readlink.return_value = "putter"
+        os.getgrouplist.return_value = memberships
+        os.chown.side_effect = os.lchown.side_effect = lambda path, uid, gid: setattr(path.lstat(), "st_gid", gid)
+
+        def chmod(path, mode):
+            info = path.lstat()
+            info.st_mode = stat.S_IFMT(info.st_mode) | mode
+
+        os.chmod.side_effect = os.lchmod.side_effect = chmod
+        sysctls = {"vfs.generic.usermount": "1", "kern.sbmax": str(MIN_SOCKBUF)}
+        process.check_output.side_effect = lambda argv, **kw: sysctls[argv[-1]]
+        changes = []
+
+        def run(argv, **kwargs):
+            if argv[0] == "/bin/sh":
+                return SimpleNamespace(returncode=int(device.stat().st_gid not in kwargs["extra_groups"]))
+            changes.append(argv)
+            if argv[0] == "/usr/sbin/groupadd":
+                groups[group.gr_name] = groups[group.gr_gid] = group
+            elif argv[0] == "/usr/sbin/usermod":
+                memberships.append(group.gr_gid)
+
+        process.run.side_effect = run
+
+        def command(argv):
+            # Run the actual isolated setup script with simulated NetBSD system calls.
+            modules = dict(os=os, subprocess=process, sys=SimpleNamespace(argv=["-c", *argv[-3:]]),
+                           grp=SimpleNamespace(getgrnam=groups.__getitem__, getgrgid=groups.__getitem__),
+                           pwd=SimpleNamespace(getpwuid=lambda uid: account),
+                           pathlib=SimpleNamespace(Path=paths.__getitem__))
+            output = []
+            with patch.dict("sys.modules", modules):
+                exec(argv[-4], {"print": output.append})
+            return SimpleNamespace(stdout=output[0])
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(netbsd, "trusted_path"), \
+             patch.object(netbsd, "command", command), patch.object(netbsd, "install_x11", side_effect=lambda *_: []):
+            _, before = prepare(identity, directory, apply=False)
+            self.assertEqual(before["device_group"], "unmapped GID 1000")
+            self.assertEqual(before["link_group"], "unmapped GID 1001")
+            self.assertFalse(before["member"])
+            self.assertFalse(before["login_access"])
+            self.assertEqual(changes, [])
+            os.chown.assert_not_called()
+            os.lchown.assert_not_called()
+            steps, after = prepare(identity, directory, apply=True)
+            self.assertEqual(steps[0]["before"], before)
+            self.assertEqual(after, EXPECTED)
+            self.assertEqual(prepare(identity, directory, apply=True), ([], EXPECTED))
+            self.assertEqual(changes, [["/usr/sbin/groupadd", netbsd.GROUP],
+                                       ["/usr/sbin/usermod", "-G", netbsd.GROUP, "builder"]])
+            os.chown.assert_called_once_with(device, 0, group.gr_gid)
+            os.lchown.assert_called_once_with(link, 0, group.gr_gid)
+
+    def test_doctor_displays_only_mismatched_puffs_settings(self):
+        observed = dict(EXPECTED, device_group="unmapped GID 1000", device_mode=0o600, at_boot=None)
+        check = netbsd.capability("setting.netbsd.puffs", EXPECTED, observed, False, "Run apply.")
+        rows = checklist({"packages": []}, {"system": "NetBSD", "release": "11.1"}, {},
+                         {"capabilities": [check]})
+        self.assertEqual(rows[-1]["status"], "blocked")
+        self.assertIn("/dev/putter group unmapped GID 1000", rows[-1]["found"])
+        self.assertIn("/dev/putter mode 0600", rows[-1]["found"])
+        self.assertIn("user mounts at boot unset", rows[-1]["found"])
+        self.assertIn("/dev/putter group lurker-lab-fuse", rows[-1]["required"])
+        self.assertNotIn("/dev/puffs", rows[-1]["found"])
+
     def test_x11_inspection_detects_partial_native_sets_without_installation(self):
         with patch.object(netbsd, "missing_x11", return_value=["xcomp", "xetc"]), \
              patch.object(netbsd.os, "access", return_value=False), patch.object(netbsd, "fetch_pinned") as fetch:

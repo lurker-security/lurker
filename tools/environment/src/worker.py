@@ -317,7 +317,8 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         capabilities.append(macos_fuse.build_capability())
     if host.id == "netbsd":
         capabilities.append(capability("setting.netbsd.puffs", netbsd.EXPECTED, settings,
-                                       settings == netbsd.EXPECTED, "Apply the native NetBSD puffs setup settings."))
+                                       settings == netbsd.EXPECTED,
+                                       "Run lurker-env apply --host netbsd --repo . from the Lurker checkout."))
     if host.id == "openbsd":
         capabilities.append(capability("setting.openbsd.memory-maps", {"allowkmem": "1", "at_boot": "1"}, settings,
                                        settings["allowkmem"] == "1" and settings["at_boot"] == "1",
