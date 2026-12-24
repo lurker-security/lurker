@@ -77,7 +77,8 @@ For [Build acceptance](../DIRECTIVES/BUILD_AND_PACKAGING/BUILD.md#acceptance), i
 with absolute `--config` and `--repo` paths where required. Close stdin and leave execution and recovery to the scripts.
 
 Use a persistent console session such as tmux. Allow 45 minutes per batch of concurrent targets plus time for collection
-and cleanup. Save stderr for host progress, failures and interruption diagnostics. From the repository root, run
+and cleanup. The operation saves detailed logs and a plain-text final summary.
+From the repository root, run
 
 ```sh
 lurker-build all --repo . --commit HEAD

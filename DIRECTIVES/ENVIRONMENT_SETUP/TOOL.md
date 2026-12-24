@@ -97,14 +97,14 @@ then probes the tools, headers and drivers.
 Apply creates an editable development clone if necessary. It leaves an existing
 developer revision and local changes in place. It checks the managed activation
 file and respects a direnv denial. It checks SDKs, host settings, drivers and
-runtime capabilities and prints the resulting checklist. Run Doctor again
+runtime capabilities and prints the final summary and blocked checks. Run Doctor again
 at any time to check the current state.
 
 Use `lurker-env verify` to compare the
 host with a previous Apply receipt. Report package and toolchain changes.
 Accept compatible updates. Verify installs nothing.
 
-`apply` and `verify` print `setup_operation=OPERATION_ID` before dispatch.
+`apply` and `verify` show the operation ID in the header before dispatch.
 The coordinator writes results to `output_root/environment/OPERATION_ID/` with the
 [default layout](INVENTORY.md#directory-layout).
 `recover` and `reboot` report their own results.

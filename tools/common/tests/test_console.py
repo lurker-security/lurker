@@ -41,7 +41,7 @@ class OutputTests(unittest.TestCase):
         with patch.dict(os.environ, {"TERM": "xterm"}), patch.dict(os.environ, clear=False), redirect_stdout(stream):
             with patch.dict(os.environ, {key: value for key, value in os.environ.items() if key != "NO_COLOR"}, clear=True):
                 with operation(self.root, "Build", ["debian"]) as output:
-                    output.progress("debian", "Build · compiling", current=0, total=2)
+                    output.progress("debian", "Build · compiling", current=1, total=2)
                     with output.lock:
                         output._draw()
                         output._draw()
@@ -70,6 +70,27 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(stopped.exception.code, 143)
         self.assertEqual(signal.getsignal(signal.SIGTERM), original)
         self.assertIn("Remote workers can still be running", (self.root / "summary.log").read_text())
+
+    def test_sigint_saves_a_summary_before_unwinding_waiting_workers(self):
+        original = signal.getsignal(signal.SIGINT)
+        with redirect_stdout(io.StringIO()), self.assertRaises(KeyboardInterrupt):
+            with operation(self.root, "Setup", ["debian"]):
+                signal.getsignal(signal.SIGINT)(signal.SIGINT, None)
+        self.assertEqual(signal.getsignal(signal.SIGINT), original)
+        self.assertIn("INTERRUPTED", (self.root / "summary.log").read_text())
+
+    def test_progress_remains_visible_when_colour_is_disabled(self):
+        stream = Terminal()
+        with patch.dict(os.environ, {"TERM": "xterm", "NO_COLOR": "1"}), redirect_stdout(stream):
+            with operation(self.root, "Doctor", ["debian"]) as output:
+                output.stage("Check hosts", 1, 2)
+                with output.lock:
+                    output._draw()
+                output.record("debian", {"status": "ready"})
+                output.finish()
+        self.assertIn("━", stream.getvalue())
+        self.assertIn("·", stream.getvalue())
+        self.assertNotIn("\x1b[36m", stream.getvalue())
 
     def test_json_stdout_stays_valid_and_success_checks_do_not_scroll(self):
         stream = io.StringIO()

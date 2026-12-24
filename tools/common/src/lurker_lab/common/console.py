@@ -53,18 +53,20 @@ def operation(root, title, hosts, *, json_mode=False):
     previous = _active
     output = Output(root, title, hosts, json_mode=json_mode)
     _active = output
-    previous_term = None
+    previous_signals = {}
     if threading.current_thread() is threading.main_thread():
-        previous_term = signal.getsignal(signal.SIGTERM)
+        previous_signals = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
 
         def terminated(signum, frame):
             output.note("WARNING", "Termination requested. Remote workers can still be running. Resume this operation.")
             output.finish(interrupted=True)
-            if callable(previous_term):
-                previous_term(signum, frame)
+            previous_handler = previous_signals[signum]
+            if callable(previous_handler):
+                previous_handler(signum, frame)
             raise SystemExit(128 + signum)
 
-        signal.signal(signal.SIGTERM, terminated)
+        for number in previous_signals:
+            signal.signal(number, terminated)
     try:
         yield output
     except BaseException as error:
@@ -78,8 +80,8 @@ def operation(root, title, hosts, *, json_mode=False):
             output.finish(interrupted=True)
         output.close()
         _active = previous
-        if previous_term is not None:
-            signal.signal(signal.SIGTERM, previous_term)
+        for number, handler in previous_signals.items():
+            signal.signal(number, handler)
 
 
 class Output:
@@ -244,7 +246,7 @@ class Output:
         ratio = self.phase_done / self.phase_total if self.phase_total else 0
         bars = max(10, width - 47)
         filled = min(bars, int(ratio * bars))
-        bar = self.paint("━" * filled, "36") + self.paint("━" * (bars - filled), "90")
+        bar = self.paint("━" * filled, "36") + self.paint("·" * (bars - filled), "90")
         lines = [self.paint("LURKER / " + self.title.upper(), "1;36") + f"  ·  {elapsed // 60:02d}:{elapsed % 60:02d}",
                  self.paint(f"Operation {self.root.name}", "90"), "",
                  f"{self.phase:<18} {bar}  {self.phase_done}/{self.phase_total}", "",
