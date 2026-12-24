@@ -1,4 +1,22 @@
-# Test Suites feedback
+# User feedback
+
+## TODO: Desktop file encryption credentials
+
+- Use the existing desktop label **Keyfile** for GnuPG's **Passphrase File**
+  and OpenSSL's **Shared Key**, including the corresponding Combined fields.
+  Keep the backend formats explicit in the hints: GnuPG reads the shared
+  passphrase from the first line; OpenSSL accepts a 32-byte AES key or
+  64 hexadecimal digits.
+- In GnuPG Combined encryption, use the existing expanding/collapsing design
+  to choose **Keyfile** or **Passphrase**. Rename **New passphrase** to
+  **Passphrase**. Expand only the selected input and submit only that source.
+  Keep recipients available alongside either choice.
+- Preserve OpenSSL Combined encryption's independent credential options:
+  Keyfile, Passphrase and recipient certificates can be used together.
+  The GnuPG source exclusivity does not apply to OpenSSL.
+- Remove the standalone **Recipient List** action (`recipientList`). Keep
+  recipient inputs for file encryption; browsing the GnuPG keyring belongs
+  in GnuPG.
 
 ## GnuPG recipient addition
 
