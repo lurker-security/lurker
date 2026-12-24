@@ -253,7 +253,7 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
             if free < minimum_free_bytes:
                 return f"{path} needs {minimum_free_bytes} free bytes, {free} available"
 
-    for name, command in stages:
+    for index, (name, command) in enumerate(stages):
         log = work / (name + ".log")
         started = time.monotonic()
         process = None
@@ -272,7 +272,10 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
                             if name in ("build-cryfs", "build-gocryptfs"):
                                 cache = Path(command[command.index("--cache") + 1])
                                 active = cache / (name.removeprefix("build-") + ".log")
-                            write_json(Path(progress), {"stage": "b04", "command": name, "log": str(active)})
+                            write_json(Path(progress), {
+                                "stage": "b04", "command": name, "log": str(active),
+                                "detail": "Build · " + name.replace("-", " ") + f" · {index}/{len(stages)} steps complete",
+                                "current": index, "total": len(stages)})
                     while True:
                         if diagnostic := shortage():
                             stop_child(process)

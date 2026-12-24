@@ -64,7 +64,7 @@ class DoctorTests(unittest.TestCase):
 
 
 class DoctorCommandTests(unittest.TestCase):
-    def invoke(self, *options, offline=None, no_python=False, inventory_error=False, brew="ready", xcode="yes"):
+    def invoke(self, *options, offline=None, no_python=False, inventory_error=False, brew="ready", xcode="yes", host_lock=None):
         from contextlib import redirect_stdout
         from io import StringIO
         from lurker_lab.environment.cli import main
@@ -90,7 +90,11 @@ class DoctorCommandTests(unittest.TestCase):
         homebrew = {"state": brew, "path": "/opt/homebrew/bin/brew", "version": "Homebrew 5.0" if brew == "ready" else ""}
         developer = {"ready": xcode, "developer": "/Library/Developer/CommandLineTools" if xcode == "yes" else ""}
         output = StringIO()
-        with patch("lurker_lab.environment.cli.inspect_hosts", side_effect=identities) as identify, \
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        site = replace(load_site(EXAMPLE), output_root=Path(directory))
+        with patch("lurker_lab.environment.cli.load_site", return_value=site), \
+             patch("lurker_lab.environment.cli.availability", return_value=host_lock or {"available": True}), \
+             patch("lurker_lab.environment.cli.inspect_hosts", side_effect=identities) as identify, \
              patch("lurker_lab.environment.cli.ssh_options"), \
              patch("lurker_lab.environment.cli.tools_identity", return_value={"commit": "test", "files": {"environment/worker.py": "fixture"}}), \
              patch("lurker_lab.environment.cli.package_tools", side_effect=lambda path, version: path.write_bytes(b"zip")), \
@@ -132,9 +136,9 @@ class DoctorCommandTests(unittest.TestCase):
     def test_mac_without_xcode_avoids_apple_stubs_and_still_checks_brew(self):
         code, output = self.invoke("--host", "macos", brew="absent", xcode="no")
         self.assertEqual(code, 2)
-        self.assertIn("[ ] Homebrew", output)
-        self.assertIn("[ ] Xcode tools", output)
-        self.assertIn("[?] python", output)
+        self.assertIn("Homebrew — MISSING", output)
+        self.assertIn("Xcode tools — BLOCKED", output)
+        self.assertIn("python — UNCHECKED", output)
 
     def test_mac_broken_brew_is_not_an_install_request(self):
         import json
@@ -144,24 +148,34 @@ class DoctorCommandTests(unittest.TestCase):
         self.assertEqual(mac["proposed_bootstrap"], [])
         self.assertIn("Repair the installation", output)
 
-    def test_mac_ready_brew_reports_version_and_prefix(self):
+    def test_mac_ready_brew_keeps_success_details_out_of_the_console(self):
         code, output = self.invoke("--host", "macos")
         self.assertEqual(code, 0)
-        self.assertIn("[x] Homebrew  arm64  |  Homebrew 5.0 /opt/homebrew/bin/brew", output)
+        self.assertIn("DOCTOR SUCCESS", output)
+        self.assertNotIn("Homebrew 5.0", output)
 
     def test_unavailable_package_manager_does_not_propose_reinstalling_everything(self):
         code, output = self.invoke("--host", "macos", inventory_error=True)
         self.assertEqual(code, 2)
         self.assertIn("package manager unavailable", output)
-        self.assertIn("[x] python", output)
-        self.assertIn("[?] maven", output)
+        self.assertNotIn("[x] python", output)
+        self.assertIn("maven — UNCHECKED", output)
         self.assertNotIn("Run apply to request", output)
 
-    def test_terminal_checklist_reports_versions_and_blocked_bootstrap(self):
+    def test_terminal_summary_reports_success_and_blocked_bootstrap(self):
         code, output = self.invoke("--host", "openbsd")
         self.assertEqual(code, 0)
-        self.assertIn("[x] openssl  >= 3.0  |  3.0", output)
+        self.assertIn("DOCTOR SUCCESS", output)
+        self.assertNotIn("[x] openssl", output)
         code, output = self.invoke("--host", "debian", no_python=True)
         self.assertEqual(code, 2)
-        self.assertIn("[ ] python  >= 3.11  |  missing", output)
-        self.assertIn("[?] native checks", output)
+        self.assertIn("python — MISSING", output)
+        self.assertIn("native checks — UNCHECKED", output)
+
+    def test_retained_lock_prevents_an_all_ready_doctor_result(self):
+        code, output = self.invoke("--host", "freebsd", host_lock={"available": False,
+            "problem": "Host lock held by operation setup-original (user ID 1300)."})
+        self.assertEqual(code, 2)
+        self.assertIn("Host lock — BLOCKED", output)
+        self.assertIn("setup-original", output)
+        self.assertIn("DOCTOR BLOCKED — 0 ready, 1 blocked, 0 failed", output)

@@ -55,6 +55,19 @@ class AnsibleTests(unittest.TestCase):
         self.assertEqual(options["lurker_temp_root"], "/srv/build/lurker/workspace/tmp")
         self.assertNotIn("a" * 32, str(args))
 
+    def test_package_failure_reports_the_task_and_actual_error(self):
+        self.inventory.write_bytes((Path(__file__).resolve().parents[2] / "conf/inventory.example.yml").read_bytes())
+
+        def failed(*args, **kwargs):
+            kwargs["stdout"].write('TASK [Install native packages]\nfatal: [debian-01]: FAILED! => {"msg":"Package example-package was not found"}\n')
+            return SimpleNamespace(returncode=2)
+
+        with patch.object(ansible.subprocess, "run", side_effect=failed), self.assertRaisesRegex(
+                RuntimeError, "Package example-package was not found") as error:
+            ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
+        self.assertIn("Install native packages", str(error.exception))
+        self.assertIn("ansible.log", str(error.exception))
+
     def test_raw_bootstrap_prepares_private_directories_before_module_transfer(self):
         import os
         import shlex

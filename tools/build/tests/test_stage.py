@@ -48,7 +48,8 @@ time.sleep(60)
                           self.root, {})
         self.stage.run(launch)
         self.assertEqual(self.stage.record["status"], "PASS")
-        self.assertEqual(read_json(self.root / "progress.json"), {"stage": "b04", "command": "exit"})
+        self.assertEqual(read_json(self.root / "progress.json"), {
+            "stage": "b04", "command": "exit", "detail": "Build · exit", "current": 0, "total": 2})
         log, = self.stage.record["logs"]
         path = self.stage.result_root / log["path"]
         self.assertEqual(sha256_file(path), log["sha256"])

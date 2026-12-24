@@ -16,11 +16,14 @@ per target. Return verified native package files, a manifest, results and
 logs. Finish without installation of Lurker, product tests or an operator
 decision. Never call Setup or Test Suites. QA uses the package on its original target. A Build result gives no QA credit.
 
-The coordinator prints the operation ID before dispatch. On stderr it reports
-its PID, target deadlines, observed release stages and remote command log paths,
-SSH retries, host results and exit status. After two minutes without a host
-result it lists outstanding targets. On SIGTERM it prints the operation ID
-and a reminder to use `collect` with the same site, then exits by signal.
+The coordinator prints the operation ID before dispatch. Its terminal display
+shows host checks, build and package steps, elapsed time and host completion.
+It prints errors, warnings and useful notes. Full command output stays in
+the [detailed logs](../ENVIRONMENT_SETUP/OUTPUT.md). The final summary names
+every host and gives the result for the whole operation. It names the owning
+operation when a host lock blocks dispatch. After two minutes without a host
+result it lists outstanding targets. On SIGTERM it saves a partial summary
+and prints a reminder to use `collect` with the same site, then exits by signal.
 It writes results and logs under `OUTPUT_ROOT/build/OPERATION_ID`. Save that directory.
 If the coordinator stops, collect the original operation by ID. To reproduce its
 HTML offline, use the saved results file.

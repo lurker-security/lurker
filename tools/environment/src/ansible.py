@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import subprocess
@@ -46,9 +47,22 @@ def install(site, host, roots, manifest, local):
                ANSIBLE_SSH_CONTROL_PATH_DIR=str(scratch / "ssh"),
                ANSIBLE_CONFIG=str(config), ANSIBLE_HOST_PATTERN_MISMATCH="error",
                ANSIBLE_INVENTORY_UNPARSED_FAILED="true", ANSIBLE_HOST_KEY_CHECKING="true",
-               ANSIBLE_SSH_USETTY="false")
+               ANSIBLE_SSH_USETTY="false", ANSIBLE_NOCOWS="1", ANSIBLE_FORCE_COLOR="0")
     with log.open("a") as output:
         # Concurrent SSH clients can set the coordinator's shared stdin to nonblocking.
         result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
     if result.returncode:
-        raise RuntimeError(f"Ansible exited with {result.returncode}. See {log}.")
+        task = "Install host packages"
+        problem = f"Ansible exited with {result.returncode}."
+        for line in log.read_text(errors="replace").splitlines():
+            if match := re.search(r"TASK \[(.*?)\]", line):
+                task = match[1]
+            if any(marker in line for marker in ("fatal:", "FAILED!", "UNREACHABLE!", "[ERROR]")):
+                problem = line.strip()
+                if "=>" in line:
+                    try:
+                        failure = json.loads(line.partition("=>")[2])
+                        problem = str(failure.get("msg") or failure.get("stderr") or problem)
+                    except (ValueError, AttributeError):
+                        pass
+        raise RuntimeError(f"Package setup failed during {task}.\n{problem}\nDetailed log {log}")

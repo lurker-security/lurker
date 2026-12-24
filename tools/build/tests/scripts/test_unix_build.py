@@ -205,8 +205,10 @@ class UnixBuild(unittest.TestCase):
                 builder.subprocess, "Popen", return_value=mock.Mock(wait=wait)):
             builder.execute(stages, work, 60, self.args.source_commit)
         self.assertEqual(observed, [
-            dict(stage="b04", command="rust-build", log=str(work / "rust-build.log")),
-            dict(stage="b04", command="build-cryfs", log=str(self.root / "cache/folders-folders/src/cryfs.log")),
+            dict(stage="b04", command="rust-build", log=str(work / "rust-build.log"),
+                 detail="Build · rust build · 0/2 steps complete", current=0, total=2),
+            dict(stage="b04", command="build-cryfs", log=str(self.root / "cache/folders-folders/src/cryfs.log"),
+                 detail="Build · build cryfs · 1/2 steps complete", current=1, total=2),
         ])
 
     def test_failed_stage_stops_and_retains_source_identity(self):

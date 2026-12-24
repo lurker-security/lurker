@@ -9,13 +9,45 @@ import unittest
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.environment.cli import main, run
+from lurker_lab.common.records import read_json
 
 
 class CLITests(unittest.TestCase):
+    def test_last_ready_host_cannot_hide_failed_hosts_in_the_final_output(self):
+        example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
+        with tempfile.TemporaryDirectory() as directory:
+            site = load_site(example)
+            site = replace(site, output_root=Path(directory),
+                           hosts={name: site.hosts[name] for name in ("freebsd", "netbsd", "macos")})
+            identity = SimpleNamespace()
+            results = {"freebsd": {"status": "failed", "reason": "Connection reset by peer"},
+                       "netbsd": {"status": "failed", "step": "Configure /dev/puffs and /dev/putter access",
+                                  "reason": "Traceback\nKeyError: 'getgrgid(): gid not found: 1000'"},
+                       "macos": {"status": "ready", "checks": [{"status": "ready"}] * 67}}
+            output = io.StringIO()
+            with patch("lurker_lab.environment.cli.load_site", return_value=site), \
+                 patch("lurker_lab.environment.cli.inspect_hosts", return_value=(dict.fromkeys(site.hosts, identity), {})), \
+                 patch("lurker_lab.environment.cli.check_release"), \
+                 patch("lurker_lab.environment.cli.tools_identity", return_value={"commit": "a" * 40, "files": {"environment/worker.py": "test"}}), \
+                 patch("lurker_lab.environment.cli.package_tools", return_value={"sha256": "b" * 64}), \
+                 patch("lurker_lab.environment.cli.bundle_source", return_value={"commit": "a" * 40}), \
+                 patch("lurker_lab.environment.cli.operation_id", return_value="output-test"), \
+                 patch("lurker_lab.environment.cli.run_host", side_effect=lambda site, host, *args: results[host.id]), \
+                 contextlib.redirect_stdout(output):
+                self.assertEqual(main(["apply", "--repo", "."]), 1)
+            root = site.roots["setup_root"] / "output-test"
+            summary = (root / "summary.log").read_text()
+            self.assertTrue(summary.rstrip().endswith("SETUP FAILED — 1 ready, 0 blocked, 2 failed"))
+            self.assertIn("/dev/putter", summary)
+            self.assertIn("group 1000", summary)
+            self.assertIn("SETUP FAILED", output.getvalue())
+            self.assertEqual(read_json(root / "results.json")["hosts"]["freebsd"]["status"], "failed")
+
     def test_default_site_is_used_before_dispatch(self):
         with patch("lurker_lab.environment.cli.load_site", side_effect=ValueError("missing site")) as load, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(main(["inspect"]), 64)
-        load.assert_called_once_with(Path(__file__).resolve().parents[2] / "conf/site.toml")
+        self.assertEqual(load.call_count, 1)
+        self.assertEqual(load.call_args.args[0].resolve(), Path(__file__).resolve().parents[2] / "conf/site.toml")
 
     def test_release_selection_uses_the_profile_and_accepts_native_maintenance_updates(self):
         from lurker_lab.common.dependencies import check_release

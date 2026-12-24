@@ -69,14 +69,16 @@ Doctor uses SSH and the login account's noninteractive sudo access. It can
 run before the first Apply. It uses temporary files for the checks. It does
 not start a setup operation, install software, change settings or clone source.
 
-- `[x]` means that the check passed. The row shows the version or tool path when available.
-- `[ ]` means that a requirement is missing, incompatible or blocked. Read the action on that row.
-- `[?]` means that the tool could not check the requirement. For example, the native checks need Python 3.11 or later.
+Doctor shows progress by host and prints details for missing, incompatible,
+blocked or unchecked requirements. Successful check details stay in the
+host log. The final summary lists every host in site order and gives the
+result for the full selection. A host with an owned or unreadable machine
+lock is blocked, even when its tools and packages pass their checks.
 
-Doctor reports each host separately in site order. Use `--json` for the
-checklist, package inventory, proposed package changes and capability details.
-The `inspect` command prints this report as JSON. A failed host does not stop
-the checks on the other selected hosts.
+Use `--json` for the full checklist, package inventory, proposed package
+changes and capability details. The `inspect` command prints this report
+as JSON. A failed host does not stop checks on other selected hosts.
+See [console output and logs](OUTPUT.md) for log paths and terminal behaviour.
 
 ### Apply missing requirements
 
@@ -95,14 +97,14 @@ then probes the tools, headers and drivers.
 Apply creates an editable development clone if necessary. It leaves an existing
 developer revision and local changes in place. It checks the managed activation
 file and respects a direnv denial. It checks SDKs, host settings, drivers and
-runtime capabilities and prints the resulting checklist. Run Doctor again
+runtime capabilities and prints the final summary and blocked checks. Run Doctor again
 at any time to check the current state.
 
 Use `lurker-env verify` to compare the
 host with a previous Apply receipt. Report package and toolchain changes.
 Accept compatible updates. Verify installs nothing.
 
-`apply` and `verify` print `setup_operation=OPERATION_ID` before dispatch.
+`apply` and `verify` show the operation ID in the header before dispatch.
 The coordinator writes results to `output_root/environment/OPERATION_ID/` with the
 [default layout](INVENTORY.md#directory-layout).
 `recover` and `reboot` report their own results.

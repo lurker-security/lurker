@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.build import coordinator, dispatch
 from lurker_lab.common.records import read_json
 from lurker_lab.common.inventory import Host
-from lurker_lab.common.transport.ssh import Identity, RemoteError, RemoteTimeout, SSH
+from lurker_lab.common.transport.ssh import Identity, RemoteCommandError, RemoteError, RemoteTimeout, SSH
 
 
 class DispatchTests(unittest.TestCase):
@@ -143,4 +143,13 @@ class DispatchTests(unittest.TestCase):
         self.transport.python.return_value.stdout = b"1"
         self.assertEqual(self.invoke()["status"], "BLOCKED")
         self.lock.acquire.assert_not_called()
+        self.remote.assert_not_called()
+
+    def test_lock_rejection_names_the_original_operation(self):
+        self.lock.acquire.side_effect = RemoteCommandError("host is locked", 73)
+        with patch.object(dispatch, "availability", return_value={"available": False,
+                "problem": "Host lock held by operation setup-original (user ID 1300)."}):
+            result = self.invoke()
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("setup-original", result["problem"])
         self.remote.assert_not_called()

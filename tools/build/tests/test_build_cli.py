@@ -14,7 +14,8 @@ class BuildCliTests(unittest.TestCase):
     def test_default_site_is_used_before_dispatch(self):
         with patch("lurker_lab.build.cli.load_site", side_effect=ValueError("missing site")) as load, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main(["all", "--repo", ".", "--commit", "HEAD"]), 64)
-        load.assert_called_once_with(Path(__file__).resolve().parents[2] / "conf/site.toml")
+        self.assertEqual(load.call_count, 1)
+        self.assertEqual(load.call_args.args[0].resolve(), Path(__file__).resolve().parents[2] / "conf/site.toml")
 
     def test_source_validation_reports_without_package_directory(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -55,8 +56,10 @@ class BuildCliTests(unittest.TestCase):
         self.assertEqual(cli.main(["all", "--config", str(site), "--repo", ".", "--commit", "HEAD",
                                    "--output", plan["output"]]), 2)
         self.assertEqual(output.getvalue().splitlines()[0], folder.name)
-        self.assertEqual(progress.getvalue().count("BLOCKED"), 11)
-        self.assertIn(f"{folder.name}  exit 2", progress.getvalue())
+        self.assertIn("BUILD BLOCKED — 0 ready, 11 blocked, 0 failed", output.getvalue())
+        self.assertTrue((folder / "summary.log").is_file())
+        self.assertTrue((folder / "hosts/freebsd/host.log").is_file())
+        self.assertNotIn("\x1b", (folder / "summary.log").read_text())
         self.assertEqual(ssh.call_count, 12)
         results = folder / "results.json"
         self.assertEqual(len(read_json(results)["hosts"]), 11)

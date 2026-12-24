@@ -44,6 +44,11 @@ See [coordinator requirements](../DIRECTIVES/ENVIRONMENT_SETUP/COMMON.md#coordin
 Check readiness before changing a host. The first command checks all 11 hosts.
 The second checks only Debian and prints JSON.
 
+The terminal shows colour and inline progress. It prints errors, warnings
+and useful notes. Successful check details stay in each host's detailed log.
+Every run ends with a result for all selected hosts. See
+[console output and logs](../DIRECTIVES/ENVIRONMENT_SETUP/OUTPUT.md).
+
 ```sh
 lurker-env doctor
 lurker-env doctor --host debian --json
@@ -72,7 +77,8 @@ For [Build acceptance](../DIRECTIVES/BUILD_AND_PACKAGING/BUILD.md#acceptance), i
 with absolute `--config` and `--repo` paths where required. Close stdin and leave execution and recovery to the scripts.
 
 Use a persistent console session such as tmux. Allow 45 minutes per batch of concurrent targets plus time for collection
-and cleanup. Save stderr for host progress, failures and interruption diagnostics. From the repository root, run
+and cleanup. The operation saves detailed logs and a plain-text final summary.
+From the repository root, run
 
 ```sh
 lurker-build all --repo . --commit HEAD
