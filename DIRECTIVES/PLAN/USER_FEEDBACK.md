@@ -24,6 +24,14 @@ method button design. Preserve supported choices and default selections.
   recipient inputs for file encryption; browsing the GnuPG keyring belongs
   in GnuPG.
 
+## TODO: Desktop digital signature utility
+
+Move the desktop signing and signature verification actions from File to
+Utilities. Combine them into one item named **Digital Signature**, with
+**Sign** and **Verify** buttons inside the form. Keep GnuPG and OpenSSL CMS
+as method buttons. Route the two choices to `signatureCreate` and
+`signatureVerify`, respectively.
+
 ## GnuPG recipient addition
 
 The configuration is in `tools/conf/test-exclusions.toml`.
