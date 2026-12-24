@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 from lurker_lab.common.transport.collection_lock import collection_lock
+from lurker_lab.common import console
 from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.common.records import atomic_bytes, read_json
 from .coordinator import coordinate
@@ -56,6 +57,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     code = 64
     previous = None
+    output = None
     try:
         if args.command == "verify":
             from lurker_lab.common.records import json_bytes
@@ -94,24 +96,28 @@ def main(argv=None):
 
         print(root.name, flush=True)
         previous = signal.signal(signal.SIGTERM, terminated)
-        notice("Build", f"{args.command} {root.name}  pid {os.getpid()}")
-        with collection_lock(root):
+        with console.operation(root, "Build", list(site.hosts)) as output, collection_lock(root):
+            output.note("INFO", f"{args.command} · process {os.getpid()} · {root.name}")
             plan = read_plan(root)
             code = 2
             records = coordinate(root, plan, site, collecting=args.command == "collect")
             code = publish(root, plan, records)
+            published = read_json(root / "results.json")
+            for name, record in published["hosts"].items():
+                output.record(name, record)
             if not plan.get("controls"):
                 attempt(prune_builds, site, root)
-            print(root / "results.json", root / "report.html", *([plan["output"]] if plan["output"] else []), sep="\n")
+            output.note("INFO", "Results " + str(root / "results.json") + "\nReport  " + str(root / "report.html") +
+                        ("\nPackages " + plan["output"] if plan["output"] else ""))
+            output.finish()
             return code
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        print(f"lurker-build: {error}", file=sys.stderr)
+        if output is None:
+            print(f"lurker-build: {error}", file=sys.stderr)
         return code
     finally:
         if previous is not None:
             signal.signal(signal.SIGTERM, previous)
-            if sys.exception() is None:
-                notice("Build", f"{root.name}  exit {code}")
 
 
 if __name__ == "__main__":

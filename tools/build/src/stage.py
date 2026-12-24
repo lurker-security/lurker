@@ -96,7 +96,10 @@ class Stage:
         command = self.work / slug(label)
         if release:
             with suppress(OSError):
-                atomic_json(self.result_root.parent / "progress.json", {"stage": self.prefix, "command": label})
+                atomic_json(self.result_root.parent / "progress.json", {
+                    "stage": self.prefix, "command": label,
+                    "detail": ("Build" if self.prefix == "b04" else "Package") + " · " + label.replace("-", " "),
+                    "current": 0 if self.prefix == "b04" else 1, "total": 2})
         result = execute(argv, cwd, environment, command, min(timeout_seconds or remaining, remaining),
                          self.deadline, control_input, stop_on_timeout=release)
         if result["retained"]:

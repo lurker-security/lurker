@@ -5,6 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from lurker_lab.common.commands import utc_now, utc_text
+from lurker_lab.common import console
 from lurker_lab.common.transport.contact import contacts
 from lurker_lab.common.inventory import HOST_IDS, Host
 from lurker_lab.common.records import atomic_json, read_json
@@ -57,7 +58,16 @@ def coordinate(root, plan, site, *, collecting=False):
         detail = "  " + ascii(problem[-1][:240])[1:-1] if problem else ""
         if result.get("stages") and problem:
             detail += f"  {root}/hosts/{name}/logs"
-        notice(name, result["status"] + detail)
+        if console.active():
+            success = "Source checks passed" if plan.get("controls") else "Package verified"
+            console.active().progress(name, console.cause(result.get("problem") or success), status=result["status"])
+            console.active().detail(name, str(result))
+            if result.get("problem"):
+                console.active().note("WARNING" if result["status"] == "BLOCKED" else "ERROR",
+                                      console.cause(result["problem"]), name)
+            console.active().stage("Build packages", len(results), len(hosts))
+        else:
+            notice(name, result["status"] + detail)
 
     def checkpoint():
         atomic_json(output / "manifest.json", {"schema": 1, "packages": packages})
@@ -100,6 +110,8 @@ def coordinate(root, plan, site, *, collecting=False):
     with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
         selected = {key: hosts[key] for key in pending}
         order, resolve = contacts(pool, selected, plan["deadline"], SSH)
+        if console.active():
+            console.active().stage("Build packages", len(results), len(hosts))
         jobs = {pool.submit(run, name): name for name in order}
         while jobs:
             done, _ = wait(jobs, timeout=120, return_when=FIRST_COMPLETED)

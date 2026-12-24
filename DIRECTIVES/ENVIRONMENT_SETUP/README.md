@@ -19,6 +19,7 @@ tools that end users do not need. See [what ships with Lurker](../SPECS/CATALOGS
 
 See [Setup acceptance](TOOL.md#setup-acceptance) for the checks on each host profile.
 Use the [setup tool procedure](TOOL.md) to install it, prepare the private site file, run setup, and recover an interrupted operation.
+See [console output and logs](OUTPUT.md) for progress, final results and host logs.
 
 Install the [single-file encryption tools](FILE_TOOLS.md) for the file operations under test. Vault readiness is independent of post-quantum recipient support.
 See the [Linux distribution profiles](LINUX.md) and the [optional session and shutdown hooks](SHUTDOWN.md).

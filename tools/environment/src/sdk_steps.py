@@ -15,6 +15,8 @@ def command(name, argv, environment, journal, *, source=None, executable=None):
     if executable is not None:
         record["executable"] = str(executable)
     atomic_json(path / (name + ".json"), record)
+    atomic_json(path / "progress.json", {"detail": "Setup · " + name.replace("-", " "),
+                                        "step": name.replace("-", " ")})
     try:
         with (path / (name + ".log")).open("wb") as output:
             result = subprocess.run(argv, executable=executable, env=environment,

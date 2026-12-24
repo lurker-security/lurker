@@ -2,6 +2,7 @@ from contextlib import redirect_stdout
 import io
 import json
 import os
+import signal
 from pathlib import Path
 import tempfile
 import unittest
@@ -60,6 +61,15 @@ class OutputTests(unittest.TestCase):
         summary = (self.root / "summary.log").read_text()
         self.assertIn("INTERRUPTED", summary)
         self.assertIn("FreeBSD", summary)
+
+    def test_sigterm_saves_the_partial_summary_and_restores_the_handler(self):
+        original = signal.getsignal(signal.SIGTERM)
+        with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as stopped:
+            with operation(self.root, "Setup", ["debian"]):
+                signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
+        self.assertEqual(stopped.exception.code, 143)
+        self.assertEqual(signal.getsignal(signal.SIGTERM), original)
+        self.assertIn("Remote workers can still be running", (self.root / "summary.log").read_text())
 
     def test_json_stdout_stays_valid_and_success_checks_do_not_scroll(self):
         stream = io.StringIO()

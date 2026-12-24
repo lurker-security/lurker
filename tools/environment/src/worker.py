@@ -38,6 +38,26 @@ def timestamp():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
+class CheckProgress(list):
+    """Publish observed check counts without changing their acceptance rules."""
+    def __init__(self, values, job):
+        super().__init__(values)
+        self.path = job / "progress.json"
+        self.publish()
+
+    def publish(self):
+        ready = sum(item.get("status") == "ready" for item in self)
+        atomic_json(self.path, {"detail": f"Checks · {len(self)} checked, {ready} ready", "current": len(self)})
+
+    def append(self, value):
+        super().append(value)
+        self.publish()
+
+    def extend(self, values):
+        super().extend(values)
+        self.publish()
+
+
 def execute(request, job):
     host = Host(**request["host"])
     raw = subprocess.check_output(["/bin/sh", "-c", IDENTITY_PROBE])
@@ -77,7 +97,7 @@ def execute(request, job):
     lockfile, missing = observe_packages(profile)
     atomic_json(job / "dependency-lock.json", lockfile)
     changes = []
-    capabilities = resource_capabilities
+    capabilities = CheckProgress(resource_capabilities, job)
     details = evaluate(host, identity, profile, request, job, lockfile, previous, changes, capabilities,
                        lock=lock, lock_owner=lock_owner)
     if request["action"] == "verify":
@@ -119,6 +139,8 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     roots = host.resolved_roots(identity.home)
     host = replace(host, tools=select_tools(profile, request['host']['tools']) |
                    {name: request[name] for name in ('python', 'git') if request[name]})
+    if request["action"] != "doctor":
+        atomic_json(job / "progress.json", {"detail": "Check installed toolchains", "step": "Check installed toolchains"})
     host, sdk_capabilities, toolchains = sdks.inspect(host, profile, job)
     alias_changes, alias_capability, alias_directory = tool_aliases.prepare(
         host, roots["cache_root"], job, apply=request["action"] == "apply")
@@ -152,6 +174,9 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             'Supply the stock DragonFly device mapper and its crypt and linear kernel targets.'))
     if host.id == "netbsd":
         from . import netbsd
+        if request["action"] != "doctor":
+            atomic_json(job / "progress.json", {"detail": "Configure /dev/puffs and /dev/putter access",
+                                               "step": "Configure /dev/puffs and /dev/putter access"})
         native_changes, settings = netbsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
         capabilities.append(netbsd.desktop_capability())
@@ -226,6 +251,9 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         else:
             recipes = ((freebsd_guardian, {"tool.gcc14", "tool.python", "tool.make", "tool.pkg-config", "tool.readelf"}),)
         for module, required in recipes:
+            label = "Prepare " + module.ROLE.replace("-", " ")
+            if request["action"] != "doctor":
+                atomic_json(job / "progress.json", {"detail": label, "step": label})
             blocked_build = sorted(name for name in required if observed_capabilities.get(name, {}).get("status") != "ready")
             if blocked_build:
                 capabilities.append(capability("host." + module.ROLE, {"build_inputs": "ready"},
@@ -309,6 +337,10 @@ def main():
     except Exception as error:
         traceback.print_exc()
         result = {"status": "failed", "reason": str(error), "lock_retained": True}
+        try:
+            result["step"] = read_json(job / "progress.json").get("step", "Check host requirements")
+        except (OSError, ValueError):
+            pass
     result.update(started=started, ended=timestamp())
     atomic_json(job / "terminal.json", result)
     return 1 if result["status"] == "failed" else 0

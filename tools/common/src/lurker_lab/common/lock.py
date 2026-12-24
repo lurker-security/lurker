@@ -108,3 +108,17 @@ class HostLock:
 
     def release(self):
         self.command("release")
+
+
+def availability(transport, identity):
+    """Inspect a host lock without acquiring it or exposing its token."""
+    try:
+        owner = HostLock(transport, identity, "0" * 32, "inspection").inspect()
+    except (OSError, RuntimeError, ValueError) as error:
+        return {"available": False, "problem": f"Cannot inspect the host lock. {error}"}
+    if owner is None:
+        return {"available": True, "problem": ""}
+    operation = owner.get("operation", "unknown")
+    return {"available": False, "operation": operation, "uid": owner.get("uid"),
+            "problem": f"Host lock held by operation {operation} (user ID {owner.get('uid', 'unknown')}). "
+                       "Resume or recover that operation before starting new work."}

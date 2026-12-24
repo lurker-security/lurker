@@ -13,15 +13,28 @@ def contacts(pool, hosts, deadline, transport):
     """Return ready targets first and a resolver for each original assignment."""
     end = time.monotonic() + (timestamp(deadline) - utc_now()).total_seconds()
     lock = Lock()
+    from lurker_lab.common import console
+    output = console.active()
+    checked = set()
+    if output:
+        output.stage("Check hosts", 0, len(hosts))
 
     def probe(name, cutoff=None):
         try:
+            if output:
+                output.progress(name, "Checking SSH, sudo and machine identity", status="CHECKING")
             connection = transport(hosts[name])
             if cutoff is not None:
                 connection.deadline = cutoff
-            return connection.shell(IDENTITY_PROBE)
+            response = connection.shell(IDENTITY_PROBE)
         except RemoteError as error:
-            return error
+            response = error
+        if output:
+            with lock:
+                if name not in checked:
+                    checked.add(name)
+                    output.checked(name, "SSH check failed" if isinstance(response, RemoteError) else "SSH and sudo ready")
+        return response
 
     replies = dict(zip(hosts, pool.map(probe, hosts), strict=True))
 

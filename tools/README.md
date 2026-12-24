@@ -44,6 +44,11 @@ See [coordinator requirements](../DIRECTIVES/ENVIRONMENT_SETUP/COMMON.md#coordin
 Check readiness before changing a host. The first command checks all 11 hosts.
 The second checks only Debian and prints JSON.
 
+The terminal shows colour and inline progress. It prints errors, warnings
+and useful notes. Successful check details stay in each host's detailed log.
+Every run ends with a result for all selected hosts. See
+[console output and logs](../DIRECTIVES/ENVIRONMENT_SETUP/OUTPUT.md).
+
 ```sh
 lurker-env doctor
 lurker-env doctor --host debian --json

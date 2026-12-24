@@ -55,8 +55,10 @@ class BuildCliTests(unittest.TestCase):
         self.assertEqual(cli.main(["all", "--config", str(site), "--repo", ".", "--commit", "HEAD",
                                    "--output", plan["output"]]), 2)
         self.assertEqual(output.getvalue().splitlines()[0], folder.name)
-        self.assertEqual(progress.getvalue().count("BLOCKED"), 11)
-        self.assertIn(f"{folder.name}  exit 2", progress.getvalue())
+        self.assertIn("BUILD BLOCKED — 0 ready, 11 blocked, 0 failed", output.getvalue())
+        self.assertTrue((folder / "summary.log").is_file())
+        self.assertTrue((folder / "hosts/freebsd/host.log").is_file())
+        self.assertNotIn("\x1b", (folder / "summary.log").read_text())
         self.assertEqual(ssh.call_count, 12)
         results = folder / "results.json"
         self.assertEqual(len(read_json(results)["hosts"]), 11)

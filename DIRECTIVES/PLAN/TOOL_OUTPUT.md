@@ -19,14 +19,14 @@ Use focused local checks. Do not start or change live host operations.
 
 ## Plan
 
-- [ ] Review the current output, reports and host log paths.
-- [ ] Add shared terminal progress and plain-text log output.
-- [ ] Integrate Setup and Doctor. Show host lock ownership in Doctor.
-- [ ] Integrate Build. Show the owner when a host lock blocks a build.
-- [ ] Collect one detailed host log at intervals and at completion.
+- [x] Review the current output, reports and host log paths.
+- [x] Add shared terminal progress and plain-text log output.
+- [x] Integrate Setup and Doctor. Show host lock ownership in Doctor.
+- [x] Integrate Build. Show the owner when a host lock blocks a build.
+- [x] Collect one detailed host log at intervals and at completion.
 - [ ] Check success, failure, blocked hosts, connection loss, plain output,
       JSON output, interruptions and saved summaries.
-- [ ] Update the owning specifications. Remove this plan when complete.
+- [x] Update the owning specifications. Remove this plan when complete.
 - [ ] Commit and push each finished change.
 
 ## Decisions
@@ -39,3 +39,5 @@ Use focused local checks. Do not start or change live host operations.
   a compiler or external command that supplies no progress count.
 - Keep full diagnostics in detailed logs. Show the cause, affected path,
   action and log path in the final summary.
+- Keep successful check details out of the scrolling output. Show errors,
+  warnings and useful notes. Keep compact progress and final host counts.

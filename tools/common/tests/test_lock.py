@@ -7,11 +7,26 @@ import subprocess
 import unittest
 
 from lurker_lab.common.inventory import load_site
-from lurker_lab.common.lock import HostLock, LOCK_SCRIPT
+from lurker_lab.common.lock import HostLock, LOCK_SCRIPT, availability
 from lurker_lab.common.transport.ssh import Identity, SSH
 
 
 class LockTests(unittest.TestCase):
+    def test_availability_names_the_owner_without_acquiring_or_exposing_its_token(self):
+        host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["freebsd"]
+        identity = Identity("freebsd", "FreeBSD", "amd64", "15.2", "freebsd", "15.2", 1300,
+                            "/home/operator", "machine", "boot", "/usr/local/bin/sudo")
+        with patch("lurker_lab.common.lock.HostLock") as lock:
+            lock.return_value.inspect.return_value = {"operation": "setup-original", "uid": 1300, "token": "private-token"}
+            result = availability(SSH(host), identity)
+            self.assertFalse(result["available"])
+            self.assertIn("setup-original", result["problem"])
+            self.assertNotIn("private-token", str(result))
+            lock.return_value.acquire.assert_not_called()
+            lock.return_value.release.assert_not_called()
+            lock.return_value.inspect.return_value = None
+            self.assertTrue(availability(SSH(host), identity)["available"])
+
     def test_fresh_host_lock_is_private_and_shared_by_every_role(self):
         # Exercise the shell without sudo, under a test-owned prefix.
         with tempfile.TemporaryDirectory() as directory:

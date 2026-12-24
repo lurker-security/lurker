@@ -8,12 +8,14 @@ import sys
 import time
 
 from lurker_lab.common.dependencies import check_release
+from lurker_lab.common import console
+from lurker_lab.common.log_collection import HostLogs
 from lurker_lab.common.layout import build_directory
 from lurker_lab.common.retention import attempt as try_cleanup, discard_scratch
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.interpreter import resolve
 from lurker_lab.common.transport.jobs import remote_job
-from lurker_lab.common.lock import HostLock
+from lurker_lab.common.lock import HostLock, availability
 from lurker_lab.common.checks.physical_mac import hardware_problem
 from lurker_lab.common.transport.polling import poll
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
@@ -37,6 +39,12 @@ print(shutil.disk_usage(path).free)
 
 
 def notice(name, message):
+    if console.active():
+        if name in console.active().rows:
+            console.active().progress(name, message)
+        else:
+            console.active().note("INFO", message)
+        return
     # A closed console must not affect collection or the saved verdict.
     with suppress(OSError, ValueError):
         sys.stderr.write(f"{utc_text(utc_now())}  {name:<13} {message}\n")
@@ -72,6 +80,7 @@ def dispatch(root, plan, host, identity):
     deadline = time.monotonic() + (timestamp(cutoff) - utc_now()).total_seconds()
     transport.deadline = deadline
     last = None
+    logs = None
 
     def report(message):
         nonlocal last
@@ -92,6 +101,7 @@ def dispatch(root, plan, host, identity):
         atomic_json(progress, state)
 
     def attempt():
+        nonlocal logs
         if "collect_until" in plan and not state["intent"] and not state.get("digest"):
             raise ValueError("collection cannot launch a Build")
         save(attempts=state["attempts"] + 1)
@@ -116,6 +126,8 @@ def dispatch(root, plan, host, identity):
             atomic_json(request_path, request)
         save(digest=sha256_file(request_path))
         python = request["python"]
+        if console.active() and logs is None:
+            logs = HostLogs(console.active(), host.id, transport, python, job)
 
         def remote(action, *args):
             return remote_job(transport, python, request["tools_path"], request["tools_sha256"], action,
@@ -147,7 +159,9 @@ def dispatch(root, plan, host, identity):
             except RemoteCommandError as error:
                 if error.returncode == 73:
                     save(lock=False)
-                    raise BuildStopped("BLOCKED", "native host lock unavailable") from error
+                    status = availability(transport, identity)
+                    raise BuildStopped("BLOCKED", status["problem"] or
+                                       "The host lock became available after the rejected attempt. Retry this build.") from error
                 raise
             remote_request = str(work / (state["digest"] + ".json"))
             try:
@@ -167,6 +181,8 @@ def dispatch(root, plan, host, identity):
         status = observed["status"]
         save(observation=status, last_contact=utc_text(utc_now()))
         if status in ("running", "process-check-pending"):
+            if logs:
+                logs.sync()
             progress = observed.get("progress")
             if isinstance(progress, dict) and progress.get("stage") in ("b04", "b05") and re.fullmatch(
                     r"[a-z0-9-]{1,80}", str(progress.get("command", ""))):
@@ -176,6 +192,10 @@ def dispatch(root, plan, host, identity):
                         and log.startswith("/") and log.endswith(".log")):
                     log = f"{job}/work/{stage}/{command}/native.log"
                 report(f"{stage.upper()} {command}  {log}")
+                if console.active():
+                    console.active().progress(host.id, progress.get("detail") or
+                        ("Build" if stage == "b04" else "Package") + " · " + command.replace("-", " "),
+                        current=progress.get("current", 0 if stage == "b04" else 1), total=progress.get("total", 2))
             else:
                 report(status)
             return False, None
@@ -190,6 +210,8 @@ def dispatch(root, plan, host, identity):
         else:
             atomic_json(receipt, result)
         save(lock=result["lock_retained"])
+        if logs:
+            logs.sync(final=True)
         report("Collecting worker output")
         collect(root, plan, host, job / "output", result, timeout)
         if result["status"] == "PASS" and result.get("package") and "checkout_identity" in result:

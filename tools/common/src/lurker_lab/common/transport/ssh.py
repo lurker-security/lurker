@@ -191,7 +191,11 @@ def inspect_hosts(hosts, transport_factory=SSH):
     identities = {}
     errors = {}
     machines = {}
+    from lurker_lab.common import console
+    output = console.active()
     for host in hosts:
+        if output:
+            output.progress(host.id, "Checking SSH, sudo and machine identity", status="CHECKING")
         try:
             raw = transport_factory(host).shell(IDENTITY_PROBE).stdout
             values = probe_fields(host, raw)
@@ -201,6 +205,8 @@ def inspect_hosts(hosts, transport_factory=SSH):
             identities[host.id] = parse_identity(host, raw)
         except (RemoteError, ValueError) as error:
             errors[host.id] = str(error)
+        if output:
+            output.checked(host.id, "SSH check failed" if host.id in errors else "SSH and sudo ready")
     for aliases in machines.values():
         if len(aliases) > 1:
             for host_id in aliases:

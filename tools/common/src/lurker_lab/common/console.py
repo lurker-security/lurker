@@ -8,9 +8,11 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import sys
 import threading
 import time
+import traceback
 
 from .records import atomic_bytes
 from .source import private_directory
@@ -51,10 +53,24 @@ def operation(root, title, hosts, *, json_mode=False):
     previous = _active
     output = Output(root, title, hosts, json_mode=json_mode)
     _active = output
+    previous_term = None
+    if threading.current_thread() is threading.main_thread():
+        previous_term = signal.getsignal(signal.SIGTERM)
+
+        def terminated(signum, frame):
+            output.note("WARNING", "Termination requested. Remote workers can still be running. Resume this operation.")
+            output.finish(interrupted=True)
+            if callable(previous_term):
+                previous_term(signum, frame)
+            raise SystemExit(128 + signum)
+
+        signal.signal(signal.SIGTERM, terminated)
     try:
         yield output
     except BaseException as error:
-        output.note("ERROR", cause(error) or type(error).__name__)
+        output.detail("coordinator", traceback.format_exc())
+        output.note("WARNING" if isinstance(error, (KeyboardInterrupt, SystemExit)) else "ERROR",
+                    cause(error) or type(error).__name__)
         output.finish(interrupted=True)
         raise
     finally:
@@ -62,6 +78,8 @@ def operation(root, title, hosts, *, json_mode=False):
             output.finish(interrupted=True)
         output.close()
         _active = previous
+        if previous_term is not None:
+            signal.signal(signal.SIGTERM, previous_term)
 
 
 class Output:
@@ -121,7 +139,10 @@ class Output:
             if host not in self.rows:
                 self.detail(host, detail)
                 return
-            self.rows[host].update(status=status.upper(), detail=clean(detail), current=current, total=total)
+            values = dict(status=status.upper(), detail=clean(detail), current=current, total=total)
+            if all(self.rows[host].get(key) == value for key, value in values.items()):
+                return
+            self.rows[host].update(values)
             self.detail(host, f"{status.upper()}  {detail}")
             if not self.tty and not self.json_mode:
                 label = LABELS.get(host, host.title())
@@ -132,23 +153,58 @@ class Output:
             self.phase, self.phase_done = name, completed
             self.phase_total = len(self.rows) if total is None else total
 
+    def checked(self, host, message):
+        with self.lock:
+            self.phase_done += 1
+            self.progress(host, message, status="CHECKED")
+
     def note(self, level, text, host="coordinator"):
         text = clean(text)
         with self.lock:
+            if (level, host, text) in self.notices:
+                return
             self.notices.append((level, host, text))
             self.detail(host, f"{level}  {text}")
             if not self.json_mode:
                 self._erase()
                 colour = "31" if level == "ERROR" else "33" if level == "WARNING" else "36"
-                self._write(f"\n{self.paint(level, colour)}  {host}\n  {text}\n")
+                self._write(f"\n{self.paint(level, colour)}  {host}\n" +
+                            "\n".join("  " + line for line in text.splitlines()) + "\n")
 
     def record(self, host, record):
         self.detail(host, json.dumps(record, indent=2, ensure_ascii=False, default=str))
-        rows = record.get("checks", [])
+        rows = record.get("checks") or record.get("receipt", {}).get("capabilities", [])
         status = record.get("status", "ERROR").upper()
         good = sum(row.get("status") == "ready" for row in rows)
         detail = f"{good}/{len(rows)} checks ready" if rows else cause(record.get("reason") or record.get("problem") or status)
+        if not rows and record.get("stages") and not record.get("problem"):
+            stages = record["stages"]
+            passed = sum(stage.get("status") == "PASS" for stage in stages)
+            detail = f"{passed}/{len(stages)} stages passed"
         self.progress(host, detail, status=status, current=good if rows else None, total=len(rows) or None)
+        reason = record.get("reason") or record.get("problem") or record.get("receipt", {}).get("reason")
+        if reason:
+            message = cause(reason)
+            if record.get("step"):
+                message = "Step      " + record["step"] + "\nCause     " + message
+            self.note("ERROR" if status in {"FAIL", "FAILED", "ERROR"} else "WARNING", message, host)
+        for row in rows:
+            if row.get("status") == "ready":
+                continue
+            name = row.get("name") or row.get("id", "Check")
+            found = row.get("found", row.get("observed", "Unknown"))
+            expected = row.get("required", row.get("expected"))
+            parts = [f"{name} — {row.get('status', 'unknown').upper()}"]
+            if expected is not None:
+                parts.append("Required  " + clean(json.dumps(expected, ensure_ascii=False) if isinstance(expected, (dict, list)) else expected))
+            parts.append("Observed  " + clean(json.dumps(found, ensure_ascii=False) if isinstance(found, (dict, list)) else found))
+            if row.get("action"):
+                parts.append("Action    " + row["action"])
+            self.note("WARNING", "\n".join(parts), host)
+        if record.get("lock_retained"):
+            self.note("WARNING", "Host lock retained. Resume or recover the owning operation before starting new work.", host)
+        if record.get("collection_error"):
+            self.note("WARNING", "Output collection failed. " + cause(record["collection_error"]), host)
 
     def watch(self, host, path):
         with self.lock:
@@ -195,6 +251,9 @@ class Output:
             status = row["status"]
             colour = "32" if status in GOOD else "31" if status in {"FAIL", "FAILED", "ERROR"} else "33" if status == "BLOCKED" else "36"
             detail = row["detail"].splitlines()[0] if row["detail"] else ""
+            if row.get("total"):
+                complete = min(8, int(8 * row.get("current", 0) / row["total"]))
+                detail = "━" * complete + "·" * (8 - complete) + "  " + detail
             label = LABELS.get(host, host.title())
             available = max(8, width - 30)
             detail = detail[:available - 1] + "…" if len(detail) > available else detail
@@ -221,7 +280,9 @@ class Output:
             failed = sum(counts[state] for state in ("FAIL", "FAILED", "ERROR"))
             blocked = counts["BLOCKED"]
             verdict = "INTERRUPTED" if interrupted else "FAILED" if failed else "BLOCKED" if blocked else "SUCCESS"
-            lines = [self.title.upper(), f"Operation {self.root.name}", "", "HOST RESULTS", ""]
+            elapsed = max(0, int(time.monotonic() - self.started))
+            lines = [self.title.upper(), f"Operation {self.root.name}",
+                     f"Duration  {elapsed // 60}m {elapsed % 60:02d}s", "", "HOST RESULTS", ""]
             for host, row in self.rows.items():
                 lines.append(f"{LABELS.get(host, host.title()):<16} {row['status']:<12} {row['detail']}")
             if self.notices:

@@ -10,10 +10,22 @@ from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.transport.ssh import Identity
 from lurker_lab.environment.profiles import load_profile
-from lurker_lab.environment.worker import execute
+from lurker_lab.environment.worker import CheckProgress, execute
 
 
 class WorkerTests(unittest.TestCase):
+    def test_progress_reports_observed_counts_without_inventing_the_remaining_total(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checks = CheckProgress([], root)
+            checks.append({"id": "first", "status": "ready"})
+            checks.extend([{"id": "second", "status": "blocked"}, {"id": "third", "status": "ready"}])
+            progress = read_json(root / "progress.json")
+            self.assertEqual(progress["detail"], "Checks · 3 checked, 2 ready")
+            self.assertEqual(progress["current"], 3)
+            self.assertNotIn("total", progress)
+            self.assertEqual(len(checks), 3)
+
     def inputs(self, root, host_id="debian"):
         self.enterContext(patch("lurker_lab.environment.worker.subprocess.check_output", return_value=b""))
         host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts[host_id]
