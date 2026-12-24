@@ -2,20 +2,14 @@
 use crate::{Appearance, MainWindow};
 use std::{
     env,
-    fs::{self, File},
+    fs::File,
     io::{self, Read, Write},
-    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
 };
 
-fn preference_path() -> Option<PathBuf> {
-    env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .map(|home| home.join(".config/lurker/appearance"))
-}
-
-fn load(path: &Path) -> io::Result<Appearance> {
+fn load(home: &Path) -> io::Result<Appearance> {
+    let path = lurker_core::preferences_directory(home, false)?.join("appearance");
     let file = File::options()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
@@ -32,34 +26,27 @@ fn load(path: &Path) -> io::Result<Appearance> {
     })
 }
 
-fn save(path: &Path, choice: Appearance) -> io::Result<()> {
-    let dir = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
-    fs::DirBuilder::new()
-        .mode(0o700)
-        .recursive(true)
-        .create(dir)?;
-    let meta = fs::symlink_metadata(dir)?;
-    if !meta.is_dir() || meta.uid() != lurker_core::effective_uid() || meta.mode() & 0o022 != 0 {
-        return Err(io::ErrorKind::PermissionDenied.into());
-    }
+fn save(home: &Path, choice: Appearance) -> io::Result<()> {
+    let dir = lurker_core::preferences_directory(home, true)?;
+    let path = dir.join("appearance");
     let value = match choice {
         Appearance::Dark => "dark",
         Appearance::Light => "light",
         Appearance::System => "system",
     };
-    let mut staged = tempfile::NamedTempFile::new_in(dir)?;
+    let mut staged = tempfile::NamedTempFile::new_in(&dir)?;
     writeln!(staged, "{value}")?;
     staged.persist(path)?;
     Ok(())
 }
 
 pub fn install(window: &MainWindow) {
-    let Some(path) = preference_path() else {
+    let Some(home) = env::var_os("HOME").map(PathBuf::from) else {
         return;
     };
-    window.set_appearance(load(&path).unwrap_or(Appearance::Dark));
+    window.set_appearance(load(&home).unwrap_or(Appearance::Dark));
     window.on_save_appearance(move |choice| {
-        if let Err(error) = save(&path, choice) {
+        if let Err(error) = save(&home, choice) {
             eprintln!("Could not save Lurker appearance ({error})");
         }
     });
@@ -68,32 +55,38 @@ pub fn install(window: &MainWindow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::os::unix::fs::MetadataExt;
 
     #[test]
     fn choice_round_trips_and_startup_does_not_write() {
-        let temp = lurker_core::temporary_fixture().unwrap();
-        let path = temp.path().join("lurker/appearance");
-        assert!(load(&path).is_err());
+        let temp = tempfile::tempdir_in(crate::test_directory()).unwrap();
+        let home = temp.path();
+        let path = home.join(".config/lurker/appearance");
+        assert!(load(home).is_err());
         assert!(!path.parent().unwrap().exists());
         for choice in [Appearance::Light, Appearance::System, Appearance::Dark] {
-            save(&path, choice).unwrap();
-            assert_eq!(load(&path).unwrap(), choice);
+            save(home, choice).unwrap();
+            assert_eq!(load(home).unwrap(), choice);
             assert_eq!(path.metadata().unwrap().mode() & 0o777, 0o600);
         }
         fs::write(&path, "system\nunexpected").unwrap();
-        assert_eq!(load(&path).unwrap(), Appearance::Dark);
+        assert_eq!(load(home).unwrap(), Appearance::Dark);
     }
 
     #[test]
     fn a_link_cannot_redirect_the_preference_write() {
-        let temp = lurker_core::temporary_fixture().unwrap();
-        let path = temp.path().join("appearance");
+        let temp = tempfile::tempdir_in(crate::test_directory()).unwrap();
+        let home = temp.path();
+        let path = lurker_core::preferences_directory(home, true)
+            .unwrap()
+            .join("appearance");
         let other = temp.path().join("other");
         fs::write(&other, "system\n").unwrap();
         std::os::unix::fs::symlink(&other, &path).unwrap();
-        assert!(load(&path).is_err());
-        save(&path, Appearance::Light).unwrap();
+        assert!(load(home).is_err());
+        save(home, Appearance::Light).unwrap();
         assert_eq!(fs::read_to_string(other).unwrap(), "system\n");
-        assert_eq!(load(&path).unwrap(), Appearance::Light);
+        assert_eq!(load(home).unwrap(), Appearance::Light);
     }
 }

@@ -887,21 +887,33 @@ index 6532197..5e8c13b 100644
  static int memfd_create(const char *name, unsigned int flags)
  {
  	return syscall(SYS_memfd_create, name, flags);
-@@ -69,7 +71,21 @@ xfile_create_fd(
+@@ -69,7 +71,33 @@ xfile_create_fd(
  	 * causes -EINVAL on old kernels, so fall back to omitting it so that
  	 * new xfs_repair can run on an older recovery cd kernel.
  	 */
 -	fd = memfd_create(description, MFD_CLOEXEC | MFD_NOEXEC_SEAL);
 +#ifdef LURKER_DARWIN_MKFS
-+ char template[] = "/private/tmp/lurker/xfs-scratch-XXXXXX";
++ const char *runtime = getenv("LURKER_XFS_RUNTIME");
++ char template[PATH_MAX];
 + struct stat parent;
-+ if (mkdir("/private/tmp/lurker", 01700) && errno != EEXIST) return -1;
-+ if (lstat("/private/tmp/lurker", &parent)) return -1;
-+ if (!S_ISDIR(parent.st_mode) || !(parent.st_mode & S_ISVTX) ||
-+     (parent.st_uid && parent.st_uid != geteuid())) { errno = EACCES; return -1; }
++ int length;
++
++ if (!runtime || runtime[0] != '/') { errno = EINVAL; return -1; }
++ if (lstat(runtime, &parent)) return -1;
++ if (!S_ISDIR(parent.st_mode) || parent.st_uid != geteuid() ||
++     (parent.st_mode & 0777) != 0700) { errno = EACCES; return -1; }
++ length = snprintf(template, sizeof(template), "%s/xfs-scratch-XXXXXX", runtime);
++ if (length < 0 || (size_t)length >= sizeof(template)) { errno = ENAMETOOLONG; return -1; }
 + fd = mkstemp(template);
 + if (fd < 0) return -1;
-+ if (unlink(template) < 0 || fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) {
++ if (unlink(template) < 0) {
++  int saved = errno;
++  close(fd);
++  if (saved != ENOENT && unlink(template) < 0 && errno != ENOENT) return -1;
++  errno = saved;
++  return -1;
++ }
++ if (fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) {
 +  int saved = errno; close(fd); errno = saved; return -1;
 + }
 + goto got_fd;
@@ -910,7 +922,7 @@ index 6532197..5e8c13b 100644
  	if (fd >= 0)
  		goto got_fd;
  	fd = memfd_create(description, MFD_CLOEXEC);
-@@ -99,6 +115,7 @@ xfile_create_fd(
+@@ -99,6 +127,7 @@ xfile_create_fd(
  	if (!errno)
  		errno = EOPNOTSUPP;
  	return -1;
@@ -918,7 +930,7 @@ index 6532197..5e8c13b 100644
  got_fd:
  	/*
  	 * Turn off mode bits we don't want -- group members and others should
-@@ -415,6 +432,11 @@ xfile_discard(
+@@ -415,6 +444,11 @@ xfile_discard(
  	loff_t			pos,
  	unsigned long long	count)
  {

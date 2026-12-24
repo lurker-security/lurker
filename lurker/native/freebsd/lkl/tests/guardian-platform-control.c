@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+#include "../../../shared/test-scratch.h"
 #include "../../../shared/lkl/guardian-protocol.h"
 #include "../guardian-platform.h"
 #include <stdio.h>
@@ -26,7 +27,8 @@ int main(void) {
     CHECK(lfbg_process_capture(child,&sentinel) < 0);
     CHECK(lfbg_process_same(&sentinel,&before));
 
-    char path[] = "/tmp/lkl-guardian-source-XXXXXX";
+    char path[PATH_MAX];
+    CHECK(lab_template(path, "lkl-guardian-source-XXXXXX"));
     int fd = mkstemp(path);CHECK(fd >= 0);
     CHECK(fchmod(fd,0600) == 0 && ftruncate(fd,4096) == 0);
     struct lfbg_source source, changed, copy;

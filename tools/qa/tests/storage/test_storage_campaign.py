@@ -82,7 +82,7 @@ class StorageCampaignTests(unittest.TestCase):
         from unittest.mock import Mock, patch
         from lurker_lab.suites.campaigns.campaign_backing import backing_id, release_backing
 
-        root = Path("/tmp/lurker/lurker-folder-fault-example")
+        root = Path("/srv/build/lurker/workspace/test/lurker-folder-fault-example")
         row = f"25 11 0:7 / {root}/backing rw,nosuid,nodev,noexec - tmpfs tmpfs rw\n"
         with patch.object(Path, "read_text", return_value=row):
             original = backing_id(root)

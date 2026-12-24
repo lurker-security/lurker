@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Qualify an exact developer DMG on a Mac using private /tmp fixtures only."""
+"""Qualify an exact developer DMG on a Mac using private lab fixtures only."""
+import runpy
 import argparse
 import hashlib
 import json
@@ -51,21 +52,18 @@ def main():
         args.payload = args.payload.resolve(strict=True)
         payload_hashes = {name: hashlib.sha256((args.payload / name).read_bytes()).hexdigest()
                           for name in ["bitcoin.pdf", "ethereum.pdf", "transformer.pdf", "page.txt"]}
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     previous = None
     if args.resume:
         assert not args.resume.is_symlink()
         root = args.resume.resolve(strict=True).parent
-        assert root.parent == Path("/private/tmp") and root.name.startswith("lurker-macos-package-")
+        assert root.parent == scratch and root.name.startswith("lurker-macos-package-")
         assert root.stat().st_uid == os.geteuid() and root.stat().st_mode & 0o077 == 0
         previous = json.loads(args.resume.read_text())
         assert previous["source_commit"] == args.commit and previous["dmg_sha256"] == args.sha256
         assert previous["status"] == "failed"
         assert previous.get("payload_sha256") == payload_hashes
     else:
-        scratch = Path("/private/tmp/lurker")
-        scratch.mkdir(mode=0o1700, exist_ok=True)
-        if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-            raise ValueError("Unsafe temporary directory")
         root = Path(tempfile.mkdtemp(prefix="lurker-macos-package-", dir=scratch))
     root.chmod(0o700)
     point = root / "dmg"

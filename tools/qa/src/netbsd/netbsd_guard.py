@@ -14,9 +14,6 @@ def root_path(value, directory=False, single=False, *, file_gid=0):
         raise ValueError('administrator NetBSD path has an invalid expected file group')
     for entry in (path, *path.parents):
         info = entry.lstat()
-        if (entry == Path('/var/run/lurker-run') and path.is_relative_to(entry / '0')
-                and info.st_uid == 0 and info.st_mode == stat.S_IFDIR | 0o1777):
-            continue
         expected_gid = file_gid if entry == path else 0
         if info.st_uid != 0 or info.st_gid != expected_gid or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
             raise ValueError('administrator NetBSD path has an unsafe owner, group, mode or link')
@@ -79,7 +76,7 @@ def guard_owner(owner, *, allow_confirmed_reboot=False):
             or not isinstance(owner['operation'], str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}', owner['operation']) is None
             or not isinstance(owner['boot'], str) or re.fullmatch('[1-9][0-9]{0,18}', owner['boot']) is None):
         raise ValueError('invalid NetBSD administrator or machine-lock identity')
-    active = root_path('/var/db/lurker/lab/active', True)
+    active = root_path('/srv/build/lurker/protected/lab/active', True)
     if load_json(root_path(active/'owner.json', single=True).read_bytes()) != owner or root_path(active/'token', single=True).read_text().strip() != owner['token']:
         raise ValueError('NetBSD administrator operation does not own the active machine lock')
     if Path('/etc/machine-id').is_file():

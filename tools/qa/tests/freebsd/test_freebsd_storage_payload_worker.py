@@ -18,7 +18,7 @@ class FreeBSDStoragePayloadControls(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
         token = 'a'*32
-        base = '/var/db/lurker/lab/freebsd-storage-fixtures/' + token
+        base = '/srv/build/lurker/protected/lab/freebsd-storage-fixtures/' + token
         source = {'device': 1, 'inode': 73, 'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o100600,
                   'links': 1, 'bytes': 536870912}
         mounted = {'system': 'FreeBSD', 'filesystem': 'ufs', 'readonly': False, 'mountpoint': base + '/mnt',
@@ -57,7 +57,7 @@ class FreeBSDStoragePayloadControls(unittest.TestCase):
                    lambda v: v['expected_chain']['profile'].update(metadata_checksum_valid=False),
                    lambda v: v['expected_chain']['geli_node'].update(rdevice=72),
                    lambda v: v['chain_request'].update(image='/dev/md7'),
-                   lambda v: v.update(journal='/var/db/lurker/lab/freebsd-storage-fixtures/' + v['transaction'] + '/output')]
+                   lambda v: v.update(journal='/srv/build/lurker/protected/lab/freebsd-storage-fixtures/' + v['transaction'] + '/output')]
         for change in changes:
             self.value = copy.deepcopy(original)
             change(self.value)

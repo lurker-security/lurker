@@ -4,6 +4,7 @@
 Run only on a designated BSD test guest as root. No existing image, mount or
 device is selected. Failed resources stay available for targeted recovery.
 """
+import runpy
 import argparse
 import json
 import os
@@ -19,17 +20,15 @@ import time
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", type=Path, required=True)
-    parser.add_argument("--root", type=Path, default=Path("/tmp"))
+    parser.add_argument("--root", type=Path)
     parser.add_argument("--ciphers", nargs="+", choices=["AES", "Serpent", "Twofish"], default=["AES", "Serpent", "Twofish"])
     options = parser.parse_args()
     target = platform.system()
     if target not in ("FreeBSD", "OpenBSD") or os.geteuid() != 0:
         parser.error("Only root on a designated FreeBSD/OpenBSD test guest may run this suite")
-    if options.root == Path("/tmp"):
-        options.root = options.root / "lurker"
-        options.root.mkdir(mode=0o1700, exist_ok=True)
-        if options.root.is_symlink() or options.root.stat().st_uid != 0 or not options.root.stat().st_mode & 0o1000:
-            raise ValueError("Unsafe temporary directory")
+    paths = runpy.run_path(str(Path(__file__).with_name("lab_paths.py"))) if options.root is None else None
+    if paths:
+        options.root = paths["protected"]()
     root = Path(tempfile.mkdtemp(prefix="lurker-bsd-vc-test-", dir=options.root))
     binary = options.backend.resolve(strict=True)
     results = []
@@ -94,6 +93,8 @@ def main():
     except Exception as error:
         report = {"status": "failed", "scope": "private_engine_only", "platform": target, "results": results, "error": str(error), "evidence": str(root)}
     (root / "result.json").write_text(json.dumps(report, indent=2) + "\n")
+    if paths:
+        paths["publish_json"](Path(root.name) / "result.json", report)
     print(json.dumps(report, sort_keys=True))
     raise SystemExit(0 if report["status"] == "passed" else 1)
 

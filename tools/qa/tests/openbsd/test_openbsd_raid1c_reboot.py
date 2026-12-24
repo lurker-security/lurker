@@ -3,7 +3,6 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -40,7 +39,7 @@ class OpenBSDRaid1cRebootTests(unittest.TestCase):
 
     def checkpoint(self):
         work = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch('pwd.getpwuid', return_value=SimpleNamespace(pw_dir=str(work))))
+        self.enterContext(patch('lurker_lab.suites.openbsd.openbsd_mount.TEST_ROOT', str(work)))
         fixture = Mock()
         fixture.case.recipe = {'id': 'V10'}
         fixture.identity.uid = os.getuid()

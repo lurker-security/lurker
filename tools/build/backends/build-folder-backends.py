@@ -22,6 +22,12 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[3] / "lurker"
+sys.path.insert(0, str(ROOT.parent / "tools/common/src"))
+try:
+    from lurker_lab.common.layout import use_build_defaults
+finally:
+    sys.path.pop(0)
+
 INPUTS = json.loads((ROOT.parent / "tools/common/src/lurker_lab/common/dependencies/folders.json").read_bytes())
 GO_FUSE = INPUTS["go_fuse"]
 DARWIN_GO_FUSE_PATCH = GO_FUSE["patches"]["Darwin"]
@@ -842,6 +848,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
+    use_build_defaults()
     cache, output = args.cache.resolve(), args.output.resolve()
     cache.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)

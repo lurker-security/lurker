@@ -64,7 +64,7 @@ def prepare_transaction(data, *, read_prepared_after_reboot=False, recovery_boot
         finally:
             os.close(descriptor)
 
-    active = trusted("/var/db/lurker/lab/active", True)
+    active = trusted("/srv/build/lurker/protected/lab/active", True)
     owner_path, token_path = trusted(active / "owner.json"), trusted(active / "token")
     owner = json.loads(owner_path.read_bytes())
     require(owner == data["lock"] and token_path.read_text().strip() == owner["token"], "package operation does not own the machine lock")
@@ -73,7 +73,7 @@ def prepare_transaction(data, *, read_prepared_after_reboot=False, recovery_boot
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     require(owner["machine"] == hashlib.sha256(machine.encode()).hexdigest(), "machine lock is stale")
     changed = boot != owner["boot"]
-    journal = Path("/var/db/lurker/lab/package-transactions") / data["transaction"]
+    journal = Path("/srv/build/lurker/protected/lab/package-transactions") / data["transaction"]
     if changed:
         require(read_prepared_after_reboot and (boot == recovery_boot or confirmed_linux_handoff(active, owner, boot)), "machine lock is stale")
         root = trusted(journal, True)
@@ -172,7 +172,7 @@ def mutate_transaction(data, *, recovery_boot=None):
     require(isinstance(data["transaction"], str) and re.fullmatch(r"[a-f0-9]{32}", data["transaction"]), "invalid transaction identity")
     require(isinstance(data["version"], str) and re.fullmatch(r"[0-9][0-9A-Za-z.+~\-]*", data["version"]), "invalid candidate version")
     require(data["architecture"] in {"amd64", "arm64"}, "invalid DEB architecture")
-    root = Path("/var/db/lurker/lab/package-transactions") / data["transaction"]
+    root = Path("/srv/build/lurker/protected/lab/package-transactions") / data["transaction"]
     for item in [root / "claim.json", root, *root.parents]:
         info = item.lstat()
         require(info.st_uid == 0 and not info.st_mode & 0o022 and not stat.S_ISLNK(info.st_mode), "unsafe transaction journal")
@@ -218,7 +218,7 @@ def mutate_transaction(data, *, recovery_boot=None):
     environment = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C", "LANG": "C", "TZ": "UTC", "DEBIAN_FRONTEND": "noninteractive"}
     with (root / "guard").open("a+b") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        require(json.loads(Path("/var/db/lurker/lab/active/owner.json").read_bytes()) == data["lock"], "machine lock changed")
+        require(json.loads(Path("/srv/build/lurker/protected/lab/active/owner.json").read_bytes()) == data["lock"], "machine lock changed")
         binding = {name: data[name] for name in ("schema", "transaction", "lock", "files", "version", "architecture")}
         identity_path = root / "candidate.json"
         if identity_path.exists():
@@ -257,12 +257,6 @@ def mutate_transaction(data, *, recovery_boot=None):
             require(control_tar.stat().st_size <= 2 * 1024**2, "candidate controls exceed their bound")
             with tarfile.open(control_tar, "r:") as archive:
                 members = [item for item in archive if item.name not in {".", "./"}]
-                for script in list(members):
-                    if script.name in {"postinst", "./postinst"}:
-                        expected = b"#!/bin/sh\nset -e\n/usr/bin/install -d -m 1777 /run/lurker-run /run/lurker-session\n"
-                        require(len(members) == 2 and script.isfile() and script.mode == 0o755
-                                and archive.extractfile(script).read() == expected, "unexpected runtime setup")
-                        members.remove(script)
                 require(len(members) == 1 and members[0].name in {"control", "./control"} and members[0].isfile(), "candidate has executable or unexpected package controls")
             metadata = subprocess.run(["/usr/bin/dpkg-deb", "-f", str(candidate), "Package", "Version", "Architecture"],
                                       stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, env=environment, timeout=30)

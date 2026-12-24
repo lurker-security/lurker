@@ -29,7 +29,7 @@ def absent(path):
         return
     raise ValueError('Gentoo preparation resources still present')
 absent('/proc/' + str(pid))
-absent('/var/db/lurker/lab/gentoo-transactions/' + transaction)
+absent('/srv/build/lurker/protected/lab/gentoo-transactions/' + transaction)
 absent('/srv/build/lurker/protected/gentoo-candidates/' + transaction)
 print('no-transaction')
 """

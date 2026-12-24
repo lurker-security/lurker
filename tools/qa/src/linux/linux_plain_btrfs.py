@@ -28,7 +28,7 @@ from lurker_lab.suites.storage.mounted_identity import linux_mount_identity, mou
 from lurker_lab.suites.storage.storage_native_command import storage_native_command
 
 
-PLAIN_BASE = Path('/var/db/lurker/lab/plain-btrfs')
+PLAIN_BASE = Path('/srv/build/lurker/protected/lab/plain-btrfs')
 IMAGE_BYTES = 512 * 1024**2
 FORMATTERS = {'btrfs': ('mkfs.btrfs', '-q'), 'ext4': ('mkfs.ext4', '-q', '-F', '-t', 'ext4'),
               'xfs': ('mkfs.xfs', '-q', '-f'), 'exfat': ('mkfs.exfat',), 'ntfs': ('mkntfs', '-F', '-Q'),
@@ -209,7 +209,7 @@ def same_plain_btrfs(original, current):
 
 
 def confirmed_plain_backing(claim, original, boot):
-    marker = Path('/var/db/lurker/lab/active/reboot-handoff')
+    marker = Path('/srv/build/lurker/protected/lab/active/reboot-handoff')
     previous = root_path(marker / 'from').read_text().strip()
     if (root_path(marker / 'boot').read_text().strip() != boot or original['boot'] != previous or previous == boot):
         raise ValueError('Plain Btrfs reopen requires the confirmed reboot from its original mount')

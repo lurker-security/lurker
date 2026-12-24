@@ -2584,12 +2584,18 @@ struct EmptyFilesystemRoot {
 
 impl EmptyFilesystemRoot {
     fn new(owner: crate::new_filesystem::Owner) -> AppResult<Self> {
+        // This can become an internal mount. Keep it in the runtime of the
+        // process that must verify and release it.
+        Self::create_in(&crate::paths::runtime()?, owner)
+    }
+
+    fn create_in(runtime: &Path, owner: crate::new_filesystem::Owner) -> AppResult<Self> {
         let mut random = [0u8; 16];
         File::open("/dev/urandom")
             .and_then(|mut file| file.read_exact(&mut random))
             .map_err(|e| AppError::io("Generate private filesystem seed name", e))?;
         let nonce: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
-        let parent = crate::temporary_directory().unwrap().join(format!("lurker-new-filesystem-{nonce}"));
+        let parent = runtime.join(format!("lurker-new-filesystem-{nonce}"));
         fs::DirBuilder::new()
             .mode(0o700)
             .create(&parent)
@@ -2984,8 +2990,11 @@ mod tests {
             uid: unsafe { libc::geteuid() },
             gid: unsafe { libc::getegid() },
         };
-        let seed = EmptyFilesystemRoot::new(owner).unwrap();
+        let runtime = crate::temporary_fixture().unwrap();
+        assert!(EmptyFilesystemRoot::create_in(&runtime.path().join("absent"), owner).is_err());
+        let seed = EmptyFilesystemRoot::create_in(runtime.path(), owner).unwrap();
         let parent = seed.parent.clone();
+        assert_eq!(parent.parent(), Some(runtime.path()));
         let renamed = parent.with_extension("renamed");
         let original = seed.directory.metadata().unwrap();
         assert_eq!(original.uid(), owner.uid);

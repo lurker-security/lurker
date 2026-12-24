@@ -107,7 +107,8 @@ def recovery_inputs(target):
         raise ValueError('The retained installation and case records differ.')
     if selected == 'R02':
         from .linux_cryfs_recovery import mount_inputs
-        python, request, before = mount_inputs(target.owner, cases[selected], job, evidence, package)
+        python, request, before = mount_inputs(target.owner, cases[selected], job, evidence, package,
+                                               mount_home=target.identity.home if target.test_in_home else None)
         return python, installed, package, None, request, before
     if selected == 'V02':
         python, request, before = backing_inputs(target.owner, cases[selected], evidence)

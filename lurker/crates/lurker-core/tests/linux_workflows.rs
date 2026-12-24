@@ -3,6 +3,9 @@
 //! Real Linux crypto/filesystem regression suite. Run serially as root:
 //! cargo test -p lurker-core --test linux_workflows -- --ignored --nocapture
 //! Uses only fresh temporary images and loop devices allocated from those images.
+#[path = "../../test_scratch.rs"]
+mod test_scratch;
+
 use lurker_core::*;
 use std::fs;
 use std::io::Write;
@@ -18,7 +21,7 @@ struct Sandbox {
 }
 impl Sandbox {
     fn new() -> Self {
-        let dir = lurker_core::temporary_directory().unwrap().join(format!("lurker-integration-{}", std::process::id()));
+        let dir = test_scratch::directory(lurker_core::effective_uid()).unwrap().join(format!("lurker-integration-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         Self {
             dir,
@@ -450,10 +453,10 @@ fn real_failure_recovery() {
     let mut sandbox = Sandbox::new();
     let at = sandbox.path("mount");
     fs::create_dir(&at).unwrap();
-    // Root failure-injection executables must obey the production trust
-    // boundary. Keep encrypted data in /tmp, executable fixtures under /run.
-    let wrappers = PathBuf::from(format!(
-        "/run/lurker-test-tools-{}-{}",
+    // Root checks must never execute files from login-owned scratch.
+    assert_eq!(effective_uid(), 0);
+    let wrappers = test_scratch::directory(effective_uid()).unwrap().join(format!(
+        "lurker-test-tools-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -484,6 +487,7 @@ fn real_failure_recovery() {
         let path = wrappers.join(name);
         fs::write(&path, "#!/bin/sh\nexit 1\n").unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(trusted_privileged_executable(&path).unwrap(), path);
     };
     for ty in [VolumeType::Luks, VolumeType::Veracrypt] {
         eprintln!("FAILURE RECOVERY: {ty}");

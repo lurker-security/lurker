@@ -9,8 +9,12 @@
     esac
     id -u
     echo "$HOME"
-    if [ -d /var/db/lurker/lab/active ]; then
-      sudo -n cat /var/db/lurker/lab/active/owner.json
+    case "$(uname -s)" in
+      Darwin) lab=/opt/srv/build/lurker/protected/lab ;;
+      *) lab=/srv/build/lurker/protected/lab ;;
+    esac
+    if [ -d "$lab/active" ]; then
+      sudo -n cat "$lab/active/owner.json"
     else
       echo '{}'
     fi
@@ -52,6 +56,36 @@
       - target.stdout_lines[4] is regex(target_profile.release_pattern, match_type='fullmatch')
     fail_msg: "{{ platform }} release {{ target.stdout_lines[4] }} does not match the target profile."
     quiet: true
+
+# Raw commands need neither a Python module nor a remote transfer directory.
+- name: Prepare the workspace as root before the first module transfer
+  ansible.builtin.raw: |
+    set -- {{ lab_workspace | quote }} {{ setup_owner | default('') | quote }} {{ login_home | quote }}
+    {{ lookup('file', 'workspace.sh') }}
+  args:
+    executable: /bin/sh
+  become: true
+  register: workspace
+  changed_when: "'changed' in workspace.stdout_lines"
+
+- name: Prepare private transfer and tool paths as the login user
+  ansible.builtin.raw: |
+    set -eu
+    umask 077
+    for path in {{ lab_workspace | quote }} {{ lab_tmp | quote }} {{ ansible_remote_tmp | quote }} {{ lab_cache | quote }} {{ lab_results | quote }} {{ lab_tools | quote }}; do
+      test ! -L "$path"
+      if [ ! -d "$path" ]; then
+        test {{ ansible_check_mode | ternary('no', 'yes') }} = yes
+        mkdir -m 700 "$path"
+        echo changed
+      fi
+      test "$(find "$path" -prune -type d -user "$(id -u)" -perm 0700 -print)" = "$path"
+    done
+  args:
+    executable: /bin/sh
+  check_mode: false
+  register: private_paths
+  changed_when: "'changed' in private_paths.stdout_lines"
 
 - name: Check the macOS command line tools
   ansible.builtin.raw: /usr/bin/xcrun --sdk macosx --show-sdk-path

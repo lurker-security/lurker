@@ -2,6 +2,7 @@
 """Opt-in packaged-backend smoke test. Run on a dedicated Linux/macOS test host."""
 from __future__ import annotations
 
+import runpy
 import argparse
 import json
 import os
@@ -23,10 +24,7 @@ def main() -> None:
     if os.uname().nodename.split(".")[0] == "endeavour":
         raise SystemExit("Runtime encryption testing is disabled on endeavour")
     backend = str(args.backend.resolve(strict=True))
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-test-", dir=scratch))
     root.chmod(0o700)
     vault, mountpoint = root / "vault ü", root / "mount ü"

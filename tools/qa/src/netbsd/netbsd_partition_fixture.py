@@ -33,7 +33,7 @@ from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY
 from lurker_lab.suites.storage.payload_fixture import drop_control_user
 
 
-BASE = '/var/db/lurker/lab/netbsd-wedge-fixtures'
+BASE = '/srv/build/lurker/protected/lab/netbsd-wedge-fixtures'
 
 
 def wedge_parameters(path, *, verification='ffs'):

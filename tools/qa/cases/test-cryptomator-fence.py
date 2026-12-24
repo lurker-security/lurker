@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Opt-in macOS CLI fence recovery using only private disposable /tmp fixtures.
+"""Opt-in macOS CLI fence recovery using only private disposable lab fixtures.
 
 A test-only backend wrapper owns the unreaped JVM child it crashes. No signal
 targets a PID recovered from a session record. Production backend bytes remain
 unchanged; this test complements normal packaged CLI lifecycle qualification.
 """
+import runpy
 import argparse
 from contextlib import closing
 import hashlib
@@ -84,10 +85,7 @@ def run(args):
                           "source_commit": args.commit, "binary_sha256": args.binary_sha256,
                           "diagnostic": "The app bundle selects Contents/Helpers before the crash wrapper."}))
         return 2
-    scratch = Path("/private/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-fence-", dir=scratch))
     root.chmod(0o700)
     result = {"status": "failed", "source_commit": args.commit, "fixture": str(root),

@@ -12,6 +12,8 @@ from lurker_lab.suites.interfaces.product_errors import valid_terms
 from . import linux_cross_mode_control as control
 from .linux_cross_mode_control import CrossMode, mounts, mount_at, prove_login_backing
 from .linux_cross_mode import cross_mode_recipe
+from .fuse_mounts import assigned_parent, home_parent, parent_identity
+from .linux_reboot_recovery import private_bytes
 from lurker_lab.suites.schema import digest
 
 
@@ -60,7 +62,7 @@ def cross_mode_inputs(target, case, job, evidence, package):
     reference = login_failure([(s['id'], s['status']) for s in case['steps']], target.bundle.json(log))
     return python, dict(action='close-login', job=str(job), uid=target.identity.uid, binary=binary, reference=reference,
                         sha256=digest(package['files'][binary[1:]]['sha256']), sudo=target.identity.sudo,
-                        losetup=argv[-3])
+                        losetup=argv[-3], test_in_home=target.test_in_home)
 
 
 def close_login(request):
@@ -73,6 +75,14 @@ def close_login(request):
             or not binary.is_file() or hashlib.sha256(binary.read_bytes()).hexdigest() != request['sha256']):
         raise ValueError('The original login or installed CLI changed.')
     case = CrossMode(str(binary), request['sudo'], request['losetup'], job / 'payload', job / 'tmp')
+    expected = {'key.bin', 'volume.hc', 'privileged'}
+    if request.get('test_in_home'):
+        grant = json.loads(private_bytes(job / 'resources.json', 65536))
+        if 'home_mount' not in grant:
+            raise ValueError('Missing login mount grant.')
+        case.mounts['unprivileged'] = assigned_parent(job, grant) / 'unprivileged'
+    else:
+        expected.add('unprivileged')
     login = {name: os.environ[name] for name in ('USER', 'LOGNAME') if name in os.environ}
     os.environ.clear()
     os.environ.update(login, PATH='/usr/bin:/usr/sbin:/bin:/sbin', HOME=str(job / 'home'), TMPDIR=str(case.runtime))
@@ -80,7 +90,7 @@ def close_login(request):
         info = path.lstat()
         if info.st_mode != 0o40700 or info.st_uid != uid:
             raise ValueError('The original case directory changed.')
-    if set(os.listdir(case.directory)) != {'key.bin', 'volume.hc', *case.mounts}:
+    if set(os.listdir(case.directory)) != expected:
         raise ValueError('The private fixture contains another entry.')
     for path, size in ((case.key, 32), (case.source, 512 * 1024**2)):
         info = path.lstat()
@@ -106,10 +116,10 @@ def close_login(request):
         raise ValueError('The private session file changed.')
     target = case.mounts['unprivileged']
     raw = sessions[0].parent / 'raw/.veracrypt_aux_mnt1'
-    roots = (job, sessions[0].parent.parent)
+    roots = (job, sessions[0].parent.parent, target)
 
     def owned_mounts():
-        return [(path, row) for path, row in mounts() if path.is_relative_to(roots[0]) or path.is_relative_to(roots[1])]
+        return [(path, row) for path, row in mounts() if any(path.is_relative_to(root) for root in roots)]
 
     active = owned_mounts()
     if len(active) != 2 or {path for path, row in active} != {target, raw}:
@@ -127,6 +137,7 @@ def close_login(request):
 
 
 def recovery_program():
-    return '\n'.join(['import hashlib', inspect.getsource(control).split('\ndef main():')[0],
-                      private_cleanup_source(), inspect.getsource(close_login),
+    return '\n'.join(['import hashlib, pwd', inspect.getsource(control).split('\ndef main():')[0],
+                      private_cleanup_source(), inspect.getsource(private_bytes), inspect.getsource(home_parent),
+                      inspect.getsource(parent_identity), inspect.getsource(assigned_parent), inspect.getsource(close_login),
                       'print(json.dumps(close_login(json.load(sys.stdin))))'])

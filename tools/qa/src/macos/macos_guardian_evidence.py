@@ -6,7 +6,6 @@ import stat
 
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.common.mount_paths import open_mount_directory
-from .macos_guard import case_directory
 
 
 GUARDIAN_PREFIX = Path('/usr/local/libexec/lurker-filesystems/native-guardian-v2')
@@ -30,9 +29,8 @@ def mount_record(table, mountpoint):
 
 
 def registry_path():
-    import subprocess
-    cache = subprocess.check_output(['/usr/bin/getconf', 'DARWIN_USER_CACHE_DIR'], text=True).strip()
-    return case_directory(cache) / 'lurker-run/filesystems'
+    from ..storage.storage_inventory import runtime_root
+    return runtime_root('run') / 'filesystems'
 
 
 def session_path(source_identity):

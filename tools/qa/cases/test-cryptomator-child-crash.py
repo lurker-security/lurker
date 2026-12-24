@@ -2,11 +2,12 @@
 """Opt-in macOS Cryptomator backend crash test, not supervised CLI qualification.
 
 The JVM is our unreaped direct child; Popen retains its PID lifetime until wait.
-Only that verified child receives SIGKILL. Uses private /tmp fixtures, ordinary
+Only that verified child receives SIGKILL. Uses private lab fixtures, ordinary
 unmount only, and retains ciphertext and concise evidence even on failure.
 """
 from __future__ import annotations
 
+import runpy
 import argparse
 from contextlib import closing
 import ctypes
@@ -200,7 +201,7 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--sqlite-worker":
         assert platform.system() == "Darwin" and os.geteuid() != 0 and platform.node().split(".")[0] != "endeavour"
         point = Path(sys.argv[2]).resolve()
-        assert point.parent.parent == Path("/tmp").resolve() and point.parent.name.startswith("lurker-cryptomator-child-crash-")
+        assert point.parent.parent == runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["workspace"]() and point.parent.name.startswith("lurker-cryptomator-child-crash-")
         assert point.parent.stat().st_uid == os.geteuid()
         WORKLOAD.sqlite_worker(point)
         return
@@ -216,10 +217,7 @@ def main():
                                  "runtime": "fuse-t", "transport": "fskit", "minimum_os": "26.0"}
     for relative, digest in manifest["files"].items():
         assert hashlib.sha256((backend.parent / relative).read_bytes()).hexdigest() == digest, "Backend image changed"
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     root = Path(tempfile.mkdtemp(prefix="lurker-cryptomator-child-crash-", dir=scratch)).resolve()
     started = time.monotonic()
     result = check(backend, root)

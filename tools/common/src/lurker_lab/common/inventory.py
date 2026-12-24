@@ -20,7 +20,6 @@ LAYOUT = {
 TOOL_NAMES = {
     "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake", "gpg", "openssl",
 }
-HOME_TEST_DIRECTORY = ".lurker-test"
 HOST_FIELDS = {"output_root", "ssh", "build_jobs", "tools", "devices", "test_in_home", "allow_reboot", "allow_hardware_stress_tests",
                "allow_physical_device_tests"}
 
@@ -36,6 +35,7 @@ class Host:
     allow_reboot: bool = False
     allow_hardware_stress_tests: bool = False
     allow_physical_device_tests: bool = False
+    test_in_home: bool = False
 
     @property
     def test_devices(self):
@@ -245,8 +245,6 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         in_home = raw.get("test_in_home", False)
         if type(in_home) is not bool:
             raise ValueError(f"invalid hosts.{host_id}.test_in_home")
-        if package_qa and in_home:
-            roots["test_root"] = "~/" + HOME_TEST_DIRECTORY
         validate_roots(roots, host_id)
         tools = dict(default_tools, **tools_table(raw.get("tools", {}), f"hosts.{host_id}.tools"))
         jobs = 1 if package_qa else positive_integer(merged.get("build_jobs"), f"hosts.{host_id}.build_jobs")
@@ -260,7 +258,7 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         if type(physical) is not bool:
             raise ValueError(f"invalid hosts.{host_id}.allow_physical_device_tests")
         devices = device_list(raw.get("devices", []), f"hosts.{host_id}.devices")
-        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, stress, physical)
+        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, stress, physical, package_qa and in_home)
     fixture = output / paths["fixture_cache"]
     baseline = None
     if "baseline_snapshot" in data:

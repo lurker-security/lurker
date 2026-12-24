@@ -9,7 +9,7 @@ from .linux_guard import guard_owner,root_directory,root_path,save_record
 from .linux_loop_identity import administrator_loop_source,observe_linux_loop,storage_source_record
 
 
-POLICY_DEVICE_BASE='/var/db/lurker/lab/policy-devices'
+POLICY_DEVICE_BASE='/srv/build/lurker/protected/lab/policy-devices'
 
 
 def policy_device_node(loop):

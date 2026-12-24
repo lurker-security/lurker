@@ -223,7 +223,7 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes',
                 raise ValueError('DragonFly reboot requires the original open append fixture')
             state['reboot_from'] = boot
         elif action == 'observe-reboot':
-            marker = root_path('/var/db/lurker/lab/active/reboot-handoff/from', single=True)
+            marker = root_path('/srv/build/lurker/protected/lab/active/reboot-handoff/from', single=True)
             previous = marker.read_text().strip()
             if (state.get('reboot_from') != previous or state['current_chain']['boot'] != previous
                     or state['boot'] != previous or previous == boot or 'reboot_after' in state):

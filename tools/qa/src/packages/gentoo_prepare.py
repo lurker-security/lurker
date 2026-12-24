@@ -31,7 +31,7 @@ def prepare_gentoo(data):
     category = Path('/var/db/pkg/app-crypt')
     if category.exists() or category.is_symlink():
         root_path(category, True)
-    root = root_directory('/var/db/lurker/lab/gentoo-transactions/' + transaction)
+    root = root_directory('/srv/build/lurker/protected/lab/gentoo-transactions/' + transaction)
     reference = Path('/srv/build/lurker/protected/gentoo-candidates') / transaction
     protected = reference/'candidate.gentoo.tar.gz'
     marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}

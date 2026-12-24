@@ -41,7 +41,7 @@
 
         - name: Stage the new SDK on the same filesystem
           ansible.builtin.tempfile:
-            path: "{{ sdk_home | dirname }}"
+            path: "{{ lab_tools }}"
             state: directory
           register: staging
 

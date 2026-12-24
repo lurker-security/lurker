@@ -18,7 +18,7 @@ def registration():
     repository, _ = repository_files('0.1.0', COMMIT, 'x86_64', '2.39')
     records = {name: b'' for name in EMPTY_FIELDS}
     values = {'CATEGORY': 'app-crypt', 'PF': 'lurker-0.1.0', 'EAPI': '8', 'SLOT': '0', 'repository': 'lurker-local',
-              'LICENSE': 'GPL-3', 'DEFINED_PHASES': 'install postinst', 'KEYWORDS': '~amd64', 'RESTRICT': 'fetch mirror strip',
+              'LICENSE': 'GPL-3', 'DEFINED_PHASES': 'install', 'KEYWORDS': '~amd64', 'RESTRICT': 'fetch mirror strip',
               'USE': 'abi_x86_64 amd64 elibc_glibc kernel_linux', 'IUSE_EFFECTIVE': 'abi_x86_64 amd64 elibc_glibc kernel_linux',
               'RDEPEND': ' '.join(['>=sys-libs/glibc-2.39', *DEPENDENCIES])}
     records.update({name: (value + '\n').encode() for name, value in values.items()})
@@ -55,7 +55,7 @@ class GentooDatabaseControls(unittest.TestCase):
     def test_changed_identity_dependencies_hooks_or_saved_ebuild_are_rejected(self):
         records, files, directories = registration()
         for name, value in (('PF', b'lurker-0.2.0\n'), ('repository', b'other\n'), ('EAPI', b'9\n'),
-                            ('DEFINED_PHASES', b'install\n'), ('DEFINED_PHASES', b'install postinst prerm\n'), ('INHERITED', b'unplanned\n'),
+                            ('DEFINED_PHASES', b'install postinst\n'), ('DEFINED_PHASES', b'install postinst prerm\n'), ('INHERITED', b'unplanned\n'),
                             ('RDEPEND', records['RDEPEND'] + b' app-crypt/unrelated\n'),
                             ('lurker-0.1.0.ebuild', records['lurker-0.1.0.ebuild'] + b'pkg_postrm() { true; }\n')):
             with self.subTest(name=name), self.assertRaises(ValueError):

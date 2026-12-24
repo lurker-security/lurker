@@ -24,7 +24,7 @@ def main():
         raise RuntimeError('Run the recovery controller as the login user')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--product-prefix', type=Path, required=True)
-    parser.add_argument('--fixture-root', type=Path, default=Path('/tmp'),
+    parser.add_argument('--fixture-root', type=Path, default=Path('/srv/build/lurker/workspace/test'),
                         help='Existing assigned directory for disposable replacement controls')
     options = parser.parse_args()
     fixture_root = options.fixture_root.resolve(strict=True)

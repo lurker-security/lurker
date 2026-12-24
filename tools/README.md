@@ -17,9 +17,14 @@ Run the examples from the repository root on a Unix coordinator with Python 3.11
 uv, Git and OpenSSH. For development, install from the checkout and create the private site file once.
 
 ```sh
-uv tool install ./tools
+sh tools/install.sh
+export PATH="/srv/build/lurker/workspace/tools/bin:$PATH"
 cp -n tools/conf/site.toml.example tools/conf/site.toml
 ```
+
+The installer uses sudo only if it must prepare the workspace. It keeps
+both the lab commands and Ansible in `workspace/tools/`. Set the search
+path in each lab shell. On macOS, use `/opt/srv/build/lurker/workspace/`.
 
 Edit `tools/conf/site.toml`. Git ignores this private copy of the [site template](conf/site.toml.example).
 
@@ -140,6 +145,12 @@ The site settings `keep_builds` and `keep_test_rounds` control automatic
 cleanup. Each defaults to five. A repeated full run uses one test slot.
 A pilot, a campaign and an incomplete collection have separate retention rules.
 Copy reports that you want to keep before the next cleanup.
+
+Before manual cleanup of a full lab tree, stop new jobs. Check every machine
+with [the cleanup guard](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md).
+Use the trusted system Python path for that machine. For example, run
+`sudo -n /usr/bin/python3 -ISB - < tools/check-cleanup.py` from a trusted
+checkout on Linux. The check deletes nothing. A nonzero exit blocks cleanup.
 
 [Test inventory](../docs/qa/TEST_CASES.html) · [QA guide](../DIRECTIVES/TEST_SUITES/README.md) · [Report format](../DIRECTIVES/TEST_SUITES/REPORT.md)
 

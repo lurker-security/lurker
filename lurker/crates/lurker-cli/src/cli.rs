@@ -233,14 +233,9 @@ pub fn run(args: &[OsString]) -> AppResult<()> {
             {
                 return elevate(args);
             }
-            return run_observed(cmd, output, |update| {
-                #[cfg(not(target_os = "macos"))]
-                update.finish_cli();
-                #[cfg(target_os = "macos")]
-                update.apply();
-            });
+            return run_observed(cmd, output, |update| update.finish_cli());
         }
-        Route::Sessions => req.sessions(sessions(native_sessions)?)?,
+        Route::Sessions => req.sessions(cli_sessions(native_sessions)?)?,
         Route::Shutdown(command) => {
             #[cfg(not(target_os = "macos"))]
             return crate::session_close::close(command, &output);

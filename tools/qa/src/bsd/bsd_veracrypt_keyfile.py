@@ -6,7 +6,7 @@ from pathlib import Path
 import platform
 import stat
 import tempfile
-from lurker_lab.common.scratch import scratch_root
+from lurker_lab.common.scratch import qa_workspace
 
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
@@ -237,7 +237,7 @@ class BSDVeraCryptKeyfile(PrivateVault):
         self.baseline = self.sessions('sessions-before')
         case.check('session-baseline-readable', True)
         # BSD statfs and FUSE paths have short native bounds. The image stays in case work.
-        parent = Path(tempfile.mkdtemp(prefix='lurker-' + case.recipe['id'].lower() + '-', dir=scratch_root()))
+        parent = Path(tempfile.mkdtemp(prefix='lurker-' + case.recipe['id'].lower() + '-', dir=qa_workspace()))
         mountpoint = parent / 'mnt'
         mountpoint.mkdir(mode=0o700)
         self.mountpoint = str(mountpoint)

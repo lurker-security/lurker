@@ -67,12 +67,16 @@ The coordinator uses `environment/`, `build/`, `packages/` and `test/`. It can a
 | `build_root` | `build/build-…/` | Build plan, source bundle, tools, worker files, staging, checks, logs and report. |
 | `package_root` | `packages/build-…/` | Finished installers under the host IDs and a manifest. Each worker publishes its own package. The mother collects the verified set. QA reads both in place. |
 | `test_root` | `test/` | `rounds/`, `pilots/`, `campaigns/`, and the mother's `full-report/`. Each run keeps its frozen inputs and evidence. |
-| `cache_root` | `cache/` | Downloads, DMG libraries and Cargo, Go, uv and XDG caches. |
+| `cache_root` | `cache/` | Downloads, DMG libraries and Cargo, Go, Maven, Homebrew, uv and XDG caches. |
 | `fixture_cache` | `fixtures/` | Verified reusable test inputs. |
 | `work_root` | `work/` | Transfers and staging for collection. |
 | `result_root` | `results/` | Worker setup receipts, host facts and test bundles for collection. |
 | `temp_root` | `tmp/` | Short private scratch directories. Uncertain cleanup retains the original evidence. |
 | `source_root` | `source/` | Build hosts only. The mother reads the existing repository supplied with `--repo`. |
+
+The lab uses `tools/bin/` for private commands, `tools/python/` for managed
+Python and `tools/go/` for the private Go SDK. Lab processes set their own
+cache variables. Keep shared Rust toolchains and credentials in place.
 
 Setup Apply creates `source/development/` when absent and preserves an
 existing clone. Prerequisites built from the selected checkout use
@@ -81,13 +85,26 @@ in its own `source/build-…/` checkout. After successful release collection
 the worker removes that checkout following identity checks. Package QA uses
 the supplied installers and creates no source tree.
 
-The root covers lab files. System packages and their databases, protected
-locks and privileged receipts under `/var/db/lurker/lab`, native installation
-prefixes, device changes, system logs, and OS or product socket locations
-remain machine state. Some native mounts and privileged fixtures require
-specific `/tmp` or `/var/tmp` paths. Before the configured scratch directory
-exists, read-only inspection uses a temporary system directory. Deleting
-the output root cannot undo installation or recover a retained lock.
+The login account owns `workspace/`. Root controls its sibling `protected/`.
+The first Env lock creates and checks the protected path before Ansible
+starts. Host locks, package transactions, privileged fixtures and recovery
+records use `/srv/build/lurker/protected/lab/`. On macOS the base is
+`/opt/srv/build/lurker/`. The lock directory `active/` is private to root.
+Keep the complete tree while a lock, mount or recovery is active.
+Automatic retention can remove individual jobs. It cannot remove the lab,
+the workspace root or the protected tree.
+
+Before manual cleanup, stop new jobs on all machines. Run the read-only
+`tools/check-cleanup.py` on the coordinator and each target as root. Use
+an administrator-controlled Python interpreter in isolated mode. The check
+reads the local mount table, locks, package claims, transaction records
+and recovery records. It also checks the login account's FUSE test mounts.
+A nonzero exit blocks cleanup. Keep jobs stopped until cleanup is complete.
+The check covers the standard paths only. Check custom output roots separately.
+
+Packages and their databases, device changes, system logs and product
+files keep their native locations. Before the workspace exists, first
+inspection can use a private system temporary directory.
 
 ### Configuration fields
 
@@ -98,7 +115,7 @@ the output root cannot undo installation or recover a retained lock.
 | `keep_builds` | Positive integer. Default 5. Apply to completed release sets on the coordinator and workers. |
 | `keep_test_rounds` | Positive integer. Default 5. Apply separately to completed full rounds on the coordinator and workers. |
 | `hosts.ID.output_root` | Use an absolute remote path or a path beginning with `~/` for the SSH account. |
-| `hosts.ID.test_in_home` | Optional boolean. The default is false. Use `~/.lurker-test` for installed test jobs on this host when FUSE requires a mount point in the login home. Keep the other paths under the output root. |
+| `hosts.ID.test_in_home` | Optional boolean. The default is false. Use `~/.lurker-test/` only for Linux FUSE mount points when host policy requires the login home. Keep the other paths under the output root. |
 | `build_jobs` | Require a positive integer. Use this limit for each native build. Package QA ignores this field and permits its omission. |
 | `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
 | `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, `gpg` and `openssl`. Verify each configured path. |

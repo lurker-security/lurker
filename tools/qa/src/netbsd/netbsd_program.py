@@ -18,10 +18,9 @@ from lurker_lab.common.formats.netbsd_package import CONTROLS, archive_inventory
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.suites.schema import digest, evidence_path, fields, text
 from lurker_lab.common.formats.unix_stage import link_target, resolve_link
-from lurker_lab.common.formats.pkg_package import runtime_setup
 
 
-FUNCTIONS = (runtime_setup, unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,
+FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,
              link_target, resolve_link, complete_tar_stream, payload_links, validate_bsd_files, validate_dependencies, inspect_build_info, inspect_plist,
              archive_inventory, inspect_netbsd, NativeProbeTimeout, native_query,
              root_path, root_directory, save_record, boot_identity, confirmed_bsd_handoff, guard_owner,

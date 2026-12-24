@@ -72,12 +72,6 @@ def control(path):
         raise ValueError("DEB control archive exceeds size limit")
     with tarfile.open(path, "r:") as archive:
         entries = members(archive)
-        if "postinst" in entries:
-            from lurker_lab.common.formats.deb_package import POSTINST
-            script = entries.pop("postinst")
-            if (not script.isfile() or script.mode != 0o755 or script.size != len(POSTINST)
-                    or archive.extractfile(script).read() != POSTINST):
-                raise ValueError("unexpected DEB maintainer scripts")
         if set(entries) != {"control"}:
             raise ValueError("DEB contains maintainer scripts or unexpected controls")
         item = entries["control"]

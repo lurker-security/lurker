@@ -25,6 +25,12 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/common/src"))
+try:
+    from lurker_lab.common.layout import use_build_defaults
+finally:
+    sys.path.pop(0)
+
 SOURCE = ROOT / 'lurker/native/folder/cryptomator'
 PORT = SOURCE / 'freebsd'
 
@@ -138,6 +144,7 @@ def main():
     args = parser.parse_args()
     if not native_host():
         parser.error('Use a native FreeBSD amd64 login user; no root/cross/masquerade build')
+    use_build_defaults()
     output = args.output.absolute()
     output.mkdir(mode=0o700)
     cache = args.source_cache.absolute()
@@ -148,7 +155,7 @@ def main():
             parser.error('Native JDK tool missing: ' + name)
     env = dict(os.environ, JAVA_HOME=str(java),
                PATH=str(java / 'bin') + os.pathsep + os.environ.get('PATH', ''),
-               PYTHONDONTWRITEBYTECODE='1', MAVEN_OPTS='-Xmx768m')
+               PYTHONDONTWRITEBYTECODE='1', MAVEN_OPTS=(os.environ.get('MAVEN_OPTS', '') + ' -Xmx768m').strip())
     for name in ['JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS', 'CLASSPATH']:
         env.pop(name, None)
     source_manifest = {str(p.relative_to(ROOT)): digest(p)
@@ -283,6 +290,7 @@ def main():
         worker_evidence.mkdir(mode=0o700)
         lifecycle_log = run('native-lifecycle-controls', [runtime_java,
             '-Djava.io.tmpdir=' + str(worker_evidence),
+            '-Dorg.lurker.cryptomator.session=' + str(worker_evidence.resolve()),
             '--enable-native-access=org.cryptomator.jfuse.freebsd.amd64',
             '--module-path', image / 'mods', '--patch-module',
             'org.cryptomator.jfuse.freebsd.amd64=' + str(lifecycle),

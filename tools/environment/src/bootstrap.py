@@ -2,6 +2,7 @@
 
 import json
 
+from lurker_lab.common.interpreter import search_script
 from lurker_lab.common.transport.ssh import RemoteError
 
 
@@ -54,7 +55,7 @@ printf 'git\t%s\n' "$git"
 
 def resolve(transport):
     tools = transport.host.tools
-    result = transport.shell(RESOLVE, [tools.get("python", ""), tools.get("uv", ""), tools.get("git", "")])
+    result = transport.shell(search_script(transport.host, RESOLVE), [tools.get("python", ""), tools.get("uv", ""), tools.get("git", "")])
     values = {}
     for line in result.stdout.decode().splitlines():
         key, separator, value = line.partition("\t")

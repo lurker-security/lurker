@@ -49,7 +49,11 @@ fn execute(
     arguments: &[OsString],
     input: Option<&[u8]>,
 ) -> AppResult<ProcessOutput> {
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    if program.ends_with("mkfs.xfs") {
+        command.env("LURKER_XFS_RUNTIME", crate::paths::runtime()?);
+    }
+    let mut child = command
         .args(arguments)
         .env("LC_ALL", "C")
         .env("LANG", "C")

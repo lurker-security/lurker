@@ -29,7 +29,7 @@ class FreeBSDShutdownCohortTests(unittest.TestCase):
         self.service = Path(directory) / "lurker_shutdown"
         self.service.write_text("# KEYWORD: shutdown\n")
         self.service.chmod(0o755)
-        self.target = Path("/var/db/lurker/lab/freebsd-shutdown/mount point")
+        self.target = Path("/srv/build/lurker/protected/lab/freebsd-shutdown/mount point")
         self.commands = {
             ("/usr/sbin/service", "-e"): str(self.service) + "\n",
             ("/usr/sbin/sysrc", "-n", "local_startup"): directory + "\n",

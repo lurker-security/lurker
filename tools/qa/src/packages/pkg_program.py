@@ -11,10 +11,9 @@ from lurker_lab.common.recipes.pkg_inputs import administrator_file
 from lurker_lab.common.formats.pkg_package import CONTROL, MANIFEST_FIELDS, PREFIX, PRODUCTS, inspect_pkg, native_checksums, validate_dependencies, validate_files
 from lurker_lab.suites.schema import digest, evidence_path, fields, text
 from lurker_lab.common.formats.unix_stage import link_target, resolve_link
-from lurker_lab.common.formats.pkg_package import runtime_setup
 
 
-FUNCTIONS = (runtime_setup, unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,
+FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,
              link_target, resolve_link, native_checksums, validate_files, validate_dependencies, dynamic_strings,
              elf_library_names, inspect_pkg)
 CONFLICTS = bsd_conflicts(PREFIX)

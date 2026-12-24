@@ -7,6 +7,7 @@
 #ifdef NDEBUG
 #error "transport controls require assertions"
 #endif
+#include "../../../shared/test-scratch.h"
 #include <assert.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
@@ -378,8 +379,9 @@ int main(void)
     snprintf(opts, sizeof(opts), "rw,user_id=%u\n", getuid() + 1);
     assert(!private_fuse(opts));
     umask(0077);
+    const char *scratch = lab_scratch();
     char *base = NULL;
-    assert(asprintf(&base, "%s/lurker-luks-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp") > 0);
+    assert(scratch && asprintf(&base, "%s/lurker-luks-XXXXXX", scratch) > 0);
     assert(mkdtemp(base) && !chdir(base));
     int dir = open(".", O_DIRECTORY | O_RDONLY);
     assert(private_dir(dir) && empty(dir));

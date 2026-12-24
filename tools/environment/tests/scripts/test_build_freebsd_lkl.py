@@ -346,7 +346,7 @@ int main(void)
         assert(calls == previous + 12 && credential_poison == 1);
         assert(host_error(0, 0) == -EIO); /* Later restoration cannot erase failure. */
     }
-    char status_path[] = "/tmp/lkl-halt-unit-XXXXXX";
+    char status_path[] = "lkl-halt-unit-XXXXXX";
     drain_fd = mkstemp(status_path);
     assert(drain_fd >= 0 && flock(drain_fd, LOCK_EX | LOCK_NB) == 0);
     lklfuse.disk.fd = open("/dev/null", O_RDONLY);
@@ -383,7 +383,7 @@ int main(void)
                        "-I/usr/local/include", str(source), "-L/usr/local/lib", "-lfuse",
                        "-lpthread", "-o", str(binary)]
             subprocess.run(command, check=True, timeout=60)
-            result = subprocess.run([str(binary)], check=True, capture_output=True,
+            result = subprocess.run([str(binary)], cwd=directory, check=True, capture_output=True,
                                     text=True, timeout=10)
             self.assertIn("poison every later request", result.stdout)
 

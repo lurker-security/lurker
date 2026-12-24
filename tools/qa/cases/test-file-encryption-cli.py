@@ -36,10 +36,7 @@ def main():
     openssl = find_openssl()
     versions = {"gpg": tool_version(gpg, "--version"), "openssl": tool_version(openssl, "version")}
     results = []
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     with tempfile.TemporaryDirectory(prefix="lurker-file-crypto-", dir=scratch) as directory:
         run_cases(Path(directory), cli, age_keygen, gpg, openssl, pdf, logs, helpers["terminal"], results)
     receipt = {

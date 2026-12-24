@@ -2,8 +2,9 @@
 """Exercise an extracted Linux package on a disposable VM with concise results.
 
 Run --route kernel as root and --route user as the login user. Every conformance
-suite owns a newly allocated /tmp fixture. Production workstation use is forbidden.
+suite owns a private lab fixture. Production workstation use is forbidden.
 """
+import runpy
 import argparse
 import hashlib
 import json
@@ -98,10 +99,7 @@ def main():
         *([("veracrypt", cipher, True) for cipher in ciphers]
           if "veracrypt-userspace" in manifest["bundled_artifacts"] else []),
         ("gocryptfs", None, False), ("cryfs", None, False), ("cryptomator", None, False)]
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     job = Path(tempfile.mkdtemp(prefix="lurker-package-qualification-", dir=scratch))
     report = {"schema": 1, "source_commit": args.commit, "route": args.route, "prefix": str(prefix),
               "status": "running", "started": time.time(), "external_applications": external,

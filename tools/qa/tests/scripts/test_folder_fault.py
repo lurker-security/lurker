@@ -1,3 +1,4 @@
+from unittest.mock import patch
 from lurker_lab.common.scratch import scratch_root
 import importlib.util
 from pathlib import Path
@@ -13,7 +14,8 @@ SPEC.loader.exec_module(FAULT)
 
 class FullBackingTests(unittest.TestCase):
     def test_private_directory_alone_is_never_a_fill_target(self):
-        with tempfile.TemporaryDirectory(dir=scratch_root(), prefix="lurker-folder-fault-") as root:
+        with patch.object(FAULT, "TEST_ROOT", scratch_root()), \
+                tempfile.TemporaryDirectory(dir=scratch_root(), prefix="lurker-folder-fault-") as root:
             backing = Path(root) / "backing"
             backing.mkdir(mode=0o700)
             with self.assertRaisesRegex(ValueError, "separate, empty backing mount"):
@@ -22,7 +24,6 @@ class FullBackingTests(unittest.TestCase):
 
     def test_successful_cli_exit_without_mount_cannot_write_baseline(self):
         import json
-        from unittest.mock import patch
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

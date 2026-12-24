@@ -27,9 +27,6 @@ class NetbsdArchiveControls(unittest.TestCase):
         for name, record in sorted(self.files.items()):
             comment = 'Symlink:' + record['symlink'] if 'symlink' in record else 'MD5:' + hashlib.md5(self.contents[name], usedforsecurity=False).hexdigest()
             rows += [name.removeprefix('usr/pkg/'), '@comment ' + comment]
-        if "usr/pkg/share/lurker/lurker_runtime" in self.files:
-            rows += ["@exec /bin/sh /usr/pkg/share/lurker/lurker_runtime install",
-                     "@unexec /bin/sh /etc/rc.d/lurker_runtime remove"]
         rows += ['@cwd /usr/pkg', '@ignore', '+COMMENT', '@ignore', '+DESC', '@ignore', '+BUILD_INFO']
         return {'+CONTENTS': ('\n'.join(rows) + '\n').encode(), '+COMMENT': b'Encrypted storage manager',
                 '+DESC': b'Inert independent package control', '+BUILD_INFO': self.build_info}

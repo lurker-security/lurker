@@ -12,9 +12,20 @@ product revision can be different.
 4. Install the verified wheel on the coordinator with uv.
 
 ```sh
-uv build --wheel --out-dir /absolute/wheels /absolute/lurker/tools
-uv tool install /absolute/wheels/lurker_lab-0.1.0-py3-none-any.whl
+# Build host
+workspace=/srv/build/lurker/workspace
+export TMPDIR="$workspace/tmp" UV_CACHE_DIR="$workspace/cache/uv"
+uv build --wheel --out-dir "$workspace/packages" ./tools
+
+# Coordinator
+sh tools/install.sh /absolute/wheels/lurker_lab-0.1.0-py3-none-any.whl
+export PATH="/srv/build/lurker/workspace/tools/bin:$PATH"
 ```
+
+On macOS, use `/opt/srv/build/lurker/workspace`. The installer sets
+`UV_TOOL_DIR`, `UV_TOOL_BIN_DIR`, `PATH`, the managed Python directory and
+the cache paths before it installs the wheel and Ansible. These settings
+apply only to the installer. Set `PATH` in each lab shell.
 
 The wheel contains the tool commit, tree ID, and source file digests.
 Keep the wheel and its SHA-256 digest with the operation inputs.

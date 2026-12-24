@@ -1,4 +1,7 @@
 #![cfg(target_os = "macos")]
+#[path = "../../test_scratch.rs"]
+mod test_scratch;
+
 use lurker_core::OperationResponse;
 use serde_json::{json, Value};
 use std::io::Write;
@@ -38,7 +41,7 @@ fn macos_helper_returns_errors_without_linux_elevation() {
 #[test]
 #[ignore = "creates and mounts a disposable native encrypted disk image through the desktop helper"]
 fn apple_helper_lifecycle() {
-    let path = lurker_core::temporary_directory().unwrap().join(format!("lurker-helper-{}", std::process::id()));
+    let path = test_scratch::directory(lurker_core::effective_uid()).unwrap().join(format!("lurker-helper-{}", std::process::id()));
     std::fs::create_dir(&path).unwrap();
     let source = path.join("apple.dmg");
     let mount = path.join("mount");

@@ -10,7 +10,7 @@ def observe_files(expected, root="/", layout="linux"):
 
     if layout == "linux":
         prefix = "usr/"
-        public = {"usr/bin/lurker", "usr/bin/lurker-desktop", "usr/lib/tmpfiles.d/lurker.conf"}
+        public = {"usr/bin/lurker", "usr/bin/lurker-desktop"}
         private = ("usr/lib/lurker",)
     elif layout in {"pkg", "netbsd", "openbsd"}:
         prefix = "usr/pkg/" if layout == "netbsd" else "usr/local/"

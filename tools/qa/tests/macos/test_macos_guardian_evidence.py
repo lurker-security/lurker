@@ -6,13 +6,11 @@ from lurker_lab.suites.macos.macos_guardian_evidence import guardian_capabilitie
 
 
 class MacGuardianEvidenceControls(unittest.TestCase):
-    def test_cache_uses_the_verified_system_link(self):
-        cache = '/var/folders/user/C'
-        physical = Path('/private/var/folders/user/C')
-        with (patch('subprocess.check_output', return_value=cache + '\n'),
-              patch('lurker_lab.suites.macos.macos_guardian_evidence.case_directory', return_value=physical) as resolve):
-            self.assertEqual(registry_path(), physical / 'lurker-run/filesystems')
-            resolve.assert_called_once_with(cache)
+    def test_registry_uses_the_login_runtime(self):
+        root = Path('/Users/test/.lurker/run')
+        with patch('lurker_lab.suites.storage.storage_inventory.runtime_root', return_value=root) as resolve:
+            self.assertEqual(registry_path(), root / 'filesystems')
+            resolve.assert_called_once_with('run')
 
     def test_only_v2_with_host_regular_file_and_terminal_exit_is_admitted(self):
         record = {'macos_guardian_protocol': 2, 'regular_source': True, 'mapped_source': False,

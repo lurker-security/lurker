@@ -534,6 +534,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             if check["commit"] != source["commit"] or check["tree"] != source["tree"] or check["dirty"]:
                 raise ValueError("native reboot checkout changed")
     environment = observed["environment"] | {"TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}
+    if qa and host.id == "gentoo":
+        environment["LURKER_FEATURE_RECEIPTS"] = str(facts.parent / "features")
     if not qa:
         environment["CARGO_TARGET_DIR"] = str(job / "cargo-target")
     inputs_type = NativeInputs if qa else archive_inputs
@@ -557,7 +559,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
     if qa and host.id == "macos":
         from .macos.macos_guard import case_directory
         case_root = case_directory(job)
-    context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
+    context = {"inputs": inputs, "identity": identity, "test_in_home": host.test_in_home, "state": state, "roots": roots, "lock": owner,
                "confirmed_boot_history": tuple(boot_ids),
                "assigned_devices": (), "allow_reboot": host.allow_reboot,
                "allow_hardware_stress_tests": host.allow_hardware_stress_tests,
@@ -594,10 +596,6 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         def actions(child):
             return execute_case(child, arguments)
 
-        if identity.system in {"Darwin", "FreeBSD"}:
-            from .interfaces.private_temporary import private_temporary
-            with private_temporary(current, identity, resume="reboot_result" in arguments):
-                return execute_child(current, actions, context=arguments)
         return execute_child(current, actions, context=arguments)
 
     isolated = {}

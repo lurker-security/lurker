@@ -274,11 +274,7 @@ int main(void) {
     void *exact=netbsd_mmap_exact(occupied,n,PROT_READ|PROT_WRITE,MAP_ANON|MAP_PRIVATE,-1,0);
     if(exact!=occupied) fprintf(stderr,"anonymous hint=%p returned=%p errno=%d\n",occupied,returned,errno);
     assert(exact==occupied); memset(exact,0x4b,n); assert(!munmap(exact,n));
-    struct stat scratch;
-    assert(mkdir("/tmp/lurker", 01700) == 0 || errno == EEXIST);
-    assert(lstat("/tmp/lurker", &scratch) == 0 && S_ISDIR(scratch.st_mode));
-    assert((scratch.st_uid == 0 || scratch.st_uid == geteuid()) && (scratch.st_mode & S_ISVTX));
-    char name[]="/tmp/lurker/lkl-mmap-XXXXXX";
+    char name[]="lkl-mmap-XXXXXX";
     int fd=mkstemp(name); assert(fd>=0); assert(!unlink(name)); assert(!ftruncate(fd,n));
     void *shared_hint=(void *)(uintptr_t)0x50000000;
     unmapped=NULL;
@@ -302,7 +298,7 @@ int main(void) {
             work = Path(tmp)
             (work / "probe.c").write_text(source)
             subprocess.run(["/usr/bin/gcc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-o", str(work / "probe"), str(work / "probe.c")], check=True, timeout=30)
-            result = subprocess.run([str(work / "probe")], capture_output=True, text=True, timeout=10)
+            result = subprocess.run([str(work / "probe")], cwd=work, capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             print(result.stdout, end="")
 

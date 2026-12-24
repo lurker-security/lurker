@@ -5,6 +5,16 @@ and the [installed product scope](SCOPE.md). `TEST_ROOT` is the coordinator
 test directory. The [default](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout)
 is `/srv/build/lurker/workspace/test`.
 
+Keep jobs in `workspace/test/` and host evidence in `workspace/results/`.
+On macOS, use `/opt/srv/build/lurker/` as the base. Root owns the private
+storage fixtures in `protected/lab/` and the root checks in `protected/tmp/`.
+Standalone checks use the same defaults. Keep failed backing files in
+their original job directory. Never move an image with an open resource.
+
+On Gentoo, set `LURKER_FEATURE_RECEIPTS` to
+`workspace/results/<run>/gentoo/features/` below the base.
+The standalone feature check selects a new run name if the variable is absent.
+
 ## Package console
 
 Run this command in Bash from the repository root. Replace `BUILD_ID` with
@@ -346,11 +356,12 @@ before it issues a cleanup command. It never repeats a recorded close.
 
 The platform adapter checks the session directory before the CLI lists
 sessions. It permits an absent or empty private directory. A failed
-query blocks the list. For Linux and BSD, the private CLI environment
-has no `XDG_RUNTIME_DIR`. The adapter checks the system directory first.
-It uses the private temporary path only if the system directory is absent.
-On macOS, it uses the user cache for directory mounts and the user
-temporary directory for session tracking.
+query blocks the list. Use the login account's
+`~/.lurker/run/` and `~/.lurker/session/` on every system. Cases keep a
+private process `HOME` for their other inputs. The executor only observes
+the app directories. It never creates them or changes their permissions.
+The privileged runtime ends in `lurker-run/0/` under `/run` on Linux,
+`/var/run` on BSD and `/private/var/run` on macOS.
 
 The executor saves each grant in `resources.json` in the private case
 directory. It binds the grant to the host, plan, recipe and directory
@@ -493,7 +504,7 @@ If the coordinator stops after the reboot request, wait for SSH on the guest. Co
 
 Use the saved package to run F06 on GELI and XFS and V10 on GELI and UFS2.
 Set `hosts.freebsd.allow_reboot = true` for the assigned disposable guest.
-Have the guest administrator enable the FreeBSD shutdown service for one private test mountpoint under `/var/db/lurker/lab/freebsd-shutdown-fixture/`.
+Have the guest administrator enable the FreeBSD shutdown service for one private test mountpoint under `/srv/build/lurker/protected/lab/freebsd-shutdown-fixture/`.
 The service plan must list that mountpoint for the `root` account.
 Before the run, create the mountpoint with mode `0700` and give ownership to the SSH login account.
 Keep the parent directory under root ownership with write access for root only.
@@ -512,7 +523,9 @@ If collection stops after a reboot request, use `lurker-test collect --round ROU
 
 ### BSD VeraCrypt file reboot
 
-Use the saved package and an assigned disposable guest with `allow_reboot = true`. Use a guest that keeps `/var/tmp` across a normal reboot and starts SSH again. Select one of these keys.
+Use the saved package and an assigned disposable guest with `allow_reboot = true`. Use a guest that keeps `/srv/build/lurker/workspace/test/` across a normal reboot and starts SSH again.
+Use the same short directory for BSD mount points before and after reboot.
+Verify the original owner, mount point and backing before release. Select one of these keys.
 
 | Host | Selection | Full case key |
 | --- | --- | --- |

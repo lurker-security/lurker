@@ -9,10 +9,12 @@ from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_direct
 from lurker_lab.common.openbsd_guard import boot_identity, guard_owner, root_path
 
 
+TEST_ROOT = '/srv/build/lurker/workspace/test'
+
+
 def is_openbsd_reboot_mountpoint(value, uid):
     import os
     from pathlib import Path
-    import pwd
     import re
     import stat
 
@@ -24,26 +26,31 @@ def is_openbsd_reboot_mountpoint(value, uid):
             r'lurker-v10-[a-z0-9_]{8}', path.parent.name):
         return False
     try:
-        home = Path(pwd.getpwuid(uid).pw_dir).resolve(strict=True)
+        if path.parent.parent != Path(TEST_ROOT):
+            return False
+        root = path.parent.parent.lstat()
         parent = path.parent.lstat()
-        return (home != Path('/') and path.parent.parent == home and path.resolve(strict=True) == path and path.is_dir()
+        return (root.st_mode == 0o40700 and root.st_uid == uid and path.resolve(strict=True) == path and path.is_dir()
                 and stat.S_ISDIR(parent.st_mode) and parent.st_uid == uid and stat.S_IMODE(parent.st_mode) == 0o700)
     except (OSError, ValueError, KeyError):
         return False
 
 
 def create_openbsd_reboot_mountpoint(uid):
+    import os
     from pathlib import Path
-    import pwd
     import tempfile
+    from lurker_lab.common.source import private_directory
 
-    home = Path(pwd.getpwuid(uid).pw_dir).resolve(strict=True)
-    parent = Path(tempfile.mkdtemp(prefix='lurker-v10-', dir=home))
+    root = Path(TEST_ROOT)
+    if not 0 < uid == os.getuid() == os.geteuid() or root.resolve(strict=True) != root:
+        raise ValueError('OpenBSD reboot tests require the original test workspace and login')
+    parent = Path(tempfile.mkdtemp(prefix='lurker-v10-', dir=private_directory(root)))
     point = parent / 'mnt'
     try:
         point.mkdir(mode=0o700)
         if not is_openbsd_reboot_mountpoint(str(point), uid):
-            raise ValueError('OpenBSD reboot mountpoint requires a short private path in the login home')
+            raise ValueError('OpenBSD reboot mountpoint requires a short private path in the test workspace')
     except (OSError, ValueError):
         if point.is_dir():
             point.rmdir()
@@ -101,7 +108,7 @@ def administrator_mount_source(*, allow_confirmed_reboot=False):
     functions = [unique_object,reject_constant,load_json,root_path,boot_identity,confirmed_bsd_handoff,guard_owner,
                  open_mount_directory,mount_root_metadata,is_openbsd_reboot_mountpoint,observe_openbsd_mount]
     source = '\n'.join(inspect.getsource(function) for function in functions)
-    return 'import json,sys\n' + f'ALLOW_CONFIRMED_REBOOT={allow_confirmed_reboot!r}\n' + source + '''
+    return 'import json,sys\n' + f'TEST_ROOT={TEST_ROOT!r}\nALLOW_CONFIRMED_REBOOT={allow_confirmed_reboot!r}\n' + source + '''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('mount observation request exceeds its bound')

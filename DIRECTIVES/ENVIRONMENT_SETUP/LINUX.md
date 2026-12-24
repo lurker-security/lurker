@@ -8,7 +8,7 @@ On Fedora, Arch Linux, and openSUSE Leap, install `ntfsprogs` for `mkntfs` and `
 For the installed L07 Wayland case, provide `sway`, `swaymsg`, and `wtype`. Setup installs `sway` and `wtype` on Arch Linux, Debian, Fedora, openSUSE Leap, and Ubuntu. On openSUSE Leap, setup uses `sway-branding-upstream` for the private compositor. The case starts a private display under the test account.
 
 On Debian and Gentoo, Ansible installs verified upstream direnv in
-`~/.local/bin`. Setup checks `status --json` and preserves explicit denials.
+`/srv/build/lurker/workspace/tools/bin/`. Setup checks `status --json` and preserves explicit denials.
 
 | Host | Install and configure | Ready when |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ source as the login user. Gentoo's `dev-java/openjdk` includes the JMODs
 that `jlink` uses to build Cryptomator's private runtime. Setup verifies
 that it can build and start that runtime.
 
-Ansible installs verified upstream Go under `~/.local/opt/` on Debian and
+Ansible installs verified upstream Go under `/srv/build/lurker/workspace/tools/go/` on Debian and
 Gentoo. Setup honors explicit tool paths and checks the Go minimum for
 gocryptfs. On Gentoo it also checks the Go runtime license. For a separate Go
 notice directory, set `LURKER_GO_LICENSE_DIR` in the target build environment.

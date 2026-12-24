@@ -64,7 +64,6 @@ class ArchiveTests(unittest.TestCase):
             for dep in record['dependencies']:
                 if dep['bundled']:
                     dep['sha256'] = sha(self.data[dep['path']])
-        self.data["share/lurker/lurker_runtime"] = (Path(__file__).resolve().parents[4] / "lurker/native/lurker_runtime").read_bytes()
         self.data["share/lurker/sources/netbsd-fuse/fuse-access.patch"] = b"access"
         self.data["share/lurker/sources/netbsd-fuse/perfuse-private.patch"] = b"relay"
         self.data[reader.NETBSD_PROVIDERS] = json.dumps({

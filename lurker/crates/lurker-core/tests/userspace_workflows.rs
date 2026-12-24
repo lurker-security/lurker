@@ -2,6 +2,9 @@
 //! Full userspace stack, run as an ordinary user on fresh disposable files:
 //! LURKER_USERSPACE_DIR=$PWD/target/release/userspace cargo test -p lurker-core
 //! --test userspace_workflows -- --ignored --nocapture --test-threads=1
+#[path = "../../test_scratch.rs"]
+mod test_scratch;
+
 use lurker_core::*;
 use std::fs;
 use std::io::{Seek, SeekFrom, Write};
@@ -107,7 +110,6 @@ fn keyfile_only_userspace_workflows() {
 }
 struct Fixture {
     root: PathBuf,
-    old_runtime: Option<std::ffi::OsString>,
     old_path: Option<std::ffi::OsString>,
 }
 impl Fixture {
@@ -117,18 +119,13 @@ impl Fixture {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = lurker_core::temporary_directory().unwrap().join(format!(
+        let root = test_scratch::directory(lurker_core::effective_uid()).unwrap().join(format!(
             "lurker-userspace-test-{}-{nonce}",
             std::process::id()
         ));
         fs::create_dir(&root).unwrap();
         fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
-        let runtime = root.join("runtime");
-        fs::create_dir(&runtime).unwrap();
-        fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
-        let old_runtime = std::env::var_os("XDG_RUNTIME_DIR");
         let old_path = std::env::var_os("PATH");
-        std::env::set_var("XDG_RUNTIME_DIR", &runtime);
         let deny = root.join("deny-elevation");
         fs::create_dir(&deny).unwrap();
         for name in [
@@ -153,14 +150,41 @@ impl Fixture {
             old_path.as_deref().unwrap_or_default(),
         ));
         std::env::set_var("PATH", std::env::join_paths(path).unwrap());
-        Self {
-            root,
-            old_runtime,
-            old_path,
-        }
+        Self { root, old_path }
     }
     fn path(&self, name: &str) -> PathBuf {
         self.root.join(name)
+    }
+    fn session_file(&self, source: &Path) -> PathBuf {
+        assert!(source.starts_with(&self.root));
+        let info = source.metadata().unwrap();
+        let runtime = runtime_directory().unwrap().join("userspace");
+        let mut matches = fs::read_dir(runtime)
+            .unwrap()
+            .flatten()
+            .filter_map(|entry| {
+                if !entry.file_type().ok()?.is_dir() {
+                    return None;
+                }
+                let path = entry.path().join("session.json");
+                let file = path.symlink_metadata().ok()?;
+                if !file.is_file()
+                    || file.nlink() != 1
+                    || file.uid() != effective_uid()
+                    || file.len() > 65536
+                {
+                    return None;
+                }
+                let record: serde_json::Value =
+                    serde_json::from_slice(&fs::read(&path).ok()?).ok()?;
+                (record["source"] == source.to_str().unwrap()
+                    && record["source_device"] == info.dev()
+                    && record["source_inode"] == info.ino())
+                .then_some(path)
+            });
+        let path = matches.next().expect("fixture session not found");
+        assert!(matches.next().is_none());
+        path
     }
     fn active(&self, source: &Path) -> ActiveVolume {
         list_active_volumes()
@@ -193,10 +217,6 @@ impl Drop for Fixture {
             }
         } else {
             clean = false;
-        }
-        match &self.old_runtime {
-            Some(v) => std::env::set_var("XDG_RUNTIME_DIR", v),
-            None => std::env::remove_var("XDG_RUNTIME_DIR"),
         }
         match &self.old_path {
             Some(v) => std::env::set_var("PATH", v),
@@ -389,15 +409,7 @@ fn real_userspace_veracrypt_workflows() {
         if cipher == CreateCipher::Aes {
             ok(mount(&source, &at));
             let raw = f.active(&source).mapper_path;
-            let state_root = f
-                .path("runtime")
-                .join("lurker-run/userspace");
-            let session_file = fs::read_dir(state_root)
-                .unwrap()
-                .filter_map(Result::ok)
-                .map(|e| e.path().join("session.json"))
-                .find(|p| p.is_file())
-                .unwrap();
+            let session_file = f.session_file(&source);
             let session: serde_json::Value =
                 serde_json::from_slice(&fs::read(session_file).unwrap()).unwrap();
             let pid = session["process"]["pid"].as_u64().unwrap();
@@ -631,15 +643,7 @@ exit 1
         .is_some_and(|p| p.starts_with(&f.root))));
     // Mountpoint identity guards must reject stale/replaced mounts.
     ok(mount(&source, &at));
-    let session_file = fs::read_dir(
-        f.path("runtime")
-            .join("lurker-run/userspace"),
-    )
-    .unwrap()
-    .filter_map(Result::ok)
-    .map(|e| e.path().join("session.json"))
-    .find(|p| p.is_file())
-    .unwrap();
+    let session_file = f.session_file(&source);
     let original = fs::read(&session_file).unwrap();
     let mut session: serde_json::Value = serde_json::from_slice(&original).unwrap();
     session["filesystem_mount_id"] = 0.into();

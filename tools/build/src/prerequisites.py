@@ -12,7 +12,7 @@ from lurker_lab.common import macos_fuse
 from lurker_lab.common.validation import seconds_left
 from lurker_lab.common.transport.jobs import birth_signature
 from lurker_lab.common.records import sha256_file
-from lurker_lab.common.runtime_inputs import RUNTIMES, inputs as runtime_inputs
+from lurker_lab.common.runtime_inputs import DMG_PROBE, RUNTIMES, inputs as runtime_inputs
 
 
 PACKAGERS = {
@@ -196,24 +196,6 @@ def check(host, identity, tools, environment, *, minimums, source=False, deadlin
 
 DMG_PACKAGES = runtime_inputs("macos-dmg")["packages"]
 DMG_VERSIONS = {name: DMG_PACKAGES[name]["version"] for name in RUNTIMES["macos-dmg"]["packages"]}
-DMG_CHECK = """
-import importlib.metadata as metadata, json, pathlib, sys, tempfile
-site = pathlib.Path(sys.argv[1]).resolve()
-sys.path.insert(0, str(site))
-import ds_store, mac_alias
-for module in (ds_store, mac_alias):
-    if not pathlib.Path(module.__file__).resolve().is_relative_to(site):
-        raise ValueError("DMG module outside selected site")
-with tempfile.TemporaryDirectory() as root:
-    target = pathlib.Path(root) / "sample"
-    target.touch()
-    mac_alias.Alias.for_file(str(target))
-    with ds_store.DSStore.open(str(target.parent / ".DS_Store"), "w+") as store:
-        store["."]["vstl"] = ("type", b"icnv")
-        if len(store) != 1:
-            raise ValueError("DMG metadata probe failed")
-print(json.dumps({name: metadata.version(name) for name in ("ds-store", "mac-alias")}))
-"""
 
 
 def inventory(site):
@@ -251,7 +233,7 @@ def packaging_runtime(python, environment, cache, deadline=None):
     for site in dict.fromkeys(sites):
         try:
             files = inventory(site)
-            probe = _probe(python, ["-I", "-B", "-c", DMG_CHECK, str(site)], environment, deadline)
+            probe = _probe(python, ["-I", "-B", "-c", DMG_PROBE, str(site)], environment, deadline)
             if probe.get("exit") != 0 or json.loads(probe["version"]) != DMG_VERSIONS:
                 continue
             context = {"python": {"sha256": sha256_file(python)}, "inputs": runtime_inputs("macos-dmg")}

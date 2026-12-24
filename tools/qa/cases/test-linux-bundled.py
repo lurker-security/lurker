@@ -5,6 +5,7 @@ Run as root in a disposable Linux VM, never on a production workstation.
 Only this job's images and recorded mountpoints are touched. Logs/results survive
 failure; an unmount failure preserves its backing storage for manual recovery.
 """
+import runpy
 import argparse
 import json
 import os
@@ -27,10 +28,7 @@ def main():
     if os.geteuid() != 0:
         parser.error("Run as root inside a disposable test VM.")
     cli = args.cli.resolve(strict=True)
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     root = Path(tempfile.mkdtemp(prefix="lurker-bundled-test-", dir=scratch))
     root.chmod(0o700)
     key = root / "test.key"

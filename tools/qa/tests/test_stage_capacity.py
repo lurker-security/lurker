@@ -217,20 +217,20 @@ class CaseCapacityTests(unittest.TestCase):
 
     def test_storage_measures_the_protected_fixture_filesystem_before_product_create(self):
         def native(path):
-            return observed(path, RESERVE, 2) if str(path).startswith("/var/db/") else observed(path)
+            return observed(path, RESERVE, 2) if str(path).startswith("/srv/build/lurker/protected/lab/") else observed(path)
         for host,directory in (('debian','storage-fixtures'),('freebsd','freebsd-storage-fixtures')):
             for operation in ('cli-storage','helper-storage'):
                 with patch("lurker_lab.common.capacity.volume", side_effect=native) as probe:
                     result = case_capacity(self.roots, "/lab/job", self.environment, host,
                                            {"operation": operation, "phase": "exercise"})
-                probe.assert_any_call('/var/db/lurker/lab/'+directory)
+                probe.assert_any_call('/srv/build/lurker/protected/lab/'+directory)
                 self.assertFalse(result["ready"])
                 self.assertEqual(result["paths"]["encrypted-fixture"]["additional_bytes"], GIB)
                 self.assertFalse(result["filesystems"]["2"]["ready"])
 
     def test_file_policy_refusal_has_its_own_space_without_a_protected_storage_fixture(self):
         def native(path):
-            return observed(path, 0, 2) if str(path).startswith("/var/db/") else observed(path, 2 * GIB)
+            return observed(path, 0, 2) if str(path).startswith("/srv/build/lurker/protected/lab/") else observed(path, 2 * GIB)
         with patch("lurker_lab.common.capacity.volume", side_effect=native):
             result = case_capacity(self.roots, "/lab/job", self.environment, "debian",
                                    {"operation": "linux-create-policy", "phase": "exercise"})
@@ -240,7 +240,7 @@ class CaseCapacityTests(unittest.TestCase):
 
     def test_device_policy_reserves_the_protected_backing_filesystem_before_allocating_a_loop(self):
         def native(path):
-            return observed(path,RESERVE,2) if str(path).startswith('/var/db/') else observed(path)
+            return observed(path,RESERVE,2) if str(path).startswith('/srv/build/lurker/protected/lab/') else observed(path)
         with patch('lurker_lab.common.capacity.volume',side_effect=native):
             result=case_capacity(self.roots,'/lab/job',self.environment,'debian',
                                  {'operation':'linux-device-policy','phase':'exercise'})

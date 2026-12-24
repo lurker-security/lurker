@@ -2,15 +2,16 @@
 """Add brief native feature observations to the shared Gentoo payload lifecycle.
 
 Run on the assigned Gentoo host with the same arguments as test-filesystem-cli.py.
-LURKER_FEATURE_RECEIPTS optionally names a private evidence directory; otherwise
-observations stay beside the owned mountpoint. This wrapper
-never substitutes an unmounted underlay, and leaves ordinary payload acceptance
+Write feature receipts under workspace/results/<run>/gentoo/features/.
+The shared harness controls payload acceptance
 and cleanup to the shared harness.
 """
+import runpy
 import importlib.util
 import json
 import os
 from pathlib import Path
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -85,14 +86,27 @@ def features(mountpoint):
     return row
 
 
+def feature_directory(results):
+    override = os.environ.get("LURKER_FEATURE_RECEIPTS")
+    if override:
+        relative = Path(override).relative_to(results)
+        if (len(relative.parts) != 3 or relative.parts[0] == ".."
+                or relative.parts[1:] != ("gentoo", "features")):
+            raise ValueError("Expected workspace/results/<run>/gentoo/features/")
+    else:
+        relative = Path("standalone-" + secrets.token_hex(8)) / "gentoo/features"
+        os.environ["LURKER_FEATURE_RECEIPTS"] = str(results / relative)
+    return relative
+
+
 def main():
     spec = importlib.util.spec_from_file_location("filesystem_cli", Path(__file__).with_name("test-filesystem-cli.py"))
     harness = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(harness)
     native_verify = harness.verify_payload
     captured = set()
-    override = os.environ.get("LURKER_FEATURE_RECEIPTS")
-    evidence = Path(override).resolve(strict=True) if override else None
+    paths = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))
+    evidence = feature_directory(paths["BASE"] / "workspace/results")
 
     def verify(mountpoint, expected):
         digests = native_verify(mountpoint, expected)
@@ -100,11 +114,8 @@ def main():
         if key not in captured:
             captured.add(key)
             row = features(mountpoint)
-            path = (evidence / (mountpoint.parent.name + "-" + mountpoint.name + ".json")
-                    if evidence else mountpoint.parent / (mountpoint.name + ".features.json"))
-            temporary = path.with_suffix(".tmp")
-            temporary.write_text(json.dumps(row, indent=2) + "\n")
-            temporary.replace(path)
+            name = mountpoint.parent.name + "-" + mountpoint.name + ".json"
+            paths["publish_json"](evidence / name, row)
         return digests
 
     harness.verify_payload = verify

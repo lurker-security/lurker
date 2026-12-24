@@ -24,20 +24,13 @@ mod linux_source;
 #[cfg(target_os = "macos")]
 mod macos;
 mod model;
-#[cfg(any(
-    target_os = "linux",
-    target_os = "freebsd",
-    target_os = "dragonfly",
-    target_os = "netbsd",
-    target_os = "openbsd"
-))]
 mod new_filesystem;
 mod output;
 mod paths;
-pub use paths::{runtime as runtime_directory, temporary_directory, temporary_fixture};
+pub use paths::{preferences_directory, runtime as runtime_directory, temporary_directory, temporary_fixture};
 mod session;
 mod tracking;
-pub use tracking::{native_sources, sessions, SessionUpdate};
+pub use tracking::{cli_sessions, native_sources, sessions, SessionUpdate};
 use std::path::PathBuf;
 pub use session::{SessionCommand, SessionOperation};
 mod sha256;

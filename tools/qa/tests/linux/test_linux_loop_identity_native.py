@@ -34,7 +34,7 @@ try:
  if not isinstance(request,dict) or set(request)!={'action','observation'}:raise ValueError('invalid loop control')
  observation=request['observation']
  owner=guard_owner(observation['lock'])
- journal=root_directory('/var/db/lurker/lab/loop-observer-controls/'+owner['token'])
+ journal=root_directory('/srv/build/lurker/protected/lab/loop-observer-controls/'+owner['token'])
  if request['action'] in {'attach','attach-readonly'}:
   image=observation['image'];expected=observation['expected_image']
   parent=open_mount_directory(str(Path(image).parent))

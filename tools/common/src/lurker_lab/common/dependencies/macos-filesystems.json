@@ -70,6 +70,6 @@
     "lkl-darwin-symbols.patch": "1cfb168395c2253003e52dcdaa3724702c8d2f89817b817be1cb902ebbd2bd25",
     "lklfuse-darwin.patch": "6e89bb733001ab894bcd5b9f2c2873d1fe8b1e23cee44ec6fe65053a71ca6e82",
     "ntfs2btrfs-darwin.patch": "6bb7fd24cf83a3f15374e1d38efc0a01336d3d202060418b75637a2344ac1fd9",
-    "xfsprogs-darwin.patch": "e1513aa7a9062924520b86a26c4cf30e01df7a546562c9bba6f196e35632f3c2"
+    "xfsprogs-darwin.patch": "8803576e140abfe4f322ea4eec5eaaa3271feceb58e16fb317a81b5b84be229f"
   }
 }

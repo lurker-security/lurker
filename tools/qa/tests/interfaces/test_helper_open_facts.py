@@ -12,7 +12,7 @@ def open_observer_facts(context=None,guardian=None,launcher=None,phase=0):
     context,ready,create=observer_facts(context,guardian,launcher);ready['scope']='helper-open-observer-ready'
     original=create['observation'];candidate=original['proofs']['format'];launcher=ready['launcher']
     source=original['source']|{'uid':context['lock']['uid'],'gid':launcher['gids'][0]}
-    opening={'schema':1,'image':'/var/db/lurker/lab/storage-fixtures/'+('a'*32)+'/source/image','source':source,'phase':phase}
+    opening={'schema':1,'image':'/srv/build/lurker/protected/lab/storage-fixtures/'+('a'*32)+'/source/image','source':source,'phase':phase}
     loop={'schema':1,'system':'Linux','boot':context['lock']['boot'],'image':opening['image'],'source':source,
         'loop':'/dev/loop7','device':source['device'],'inode':source['inode'],'offset':0,'size_limit':0,'number':7,
         'readonly':False,'autoclear':True,'direct_io':False,'bytes':source['bytes'],'block_device':os.makedev(7,7)}
@@ -48,10 +48,10 @@ class HelperOpenFactControls(unittest.TestCase):
             context,opening,ready,completed=open_observer_facts(phase=phase)
             self.assertTrue(helper_open_completed_valid(completed,context,opening,ready))
 
-    def test_root_lease_may_use_the_private_temporary_runtime(self):
+    def test_root_lease_rejects_the_old_temporary_runtime(self):
         endpoint = self.completed['observation']['proof']['lease']['endpoint']
         endpoint['path'] = endpoint['path'].replace('/run/lurker-run/0', '/tmp/lurker/0/lurker-run')
-        self.assertTrue(self.valid(self.completed))
+        self.assertFalse(self.valid(self.completed))
         endpoint['path'] = endpoint['path'].replace('/0/', '/1000/')
         self.assertFalse(self.valid(self.completed))
 

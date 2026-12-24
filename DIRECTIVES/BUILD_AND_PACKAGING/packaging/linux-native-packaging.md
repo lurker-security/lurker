@@ -90,9 +90,11 @@ use the distribution's module and formatter where available. Otherwise,
 build as the login user with the running stable kernel's headers and Cargo.
 
 ```sh
-out=/path/to/packages
+workspace=/srv/build/lurker/workspace
+out="$workspace/packages"
+export CARGO_HOME="$workspace/cache/cargo" TMPDIR="$workspace/tmp"
 python3 tools/environment/scripts/build-linux-hammer2.py \
-  --cache "$HOME/.cache/lurker/downloads" --output "$out/hammer2"
+  --cache "$workspace/cache/lurker/downloads" --output "$out/hammer2"
 tar -czf "$out/linux-hammer2-$(uname -r).tgz" -C "$out" hammer2
 ```
 

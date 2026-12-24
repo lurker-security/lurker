@@ -54,7 +54,7 @@ class DragonFlyLuks1PartitionControls(unittest.TestCase):
 
     def test_fuse_partition_binds_the_label_and_inner_volume_to_the_original_mappers(self):
         name = '123-456-0'
-        target = '/tmp/lurker/lurker-v01-abcdefgh/mnt'
+        target = '/srv/build/lurker/workspace/test/lurker-v01-abcdefgh/mnt'
         crypt = '/dev/mapper/lurker_luks1_123_456_0'
         linear = '/dev/mapper/lurker_linear_123_456_0'
         label = '/var/run/lurker-run/0/bsd/fuse-lurker_luks1_123_456_0'

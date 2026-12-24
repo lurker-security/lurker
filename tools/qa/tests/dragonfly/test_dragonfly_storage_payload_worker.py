@@ -13,7 +13,7 @@ from lurker_lab.suites.storage.storage_payload_profile import DRAGONFLY_CONFIGUR
 class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
     def test_veracrypt_statfs_authority_accepts_only_the_assigned_hammer2_mount(self):
         owner = {'host_id': 'dragonflybsd', 'uid': 1300}
-        path = '/tmp/lurker/lurker-v01-abcdefgh/mnt'
+        path = '/srv/build/lurker/workspace/test/lurker-v01-abcdefgh/mnt'
         request = {'schema': 1, 'lock': owner, 'path': path}
         observed = {'root': {'uid': 1300}, 'source': '/dev/mapper/lurker_vc_80_111_1@DATA',
                     'filesystem': 'hammer2', 'readonly': False}
@@ -21,7 +21,7 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
               patch.object(dragonfly_mount, 'read_dragonfly_mount', return_value=observed) as native):
             self.assertEqual(dragonfly_mount.observe_dragonfly_veracrypt_mount(request), observed)
             native.assert_called_once_with(path)
-            for foreign in ('/tmp/foreign/mnt', '/tmp/lurker-v01-abcdefgh/mnt'):
+            for foreign in ('/tmp/foreign/mnt', '/tmp/lurker-v01-abcdefgh/mnt', '/tmp/lurker/lurker-v01-abcdefgh/mnt'):
                 with self.subTest(foreign=foreign), self.assertRaisesRegex(ValueError, 'assigned native fixture'):
                     dragonfly_mount.observe_dragonfly_veracrypt_mount(request | {'path': foreign})
             assigned = request | {'path': path.replace('v01', 'y02')}
@@ -38,7 +38,7 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
 
     def test_veracrypt_alternate_statfs_requires_the_writable_v01_mapper(self):
         owner = {'host_id': 'dragonflybsd', 'uid': 1300}
-        request = {'schema': 1, 'lock': owner, 'path': '/tmp/lurker/lurker-v01-abcdefgh/mnt'}
+        request = {'schema': 1, 'lock': owner, 'path': '/srv/build/lurker/workspace/test/lurker-v01-abcdefgh/mnt'}
         observed = {'root': {'uid': 1300}, 'source': '/dev/mapper/lurker_vc_80_111_1',
                     'filesystem': 'msdos', 'readonly': False}
         for option, native_type in (('fat32', 'msdos'), ('ufs1', 'ufs')):
@@ -96,7 +96,7 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
     def test_configured_close_payload_rechecks_its_exact_mount_and_original_source_chain(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         transaction = 'e' * 32
-        path = '/var/db/lurker/lab/dfly-storage/' + transaction + '/mnt'
+        path = '/srv/build/lurker/protected/lab/dfly-storage/' + transaction + '/mnt'
         mount = {'system': 'DragonFly', 'mountpoint': path, 'filesystem': 'ufs', 'readonly': False,
                  'root': {'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o40700}}
         chain = {'system': 'DragonFly', 'mount': mount, 'filesystem': {'filesystem': 'ufs1'}}

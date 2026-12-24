@@ -4,6 +4,7 @@
 Run only as root in a disposable VM. Never accepts an existing block device.
 Every destructive CLI call re-verifies its loop backing inode and filesystem.
 """
+import runpy
 import argparse
 import hashlib
 import json
@@ -33,10 +34,7 @@ def main():
     prefix = args.prefix.resolve(strict=True)
     cli = trusted(prefix / "bin/lurker")
     losetup = trusted(shutil.which("losetup"))
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     root = Path(tempfile.mkdtemp(prefix="lurker-block-package-", dir=scratch))
     key = root / "binary key.bin"; key.write_bytes(os.urandom(128)); key.chmod(0o600)
     env = os.environ.copy(); env["LC_ALL"] = "C.UTF-8"

@@ -24,6 +24,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "lurker/native/folder/cryptomator"
 sys.path.insert(0, str(ROOT / "tools/common/src"))
+from lurker_lab.common.layout import use_build_defaults
 from lurker_lab.common.recipes import cryptomator as jars
 
 MOUNT_PROFILES = {
@@ -202,6 +203,7 @@ def main() -> None:
     parser.add_argument("--cc", default="cc", help="Native FreeBSD ABI probe compiler")
     parser.add_argument("--offline", action="store_true", help="Use existing source/Maven caches only")
     args = parser.parse_args()
+    use_build_defaults()
     java_home = args.java_home.resolve(strict=True)
     if platform.system() == "FreeBSD":
         if not args.source_cache:

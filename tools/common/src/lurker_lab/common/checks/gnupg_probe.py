@@ -12,6 +12,7 @@ from urllib.parse import unquote
 
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_json
+from lurker_lab.common.scratch import scratch_root
 from .age_probe import PAYLOAD
 from .probe_commands import ProbeCommands
 from .probes import capability, resolve_tool
@@ -74,7 +75,7 @@ def probe(host, environment, journal):
     records, trace, fixture = [], None, None
     if gpg and gpgconf.is_file():
         # AF_UNIX limits the complete socket path on Linux, BSD and macOS.
-        scratch = environment.get("TMPDIR", "/tmp") if "temp_root" in getattr(host, "roots", {}) else "/tmp"
+        scratch = environment.get("TMPDIR") or scratch_root()
         root = Path(tempfile.mkdtemp(prefix="ll-gpg-", dir=scratch))
         info = root.stat()
         fixture = {"path": str(root), "uid": info.st_uid, "device": info.st_dev, "inode": info.st_ino}

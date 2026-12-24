@@ -11,7 +11,7 @@ from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 
 
 class NetBSDZFSRebootTests(unittest.TestCase):
-    def test_shutdown_order_accepts_only_the_unselected_startup_warning(self):
+    def test_shutdown_order_requires_a_successful_check(self):
         hook = "/etc/rc.d/lurker_qa_zfs"
         runtime = "/etc/rc.d/lurker_runtime"
         warning = f"rcorder: requirement `FILESYSTEMS' in file `{runtime}' has no providers."
@@ -28,7 +28,7 @@ rcorder() {
 }
 """ + SHUTDOWN_ORDER
         for items, message, status, ok in (
-                (hook, "", 0, True), (hook, warning, 1, True), (hook + "\n" + runtime, warning, 1, False),
+                (hook, "", 0, True), (hook, warning, 1, False), (hook + "\n" + runtime, warning, 1, False),
                 (hook, warning, 2, False), (hook, warning + "\nother", 1, False),
                 (hook, warning.replace("FILESYSTEMS", "zfs"), 1, False), ("/other", warning, 1, False)):
             with self.subTest(items=items, message=message, status=status):

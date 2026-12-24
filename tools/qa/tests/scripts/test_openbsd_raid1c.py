@@ -267,7 +267,7 @@ class Raid1cHarnessTests(unittest.TestCase):
             with self.assertRaises(AssertionError): SUITE.native_headers([path])
 
     def test_long_encrypted_parent_does_not_lengthen_native_mountpoint(self):
-        root = Path("/tmp/lurker/lurker-conformance-example")
+        root = Path("/srv/build/lurker/protected/lab/lurker-conformance-abcdefgh")
         parent = SUITE.member_parent(root, True)
         self.assertEqual(len(parent.name), 120)
         self.assertTrue(parent.is_relative_to(root))

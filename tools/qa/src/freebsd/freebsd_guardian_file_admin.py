@@ -28,7 +28,7 @@ from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, guar
 OBSERVER = "freebsd-platform/test-freebsd-guardian-close.py"
 PARTITION_OBSERVER = "freebsd-platform/test-freebsd-partition-identity.py"
 SCRIPTS = (OBSERVER, "bsd-readers/test-filesystem-cli.py", "bsd-readers/native_mount_snapshot.py")
-FIXTURE_ROOT = "/var/db/lurker/lab/freebsd-guardian-fixtures"
+FIXTURE_ROOT = "/srv/build/lurker/protected/lab/freebsd-guardian-fixtures"
 GUARDIAN = "/usr/local/libexec/lurker/filesystems/lklfuse-host-guardian"
 FILE_SIZES = {"xfs": "0.5", "btrfs": "4"}
 NATIVE_PARTITIONS = {"ufs1": "ufs", "ufs2": "ufs", **FREEBSD_MD_FILESYSTEM_MOUNTS}

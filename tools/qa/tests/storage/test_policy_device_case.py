@@ -30,7 +30,7 @@ class PolicyDeviceCaseControls(unittest.TestCase):
 
     def observation(self,action):
         source={'device':2049,'inode':17,'mode':0o100600,'uid':os.getuid(),'gid':os.getgid(),'links':1,'bytes':536870912}
-        image='/var/db/lurker/lab/policy-devices/'+self.fixture.transaction+'/image'
+        image='/srv/build/lurker/protected/lab/policy-devices/'+self.fixture.transaction+'/image'
         loop={'schema':1,'system':'Linux','boot':'original','image':image,'source':source,'loop':'/dev/loop73','number':73,
               'device':2049,'inode':17,'bytes':536870912,'offset':0,'size_limit':0,'readonly':False,'autoclear':False,
               'direct_io':False,'block_device':os.makedev(7,73)}

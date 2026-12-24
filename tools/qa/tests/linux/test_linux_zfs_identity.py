@@ -52,7 +52,7 @@ class LinuxZfsIdentityTests(unittest.TestCase):
         self.assertEqual(run.call_args_list[1].args[0], ['zpool', 'status', '-P', POOL])
 
     def test_plain_file_vdev_and_unmounted_dataset_require_the_exact_original_path(self):
-        image = '/var/db/lurker/lab/plain-zfs/fixture/backing.img'
+        image = '/srv/build/lurker/protected/lab/plain-zfs/fixture/backing.img'
         status = STATUS.replace('/dev/dm-0', image)
         datasets = DATASETS.replace('yes', 'no')
         result = decode_zfs_pool(POOL, 536870912, LISTING, status, datasets, file_vdev=image, mounted=False)

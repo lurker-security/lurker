@@ -49,3 +49,20 @@ class InterpreterTests(unittest.TestCase):
             self.assertEqual(args[-1], "3.15")
             for flag in ("--offline", "--managed-python", "--no-python-downloads", "--no-project", "--no-config"):
                 self.assertIn(flag, args)
+
+    def test_managed_python_uses_the_workspace_uv_and_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "work area"
+            uv = root / "tools/bin/uv"
+            uv.parent.mkdir(parents=True)
+            uv.write_text('#!/bin/sh\nprintf "%s\\n%s\\n" "$UV_PYTHON_INSTALL_DIR" "$UV_CACHE_DIR" > "$0.args"\nexit 1\n')
+            uv.chmod(0o755)
+
+            def shell(script, args):
+                return subprocess.run(["/bin/sh", "-c", script, "probe", *args], check=True, capture_output=True,
+                                      env={"HOME": directory})
+
+            host = SimpleNamespace(tools={}, roots={"temp_root": "~/work area/tmp", "cache_root": "~/work area/cache"})
+            self.assertFalse(resolve(SimpleNamespace(host=host, shell=shell), managed_request="3")["python"])
+            self.assertEqual(uv.with_suffix(".args").read_text().splitlines(),
+                             [str(root / "tools/python"), str(root / "cache/uv")])

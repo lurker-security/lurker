@@ -1,5 +1,5 @@
 //! Disposable, login-user records. Only live backend observations reach callers.
-use crate::{paths, ActiveVolume, AppResult, PrivilegeMode};
+use crate::{paths, ActiveVolume, AppError, AppResult, PrivilegeMode};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -192,26 +192,43 @@ impl SessionUpdate {
         }
     }
 
-    // The BSD CLI re-execs under sudo/doas and exits immediately after this.
-    // Never write into the caller's directory with administrator privileges.
-    #[cfg(not(target_os = "macos"))]
+    // Tracking is optional. A failed privilege drop must not change the
+    // result of an operation that already finished.
     pub fn finish_cli(self) {
-        if crate::effective_uid() == 0 {
-            let Ok(owner) = crate::new_filesystem::invoking_owner() else {
-                return;
-            };
-            if owner.uid != 0
-                && unsafe {
-                    libc::setgroups(0, std::ptr::null()) != 0
-                        || libc::setgid(owner.gid) != 0
-                        || libc::setuid(owner.uid) != 0
-                }
-            {
-                return;
-            }
+        if use_cli_account().is_ok() {
+            self.apply();
         }
-        self.apply();
     }
+}
+
+// Only the single-command CLI can permanently drop process privileges.
+// Desktop applies updates in its login process.
+fn use_cli_account() -> AppResult<()> {
+    if crate::effective_uid() == 0 {
+        let owner = crate::new_filesystem::invoking_owner()?;
+        if owner.uid != 0
+            && unsafe {
+                libc::setgroups(0, std::ptr::null()) != 0
+                    || libc::setgid(owner.gid) != 0
+                    || libc::setuid(owner.uid) != 0
+            }
+        {
+            return Err(AppError::io(
+                "Select session owner",
+                io::Error::last_os_error(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Read the same list for an ordinary command and one launched via sudo or doas.
+/// This permanently releases administrator privileges for the rest of the command.
+pub fn cli_sessions(
+    native: impl FnOnce() -> AppResult<Vec<ActiveVolume>>,
+) -> AppResult<Vec<ActiveVolume>> {
+    use_cli_account()?;
+    sessions(native)
 }
 
 pub(crate) fn after_close() -> Option<SessionUpdate> {

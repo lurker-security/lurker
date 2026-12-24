@@ -39,7 +39,7 @@ from .netbsd_zfs_backing import (netbsd_cgd_zfs_device, netbsd_zfs_identity, net
                                  require_netbsd_zfs_export, validate_netbsd_cgd_pool_name)
 
 
-NETBSD_FIXTURE_BASE = "/var/db/lurker/lab/netbsd-storage-fixtures"
+NETBSD_FIXTURE_BASE = "/srv/build/lurker/protected/lab/netbsd-storage-fixtures"
 NETBSD_FIXTURE_SCOPE = "installed-netbsd-storage-fixture"
 NETBSD_FIXTURE_PHASES = ("write", "append", "verify")
 
@@ -148,7 +148,7 @@ def observe_netbsd_fixture_payload(journal, claim, state, expected_mount, *, boo
 
 
 def shutdown_export_record(owner, boot, chain, *, observe=False):
-    active = root_path('/var/db/lurker/lab/active', True)
+    active = root_path('/srv/build/lurker/protected/lab/active', True)
     handoff, receipt = active / REQUEST_NAME, active / RECEIPT_NAME
     pool = chain['zfs']['pool']
     validate_netbsd_cgd_pool_name(pool)
@@ -320,7 +320,7 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
                 shutdown_export_record(owner, boot, state['current_chain'])
             state["reboot_from"] = boot
         elif action == "observe-reboot":
-            marker = root_path("/var/db/lurker/lab/active/reboot-handoff/from", single=True)
+            marker = root_path("/srv/build/lurker/protected/lab/active/reboot-handoff/from", single=True)
             previous = marker.read_text().strip()
             if (state.get("reboot_from") != previous or state["current_chain"]["boot"] != previous
                     or state["boot"] != previous or previous == boot or "reboot_after" in state):
@@ -351,7 +351,7 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
             os.rmdir(claim["source_parent"])
             os.rmdir(claim["mountpoint"])
             if export_at_shutdown and 'shutdown_export' in state:
-                active = root_path('/var/db/lurker/lab/active', True)
+                active = root_path('/srv/build/lurker/protected/lab/active', True)
                 for name in (REQUEST_NAME, RECEIPT_NAME):
                     root_path(active / name, single=True).unlink()
             state["status"] = "retired"

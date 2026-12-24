@@ -27,7 +27,7 @@ def mutate_netbsd(data):
     guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
     after_reboot = allow_confirmed_reboot and boot_identity() != owner['boot']
     os.umask(0o022)
-    root = root_path('/var/db/lurker/lab/netbsd-transactions/' + transaction, True)
+    root = root_path('/srv/build/lurker/protected/lab/netbsd-transactions/' + transaction, True)
     with os.fdopen(os.open(root_path(root/'guard', single=True), os.O_RDWR | os.O_NOFOLLOW), 'a+b') as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         claim = load_json(root_path(root/'claim.json', single=True).read_bytes())

@@ -56,7 +56,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   directory engines. Revisit those capabilities through the
   [filesystem catalog](../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths).
   Ansible uses native Go and its public checksum database to install age,
-  age-keygen and direnv in the login user's `~/.local/bin`.
+  age-keygen and direnv in the login user's `workspace/tools/bin/`.
   Use the SQLite binding for the selected Python. Setup reuses a working binding. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
   Setup checks `/dev/mapper/control` and the `crypt` and `linear` device-mapper targets. Apply loads the stock `dm`, `dm_target_crypt`, and `dm_target_linear` modules if they are necessary. Verify checks the current boot. If the targets are missing after a reboot, apply setup again before the LUKS1 and VeraCrypt tests.
   For login-user Xvfb tests, provide `/tmp/.X11-unix` as a directory owned by root and wheel, with mode `01777`.

@@ -230,7 +230,7 @@ class ReleasePrerequisitesTests(unittest.TestCase):
 
     def test_mac_pinned_private_modules_and_inventory(self):
         site = self.root / "macos-dmg-runtime" / "sdk" / "site-packages"
-        alias = "class Alias:\n    def for_file(path): return None\n"
+        alias = "class Alias:\n    def for_file(path): return Alias()\n"
         store = ('from contextlib import nullcontext\nclass DSStore:\n'
                  '    def open(path, mode): return nullcontext({".": {}})\n')
         for name, code in (("ds_store", store), ("mac_alias", alias)):
@@ -243,6 +243,11 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         env = self.env | {"TMPDIR": str(self.root)}
         runtime = prerequisites.packaging_runtime(sys.executable, env, self.root)
         self.assertEqual(runtime["site"], str(site))
+        self.assertFalse(list(self.root.glob("lurker-dmg-runtime-*")))
+        unsafe = self.root / "shared"
+        unsafe.mkdir()
+        unsafe.chmod(0o755)
+        self.assertIsNone(prerequisites.packaging_runtime(sys.executable, env | {"TMPDIR": str(unsafe)}, self.root))
         self.assertEqual(runtime["files"], prerequisites.inventory(site))
         self.assertEqual(len(runtime["files"]), 2)
         (site / "mac_alias/__init__.py").write_text(alias + "# changed\n")

@@ -27,6 +27,7 @@ public final class WorkerProtocolProbe {
             String.join("\n",actualCommand)+"\n",StandardCharsets.UTF_8);
         controls++;System.err.println("worker-control actual private-JRE/module command/no dispatch PASS");
         var success=new FreeBsdUnmount.Worker(owned,command(paths,"ok"));success.start();
+        LifecycleProbe.check(success.evidenceForControl().getParent().equals(Path.of(System.getProperty("org.lurker.cryptomator.session"))));
         var proof=success.await(5000);
         LifecycleProbe.check(proof.matches(owned) && proof.request().pid()==success.processForControl().pid());
         success.requireTerminal();controls++;System.err.println("worker-control owned-PID/birth normal0 receipt PASS");

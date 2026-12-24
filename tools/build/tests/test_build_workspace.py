@@ -22,7 +22,9 @@ class WorkspaceControls(unittest.TestCase):
             _, env, _ = observe(home, SimpleNamespace(tools={}), SimpleNamespace(system="Linux", home=home),
                                 roots, "/bin/python", home, {}, profile={"minimums": {}})
         self.assertEqual(env["RUSTUP_HOME"], login["RUSTUP_HOME"])
-        self.assertEqual(env["UV_PYTHON_INSTALL_DIR"], login["UV_PYTHON_INSTALL_DIR"])
+        self.assertEqual(env["UV_PYTHON_INSTALL_DIR"], str(home / "tools/python"))
+        self.assertIn(str(home / "tools/bin"), env["PATH"].split(os.pathsep))
+        self.assertIn(str(home / "tools/go/bin"), env["PATH"].split(os.pathsep))
         self.assertIn(str(home / "cargo/bin"), env["PATH"].split(os.pathsep))
         self.assertNotIn(str(home / "cache/cargo/bin"), env["PATH"].split(os.pathsep))
         self.assertEqual(env["CARGO_HOME"], str(home / "cache/cargo"))

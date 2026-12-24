@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import stat
 
+from .fuse_mounts import assigned_parent, home_parent, parent_identity, release_parent
 from lurker_lab.common.build_temporary import retire_temporary, temporary_parent
 from lurker_lab.common.layout import qa_directory
 from lurker_lab.common.lock import HostLock
@@ -114,7 +115,10 @@ def login_check(request):
     record = json.loads(raw)
     saved = record['request']
     case = job / 'cases' / hashlib.sha256(request['key'].encode()).hexdigest()
-    point = case / 'payload/mount'
+    grant = json.loads(private_bytes(case / 'resources.json', 65536)) if request.get('test_in_home') else {}
+    if request.get('test_in_home') and 'home_mount' not in grant:
+        raise ValueError('The original FUSE mount grant is missing.')
+    point = assigned_parent(case, grant) / 'mount'
     current = mount_root_metadata(point.lstat())
     if (point.resolve(strict=True) != point or point.is_mount() or any(point.iterdir())
             or os.statvfs(point).f_fsid != saved['underlay_fsid']
@@ -133,15 +137,17 @@ def login_check(request):
     if original != dict(schema=1, temporary=temp):
         raise ValueError('The private temporary directory record differs.')
     if remove:
+        release_parent(case, grant)
         secret.unlink(missing_ok=True)
         return retire_temporary(temp, eligible=True, confirmed_reboot=True, temp_root=request['temp_root'])
     return dict(python=administrator_python(), checkpoint=record)
 
 
 def login_program():
-    return ('import hashlib, json, os, re, shutil, stat, sys\nfrom pathlib import Path\n'
+    return ('import hashlib, json, os, pwd, re, shutil, stat, sys\nfrom pathlib import Path\n'
             + '\n'.join(inspect.getsource(f) for f in (root_path, administrator_python, temporary_parent,
-                         retire_temporary, mount_root_metadata, private_bytes, login_check))
+                         retire_temporary, mount_root_metadata, private_bytes, home_parent,
+                         parent_identity, assigned_parent, release_parent, login_check))
             + '\nprint(json.dumps(login_check(json.load(sys.stdin))))\n')
 
 
@@ -193,7 +199,7 @@ class RebootHost(RetainedHost):
         self.login = request['python']
         self.check = dict(action='checkpoint', stage=stage, job=str(job), key=second, sha256=checksum,
                           facts=str(Path(roots['result_root']) / root.name / host_id / 'facts'),
-                          temp_root=roots.get('temp_root'), retired=retired)
+                          temp_root=roots.get('temp_root'), retired=retired, test_in_home=host.test_in_home)
         result = run(self, self.login, login_program(), self.check)
         self.python = result['python']
         if not re.fullmatch(r'/usr/bin/python3\.[0-9]+', self.python):

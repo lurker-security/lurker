@@ -34,7 +34,7 @@ def campaign_args(case, inputs, identity, cli, env):
         browser_sha = sha256_file(Path(browser).resolve(strict=True))
         extra.extend(["--firefox", browser])
     prefix = [] if case.recipe["privilege"] == "login-user" else [identity.sudo, "-n", "--"]
-    scratch = "/tmp" if prefix else inputs.environment["TMPDIR"]
+    scratch = "/srv/build/lurker/protected/lab" if prefix else str(case.work)
     return [*prefix, inputs.tools["python"], "-ISB", str(script), "--worker-report", "--binary", cli,
             "--commit", inputs.product["commit"], "--root", scratch, *extra], browser_sha
 

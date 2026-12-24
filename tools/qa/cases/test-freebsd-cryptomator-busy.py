@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import platform
+import pwd
 import runpy
 import secrets
 import stat
@@ -38,7 +39,7 @@ def process_observation(pid):
 
 
 def managed_session(source, mountpoint):
-    runtime = Path(f"/var/run/lurker-run/{os.geteuid()}/folders")
+    runtime = Path(pwd.getpwuid(os.geteuid()).pw_dir).resolve(strict=True) / ".lurker/run/folders"
     info = runtime.lstat()
     if (
         not stat.S_ISDIR(info.st_mode)

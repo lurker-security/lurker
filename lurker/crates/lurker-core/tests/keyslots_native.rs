@@ -1,6 +1,9 @@
 #![cfg(target_os = "linux")]
 //! Real header operations need cryptsetup, but no root, loops or device-mapper.
 //! cargo test -p lurker-core --test keyslots_native -- --ignored --nocapture
+#[path = "../../test_scratch.rs"]
+mod test_scratch;
+
 use lurker_core::*;
 use std::fs;
 use std::io::Write;
@@ -16,7 +19,7 @@ impl Fixture {
             .unwrap()
             .as_nanos();
         let root =
-            lurker_core::temporary_directory().unwrap().join(format!("lurker-keyslots-{}-{nonce}", std::process::id()));
+            test_scratch::directory(lurker_core::effective_uid()).unwrap().join(format!("lurker-keyslots-{}-{nonce}", std::process::id()));
         fs::create_dir(&root).unwrap();
         Self(root)
     }

@@ -6,6 +6,7 @@ result per backend; keeps failed vaults for investigation, without forced detach
 """
 from __future__ import annotations
 
+import runpy
 import argparse
 import errno
 import hashlib
@@ -134,10 +135,7 @@ def main() -> int:
         parser.error("Run as the login user without sudo")
     failed = False
     for kind in args.backends:
-        scratch = Path("/tmp/lurker")
-        scratch.mkdir(mode=0o1700, exist_ok=True)
-        if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-            raise ValueError("Unsafe temporary directory")
+        scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
         root = Path(tempfile.mkdtemp(prefix=f"lurker-folder-{kind}-", dir=scratch))
         started = time.monotonic()
         try:

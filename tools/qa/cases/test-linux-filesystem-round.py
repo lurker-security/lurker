@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Bounded Linux filesystem round: PDF/text CLI cases, no SQLite/fault tests."""
+import runpy
 import argparse
 import json
 import os
@@ -39,7 +40,7 @@ def main():
     p.add_argument('--binary', type=Path, required=True)
     p.add_argument('--harness', type=Path, required=True, help='Administrator-owned common harness')
     p.add_argument('--commit', required=True)
-    p.add_argument('--root', type=Path, required=True)
+    p.add_argument('--root', type=Path, help='Explicit working and report directory')
     p.add_argument('--filesystems', default='btrfs,ext4,xfs,ntfs,exfat,fat32')
     p.add_argument('--directory-filesystems', default='btrfs,ext4,xfs,ntfs,exfat,fat32')
     p.add_argument('--backends', type=Path, required=True)
@@ -55,14 +56,21 @@ def main():
         p.error('--only-userspace and --skip-userspace are mutually exclusive')
     if os.geteuid() == 0:
         p.error('Run the coordinator as the login user; only block cases use sudo')
-    a.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if a.root is None:
+        paths = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))
+        a.root = Path(tempfile.mkdtemp(prefix="filesystem-round-", dir=paths["workspace"]()))
+        reports = paths["workspace"]("results") / a.root.name
+        reports.mkdir(mode=0o700)
+    else:
+        a.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        reports = a.root
     os.environ['PATH'] = '/usr/local/sbin:/usr/sbin:/sbin:' + os.environ.get('PATH', '')
     os.environ['LURKER_BACKEND_DIR'] = str(a.backends)
     os.environ['LURKER_USERSPACE_DIR'] = str(a.userspace_backends or a.backends)
     ntfs_driver = ntfs_mount_driver()
     result = {'commit': a.commit, 'started': time.time(), 'pid': os.getpid(), 'cases': [], 'status': 'running',
               'ntfs_driver': ntfs_driver}
-    receipt = a.root / 'matrix.json'
+    receipt = reports / 'matrix.json'
 
     def save():
         tmp = receipt.with_suffix('.tmp')
@@ -70,9 +78,10 @@ def main():
         tmp.replace(receipt)
 
     def run_case(backend, fs, privileged=False, root=None, directory=False):
+        parent = Path('/srv/build/lurker/protected/lab') if privileged else root or a.root
         args = ([shutil.which('sudo'), '-n'] if privileged else []) + [('/usr/bin/python3' if privileged else shutil.which('python3')), str(a.harness),
             '--binary', str(a.binary), '--backend', backend, '--filesystem', fs, '--commit', a.commit,
-            '--root', str(root or a.root), '--size-gb', '0.5' if fs in {'xfs', 'hammer2'} else '0.25', '--timeout', '90']
+            '--root', str(parent), '--size-gb', '0.5' if fs in {'xfs', 'hammer2'} else '0.25', '--timeout', '90']
         if directory:
             args.extend(['--mount-root', str(a.root)])
         if a.payload_dir:
@@ -161,7 +170,7 @@ def main():
                 native = last.get('receipt', {})
                 preserve |= native.get('status') != 'passed'
                 if native.get('fixture') and not native.get('mount_remaining'):
-                    evidence = backing / backend
+                    evidence = reports / (backing.name + "-" + backend)
                     evidence.mkdir(mode=0o700)
                     for entry in Path(native['fixture']).iterdir():
                         if entry.is_file() and (entry.suffix == '.log' or entry.name == 'result.json'):
@@ -178,11 +187,7 @@ def main():
                     if fs == 'zfs': command(['sudo','-n','zpool','export',pool])
                     else: command(['sudo','-n','umount',mount])
                     if preserve:
-                        retained = Path.home() / '.cache/lurker/filesystem-round-retained'
-                        retained.mkdir(parents=True, exist_ok=True)
-                        destination = retained / (backing.name + '.img')
-                        shutil.move(str(image), str(destination))
-                        result.setdefault('retained_backings',[]).append(str(destination))
+                        result.setdefault('retained_backings', []).append(str(image))
                     else:
                         image.unlink()
                 except Exception as error:

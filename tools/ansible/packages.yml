@@ -5,6 +5,12 @@
   strategy: free
   become: false
   vars:
+    lab_workspace: "{{ lurker_output_root | default('/opt/srv/build/lurker/workspace' if 'macos' in group_names else '/srv/build/lurker/workspace') }}"
+    lab_cache: "{{ lurker_cache_root | default(lab_workspace + '/cache') }}"
+    lab_tmp: "{{ lurker_temp_root | default(lab_workspace + '/tmp') }}"
+    lab_results: "{{ lurker_result_root | default(lab_workspace + '/results') }}"
+    lab_tools: "{{ lab_workspace }}/tools"
+    ansible_remote_tmp: "{{ lab_tmp }}/ansible"
     upgrade_packages: "{{ upgrade | default(false) | bool }}"
     setup_inputs: "{{ lookup('file', playbook_dir + '/../common/src/lurker_lab/common/dependencies/setup.json') | from_json }}"
     target_profile: "{{ lookup('file', playbook_dir + '/../environment/src/profiles/' + platform + '.json') | from_json }}"
@@ -28,15 +34,6 @@
     - name: Check the target and ensure Ansible has a system Python
       ansible.builtin.import_tasks: tasks/bootstrap.yml
 
-    - name: Prepare workspace permissions
-      ansible.builtin.command:
-        argv: [/bin/sh, -s, --, "{{ lurker_output_root }}", "{{ setup_owner | default('') }}", "{{ login_home }}"]
-        stdin: "{{ lookup('file', 'workspace.sh') }}"
-      become: true
-      register: workspace
-      changed_when: "'changed' in workspace.stdout_lines"
-      when: lurker_output_root is defined
-
     - name: Set the shared X11 socket directory permissions
       ansible.builtin.file:
         path: /tmp/.X11-unix
@@ -50,6 +47,10 @@
 
     - name: Install repository packages
       vars:
+        brew_environment:
+          TMPDIR: "{{ lab_tmp }}"
+          HOMEBREW_CACHE: "{{ lab_cache }}/homebrew"
+          HOMEBREW_LOGS: "{{ lab_results }}/homebrew/{{ lurker_operation | default('packages') }}"
         repository_packages: "{{ brew_packages if package_manager == 'brew' else os_packages }}"
         install_packages: >-
           {{ repository_packages.argo + repository_packages.additional
@@ -58,13 +59,22 @@
         file: "tasks/{{ package_manager }}.yml"
         apply:
           become: "{{ package_manager != 'brew' }}"
+          environment: "{{ brew_environment if package_manager == 'brew' else {} }}"
 
     - name: Install login-user tools
       vars:
         downloads: "{{ upstream_downloads.argo + upstream_downloads.additional if upstream_downloads is defined else [] }}"
-        user_bin: "{{ login_home }}/.local/bin"
+        user_bin: "{{ lab_tools }}/bin"
       ansible.builtin.include_tasks:
         file: tasks/tools.yml
         apply:
           environment:
-            PATH: "{{ user_bin }}:{{ login_home }}/.cargo/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/usr/local/go127/bin:/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+            TMPDIR: "{{ lab_tmp }}"
+            XDG_CACHE_HOME: "{{ lab_cache }}/xdg"
+            UV_CACHE_DIR: "{{ lab_cache }}/uv"
+            UV_PYTHON_INSTALL_DIR: "{{ lab_tools }}/python"
+            UV_TOOL_DIR: "{{ lab_tools }}"
+            UV_TOOL_BIN_DIR: "{{ user_bin }}"
+            GOPATH: "{{ lab_cache }}/go"
+            GOCACHE: "{{ lab_cache }}/go-build"
+            PATH: "{{ user_bin }}:{{ lab_tools }}/go/bin:{{ login_home }}/.cargo/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/usr/local/go127/bin:/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin:/usr/sbin:/sbin"

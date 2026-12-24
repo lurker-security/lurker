@@ -16,9 +16,9 @@ top-level directory.
 
 | Location | Purpose | Lifetime |
 | --- | --- | --- |
-| `lurker-run/` | Private working files, locks, sockets, internal mounts and recovery journals | Remove each item as soon as the operation can safely release it. |
-| `lurker-session/` | The user's optional list of open sessions | Remove closed entries. The user can clear the list without affecting storage. |
-| `lurker-config/` | Explicit preferences and essential persistent state | Keep only what must survive a restart. Separate integrity and recovery data from preferences. |
+| `~/.lurker/run/` or the root runtime | Private working files, locks, sockets, internal mounts and recovery journals | Remove each item as soon as the operation can safely release it. |
+| `~/.lurker/session/` | The user's optional list of open sessions | Remove closed entries. The user can clear the list without affecting storage. |
+| `~/.config/lurker/` | Desktop preferences | The user can reset these settings at any time. |
 
 Avoid temporary copies of plaintext and keys. Keep no activity history,
 diagnostic logs or caches by default. Direct controllable writes from
@@ -26,10 +26,10 @@ external tools into the same locations. Keep privileged state under
 administrator control.
 
 User-selected outputs include the metadata required by their storage
-format. The only permitted extra persistent file outside these locations
-is the required NetBSD CGD parameter file. Temporary work beside a target
-is limited to operations that require it for atomic publication or safe
-removal.
+format. Keep CGD image parameters and RAID1C mirror descriptors with their
+images. Keep physical device recovery records and OpenBSD CryFS integrity
+history in `/var/db/lurker/`. Stage files beside a target only when required
+for atomic publication or safe removal.
 
 On success, cancellation, failure or recovery after interruption, remove
 only verified, unused work. Preserve live mounts, user data and records
@@ -214,7 +214,7 @@ check out or rebuild Lurker.
 ### Sessions
 
 The CLI and desktop share `lurker_core::sessions`. Only the invoking user's
-`lurker-session/` records select rows. Each named directory identifies an open
+`~/.lurker/session/` records select rows. Each named directory identifies an open
 vault or mounted directory. Listing reconciles those identities with live
 mount, mapping, owner and suspension state. Creation and file encryption
 leave no record. Deleting a record forgets the entry until close and reopen.
@@ -234,12 +234,19 @@ the current inventory again and asks the storage backend to force close.
 Escape or Cancel stops either countdown. Clicking FORCE Close All again
 starts the force request immediately. Both actions report failures and refresh the inventory.
 
-Backend journals and worker files live in `lurker-run/`. Linux uses
-`/run/{lurker-run,lurker-session}/UID/` and the BSDs use `/var/run/` with the
-same layout. Portable launches use the private runtime directory or
-`/tmp/lurker/UID/`. macOS uses the Darwin user cache for runtime and the
-Darwin user temporary directory for tracking. Privileged backend state
-belongs to root. User records are best effort and never grant authority.
+The core creates `~/.lurker/run/` for user operations and
+`~/.lurker/session/` for the optional list. Both paths use the account
+home. A change to the process `HOME` cannot hide a live mount or split the
+list between the CLI and Desktop. An elevated CLI drops privileges before
+it lists or updates the caller's records. Desktop applies helper updates
+in the login process. User records never grant authority.
+
+Root operations use `/run/lurker-run/0/` on Linux,
+`/private/var/run/lurker-run/0/` on macOS and `/var/run/lurker-run/0/` on BSD.
+Private directories use mode `0700`. Unsafe paths fail without fallback.
+The core checks the boot identity and checks for live mounts before removing
+old runtime state. FreeBSD initialization mounts stay in `/var/run/lurker/init/`
+so the login user can access them.
 
 ## What Lives Where
 

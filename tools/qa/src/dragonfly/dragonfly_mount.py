@@ -8,7 +8,7 @@ from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_direct
 from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, confirmed_pkg_handoff, guard_owner, root_path
 
 
-DRAGONFLY_FIXTURE_BASE = '/var/db/lurker/lab/dfly-storage'
+DRAGONFLY_FIXTURE_BASE = '/srv/build/lurker/protected/lab/dfly-storage'
 DRAGONFLY_ENCRYPTED_FUSE = ('ext4', 'exfat', 'ntfs')
 DRAGONFLY_FUSE_LABEL_PREFIX = '/var/run/lurker-run/0/bsd/fuse-'
 DRAGONFLY_LUKS1_MOUNTS = {'ufs1': ('ufs', ''), 'hammer2': ('hammer2', '@DATA'),
@@ -87,7 +87,7 @@ def observe_dragonfly_mount(request, *, filesystem='ufs1', allow_confirmed_reboo
 def observe_dragonfly_veracrypt_mount(request, *, case_id='V01', filesystem=None, allow_confirmed_reboot=False):
     import re
 
-    parent = '/var/tmp' if case_id == 'V10' else '/tmp/lurker'
+    parent = '/srv/build/lurker/workspace/test'
     if (case_id not in {'V01', 'V10', 'Y02'} or filesystem not in DRAGONFLY_VERACRYPT_MOUNTS
             or (filesystem is not None and case_id != 'V01')
             or (allow_confirmed_reboot and case_id != 'V10')

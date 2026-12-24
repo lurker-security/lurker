@@ -56,12 +56,12 @@ def write_json(path,value,mode=0o600):
   os.replace(name,path);sync_parent(path)
  finally:
   if os.path.exists(name):os.unlink(name)
-trusted('/var/db/lurker/lab/active')
-owner=json.loads(Path('/var/db/lurker/lab/active/owner.json').read_text())
+trusted('/srv/build/lurker/protected/lab/active')
+owner=json.loads(Path('/srv/build/lurker/protected/lab/active/owner.json').read_text())
 assert owner==data['lock'] and owner['uid']>0
-assert Path('/var/db/lurker/lab/active/token').read_text().strip()==owner['token']
-transaction=directory('/var/db/lurker/lab/library-transactions',0o700)/'netbsd-fuse.json'
-receipt_path=Path('/var/db/lurker/lab/netbsd-fuse-installation.json')
+assert Path('/srv/build/lurker/protected/lab/active/token').read_text().strip()==owner['token']
+transaction=directory('/srv/build/lurker/protected/lab/library-transactions',0o700)/'netbsd-fuse.json'
+receipt_path=Path('/srv/build/lurker/protected/lab/netbsd-fuse-installation.json')
 activity_path=transaction.parent/'netbsd-fuse-active.json'
 def previous_activity():
  if not activity_path.exists():return None

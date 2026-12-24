@@ -39,7 +39,7 @@ def prepare_openbsd(data):
             or any(candidate[name] != candidate['native'].get(name) for name in ('release', 'architecture', 'dependencies', 'wantlibs'))):
         raise ValueError('OpenBSD candidate length, identity, path or native context is invalid')
     guard_owner(owner)
-    root = root_directory('/var/db/lurker/lab/openbsd-transactions/'+transaction)
+    root = root_directory('/srv/build/lurker/protected/lab/openbsd-transactions/'+transaction)
     reference = Path('/srv/build/lurker/protected/openbsd-candidates')/transaction
     protected = reference/('lurker-'+candidate['version']+'.tgz')
     marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}

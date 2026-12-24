@@ -60,7 +60,7 @@ def physical_crypto_disk(output, member):
 def observe_openbsd_crypto_disk(request, filesystem):
     if (filesystem not in OPENBSD_CRYPTO_DISK_FILESYSTEMS or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'assignment', 'path'} or not isinstance(request['path'], str)
-            or re.fullmatch(r'/tmp/lurker/lurker-v01-[a-z0-9_]{8}/mnt', request['path']) is None):
+            or re.fullmatch(r'/srv/build/lurker/workspace/test/lurker-v01-[a-z0-9_]{8}/mnt', request['path']) is None):
         raise ValueError('OpenBSD physical CRYPTO observation requires its original V01 mount')
     mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
     mount = observe_openbsd_mount(mount_request)

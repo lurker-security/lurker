@@ -75,7 +75,7 @@ class UserspaceVault(PrivateVault):
         self.environment = private_environment(case, inputs)
         self.runtime = userspace_directory()
         self.source = case.work / 'payload/image'
-        self.target = self.source.with_name('mount')
+        self.target = vars(case).get('fuse_parent', self.source.parent) / 'mount'
         self.prepare_payload()
         self.mountpoint = str(self.target)
         self.target.mkdir(mode=0o700)

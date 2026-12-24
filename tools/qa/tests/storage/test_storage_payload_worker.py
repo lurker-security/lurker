@@ -12,7 +12,7 @@ from lurker_lab.suites.storage.mounted_payload import PayloadFailure
 class StoragePayloadManifestControls(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
-        token='a'*32;base='/var/db/lurker/lab/storage-fixtures/'+token
+        token='a'*32;base='/srv/build/lurker/protected/lab/storage-fixtures/'+token
         request={'schema':1,'lock':{'uid':os.getuid(),'token':token},'image':base+'/source/image',
                  'expected_image':{'inode':73},'loop':'/dev/loop7','mountpoint':base+'/mnt','expected_mount':{'native':'mount'}}
         self.value={'schema':1,'profile':'installed-linux-storage-v1','transaction':token,'phase':'write',
@@ -32,8 +32,8 @@ class StoragePayloadManifestControls(unittest.TestCase):
         self.assertEqual(self.load(),self.value)
         token=self.value['transaction'];self.value['profile']='native-linux-encrypted-control-v1'
         request=self.value['chain_request'];chain=self.value['expected_chain']
-        request['image']=chain['image']='/var/db/lurker/lab/encrypted-controls/'+token+'/source/image'
-        request['mountpoint']='/var/db/lurker/lab/encrypted-controls/'+token+'/mnt'
+        request['image']=chain['image']='/srv/build/lurker/protected/lab/encrypted-controls/'+token+'/source/image'
+        request['mountpoint']='/srv/build/lurker/protected/lab/encrypted-controls/'+token+'/mnt'
         self.assertEqual(self.load(),self.value)
 
     def test_memory_mount_foreign_uid_noncanonical_journal_and_arbitrary_device_refuse(self):
@@ -43,7 +43,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
                  lambda v:v['expected_chain']['btrfs'].update(filesystem='tmpfs'),
                  lambda v:v['expected_chain']['mapper']['target'].update(target='linear'),
                  lambda v:v['chain_request'].update(image='/dev/sda'),
-                 lambda v:v.update(journal='/var/db/lurker/lab/storage-fixtures/'+v['transaction']+'/output'),
+                 lambda v:v.update(journal='/srv/build/lurker/protected/lab/storage-fixtures/'+v['transaction']+'/output'),
                  lambda v:v.update(journal=str(self.root/'../outside'))]
         for change in changes:
             self.value=json.loads(json.dumps(original));change(self.value)
@@ -65,7 +65,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
     @patch('platform.system', return_value='NetBSD')
     def test_netbsd_payload_requires_the_original_cgd_and_filesystem(self, _):
         token = self.value['transaction']
-        base = '/var/db/lurker/lab/netbsd-storage-fixtures/' + token
+        base = '/srv/build/lurker/protected/lab/netbsd-storage-fixtures/' + token
         source = {'device': 25, 'inode': 73, 'uid': os.getuid(), 'gid': os.getgid()}
         mount = {'source': '/dev/cgd0d', 'filesystem': 'ffs', 'mountpoint': base + '/mnt',
                  'fsid_authority': 'descriptor', 'readonly': False}

@@ -3,8 +3,9 @@
 Run outside a filesystem sandbox:
   python tools/qa/cases/test-linux-frontends.py lurker/target/release --unprivileged
   python tools/qa/cases/test-linux-frontends.py lurker/target/release  # cached/NOPASSWD sudo
-Never accesses an existing vault. All test sources live in one fresh /tmp directory.
+Never accesses an existing vault. All test sources live in one fresh lab directory.
 """
+import runpy
 import errno
 import contextlib
 import shutil
@@ -116,10 +117,7 @@ def must_succeed(response):
 
 @contextlib.contextmanager
 def fixture():
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     root = Path(tempfile.mkdtemp(prefix='lurker-frontends-', dir=scratch))
     completed = False
     try:

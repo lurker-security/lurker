@@ -109,7 +109,7 @@ def observe_openbsd_physical_raid1c(request, filesystem):
     if action == 'idle':
         result = {'assigned': assigned, 'descriptors': raid1c_descriptor_inventory()}
     elif action == 'mounted':
-        if not isinstance(request['path'], str) or re.fullmatch(r'/tmp/lurker/lurker-v01-[a-z0-9_]{8}/mnt', request['path']) is None:
+        if not isinstance(request['path'], str) or re.fullmatch(r'/srv/build/lurker/workspace/test/lurker-v01-[a-z0-9_]{8}/mnt', request['path']) is None:
             raise ValueError('OpenBSD physical RAID1C requires its private V01 mountpoint')
         mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
         mount = observe_openbsd_mount(mount_request)

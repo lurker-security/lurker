@@ -114,6 +114,9 @@ def release_recorded_trees(*, sha256, after_boot=False, **grant):
                 or any(os.path.lexists(work / name) for name in record['trees'])):
             raise ValueError('The released case changed')
         return proof
+    if 'home_mount' in record:
+        from lurker_lab.suites.linux.fuse_mounts import release_parent
+        release_parent(work, record)
     if record['trees']:
         case = SimpleNamespace(work=work, retained=[])
         if not cleanup_private_trees(case, tuple(record['trees']), expected=record['trees'])['clean']:
@@ -166,6 +169,17 @@ class CaseResources:
             self.record['trees'][name] = directory_id(path)
             self.record['pending'].remove(name)
         self.save('active')
+
+    def home_mount(self):
+        from .linux.fuse_mounts import assigned_parent, grant_parent
+
+        if not self.case.resuming:
+            self.save('preparing')
+            self.record['home_mount'] = grant_parent(self.case.work)
+            self.save('active')
+        elif 'home_mount' not in self.record:
+            raise ValueError('The original FUSE grant is missing')
+        self.case.fuse_parent = assigned_parent(self.case.work, self.record)
 
     def adopt_payload(self):
         """Record a payload after the native adapter verifies its owner."""
@@ -499,6 +513,14 @@ class CaseResources:
                 case.cleanup = 'retained'
             if case.retained and case.cleanup in {'clean', 'not-needed'}:
                 case.cleanup = 'unknown'
+            if 'home_mount' in self.record and case.cleanup in {'clean', 'not-needed'}:
+                from .linux.fuse_mounts import release_parent
+                try:
+                    if not self.commands_closed():
+                        raise ValueError('The FUSE commands have not stopped')
+                    release_parent(case.work, self.record)
+                except (OSError, ValueError):
+                    case.cleanup = 'retained'
             retained = case.cleanup in {'retained', 'unknown'}
             self.save('retained' if retained else 'closed')
             if retained:

@@ -166,7 +166,7 @@ def prepare_file_devfs(journal, root):
     if system not in {'FreeBSD', 'DragonFly'} or os.geteuid() != 0:
         raise ValueError('private devfs requires the native BSD administrator')
     journal, root = root_path(journal, True), root_path(root, True)
-    if (journal.parent != Path('/var/db/lurker/lab/file-roots') or root != journal / 'root'
+    if (journal.parent != Path('/srv/build/lurker/protected/lab/file-roots') or root != journal / 'root'
             or re.fullmatch('[a-f0-9]{32}', journal.name) is None):
         raise ValueError('private devfs requires its fixed owned transaction root')
     if (journal / 'device.intent.json').exists():

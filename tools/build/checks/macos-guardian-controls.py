@@ -17,7 +17,7 @@ try:
     from lurker_lab.common.scratch import scratch_root
 finally:
     sys.path.pop(0)
-scratch = scratch_root(create_mode=0o1700)
+scratch = scratch_root()
 root = Path(tempfile.mkdtemp(prefix="lgs-", dir=scratch))
 result = {"source_commit": os.environ["LURKER_TEST_SOURCE_COMMIT"], "fixture": str(root),
           "scope": "native service/dummy worker only; no LKL/FUSE/encryption/mount/device", "commands": []}

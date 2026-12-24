@@ -106,6 +106,8 @@ def directory_workload_guard(request, system, *, allow_confirmed_reboot=False):
     work, mount = Path(request['work']), request['mount']
     target = work / 'payload/mount'
     if system == 'Linux':
+        from ..linux.fuse_mounts import payload_parent
+        target = payload_parent(work) / 'mount'
         writable = writable_fuse(mount)
     elif system == 'FreeBSD':
         writable = writable_freebsd_preferences_mount(mount, request['backend'])
@@ -195,7 +197,7 @@ class DirectoryPreferences:
             self.private_trees += ('reboot-home', 'reboot-tmp')
         self.owner = owner
         self.transaction = hashlib.sha256((owner['token'] + case.planned['key']).encode()).hexdigest()[:32]
-        self.point = case.work / 'payload/mount'
+        self.point = vars(case).get('fuse_parent', case.work / 'payload') / 'mount'
         self.backing = self.vault = self.cipher = None
 
     def cli_argv(self, action, operands):
@@ -273,7 +275,7 @@ class DirectoryPreferences:
                 self.case.resources.adopt_payload()
         elif 'resources' in vars(self.case) and self.point.parent == self.case.work / 'payload':
             self.case.resources.grant(['payload'])
-        else:
+        elif self.point.parent != vars(self.case).get('fuse_parent'):
             self.point.parent.mkdir(mode=0o700)
         self.point.mkdir(mode=0o700)
 

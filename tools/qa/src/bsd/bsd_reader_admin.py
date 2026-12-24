@@ -136,7 +136,7 @@ def admin_main():
             or HOST == "freebsd" and request["try_create"]):
         raise ValueError("invalid BSD reader selection")
     # OpenBSD statfs has 90 bytes for the full mount path and its terminator.
-    root = root_directory("/var/db/lurker/lab/" + ("obsd-ro" if HOST == "openbsd" else "freebsd-reader-fixtures"))
+    root = root_directory("/srv/build/lurker/protected/lab/" + ("obsd-ro" if HOST == "openbsd" else "freebsd-reader-fixtures"))
     directory = root / name
     claim = {key: value for key, value in request.items() if key != "action"}
     if request["action"] == "run":

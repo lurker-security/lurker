@@ -10,11 +10,13 @@ from lurker_lab.common.records import sha256_file
 from ..directories.directory_preferences import case_sessions
 
 
-def mount_inputs(owner, case, job, evidence, package):
+def mount_inputs(owner, case, job, evidence, package, *, mount_home=None):
     host = owner["host_id"]
     transaction = sha256((owner["token"] + case["key"]).encode()).hexdigest()[:32]
-    source = f"/var/db/lurker/lab/plain-btrfs/{transaction}/backing/data/vault"
-    point = str(job / "payload/mount")
+    source = f"/srv/build/lurker/protected/lab/plain-btrfs/{transaction}/backing/data/vault"
+    from .fuse_mounts import home_parent
+    parent = home_parent(job, mount_home) if mount_home else job / "payload"
+    point = str(parent / "mount")
     cli = "/usr/lib/lurker/bin/lurker"
     python = evidence("R02", "preferences-prepare-backing-command")["argv"][3]
     backing = evidence("R02", "preferences-prepare-backing-observation")

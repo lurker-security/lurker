@@ -5,9 +5,11 @@ Use the installed distribution package. Use the actual login UID for payload I/O
 
 If FUSE permits mount points in the login home and rejects the output
 root, set `test_in_home = true` in the host table. The Ubuntu example
-uses this setting. The executor keeps the job and its case directories
-under `~/.lurker-test`. The package, host report and coordinator paths
-stay the same. Keep the host policy and the Lurker runtime paths unchanged.
+uses this setting. The executor grants a private mount parent under
+`~/.lurker-test/` only for login FUSE cases. It records the parent identity
+for recovery. It removes only empty mount directories after release.
+Keep jobs and backing files in `workspace/test/` and host evidence in
+`workspace/results/`. Keep host policy and Lurker runtime paths unchanged.
 
 Use the [stable distribution kernel](../../ENVIRONMENT_SETUP/LINUX.md#kernel-and-filesystem-preparation)
 and stock drivers. Include ZFS where OpenZFS is available.

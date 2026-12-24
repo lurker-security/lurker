@@ -17,10 +17,10 @@ from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 class OpenSuseUfs2AccessTests(unittest.TestCase):
     def setUp(self):
-        self.mount = {"mountpoint": "/var/db/lurker/lab/storage-fixtures/test/mnt", "namespace": "mnt:[1]"}
+        self.mount = {"mountpoint": "/srv/build/lurker/protected/lab/storage-fixtures/test/mnt", "namespace": "mnt:[1]"}
         self.account = SimpleNamespace(pw_name="nobody", pw_uid=65534, pw_gid=65533)
         self.receipt = {
-            "parent": "/var/db/lurker/lab/storage-fixtures/test", "namespace": "mnt:[1]",
+            "parent": "/srv/build/lurker/protected/lab/storage-fixtures/test", "namespace": "mnt:[1]",
             "uid": 65534, "euid": 65534, "gid": 65533, "egid": 65533,
             "groups": [65533], "observations": dict.fromkeys(ACTIONS, errno.EACCES),
         }

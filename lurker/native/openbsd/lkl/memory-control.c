@@ -1,4 +1,5 @@
 /* Pure native stack/mmap contract controls. No LKL library or filesystem mount. */
+#include "../../shared/test-scratch.h"
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -84,11 +85,8 @@ int main(void)
 	assert(munmap(exact, page) == 0);
 	puts("anonymous exact hint reuse passed");
 
-	struct stat scratch;
-	assert(mkdir("/tmp/lurker", 01700) == 0 || errno == EEXIST);
-	assert(lstat("/tmp/lurker", &scratch) == 0 && S_ISDIR(scratch.st_mode));
-	assert((scratch.st_uid == 0 || scratch.st_uid == geteuid()) && (scratch.st_mode & S_ISVTX));
-	char path[] = "/tmp/lurker/openbsd-lkl-memory-XXXXXXXX";
+	char path[PATH_MAX];
+	assert(lab_template(path, "openbsd-lkl-memory-XXXXXXXX"));
 	int fd = mkstemp(path); assert(fd >= 0);
 	assert(unlink(path) == 0 && ftruncate(fd, (off_t)page) == 0);
 	void *hint = mmap(NULL, page, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);

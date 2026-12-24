@@ -1,3 +1,12 @@
+#[cfg(test)]
+#[path = "../../test_scratch.rs"]
+mod test_scratch;
+
+#[cfg(test)]
+fn test_directory() -> std::path::PathBuf {
+    test_scratch::directory(lurker_core::effective_uid()).unwrap()
+}
+
 mod appearance;
 mod choices;
 mod devices;
@@ -1319,7 +1328,7 @@ mod tests {
         bind(&w);
         w.show().unwrap();
         w.invoke_change_tab(0);
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir_in(crate::test_directory()).unwrap();
         std::fs::write(
             dir.path().join("gocryptfs.conf"),
             br#"{"Version":2,"EncryptedKey":"placeholder","ScryptObject":{"N":65536},"FeatureFlags":["HKDF"]}"#,
@@ -1558,7 +1567,7 @@ mod tests {
         w.show().unwrap();
         w.invoke_change_tab(2);
         w.on_browse(|_| {});
-        let dir = lurker_core::temporary_fixture().unwrap();
+        let dir = tempfile::tempdir_in(crate::test_directory()).unwrap();
         let file = dir.path().join("source");
         let encrypted = dir.path().join("sample.age");
         let recovered = dir.path().join("restored");
@@ -1631,7 +1640,7 @@ mod tests {
         render(&surface);
         assert_eq!(w.get_action(), "generateKeyFile");
         assert!(w.get_generated().is_empty());
-        let dir = lurker_core::temporary_fixture().unwrap();
+        let dir = tempfile::tempdir_in(crate::test_directory()).unwrap();
         let key = dir.path().join("key");
         update(&w, 0, key.to_str().unwrap());
         w.invoke_submit(false);
@@ -1659,7 +1668,7 @@ mod tests {
         let w = MainWindow::new().unwrap();
         bind(&w);
         w.show().unwrap();
-        let dir = lurker_core::temporary_fixture().unwrap();
+        let dir = tempfile::tempdir_in(crate::test_directory()).unwrap();
         let file = dir.path().join("sample");
         fs::write(&file, b"original").unwrap();
         let tick = || {

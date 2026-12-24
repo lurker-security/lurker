@@ -6,6 +6,7 @@ from pathlib import Path
 import shlex
 import subprocess
 
+from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.ssh import ssh_options
 
 
@@ -30,6 +31,8 @@ def install(site, host, roots, manifest, local):
         "lurker_operation": manifest["operation"],
         "lurker_output_root": str(Path(roots["work_root"]).parent),
         "lurker_cache_root": roots["cache_root"],
+        "lurker_temp_root": roots["temp_root"],
+        "lurker_result_root": roots["result_root"],
         "setup_owner": site.setup_owner,
         "upgrade": manifest["upgrade"],
     }
@@ -37,7 +40,11 @@ def install(site, host, roots, manifest, local):
     command = ["ansible-playbook", "-i", str(inventory), str(playbook), "--limit", host.id,
                "--ssh-extra-args", shlex.join(ssh_options()[1:]), "--extra-vars", json.dumps(options)]
     # With a remote TTY, sudo can emit terminal controls alongside the lock owner's JSON.
-    env = dict(os.environ, ANSIBLE_CONFIG=str(config), ANSIBLE_HOST_PATTERN_MISMATCH="error",
+    scratch = private_directory(site.roots["temp_root"])
+    env = dict(os.environ, TMPDIR=str(scratch), ANSIBLE_HOME=str(scratch / "ansible"),
+               ANSIBLE_LOCAL_TEMP=str(scratch / "ansible/local"),
+               ANSIBLE_SSH_CONTROL_PATH_DIR=str(scratch / "ssh"),
+               ANSIBLE_CONFIG=str(config), ANSIBLE_HOST_PATTERN_MISMATCH="error",
                ANSIBLE_INVENTORY_UNPARSED_FAILED="true", ANSIBLE_HOST_KEY_CHECKING="true",
                ANSIBLE_SSH_USETTY="false")
     with log.open("a") as output:

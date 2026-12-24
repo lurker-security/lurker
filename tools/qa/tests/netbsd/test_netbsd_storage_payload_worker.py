@@ -17,7 +17,7 @@ class NetBSDStoragePayloadTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name).resolve()
         self.transaction = "a" * 32
-        root = "/var/db/lurker/lab/netbsd-storage-fixtures/" + self.transaction
+        root = "/srv/build/lurker/protected/lab/netbsd-storage-fixtures/" + self.transaction
         self.mount = {"system": "NetBSD", "source": "/dev/cgd0d", "filesystem": "ffs", "readonly": False,
                       "fsid_authority": "descriptor", "mountpoint": root + "/mnt",
                       "root": {"uid": os.getuid(), "gid": os.getgid(), "mode": 0o40700}}

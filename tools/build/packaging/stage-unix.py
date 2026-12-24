@@ -1162,7 +1162,7 @@ def audit_dependencies(prefix):
         info = inspect(path)
         if info is None:
             if path.suffix == ".jar" and path.is_relative_to(prefix):
-                scratch = scratch_root(create_mode=0o1700)
+                scratch = scratch_root()
                 with zipfile.ZipFile(path) as jar, tempfile.TemporaryDirectory(prefix="lurker-jar-audit-", dir=scratch) as temporary:
                     for member in jar.infolist():
                         if member.is_dir():
@@ -1536,10 +1536,6 @@ def stage(args):
             fonts.mkdir()
             for name in ("InterTight-OFL.txt", "JetBrainsMono-OFL.txt", "README.md"):
                 (fonts / name).write_bytes(source.read("lurker/crates/lurker-desktop/ui/fonts/" + name))
-        if system != "Linux":
-            runtime = share / "lurker_runtime"
-            runtime.write_bytes(source.read("lurker/native/lurker_runtime"))
-            runtime.chmod(0o644)
         if system == "FreeBSD":
             stage_freebsd_host_setup(prefix, source)
         if "rust_notices" in provenance:

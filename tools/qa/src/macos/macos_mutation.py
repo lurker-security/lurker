@@ -41,7 +41,7 @@ def mutate_mac(data, *, recovery_boot=None):
     if recovery_boot is not None and action not in {'probe', 'restore'}:
         raise ValueError('Recovery can only check or restore an installation.')
     guard_owner(owner, recovery_boot=recovery_boot)
-    root = trusted_path('/private/var/db/lurker/lab/macos-app-transactions/' + transaction, True)
+    root = trusted_path('/opt/srv/build/lurker/protected/lab/macos-app-transactions/' + transaction, True)
     descriptor = os.open(trusted_path(root / 'guard'), os.O_RDWR | os.O_NOFOLLOW)
     with os.fdopen(descriptor, 'a+b') as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -4,6 +4,7 @@
 Requires mkntfs/mkfs.xfs on PATH, or --formatters <locally extracted package root>.
 No package is installed and no administrator command is used.
 """
+import runpy
 import argparse
 import json
 import os
@@ -54,10 +55,7 @@ def request(action, **fields):
 
 
 for kind in ['ntfs3', 'xfs']:
-    scratch = Path("/tmp/lurker")
-    scratch.mkdir(mode=0o1700, exist_ok=True)
-    if scratch.is_symlink() or scratch.stat().st_uid not in (0, os.geteuid()) or not scratch.stat().st_mode & 0o1000:
-        raise ValueError("Unsafe temporary directory")
+    scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
     directory = tempfile.mkdtemp(prefix='lurker-userspace-extra-', dir=scratch)
     root = Path(directory)
     runtime = root / 'runtime'; runtime.mkdir(mode=0o700)

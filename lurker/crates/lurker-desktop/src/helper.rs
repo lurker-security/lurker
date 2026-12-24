@@ -462,7 +462,7 @@ mod tests {
     #[cfg(target_os = "dragonfly")]
     fn native_directory_contract_is_checked_before_request_stdin() {
         let _guard = HELPER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!("lurker-dragonfly-directory-helper-{}", std::process::id()));
+        let directory = crate::test_directory().join(format!("lurker-dragonfly-directory-helper-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         let mut commands = vec![CommandAction::Create(lurker_core::CreateCommand {
@@ -508,7 +508,7 @@ mod tests {
     #[test]
     fn freebsd_native_guardian_fence_precedes_native_and_auto_request_secrets() {
         let _guard = HELPER_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!(
+        let directory = crate::test_directory().join(format!(
             "lurker-freebsd-native-fence-{}",
             std::process::id()
         ));
@@ -625,7 +625,7 @@ fi
         let _guard = HELPER_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!(
+        let directory = crate::test_directory().join(format!(
             "lurker-cryptomator-fence-helper-{}",
             std::process::id()
         ));
@@ -699,7 +699,7 @@ fi
         let _guard = HELPER_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!(
+        let directory = crate::test_directory().join(format!(
             "lurker-managed-capability-{}", std::process::id()
         ));
         fs::create_dir(&directory).unwrap();
@@ -763,7 +763,7 @@ fi
     #[cfg(target_os = "macos")]
     fn native_macos_sessions_require_guardian_capability_before_stdin() {
         let _guard = HELPER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!("lurker-native-guardian-helper-{}", std::process::id()));
+        let directory = crate::test_directory().join(format!("lurker-native-guardian-helper-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         let commands = [
@@ -821,7 +821,7 @@ fi
         let _guard = HELPER_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!(
+        let directory = crate::test_directory().join(format!(
             "lurker-auto-cryptomator-fence-{}",
             std::process::id()
         ));
@@ -874,7 +874,7 @@ fi
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let directory =
-            lurker_core::temporary_directory().unwrap().join(format!("lurker-native-list-helper-{}", std::process::id()));
+            crate::test_directory().join(format!("lurker-native-list-helper-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         fs::write(
@@ -927,7 +927,7 @@ fi
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let directory =
-            lurker_core::temporary_directory().unwrap().join(format!("lurker-bsd-auth-helper-{}", std::process::id()));
+            crate::test_directory().join(format!("lurker-bsd-auth-helper-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         fs::write(
@@ -964,7 +964,7 @@ fi
         let _guard = HELPER_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!(
+        let directory = crate::test_directory().join(format!(
             "lurker-folder-supervision-helper-{}",
             std::process::id()
         ));
@@ -1008,7 +1008,7 @@ fi
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let directory =
-            lurker_core::temporary_directory().unwrap().join(format!("lurker-loop-helper-{}", std::process::id()));
+            crate::test_directory().join(format!("lurker-loop-helper-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         fs::write(
@@ -1046,7 +1046,7 @@ fi
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let directory =
-            lurker_core::temporary_directory().unwrap().join(format!("lurker-raid1c-helper-{}", std::process::id()));
+            crate::test_directory().join(format!("lurker-raid1c-helper-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         let command = CommandAction::Mount(lurker_core::MountCommand {
@@ -1090,7 +1090,7 @@ fi
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let directory =
-            lurker_core::temporary_directory().unwrap().join(format!("lurker-folder-helper-{}", std::process::id()));
+            crate::test_directory().join(format!("lurker-folder-helper-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         fs::write(&helper, "#!/bin/sh\nif [ \"$1\" = capabilities ]; then printf '%s\\n' '{\"protocol_version\":2}'; else : > \"${0}.ran\"; fi\n").unwrap();
@@ -1116,7 +1116,7 @@ fi
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let directory =
-            lurker_core::temporary_directory().unwrap().join(format!("lurker-folder-capability-{}", std::process::id()));
+            crate::test_directory().join(format!("lurker-folder-capability-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         fs::write(
@@ -1150,7 +1150,7 @@ fi
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let directory =
-            lurker_core::temporary_directory().unwrap().join(format!("lurker-helper-capabilities-{}", std::process::id()));
+            crate::test_directory().join(format!("lurker-helper-capabilities-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("old-helper");
         fs::write(
@@ -1184,7 +1184,7 @@ fi
     #[test]
     fn luks_close_negotiates_its_own_session_protocol_without_veracrypt() {
         let _guard = HELPER_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = lurker_core::temporary_directory().unwrap().join(format!("lurker-luks-helper-{}", std::process::id()));
+        let dir = crate::test_directory().join(format!("lurker-luks-helper-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let helper = dir.join("helper");
         for (version, accepted) in [("null", false), ("1", false), ("true", false), ("2", true)] {
@@ -1221,7 +1221,7 @@ fi
         let _guard = HELPER_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!(
+        let directory = crate::test_directory().join(format!(
             "lurker-transport-capability-{}",
             std::process::id()
         ));
@@ -1256,7 +1256,7 @@ fi
         let _guard = HELPER_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!(
+        let directory = crate::test_directory().join(format!(
             "lurker-userspace-readiness-{}",
             std::process::id()
         ));
@@ -1308,7 +1308,7 @@ fi
     #[test]
     fn a_legacy_ready_bit_does_not_authorize_sending_a_file_vault_password() {
         let _guard = HELPER_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = lurker_core::temporary_fixture().unwrap();
+        let dir = tempfile::tempdir_in(crate::test_directory()).unwrap();
         let helper = dir.path().join("helper");
         let source = dir.path().join("vault");
         fs::write(&source, "unmarked").unwrap();
@@ -1337,7 +1337,7 @@ fi
         let _guard = HELPER_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!(
+        let directory = crate::test_directory().join(format!(
             "lurker-userspace-legacy-close-{}",
             std::process::id()
         ));
@@ -1389,7 +1389,7 @@ fi
         let _guard = HELPER_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = lurker_core::temporary_directory().unwrap().join(format!(
+        let directory = crate::test_directory().join(format!(
             "lurker-privileged-capability-{}",
             std::process::id()
         ));
@@ -1428,7 +1428,7 @@ fi
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let directory =
-            lurker_core::temporary_directory().unwrap().join(format!("lurker-helper-credentials-{}", std::process::id()));
+            crate::test_directory().join(format!("lurker-helper-credentials-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         fs::write(&helper, "#!/bin/sh\nif [ \"$1\" = capabilities ]; then printf '%s\\n' '{\"protocol_version\":3,\"macos_native_guardian_protocol\":1,\"unprivileged_veracrypt\":true}'; else : > \"${0}.ran\"; fi\n").unwrap();
