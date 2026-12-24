@@ -235,6 +235,42 @@ Omit the size, cipher and replacement options.
 | macOS | Install FUSE-T with FSKit support and enable File System Extensions in System Settings. |
 | FreeBSD | Run CryFS and Cryptomator as the login user. Cryptomator includes Java and needs native FUSE3 and `fusefs`. Keep the desktop and helper together. |
 | OpenBSD | Authorize CryFS through the CLI or desktop helper. Use base FUSE and private parent directories owned by your account for the vault and mountpoint. |
+| NetBSD | Run CryFS as your login user. See [NetBSD CryFS access](#netbsd-cryfs-access). |
+
+### NetBSD CryFS access
+
+Create and Open both mount a filesystem. The CLI and desktop report missing
+permissions together before changing the directory. Installation leaves the
+system settings unchanged.
+
+An administrator must approve both settings. User mounts apply system-wide.
+Device access lets members of the selected group use PUFFS with other
+programs too. Keep the device owner set to `root`. Restrict group membership
+to trusted accounts.
+
+On a fresh NetBSD system, an administrator can use the following example as
+root. First verify that `/dev/puffs` points to the character device
+`/dev/putter`. Replace `LOGIN` with the account name. The group name
+`puffs` is an example. Preserve existing access rules on a configured system.
+
+```sh
+groupadd puffs &&
+    chgrp puffs /dev/putter &&
+    chmod 0660 /dev/putter &&
+    usermod -G puffs LOGIN &&
+    sysctl -w vfs.generic.usermount=1
+```
+
+To keep user mounts enabled after a restart, set `vfs.generic.usermount=1`
+in `/etc/sysctl.conf`. After a group change, sign out and back in. Check
+access as the login user.
+
+```sh
+sysctl -n vfs.generic.usermount
+test -r /dev/puffs && test -w /dev/puffs && echo "PUFFS access ready"
+```
+
+The first command must print `1`. The second must print `PUFFS access ready`.
 
 ### Native BSD volumes
 

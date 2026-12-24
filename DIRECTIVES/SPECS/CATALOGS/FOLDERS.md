@@ -52,8 +52,10 @@ takes no size, alternate cipher or replacement flag.
   from this native integration.
 - NetBSD CryFS runs as the login user with packaged ReFUSE API 29 and puffs.
   Before creation or mount, Lurker checks puffs access ABI 1, ReFUSE access
-  policy 2, native user mounts and scoped device access. See
-  [NetBSD prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md)
+  policy 2, native user mounts and scoped device access. The CLI and desktop
+  report all missing mount permissions together. The installer and applications
+  leave device permissions, groups and the system mount policy unchanged. See
+  [NetBSD CryFS access](../../../docs/usage.md#netbsd-cryfs-access)
   and [CGD filesystem requirements](FILESYSTEMS.md#netbsd).
   Native fsid and process birth identities govern
   session ownership. Ordinary PDF persistence and credential/duplicate/busy

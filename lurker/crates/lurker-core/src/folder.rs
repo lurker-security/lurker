@@ -31,7 +31,7 @@ mod openbsd_process;
 mod openbsd;
 #[cfg(any(target_os = "openbsd", target_os = "dragonfly"))]
 mod publication;
-#[cfg(target_os = "netbsd")]
+#[cfg(any(target_os = "netbsd", test))]
 mod netbsd;
 #[cfg(target_os = "dragonfly")]
 mod dragonfly;
