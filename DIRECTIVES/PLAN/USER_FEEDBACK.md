@@ -1,5 +1,11 @@
 # User feedback
 
+## TODO: Desktop method selectors
+
+Use an array of buttons for every method selector throughout the desktop,
+across all tabs and actions. Replace method dropdowns with the existing
+method button design. Preserve supported choices and default selections.
+
 ## TODO: Desktop file encryption credentials
 
 - Use the existing desktop label **Keyfile** for GnuPG's **Passphrase File**
