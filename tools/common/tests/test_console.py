@@ -85,6 +85,16 @@ class OutputTests(unittest.TestCase):
         message = "command failed: [huge command]\nTraceback\nKeyError: 'getgrgid(): gid not found: 1000'"
         self.assertEqual(cause(message), "Operating-system group 1000 does not exist.")
 
+    def test_readable_multiline_failures_keep_the_task_and_cause(self):
+        message = "Package setup failed during Install packages.\nPackage curl was not found.\nDetailed log /operation/ansible.log"
+        self.assertEqual(cause(message), message)
+        with redirect_stdout(io.StringIO()), operation(self.root, "Setup", ["debian"]) as output:
+            output.record("debian", {"status": "failed", "reason": message})
+            output.finish()
+        summary = (self.root / "summary.log").read_text()
+        self.assertIn("Package curl was not found.", summary)
+        self.assertIn("Detailed log /operation/ansible.log", summary)
+
     def test_local_logs_are_collected_in_full_without_repeating_bytes(self):
         source = self.root / "ansible.log"
         source.write_text("TASK [Install packages]\n" + "x" * (300 * 1024))

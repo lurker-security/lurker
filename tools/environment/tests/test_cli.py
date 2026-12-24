@@ -46,7 +46,8 @@ class CLITests(unittest.TestCase):
     def test_default_site_is_used_before_dispatch(self):
         with patch("lurker_lab.environment.cli.load_site", side_effect=ValueError("missing site")) as load, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(main(["inspect"]), 64)
-        load.assert_called_once_with(Path(__file__).resolve().parents[2] / "conf/site.toml")
+        self.assertEqual(load.call_count, 1)
+        self.assertEqual(load.call_args.args[0].resolve(), Path(__file__).resolve().parents[2] / "conf/site.toml")
 
     def test_release_selection_uses_the_profile_and_accepts_native_maintenance_updates(self):
         from lurker_lab.common.dependencies import check_release

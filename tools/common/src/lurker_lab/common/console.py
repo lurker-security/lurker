@@ -36,7 +36,7 @@ def cause(value):
     lines = clean(value).strip().splitlines()
     if not lines:
         return ""
-    text = lines[-1].strip()
+    text = lines[-1].strip() if "Traceback" in str(value) or lines[0].startswith("command failed") else "\n".join(lines)
     missing = re.search(r"getgrgid\(\): gid not found: (\d+)", text)
     if missing:
         return f"Operating-system group {missing[1]} does not exist."
@@ -105,7 +105,7 @@ class Output:
         self.thread = threading.Thread(target=self._refresh, daemon=True)
         self.thread.start()
         if not self.tty and not json_mode:
-            self._write(f"\n{title}\nOperation {self.root.name}\nLogs {self.root}\n")
+            self._write(f"\nLURKER / {title.upper()}\nOperation {self.root.name}\nLogs {self.root}\n")
 
     def paint(self, value, code):
         return f"\033[{code}m{value}\033[0m" if self.colour else value
@@ -139,7 +139,9 @@ class Output:
             if host not in self.rows:
                 self.detail(host, detail)
                 return
-            values = dict(status=status.upper(), detail=clean(detail), current=current, total=total)
+            message = clean(detail)
+            values = dict(status=status.upper(), detail=message.splitlines()[0] if message else "",
+                          current=current, total=total)
             if all(self.rows[host].get(key) == value for key, value in values.items()):
                 return
             self.rows[host].update(values)
@@ -243,7 +245,7 @@ class Output:
         bars = max(10, width - 47)
         filled = min(bars, int(ratio * bars))
         bar = self.paint("━" * filled, "36") + self.paint("━" * (bars - filled), "90")
-        lines = [self.paint(self.title.upper(), "1;36") + f"  ·  {elapsed // 60:02d}:{elapsed % 60:02d}",
+        lines = [self.paint("LURKER / " + self.title.upper(), "1;36") + f"  ·  {elapsed // 60:02d}:{elapsed % 60:02d}",
                  self.paint(f"Operation {self.root.name}", "90"), "",
                  f"{self.phase:<18} {bar}  {self.phase_done}/{self.phase_total}", "",
                  self.paint(f"{'HOST':<16} {'STATUS':<12} PROGRESS", "1;90")]
@@ -281,7 +283,7 @@ class Output:
             blocked = counts["BLOCKED"]
             verdict = "INTERRUPTED" if interrupted else "FAILED" if failed else "BLOCKED" if blocked else "SUCCESS"
             elapsed = max(0, int(time.monotonic() - self.started))
-            lines = [self.title.upper(), f"Operation {self.root.name}",
+            lines = ["LURKER / " + self.title.upper(), f"Operation {self.root.name}",
                      f"Duration  {elapsed // 60}m {elapsed % 60:02d}s", "", "HOST RESULTS", ""]
             for host, row in self.rows.items():
                 lines.append(f"{LABELS.get(host, host.title()):<16} {row['status']:<12} {row['detail']}")
