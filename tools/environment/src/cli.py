@@ -21,7 +21,7 @@ from lurker_lab.common.transport.jobs import remote_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import bundle_source, package_tools, private_directory, transfer_file, worker_tools
-from lurker_lab.common.transport.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
+from lurker_lab.common.transport.ssh import RemoteCommandError, RemoteError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
 from . import ansible, homebrew_bootstrap, xcode_bootstrap
 from .bootstrap import external_paths, invalid_paths, resolve
@@ -93,6 +93,36 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
     return 2 if any(record["status"] != "ready" for record in records.values()) else 0
 
 
+def observe_worker(transport, request, job_root):
+    """Retry read-only status checks for up to three minutes after contact fails."""
+    deadline = None
+    last_error = None
+    attempt = 0
+    while True:
+        remaining = 60 if deadline is None else min(60, deadline - time.monotonic())
+        if remaining <= 0:
+            raise RemoteError(f"{transport.host.id}: setup observation unavailable for 180 seconds; "
+                              f"worker state unknown; last error: {last_error}") from last_error
+        try:
+            return remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"],
+                              "observe", job_root, timeout=remaining)
+        except RemoteError as error:
+            if isinstance(error, RemoteCommandError) and error.returncode != 255:
+                raise
+            last_error = error
+            if deadline is None:
+                deadline = time.monotonic() + 180
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                continue
+            delay = min(5 * 2 ** min(attempt, 2), remaining)
+            attempt += 1
+            print(f"{transport.host.id} setup connection lost; worker state unknown; "
+                  f"reconnecting in {delay:g}s (retry {attempt}, {180 - remaining:.0f}s elapsed): {error}",
+                  file=sys.stderr, flush=True)
+            time.sleep(delay)
+
+
 def run_host(site, host, identity, profile, directory, manifest):
     transport = SSH(host)
     local = directory / "hosts" / host.id
@@ -151,7 +181,7 @@ def run_host(site, host, identity, profile, directory, manifest):
                 "bootstrap_changes": changes, "reserve_bytes": 2 * 1024**3,
             }
             atomic_json(request_file, request)
-        state = remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"], "observe", job_root)
+        state = observe_worker(transport, request, job_root)
         if state["status"] == "absent":
             remote_request = transfer_file(transport, request["python"], request_file, roots["work_root"])
             state = remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"], "launch", job_root,
@@ -159,7 +189,7 @@ def run_host(site, host, identity, profile, directory, manifest):
         while state["status"] in ("running", "uncertain", "process-check-pending"):
             print(f"{host.id} setup {state['status']}", flush=True)
             time.sleep(10)
-            state = remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"], "observe", job_root)
+            state = observe_worker(transport, request, job_root)
             if state["status"] == "uncertain":
                 break
         if state["status"] == "terminal":

@@ -136,7 +136,15 @@ On macOS, use the kernel boot session UUID for new setup records and locks. The 
 
 Resume reuses the original upgrade choice. If Apply stopped before saving
 the worker request, it reruns the playbook. Otherwise it resumes the saved
-worker operation. For a terminal worker failure that retains its lock, run
+worker operation. If an SSH status check fails, Setup retries the read-only
+check for up to three minutes after the first failure. It waits 5, then 10,
+then 20 seconds between attempts, with each request limited to the remaining
+time. It reports the retry count, elapsed time and last error. These retries
+do not start a worker or repeat host changes. If contact cannot be restored,
+Setup reports a blocked host and retains its lock. Resume the same operation
+to collect its result.
+
+For a terminal worker failure that retains its lock, run
 
 ```sh
 lurker-env recover --host debian --operation OPERATION_ID
