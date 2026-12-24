@@ -7,14 +7,14 @@ check the mapped provider files and access-policy versions.
 
 ## CryFS
 
-On the build host, `lurker-env apply` enables `vfs.generic.usermount=1`
-and adds the build account to `lurker-lab-fuse`. Root keeps ownership of
-`/dev/putter` (mode `0660`) and its link `/dev/puffs` (mode `0770`).
-Both use the restricted group. Sign out and back in after a group change.
+The build account must have a private primary group with the same name as
+the account. Apply blocks PUFFS setup if another account uses this group.
+It leaves groups and account memberships unchanged.
 
-If a group was deleted, Doctor reports the unmapped numeric group ID.
-Apply creates the missing group and uses its current ID for both paths.
-It preserves the account's other groups.
+On the build host, `lurker-env apply` enables `vfs.generic.usermount=1`.
+It assigns the private group to `/dev/putter` (mode `0660`) and its link
+`/dev/puffs` (mode `0770`). Root keeps ownership of both paths. Doctor
+reports any unmapped group ID. Apply replaces it with the private group ID.
 
 For an installed application, see [NetBSD CryFS access](../../../../docs/usage.md#netbsd-cryfs-access).
 Shared writable mappings and SQLite WAL remain unsupported.

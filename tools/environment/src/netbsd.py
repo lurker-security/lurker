@@ -17,11 +17,21 @@ from .protected_install import trusted_path
 
 
 NATIVE_PYTHON = bsd_python("netbsd")
-GROUP = "lurker-lab-fuse"
 MIN_SOCKBUF = 4194304
-EXPECTED = {"usermount": "1", "at_boot": "1", "device_group": GROUP, "device_mode": 0o660,
-            "link_group": GROUP, "link_mode": 0o770, "member": True, "login_access": True,
-            "sbmax_ready": True, "sbmax_at_boot_ready": True}
+
+
+def expected(login):
+    return {"login": login, "private_group": True, "usermount": "1", "at_boot": "1",
+            "device_group": login, "device_mode": 0o660, "link_group": login, "link_mode": 0o770,
+            "login_access": True, "sbmax_ready": True, "sbmax_at_boot_ready": True}
+
+
+def puffs_capability(settings):
+    required = expected(settings["login"])
+    action = "Run lurker-env apply --host netbsd --repo . from the Lurker checkout."
+    if not settings["private_group"]:
+        action = "Use a build account with a private primary group that has the same name as the account."
+    return capability("setting.netbsd.puffs", required, settings, settings == required, action)
 
 SETTINGS = r'''
 import grp
@@ -40,17 +50,20 @@ uid = int(sys.argv[2])
 minimum = int(sys.argv[3])
 assert uid > 0 and action in ('inspect', 'apply')
 account = pwd.getpwuid(uid)
-group_name = 'lurker-lab-fuse'
 device = pathlib.Path('/dev/putter')
 link = pathlib.Path('/dev/puffs')
 config = pathlib.Path('/etc/sysctl.conf')
 
 
-def managed_group():
+def private_group():
     try:
-        return grp.getgrnam(group_name)
+        group = grp.getgrgid(account.pw_gid)
     except KeyError:
-        return None
+        return False
+    return (account.pw_gid != 0 and group.gr_name == account.pw_name
+            and set(group.gr_mem) <= {account.pw_name}
+            and not any(user.pw_gid == account.pw_gid and user.pw_name != account.pw_name
+                        for user in pwd.getpwall()))
 
 
 def group_label(gid):
@@ -61,7 +74,6 @@ def group_label(gid):
 
 
 def observe():
-    group = managed_group()
     boot = {}
     if config.exists():
         for line in config.read_text().splitlines():
@@ -77,6 +89,8 @@ def observe():
     ).returncode == 0
     live = subprocess.check_output(['/sbin/sysctl', '-n', 'vfs.generic.usermount'], text=True).strip()
     return {
+        'login': account.pw_name,
+        'private_group': private_group(),
         'usermount': live,
         'at_boot': boot.get('vfs.generic.usermount'),
         'sbmax': int(subprocess.check_output(['/sbin/sysctl', '-n', 'kern.sbmax'])),
@@ -85,7 +99,6 @@ def observe():
         'device_mode': stat.S_IMODE(device_info.st_mode),
         'link_group': group_label(link_info.st_gid),
         'link_mode': stat.S_IMODE(link_info.st_mode),
-        'member': bool(group and group.gr_gid in os.getgrouplist(account.pw_name, account.pw_gid)),
         'login_access': access,
     }
 
@@ -94,19 +107,11 @@ def apply_settings():
     info = device.lstat()
     assert stat.S_ISCHR(info.st_mode) and info.st_uid == 0
     assert link.is_symlink() and os.readlink(link) == 'putter' and link.lstat().st_uid == 0
-    group = managed_group()
-    if group is None:
-        subprocess.run(['/usr/sbin/groupadd', group_name], check=True, capture_output=True)
-        group = grp.getgrnam(group_name)
-    old_groups = set(os.getgrouplist(account.pw_name, account.pw_gid))
-    if group.gr_gid not in old_groups:
-        # NetBSD usermod -G adds a secondary group and keeps existing memberships.
-        subprocess.run(['/usr/sbin/usermod', '-G', group_name, account.pw_name],
-                       check=True, capture_output=True)
-        assert old_groups | {group.gr_gid} <= set(os.getgrouplist(account.pw_name, account.pw_gid))
-    os.chown(device, 0, group.gr_gid)
+    if not private_group():
+        raise RuntimeError('NetBSD PUFFS requires a private build account group')
+    os.chown(device, 0, account.pw_gid)
     os.chmod(device, 0o660)
-    os.lchown(link, 0, group.gr_gid)
+    os.lchown(link, 0, account.pw_gid)
     os.lchmod(link, 0o770)
     current = observe()
     updates = []
@@ -201,12 +206,13 @@ def install_x11(identity, journal):
 def prepare(identity, journal, *, apply):
     before = snapshot(identity)
     changes = install_x11(identity, journal) if apply else []
-    if before != EXPECTED and apply:
-        step = {"id": "netbsd-puffs", "owner": "root", "before": before, "requested": EXPECTED, "status": "started"}
+    required = expected(before["login"])
+    if apply and before["private_group"] and before != required:
+        step = {"id": "netbsd-puffs", "owner": "root", "before": before, "requested": required, "status": "started"}
         path = Path(journal) / "netbsd-puffs.json"
         atomic_json(path, step)
         observed = snapshot(identity, "apply")
-        if observed != EXPECTED:
+        if observed != required:
             raise RuntimeError("NetBSD puffs access differs from its managed setting")
         step.update(observed=observed, status="ready")
         atomic_json(path, step)
