@@ -1,0 +1,93 @@
+from contextlib import redirect_stdout
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.console import Output, cause, operation
+
+
+class Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
+class OutputTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_final_summary_names_every_host_and_cannot_end_in_false_success(self):
+        stream = io.StringIO()
+        with redirect_stdout(stream), operation(self.root, "Setup", ["macos", "freebsd", "netbsd"]) as output:
+            output.record("macos", {"status": "ready", "checks": [{"status": "ready"}] * 67})
+            output.record("freebsd", {"status": "failed", "reason": "Connection reset by peer"})
+            output.record("netbsd", {"status": "blocked", "reason": "Host lock held by setup-1"})
+            output.note("ERROR", "Download failed. Connection reset by peer.", "freebsd")
+            output.finish()
+        for text in (stream.getvalue(), (self.root / "summary.log").read_text()):
+            self.assertTrue(text.rstrip().endswith("SETUP FAILED — 1 ready, 1 blocked, 1 failed"))
+            self.assertIn("FreeBSD", text)
+            self.assertIn("ERRORS, WARNINGS AND NOTES", text)
+            self.assertNotIn("\x1b", text)
+        self.assertIn("67", (self.root / "hosts/macos/host.log").read_text())
+        self.assertIn("Connection reset", (self.root / "process.log").read_text())
+
+    def test_colour_and_inline_updates_are_confined_to_the_terminal(self):
+        stream = Terminal()
+        with patch.dict(os.environ, {"TERM": "xterm"}), patch.dict(os.environ, clear=False), redirect_stdout(stream):
+            with patch.dict(os.environ, {key: value for key, value in os.environ.items() if key != "NO_COLOR"}, clear=True):
+                with operation(self.root, "Build", ["debian"]) as output:
+                    output.progress("debian", "Build · compiling", current=0, total=2)
+                    with output.lock:
+                        output._draw()
+                        output._draw()
+                    output.record("debian", {"status": "PASS"})
+                    output.finish()
+        self.assertIn("\x1b[", stream.getvalue())
+        self.assertIn("HOST", stream.getvalue())
+        self.assertIn("━", stream.getvalue())
+        for path in self.root.rglob("*.log"):
+            self.assertNotIn("\x1b", path.read_text())
+
+    def test_interrupt_produces_a_saved_summary(self):
+        with redirect_stdout(io.StringIO()), self.assertRaises(KeyboardInterrupt):
+            with operation(self.root, "Setup", ["debian", "freebsd"]) as output:
+                output.record("debian", {"status": "ready"})
+                raise KeyboardInterrupt
+        summary = (self.root / "summary.log").read_text()
+        self.assertIn("INTERRUPTED", summary)
+        self.assertIn("FreeBSD", summary)
+
+    def test_json_stdout_stays_valid_and_success_checks_do_not_scroll(self):
+        stream = io.StringIO()
+        with redirect_stdout(stream), operation(self.root, "Doctor", ["debian"], json_mode=True) as output:
+            output.record("debian", {"status": "ready", "checks": [{"name": "private successful check", "status": "ready"}]})
+            output.finish()
+            print(json.dumps({"status": "ready"}))
+        self.assertEqual(json.loads(stream.getvalue()), {"status": "ready"})
+        self.assertNotIn("private successful check", (self.root / "summary.log").read_text())
+        self.assertIn("private successful check", (self.root / "hosts/debian/host.log").read_text())
+
+    def test_raw_command_dump_is_replaced_by_the_useful_error(self):
+        message = "command failed: [huge command]\nTraceback\nKeyError: 'getgrgid(): gid not found: 1000'"
+        self.assertEqual(cause(message), "Operating-system group 1000 does not exist.")
+
+    def test_local_logs_are_collected_in_full_without_repeating_bytes(self):
+        source = self.root / "ansible.log"
+        source.write_text("TASK [Install packages]\n" + "x" * (300 * 1024))
+        with redirect_stdout(io.StringIO()), operation(self.root / "out", "Setup", ["debian"]) as output:
+            output.watch("debian", source)
+            with output.lock:
+                output._local_logs()
+            output.record("debian", {"status": "ready"})
+            output.finish()
+        log = (self.root / "out/hosts/debian/host.log").read_text()
+        self.assertEqual(log.count("x"), 300 * 1024)
+        self.assertEqual(log.count("TASK [Install packages]"), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
