@@ -1530,10 +1530,18 @@ fn unmount_view(registry: &Registry, s: &mut Session, force: bool) -> AppResult<
                     &argv,
                     None,
                     Duration::from_secs(300),
-                )?;
+                )
             } else {
-                exec("/sbin/umount", &argv, None)?;
+                exec("/sbin/umount", &argv, None)
             }
+            .inspect_err(|_| {
+                // DragonFly invalidates the root name cache before it checks
+                // for EBUSY. Resolve the absolute path for processes still
+                // using that directory. Keep the original unmount error.
+                if !force {
+                    let _ = fs::symlink_metadata(&recorded.target);
+                }
+            })?;
             #[cfg(not(target_os = "dragonfly"))]
             exec("/sbin/umount", &argv, None)?;
         }
