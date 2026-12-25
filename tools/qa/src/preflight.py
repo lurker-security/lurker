@@ -7,7 +7,7 @@ import shutil
 
 from lurker_lab.common.layout import tool_environment_paths
 from lurker_lab.common.commands import check_worker_environment
-from lurker_lab.common.checks.probes import capability, observe, resolve_tool, tool_environment
+from lurker_lab.common.checks.probes import capability, observe, resolve_tool, tool_search_path
 from lurker_lab.suites.planning.host_capabilities import native_capabilities
 
 
@@ -45,10 +45,17 @@ def observe_inputs(host, profile, identity, roots, owner, journal, python, tools
     if building or tools - {"python", "cc", "age", "age-keygen", "gpg", "openssl"}:
         raise ValueError("package QA cannot request build tools")
     cache = Path(roots["cache_root"]) / "sdks"
-    host = replace(host, tools=host.tools | file_tools(host, tools, cache) | {"python": python})
-    sdk_dirs = [str(path) for path in sorted(cache.glob("age/*"), reverse=True) if path.is_dir()]
+    configured = {name: path for name, path in host.tools.items() if name in tools}
+    host = replace(host, tools=configured | file_tools(host, tools, cache) | {"python": python})
+    search = []
+    if tools & {"age", "age-keygen"} or "file.age-pq" in required:
+        search.extend(str(path) for path in sorted(cache.glob("age/*"), reverse=True) if path.is_dir())
+    search.extend(str(Path(path).parent) for path in host.tools.values())
+    if "temp_root" in roots:
+        search.append(str(Path(roots["temp_root"]).parent / "tools/bin"))
+    search.append(str(Path(identity.home) / ".local/bin"))
     environment = {"HOME": identity.home, "PYTHONDONTWRITEBYTECODE": "1",
-                   "PATH": os.pathsep.join([*sdk_dirs, tool_environment(host)["PATH"]])}
+                   "PATH": tool_search_path(search)}
     managed = tool_environment_paths(roots)
     if managed:
         environment.update({key: managed[key] for key in ("TMPDIR", "XDG_CACHE_HOME")})

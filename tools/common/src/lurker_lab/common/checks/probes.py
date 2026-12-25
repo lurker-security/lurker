@@ -8,6 +8,13 @@ import subprocess
 from lurker_lab.common.records import sha256_file
 
 
+def tool_search_path(directories):
+    """Keep the selected tools first and use the same native fallback order."""
+    native = ("/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin",
+              "/usr/pkg/bin", "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
+    return os.pathsep.join(dict.fromkeys([*directories, *native]))
+
+
 def tool_environment(host, profile=None, alias_directory=None):
     home = Path.home()
     directories = [str(Path(path).parent) for path in host.tools.values()]
@@ -32,10 +39,7 @@ def tool_environment(host, profile=None, alias_directory=None):
     if profile:
         directories += [str(home) + path[1:] if path.startswith("~/") else path
                         for path in profile.get("tool_search", [])]
-    directories += ["/opt/homebrew/bin",
-                    "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin", "/usr/pkg/bin",
-                    "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
-    environment = dict(os.environ, PATH=os.pathsep.join(dict.fromkeys(directories)), LC_ALL="C")
+    environment = dict(os.environ, PATH=tool_search_path(directories), LC_ALL="C")
     for name in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH"):
         environment.pop(name, None)
     return environment

@@ -6,6 +6,7 @@ import shutil
 
 from lurker_lab.common.layout import tool_environment_paths
 from lurker_lab.common.capacity import GIB, MIB, allocation_capacity
+from lurker_lab.common.checks.probes import tool_search_path
 from lurker_lab.common.commands import check_worker_environment
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.source import checkout_source, private_directory
@@ -58,9 +59,7 @@ def observe(job, host, identity, roots, python, temporary, report, *, profile, s
         search.append(str(Path(os.environ["CARGO_HOME"]) / "bin"))
     search.extend([str(home / ".local/bin"), str(home / ".cargo/bin")])
     search.extend(str(home / path[2:]) if path.startswith("~/") else path for path in profile.get("tool_search", []))
-    search.extend(["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin",
-                   "/usr/pkg/bin", "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
-    search_path = os.pathsep.join(dict.fromkeys(search))
+    search_path = tool_search_path(search)
     if identity.system in {"OpenBSD", "FreeBSD", "NetBSD", "DragonFly", "Darwin"}:
         for name in ("make", "patch"):
             native = shutil.which("g" + name, path=search_path)

@@ -66,6 +66,8 @@ def check_worker_environment(environment, *, build=False):
     for name in ("HOME", "TMPDIR"):
         if not Path(environment[name]).is_absolute():
             raise ValueError(f"Expected an absolute path for {name}")
+    if any(not Path(entry).is_absolute() for entry in environment["PATH"].split(os.pathsep)):
+        raise ValueError("Expected only absolute directories in PATH")
 
 
 def retained_children():

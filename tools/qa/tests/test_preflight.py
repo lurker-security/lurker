@@ -51,15 +51,22 @@ class PreparedHostTests(unittest.TestCase):
                 temporary = {"path": str(job / "short")}
                 roots = {"cache_root": job / "cache", "temp_root": job / "tmp"}
                 identity = replace(self.identity, host_id=name, system=NATIVE_IDENTITIES[name][0])
-                observed = preflight.observe_inputs(replace(self.host, id=name), None, identity, roots, {}, job,
+                host = replace(self.host, id=name, tools={"cargo": "/build-only/bin/cargo"})
+                observed = preflight.observe_inputs(host, None, identity, roots, {}, job,
                                                     sys.executable, set(), set(), False)
                 inputs = preflight.worker_environment(observed["environment"], temporary, job)
                 self.assertEqual(set(inputs), {"PATH", "HOME", "TMPDIR", "XDG_CACHE_HOME", "PYTHONDONTWRITEBYTECODE"})
                 self.assertEqual(inputs["TMPDIR"], temporary["path"])
+                self.assertNotIn("/unused/bin", inputs["PATH"].split(os.pathsep))
+                self.assertNotIn("/build-only/bin", inputs["PATH"].split(os.pathsep))
+                self.assertNotIn(".cargo/bin", inputs["PATH"])
                 self.assertEqual(command_environment(inputs)["LC_ALL"], "C")
                 self.assertEqual(preflight.worker_environment(inputs, temporary, job), inputs)
                 with self.assertRaisesRegex(ValueError, "CARGO_HOME"):
                     preflight.worker_environment(inputs | {"CARGO_HOME": "unused"}, temporary, job)
+                for path in ("/bin::/usr/bin", ".:/bin", "/bin:relative"):
+                    with self.assertRaisesRegex(ValueError, "PATH"):
+                        preflight.worker_environment(inputs | {"PATH": path}, temporary, job)
 
     def test_source_inputs_are_rejected_before_any_probe(self):
         with patch.object(preflight, "observe", side_effect=AssertionError("unexpected host probe")):
