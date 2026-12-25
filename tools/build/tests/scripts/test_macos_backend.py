@@ -189,15 +189,17 @@ class MacBackendTests(unittest.TestCase):
                 dmg.prepare_app_modes(app)
             self.assertEqual(external.stat().st_mode & 0o777, 0o600)
 
-    def test_hardened_runtime_exceptions_are_limited_to_external_fuse_consumers(self):
+    def test_hardened_runtime_exceptions_are_limited_to_external_library_consumers(self):
         dmg = self.dmg_builder()
         helpers = Path("App/Contents/Helpers")
         native, java = Path("native.plist"), Path("java.plist")
         jre = Path("App/Contents/Resources/runtime/bin/java")
-        for name in ["lurker-veracrypt", "cryfs"]:
-            self.assertEqual(dmg.signing_entitlements(helpers / name, helpers, [jre], native, java), ["--entitlements", native])
+        macos = helpers.parent / "MacOS"
+        for path in [helpers / "lurker-veracrypt", helpers / "cryfs", helpers / "lklfuse-macfuse",
+                     macos / "lurker", macos / "lurker-desktop", Path("App")]:
+            self.assertEqual(dmg.signing_entitlements(path, helpers, [jre], native, java), ["--entitlements", native])
         self.assertEqual(dmg.signing_entitlements(jre, helpers, [jre], native, java), ["--entitlements", java])
-        for path in [helpers / "gocryptfs", Path("App/Contents/MacOS/lurker"), Path("App/Contents/MacOS/lurker-desktop")]:
+        for path in [helpers / "gocryptfs", macos / "lurker-helper", helpers / "lurker", helpers / "mkntfs"]:
             self.assertEqual(dmg.signing_entitlements(path, helpers, [jre], native, java), [])
 
     def test_external_runtime_rejects_user_writable_ancestors(self):

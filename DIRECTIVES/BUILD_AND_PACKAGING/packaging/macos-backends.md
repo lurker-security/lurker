@@ -17,6 +17,12 @@ directory mounts use FUSE-T FSKit. The app audit checks each helper's
 external library and rejects FUSE links on the desktop, CLI and helper
 launcher. Users install and approve only the providers they need.
 
+Keep the hardened runtime. The CLI and desktop load the user's installed
+OpenSSL library for CMS. Sign both with the library validation exception.
+Apply it again when signing the app, which signs the desktop executable.
+This exception permits libraries from other signing teams. Keep library
+validation on `lurker-helper`. The CMS loader checks the OpenSSL version.
+
 Before signing, set the app directories to `0755` and the non-executable files to `0644`.
 Keep the executable modes and the runtime links. Apply these changes only to the staged copy.
 Record the expected modes in the build input manifest. Verify them on the mounted image and the detached copy.

@@ -59,9 +59,11 @@ def prepare_app_modes(path):
 def signing_entitlements(target, helpers, java_executables, backend_plist, java_plist):
     if target in java_executables:
         return ["--entitlements", java_plist]
-    # These native consumers load separately installed, differently signed FUSE
-    # libraries. Keep the exception off the Rust frontends and Go executable.
-    if (target in {helpers / "lurker-veracrypt", helpers / "cryfs"}
+    # Both frontends load the user's OpenSSL library for CMS. Signing the
+    # outer app signs the desktop executable again. The helper uses neither.
+    macos = helpers.parent / "MacOS"
+    if (target in {macos / "lurker", macos / "lurker-desktop", helpers.parent.parent,
+                   helpers / "lurker-veracrypt", helpers / "cryfs"}
             or (target.parent == helpers and FILESYSTEM_HELPERS.get(target.name))):
         return ["--entitlements", backend_plist]
     return []
@@ -284,8 +286,7 @@ def main():
         signing_targets += [executable_dir / "lurker", executable_dir / "lurker-helper", executable_dir / "lurker-desktop", app]
         backend_entitlements = working / "backend-entitlements.plist"
         with backend_entitlements.open("wb") as file:
-            # The separately installed FUSE runtime has another developer's
-            # Team ID. Confine this exception to its consumer, not the app/UI.
+            # Host OpenSSL and FUSE libraries do not share our signing team.
             plistlib.dump({"com.apple.security.cs.disable-library-validation": True}, file)
         java_entitlements = working / "java-entitlements.plist"
         with java_entitlements.open("wb") as file:
