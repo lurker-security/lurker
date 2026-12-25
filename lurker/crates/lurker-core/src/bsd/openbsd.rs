@@ -566,6 +566,9 @@ mod tests {
         header[32..36].copy_from_slice(&1u32.to_ne_bytes());
         header[52..56].copy_from_slice(&u32::from(b'C').to_ne_bytes());
         assert!(is_crypto_header(&header));
+        header[32..36].copy_from_slice(&2u32.to_ne_bytes());
+        assert!(!is_crypto_header(&header));
+        header[32..36].copy_from_slice(&1u32.to_ne_bytes());
         header[52] ^= 1;
         assert!(!is_crypto_header(&header));
     }

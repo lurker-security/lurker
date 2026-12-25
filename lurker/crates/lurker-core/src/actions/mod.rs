@@ -413,6 +413,18 @@ mod tests {
         Request::parse(&args.split_whitespace().map(Into::into).collect::<Vec<_>>())
     }
     #[test]
+    fn softraid_takes_one_source() {
+        for command in [
+            "create --method softraid --size 1GiB vault",
+            "open --method softraid vault mountpoint",
+            "open --method softraid --no-mount /dev/sd2c",
+        ] {
+            assert!(parse(command).is_ok(), "{command}");
+            assert!(parse(&format!("{command} /dev/sd3c")).is_err());
+        }
+    }
+
+    #[test]
     fn apple_is_one_method_and_apfs_is_a_filesystem() {
         assert!(parse("create --method apple --size 1GiB --filesystem apfs vault").is_ok());
         assert!(parse("create --method apfs --size 1GiB vault").is_err());

@@ -110,12 +110,12 @@ pub(crate) fn veracrypt_program() -> AppResult<PathBuf> {
 
 #[cfg(target_os = "openbsd")]
 pub(crate) fn softraid_password(
-    kind: VolumeType, source: &Path, secrets: &crate::actions::Secrets,
+    source: &Path, secrets: &crate::actions::Secrets,
 ) -> AppResult<String> {
     let registry = Registry::open()?;
     let records = registry.records()?;
     let source = source.canonicalize().map_err(|e| AppError::io("Resolve softraid source", e))?;
-    let record = records.iter().find(|s| s.backend == kind &&
+    let record = records.iter().find(|s| s.backend == VolumeType::Softraid &&
         (s.source == source || s.mapped.as_deref().map(Path::new) == Some(source.as_path())))
         .ok_or_else(|| AppError::new("Open this softraid volume before changing its password."))?;
     verify_session(record)?;

@@ -76,7 +76,7 @@ impl Request {
         #[cfg(target_os = "openbsd")]
         if kind == VolumeType::Softraid && self.action == ChangeKey {
             self.only("method")?;
-            return crate::bsd::softraid_password(kind, &self.paths[0], secrets);
+            return crate::bsd::softraid_password(&self.paths[0], secrets);
         }
         if kind == VolumeType::Apple {
             return self.apple(kind, secrets);
