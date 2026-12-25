@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.planning.catalog import qualification_catalog
+from lurker_lab.suites.planning.catalog import LINUX, qualification_catalog
 from lurker_lab.suites.planning.permissions import required_permissions
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog, qa_catalog
 
@@ -94,7 +94,11 @@ class PermissionSelection(unittest.TestCase):
         hosts = {name: dict(allow_reboot=name != "macos", allow_physical_device_tests=False, devices=[])
                  for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
-        self.assertEqual(sum("allow_reboot" in required_permissions(r) for r in catalog["recipes"].values()), 52)
+        from collections import Counter
+        reboots = Counter(r["host"] for r in catalog["recipes"].values()
+                          if "allow_reboot" in required_permissions(r))
+        self.assertEqual(reboots, {**dict.fromkeys(LINUX, 6), "freebsd": 7, "netbsd": 3,
+                                   "openbsd": 3, "dragonflybsd": 2})
         self.assertEqual({row["host"] for row in rows if row["id"] == "V01"}, set(HOST_IDS))
         for host in hosts.values():
             host.update(allow_physical_device_tests=True, devices=[{"kind": "guest-disk"}, {"kind": "physical-sample"}])
@@ -110,7 +114,7 @@ class PermissionSelection(unittest.TestCase):
         negative = {"R07": "credential-refusals", "R08": "changed-keyfile",
                     "M02": "apple-refusal"}
         expected = {"E10": 3, "E11": 2, "R03": 3, "R07": 1, "R08": 1, "S07": 1,
-                    "M02": 2, "V04": 6, "V05": 6, "V06": 6, "V07": 6, "V08": 1}
+                    "M02": 2, "V04": 5, "V05": 5, "V06": 5, "V07": 5, "V08": 1}
         seen = Counter()
         for row in rows:
             self.assertNotIn("negative-policy-blocked", row["key"])
@@ -125,7 +129,9 @@ class PermissionSelection(unittest.TestCase):
             self.assertIn("installed-artifact-match", row["assertions"])
             seen[case] += 1
         self.assertEqual(seen, expected)
-        self.assertEqual(sum(seen.values()), 38)
+        for identifier in ("V04", "V05", "V06", "V07"):
+            self.assertEqual({r["key"].split("/")[2] for r in rows if r["id"] == identifier},
+                             {"apple", "veracrypt", "cryfs", "gocryptfs", "cryptomator"})
 
     def test_private_virtual_disk_exempts_only_the_external_disk_requirement(self):
         from lurker_lab.suites.planning.permissions import missing_permission
