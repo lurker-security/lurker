@@ -600,7 +600,7 @@
 +}
 -
 +
-@@ -424,231 +476,1445 @@
+@@ -424,231 +476,1463 @@
 -}
 +}
 -
@@ -1791,6 +1791,17 @@
 +
 +static int original_root = -1;
 +static char inner_mountpoint[32];
++
++/* LKL starts its wall clock from the host's monotonic time. Set only
++ * the embedded clock before the filesystem can write any timestamps. */
++static long set_lkl_wall_clock(void)
++{
++	struct timespec wall;
++	if (clock_gettime(CLOCK_REALTIME, &wall) < 0)
++		return -LKL_EIO;
++	struct lkl_timespec now = { wall.tv_sec, wall.tv_nsec };
++	return lkl_sys_clock_settime(LKL_CLOCK_REALTIME, &now);
++}
 -
 +
 -static int start_lkl(void)
@@ -1817,6 +1828,11 @@
 +	}
 -
 +
++	ret = set_lkl_wall_clock();
++	if (ret < 0) {
++		fprintf(stderr, "cannot set LKL clock: %s\n", lkl_strerror(ret));
++		goto out_halt;
++	}
 +	original_root = lkl_sys_open("/", LKL_O_RDONLY | LKL_O_DIRECTORY, 0);
 +	if (original_root < 0) {
 +		ret = original_root;
@@ -2154,7 +2170,9 @@
 +    if (!observed)
 +        goto finish;
 +    channel = observed;
-+    if (fuse_opt_add_arg(&arguments, "-o") || fuse_opt_add_arg(&arguments, "direct_io"))
++    /* Read the filesystem's timestamps after writes and renames. */
++    if (fuse_opt_add_arg(&arguments, "-o") ||
++        fuse_opt_add_arg(&arguments, "direct_io,attr_timeout=0"))
 +        goto finish;
 +    if (remove_kernel_name(&arguments))
 +        goto finish;

@@ -14,7 +14,7 @@
     ["files/patch-tools_lkl_Makefile.autoconf", "d9c44960322240f9266e929ce4ad2288d38d1c8b0cf1e46308c46306499a398f"],
     ["files/patch-tools_lkl_Targets", "b70063fd07507813ea54984d7fc709f3fd7bb80445d3c85a083145e282d2222e"]
   ],
-  "host_patch_sha256": "4fd6e10bbd70b132c0c0742acd574eec458d2f16725406c65a4f738e32ec10f6",
+  "host_patch_sha256": "6c5e662dfa4b55a6bb576044a8f2305f8054e87e65be651e5dae58d04feec029",
   "guardian_patch_sha256": "19552a495f841b3f0b86ec8ef5e16f0ecf1a1c0419a96f3f59c413a336cfeacb",
   "default_cc": "/usr/local/bin/gcc14"
 }

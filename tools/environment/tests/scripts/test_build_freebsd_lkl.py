@@ -312,12 +312,17 @@ int main(void)
 #undef main
 #include <assert.h>
 static int calls, fail_at, halt_calls;
+static struct lkl_timespec wall;
 long lkl_sys_halt(void) { return ++halt_calls == 1 ? -LKL_EIO : 0; }
 long lkl_syscall(long number, long *arguments)
 {
     calls++;
     if (calls == fail_at)
         return -LKL_EIO;
+    if (number == __lkl__NR_clock_settime) {
+        assert(arguments[0] == LKL_CLOCK_REALTIME);
+        wall = *(const struct lkl_timespec *)arguments[1];
+    }
     if (number == __lkl__NR_getresuid || number == __lkl__NR_getresgid) {
         *(unsigned int *)arguments[0] = 0;
         *(unsigned int *)arguments[1] = 0;
@@ -327,6 +332,12 @@ long lkl_syscall(long number, long *arguments)
 }
 int main(void)
 {
+    time_t before = time(NULL);
+    assert(set_lkl_wall_clock() == 0 && calls == 1);
+    assert(wall.tv_sec >= before && wall.tv_sec <= time(NULL));
+    assert(wall.tv_nsec >= 0 && wall.tv_nsec < 1000000000);
+    fail_at = 2;
+    assert(set_lkl_wall_clock() == -LKL_EIO);
     for (int fault = 1; fault <= 12; fault++) {
         /* setfsuid/setfsgid report the previous ID, not errno; their readback
          * failures are tested at calls10/11, rather than inventing errno. */
