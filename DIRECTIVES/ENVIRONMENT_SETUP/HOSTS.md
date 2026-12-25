@@ -26,6 +26,9 @@ and [QA estimates](../TEST_SUITES/PACKAGE_INSTALLATION.md#test-stages-and-capaci
 Use the [six Linux distribution setup profiles](LINUX.md) for package names, kernel/module configuration and host driver installation.
 
 - **FreeBSD** needs X11, sudo, FUSE, user mounts and device permissions.
+  - Use the existing `fusefs` loader or `kld_list` setting. Enable
+    `vfs.usermount` for login-user mounts. Check login read and write
+    access to `/dev/fuse`. Leave its mode and `/etc/devfs.conf` unchanged.
   - Install `pefs-kmod` with `pkg`.
   - Prepare the [guardian](native/freebsd/lkl/README.md) for XFS/Btrfs.
     The builder accepts the verified LKL distfile from the ports mirror.

@@ -9,7 +9,7 @@ def last_setting(path, key):
     source = Path(path)
     if source.exists():
         for line in source.read_text().splitlines():
-            name, separator, item = line.partition("=")
+            name, separator, item = line.partition("#")[0].partition("=")
             if separator and name.strip() == key:
                 value = item.strip()
     return value

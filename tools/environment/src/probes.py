@@ -143,9 +143,10 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
             package_args = ["-V"]
         probes.append(tool_probe(native_package, host, environment, package_args))
     if identity.system in ("Linux", "FreeBSD"):
-        ready = os.access("/dev/fuse", os.R_OK | os.W_OK)
+        device = Path("/dev/fuse")
+        ready = device.is_char_device() and os.access(device, os.R_OK | os.W_OK)
         probes.append(capability("fuse.device-access", {"read": True, "write": True}, {"accessible": ready}, ready,
-                                 "Enable the native FUSE device for the login account."))
+                                 "Check login read and write access to /dev/fuse. Preserve local device policy."))
     if identity.system == "Linux":
         for library in ("fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig",
                         "libgcrypt", "libargon2", "json-c", "uuid", "devmapper", "popt", "gpg-error"):
