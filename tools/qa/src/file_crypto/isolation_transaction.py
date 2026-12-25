@@ -6,14 +6,48 @@ from pathlib import Path
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
 from .isolation_program import administrator_source
-from .isolation_root import ROOT_BASE
+from .isolation_devfs import PREVIOUS_ROOT_BASE, ROOT_BASE
+
+
+def isolation_id(plan, key):
+    return hashlib.sha256((plan + '/' + key).encode()).hexdigest()[:32]
+
+
+def retained_preparation(target, case, python, evidence):
+    """Bind an aborted device preparation to the one original E11 grant."""
+    transaction = isolation_id(target.sha, case['key'])
+    command = evidence('E11', 'isolation-prepare-command')
+    inspected = evidence('E11', 'cleanup-isolation-inspect-result')
+    resource = dict(kind='file-isolation-root', transaction=transaction, lock=target.owner,
+                    path=PREVIOUS_ROOT_BASE + '/' + transaction, reason='ownership')
+    if (target.identity.system != 'DragonFly' or [grant['key'] for grant in target.grants] != [case['key']]
+            or case['cleanup'] != 'unknown' or case['steps'][-1]['id'] != 'isolation-prepared'
+            or command['argv'][:3] != [target.identity.sudo, '-n', python]
+            or command['status'] != 'completed' or command['exit'] != 1 or command['retained'] is not False
+            or inspected['transaction'] != transaction or inspected['lock'] != target.owner
+            or inspected['state'] != 'preparation-uncertain' or inspected['device_mounted'] is not False
+            or evidence('E11', 'retained-resources')['resources'] != [resource]):
+        raise ValueError('The incomplete file isolation grant changed.')
+    return dict(schema=1, action='retire-device-preparation', transaction=transaction, lock=target.owner)
+
+
+def release_preparation(target, python, request):
+    from lurker_lab.common.records import atomic_json
+    from ..packages.retained_host import run
+
+    proof = run(target, python, administrator_source(target.identity.system, 'lifecycle'), request, admin=True, timeout=600)
+    if (proof['transaction'] != request['transaction'] or proof['lock'] != target.owner
+            or proof['state'] != 'retired-unprepared' or proof['root_absent'] is not True
+            or proof['execution_started'] is not False or proof['references']['processes'] != []):
+        raise ValueError('The private device grant is unresolved.')
+    atomic_json(target.output / 'isolation-released.json', dict(transaction=request['transaction'], released=True))
 
 
 class FileIsolationTransaction:
     def __init__(self, case, inputs, identity, state, lock, python):
         self.case, self.inputs, self.identity = case, inputs, identity
         self.lock, self.python = dict(lock), python
-        self.transaction = hashlib.sha256((case.plan_sha256+'/'+case.recipe['key']).encode()).hexdigest()[:32]
+        self.transaction = isolation_id(case.plan_sha256, case.recipe['key'])
         self.resource = {'kind': 'file-isolation-root', 'transaction': self.transaction, 'lock': self.lock,
                          'path': ROOT_BASE+'/'+self.transaction, 'reason': 'ownership'}
         self.state = state.setdefault('file_isolations', {}).setdefault(self.transaction,

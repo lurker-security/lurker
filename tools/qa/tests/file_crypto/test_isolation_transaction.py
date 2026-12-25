@@ -5,7 +5,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.file_crypto.isolation_transaction import FileIsolationTransaction
+from lurker_lab.suites.file_crypto.isolation_devfs import PREVIOUS_ROOT_BASE
+from lurker_lab.suites.file_crypto.isolation_transaction import FileIsolationTransaction, release_preparation, retained_preparation
 
 
 class FileTransactionControls(unittest.TestCase):
@@ -29,6 +30,36 @@ class FileTransactionControls(unittest.TestCase):
         patched.start()
         self.addCleanup(patched.stop)
         self.transaction = FileIsolationTransaction(self.case,self.inputs,self.identity,self.state,self.lock,'/usr/bin/python3')
+
+    def test_recovery_binds_one_unstarted_grant_and_requires_proof_of_release(self):
+        self.identity.system = 'DragonFly'
+        key = self.case.recipe['key']
+        target = SimpleNamespace(sha=self.case.plan_sha256, identity=self.identity, owner=self.lock,
+                                 grants=[dict(key=key)], output=self.root)
+        record = dict(key=key, cleanup='unknown', steps=[dict(id='isolation-prepared')])
+        tx = self.transaction.transaction
+        python = '/usr/local/bin/python3.14'
+        retained = self.transaction.resource | dict(path=PREVIOUS_ROOT_BASE+'/'+tx)
+        reports = {'isolation-prepare-command': dict(argv=[self.identity.sudo, '-n', python],
+                   status='completed', exit=1, retained=False),
+                   'cleanup-isolation-inspect-result': dict(state='preparation-uncertain', transaction=tx,
+                   lock=self.lock, device_mounted=False), 'retained-resources': dict(resources=[retained])}
+        def read():
+            return retained_preparation(target, record, python, lambda name, label: reports[label])
+        request = read()
+        proof = dict(transaction=tx, lock=self.lock, state='retired-unprepared', root_absent=True,
+                     execution_started=False, references=dict(processes=[42]))
+        with patch('lurker_lab.suites.packages.retained_host.run', return_value=proof):
+            with self.assertRaises(ValueError):
+                release_preparation(target, python, request)
+            self.assertFalse((self.root/'isolation-released.json').exists())
+            proof['references']['processes'].clear()
+            release_preparation(target, python, request)
+            self.assertTrue((self.root/'isolation-released.json').exists())
+        for change in ({'path': '/elsewhere'}, {'lock': {}}, {'transaction': '0'*32}):
+            reports['retained-resources']['resources'] = [retained | change]
+            with self.assertRaises(ValueError):
+                read()
 
     def operation(self,label,argv,cwd,environment,**options):
         request = json.loads(options['control_input'])

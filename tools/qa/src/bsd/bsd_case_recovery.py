@@ -60,6 +60,9 @@ def recovery_inputs(target):
         raise ValueError('The original installed case must have failed.')
     if grant := open_grant(target, row, case, work, evidence):
         return python, transaction, artifact, work, grant['before'], None, grant
+    if host == 'dragonflybsd' and selected == 'E11':
+        from ..file_crypto.isolation_transaction import retained_preparation
+        return python, transaction, artifact, work, None, None, retained_preparation(target, case, python, evidence)
     if host == 'dragonflybsd' and selected == 'A02':
         from ..dragonfly.dragonfly_cli_recovery import refusal_inputs
         return python, transaction, artifact, work, None, None, refusal_inputs(case, work, evidence)
@@ -180,7 +183,10 @@ def recover_bsd(root, site, host):
                 elif check is not None:
                     from ..netbsd.netbsd_close_recovery import release_closed
                     release_closed(target, python, check)
-                if host == 'dragonflybsd' and before is None:
+                if host == 'dragonflybsd' and isinstance(resource, dict) and resource.get('action') == 'retire-device-preparation':
+                    from ..file_crypto.isolation_transaction import release_preparation
+                    release_preparation(target, python, resource)
+                elif host == 'dragonflybsd' and before is None:
                     from ..dragonfly.dragonfly_cli_recovery import finished_refusal
                     program = ('import json, sys\n' + inspect.getsource(finished_refusal)
                                + '\nprint(json.dumps(finished_refusal(json.load(sys.stdin))))')
