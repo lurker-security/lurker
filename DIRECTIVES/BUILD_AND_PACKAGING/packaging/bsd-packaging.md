@@ -39,6 +39,13 @@ The package does not configure user mounts, load fusefs or grant device access.
 The FreeBSD package origin is `security/lurker`. The `mail/lurker` package
 is unrelated.
 
+FreeBSD builds the unmodified CryFS source with
+`BOOST_THREAD_DONT_PROVIDE_THREAD_DESTRUCTOR_CALLS_TERMINATE_IF_JOINABLE`.
+FUSE 2 starts a mount child even in foreground mode. CryFS restarts its
+cache threads in that child. The option lets Boost detach those threads
+when the child exits. Otherwise, the child can abort and FUSE can close
+the connection to a mount that the kernel still lists.
+
 For FreeBSD CryFS packaging, provide the license directory for each native package that supplies a linked or staged library. Use `pkg which -q` on the library path to identify the full package name and version. Supply that package's license files in `/usr/local/share/licenses/PACKAGE-VERSION/` from the native package or its matching source. If the package build reports a missing license, check the installed revision and its license directory before you repeat the build.
 
 ## NetBSD
