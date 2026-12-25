@@ -41,6 +41,8 @@ def load_profile(host_id, conf=None):
         profile["optional_packages"] = optional["argo"] + optional["additional"]
     if "portage_use" in groups:
         profile["portage_use"] = groups["portage_use"]
+        if profile["desktop_tests"]:
+            profile["portage_use"].update(groups["desktop_test_use"])
     for name in profile["packages"] + profile.get("optional_packages", []):
         if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_+./:@%-]*", name):
             raise ValueError(f"invalid package name in {path}")

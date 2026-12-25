@@ -152,10 +152,10 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     desktop = profile["desktop_tests"]
     settings = {}
     if host.id == "gentoo":
-        path = Path("/etc/portage/package.use/zz-lurker-lab")
-        configured = not path.is_symlink() and path.is_file() and path.read_text() == profile["portage_use"]
-        capabilities.append(capability("setting.gentoo.use-flags", {"configured": True}, {"configured": configured},
-                                       configured, "Check the Ansible-managed Gentoo USE flags."))
+        from .portage_packages import missing_use
+        missing = missing_use(profile["portage_use"])
+        capabilities.append(capability("setting.gentoo.use-flags", {"missing": []}, {"missing": missing},
+                                       not missing, "Run Apply to install the missing Gentoo package features."))
     if desktop and host.id in ("dragonflybsd", "netbsd", "openbsd"):
         from . import x11_directory
         socket_dir = x11_directory.snapshot()

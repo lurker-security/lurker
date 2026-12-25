@@ -11,39 +11,63 @@
   args:
     creates: "{{ gentoo_repo.stdout }}/profiles"
 
-- name: Create the Gentoo package.use directory if absent
+- name: Refresh Gentoo repositories before planning an upgrade
+  community.general.portage:
+    sync: 'yes'
+  when: upgrade_packages
+
+- name: Check the effective Portage USE flags and installed packages
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -I
+      - -B
+      - -c
+      - "{{ lookup('file', playbook_dir + '/../environment/src/portage_packages.py') }}"
+      - "{{ portage_use | combine(desktop_test_use if lurker_desktop_tests else {}) | to_json }}"
+      - "{{ upgrade_packages | to_json }}"
+  register: use_check
+  changed_when: false
+  check_mode: false
+
+- name: Read the missing flags and packages to rebuild
+  ansible.builtin.set_fact:
+    use_plan: "{{ use_check.stdout | from_json }}"
+
+- name: Create the Gentoo package.use directory only for a missing override
   ansible.builtin.file:
     path: /etc/portage/package.use
     state: directory
+  when: use_plan.destination == '/etc/portage/package.use/zz-lurker-lab'
 
-- name: Supply desktop USE flags without replacing local settings
-  ansible.builtin.copy:
-    content: "{{ portage_use }}"
-    dest: /etc/portage/package.use/zz-lurker-lab
-    mode: '0644'
-    owner: root
-    group: root
-    force: false
-
-- name: Report conflicting local settings before emerging desktop packages
-  ansible.builtin.stat:
-    path: /etc/portage/package.use/zz-lurker-lab
-    checksum_algorithm: sha256
-  register: flags
-  failed_when: flags.stat.checksum | default('') != portage_use | hash('sha256')
-  when: not ansible_check_mode
+- name: Append only missing USE flags and preserve other settings
+  ansible.builtin.lineinfile:
+    path: "{{ use_plan.destination }}"
+    line: "{{ item }}"
+    create: true
+  loop: "{{ use_plan.lines }}"
 
 - name: Upgrade Gentoo world and Lurker's one-shot packages
   community.general.portage:
     name: "{{ ['@world'] + install_packages }}"
     state: latest
-    sync: 'yes'
     deep: true
     noreplace: false
     usepkg: true
     getbinpkg: true
     oneshot: true
   when: upgrade_packages
+
+- name: Rebuild installed packages that lack required features
+  community.general.portage:
+    name: "{{ use_plan.rebuild }}"
+    state: present
+    changed_use: true
+    noreplace: false
+    usepkg: true
+    getbinpkg: true
+    oneshot: true
+  when: use_plan.rebuild | length > 0
 
 - name: Prefer Gentoo binaries and allow source builds
   community.general.portage:

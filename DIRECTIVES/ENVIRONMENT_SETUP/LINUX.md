@@ -52,11 +52,16 @@ The release command checks the RPM owner of the compiler and the license.
 For Cryptomator, install the JMOD package matching the selected OpenJDK
 so `jlink` can build the private Java runtime.
 
-On Gentoo, Ansible initializes missing Portage profiles with `emerge-webrsync`,
-prefers binary packages and allows source builds. It writes the [desktop USE
-flags](../../tools/conf/group_vars/gentoo.yml) to `/etc/portage/package.use/zz-lurker-lab`
-and stops if an existing file conflicts. It builds `wtype` from verified
-source as the login user. Gentoo's `dev-java/openjdk` includes the JMODs
+On Gentoo, Ansible initializes missing Portage profiles with `emerge-webrsync`.
+Before an upgrade, it refreshes the repositories. It reads the effective
+[USE flags](../../tools/conf/group_vars/gentoo.yml) for each required package.
+It adds only missing flags to `/etc/portage/package.use/zz-lurker-lab` or
+to the existing single `package.use` file. It stops for unavailable or masked
+flags. Doctor checks the installed packages through Portage.
+
+Ansible prefers binary packages and allows source builds. Only desktop
+tests need the Sway and Xvfb flags and the verified `wtype` source build.
+Gentoo's `dev-java/openjdk` includes the JMODs
 that `jlink` uses to build Cryptomator's private runtime. Setup verifies
 that it can build and start that runtime.
 
