@@ -15,7 +15,7 @@ Check that file rename preserves bytes, owner, group, mode, length and link coun
 Require the held descriptor and the new path to identify the same file after each rename.
 Compare inode and modification time before and after rename with these two exceptions.
 
-- NetBSD `msdos` can derive a new regular file inode from the destination directory entry.
+- On NetBSD and DragonFly BSD, `msdos` derives the file inode from the directory entry.
   Allow that change only during rename. The open descriptor must show the new inode.
 - FreeBSD `fusefs.cryfs` and `fusefs.gocryptf` can refresh cached timestamps.
   Record both timestamps. Compare the other fields and the bytes. If metadata changes

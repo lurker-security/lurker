@@ -52,9 +52,11 @@ class NamespaceDirectoryControls(unittest.TestCase):
         self.assertEqual(parent.read('before')[1]['sha256'],original['sha256'])
         self.assertEqual(parent.read('sentinel')[1]['sha256'],sentinel['sha256'])
 
-    def test_only_netbsd_msdos_accepts_a_relocated_inode_on_the_original_descriptor(self):
+    def test_only_netbsd_and_dragonfly_msdos_allow_a_relocated_inode_on_the_held_file(self):
         attempts = [('NetBSD', 'msdos', True, True), ('NetBSD', 'ffs', True, False),
-                    ('NetBSD', 'msdos', False, False)]
+                    ('NetBSD', 'msdos', False, False), ('DragonFly', 'msdos', True, True),
+                    ('DragonFly', 'msdos', False, False), ('DragonFly', 'ufs', True, False),
+                    ('Darwin', 'msdos', True, False)]
         for index, (system, filesystem, held_matches, accepted) in enumerate(attempts):
             with self.subTest(system=system, filesystem=filesystem, held_matches=held_matches):
                 parent = self.directory(name=f'rename-{index}')
