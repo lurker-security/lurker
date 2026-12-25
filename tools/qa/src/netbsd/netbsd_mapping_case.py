@@ -14,24 +14,8 @@ from lurker_lab.suites.storage.mount_probe import NativeMountProbe, compile_moun
 from lurker_lab.suites.storage.mounted_identity import MountGuard
 from .netbsd_cryfs_mapping import cryfs_mount_matches, netbsd_cryfs_mapping
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
+from .netbsd_processes import cryfs_process_snapshot
 from lurker_lab.suites.storage.storage_inventory import capture_storage
-
-
-def cryfs_process_snapshot(operation, case, inputs, environment, label):
-    argv = ["/bin/ps", "-ax", "-o", "pid=", "-o", "lstart=", "-o", "comm="]
-    result = operation(label, argv, inputs.source, environment, timeout_seconds=30)
-    with Path(result["log"]).open("rb") as stream:
-        output = stream.read(1024 * 1024 + 1)
-    if result["status"] != "completed" or result["exit"] != 0 or len(output) > 1024 * 1024 or case.retained:
-        raise ValueError("NetBSD CryFS process inventory is unavailable")
-    processes = {}
-    for line in output.decode("utf-8", errors="strict").splitlines():
-        row = line.split(maxsplit=6)
-        if len(row) != 7 or not row[0].isdigit():
-            raise ValueError("NetBSD process inventory contains an ambiguous process identity")
-        if Path(row[6]).name == "cryfs":
-            processes[row[0]] = " ".join(row[1:6])
-    return processes
 
 
 def netbsd_mapping_case(case, inputs, identity, state):

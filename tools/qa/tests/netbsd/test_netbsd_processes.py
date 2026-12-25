@@ -1,10 +1,11 @@
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd.netbsd_processes import active_references
+from lurker_lab.suites.netbsd.netbsd_processes import active_references, cryfs_process_snapshot
 
 
 class NetbsdProcessControls(unittest.TestCase):
@@ -77,6 +78,22 @@ class NetbsdProcessControls(unittest.TestCase):
             return result
         with self.assertRaisesRegex(ValueError, 'identity changed'):
             self.observe(reused)
+
+    def test_cryfs_snapshot_accepts_only_its_own_completed_ps_without_a_start_time(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / 'ps'
+            def operation(*args, **kwargs):
+                return dict(log=str(log), process=dict(pid=12893), status='completed', exit=0)
+            def observe():
+                return cryfs_process_snapshot(operation, SimpleNamespace(retained=[]),
+                                              SimpleNamespace(source=directory), {}, 'before')
+            active = '12812 Fri Dec 25 10:16:08 2026 /usr/pkg/bin/cryfs\n'
+            log.write_text(active + '12893 - /bin/ps \n')
+            self.assertEqual(observe(), {'12812': 'Fri Dec 25 10:16:08 2026'})
+            for output in ('', active + active, '12894 - /bin/ps', '12893 - /usr/pkg/bin/cryfs'):
+                log.write_text(output)
+                with self.assertRaises(ValueError):
+                    observe()
 
     def test_snapshot_ps_placeholder_requires_a_terminal_recheck(self):
         self.lines += '12893 R                           - /bin/ps \n'
