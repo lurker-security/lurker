@@ -241,18 +241,23 @@ fn packets(path: &Path) -> AppResult<Vec<String>> {
         })
         .collect())
 }
+
+fn public_key_only_message(packets: &[String]) -> bool {
+    let Some((payload, recipients)) = packets.split_last() else {
+        return false;
+    };
+    !recipients.is_empty()
+        && recipients.iter().all(|s| s == "pubkey enc")
+        && matches!(
+            payload.as_str(),
+            "encrypted data" | "aead encrypted" | "ocb encrypted"
+        )
+}
+
 fn add_recipients(req: &Request) -> AppResult<String> {
     req.only("method recipient add")?;
     let input = regular(&req.paths[0])?;
-    let packets = packets(&input)?;
-    if !packets.iter().any(|s| s == "pubkey enc")
-        || packets.iter().any(|s| {
-            !matches!(
-                s.as_str(),
-                "pubkey enc" | "encrypted data" | "aead encrypted"
-            )
-        })
-    {
+    if !public_key_only_message(&packets(&input)?) {
         return Err(err("Only public-key-only GnuPG messages support --add."));
     }
     let mut cmd = gpg::command()?;
@@ -610,6 +615,37 @@ fn signature(req: &Request, backend: FileBackend, secrets: &Secrets) -> AppResul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gnupg_add_accepts_public_keys_and_one_encrypted_payload() {
+        for payload in ["encrypted data", "aead encrypted", "ocb encrypted"] {
+            assert!(public_key_only_message(
+                &["pubkey enc", payload].map(String::from)
+            ));
+            assert!(public_key_only_message(
+                &["pubkey enc", "pubkey enc", payload].map(String::from)
+            ));
+        }
+    }
+
+    #[test]
+    fn gnupg_add_rejects_mixed_and_malformed_messages() {
+        assert!(!public_key_only_message(&[]));
+        assert!(!public_key_only_message(&["pubkey enc".into()]));
+        assert!(!public_key_only_message(&["ocb encrypted".into()]));
+        assert!(!public_key_only_message(
+            &["symkey enc", "encrypted data"].map(String::from)
+        ));
+        for packets in [
+            ["pubkey enc", "symkey enc", "ocb encrypted"],
+            ["pubkey enc", "unknown", "ocb encrypted"],
+            ["pubkey enc", "ocb encrypted", "pubkey enc"],
+            ["pubkey enc", "ocb encrypted", "encrypted data"],
+        ] {
+            assert!(!public_key_only_message(&packets.map(String::from)));
+        }
+    }
+
     #[test]
     fn hybrid_roundtrip_and_wrong_recipient() {
         let temp = crate::temporary_fixture().unwrap();
