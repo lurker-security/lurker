@@ -7,6 +7,7 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
 
 
 STEPS = (
@@ -248,18 +249,35 @@ class CrossMode:
     def race(self):
         children = []
         try:
-            for mode in self.mounts:
-                children.append(subprocess.Popen(self.mount_argv(mode), stdin=subprocess.DEVNULL,
-                                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-            simultaneous = all(child.poll() is None for child in children)
-            statuses = {mode: child.wait(timeout=120) for mode, child in zip(self.mounts, children)}
+            # A worker can inherit a descriptor. Do not wait for EOF on a pipe.
+            with tempfile.TemporaryFile(dir=self.runtime) as root, tempfile.TemporaryFile(dir=self.runtime) as login:
+                logs = {"privileged": root, "unprivileged": login}
+                for mode, log in logs.items():
+                    children.append(subprocess.Popen(self.mount_argv(mode), stdin=subprocess.DEVNULL,
+                                                     stdout=log, stderr=subprocess.STDOUT))
+                simultaneous = all(child.poll() is None for child in children)
+                statuses = {mode: child.wait(timeout=120) for mode, child in zip(logs, children)}
+                conflict = []
+                for mode, log in logs.items():
+                    if statuses[mode] == 1:
+                        log.seek(0)
+                        output = log.read(16384)
+                        if (b"Container is already in use" in output
+                                or b"Container is already attached to a kernel loop device" in output):
+                            conflict.append(mode)
         except (OSError, subprocess.TimeoutExpired):
             self.retained = any(child.poll() is None for child in children)
             return None
         opened = [mode for mode, path in self.mounts.items() if mount_at(path) is not None]
         winners = [mode for mode, status in statuses.items() if status == 0]
-        self.race_outcome = {"overlap_observed": simultaneous, "exits": statuses, "open_modes": opened}
-        return opened[0] if simultaneous and len(opened) == 1 and opened == winners and min(statuses.values()) == 0 else None
+        self.race_outcome = {"overlap_observed": simultaneous, "exits": statuses, "open_modes": opened,
+                             "conflict_refusal": conflict}
+        if len(opened) == 1 and opened == winners:
+            if simultaneous and len(conflict) == 1:
+                return opened[0]
+            # Verify and close a single owner even when the refusal check fails.
+            self.close(opened[0])
+        return None
 
     def check(self):
         yield self.initialize()

@@ -141,15 +141,32 @@ class CrossModeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             case = CrossMode("/usr/lib/lurker/bin/lurker", "/usr/bin/sudo", "/usr/bin/losetup", root, root / "runtime")
-            for losing_status, expected in ((1, "privileged"), (-9, None), (0, None)):
-                with self.subTest(losing_status=losing_status):
+            case.runtime.mkdir(mode=0o700)
+            message = b"Container is already in use"
+            for losing_status, reason, expected in ((1, message, "privileged"),
+                    (1, b"Container is already attached to a kernel loop device.", "privileged"),
+                    (1, b"sudo: a password is required", None), (101, message, None),
+                    (-9, message, None), (0, message, None)):
+                with self.subTest(losing_status=losing_status, reason=reason):
                     first = Mock(**{"poll.return_value": None, "wait.return_value": 0})
                     second = Mock(**{"poll.return_value": None, "wait.return_value": losing_status})
-                    with patch("lurker_lab.suites.linux.linux_cross_mode_control.subprocess.Popen", side_effect=[first, second]) as start, \
+                    case.close = Mock(return_value=True)
+
+                    def child(argv, **kwargs):
+                        if argv[0] == case.sudo:
+                            return first
+                        kwargs["stdout"].write(reason)
+                        return second
+
+                    with patch("lurker_lab.suites.linux.linux_cross_mode_control.subprocess.Popen", side_effect=child) as start, \
                          patch("lurker_lab.suites.linux.linux_cross_mode_control.mount_at",
                                side_effect=lambda path: (9, "253:1", "ext4", "/dev/mapper/lurker-test", ["rw"])
                                if path == case.mounts["privileged"] else None):
                         self.assertEqual(case.race(), expected)
+                        if expected is None and losing_status != 0:
+                            case.close.assert_called_once_with("privileged")
+                        else:
+                            case.close.assert_not_called()
                         self.assertEqual(case.race_outcome["exits"], {"privileged": 0, "unprivileged": losing_status})
                     privileged, login = [call.args[0] for call in start.call_args_list]
                     self.assertEqual(privileged[:3], [case.sudo, "-n", "--"])
