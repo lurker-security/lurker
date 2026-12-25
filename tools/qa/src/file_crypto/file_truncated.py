@@ -116,7 +116,7 @@ def file_truncated(case, inputs, identity, state, fixture):
                 output = object_snapshot(destination)
                 case.add_evidence(name + '-destination', output)
                 case.check(name + '-destination-absent', output == {'valid': True, 'kind': 'absent'} and not os.path.lexists(destination))
-                staging = staging_observation(case)
+                staging = staging_observation(case, payload_names={path.name for path in originals})
                 case.add_evidence(name + '-staging', staging)
                 case.check(name + '-staging-absent', staging['valid'] and staging['count'] == 0)
                 unchanged = {str(index): same_protected_object(value, object_snapshot(path), case.recipe['host']) for index, (path, value) in enumerate(originals.items())}

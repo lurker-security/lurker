@@ -178,6 +178,10 @@ class FileTruncatedCaseTests(unittest.TestCase):
         self.control.change('# FAILED_STAGING', "(destination.parent/'.lurker-file-leftover').write_bytes(b'partial plaintext')")
         self.failed_at('prefix-eight-staging-absent')
 
+    def test_failed_decryption_must_not_leave_plaintext_under_an_unexpected_name(self):
+        self.control.change('# FAILED_STAGING', "(destination.parent/'extra').write_bytes(b'partial plaintext')")
+        self.failed_at('prefix-eight-staging-absent')
+
     def test_damaged_input_digest_and_inode_must_not_change(self):
         self.control.change('# DAMAGED_SOURCE', "source.write_bytes(b'changed damaged input')")
         self.failed_at('prefix-eight-inputs-unchanged')

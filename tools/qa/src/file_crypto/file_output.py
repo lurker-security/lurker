@@ -27,7 +27,7 @@ raise SystemExit(status)
 """
 
 
-def staging_observation(case):
+def staging_observation(case, *, payload_names=None):
     count, entries, valid = 0, 0, True
     for name in ('payload', 'home', 'tmp'):
         descriptor = None
@@ -46,7 +46,11 @@ def staging_observation(case):
                 if relative.count(os.sep) > 32 or entries > 10000:
                     valid = False
                     break
-                count += sum(item.startswith('.lurker-file-') for item in directories + files)
+                if name == 'payload' and payload_names is not None:
+                    # A failed decrypt must leave no output, whatever its name.
+                    count += len(directories) + len(set(files) - payload_names)
+                else:
+                    count += sum(item.startswith('.lurker-file-') for item in directories + files)
         except (OSError, ValueError):
             valid = False
         finally:
