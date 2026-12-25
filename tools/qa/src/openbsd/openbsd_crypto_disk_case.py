@@ -1,4 +1,4 @@
-"""Run the installed OpenBSD CRYPTO lifecycle on assigned disks."""
+"""Run the installed OpenBSD CRYPTO lifecycle on one assigned disk."""
 
 import os
 from pathlib import Path
@@ -71,9 +71,9 @@ def openbsd_disk_preserved(before, after, *, initialize=False):
 
 
 class OpenBSDSoftraidDiskCase:
-    def __init__(self, case, inputs, identity, state, owner, assignments):
+    def __init__(self, case, inputs, identity, state, owner, assignment):
         self.case, self.inputs, self.identity, self.state = case, inputs, identity, state
-        self.owner, self.assignments = owner, assignments
+        self.owner, self.assignment = owner, assignment
         self.filesystem = case.recipe['parameters']['filesystem']
         self.binary = installed_candidate(case, state)
         self.environment = private_environment(case, inputs)
@@ -94,14 +94,12 @@ class OpenBSDSoftraidDiskCase:
         return load_json(bounded_regular_file(result['log'], 65536))
 
     def observe_idle(self, label, *, cleanup=False):
-        record = self.native(label, administrator_openbsd_whole_disk_source(),
-                             {'assignment': self.assignments[0], 'idle': True}, cleanup=cleanup)
-        return {'assigned': [record]}
+        return self.native(label, administrator_openbsd_whole_disk_source(),
+                           {'assignment': self.assignment, 'idle': True}, cleanup=cleanup)
 
     def observe_open(self, label, *, cleanup=False):
-        record = self.native(label, administrator_openbsd_crypto_disk_source(self.filesystem),
-                             {'assignment': self.assignments[0], 'path': self.mountpoint}, cleanup=cleanup)
-        return record | {'assigned': [record['assigned']]}
+        return self.native(label, administrator_openbsd_crypto_disk_source(self.filesystem),
+                           {'assignment': self.assignment, 'path': self.mountpoint}, cleanup=cleanup)
 
     def read_mount(self, path):
         if path != self.mountpoint:
@@ -111,7 +109,7 @@ class OpenBSDSoftraidDiskCase:
 
     def terminal(self, label, operands, password):
         check = label + '-before-command'
-        if self.observe_idle(check)['assigned'] != self.assigned:
+        if self.observe_idle(check) != self.assigned:
             raise ValueError('OpenBSD assigned disk changed before the command')
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if label == 'create' else ['Passphrase: ']
         result = self.case.private_terminal_operation(label, [*self.sudo, self.binary, *operands], self.case.work,
@@ -123,13 +121,13 @@ class OpenBSDSoftraidDiskCase:
     def exercise(self, payloads):
         case = self.case
         password = secrets.token_urlsafe(32).encode('ascii')
-        device = self.assigned[0]['source']
+        device = self.assigned['source']
         self.terminal('create', ['create', '--method', 'softraid', '--filesystem', self.filesystem, '--force', device],
                       password)
-        created = self.observe_idle('created-disk')['assigned']
+        created = self.observe_idle('created-disk')
         case.add_evidence('created-disk-identity', created)
-        case.check('assigned-disk-released-after-create', all(openbsd_disk_preserved(disk, current, initialize=True)
-                   for disk, current in zip(self.assigned, created, strict=True)))
+        case.check('assigned-disk-released-after-create',
+                   openbsd_disk_preserved(self.assigned, created, initialize=True))
         self.assigned = created
         original = None
         for phase in PHASES:
@@ -158,7 +156,7 @@ class OpenBSDSoftraidDiskCase:
                        and self.probe.read_mount(self.mountpoint) == mount)
             self.closing = True
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
-            case.check(phase + '-native-mapping-released', self.observe_idle(phase + '-closed-disk')['assigned'] == self.assigned)
+            case.check(phase + '-native-mapping-released', self.observe_idle(phase + '-closed-disk') == self.assigned)
         installed = installed_package_unchanged(self.state)
         case.add_evidence('installed-source-final', installed)
         case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
@@ -183,10 +181,9 @@ class OpenBSDSoftraidDiskCase:
                                         self.environment, timeout_seconds=110)
             idle = self.observe_idle('cleanup-idle-assigned-disk', cleanup=True)
         _, after = capture_storage(self.case, self.inputs, self.identity, self.environment, 'storage-after', cleanup=True)
-        devices = {disk['disk']: disk['duid'] for disk in idle['assigned']}
-        expected = before | {'disks': [row | {'duid': devices[row['device']]} if row['device'] in devices else row
+        expected = before | {'disks': [row | {'duid': idle['duid']} if row['device'] == idle['disk'] else row
                                         for row in before['disks']]}
-        restored = idle['assigned'] == self.assigned and after == expected
+        restored = idle == self.assigned and after == expected
         if not restored or self.case.retained or mount_root_metadata(self.point.lstat()) != underlay:
             return restored, False
         self.point.rmdir()
@@ -201,15 +198,14 @@ class OpenBSDSoftraidDiskCase:
             case.block('setup', {'capability': 'native-storage-inventory'})
         case.check('storage-inventory-readable', before.get('valid') is True)
         try:
-            ready = self.observe_idle('assigned-disk')
-            self.assigned = ready['assigned']
+            self.assigned = self.observe_idle('assigned-disk')
         except (OSError, ValueError):
             if not case.retained:
                 case.block('device', {'capability': 'verified-idle-openbsd-scsi-whole-disk'})
         if (self.assigned is not None and self.filesystem in OPENBSD_EXCHANGE_TOOLS
-                and any(disk['sector_bytes'] != 512 for disk in self.assigned)):
+                and self.assigned['sector_bytes'] != 512):
             case.block('device', {'capability': 'openbsd-softraid-512-byte-sectors',
-                                  'sector_bytes': [disk['sector_bytes'] for disk in self.assigned]})
+                                  'sector_bytes': self.assigned['sector_bytes']})
         case.check('assigned-whole-disk-ready', self.assigned is not None)
         case.add_evidence('assigned-disk-identity', self.assigned)
         _, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
@@ -233,7 +229,7 @@ class OpenBSDSoftraidDiskCase:
             case.cleanup = 'clean' if clean else 'retained'
             if not clean and not case.retained:
                 case.retained.append({'kind': 'openbsd-physical-softraid-fixture',
-                                      'operation': self.assigned[0]['source'], 'reason': 'protocol'})
+                                      'operation': self.assigned['source'], 'reason': 'protocol'})
         case.check('native-inventory-restored', restored)
         case.check('cleanup-complete', clean)
 
@@ -254,15 +250,13 @@ def openbsd_crypto_disk_case(case, inputs, identity, state, archive, owner, assi
     # Select by site order before validation. Dropping a bad first entry
     # would redirect destructive CRYPTO creation to another disk.
     disks = [disk for disk in assignments if disk['kind'] == 'guest-disk' and 'partition_uuid' not in disk]
-    selected = disks[:1]
-    if (len(disks) not in {1, 2}
-            or not all(openbsd_whole_assignment(disk) for disk in selected)):
+    if len(disks) not in {1, 2} or not openbsd_whole_assignment(disks[0]):
         capability = 'assigned-openbsd-scsi-whole-disk'
         case.block('device', {'capability': capability, 'assignments': len(disks)})
     if filesystem in OPENBSD_EXCHANGE_TOOLS:
         require_openbsd_exchange_tools(case, filesystem)
     try:
-        worker = OpenBSDSoftraidDiskCase(case, inputs, identity, state, owner, selected)
+        worker = OpenBSDSoftraidDiskCase(case, inputs, identity, state, owner, disks[0])
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-openbsd-administrator-tools'})
     worker.run(archive)

@@ -79,14 +79,13 @@ class OpenBSDDeviceAdmissionTests(unittest.TestCase):
         with patch('lurker_lab.suites.openbsd.openbsd_crypto_disk_case.OpenBSDSoftraidDiskCase') as worker:
             recipe = next(r for k, r in self.devices.items() if '/softraid/ufs2/' in k)
             self.admit(recipe, [gpt, second, first])
-            self.assertEqual(worker.call_args.args[-1], [second])
+            self.assertEqual(worker.call_args.args[-1], second)
 
     def test_changed_disk_stops_the_command_before_credentials(self):
         worker = OpenBSDSoftraidDiskCase.__new__(OpenBSDSoftraidDiskCase)
         worker.case = Mock()
-        worker.assigned = [{'source': '/dev/sd2c', 'serial': 'first'}]
-        worker.observe_idle = Mock(return_value={
-            'assigned': [{'source': '/dev/sd2c', 'serial': 'different'}]})
+        worker.assigned = {'source': '/dev/sd2c', 'serial': 'first'}
+        worker.observe_idle = Mock(return_value=worker.assigned | {'serial': 'different'})
         for label in ('create', 'write', 'append', 'verify'):
             with self.subTest(label=label), self.assertRaisesRegex(ValueError, 'changed before'):
                 worker.terminal(label, [], b'')
