@@ -16,8 +16,9 @@ from lurker_lab.suites.packages.elf_runtime import MAX_FILE, file_identity
 from .file_discovery import absent_candidates
 from .isolation_files import copy_runtime_file
 from .isolation_input import public_input_bytes, seed_public_input
-from .isolation_devices import create_file_devices, device_tree_records
-from .isolation_devfs import ROOT_BASE, devfs_view, inspect_devfs_lease, inspect_file_devfs, prepare_file_devfs, retire_file_devfs
+from .isolation_devices import create_file_devices, device_tree_records, native_file_devices
+from .isolation_devfs import (PREVIOUS_ROOT_BASE, ROOT_BASE, devfs_view, inspect_devfs_lease, inspect_file_devfs,
+                              parse_device_mounts, prepare_file_devfs, retire_file_devfs)
 from .isolation_references import root_references
 from .isolation_spec import validate_isolation_spec
 from .isolation_authority import guard_owner, root_directory, root_path
@@ -221,6 +222,43 @@ def retire_unstarted_root(journal, claim):
     return result
 
 
+def incomplete_devfs(journal, root):
+    """Require the original receipt or the four protected DragonFly mount records."""
+    receipt = journal / 'device-mounted.json'
+    if (os.path.lexists(receipt) or platform.system() != 'DragonFly'
+            or journal.parent != Path(PREVIOUS_ROOT_BASE)):
+        return root_record(receipt)
+    lease = root_record(journal / 'device.intent.json')
+    point = root_path(root / 'dev', True)
+    rules = root_path(journal / 'device-rules.conf')
+    info = point.lstat()
+    if (lease['system'] != 'DragonFly' or lease['target'] != str(point)
+            or lease['sources'] != native_file_devices() or info.st_dev == root.stat().st_dev
+            or lease['underlying']['device'] != root.stat().st_dev):
+        raise ValueError('The incomplete device mount has a different target or device.')
+
+    def probe(index, argv):
+        directory = journal / ('device-probe-' + str(index))
+        record = root_record(directory / 'result.json')
+        data = root_path(directory / 'stdout').read_bytes()
+        if (record['process']['argv'] != argv or record['exit'] != 0 or record['stderr']['bytes']
+                or record['stdout']['sha256'] != hashlib.sha256(data).hexdigest()):
+            raise ValueError('The original device operation is unverified.')
+        return data.decode()
+
+    inventory = ['/sbin/mount', '-p']
+    before = parse_device_mounts(probe(0, inventory))
+    probe(1, ['/sbin/mount', '-t', 'devfs', 'devfs', str(point)])
+    probe(2, ['/sbin/devfsctl', '-a', '-f', str(rules), '-m', str(point)])
+    after = parse_device_mounts(probe(3, inventory))
+    mount = dict(source='devfs', type='devfs', options='rw', target=str(point)[:79])
+    if (any(r['target'].startswith(str(journal)+'/') for r in before)
+            or [r for r in after if r['target'].startswith(str(journal)+'/')] != [mount]):
+        raise ValueError('The original device mount is absent or ambiguous.')
+    return dict(lease, mount=mount, rules=rules.read_text(), mounted=dict(
+        device=info.st_dev, inode=info.st_ino, mode=info.st_mode, uid=info.st_uid, gid=info.st_gid))
+
+
 def retire_unprepared_root(journal, claim, device_preparation=False):
     """Reconcile an unexecuted ordinary tree and explicitly its original device lease."""
     from pathlib import PurePosixPath
@@ -251,7 +289,7 @@ def retire_unprepared_root(journal, claim, device_preparation=False):
     if not (absent or replaced):
         raise ValueError('incomplete root original preparer is live or uncertain')
     root = root_path(journal / 'root', True)
-    devfs = root_record(journal / 'device-mounted.json') if device_preparation else None
+    devfs = incomplete_devfs(journal, root) if device_preparation else None
     if devfs is not None:
         if devfs['target'] != str(root/'dev'):
             raise ValueError('incomplete private devfs changed its original target')
@@ -320,6 +358,9 @@ def root_operation(request):
         journal = root_directory(base / request['transaction'], 0o700)
     else:
         base = Path(ROOT_BASE)
+        if (request['action'] == 'retire-device-preparation' and platform.system() == 'DragonFly'
+                and not os.path.lexists(base / request['transaction'])):
+            base = Path(PREVIOUS_ROOT_BASE)
         if request['action'] == 'inspect' and not os.path.lexists(base):
             root_path(base.parent, True)
             return {'schema': 1, 'state': 'absent', 'transaction': request['transaction'], 'lock': request['lock']}

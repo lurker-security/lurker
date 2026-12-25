@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import shlex
 import unittest
 from unittest.mock import patch
 
@@ -68,6 +69,10 @@ class FileCaseOperationControls(unittest.TestCase):
                 code = administrator_source(system,profile)
                 compile(code,'<fixed-isolation-profile>','exec')
                 self.assertLess(len(code.encode()),128*1024)
+                if profile == 'lifecycle' and system == 'DragonFly':
+                    self.assertLess(len(shlex.quote(code).encode()) + 512, 128*1024)
+                adapter = {'Linux': 'linux', 'FreeBSD': 'bsd', 'DragonFly': 'bsd'}.get(system, 'other_bsd')
+                self.assertIn('def ' + adapter + '_file_references(', code)
                 self.assertNotIn('from lurker_lab',code)
                 self.assertNotIn('import lurker_lab',code)
                 self.assertIn('def file_case_operation(' if profile=='file-case' else 'def prepare_root(',code)

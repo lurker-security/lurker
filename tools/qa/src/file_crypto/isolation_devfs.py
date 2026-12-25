@@ -8,6 +8,7 @@ from lurker_lab.common.checks.native_probe import native_query
 
 # DragonFly reports at most 79 bytes of the complete mountpoint.
 ROOT_BASE = '/srv/build/lurker/protected/lab/e11'
+PREVIOUS_ROOT_BASE = '/srv/build/lurker/protected/lab/file-roots'
 
 
 def device_query(journal, argv):
@@ -25,8 +26,12 @@ def device_query(journal, argv):
 
 
 def device_mounts(journal):
+    return parse_device_mounts(device_query(journal, ['/sbin/mount', '-p']))
+
+
+def parse_device_mounts(output):
     records = []
-    for line in device_query(journal, ['/sbin/mount', '-p']).splitlines():
+    for line in output.splitlines():
         row = line.split()
         if (len(row) != 6 or not row[1].startswith('/')
                 or any(not value.isdigit() or int(value) > 2**31-1 for value in row[4:])):
@@ -135,7 +140,11 @@ def inspect_devfs_lease(journal, root, lease):
 
     if lease['system'] != platform.system() or lease['system'] not in {'FreeBSD', 'DragonFly'}:
         raise ValueError('private devfs lease differs from its native system')
-    matches = [record for record in device_mounts(journal) if record['target'] == str(root / 'dev')]
+    name = str(root / 'dev')
+    if lease['system'] == 'DragonFly' and str(journal.parent) == PREVIOUS_ROOT_BASE:
+        name = name[:79]
+    matches = [record for record in device_mounts(journal)
+               if record['target'] == name or record['target'].startswith(str(root)+'/')]
     if matches != [lease['mount']]:
         raise ValueError('private devfs mount differs from its original native record')
     if lease['system'] == 'FreeBSD':
@@ -250,7 +259,7 @@ def retire_file_devfs(journal, root, lease, unprepared=False):
         inspect_file_devfs(journal, root, lease)
     save_record(journal / 'device-retire.intent.json', lease)
     device_query(journal, ['/sbin/umount', str(root / 'dev')])
-    if any(record['target'] == str(root / 'dev') or record['target'].startswith(str(root / 'dev')+'/')
+    if any(record['target'] == lease['mount']['target'] or record['target'].startswith(str(root / 'dev')+'/')
            for record in device_mounts(journal)):
         raise ValueError('private devfs still has a native mount after normal unmount')
     underlying = (root / 'dev').stat()

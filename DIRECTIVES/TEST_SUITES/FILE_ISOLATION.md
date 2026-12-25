@@ -108,6 +108,12 @@ Do not import a user-controlled tool archive in the privileged process.
 
 Use `/srv/build/lurker/protected/lab/e11/TRANSACTION` for the root-owned journal.
 The 77-byte path to `root/dev` fits the DragonFly limit of 79 bytes.
+For an incomplete DragonFly grant in the previous `file-roots` directory,
+only retirement is available. Require the same host lock, boot, root inode
+and transaction. If the mount receipt is absent, check both protected
+inventories and the two successful commands with the complete path.
+Require one new devfs and the same live mount. Check the original empty
+directory after normal unmount. Never use a shortened name for unmount.
 Require a private mode-0700 journal and an exclusive native file lock.
 Keep the claim and specification digest unchanged across requests.
 Record the original preparation PID and native process birth before copying runtime files.

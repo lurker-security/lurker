@@ -1,6 +1,7 @@
 from contextlib import ExitStack
 import copy
 import hashlib
+import json
 import os
 from pathlib import Path
 import stat
@@ -8,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.file_crypto.isolation_root import retire_unprepared_root
+from lurker_lab.suites.file_crypto.isolation_root import incomplete_devfs, retire_unprepared_root
 
 
 class IsolationUnpreparedControls(unittest.TestCase):
@@ -26,6 +27,51 @@ class IsolationUnpreparedControls(unittest.TestCase):
                       'uid': 0, 'gid': 0, 'links': 2}]
         self.output = self.journal / 'stdout'
         self.output.write_text('')
+
+    def test_truncated_mount_requires_the_original_full_commands_and_a_unique_new_devfs(self):
+        module = 'lurker_lab.suites.file_crypto.isolation_root.'
+        journal = self.journal / 'protected' / 'lab' / 'file-roots' / ('a'*32)
+        root = journal / 'root'
+        point = root / 'dev'
+        point.mkdir(parents=True)
+        rules = journal / 'device-rules.conf'
+        rules.write_text('hide *')
+        lease = dict(system='DragonFly', target=str(point), sources=[], underlying=dict(device=root.stat().st_dev))
+        (journal / 'device.intent.json').write_text(json.dumps(lease))
+        inventory = ['/sbin/mount', '-p']
+        before = '/dev/test / ufs rw 0 0\n'
+        new = f'devfs {str(point)[:79]} devfs rw 0 0\n'
+
+        def save(i, argv, output):
+            directory = journal / f'device-probe-{i}'
+            directory.mkdir(exist_ok=True)
+            data = output.encode()
+            (directory / 'stdout').write_bytes(data)
+            (directory / 'result.json').write_text(json.dumps(dict(
+                process=dict(argv=argv), exit=0, stderr=dict(bytes=0), stdout=dict(sha256=hashlib.sha256(data).hexdigest()))))
+
+        save(0, inventory, before)
+        save(1, ['/sbin/mount', '-t', 'devfs', 'devfs', str(point)], '')
+        save(2, ['/sbin/devfsctl', '-a', '-f', str(rules), '-m', str(point)], '')
+        save(3, inventory, before + new)
+        real_stat = Path.lstat
+        def fake_stat(path):
+            info = real_stat(path)
+            return info if path != point else os.stat_result((*info[:2], 9999999, *info[3:]))
+        with patch(module+'PREVIOUS_ROOT_BASE', str(journal.parent)), patch('platform.system', return_value='DragonFly'), \
+                patch(module+'root_record', side_effect=lambda p: json.loads(p.read_text())), \
+                patch(module+'native_file_devices', return_value=[]), patch(module+'root_path', side_effect=lambda p,*a:p), \
+                patch.object(Path, 'lstat', fake_stat):
+            record = incomplete_devfs(journal, root)
+            self.assertEqual(record['mount']['target'], str(point)[:79])
+            self.assertEqual(record['target'], str(point))
+            save(0, inventory, before + new)
+            with self.assertRaisesRegex(ValueError, 'ambiguous'):
+                incomplete_devfs(journal, root)
+            save(0, inventory, before)
+            save(1, ['/sbin/mount', '-t', 'devfs', 'devfs', str(point)[:79]], '')
+            with self.assertRaisesRegex(ValueError, 'unverified'):
+                incomplete_devfs(journal, root)
 
     def control(self, *, live=False, busy=False):
         stack = ExitStack()
