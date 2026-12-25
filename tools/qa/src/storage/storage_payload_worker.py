@@ -208,6 +208,9 @@ def run_storage_payload(manifest,result):
              manifest['sudo'],'-n',python,'-I','-S','-B','-c',authority],timeout=120,limit=65536)
         value=load_json(Path(observed['stdout']['path']).read_bytes())
         if observed['exit']!=0 or Path(observed['stderr']['path']).stat().st_size:
+            if (system == 'Linux' and primary is None and isinstance(value, dict)
+                    and value.get('state') == 'refused' and value.get('schema') == 2):
+                result['error_location'] = value['error_location']
             raise ValueError('encrypted mounted payload source authority refused')
         return value
 
@@ -246,6 +249,7 @@ def run_storage_payload(manifest,result):
             probe = NativeMountProbe(compiled, dragonfly_authority=dragonfly_mount)
         else:
             probe = NativeMountProbe(compiled)
+    primary=None
     observed=chain('before')
     mount=observed['mount']
     labels = {linux_mount_type(policy['filesystem']) if system == 'Linux' else policy['filesystem']}
@@ -259,7 +263,6 @@ def run_storage_payload(manifest,result):
             or mount['root']['gid']!=os.getgid() or not mounted_mode_matches(mount, mount['root']['mode'], 0o40700)):
         raise ValueError('encrypted mounted payload root lacks its private writable caller identity')
     with MountGuard(manifest['chain_request']['mountpoint'], mount, os.getuid(), probe=probe) as guard:
-        primary=None
         try:
             if sqlite:
                 from .mounted_sqlite import run_mounted_sqlite
@@ -293,7 +296,8 @@ def main(argv=None):
     except BaseException as error:
         from lurker_lab.suites.cases import Case
         result['error_type']=type(error).__name__
-        result['error_location'] = Case.error_location(error)
+        if 'error_location' not in result:
+            result['error_location'] = Case.error_location(error)
         if isinstance(error,native_probe.NativeProbeTimeout):result['retained_native_probe']=error.activity
     finally:
         # A phase timeout does not grant permission to signal, close the mount,

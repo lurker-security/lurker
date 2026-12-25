@@ -179,6 +179,13 @@ class FrozenNativeStorageSourceControls(unittest.TestCase):
                 result=subprocess.run([sys.executable,'-I','-S','-B','-c',source],input=packet,cwd=directory,capture_output=True)
                 value=json.loads(result.stdout)
                 self.assertEqual((result.returncode,value['state'],value['error']),(1,'refused','native storage observation refused'))
+                self.assertEqual(value['schema'], 2)
+                location = value['error_location']
+                self.assertEqual(set(location), {'type', 'file', 'line', 'function'})
+                self.assertEqual(location['type'], value['error_type'])
+                self.assertGreater(location['line'], 0)
+                if packet == b'{}':
+                    self.assertEqual(location['function'], 'observe_linux_storage')
                 self.assertEqual(result.stderr,b'');self.assertEqual(list(Path(directory).iterdir()),[])
 
     def test_ufs_program_compiles_and_keeps_default_program_restricted(self):

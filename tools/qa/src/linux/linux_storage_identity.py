@@ -349,7 +349,11 @@ try:
  if len(raw)>32768:raise ValueError('storage observation request exceeds its bound')
  print(json.dumps(observe_linux_storage(load_json(raw),allow_ufs={allow_ufs!r},native_filesystem={native_filesystem!r},luks_format={luks_format!r},allow_confirmed_reboot={allow_confirmed_reboot!r}),sort_keys=True,allow_nan=False))
 except BaseException as error:
- print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native storage observation refused'}},sort_keys=True))
+ import traceback
+ frame=traceback.extract_tb(error.__traceback__)[-1]
+ location=dict(type=type(error).__name__,file=Path(frame.filename).name,function=frame.name,line=frame.lineno)
+ print(json.dumps(dict(schema=2,state='refused',error_type=location['type'],error_location=location,
+                       error='native storage observation refused'),sort_keys=True))
  raise SystemExit(1)
 '''
     if len(source.encode())>=128*1024:raise ValueError('native storage observer source exceeds its bound')

@@ -178,6 +178,10 @@ Include the fixed format error when automatic directory detection fails.
 For a failed directory mount check, report the OS error number from that
 step and its approved error text. Omit the path and other exception text.
 
+If the Linux source check fails, keep the observer function and line in
+the private receipt. Omit the exception message. Keep any earlier payload
+failure as the first failure.
+
 If the terminal check detects authorization text, send no reply.
 Keep the protocol failure. When the process exits and the terminal
 closes, report the exit code and approved terms. Authorization text

@@ -3,9 +3,9 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import MagicMock,Mock,patch
+from unittest.mock import Mock,patch
 
-from lurker_lab.suites.storage.storage_payload_worker import main,run_storage_payload,storage_payload_manifest
+from lurker_lab.suites.storage.storage_payload_worker import main,storage_payload_manifest
 from lurker_lab.suites.storage.mounted_payload import PayloadFailure
 
 
@@ -284,18 +284,36 @@ class StoragePayloadManifestControls(unittest.TestCase):
         self.path.chmod(0o600);self.path.write_bytes(b'x'*32769)
         with self.assertRaises(ValueError):storage_payload_manifest(self.path)
 
-    def test_after_source_failure_cannot_replace_the_first_payload_failure_receipt(self):
+    def source_refusal(self, payload):
         self.value['expected_chain']['mount']={'filesystem':'btrfs','readonly':False,
                  'root':{'uid':os.getuid(),'gid':os.getgid(),'mode':0o40700}}
-        receipt={'schema':1,'status':'FAIL','first_failure':'write-bitcoin-pdf','actions':[{'id':'write-bitcoin-pdf','status':'FAIL'}]}
         output=self.root/'native-output.json';output.write_text(json.dumps(self.value['expected_chain']))
         stderr=self.root/'native-stderr';stderr.write_bytes(b'')
         response={'exit':0,'stdout':{'path':str(output)},'stderr':{'path':str(stderr)}}
+        location = dict(type='ValueError', file='<string>', function='read_luks1_profile', line=80)
+        refusal = self.root/'refused.json'
+        refusal.write_text(json.dumps(dict(schema=2, state='refused', error_location=location, error='private')))
+        after = response | {'exit': 1, 'stdout': {'path': str(refusal)}}
         module='lurker_lab.suites.storage.storage_payload_worker.'
         with patch(module+'load_payload_inputs',return_value={}),patch(module+'administrator_python',return_value='/usr/bin/python3'), \
-             patch(module+'native_probe.native_query',side_effect=[response,ValueError('fixed source refusal')]), \
-             patch(module+'MountGuard',return_value=MagicMock()),patch(module+'run_payload_phase',side_effect=PayloadFailure(receipt)):
-            result={}
-            with self.assertRaises(PayloadFailure) as failure:run_storage_payload(self.value,result)
-        self.assertEqual(failure.exception.receipt,receipt);self.assertEqual(result['receipt'],receipt)
+             patch(module+'native_probe.native_query',side_effect=[response,after]), \
+             patch(module+'MountGuard'),patch(module+'run_payload_phase',side_effect=[payload]), \
+             patch(module+'storage_payload_manifest',return_value=self.value),patch('builtins.print') as output:
+            self.assertEqual(main([str(self.path)]), 1)
+        result = json.loads(output.call_args.args[0])
+        self.assertEqual(result['status'], 'FAIL')
         self.assertEqual(result['source_after_error_type'],'ValueError')
+        self.assertNotIn('private', str(result))
+        return result
+
+    def test_after_source_failure_keeps_the_observer_location_without_its_message(self):
+        result = self.source_refusal({'status': 'PASS'})
+        self.assertEqual(result['error_location']['function'], 'read_luks1_profile')
+        self.assertEqual(result['receipt']['status'], 'PASS')
+
+    def test_after_source_failure_cannot_replace_the_first_payload_failure_receipt(self):
+        receipt={'schema':1,'status':'FAIL','first_failure':'write-bitcoin-pdf','actions':[{'id':'write-bitcoin-pdf','status':'FAIL'}]}
+        result = self.source_refusal(PayloadFailure(receipt))
+        self.assertEqual(result['error_type'], 'PayloadFailure')
+        self.assertEqual(result['receipt'], receipt)
+        self.assertNotEqual(result['error_location']['function'], 'read_luks1_profile')
