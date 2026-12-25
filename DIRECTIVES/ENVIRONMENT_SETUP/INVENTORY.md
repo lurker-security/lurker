@@ -13,9 +13,8 @@ login in both files. The SSH alias can change without changing the host ID.
 
 Use one private copy of the [site template](../../tools/conf/site.toml.example)
 for `lurker-env`, `lurker-build` and `lurker-test`. All host operations use
-`tools/conf/site.toml` by default. Checkout launchers resolve this path from
-their own repository root. Installed commands resolve it from the working
-directory. Use `--config PATH` to override the default for one command.
+`tools/conf/site.toml` by default. Linked commands resolve this path from
+their own repository root. Use `--config PATH` to override the default for one command.
 A missing or invalid site file stops the operation before SSH dispatch.
 The template sets the mother host and each of the eleven SSH
 hosts to `/srv/build/lurker/workspace`. Each machine owns its local directory. The

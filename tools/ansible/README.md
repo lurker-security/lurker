@@ -5,8 +5,8 @@ coordinator. The full Ansible distribution includes this collection.
 
 ```sh
 sh tools/install.sh
+. .venv/bin/activate
 workspace=/srv/build/lurker/workspace
-export PATH="$workspace/tools/bin:$PATH"
 cp -n tools/conf/ansible.cfg.example tools/conf/ansible.cfg
 cp -n tools/conf/inventory.example.yml tools/conf/inventory.yml
 ```

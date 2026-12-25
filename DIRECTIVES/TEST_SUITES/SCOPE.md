@@ -25,7 +25,8 @@ each run. Repeat QA against that ID while the release is available.
 
 Run each command independently. Never start another tool automatically,
 including after an error, retry or reboot. Share the site configuration,
-package paths and common utilities. QA requires no Build report, source
+package paths and common utilities. The coordinator identifies the suite
+from its tools checkout. QA requires no Build report, product source
 checkout or Setup receipt. Record the product commit, package SHA-256 and
 suite revision separately.
 

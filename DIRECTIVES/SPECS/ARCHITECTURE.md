@@ -106,10 +106,11 @@ The application is in `lurker/`. It includes the Rust workspace and the
 native adapters, patches and headers that implement OS support.
 `tools/` contains the development tools.
 
-The installed wheel provides `lurker-env`, `lurker-build` and `lurker-test`.
+The coordinator links `lurker-env`, `lurker-build`, `lurker-test` and
+`lurker-test-worker` directly to the launchers in `tools/`.
 Setup and Build use the prerequisite and packaging scripts from the selected
 source revision. The tool and product revisions can differ. Test Suites use
-the checks bundled with the tool and the supplied packages. They do not
+the checks frozen for the round and the supplied packages. They do not
 check out or rebuild Lurker.
 
 - `lurker/crates/lurker-core`

@@ -7,35 +7,26 @@ product revision can be different.
 ## Prepare the coordinator
 
 1. Have the site administrator prepare the operator account, tools, SSH access, and storage in the [coordinator requirements](COMMON.md#coordinator-requirements).
-2. Commit all changes in the tool project before you build or dispatch the tool.
-3. Build the wheel on a selected native build host.
-4. Install the verified wheel on the coordinator with uv.
+2. Run these commands from the root of the tools checkout.
 
 ```sh
-# Build host
-workspace=/srv/build/lurker/workspace
-export TMPDIR="$workspace/tmp" UV_CACHE_DIR="$workspace/cache/uv"
-uv build --wheel --out-dir "$workspace/packages" ./tools
-
-# Coordinator
-sh tools/install.sh /absolute/wheels/lurker_lab-0.1.0-py3-none-any.whl
-export PATH="/srv/build/lurker/workspace/tools/bin:$PATH"
+sh tools/install.sh
+. .venv/bin/activate
 ```
 
-On macOS, use `/opt/srv/build/lurker/workspace`. The installer sets
-`UV_TOOL_DIR`, `UV_TOOL_BIN_DIR`, `PATH`, the managed Python directory and
-the cache paths before it installs the wheel and Ansible. These settings
-apply only to the installer. Set `PATH` in each lab shell.
+The script installs dependencies and Ansible in `.venv`. It replaces old
+coordinator installations of `lurker-lab` with links to the launchers in
+`tools/`. Activate this environment in each shell or use direnv.
 
-The wheel contains the tool commit, tree ID, and source file digests.
-Keep the wheel and its SHA-256 digest with the operation inputs.
-The installed command can run outside the product checkout.
+Commit the tool sources before dispatch. The coordinator records the Git
+revision, tree ID and file digests. Source updates need no installation.
+Each dispatched worker uses the files frozen for its operation.
 
 ## Prepare the site file
 
 Copy `tools/conf/site.toml.example` to `tools/conf/site.toml`. Git ignores the private copy.
-Run the installed commands from the repository root to use the default.
-From elsewhere, pass `--config /path/to/checkout/tools/conf/site.toml`.
+The linked commands use the site file in their checkout from any directory.
+To select a different file, pass `--config /path/to/checkout/tools/conf/site.toml`.
 Keep the [platform package lists](../../tools/conf/group_vars/) beside the site file.
 For Apply, [configure Ansible](../../tools/ansible/README.md) in the same tools checkout.
 Follow the [inventory contract](INVENTORY.md).
@@ -228,7 +219,7 @@ operations. A missing device or display blocks only dependent work.
 
 ## Setup acceptance
 
-Test the installed tool on the eleven assigned hosts independently of Build and QA.
+Test the linked command on the eleven assigned hosts independently of Build and QA.
 
 - Reject invalid inventories and duplicate machines. Check alternate accounts,
   aliases, paths and roots. Test with Git and Python present and, where

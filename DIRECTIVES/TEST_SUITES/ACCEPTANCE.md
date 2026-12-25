@@ -4,7 +4,7 @@
 
 1. Check the [scripts](CONTROL_TESTS.md) with fixed inputs. Use disposable
    copies for missing files, mismatched digests and failure controls.
-2. Run the [installed command](ROUND.md#package-console) on the coordinator.
+2. Run the [linked command](ROUND.md#package-console) on the coordinator.
    Use one published release. Keep Setup, Build, source checks and separate
    fault campaigns outside the product run.
 3. Compare the planned product keys with the [case inventory](../../docs/qa/TEST_CASES.html).

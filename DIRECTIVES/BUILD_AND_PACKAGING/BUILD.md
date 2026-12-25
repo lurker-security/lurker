@@ -304,8 +304,8 @@ targets built successfully. The command does not rebuild or replace files.
 
 ## Acceptance
 
-Verify all commands and worker assets with the wheel installed outside
-the checkout. Apply the [independent execution rules](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution).
+Run the linked commands from a directory outside the checkout. Verify all
+commands and worker assets. Apply the [independent execution rules](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution).
 Require one verified native package per target across the original and retry
 operations. Verify that retries start no release commands on passing targets.
 Record the actual revision, package digest, native audit and command trace

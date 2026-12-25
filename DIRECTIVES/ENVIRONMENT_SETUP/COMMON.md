@@ -44,9 +44,9 @@ VM configuration and storage capacity to the administrator.
 
 | Use | What the administrator must provide |
 | --- | --- |
-| Install the selected command | Provide Unix and Python 3.11 or later. Use uv to install the verified `lurker-lab` wheel and its [dependencies](../../tools/pyproject.toml). See the [installation procedure](TOOL.md#prepare-the-coordinator). |
+| Link the commands | Provide Unix, Git, uv and Python 3.11 or later. [Prepare the coordinator](TOOL.md#prepare-the-coordinator) with the checkout and its [dependencies](../../tools/pyproject.toml). |
 | Install or upgrade host packages | Provide `ansible-playbook` and the `community.general` collection. [Configure Ansible](../../tools/ansible/README.md) for standalone use or `lurker-env apply`. |
-| Send a source revision | Supply Git and the selected local commit for Setup operations that provide a clone and for Build. The [approved QA interface](../TEST_SUITES/SCOPE.md#independent-tools) requires no product repository or Git. |
+| Send a source revision | Supply the selected product commit for Setup operations that provide a clone and for Build. [QA](../TEST_SUITES/SCOPE.md#independent-tools) uses Git on the coordinator to identify the suite. It requires no product source on the test hosts. |
 | Connect to the targets | Install the OpenSSH client. Provide a network route, SSH alias, verified server key, and credentials for each of the eleven hosts. Login must work without a prompt. Each remote login must be a non-root account with passwordless sudo to root. |
 | Keep test times correct | Synchronize the clocks of the coordinator and targets. Before a new test run takes the host lock, it checks the target clock over SSH. If the difference is more than 60 seconds, correct the clocks and run the command again. |
 | Select hosts and paths | Configure the private `tools/conf/site.toml` file. Map each of the eleven host IDs to its SSH alias. Set the remote paths, local `output_root`, and number of concurrent hosts. See the [inventory fields and example](INVENTORY.md#site-file). |

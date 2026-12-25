@@ -14,17 +14,22 @@ Run Setup initially and when prerequisites change. Build once and test the same 
 ## First use
 
 Run the examples from the repository root on a Unix coordinator with Python 3.11 or later,
-uv, Git and OpenSSH. For development, install from the checkout and create the private site file once.
+uv, Git and OpenSSH. Link the commands and create the private site file once.
 
 ```sh
 sh tools/install.sh
-export PATH="/srv/build/lurker/workspace/tools/bin:$PATH"
+. .venv/bin/activate
 cp -n tools/conf/site.toml.example tools/conf/site.toml
 ```
 
-The installer uses sudo only if it must prepare the workspace. It keeps
-both the lab commands and Ansible in `workspace/tools/`. Set the search
-path in each lab shell. On macOS, use `/opt/srv/build/lurker/workspace/`.
+The script installs dependencies and Ansible in `.venv`. The four commands
+in `.venv/bin` link directly to the launchers in `tools/`. It removes old
+`lurker-lab` installations from this environment and the coordinator workspace.
+It uses sudo only to create a missing workspace.
+
+Activate the environment in each shell unless direnv does this for you.
+Source changes take effect on the next command. Repeat setup only if the
+dependencies change or you replace the environment.
 
 Edit `tools/conf/site.toml`. Git ignores this private copy of the [site template](conf/site.toml.example).
 
@@ -34,8 +39,8 @@ Edit `tools/conf/site.toml`. Git ignores this private copy of the [site template
 - The target directory belongs to the SSH login. To require the same login on all targets, set `setup_owner = "developer"` at the top of the site file. Setup leaves the group unchanged. Parent directories may be symbolic links.
 
 Keep the coordinator and target clocks within 60 seconds of each other.
-The three commands read `tools/conf/site.toml` by default. To run an installed command from another directory,
-pass `--config /path/to/checkout/tools/conf/site.toml` after the subcommand.
+The three commands read `tools/conf/site.toml` in their checkout from any directory.
+To use another file, pass `--config /path/to/checkout/tools/conf/site.toml` after the subcommand.
 See [coordinator requirements](../DIRECTIVES/ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements) and
 [site settings](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md).
 
@@ -72,8 +77,8 @@ For packages alone, [run Ansible directly](ansible/README.md#run-directly).
 
 Build and package the current Git commit once per target. Uncommitted edits are excluded.
 For development, you can also run `python tools/build/lurker_build.py` with the Python dependencies installed.
-For [Build acceptance](../DIRECTIVES/BUILD_AND_PACKAGING/BUILD.md#acceptance), install the
-[verified wheel](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator) and run outside the checkout
+For [Build acceptance](../DIRECTIVES/BUILD_AND_PACKAGING/BUILD.md#acceptance), activate the
+[coordinator environment](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator) and run outside the checkout
 with absolute `--config` and `--repo` paths where required. Close stdin and leave execution and recovery to the scripts.
 
 Use a persistent console session such as tmux. Allow 45 minutes per batch of concurrent targets plus time for collection
