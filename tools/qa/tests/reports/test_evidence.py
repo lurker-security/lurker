@@ -227,6 +227,34 @@ class PublicEvidenceTests(unittest.TestCase):
         record["session_preserved"] = "private"
         self.assertIsNone(directory_diagnosis(case, bundle, "test"))
 
+    def test_rename_failure_uses_only_the_failed_operation(self):
+        from lurker_lab.suites.reports.evidence import rename_diagnosis
+        action = {"status": "FAIL", "id": "rename-file", "errno": 2}
+        receipt = {"actions": [action]}
+        case = SimpleNamespace(first_step="namespace-rename-file", observation={"evidence": []})
+
+        def report(label, record):
+            case.observation["evidence"] = [f"evidence/test-{label}.json"]
+            return rename_diagnosis(case, SimpleNamespace(json=lambda _: record), "test")
+
+        self.assertEqual(report("mounted-namespace-observation", {"receipt": receipt}),
+                         "The rename check returned errno 2.")
+        del action["errno"]
+        action["observation"] = {"bytes_match": True, "before_rename": {"mtime_ns": 42},
+                                 "after_rename": {"mtime_ns": 19}, "name": "private-name"}
+        self.assertEqual(report("guardian-namespace", receipt),
+                         "The file contents matched after rename. The modification time changed.")
+        action["observation"]["bytes_match"] = False
+        self.assertIsNone(report("guardian-namespace", receipt))
+        action.update(id="move-file-between-parents", observation={"operation": "read-renamed-file",
+                      "rename_completed": True, "old_name_absent": True, "native_errno": 2})
+        self.assertIsNone(report("namespace-payload-observation", {"receipt": receipt}))
+        case.first_step = "namespace-payload-move-file-between-parents"
+        self.assertEqual(report("namespace-payload-observation", {"receipt": receipt}),
+                         "Rename succeeded. Reading the new name returned errno 2.")
+        action["observation"]["native_errno"] = "private-name"
+        self.assertIsNone(report("namespace-payload-observation", {"receipt": receipt}))
+
     def test_directory_failure_requires_the_matching_evidence_and_safe_values(self):
         from lurker_lab.suites.reports.evidence import directory_diagnosis
         labels = ["evidence/test-fault-sqlite-commit.json", "evidence/test-fault-sqlite-readback.json",

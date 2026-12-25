@@ -168,6 +168,37 @@ def directory_diagnosis(case, bundle, stem):
     return message + f" The shared memory file had {sizes[0]} bytes at commit and {sizes[1]} bytes after reopen."
 
 
+def rename_diagnosis(case, bundle, stem):
+    step = case.first_step or ""
+    if not step.startswith("namespace-"):
+        return None
+    operation = step.removeprefix("namespace-").removeprefix("payload-")
+    if operation not in ("rename-file", "move-file-between-parents"):
+        return None
+    for label in ("guardian-namespace", "mounted-namespace-observation", "namespace-payload-observation"):
+        name = f"evidence/{stem}-{label}.json"
+        if name not in case.observation["evidence"]:
+            continue
+        match bundle.json(name):
+            case {"actions": [*_, last]} | {"receipt": {"actions": [*_, last]}}:
+                if not isinstance(last, dict) or last.get("status") != "FAIL" or last.get("id") != operation:
+                    continue
+            case _:
+                continue
+        match last:
+            case {"errno": number} if type(number) is int and 0 < number <= 4095:
+                return f"The rename check returned errno {number}."
+            case {"observation": {"operation": "read-renamed-file", "rename_completed": True,
+                                  "old_name_absent": True, "native_errno": number}}:
+                if type(number) is int and 0 < number <= 4095:
+                    return f"Rename succeeded. Reading the new name returned errno {number}."
+            case {"observation": {"bytes_match": True, "before_rename": {"mtime_ns": before},
+                                  "after_rename": {"mtime_ns": after}}}:
+                if type(before) is int and type(after) is int and before != after:
+                    return "The file contents matched after rename. The modification time changed."
+    return None
+
+
 def diagnosis(case, bundle, stem):
     receipt = case.observation
     if case.status == "NOT APPLICABLE":
@@ -188,7 +219,7 @@ def diagnosis(case, bundle, stem):
             return detail
     if case.status == "FAIL":
         detail = (command_diagnosis(case, bundle, stem) or access_diagnosis(case, bundle, stem)
-                  or directory_diagnosis(case, bundle, stem))
+                  or directory_diagnosis(case, bundle, stem) or rename_diagnosis(case, bundle, stem))
         if detail:
             return detail
     if case_key(case.key)[1] in {"S09", "S10"}:
