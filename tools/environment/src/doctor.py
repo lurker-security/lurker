@@ -20,7 +20,7 @@ def puffs_settings(values, keys):
     labels = {
         "device_group": "/dev/putter group", "device_mode": "/dev/putter mode",
         "link_group": "/dev/puffs group", "link_mode": "/dev/puffs mode",
-        "private_group": "private primary group", "login_access": "login access",
+        "private_group": "private group", "access_group": "selected group", "login_access": "login access",
         "usermount": "user mounts", "at_boot": "user mounts at boot",
         "sbmax_ready": "socket limit ready", "sbmax_at_boot_ready": "socket limit ready at boot",
     }

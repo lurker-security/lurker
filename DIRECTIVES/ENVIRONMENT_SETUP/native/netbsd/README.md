@@ -7,14 +7,16 @@ check the mapped provider files and access-policy versions.
 
 ## CryFS
 
-The build account must have a private primary group with the same name as
-the account. Apply blocks PUFFS setup if another account uses this group.
-It leaves groups and account memberships unchanged.
+Use the existing device group if only the build login belongs to it.
+Otherwise use the login's private primary group. Check primary and
+supplementary members. Exclude group zero. If neither group is suitable,
+block PUFFS setup. Keep groups and account memberships unchanged.
 
 On the build host, `lurker-env apply` enables `vfs.generic.usermount=1`.
-It assigns the private group to `/dev/putter` (mode `0660`) and its link
-`/dev/puffs` (mode `0770`). Root keeps ownership of both paths. Doctor
-reports any unmapped group ID. Apply replaces it with the private group ID.
+It assigns the private group to `/dev/putter` (mode `0660`) if needed.
+Root owns the device and the `/dev/puffs` link. Keep the native link
+permissions if the login has read and write access. For a blocked link
+or an unmapped link group, use the private group and mode `0770`.
 
 For an installed application, see [NetBSD CryFS access](../../../../docs/usage.md#netbsd-cryfs-access).
 Shared writable mappings and SQLite WAL remain unsupported.

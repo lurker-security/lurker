@@ -12,7 +12,7 @@ from lurker_lab.environment import netbsd
 from lurker_lab.environment.profiles import load_profile
 
 
-EXPECTED = netbsd.expected("builder")
+EXPECTED = netbsd.expected("builder", "builder")
 
 
 class NetBSDSettingsTests(unittest.TestCase):
@@ -85,6 +85,34 @@ class NetBSDSettingsTests(unittest.TestCase):
             self.assertEqual(prepare(identity, directory, apply=True), ([], EXPECTED))
             os.chown.assert_called_once_with(device, 0, group.gr_gid)
             os.lchown.assert_called_once_with(link, 0, group.gr_gid)
+
+            # Keep a private supplementary group already in use and the native symlink.
+            groups[1700] = SimpleNamespace(gr_gid=1700, gr_name="puffs", gr_mem=["builder"])
+            groups[0] = SimpleNamespace(gr_gid=0, gr_name="wheel", gr_mem=["builder"])
+            device.lstat().st_gid = 1700
+            link.lstat().st_gid = 0
+            link.lstat().st_mode = stat.S_IFLNK | 0o777
+            group.gr_mem.append("other")
+            steps, current = prepare(identity, directory, apply=True)
+            self.assertEqual(steps, [])
+            self.assertEqual(current["access_group"], "puffs")
+            self.assertEqual(netbsd.puffs_capability(current)["status"], "ready")
+            self.assertEqual(current["link_group"], "wheel")
+            self.assertEqual(current["link_mode"], 0o777)
+            groups[1700].gr_mem.append("other")
+            self.assertFalse(snapshot(identity)["private_group"])
+            group.gr_mem.remove("other")
+            group.gr_name = "dedicated"
+            steps, current = prepare(identity, directory, apply=True)
+            self.assertEqual(current["device_group"], "dedicated")
+            self.assertEqual(current["access_group"], "dedicated")
+            self.assertEqual(netbsd.puffs_capability(current)["status"], "ready")
+            os.lchown.assert_called_once()
+            os.lchmod.assert_called_once()
+            os.chmod.assert_called_once()
+            link.lstat().st_uid = 500
+            with self.assertRaises(AssertionError):
+                snapshot(identity, "apply")
 
     def test_doctor_displays_only_mismatched_puffs_settings(self):
         observed = dict(EXPECTED, device_group="unmapped GID 1000", device_mode=0o600, at_boot=None)
