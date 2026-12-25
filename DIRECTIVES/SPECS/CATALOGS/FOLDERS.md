@@ -11,6 +11,9 @@ for platform coverage.
 
 Use [stable upstream releases](../DEVELOPMENT.md#encryption-sources)
 for portable engines. Keep format settings separate from engine versions.
+For each Lurker release, select the latest stable CryFS 1.x tag as the
+base for the `lurker` branch of `lkngn-cryfs`. Exclude prereleases, upstream
+`main` and CryFS 2.x from routine updates.
 
 | Method | New directory profile |
 | --- | --- |
