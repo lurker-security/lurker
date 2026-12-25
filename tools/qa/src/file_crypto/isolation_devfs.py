@@ -6,6 +6,10 @@ from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.checks.native_probe import native_query
 
 
+# DragonFly reports at most 79 bytes of the complete mountpoint.
+ROOT_BASE = '/srv/build/lurker/protected/lab/e11'
+
+
 def device_query(journal, argv):
     from pathlib import Path
     argv = [str(root_path(Path(argv[0]).resolve(strict=True))), *argv[1:]]
@@ -166,9 +170,11 @@ def prepare_file_devfs(journal, root):
     if system not in {'FreeBSD', 'DragonFly'} or os.geteuid() != 0:
         raise ValueError('private devfs requires the native BSD administrator')
     journal, root = root_path(journal, True), root_path(root, True)
-    if (journal.parent != Path('/srv/build/lurker/protected/lab/file-roots') or root != journal / 'root'
+    if (journal.parent != Path(ROOT_BASE) or root != journal / 'root'
             or re.fullmatch('[a-f0-9]{32}', journal.name) is None):
         raise ValueError('private devfs requires its fixed owned transaction root')
+    if system == 'DragonFly' and len(os.fsencode(root / 'dev')) > 79:
+        raise ValueError('The private devfs path exceeds the DragonFly mount name limit')
     if (journal / 'device.intent.json').exists():
         raise ValueError('private devfs preparation requires original ownership reconciliation')
     sources = native_file_devices()

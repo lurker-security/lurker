@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.file_crypto.isolation_devices import FILE_DEVICE_MODES
-from lurker_lab.suites.file_crypto.isolation_devfs import device_mounts, device_rulesets, devfs_view, inspect_file_devfs, prepare_file_devfs, retire_file_devfs
+from lurker_lab.suites.file_crypto.isolation_devfs import ROOT_BASE, device_mounts, device_rulesets, devfs_view, inspect_file_devfs, prepare_file_devfs, retire_file_devfs
 
 
 class IsolationDevfsControls(unittest.TestCase):
@@ -15,6 +15,13 @@ class IsolationDevfsControls(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
         (self.root / 'dev').mkdir()
+
+    def test_dragonfly_can_report_the_entire_private_mountpoint(self):
+        from lurker_lab.suites.file_crypto.isolation_program import administrator_source
+        point = Path(ROOT_BASE) / ('a'*32) / 'root/dev'
+        self.assertLessEqual(len(str(point).encode()), 79)
+        for phase in ('lifecycle', 'file-case'):
+            self.assertIn(repr(ROOT_BASE), administrator_source('DragonFly', phase))
 
     def test_mount_inventory_requires_complete_unambiguous_native_rows(self):
         valid = '/dev/ada0p2 / ufs rw 1 1\ndevfs /owned/root/dev devfs rw 0 0\n/dev/boot /boot ufs rw 2 2\n'

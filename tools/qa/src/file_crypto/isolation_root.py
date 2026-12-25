@@ -17,15 +17,12 @@ from .file_discovery import absent_candidates
 from .isolation_files import copy_runtime_file
 from .isolation_input import public_input_bytes, seed_public_input
 from .isolation_devices import create_file_devices, device_tree_records
-from .isolation_devfs import devfs_view, inspect_devfs_lease, inspect_file_devfs, prepare_file_devfs, retire_file_devfs
+from .isolation_devfs import ROOT_BASE, devfs_view, inspect_devfs_lease, inspect_file_devfs, prepare_file_devfs, retire_file_devfs
 from .isolation_references import root_references
 from .isolation_spec import validate_isolation_spec
 from .isolation_authority import guard_owner, root_directory, root_path
 from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.common.checks.native_probe import native_query
-
-
-ROOT_BASE = '/srv/build/lurker/protected/lab/file-roots'
 
 
 def root_record(path):
