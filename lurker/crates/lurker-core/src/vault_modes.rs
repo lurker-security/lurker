@@ -479,6 +479,22 @@ impl Preflight {
 mod tests {
     use super::*;
     #[test]
+    fn linux_luks_uses_system_cryptsetup_for_privileged_access_and_all_creation() {
+        for kind in [Kind::Luks1, Kind::Luks] {
+            for action in [Operation::Create, Operation::Unlock, Operation::Mount, Operation::Close] {
+                let native = policy("linux", action, kind, Mode::Privileged, None);
+                assert_eq!(native.backend, Some("cryptsetup"));
+                assert!(!native.dependencies.contains(&"lurker-luks"));
+                if action != Operation::Close {
+                    assert!(native.dependencies.contains(&"cryptsetup"));
+                }
+            }
+            let user = policy("linux", Operation::Create, kind, Mode::Unprivileged, None);
+            assert!(user.dependencies.contains(&"cryptsetup"));
+        }
+    }
+
+    #[test]
     fn policy_matrix_is_per_method_and_authority() {
         use Kind::*;
         for (os, kind, privileged, user) in [

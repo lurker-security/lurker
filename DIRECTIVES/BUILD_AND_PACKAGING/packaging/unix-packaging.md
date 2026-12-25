@@ -115,6 +115,11 @@ for the [bundled engines](../../SPECS/CATALOGS/PLATFORMS.md#request-routing).
 Missing required tools, runtimes, notices, provenance or shared libraries
 block packaging. Runtime qualification is separate.
 
+For [Linux LUKS](../../SPECS/DEVELOPMENT.md#linux-luks), leave the
+`cryptsetup` executable to the distribution. Only the unprivileged
+`lurker-luks` worker links the private patched library. Full Linux packages
+include this worker. A privileged-only stage needs no private LUKS artifact.
+
 Record the FUSE requirements per backend. On Linux, CryFS needs FUSE 2
 (`libfuse.so.2` and `fusermount`). Cryptomator and unprivileged VeraCrypt
 need FUSE 3 and `fusermount3`. gocryptfs accepts either Linux mount helper
@@ -142,6 +147,7 @@ Record mode is a build-caller attestation linking hashes to the verified clean s
 
 Backend build entry points (no installation):
 
+- Linux LUKS uses `tools/build/backends/build-linux-luks.py` for the unprivileged file worker.
 - Linux VeraCrypt uses `tools/build/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone.
 - gocryptfs and stable CryFS: `tools/build/backends/build-folder-backends.py`.
 - Cryptomator and reduced private JRE: `tools/build/backends/build-cryptomator.py`.
@@ -154,7 +160,13 @@ JAR digests and runtime bridge check. Unix staging verifies the actual Maven
 modules against the dependency lock and binds the patch inputs and outputs to
 the verified Lurker source.
 
-Artifact arguments are repeated `--backend KIND=DIRECTORY`. Supported kinds are `veracrypt-create`, `veracrypt-userspace`, `veracrypt-bsd`, `gocryptfs`, `cryfs`, `cryptomator`. The userspace payload includes its creator; do not supply the creator twice. Folder builder aggregate directories are accepted: only the named executable, its manifest and its notices are copied. Full userspace/BSD VeraCrypt and Cryptomator preserve nested assets and internal relative symlinks.
+Repeat `--backend KIND=DIRECTORY` for each artifact. Supported kinds are
+`luks-userspace`, `veracrypt-create`, `veracrypt-userspace`, `veracrypt-bsd`,
+`gocryptfs`, `cryfs` and `cryptomator`. The VeraCrypt userspace payload includes
+its creator. Supply the creator only once. Folder builder aggregate directories
+are accepted. Only the named executable, its manifest and its notices are copied.
+Full userspace/BSD VeraCrypt and Cryptomator preserve nested assets and internal
+relative symlinks.
 
 The creator's `creator-source.json` records the binary, revision and patch.
 Check `gocryptfs.json` and `cryfs.json` against the selected revision, platform,

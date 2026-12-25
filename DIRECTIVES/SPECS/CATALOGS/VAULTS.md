@@ -112,6 +112,13 @@ file owner or a filesystem without leases can require this fallback.
 
 ## Linux Unprivileged LUKS
 
+The [system-first policy](../DEVELOPMENT.md#linux-luks) limits private
+cryptsetup code to the login-user worker. The public library can retrieve
+a volume key but does not expose the worker's validated header structures
+or its `crypt_storage_*` sector I/O functions. The worker uses these internal
+interfaces to check the layout and serve reads and writes without a
+privileged mapping.
+
 - The login user creates a private regular file, fills it with random data,
   runs the system `cryptsetup luksFormat` and verifies the resulting profile.
   The [private worker](../../../lurker/native/linux/luks/README.md) uses

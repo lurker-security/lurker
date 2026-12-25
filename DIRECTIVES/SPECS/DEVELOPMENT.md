@@ -53,6 +53,19 @@ compare the recovered contents with the original.
   Include the upstream source, preferably the latest stable release, and
   build it into Lurker or a private backend. Users need no separate install.
 
+### Linux LUKS
+
+Use the distribution's `cryptsetup` and supported system libraries wherever
+they provide the required operation. Privileged LUKS1 and LUKS2 always use
+system `cryptsetup` and dm-crypt. Never elevate a bundled LUKS implementation
+or use one as a fallback. Both modes use system `cryptsetup` to format headers.
+
+Keep bundled LUKS code to the minimum required for
+[unprivileged file access](CATALOGS/VAULTS.md#linux-unprivileged-luks).
+Document the missing system capability for each exception. Recheck the
+public API when updating cryptsetup and remove private code as soon as a
+system implementation preserves the same access and safety guarantees.
+
 ## Filesystem sources
 
 Prefer OS drivers and the latest stable tools in the target's official

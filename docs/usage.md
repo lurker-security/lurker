@@ -98,8 +98,11 @@ lurker session status private
 lurker close private
 ```
 
-- Linux defaults to privileged LUKS1 and LUKS2. VeraCrypt prefers the
-  login-user route when available. Only native Linux LUKS accepts `--tag`.
+- Linux defaults to privileged LUKS1 and LUKS2 using the system's
+  `cryptsetup` and dm-crypt. Both modes use system `cryptsetup` to create
+  LUKS headers. Only unprivileged file access uses the bundled LUKS worker.
+  VeraCrypt prefers the login-user route when available. Only native Linux
+  LUKS accepts `--tag`.
 - For unprivileged Linux access, run without `sudo`. Enable FUSE and install
   the [LUKS worker](../lurker/native/linux/luks/README.md) or the private
   VeraCrypt engine. Creation and mounting also need `lurker-fs`. Opening
