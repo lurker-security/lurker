@@ -228,7 +228,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <div class="controls"><label for="filter">Find an action, method or option</label><input id="filter" type="search" placeholder="e.g. metadataDump, pefs testKey, --recipient" autocomplete="off"><span id="filter-status" role="status" aria-live="polite"></span></div>
 <div class="legend"><span><strong>[ ]</strong> Optional argument</span><span><strong>1. 2.</strong> Run in order, continuing only on success</span><span><strong>Lurker</strong> Managed by Lurker</span><span><strong>—</strong> Action does not apply</span></div>
 <section id="disk">
-<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="17">17 rows · 9 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
+<div class="section-heading"><h2>Vaults · disks, partitions and containers</h2><span class="count" data-total="17">17 actions · 7 methods</span><a class="back" href="#commands">Search</a><a class="back" href="#cli-action-reference">All actions</a></div>
 <p class="section-note">Open mounts the vault unless you specify <code>--no-mount</code>. Close unmounts if needed and locks the vault. If locking fails, release any remaining handles and retry Close by source.</p>
 <details>
 <summary>Command placeholders, encryption methods and shared options</summary>
@@ -253,8 +253,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/cryptsetup.md">LUKS1</a><small>cryptsetup 2.8.9</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/cryptsetup.md">LUKS2</a><small>cryptsetup 2.8.9</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/veracrypt.md">VeraCrypt</a><small>1.26.31 / DragonFly tcplay</small></th>
-<th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/hdiutil.md">Apple Encryption (files)</a><small>hdiutil / diskutil image</small></th>
-<th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/diskutil-apfs.md">Apple Encryption (APFS devices)</a><small>diskutil apfs</small></th>
+<th scope="col"><a href="usage.md#apple-encryption-targets">Apple Encryption</a><small><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/hdiutil.md">hdiutil</a> / <a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/diskutil-apfs.md">diskutil apfs</a></small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/geli.md">GELI</a><small>geli / geom eli</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/cgd.md">CGD</a><small>cgdconfig</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/softraid.md">softraid CRYPTO</a><small>bioctl</small></th>
@@ -272,8 +271,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>cryptsetup luksFormat <span>--type</span> luks1 DEV</code></li><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mkfs.btrfs /dev/mapper/NAME</code></li><li><code>cryptsetup close NAME</code></li></ol></td>
 <td class="method"><ol><li><code>cryptsetup luksFormat <span>--type</span> luks2 DEV</code></li><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mkfs.btrfs /dev/mapper/NAME</code></li><li><code>cryptsetup close NAME</code></li></ol></td>
 <td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t <span>--create</span> VOLUME <span>--size</span> SIZE <span>--volume-type</span> normal <span>--encryption</span> AES <span>--hash</span> SHA-512 <span>--filesystem</span> exFAT</code><small>File example. For a device, omit --size.</small><strong>DragonFly tcplay</strong><ol><li><code>tcplay <span>--create</span> <span>--device</span> DEV <span>--cipher</span> AES-256-XTS <span>--pbkdf-prf</span> SHA512-VC</code></li><li><code>tcplay <span>--map</span> NAME <span>--device</span> DEV</code></li><li><code>newfs /dev/mapper/NAME</code></li><li><code>tcplay <span>--unmap</span> NAME</code></li></ol></td>
-<td class="method"><code>hdiutil create -size SIZE -type UDIF -fs APFS -volname LABEL -encryption AES-256 IMAGE</code></td>
-<td class="method"><code>diskutil apfs addVolume CONTAINER APFS LABEL -passprompt -nomount</code><small>Lurker first creates a new APFS container on the selected data partition.</small></td>
+<td class="method" data-aliases="files dmg hdiutil devices apfs diskutil"><strong>Vault file</strong><code>hdiutil create -size SIZE -type UDIF -fs APFS -volname LABEL -encryption AES-256 IMAGE</code><strong>APFS device</strong><code>diskutil apfs addVolume CONTAINER APFS LABEL -passprompt -nomount</code><small>Lurker first creates a new APFS container on the selected data partition.</small></td>
 <td class="method"><ol><li><code>geli init -e AES-XTS -l 256 PROVIDER</code></li><li><code>geli attach PROVIDER</code></li><li><code>newfs -U PROVIDER.eli</code></li><li><code>geli detach PROVIDER</code></li></ol></td>
 <td class="method"><ol><li><code>cgdconfig -g -k argon2id -V ffs -o PARAMS aes-xts 512</code></li><li><code>cgdconfig -V re-enter CGD DEV PARAMS</code></li><li><code>newfs -I -O 2 RAW_CGD</code></li><li><code>cgdconfig -u CGD</code></li></ol></td>
 <td class="method"><ol><li><code>bioctl -c C -l CHUNK softraid0</code></li><li><code>disklabel -E DISK</code></li><li><code>newfs -O 2 RAW_PART</code></li><li><code>bioctl -d DISK</code></li></ol><small>Create partition a for FFS on the new virtual disk in the label editor.</small></td>
@@ -289,8 +287,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mount /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
 <td class="method"><ol><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mount /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
 <td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t VOLUME MOUNTPOINT</code><strong>DragonFly tcplay</strong><ol><li><code>tcplay <span>--map</span> NAME <span>--device</span> DEV</code></li><li><code>mount -t ufs /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
-<td class="method"><code>hdiutil attach IMAGE -mountpoint MOUNTPOINT</code></td>
-<td class="method"><code>diskutil apfs unlockVolume VOLUME -mountpoint MOUNTPOINT</code></td>
+<td class="method" data-aliases="files dmg hdiutil devices apfs diskutil"><strong>Vault file</strong><code>hdiutil attach IMAGE -mountpoint MOUNTPOINT</code><strong>APFS device</strong><code>diskutil apfs unlockVolume VOLUME -mountpoint MOUNTPOINT</code></td>
 <td class="method"><ol><li><code>geli attach PROVIDER</code></li><li><code>mount -t ufs PROVIDER.eli MOUNTPOINT</code></li></ol></td>
 <td class="method"><ol><li><code>cgdconfig CGD DEV PARAMS</code></li><li><code>mount -t ffs BLOCK_CGD MOUNTPOINT</code></li></ol></td>
 <td class="method"><ol><li><code>bioctl -c C -l CHUNK softraid0</code></li><li><code>mount -t ffs PART MOUNTPOINT</code></li></ol></td>
@@ -304,8 +301,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryptsetup open <span>--type</span> luks DEV NAME</code></td>
 <td class="method"><code>cryptsetup open <span>--type</span> luks DEV NAME</code></td>
 <td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t <span>--filesystem=none</span> VOLUME</code><strong>DragonFly tcplay</strong><code>tcplay <span>--map</span> NAME <span>--device</span> DEV</code></td>
-<td class="method"><code>hdiutil attach IMAGE -nomount</code></td>
-<td class="method"><code>diskutil apfs unlockVolume VOLUME -nomount</code></td>
+<td class="method" data-aliases="files dmg hdiutil devices apfs diskutil"><strong>Vault file</strong><code>hdiutil attach IMAGE -nomount</code><strong>APFS device</strong><code>diskutil apfs unlockVolume VOLUME -nomount</code></td>
 <td class="method"><code>geli attach PROVIDER</code></td>
 <td class="method"><code>cgdconfig CGD DEV PARAMS</code></td>
 <td class="method"><code>bioctl -c C -l CHUNK softraid0</code></td>
@@ -322,8 +318,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>cryptsetup close NAME</code></li></ol><small>Force depends on filesystem support. A busy mapping can still block closure. Deferred removal does not count as Closed.</small></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>cryptsetup close NAME</code></li></ol><small>Force depends on filesystem support. A busy mapping can still block closure. Deferred removal does not count as Closed.</small></td>
 <td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t <span>[--force]</span> <span>--unmount</span> VOLUME</code><strong>DragonFly tcplay</strong><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>tcplay <span>--unmap</span> NAME</code></li></ol></td>
-<td class="method"><code>hdiutil detach DEVICE [-force]</code></td>
-<td class="method"><code>diskutil apfs lockVolume VOLUME</code><strong>Busy mount with --force</strong><code>diskutil unmount force VOLUME</code></td>
+<td class="method" data-aliases="files dmg hdiutil devices apfs diskutil"><strong>Vault file</strong><code>hdiutil detach DEVICE [-force]</code><strong>APFS device</strong><code>diskutil apfs lockVolume VOLUME</code><strong>Busy mount with --force</strong><code>diskutil unmount force VOLUME</code></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>geli detach [-f] PROVIDER</code></li></ol></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>cgdconfig -u CGD</code></li></ol></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
@@ -340,8 +335,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>dmsetup ls <span>--target</span> crypt</code></li><li><code>cryptsetup status NAME</code></li><li><code>findmnt <span>--source</span> /dev/mapper/NAME</code></li></ol><small>Check each mapping and use the LUKS1 entries. An unmounted mapping has no mountpoint.</small></td>
 <td class="method"><ol><li><code>dmsetup ls <span>--target</span> crypt</code></li><li><code>cryptsetup status NAME</code></li><li><code>findmnt <span>--source</span> /dev/mapper/NAME</code></li></ol><small>Check each mapping and use the LUKS2 entries. An unmounted mapping has no mountpoint.</small></td>
 <td class="method"><code>veracrypt -t <span>--list</span> <span>--verbose</span></code></td>
-<td class="method"><ol><li><code>hdiutil info</code></li><li><code>hdiutil isencrypted IMAGE</code></li></ol><small>Check each attached image path and select encrypted images.</small></td>
-<td class="method"><code>diskutil apfs list</code><small>Select encrypted volumes shown as unlocked.</small></td>
+<td class="method" data-aliases="files dmg hdiutil devices apfs diskutil"><strong>Vault file</strong><ol><li><code>hdiutil info</code></li><li><code>hdiutil isencrypted IMAGE</code></li></ol><small>Check each attached image path and select encrypted images.</small><strong>APFS device</strong><code>diskutil apfs list</code><small>Select encrypted volumes shown as unlocked.</small></td>
 <td class="method"><code>geli list</code></td>
 <td class="method"><code>cgdconfig -lv</code></td>
 <td class="method"><code>bioctl softraid0</code><small>Select CRYPTO volumes.</small></td>
@@ -357,7 +351,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryptsetup luksAddKey <span>--new-key-slot</span> N DEV</code><small>Omit --new-key-slot N to select a free slot automatically.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><ol><li><code>geli dump PROVIDER</code></li><li><code>geli setkey -n N PROVIDER</code></li></ol><small>Choose an unused N. Selecting an occupied slot replaces its credential.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
@@ -370,7 +363,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </td>
 <td class="method"><code>cryptsetup luksKillSlot <span>--verify-passphrase</span> DEV N</code><small>Authenticate with a different usable slot.</small></td>
 <td class="method"><code>cryptsetup luksKillSlot <span>--verify-passphrase</span> DEV N</code><small>Authenticate with a different usable slot.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><ol><li><code>geli attach -C -n K PROVIDER</code></li><li><code>geli delkey -n N PROVIDER</code></li></ol><small>Verify the surviving slot K first. N is the other slot.</small></td>
@@ -388,8 +380,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>cryptsetup luksAddKey <span>--key-slot</span> N <span>--new-key-slot</span> K DEV</code></li><li><code>cryptsetup open <span>--type</span> luks <span>--test-passphrase</span> <span>--key-slot</span> K DEV</code></li><li><code>cryptsetup luksKillSlot <span>--verify-passphrase</span> DEV N</code></li></ol><small>Only retire N after verifying K. Authenticate removal with the replacement credential.</small></td>
 <td class="method"><ol><li><code>cryptsetup luksAddKey <span>--key-slot</span> N <span>--new-key-slot</span> K DEV</code></li><li><code>cryptsetup open <span>--type</span> luks <span>--test-passphrase</span> <span>--key-slot</span> K DEV</code></li><li><code>cryptsetup luksKillSlot <span>--verify-passphrase</span> DEV N</code></li></ol><small>Only retire N after verifying K. Authenticate removal with the replacement credential.</small><strong>KDF upgrade</strong><code>cryptsetup luksConvertKey --key-slot N --pbkdf argon2id DEV</code><small>Keep a current backup. The passphrase stays the same.</small></td>
 <td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t <span>--change</span> VOLUME</code><strong>DragonFly tcplay</strong><code>tcplay <span>--modify</span> <span>--device</span> DEV</code></td>
-<td class="method"><code>hdiutil chpass IMAGE</code></td>
-<td class="method"><code>diskutil apfs changePassphrase VOLUME -user disk</code></td>
+<td class="method" data-aliases="files dmg hdiutil devices apfs diskutil"><strong>Vault file</strong><code>hdiutil chpass IMAGE</code><strong>APFS device</strong><code>diskutil apfs changePassphrase VOLUME -user disk</code></td>
 <td class="method"><code>geli setkey -n N PROVIDER</code><small>Select the occupied slot to replace.</small></td>
 <td class="method"><ol><li><code>cgdconfig -G -k argon2id -o NEW_PARAMS PARAMS</code></li><li><code>cgdconfig -V ffs CGD DEV NEW_PARAMS</code></li><li><code>cgdconfig -u CGD</code></li><li><code>mv NEW_PARAMS PARAMS</code></li></ol><small>For an inactive FFS vault. Replace the file only after a successful check. Old copies still work with the old password.</small></td>
 <td class="method"><code>bioctl -P DISK</code></td>
@@ -403,8 +394,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryptsetup open <span>--type</span> luks <span>--test-passphrase</span> <span>--key-slot</span> N DEV</code><small>Omit --key-slot N to try any eligible slot.</small></td>
 <td class="method"><code>cryptsetup open <span>--type</span> luks <span>--test-passphrase</span> <span>--key-slot</span> N DEV</code><small>Omit --key-slot N to try any eligible slot.</small></td>
 <td class="method"><strong>Linux</strong><code>cryptsetup open --type tcrypt --veracrypt --test-passphrase DEV</code><strong>DragonFly tcplay</strong><code>tcplay <span>--info</span> <span>--device</span> DEV</code><small>Authenticates the header without creating a mapping.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>diskutil apfs unlockVolume VOLUME -verify</code></td>
+<td class="method" data-aliases="devices apfs diskutil"><strong>APFS device</strong><code>diskutil apfs unlockVolume VOLUME -verify</code></td>
 <td class="method"><code>geli attach -C PROVIDER</code><small>Use -n N to select a specific slot.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
@@ -418,8 +408,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
+<td class="method" data-aliases="files dmg hdiutil devices apfs diskutil"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
@@ -433,7 +422,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
@@ -449,8 +437,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryptsetup luksDump DEV</code><small>Slot IDs 0–7.</small></td>
 <td class="method"><strong>Text</strong><code>cryptsetup luksDump DEV</code><strong>JSON</strong><code>cryptsetup luksDump <span>--dump-json-metadata</span> DEV</code><small>Slot IDs 0–31, subject to header space.</small></td>
 <td class="method"><strong>VeraCrypt Unix</strong><code>veracrypt -t <span>--volume-properties</span> VOLUME</code><small>Requires an active volume.</small><strong>DragonFly tcplay</strong><code>tcplay <span>--info</span> <span>--device</span> DEV</code></td>
-<td class="method"><code>hdiutil imageinfo IMAGE</code></td>
-<td class="method"><ol><li><code>diskutil info VOLUME</code></li><li><code>diskutil apfs listCryptoUsers VOLUME</code></li></ol></td>
+<td class="method" data-aliases="files dmg hdiutil devices apfs diskutil"><strong>Vault file</strong><code>hdiutil imageinfo IMAGE</code><strong>APFS device</strong><ol><li><code>diskutil info VOLUME</code></li><li><code>diskutil apfs listCryptoUsers VOLUME</code></li></ol></td>
 <td class="method"><code>geli dump PROVIDER</code><small>Two slots, numbered 0 and 1.</small></td>
 <td class="method"><strong>Lurker</strong><small>Read the algorithm, key length and derivation settings from the associated parameters file. Omit secret material.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
@@ -465,7 +452,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryptsetup luksHeaderBackup DEV <span>--header-backup-file</span> FILE</code></td>
 <td class="method"><code>veracrypt -t <span>--backup-headers</span> VOLUME</code><small>Choose the output file at the prompt.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><code>geli backup PROVIDER FILE</code></td>
 <td class="method"><strong>Lurker</strong><small>Save the original <code>.cgdparams</code> including its salt. Keep the password separately.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
@@ -479,7 +465,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryptsetup luksHeaderRestore DEV <span>--header-backup-file</span> FILE</code></td>
 <td class="method"><code>cryptsetup luksHeaderRestore DEV <span>--header-backup-file</span> FILE</code></td>
 <td class="method"><code>veracrypt -t <span>--restore-headers</span> VOLUME</code><small>Select the external backup at the prompt.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><code>geli restore FILE PROVIDER</code></td>
 <td class="method"><strong>Lurker</strong><small>Restore the original parameters for this backing device. Generating a new salt changes the derived key.</small></td>
@@ -498,7 +483,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="vault-benchmark">
 <th scope="row"><code>benchmark</code><small>Performance</small></th>
@@ -509,8 +493,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryptsetup benchmark</code><small>Cipher and derivation tests only. Lurker also times the full workflow.</small></td>
 <td class="method"><code>cryptsetup benchmark</code><small>Cipher and derivation tests only. Lurker also times the full workflow.</small></td>
 <td class="method"><strong>Lurker</strong><small>Time the full workflow. For cipher throughput, use Tools → Benchmark in the VeraCrypt desktop app.</small></td>
-<td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
+<td class="method" data-aliases="files dmg hdiutil devices apfs diskutil"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
@@ -525,8 +508,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>cryptsetup luksDump FILE</code><small>Inspect the saved header. Lurker also compares the backup with the source. A readable header alone cannot prove recovery.</small></td>
 <td class="method"><code>cryptsetup luksDump FILE</code><small>Inspect the saved header. Lurker also compares the backup with the source. A readable header alone cannot prove recovery.</small></td>
 <td class="method"><strong>Lurker</strong><small>On Linux, authenticate a temporary header copy. The source match remains unverified. Other platforms check length only.</small></td>
-<td class="method"><code>hdiutil verify IMAGE</code><small>Requires a stored checksum. This check covers the image, not the mounted filesystem.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
+<td class="method" data-aliases="files dmg hdiutil"><strong>Vault file</strong><code>hdiutil verify IMAGE</code><small>Requires a stored checksum. This check covers the image, not the mounted filesystem.</small></td>
 <td class="method"><strong>Lurker</strong><small>Check saved provider metadata and compare its recorded geometry with the source.</small></td>
 <td class="method"><strong>Lurker</strong><small>Check the saved parameters against the original configuration where available. A valid parameter file alone cannot prove access.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
@@ -881,11 +863,10 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 const input = document.getElementById('filter');
 const methodNames = new Set();
 const sections = [...document.querySelectorAll('main section')].map(section => {
-  const headings = [...section.querySelectorAll('thead th a')].map(link => {
+  const headings = [...section.querySelectorAll('thead th > a')].map(link => {
     const names = link.textContent.toLowerCase().split(/\W+/);
     if (names.some(name => /^luks[12]$/.test(name))) names.push('luks');
     if (names.includes('veracrypt')) names.push('vc', 'tcplay');
-    if (names.includes('apple') && names.includes('files')) names.push('dmg');
     for (const name of names) methodNames.add(name);
     return { cell: link.closest('th'), names };
   });
@@ -897,7 +878,14 @@ const sections = [...document.querySelectorAll('main section')].map(section => {
     const exclusiveOptions = new Map([...row.querySelectorAll('td[data-exclusive-option]')].map(cell =>
       [cell.dataset.exclusiveOption, headings[cell.cellIndex - 2].names]
     ));
-    return { row, action, content, exclusiveOptions, names: methods.flatMap(method => method.names) };
+    const names = methods.flatMap(method => method.names);
+    for (const cell of row.querySelectorAll('td[data-aliases]')) {
+      for (const alias of cell.dataset.aliases.split(' ')) {
+        methodNames.add(alias);
+        names.push(alias);
+      }
+    }
+    return { row, action, content, exclusiveOptions, names };
   });
   return { id: section.id, rows, count: section.querySelector('.count'), methods: headings.length };
 });
