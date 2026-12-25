@@ -12,7 +12,7 @@ from lurker_lab.suites.storage.payload_spec import storage_sources
 
 
 class MacDirectoryCaseControls(unittest.TestCase):
-    def admit_exfat(self, executable):
+    def admit_exfat(self, executable, *, bundled=True):
         work = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.case = Mock(work=work, recipe=macos_directory_recipe('cryfs'), retained=[])
         self.case.block.side_effect = CaseBlocked('missing helper')
@@ -20,6 +20,8 @@ class MacDirectoryCaseControls(unittest.TestCase):
         member = 'Contents/Helpers/fuse-exfat-macfuse'
         self.driver = {'path': app + member, 'sha256': 'b' * 64}
         installed = {'path': app + 'Contents/MacOS/lurker', 'files': {member: {'mode': 0o755, 'sha256': 'b' * 64}}}
+        if not bundled:
+            installed['files'].clear()
         self.enterContext(patch.object(macos_image_case, 'installed_candidate', return_value=installed['path']))
         self.enterContext(patch.object(directory, 'prepare_storage_case_inputs'))
         self.enterContext(patch.object(directory, 'sha256_file', return_value='a' * 64))
@@ -38,6 +40,14 @@ class MacDirectoryCaseControls(unittest.TestCase):
     def test_unusable_fuse_t_blocks_before_backing_creation(self):
         with self.assertRaises(CaseBlocked):
             self.admit_exfat(False)
+        self.assertEqual(self.case.block.call_args.args[1]['unavailable'], ['fuse-t'])
+        self.case.operation.assert_not_called()
+
+    def test_absent_exfat_tool_names_the_bundled_driver(self):
+        with self.assertRaises(CaseBlocked):
+            self.admit_exfat(True, bundled=False)
+        self.assertEqual(self.case.block.call_args.args[1]['unavailable'], ['fuse-exfat-macfuse'])
+        self.admin.assert_not_called()
         self.case.operation.assert_not_called()
 
     def test_m03_cases_bind_the_distinct_plain_backings_and_verified_inputs(self):

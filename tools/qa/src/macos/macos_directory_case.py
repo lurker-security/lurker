@@ -75,24 +75,29 @@ class MacDirectoryLifecycle(MacImageLifecycle):
                 self.driver = filesystem_tool(state['installed'], name)
             else:
                 self.driver = dict(zip(('path', 'sha256'), administrator_file(GUARDIAN_PREFIX.parent / name)))
+            name = 'fuse-t'
             helper = dict(zip(('path', 'sha256'), administrator_file(FUSE_T_HELPER)))
             if not os.access(helper['path'], os.X_OK):
                 raise ValueError('The installed FUSE-T helper is not executable')
             self.formatter = HDIUTIL
             if self.filesystem == 'ext4':
+                name = 'mkfs.ext4'
                 self.formatter = str(next(path.resolve(strict=True) for path in (
                     Path('/opt/homebrew/opt/e2fsprogs/sbin/mkfs.ext4'), Path('/usr/local/opt/e2fsprogs/sbin/mkfs.ext4'))
                     if path.is_file() and os.access(path, os.X_OK)))
             elif self.filesystem == 'ufs2':
-                self.formatter, _ = administrator_file(GUARDIAN_PREFIX.parent / 'ufs2tool')
+                name = 'ufs2tool'
+                self.formatter, _ = administrator_file(GUARDIAN_PREFIX.parent / name)
+                name = DRIVERS[self.filesystem]
                 capabilities = load_json(self.native('ufs2-backing-capabilities', [self.driver['path'], '--lurker-capabilities']))
                 if not macos_ufs2_capabilities(capabilities):
                     raise ValueError('trusted UFS2 driver lacks the native write and directory protocols')
                 case.add_evidence('ufs2-backing-capabilities', capabilities)
-        except (OSError, StopIteration, ValueError):
+        except (OSError, StopIteration, ValueError) as error:
             if case.retained:
                 case.check('directory-drivers-ready', False)
-            case.block('setup', {'capability': 'host-native-directory-backing', 'problem': 'native formatter or driver unavailable'})
+            case.block('setup', {'capability': 'host-native-directory-backing', 'unavailable': [name],
+                                 'problem': str(error) or 'Formatter not found'})
         case.add_evidence('directory-drivers', {'backing': self.driver, 'fuse-t': helper,
                                               'formatter': {'path': self.formatter, 'sha256': sha256_file(self.formatter)}})
         case.check('directory-drivers-ready', True)
