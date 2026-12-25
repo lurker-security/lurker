@@ -4,6 +4,7 @@ from argparse import ArgumentParser
 from collections import Counter, defaultdict
 import csv
 from dataclasses import asdict
+from hashlib import sha256
 from io import StringIO
 import json
 from pathlib import Path
@@ -17,7 +18,7 @@ EXAMPLE_CSV = ROOT.parent / "conf/test-selection.example.csv"
 sys.path.insert(0, str(ROOT.parent / "common/src"))
 
 from lurker_lab.common.inventory import HOST_IDS, default_site_path, load_site
-from lurker_lab.common.records import atomic_bytes, load_json
+from lurker_lab.common.records import atomic_bytes, json_bytes, load_json
 from lurker_lab.suites.planning.catalog import DIMENSIONS
 from lurker_lab.suites.planning.exclusions import load_exclusions
 from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group
@@ -94,12 +95,13 @@ def render(config=None):
     )
 
 
-def remaining_keys(reports):
+def remaining_keys(reports, current=None):
     """Start with the full report. Subtract terminal results from every pilot."""
     from lurker_lab.suites.reports.verify_package import verified_report
 
     pending = None
     packages = {}
+    recipes = {}
     for path in reports:
         result, files = verified_report(path)
         expected = "qualification" if pending is None else "pilot"
@@ -112,28 +114,44 @@ def remaining_keys(reports):
         if pending is None:
             baseline = revision
             pending = set(rows)
-        elif revision != baseline or not pending.issuperset(rows):
-            raise ValueError("The pilot changed revisions or includes a case outside the remaining selection.")
+        elif revision[1] != baseline[1] or not pending.issuperset(rows):
+            raise ValueError("The pilot changed the product or includes a case outside the remaining selection.")
+        for row in result["cases"]:
+            key = row["key"]
+            if revision == baseline and row["status"] not in {"BLOCKED", "NOT RUN"}:
+                continue
+            stamp = load_json(files[row["data"]])["recipe_sha256"] if row.get("data") else None
+            if revision != baseline and (not stamp or recipes.get(key) != stamp):
+                raise ValueError(f"The pilot does not prove the same recipe for {key}.")
+            if stamp and recipes.setdefault(key, stamp) != stamp:
+                raise ValueError(f"The recipe changed for {key}.")
         for row in result["operations"]:
-            if row["id"] == "B05" and row["data"]:
-                checksum = load_json(files[row["data"]])["artifact_sha256"]
+            if row["id"] == "B05":
+                checksum = load_json(files[row["data"]])["artifact_sha256"] if row["data"] else None
+                if revision != baseline and (not checksum or packages.get(row["host"]) != checksum):
+                    raise ValueError(f"The pilot does not prove the same package on {row['host']}.")
                 if checksum and packages.setdefault(row["host"], checksum) != checksum:
                     raise ValueError(f"The package changed on {row['host']}.")
         pending.difference_update(key for key, status in rows.items() if status not in {"BLOCKED", "NOT RUN"})
         del files
+    if current is not None:
+        for key in pending & recipes.keys():
+            if key not in current or sha256(json_bytes(current[key])).hexdigest() != recipes[key]:
+                raise ValueError(f"The current recipe changed for {key}.")
     return pending
 
 
 def selection_csv(config=None, failed_from=None, remaining_from=None):
     """Use the same variant keys and assignment status as the HTML catalog."""
-    selected = remaining_keys(remaining_from) if remaining_from else None
+    cases = selected_cases(config)
+    selected = remaining_keys(remaining_from, cases) if remaining_from else None
     if failed_from is not None:
         from lurker_lab.suites.reports.verify_package import verified_report
 
         results, _ = verified_report(failed_from)
         selected = {row["key"] for row in results["cases"] if row["status"] == "FAIL"}
     variants = defaultdict(dict)
-    for key, recipe in selected_cases(config).items():
+    for key, recipe in cases.items():
         host, code, variant = key.split("/", 2)
         mark = assignment_status(case_group(key), recipe)
         if mark == "eligible":

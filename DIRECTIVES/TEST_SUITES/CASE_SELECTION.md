@@ -76,8 +76,10 @@ python tools/qa/generate_inventory.py --csv --failed-from /path/to/report \
 ```
 
 For one CLI cycle, give the full report first. Add each later pilot report
-in order. Use a separate output file. Keep the site configuration, package
-and suite revisions fixed.
+in order. Use a separate output file. Keep the site configuration and
+the package fixed. A correction to the runner can unblock a case during a
+cycle. If the suite revision changes, each pilot must show the same case
+recipe and package digests as the full report. Keep the reports separate.
 
 ```bash
 python tools/qa/generate_inventory.py --csv --config tools/conf/site.toml \

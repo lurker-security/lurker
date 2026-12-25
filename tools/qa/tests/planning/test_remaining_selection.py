@@ -1,5 +1,6 @@
 """Select only unexecuted host and case pairs from the same test cycle."""
 
+from hashlib import sha256
 from pathlib import Path
 from runpy import run_path
 from tempfile import TemporaryDirectory
@@ -40,6 +41,25 @@ class RemainingSelection(unittest.TestCase):
             self.assertEqual(read_selection(output), [key("ubuntu")])
         with patch(verify, side_effect=[self.first, second, report("pilot", dict(ubuntu="ERROR"))]):
             self.assertEqual(generator["remaining_keys"](["one", "two", "three"]), set())
+
+    def test_runner_fix_requires_the_same_recipe_and_package(self):
+        recipe = {"action": "close"}
+        stamp = sha256(json_bytes(recipe)).hexdigest()
+        first = report("qualification", dict(ubuntu="BLOCKED"))
+        later = report("pilot", dict(ubuntu="FAIL"), suite_commit="3"*40)
+        for result, files in (first, later):
+            result["cases"][0]["data"] = "case.json"
+            files["case.json"] = json_bytes(dict(recipe_sha256=stamp))
+        with patch(verify, side_effect=[first, later]):
+            self.assertEqual(generator["remaining_keys"](["one", "two"]), set())
+        with patch(verify, return_value=first), self.assertRaisesRegex(ValueError, "current recipe"):
+            generator["remaining_keys"](["one"], {key("ubuntu"): {"action": "different"}})
+        for field, value in (("case.json", dict(recipe_sha256="c"*64)),
+                             ("installation.json", dict(artifact_sha256=None)),
+                             ("installation.json", dict(artifact_sha256="b"*64))):
+            changed = (later[0], later[1] | {field: json_bytes(value)})
+            with patch(verify, side_effect=[first, changed]), self.assertRaisesRegex(ValueError, "does not prove"):
+                generator["remaining_keys"](["one", "two"])
 
     def test_refuse_wrong_report_or_a_repeat_of_an_executed_case(self):
         for bad in (report("pilot", dict(debian="PASS")), report("pilot", dict(ubuntu="RUNNING")),
