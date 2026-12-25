@@ -64,14 +64,14 @@ pub(crate) fn detect(path: &Path) -> AppResult<Option<&'static str>> {
 }
 
 impl Request {
-    fn file_request(
+    fn run_file_operation(
         &self,
         backend: FileBackend,
         operation: FileOperation,
         input: PathBuf,
         output: PathBuf,
         secrets: &Secrets,
-    ) -> AppResult<FileRequest> {
+    ) -> AppResult<()> {
         if (self.has("key-file") && !matches!(backend, OpenSsl))
             || (self.has("passphrase-file") && !matches!(backend, GnuPg))
         {
@@ -82,19 +82,14 @@ impl Request {
         let enc = operation == FileOperation::Encrypt;
         let replace = self.action == Action::RecipientSet;
         let read_secret = !replace || !enc;
-        let passphrase = if read_secret && self.has("passphrase") {
-            Some(secrets.password(enc)?)
-        } else {
-            None
-        };
         let path = |name: &str| self.path(name).map(Path::to_owned);
-        Ok(FileRequest {
+        let request = FileRequest {
             backend,
             operation,
             input,
             output,
             force: self.has("force"),
-            passphrase,
+            passphrase: None,
             key_file: if read_secret {
                 path("key-file").or_else(|| path("passphrase-file"))
             } else {
@@ -107,7 +102,9 @@ impl Request {
                 vec![]
             },
             certificate: if !enc { path("certificate") } else { None },
-        })
+        };
+        let read = (read_secret && self.has("passphrase")).then_some(|| secrets.password(enc));
+        super::run_with_passphrase(request, read)
     }
 
     pub fn run_file(&self, backend: FileBackend, secrets: &Secrets) -> AppResult<String> {
@@ -153,24 +150,20 @@ impl Request {
                 } else {
                     FileOperation::Decrypt
                 };
-                let req = self.file_request(
+                self.run_file_operation(
                     backend,
                     operation,
                     inputs[0].clone(),
                     output.clone(),
                     secrets,
                 )?;
-                super::run(req, false)?;
                 if self.action == RecipientSet {
-                    super::run(
-                        self.file_request(
-                            backend,
-                            FileOperation::Encrypt,
-                            output,
-                            inputs[1].clone(),
-                            secrets,
-                        )?,
-                        false,
+                    self.run_file_operation(
+                        backend,
+                        FileOperation::Encrypt,
+                        output,
+                        inputs[1].clone(),
+                        secrets,
                     )?;
                 }
                 if let Some(dir) = temp {
@@ -644,6 +637,48 @@ mod tests {
         ] {
             assert!(!public_key_only_message(&packets.map(String::from)));
         }
+    }
+
+    #[test]
+    fn file_actions_check_destination_before_passphrase() {
+        let temp = crate::temporary_fixture().unwrap();
+        let input = temp.path().join("input");
+        let output = temp.path().join("output");
+        let alias = temp.path().join("alias");
+        fs::write(&input, b"payload").unwrap();
+        fs::write(&output, b"original").unwrap();
+        fs::hard_link(&input, &alias).unwrap();
+
+        for method in ["age", "gnupg", "openssl"] {
+            let backend = FileBackend::parse(method).unwrap();
+            for (action, missing) in [
+                ("encrypt", "Enter the new passphrase."),
+                ("decrypt", "Enter the passphrase."),
+            ] {
+                let error = |path: &Path, force: bool| {
+                    let flags = [action, "--method", method, "--passphrase"];
+                    let mut args = flags.map(std::ffi::OsString::from).to_vec();
+                    if force {
+                        args.push("--force".into());
+                    }
+                    args.extend([input.clone().into_os_string(), path.as_os_str().to_owned()]);
+                    Request::parse(&args)
+                        .unwrap()
+                        .run_file(backend, &Secrets::default())
+                        .unwrap_err()
+                        .to_string()
+                };
+                assert!(error(&output, false).starts_with("Output already exists."));
+                assert_eq!(
+                    error(&alias, true),
+                    "Input and output refer to the same file."
+                );
+                assert_eq!(error(&output, true), missing);
+            }
+        }
+        assert_eq!(fs::read(input).unwrap(), b"payload");
+        assert_eq!(fs::read(output).unwrap(), b"original");
+        assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 3);
     }
 
     #[test]
