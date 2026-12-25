@@ -58,10 +58,26 @@ def trusted_path(value, directory=False):
     path = Path(value)
     if not path.is_absolute() or path != path.resolve(strict=True):
         raise ValueError('administrator Mac path is not canonical')
+    # The shared workspace and lock can inherit staff from /opt/srv.
+    # Private transaction directories and app files must still use wheel.
+    import grp
+    import subprocess
+    lock = Path('/opt/srv/build/lurker/protected/lab/active/owner.json')
+    shared = []
     for entry in (path, *path.parents):
         info = entry.lstat()
-        if info.st_uid != 0 or info.st_gid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
+        if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
             raise ValueError('administrator Mac path has an unsafe owner, mode or link')
+        if info.st_gid != 0:
+            if (not entry.is_relative_to('/opt/srv') or entry not in (lock, *lock.parents)
+                    or info.st_gid != grp.getgrnam('staff').gr_gid):
+                raise ValueError('administrator Mac path has an unexpected group')
+            shared.append(str(entry))
+    if shared:
+        acl = subprocess.run(['/bin/ls', '-lde', *shared], capture_output=True, timeout=10,
+                             env={'LC_ALL': 'C', 'PATH': '/usr/bin:/bin'})
+        if acl.returncode or acl.stderr or len(acl.stdout.splitlines()) != len(shared):
+            raise ValueError('Shared Mac paths require an unambiguous mode without an ACL')
     info = path.stat()
     if not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1):
         raise ValueError('administrator Mac path has the wrong type or multiple links')
@@ -69,11 +85,13 @@ def trusted_path(value, directory=False):
 
 
 def trusted_directory(value, mode=0o755):
+    import os
     from pathlib import Path
     path = Path(value)
     if not path.exists():
         trusted_directory(path.parent)
         path.mkdir(mode=mode)
+        os.chown(path, 0, 0, follow_symlinks=False)
         path.chmod(mode)
     return trusted_path(path, True)
 

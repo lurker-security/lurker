@@ -104,6 +104,10 @@ Use the native Apple Python from an administrator-controlled path for privileged
 Do not run the user SDK interpreter or product code as root.
 
 Install the candidate under `/opt/srv/build/lurker/protected/macos-apps/TRANSACTION/Lurker.app`.
+The shared path from `/opt/srv` to the host lock can have group `staff`
+if root owns it, only root can write it and it has no extended ACL.
+Create private transaction directories as `root:wheel`. Verify the app
+and its files with the same ownership.
 This is the canonical path through the macOS build host's `/srv` alias.
 Use the protected copy in `macos-app-inputs/TRANSACTION/` for installation.
 Preserve existing app bundles and global CLI paths. Record their complete state before the first copy.

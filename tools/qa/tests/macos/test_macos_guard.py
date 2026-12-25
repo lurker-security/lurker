@@ -3,6 +3,7 @@ import inspect
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 import os
 import stat
@@ -11,6 +12,41 @@ from lurker_lab.suites.macos import macos_guard
 
 
 class MacTransactionGuardControls(unittest.TestCase):
+    def test_inherited_staff_group_is_limited_to_the_shared_lock_chain(self):
+        owner = Path('/opt/srv/build/lurker/protected/lab/active/owner.json')
+        grant = owner.parents[1] / 'macos-apps'
+        staff = SimpleNamespace(gr_gid=20)
+        mode = 0o755
+        uid, group = 0, staff.gr_gid
+
+        def attributes(entry, **kwargs):
+            shared = entry.is_relative_to('/opt/srv')
+            kind = stat.S_IFREG | 0o600 if entry == owner else stat.S_IFDIR | mode
+            return os.stat_result((kind, 1, 1, 1, uid, group if shared else 0, 0, 0, 0, 0))
+
+        with (patch.object(Path, 'resolve', lambda path, **kwargs: path),
+              patch.object(Path, 'lstat', attributes), patch.object(Path, 'stat', attributes),
+              patch('grp.getgrnam', return_value=staff), patch('subprocess.run') as listing):
+            listing.return_value = SimpleNamespace(returncode=0, stderr=b'', stdout=b'path\n'*7)
+            self.assertEqual(macos_guard.trusted_path(owner), owner)
+            self.assertEqual(len(listing.call_args.args[0][2:]), 7)
+            with self.assertRaisesRegex(ValueError, 'unexpected group'):
+                macos_guard.trusted_path(grant, True)
+            listing.return_value.stdout += b' 0: user:test allow write\n'
+            with self.assertRaisesRegex(ValueError, 'ACL'):
+                macos_guard.trusted_path(owner)
+            for uid, group, mode in ((501, 20, 0o755), (0, 20, 0o775), (0, 21, 0o755)):
+                with self.assertRaisesRegex(ValueError, 'unsafe|unexpected group'):
+                    macos_guard.trusted_path(owner)
+
+    def test_assign_wheel_only_to_fresh_transaction_directories(self):
+        with tempfile.TemporaryDirectory() as name, patch.object(macos_guard, 'trusted_path'), patch('os.chown') as own:
+            new = Path(name) / 'txn'
+            macos_guard.trusted_directory(new, 0o700)
+            macos_guard.trusted_directory(new, 0o700)
+            own.assert_called_once_with(new, 0, 0, follow_symlinks=False)
+            self.assertEqual(stat.S_IMODE(new.stat().st_mode), 0o700)
+
     def test_system_link_is_resolved_only_at_the_root(self):
         physical = Path('/opt/srv/build/job')
         link = os.stat_result((stat.S_IFLNK, 4, 1, 1, 0, 0, 7, 0, 0, 0))
@@ -78,4 +114,4 @@ class MacTransactionGuardControls(unittest.TestCase):
         tree = ast.parse(source, feature_version=(3, 9))
         imports = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
         imports.update(node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom))
-        self.assertEqual(imports, {'re', 'pathlib', 'os', 'stat', 'json', 'tempfile', 'hashlib', 'subprocess', 'sys'})
+        self.assertEqual(imports, {'re', 'pathlib', 'os', 'grp', 'stat', 'json', 'tempfile', 'hashlib', 'subprocess', 'sys'})
