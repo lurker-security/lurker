@@ -11,9 +11,9 @@ storage fixtures in `protected/lab/` and the root checks in `protected/tmp/`.
 Standalone checks use the same defaults. Keep failed backing files in
 their original job directory. Never move an image with an open resource.
 
-On Gentoo, set `LURKER_FEATURE_RECEIPTS` to
-`workspace/results/<run>/gentoo/features/` below the base.
-The standalone feature check selects a new run name if the variable is absent.
+Only the standalone Gentoo feature check uses `LURKER_FEATURE_RECEIPTS`.
+It selects a new run under `workspace/results/<run>/gentoo/features/`
+if the variable is absent. Keep this variable out of package rounds.
 
 ## Package console
 

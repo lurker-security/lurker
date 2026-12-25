@@ -531,8 +531,6 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             if check["commit"] != source["commit"] or check["tree"] != source["tree"] or check["dirty"]:
                 raise ValueError("native reboot checkout changed")
     environment = observed["environment"] | {"TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}
-    if qa and host.id == "gentoo":
-        environment["LURKER_FEATURE_RECEIPTS"] = str(facts.parent / "features")
     if not qa:
         environment["CARGO_TARGET_DIR"] = str(job / "cargo-target")
     inputs_type = NativeInputs if qa else archive_inputs
