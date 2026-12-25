@@ -107,6 +107,9 @@ def retained_grant(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_
 def release_recorded_trees(*, sha256, after_boot=False, **grant):
     """Release private files only after the native adapter verifies the stopped case."""
     work, record = retained_grant(**grant, sha256=sha256, after_boot=after_boot)
+    mount = record.get('bsd_mount')
+    if mount and (mount.get('released') is not True or os.path.lexists(mount['path'])):
+        raise ValueError('The BSD mount directory has no verified release')
     # The short GnuPG home and its agent sockets live outside the case trees.
     recipients = record.get('recipients')
     if recipients is not None or os.path.lexists(work / 'gpg-recipient-fixture.json'):
@@ -243,6 +246,43 @@ class CaseResources:
         finally:
             if not ready and not self.case.retained:
                 self.case.retained.append({'kind': 'case-work', 'operation': str(self.case.work), 'reason': 'protocol'})
+
+    def bsd_mount(self, action):
+        """Keep one short native mount path across the case and any assigned reboot."""
+        from tempfile import mkdtemp
+        from lurker_lab.common.scratch import qa_workspace
+        from .openbsd.openbsd_mount import create_openbsd_reboot_mountpoint
+
+        host, code, method = self.binding['key'].split('/')[:3]
+        if (host not in {'freebsd', 'openbsd', 'dragonflybsd'} or method != 'veracrypt'
+                or self.case.retained or not self.commands_closed()):
+            raise ValueError('A quiet BSD file vault grant is required')
+        saved = self.record.get('bsd_mount')
+        if action == 'grant' and saved is None:
+            if host == 'openbsd' and code == 'V10':
+                point = create_openbsd_reboot_mountpoint(os.getuid())
+            else:
+                parent = Path(mkdtemp(prefix='lurker-' + code.lower() + '-', dir=qa_workspace()))
+                point = parent / 'mnt'
+                try:
+                    point.mkdir(mode=0o700)
+                except OSError:
+                    parent.rmdir()
+                    raise
+            grant = dict(path=str(point), parent=directory_id(point.parent), leaf=mount_root_metadata(point.lstat()))
+            self.record['bsd_mount'] = grant
+            self.save('active')
+            return grant
+        if action != 'release' or not saved or saved.get('released'):
+            raise ValueError('Unexpected BSD mount request')
+        point = Path(saved['path'])
+        if (directory_id(point.parent) != saved['parent'] or mount_root_metadata(point.lstat()) != saved['leaf']
+                or list(point.parent.iterdir()) != [point]):
+            raise ValueError('The private mount directory changed')
+        point.rmdir()
+        point.parent.rmdir()
+        saved['released'] = True
+        self.save('releasing')
 
     def run_vault(self, vault):
         self.vault = vault
@@ -544,7 +584,7 @@ class CaseResources:
                                                  private and not complete and not case.steps):
                 if not self.release_trees(tuple(trees))['clean']:
                     case.cleanup = 'retained'
-            if pending:
+            if pending or ('bsd_mount' in self.record and not self.record['bsd_mount'].get('released')):
                 case.cleanup = 'retained'
             if case.retained and case.cleanup in {'clean', 'not-needed'}:
                 case.cleanup = 'unknown'

@@ -184,6 +184,23 @@ class ResourceTests(unittest.TestCase):
             release_recorded_trees(**grant)
         self.assertTrue((self.work / 'payload').exists())
 
+    def test_external_mount_needs_its_own_release_before_tree_removal(self):
+        self.failed_removal()
+        grant = self.recovery()
+        record = read_json(self.journal)
+        point = self.work.parent / 'short'
+        point.mkdir(mode=0o700)
+        for released in (False, True):
+            record['bsd_mount'] = dict(path=str(point), released=released)
+            data = json_bytes(record)
+            self.journal.write_bytes(data)
+            grant['sha256'] = hashlib.sha256(data).hexdigest()
+            with self.assertRaisesRegex(ValueError, 'mount directory'):
+                release_recorded_trees(**grant)
+            self.assertTrue(point.is_dir())
+        point.rmdir()
+        self.assertTrue(release_recorded_trees(**grant)['released'])
+
     def test_recovery_requires_a_verified_recipient_release_and_no_replacement_home(self):
         self.failed_removal()
         grant = self.recovery()

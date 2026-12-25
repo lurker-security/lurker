@@ -5,21 +5,19 @@ import os
 from pathlib import Path
 import re
 import secrets
-import tempfile
 
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.common.dragonfly_mapper import LOAD as LOAD_DRAGONFLY_MAPPER
 from .bsd_file_lifecycle import bsd_file_reboot_recipe
 from .bsd_vault_workload import verify_bsd_vault_payload
-from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
+from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case, vault_mount
 from .bsd_veracrypt_lifecycle import BSDVeraCryptLifecycle, bsd_veracrypt_lifecycle_recipe
 from lurker_lab.suites.bundles import regular_bytes
 from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
 from lurker_lab.suites.linux.linux_reboot_case import begin_storage_reboot_case, confirmed_round_handoff
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.openbsd_guard import administrator_python as openbsd_python
-from lurker_lab.common.scratch import qa_workspace
-from lurker_lab.suites.openbsd.openbsd_mount import create_openbsd_reboot_mountpoint, is_openbsd_reboot_mountpoint
+from lurker_lab.suites.openbsd.openbsd_mount import is_openbsd_reboot_mountpoint
 from lurker_lab.suites.storage.storage_inventory import reboot_inventory_matches, reboot_sessions
 from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
 from lurker_lab.suites.packages.pkg_program import administrator_python
@@ -68,14 +66,8 @@ def prepare_reboot(lifecycle, archive):
     lifecycle.baseline = lifecycle.sessions('sessions-before')
     case.check('session-baseline-readable', True)
     payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
-    if lifecycle.identity.system == 'OpenBSD':
-        point = create_openbsd_reboot_mountpoint(lifecycle.identity.uid)
-    else:
-        parent = Path(tempfile.mkdtemp(prefix='lurker-v10-', dir=qa_workspace()))
-        point = parent / 'mnt'
-        point.mkdir(mode=0o700)
-    lifecycle.mountpoint = str(point)
-    lifecycle.leaf = mount_root_metadata(point.lstat())
+    grant = vault_mount(case, 'grant')
+    lifecycle.mountpoint, lifecycle.leaf = grant['path'], grant['leaf']
     case.cleanup = 'unknown'
     waiting = False
     try:
@@ -90,7 +82,7 @@ def prepare_reboot(lifecycle, archive):
         case.check('append-volume-before-reboot', lifecycle.observe('append-before-reboot') == lifecycle.volume
                    and lifecycle.probe.read_mount(lifecycle.mountpoint) == mount)
         atomic_bytes(case.work / 'reboot-credential', secret)
-        checkpoint = {'inventory': lifecycle.before, 'sessions': lifecycle.baseline, 'mountpoint': str(point),
+        checkpoint = {'inventory': lifecycle.before, 'sessions': lifecycle.baseline, 'mountpoint': lifecycle.mountpoint,
                       'leaf': lifecycle.leaf, 'source': lifecycle.original, 'filesystem': filesystem,
                       'headers': headers, 'credential_sha256': hashlib.sha256(secret).hexdigest()}
         waiting = True

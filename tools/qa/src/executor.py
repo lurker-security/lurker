@@ -150,6 +150,8 @@ def collect(case, channel, resources):
                 resources.private_files(*values)
             elif kind == "isolated-commands":
                 reply = resources.isolated_commands()
+            elif kind == "bsd-mount":
+                reply = resources.bsd_mount(*values)
             elif kind == "vault":
                 reply = resources.vault_action(*values)
             elif kind == "storage":

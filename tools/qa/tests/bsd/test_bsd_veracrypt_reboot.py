@@ -11,6 +11,7 @@ from lurker_lab.suites.bsd.bsd_veracrypt_reboot import (
     bsd_veracrypt_reboot_recipe, confirmed_round_handoff, reboot_inventory_matches,
 )
 from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
+from .test_bsd_veracrypt_keyfile import vault_resources
 
 
 class BSDVeraCryptRebootTests(unittest.TestCase):
@@ -19,7 +20,7 @@ class BSDVeraCryptRebootTests(unittest.TestCase):
         lifecycle = Mock()
         lifecycle.identity.system = 'OpenBSD'
         lifecycle.identity.uid = os.getuid()
-        lifecycle.case.work = home
+        vault_resources(lifecycle.case, home, bsd_veracrypt_reboot_recipe("openbsd"))
         lifecycle.open_phase.return_value = ('mounted', 'ufs2')
         with (patch('lurker_lab.suites.openbsd.openbsd_mount.TEST_ROOT', str(home)),
               patch.object(reboot, 'prepare_storage_case_inputs', return_value=home),

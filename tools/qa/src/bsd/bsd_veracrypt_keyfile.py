@@ -5,8 +5,6 @@ import os
 from pathlib import Path
 import platform
 import stat
-import tempfile
-from lurker_lab.common.scratch import qa_workspace
 
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
@@ -53,6 +51,12 @@ def bsd_veracrypt_keyfile_recipe(host):
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': 'veracrypt', 'filesystem': filesystem, 'size_gb': '0.5',
                            'private_diagnostics': {'changed-keyfile': {'no-key': refusal}}}, 'assertions': checks}
+
+
+def vault_mount(case, action):
+    if hasattr(type(case), 'request'):
+        return case.request('bsd-mount', action)
+    return case.resources.bsd_mount(action)
 
 
 class BSDVeraCryptKeyfile(PrivateVault):
@@ -229,8 +233,7 @@ class BSDVeraCryptKeyfile(PrivateVault):
                                     references=(self.source, mountpoint))
             if not refs.get('valid') or refs.get('processes') != [] or self.case.retained:
                 return {'clean': False, 'problem': 'DragonFly vault references unresolved'}
-        mountpoint.rmdir()
-        mountpoint.parent.rmdir()
+        vault_mount(self.case, 'release')
         names = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp') if self.after_reboot else ('payload', 'home', 'tmp')
         return self.release_files(names)
 
@@ -242,12 +245,8 @@ class BSDVeraCryptKeyfile(PrivateVault):
         case.check('native-inventory-readable', self.before.get('valid') is True)
         self.baseline = self.sessions('sessions-before')
         case.check('session-baseline-readable', True)
-        # BSD statfs and FUSE paths have short native bounds. The image stays in case work.
-        parent = Path(tempfile.mkdtemp(prefix='lurker-' + case.recipe['id'].lower() + '-', dir=qa_workspace()))
-        mountpoint = parent / 'mnt'
-        mountpoint.mkdir(mode=0o700)
-        self.mountpoint = str(mountpoint)
-        self.leaf = mount_root_metadata(mountpoint.lstat())
+        grant = vault_mount(case, 'grant')
+        self.mountpoint, self.leaf = grant['path'], grant['leaf']
         self.run_actions()
 
 
