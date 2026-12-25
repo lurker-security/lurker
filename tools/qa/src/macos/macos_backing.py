@@ -79,8 +79,22 @@ def backing_transport(line, filesystem):
     return any(exact_transport(line, native, *options) for native in MOUNT_TYPES[filesystem])
 
 
+def backing_driver(filesystem, expected):
+    path = Path(expected['path'])
+    name = DRIVERS[filesystem]
+    if filesystem == 'exfat':
+        if path.parts[-4:] != ('Lurker.app', 'Contents', 'Helpers', name):
+            raise ValueError('Expected the installed Mac exFAT helper')
+    elif path != GUARDIAN_PREFIX.parent / name:
+        raise ValueError('Unexpected Mac backing driver')
+    program, digest = administrator_file(path, expected['sha256'])
+    if expected != {'path': program, 'sha256': digest} or not os.access(program, os.X_OK):
+        raise ValueError('The Mac backing driver differs from the verified executable')
+    return program, digest
+
+
 def launch_backing(request):
-    if (not isinstance(request, dict) or set(request) != {'filesystem', 'image', 'mount', 'journal', 'driver_sha256'}
+    if (not isinstance(request, dict) or set(request) != {'filesystem', 'image', 'mount', 'journal', 'driver'}
             or os.uname().sysname != 'Darwin' or os.getuid() <= 0 or os.geteuid() != os.getuid()):
         raise ValueError('Mac backing driver requires its native login account and fixed request schema')
     filesystem = request['filesystem']
@@ -94,7 +108,7 @@ def launch_backing(request):
     if (not stat.S_ISDIR(mount_info.st_mode) or mount_info.st_uid != os.getuid()
             or stat.S_IMODE(mount_info.st_mode) != 0o700 or os.listdir(mount) or os.path.ismount(mount)):
         raise ValueError('plain backing destination is not an empty private directory')
-    driver, digest = administrator_file(GUARDIAN_PREFIX.parent / DRIVERS[filesystem], request['driver_sha256'])
+    driver, digest = backing_driver(filesystem, request['driver'])
     argv = backing_command(filesystem, driver, str(image), str(mount), os.getuid(), os.getgid())
     journal.mkdir(mode=0o700)
     atomic_json(journal / 'intent.json', {'source': original, 'argv': argv, 'driver_sha256': digest})

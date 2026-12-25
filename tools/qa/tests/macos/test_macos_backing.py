@@ -2,12 +2,29 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
+from lurker_lab.suites.macos import macos_backing as backing
 from lurker_lab.suites.macos.macos_backing import (IMAGE_BYTES, backing_command, backing_file, backing_transport,
                                            exact_transport, macos_ufs2_capabilities)
 
 
 class MacBackingControls(unittest.TestCase):
+    def test_exfat_worker_checks_the_selected_driver_path_and_hash_before_launch(self):
+        digest = 'a' * 64
+        member = 'Lurker.app/Contents/Helpers/fuse-exfat-macfuse'
+        protected = '/opt/srv/build/lurker/protected/macos-apps/' + '1' * 32 + '/' + member
+        with (patch.object(backing, 'administrator_file', return_value=(protected, digest)) as check,
+              patch.object(backing.os, 'access', return_value=True)):
+            driver = {'path': protected, 'sha256': digest}
+            self.assertEqual(backing.backing_driver('exfat', driver), (protected, digest))
+            check.assert_called_once_with(Path(protected), digest)
+            for path in (protected + '.old', '/Applications/' + member):
+                with self.assertRaises(ValueError):
+                    backing.backing_driver('exfat', {'path': path, 'sha256': digest})
+            with self.assertRaises(ValueError):
+                backing.backing_driver('exfat', {'path': protected, 'sha256': 'b' * 64})
+
     def test_transport_requires_local_macos_driver_and_writable_flags(self):
         self.assertTrue(exact_transport('driver on /case/mount (macfuse, local, nodev)', 'macfuse', 'local'))
         self.assertTrue(exact_transport('raw.cdr on /case/mount (macfuse, nodev, nosuid, synchronous)', 'macfuse'))

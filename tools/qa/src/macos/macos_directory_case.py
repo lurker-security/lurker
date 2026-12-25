@@ -12,7 +12,7 @@ from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from .macos_backing import DRIVERS, IMAGE_BYTES, MOUNT_TYPES, backing_file, exact_transport, macos_ufs2_capabilities
 from .macos_directory_payload import SIDECAR
-from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record
+from .macos_guardian_evidence import GUARDIAN_PREFIX, filesystem_tool, mount_record
 from .macos_image_case import HDIUTIL, MacImageLifecycle, admit_image_case
 from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.suites.storage.storage_inventory import case_sessions
@@ -70,8 +70,11 @@ class MacDirectoryLifecycle(MacImageLifecycle):
         self.initial_sidecar = None
         self.payload_inputs = prepare_storage_case_inputs(case, archive)
         try:
-            driver = GUARDIAN_PREFIX.parent / DRIVERS[self.filesystem]
-            self.driver = dict(zip(('path', 'sha256'), administrator_file(driver)))
+            name = DRIVERS[self.filesystem]
+            if self.filesystem == 'exfat':
+                self.driver = filesystem_tool(state['installed'], name)
+            else:
+                self.driver = dict(zip(('path', 'sha256'), administrator_file(GUARDIAN_PREFIX.parent / name)))
             helper = dict(zip(('path', 'sha256'), administrator_file(FUSE_T_HELPER)))
             if not os.access(helper['path'], os.X_OK):
                 raise ValueError('The installed FUSE-T helper is not executable')
@@ -216,9 +219,10 @@ class MacDirectoryLifecycle(MacImageLifecycle):
         case.check('raw-backing-identified', True)
         self.backing.mkdir(mode=0o700)
         request = {'filesystem': self.filesystem, 'image': str(self.source), 'mount': str(self.backing),
-                   'journal': str(case.work / 'backing-driver'), 'driver_sha256': self.driver['sha256']}
+                   'journal': str(case.work / 'backing-driver'), 'driver': self.driver}
         operation, ready = self.controlled_worker('macos_backing', 'start-backing', request)
-        if operation['exit'] == 0 and ready.get('ready') is True and ready['source'] == source:
+        if (operation['exit'] == 0 and ready.get('ready') is True and ready['source'] == source
+                and ready.get('driver') == self.driver['path']):
             self.launch = ready
             self.backing_mount = self.probe.read_mount(str(self.backing))
             self.ensure_backing(self.mounts('backing-opened'))

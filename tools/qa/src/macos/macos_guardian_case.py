@@ -9,7 +9,7 @@ from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.file_crypto.file_objects import object_snapshot
 from lurker_lab.suites.planning.catalog import assertion, key_for
-from .macos_guardian_evidence import (GUARDIAN_PREFIX, GUARDIAN_TOOLS, guardian_capabilities,
+from .macos_guardian_evidence import (GUARDIAN_TOOLS, filesystem_tool, guardian_capabilities,
                                       guardian_ready, guardian_session, mount_record, private_session, registry_sessions,
                                       session_path)
 from .macos_image_case import MacImageLifecycle, admit_image_case, image_identity
@@ -124,10 +124,9 @@ class MacGuardianLifecycle(MacVeraCryptLifecycle):
     def __init__(self, case, inputs, state, identity, filesystem):
         super().__init__(case, inputs, state, identity, filesystem)
         try:
-            components = {name: dict(zip(('path', 'sha256'), administrator_file(GUARDIAN_PREFIX / name)))
-                          for name in GUARDIAN_TOOLS}
-        except (OSError, ValueError):
-            case.block('setup', {'capability': 'host-native-guardian-v2', 'problem': 'administrator tool unavailable'})
+            components = {name: filesystem_tool(state['installed'], name) for name in GUARDIAN_TOOLS}
+        except ValueError as error:
+            case.block('setup', {'capability': 'host-native-guardian-v2', 'problem': str(error)})
         self.driver = components['lklfuse-macfuse']
         try:
             capabilities = load_json(self.native('native-driver-capabilities', [self.driver['path'], '--lurker-capabilities']))

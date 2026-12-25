@@ -16,17 +16,22 @@ class MacDirectoryCaseControls(unittest.TestCase):
         work = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.case = Mock(work=work, recipe=macos_directory_recipe('cryfs'), retained=[])
         self.case.block.side_effect = CaseBlocked('missing helper')
-        self.enterContext(patch.object(macos_image_case, 'installed_candidate', return_value='/inert/lurker'))
+        app = '/opt/srv/build/lurker/protected/macos-apps/' + '1' * 32 + '/Lurker.app/'
+        member = 'Contents/Helpers/fuse-exfat-macfuse'
+        self.driver = {'path': app + member, 'sha256': 'b' * 64}
+        installed = {'path': app + 'Contents/MacOS/lurker', 'files': {member: {'mode': 0o755, 'sha256': 'b' * 64}}}
+        self.enterContext(patch.object(macos_image_case, 'installed_candidate', return_value=installed['path']))
         self.enterContext(patch.object(directory, 'prepare_storage_case_inputs'))
         self.enterContext(patch.object(directory, 'sha256_file', return_value='a' * 64))
         self.admin = self.enterContext(patch.object(directory, 'administrator_file',
-            side_effect=[('/native/driver', 'b' * 64), ('/native/current-helper', 'c' * 64)]))
-        self.enterContext(patch.object(directory.os, 'access', return_value=executable))
-        MacDirectoryLifecycle(self.case, SimpleNamespace(environment={}), {}, 'cryfs', None)
+            return_value=('/native/current-helper', 'c' * 64)))
+        self.enterContext(patch.object(directory.os, 'access', side_effect=lambda path, mode: path == self.driver['path'] or executable))
+        MacDirectoryLifecycle(self.case, SimpleNamespace(environment={}), {'installed': installed}, 'cryfs', None)
 
     def test_fuse_t_records_the_current_installer_link_target(self):
         self.admit_exfat(True)
-        self.assertEqual(self.admin.call_args.args, (FUSE_T_HELPER,))
+        self.admin.assert_called_once_with(FUSE_T_HELPER)
+        self.assertEqual(self.case.add_evidence.call_args.args[1]['backing'], self.driver)
         self.assertEqual(self.case.add_evidence.call_args.args[1]['fuse-t'],
                          {'path': '/native/current-helper', 'sha256': 'c' * 64})
 

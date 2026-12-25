@@ -13,6 +13,16 @@ GUARDIAN_TOOLS = ('lklfuse-macfuse', 'mkfs.xfs', 'mkntfs', 'ntfs2btrfs')
 GUARDIAN_KIND = {'btrfs': ('NativeGuardianBtrfs', 3), 'xfs': ('NativeGuardianXfs', 2)}
 
 
+def filesystem_tool(installed, name):
+    """Use the app inventory that installed_candidate already verified."""
+    member = 'Contents/Helpers/' + name
+    record = installed['files'].get(member, {})
+    if record.get('mode') not in (0o555, 0o755):
+        raise ValueError('Missing or non-executable Mac filesystem helper: ' + name)
+    path = Path(installed['path']).parents[2] / member
+    return {'path': str(path), 'sha256': record['sha256']}
+
+
 def guardian_capabilities(value):
     return (isinstance(value, dict) and type(value.get('macos_guardian_protocol')) is int
             and value['macos_guardian_protocol'] == 2 and value.get('regular_source') is True

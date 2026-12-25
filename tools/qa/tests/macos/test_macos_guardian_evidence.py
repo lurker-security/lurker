@@ -2,10 +2,26 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.suites.macos import macos_guardian_evidence as guardian
 from lurker_lab.suites.macos.macos_guardian_evidence import guardian_capabilities, guardian_ready, mount_record, registry_path
 
 
 class MacGuardianEvidenceControls(unittest.TestCase):
+    def test_helpers_come_from_the_verified_app_only(self):
+        for root in ('/Applications', '/opt/srv/build/lurker/protected/macos-apps/' + '1' * 32):
+            app = root + '/Lurker.app/'
+            installed = {'path': app + 'Contents/MacOS/lurker', 'files': {}}
+            for name in guardian.GUARDIAN_TOOLS:
+                member = 'Contents/Helpers/' + name
+                with self.assertRaises(ValueError):
+                    guardian.filesystem_tool(installed, name)
+                record = installed['files'][member] = {'mode': 0o755, 'sha256': 'b' * 64}
+                self.assertEqual(guardian.filesystem_tool(installed, name),
+                                 {'path': app + member, 'sha256': record['sha256']})
+                record['mode'] = 0o644
+                with self.assertRaises(ValueError):
+                    guardian.filesystem_tool(installed, name)
+
     def test_registry_uses_the_login_runtime(self):
         root = Path('/Users/test/.lurker/run')
         with patch('lurker_lab.suites.storage.storage_inventory.runtime_root', return_value=root) as resolve:
