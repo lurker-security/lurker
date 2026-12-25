@@ -431,9 +431,14 @@ def build_freebsd_cryfs(src: Path, jobs: int, log, env,
             raise RuntimeError("Missing " + system + " CryFS build prerequisite: " + tool)
     run(["pkg-config", "--exists", "fuse"], src, log, env)
     build = src / "build" / system
+    cxx_flags = "-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED"
+    if system == "FreeBSD":
+        # Even in foreground mode, libfuse 2 calls exit() in its mount child.
+        # Detach the CryFS cache threads that pthread_atfork restarted there.
+        cxx_flags += " -DBOOST_THREAD_DONT_PROVIDE_THREAD_DESTRUCTOR_CALLS_TERMINATE_IF_JOINABLE"
     configure = ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=OFF",
                  "-DCRYFS_UPDATE_CHECKS=OFF", "-DDISABLE_OPENMP=ON", "-DCMAKE_SKIP_RPATH=TRUE",
-                 "-DCMAKE_CXX_FLAGS=-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED"]
+                 f"-DCMAKE_CXX_FLAGS={cxx_flags}"]
     static_libraries = {}
     if system == "DragonFly":
         # Native Boost DSOs contain RPATH '.'. Use FindBoost's documented cache

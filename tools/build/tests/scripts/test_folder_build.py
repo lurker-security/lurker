@@ -209,6 +209,17 @@ class DragonFlyModuleTests(unittest.TestCase):
 
 
 class FreeBSDRuntimeTests(unittest.TestCase):
+    def test_freebsd_cryfs_detaches_threads_on_fuse_mount_child_exit(self):
+        with (patch.object(BUILD.shutil, "which", return_value="/usr/bin/tool"),
+              patch.object(BUILD, "run") as run,
+              patch.object(BUILD, "capture", return_value="native")):
+            _, manifest = BUILD.build_freebsd_cryfs(Path("/source"), 1, None, {})
+        configure = manifest["native_build"]["configure"]
+        flags, = (arg for arg in configure if arg.startswith("-DCMAKE_CXX_FLAGS="))
+        self.assertIn(flags, run.call_args_list[1].args[0])
+        self.assertIn("-DBOOST_THREAD_DONT_PROVIDE_THREAD_DESTRUCTOR_CALLS_TERMINATE_IF_JOINABLE",
+                      flags.split("=", 1)[1].split())
+
     def test_dragonfly_patched_port_uses_only_its_registered_notices(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
