@@ -1,7 +1,7 @@
 # Test Suites architecture revision
 
-Read [the current request](QA_NOTES.md#current-request) and
-[the feedback](USER_FEEDBACK.md) before each phase and after each context reset.
+Read [the current request](QA_NOTES.md#current-request) before each phase
+and after each context reset.
 Development is paused at the user's request. The coordinator started
 the third CLI round with revision `dcdd1d2bc`. Keep the original reports.
 The round ID is `round-20261222T113812Z-7ed4c42187cfce45aec497ee48459ed3`.

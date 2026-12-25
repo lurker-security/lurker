@@ -1,7 +1,7 @@
 # Test Suites work instructions
 
-Read this note, [the plan](QA_PLAN.md) and [the feedback](USER_FEEDBACK.md)
-after each context reset. Check the scope before each change.
+Read this note and [the plan](QA_PLAN.md) after each context reset.
+Check the scope before each change.
 Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request

@@ -127,5 +127,4 @@ or a recorded reason for retention. Successful cleanup must preserve
 the original test result.
 
 Use the [QA plan](QA_PLAN.md) to track implementation and verification.
-See the [work instructions](QA_NOTES.md), [user feedback](USER_FEEDBACK.md)
-and [Test Suites specification](../TEST_SUITES/README.md).
+See the [work instructions](QA_NOTES.md) and [Test Suites specification](../TEST_SUITES/README.md).
