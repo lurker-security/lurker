@@ -62,7 +62,7 @@ from lurker_lab.suites.bsd.bsd_veracrypt_reboot import OPERATION as BSD_VERACRYP
 from lurker_lab.suites.netbsd.netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
 from .inputs_transfer import unpack_inputs
 from lurker_lab.common.checks.physical_mac import hardware_problem
-from .preflight import observe_inputs
+from .preflight import observe_inputs, worker_environment
 from .planning.host_capabilities import INSTALLED_CAPABILITIES, native_capabilities
 from lurker_lab.suites.dragonfly.dragonfly_modules import prepare_mapper
 from lurker_lab.suites.reports.native_report import publish_host_report
@@ -336,6 +336,11 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
         except (OSError, ValueError):
             observed["ready"] = False
             observed["issues"].append({"id": "source.temporary", "problem": "short private native temporary storage is unavailable"})
+    try:
+        observed["environment"] = worker_environment(observed["environment"], temporary, job, build=profile is not None)
+    except ValueError as error:
+        observed.update(ready=False, environment={})
+        observed["issues"].append({"id": "worker.environment", "problem": str(error)})
     atomic_json(facts / "evidence/build-temporary.json", {"schema": 1, "temporary": temporary})
     atomic_json(facts / "evidence/preflight.json", observed)
     if observed["ready"] and profile is not None:
@@ -524,15 +529,14 @@ def execute(request, job, *, resume=None, archive_inputs=None):
     else:
         observed = read_json(facts / "evidence/preflight.json")
         temporary = read_json(job / "temporary.json")
+        observed["environment"] = worker_environment(observed["environment"], temporary, job, build=not qa)
         if qa:
             source["commit"] = checkpoint["state"].get("product_commit")
         else:
             check = observe_checkout(checkout, requested_commit=source["commit"], git_path=observed["selected"]["git"])
             if check["commit"] != source["commit"] or check["tree"] != source["tree"] or check["dirty"]:
                 raise ValueError("native reboot checkout changed")
-    environment = observed["environment"] | {"TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}
-    if not qa:
-        environment["CARGO_TARGET_DIR"] = str(job / "cargo-target")
+    environment = observed["environment"]
     inputs_type = NativeInputs if qa else archive_inputs
     inputs = inputs_type(checkout, source, observed["selected"], environment, host.build_jobs,
                          Path(request["tools_path"]), request["tools_sha256"],

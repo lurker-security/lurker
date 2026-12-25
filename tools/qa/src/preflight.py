@@ -6,8 +6,20 @@ from pathlib import Path
 import shutil
 
 from lurker_lab.common.layout import tool_environment_paths
+from lurker_lab.common.commands import check_worker_environment
 from lurker_lab.common.checks.probes import capability, observe, resolve_tool, tool_environment
 from lurker_lab.suites.planning.host_capabilities import native_capabilities
+
+
+def worker_environment(environment, temporary, job, *, build=False):
+    """Use the same inputs for preflight, execution and reboot."""
+    if not isinstance(environment, dict):
+        raise ValueError("Expected a worker environment")
+    result = environment | {"TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}
+    if build:
+        result["CARGO_TARGET_DIR"] = str(job / "cargo-target")
+    check_worker_environment(result, build=build)
+    return result
 
 
 def file_tools(host, tools, cache):

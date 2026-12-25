@@ -233,9 +233,30 @@ class NativeWorkerControlTests(unittest.TestCase):
             result = self.check_blocked_preflight(self.request, 8, expected_retained=True)
         self.assertEqual(read_json(Path(result["bundle"]) / "host.json")["retained"], ["build-target"])
 
-    def check_blocked_preflight(self, request, planned, *, package_round=False, capacity_ready=True, host_ready=False, expected_retained=False):
+    def test_rejected_environment_blocks_installation_without_recording_its_value(self):
+        from lurker_lab.common.layout import prepare_layout
+        from lurker_lab.suites.qa_planner import prepare_qa
+
+        package = release(self.fixture.site.roots["package_root"], ["debian"])
+        roots = self.fixture.site.hosts["debian"].resolved_roots(self.identity.home)
+        prepare_layout(roots, "package_root")
+        shutil.copytree(package, Path(roots["package_root"]) / BUILD)
+        archive = prepare_qa(self.fixture.site, BUILD, version=fixtures.tool_identity(),
+                             pilot="debian", suites=("cli",), cases=("A01",))
+        self.job = self.job / archive.name
+        self.job.mkdir(mode=0o700)
+        result = self.check_blocked_preflight(self.packet(archive), len(read_json(archive / "round.json")["plan"]),
+                                              package_round=True, host_ready=True,
+                                              extra_environment={"LURKER_FEATURE_RECEIPTS": "private-input"})
+        preflight = read_json(Path(result["bundle"]) / "evidence/preflight.json")
+        self.assertFalse(preflight["ready"])
+        self.assertIn("LURKER_FEATURE_RECEIPTS", preflight["issues"][0]["problem"])
+        self.assertNotIn("private-input", str(preflight))
+
+    def check_blocked_preflight(self, request, planned, *, package_round=False, capacity_ready=True, host_ready=False,
+                                expected_retained=False, extra_environment=None):
         observed = {"ready": host_ready, "issues": [] if host_ready else [{"id": "test.preflight", "problem": "controlled blocked preflight"}],
-                    "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
+                    "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"} | (extra_environment or {}),
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
                     "tool_ready": {"git": True, "python": True},
                     "tools": [{"name": "python", "path": sys.executable, "version": sys.version.splitlines()[0],

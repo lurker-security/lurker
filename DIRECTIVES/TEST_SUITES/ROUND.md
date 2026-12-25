@@ -15,6 +15,11 @@ Only the standalone Gentoo feature check uses `LURKER_FEATURE_RECEIPTS`.
 It selects a new run under `workspace/results/<run>/gentoo/features/`
 if the variable is absent. Keep this variable out of package rounds.
 
+Check the final worker environment before installation and after a reboot.
+Use the assigned temporary path. Reject build variables in QA. Identify a
+rejected variable by name and omit its value. Check each command again
+before launch. Build uses the same checks with its own toolchain settings.
+
 ## Package console
 
 Run this command in Bash from the repository root. Replace `BUILD_ID` with

@@ -6,8 +6,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.inventory import Host
-from lurker_lab.common.transport.ssh import Identity
+from lurker_lab.common.commands import command_environment
+from lurker_lab.common.inventory import HOST_IDS, Host
+from lurker_lab.common.transport.ssh import Identity, NATIVE_IDENTITIES
 from lurker_lab.suites import preflight
 
 
@@ -41,6 +42,24 @@ class PreparedHostTests(unittest.TestCase):
             result = self.observe()
         self.assertEqual(result["tool_ready"], {"python": True})
         self.assertNotIn("CARGO_HOME", result["environment"])
+
+    def test_final_inputs_before_installation_and_after_reboot_on_each_host(self):
+        for name in HOST_IDS:
+            with self.subTest(host=name), patch.dict(os.environ, {"RUSTFLAGS": "unused", "CARGO_HOME": "/unused"}):
+                job = self.root / name
+                job.mkdir()
+                temporary = {"path": str(job / "short")}
+                roots = {"cache_root": job / "cache", "temp_root": job / "tmp"}
+                identity = replace(self.identity, host_id=name, system=NATIVE_IDENTITIES[name][0])
+                observed = preflight.observe_inputs(replace(self.host, id=name), None, identity, roots, {}, job,
+                                                    sys.executable, set(), set(), False)
+                inputs = preflight.worker_environment(observed["environment"], temporary, job)
+                self.assertEqual(set(inputs), {"PATH", "HOME", "TMPDIR", "XDG_CACHE_HOME", "PYTHONDONTWRITEBYTECODE"})
+                self.assertEqual(inputs["TMPDIR"], temporary["path"])
+                self.assertEqual(command_environment(inputs)["LC_ALL"], "C")
+                self.assertEqual(preflight.worker_environment(inputs, temporary, job), inputs)
+                with self.assertRaisesRegex(ValueError, "CARGO_HOME"):
+                    preflight.worker_environment(inputs | {"CARGO_HOME": "unused"}, temporary, job)
 
     def test_source_inputs_are_rejected_before_any_probe(self):
         with patch.object(preflight, "observe", side_effect=AssertionError("unexpected host probe")):

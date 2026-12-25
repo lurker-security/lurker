@@ -57,6 +57,17 @@ def command_environment(environment, *, build=False):
     return environment | {"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TERM": "dumb"}
 
 
+def check_worker_environment(environment, *, build=False):
+    """Check the complete job inputs before any Build or QA stage."""
+    command_environment(environment, build=build)
+    for name in ("HOME", "PATH", "TMPDIR"):
+        if not environment.get(name):
+            raise ValueError(f"Missing worker environment variable {name}")
+    for name in ("HOME", "TMPDIR"):
+        if not Path(environment[name]).is_absolute():
+            raise ValueError(f"Expected an absolute path for {name}")
+
+
 def retained_children():
     """Observe only this worker's retained children; persistent recovery uses the journal."""
     active = []

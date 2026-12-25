@@ -6,6 +6,7 @@ import shutil
 
 from lurker_lab.common.layout import tool_environment_paths
 from lurker_lab.common.capacity import GIB, MIB, allocation_capacity
+from lurker_lab.common.commands import check_worker_environment
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.common.source import checkout_source, private_directory
 from lurker_lab.common.validation import evidence_path
@@ -100,6 +101,10 @@ def observe(job, host, identity, roots, python, temporary, report, *, profile, s
             command = {"python": "python3", "maven": "mvn"}.get(name, name)
             (aliases / command).symlink_to(value["path"])
     env["PATH"] = str(aliases) + os.pathsep + search_path
+    try:
+        check_worker_environment(env, build=True)
+    except ValueError as error:
+        raise BuildStopped("BLOCKED", str(error)) from error
     return selected, env, runtimes
 
 

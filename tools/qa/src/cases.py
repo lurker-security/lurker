@@ -180,8 +180,11 @@ class Case:
         limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
         owned = hasattr(type(self), "request") or "resources" in vars(self)
         run = vars(self).get("run_command", execute)
+        options = {"stop_on_timeout": True} if owned else {}
+        if self.plan.get("schema") == 1 and run is execute:
+            options["build"] = True  # Historical source controls only.
         result = run(argv, cwd, environment, self.work / slug(label), limit, self.plan["deadline"], control_input,
-                     **({"stop_on_timeout": True} if owned else {}))
+                     **options)
         self.add_evidence(label + "-command", result)
         log = self.add_log(label, Path(result["log"]).read_bytes())
         if result["retained"]:

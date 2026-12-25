@@ -10,9 +10,34 @@ from lurker_lab.build.source_check import BuildInputs, source_clean
 from lurker_lab.common.records import atomic_json
 from lurker_lab.build.workspace import check_space, checkout, observe
 from lurker_lab.common.capacity import GIB, RESERVE
+from lurker_lab.common.commands import command_environment
+from lurker_lab.common.transport.ssh import NATIVE_IDENTITIES
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.environment.profiles import target_profile
 
 
 class WorkspaceControls(unittest.TestCase):
+    def test_final_environment_for_each_build_profile(self):
+        for name in HOST_IDS:
+            with self.subTest(host=name), tempfile.TemporaryDirectory() as home, \
+                 patch("lurker_lab.build.workspace.check", return_value=[]):
+                job = Path(home)
+                roots = {"cache_root": job / "cache", "temp_root": job / "tmp"}
+                host = SimpleNamespace(id=name, tools={})
+                identity = SimpleNamespace(system=NATIVE_IDENTITIES[name][0], home=home)
+                profile = target_profile(name) | {"minimums": {}}
+                _, inputs, _ = observe(job, host, identity, roots, "/bin/python", job, {}, profile=profile)
+                actual = command_environment(inputs, build=True)
+                self.assertEqual(actual["CARGO_TARGET_DIR"], str(job / "cargo-target"))
+                self.assertEqual(actual["TMPDIR"], home)
+
+    def test_invalid_tool_input_blocks_build_preflight(self):
+        with tempfile.TemporaryDirectory() as home, patch("lurker_lab.build.workspace.check", return_value=[]), \
+             patch("lurker_lab.build.workspace.tool_environment_paths", return_value={"LD_PRELOAD": "foreign"}):
+            with self.assertRaisesRegex(BuildStopped, "LD_PRELOAD"):
+                observe(Path(home), SimpleNamespace(tools={}), SimpleNamespace(system="Linux", home=home),
+                        {"cache_root": home}, "/bin/python", home, {}, profile={"minimums": {}})
+
     def test_build_uses_login_toolchains_and_workspace_dependency_caches(self):
         home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         roots = {"cache_root": home / "cache", "temp_root": home / "tmp"}

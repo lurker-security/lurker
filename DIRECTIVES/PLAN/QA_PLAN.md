@@ -10,7 +10,7 @@ See revision `8db0ad243` for the earlier checks.
 
 - [x] Review and integrate the pending CLI work. Check the Gentoo worker
   and Mac recovery controls on the coordinator.
-- [ ] Check final Build and QA command environments before use. Cover all
+- [x] Check final Build and QA command environments before use. Cover all
   11 host profiles and the restart path.
 - [ ] Align protected path checks. Verify Mac group inheritance during
   preparation, installation, use, restoration and recovery.
