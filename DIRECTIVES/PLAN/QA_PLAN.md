@@ -6,6 +6,25 @@ context reset. Keep reports outside Git. Use the current published release
 on the 11 hosts. The previous cleanup removed the old rounds and packages.
 See revision `8db0ad243` for the earlier checks.
 
+## Current failure review
+
+Use [the current scope](QA_NOTES.md#current-request) for this work. The
+earlier full cycle and suite-only limits do not apply to these fixes.
+
+- [ ] Check the first failure and release result for each selected case.
+  Include the remaining host reports when they arrive. Count B05 and B06
+  separately. Keep the original reports.
+- [ ] Check destination refusal before a password prompt and GnuPG
+  recipient changes. Test valid input and refusal paths.
+- [ ] Check Linux XFS creation, NTFS driver selection, Cryptomator
+  recovery and occupied session lists. Preserve unrelated user sessions.
+- [ ] Check Mac helper discovery, OpenSSL loading, user access, failed
+  opens, busy closes and alias refusal. Preserve code and path checks.
+- [ ] Check BSD CryFS, mount identity, rename and busy close failures.
+  Check the NetBSD CGD release before allowing further storage operations.
+- [ ] Check the affected code with focused tests. Identify each remaining
+  need for native verification. Do not start a new full round.
+
 ## First round review
 
 - [x] Check every failure against the original evidence and the case rules.

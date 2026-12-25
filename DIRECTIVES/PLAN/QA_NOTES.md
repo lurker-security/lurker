@@ -6,12 +6,14 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
-Review every failure. Fix only Test Suites defects. Leave genuine Lurker
-failures recorded. Use small, direct changes and local checks. Keep the
-campaign paused. Preserve the original evidence and retained resources.
-Leave the product, host settings and upgrade procedure unchanged.
+Review each failed and blocked CLI case. Fix the cause in the product,
+Environment Setup, Ansible, Build or Test Suites as needed. This request
+extends the earlier CLI scope. Use the defaults of a fresh OS installation
+where possible. Keep each change small. Do not change a host to obtain a
+pass. Leave the current run and its evidence intact. Run focused checks
+only. Keep desktop, physical disk and experimental filesystem tests off.
 
-## CLI campaign
+## Earlier CLI campaign
 
 Continue the [CLI revision](QA_RE_ARCH.md). Use the published packages on
 all 11 hosts. Keep desktop, physical disk and experimental filesystem tests
