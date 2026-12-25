@@ -9,9 +9,12 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 Review each failed and blocked CLI case. Fix the cause in the product,
 Environment Setup, Ansible, Build or Test Suites as needed. This request
 extends the earlier CLI scope. Use the defaults of a fresh OS installation
-where possible. Keep each change small. Do not change a host to obtain a
-pass. Leave the current run and its evidence intact. Run focused checks
-only. Keep desktop, physical disk and experimental filesystem tests off.
+where possible. Fix a wrong assumption at its source. Keep an ownership
+or permission check only if the operation needs it. Do not add a second
+procedure to work around an unnecessary first one. Do not change a host
+to obtain a pass. Leave the current run and its evidence intact. Run
+focused checks only. Keep desktop, physical disk and experimental
+filesystem tests off.
 
 ## Earlier CLI campaign
 

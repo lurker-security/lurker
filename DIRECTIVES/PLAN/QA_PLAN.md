@@ -14,14 +14,19 @@ earlier full cycle and suite-only limits do not apply to these fixes.
 - [ ] Check the first failure and release result for each selected case.
   Include the remaining host reports when they arrive. Count B05 and B06
   separately. Keep the original reports.
-- [ ] Check destination refusal before a password prompt and GnuPG
+- [x] Check destination refusal before a password prompt and GnuPG
   recipient changes. Test valid input and refusal paths.
-- [ ] Check Linux XFS creation, NTFS driver selection, Cryptomator
+- [x] Check Linux XFS creation, NTFS driver selection, Cryptomator
   recovery and occupied session lists. Preserve unrelated user sessions.
-- [ ] Check Mac helper discovery, OpenSSL loading, user access, failed
+- [x] Check Mac helper discovery, OpenSSL loading, user access, failed
   opens, busy closes and alias refusal. Preserve code and path checks.
-- [ ] Check BSD CryFS, mount identity, rename and busy close failures.
-  Check the NetBSD CGD release before allowing further storage operations.
+- [x] Check BSD CryFS, mount identity, rename and busy close failures.
+- [ ] Keep the Mac access failures open until unrelated users cannot
+  access the mounted files. Keep the access test unchanged.
+- [ ] Verify the retained FreeBSD and NetBSD resources before the next
+  storage run. Check CGD release by the original image after mount loss.
+- [ ] Verify removal of an open exFAT file on NetBSD and access to an
+  open file after rename on OpenBSD. Keep the descriptor open in both tests.
 - [ ] Check the affected code with focused tests. Identify each remaining
   need for native verification. Do not start a new full round.
 
