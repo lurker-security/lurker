@@ -873,11 +873,6 @@ fn mount(mut c: MountCommand, output: Output) -> AppResult<()> {
         }
         (VolumeType::Auto, Some(true)) => VolumeType::Apple,
         (VolumeType::Auto, None) => return Err(AppError::new("Unidentified source. Use --method veracrypt for a VeraCrypt volume.")),
-        (VolumeType::Apple, None) => {
-            return Err(AppError::new(
-                "Source is not an Apple encrypted disk image.",
-            ));
-        }
         (VolumeType::Veracrypt, Some(true)) => {
             return Err(AppError::new(
                 "Source is an Apple encrypted disk image, not VeraCrypt.",
@@ -897,6 +892,11 @@ fn mount(mut c: MountCommand, output: Output) -> AppResult<()> {
                 .is_some_and(|p| same_path(p, &mountpoint))
     }) {
         return Err(AppError::new("Container or mount point is already in use."));
+    }
+    // hdiutil isencrypted can fail on a hard link to an attached image.
+    // Check the live image identity before rejecting an unidentified file.
+    if kind == VolumeType::Apple && apple.is_none() {
+        return Err(AppError::new("Source is not an Apple encrypted disk image."));
     }
     if kind == VolumeType::Apple && c.keyfile.is_some() {
         return Err(AppError::new(

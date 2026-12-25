@@ -202,6 +202,15 @@ class MacStorageRefusalControls(unittest.TestCase):
                 self.assertIsNone(fixture.duplicate)
                 self.assertEqual([row['id'] for row in case.pending], ['cleanup-complete'])
 
+    def test_apple_alias_needs_a_duplicate_diagnostic_after_the_tracked_session_refusal(self):
+        fixture = self.vault('V05', 'apple')
+        command = fixture.case.private_terminal_operation
+        command.side_effect = [command.return_value | {'diagnostics': {'tracked-session': True}},
+                               command.return_value | {'diagnostics': {'duplicate-vault': False}}]
+        with self.assertRaisesRegex(CaseFailed, 'alias-source-diagnostic'):
+            fixture.exercise(SECRET)
+        self.assertEqual(fixture.source.stat().st_nlink, 1)
+
     def test_duplicate_cannot_leave_a_second_mount_or_change_the_original_payload(self):
         fixture = self.vault('V05', 'apple')
         command = fixture.case.private_terminal_operation
