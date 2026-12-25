@@ -24,9 +24,12 @@ physical=$(pwd -P)
 case "$root" in
     /srv/build/lurker/*|/opt/srv/build/lurker/*)
         # Protected helpers share these ancestors with the login workspace.
+        acl=
+        if [ "$(uname -s)" = Darwin ]; then acl='! -acl'; fi
         ancestor=$physical
         while :; do
-            [ -n "$(find "$ancestor" -prune -type d -user 0 ! -perm -0020 ! -perm -0002 -print)" ] ||
+            [ "$ancestor" = / ] && acl=
+            [ -n "$(find "$ancestor" -prune -type d -user 0 ! -perm -0020 ! -perm -0002 $acl -print)" ] ||
                 block "unsafe protected lab ancestor: $ancestor"
             [ "$ancestor" = / ] && break
             ancestor=${ancestor%/*}

@@ -12,7 +12,7 @@ See revision `8db0ad243` for the earlier checks.
   and Mac recovery controls on the coordinator.
 - [x] Check final Build and QA command environments before use. Cover all
   11 host profiles and the restart path.
-- [ ] Align protected path checks. Verify Mac group inheritance during
+- [x] Align protected path checks. Verify Mac group inheritance during
   preparation, installation, use, restoration and recovery.
 - [ ] Limit system changes to required host capabilities. Check native
   BSD settings, Gentoo USE flags and optional graphical test settings.

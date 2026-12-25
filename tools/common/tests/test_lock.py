@@ -38,6 +38,9 @@ class LockTests(unittest.TestCase):
                     'prefix=/opt', 'prefix="$4/opt"').replace('*) prefix= ;;', '*) prefix="$4" ;;')
                 self.assertIn('prefix="$4"', script_under_test)
                 self.assertNotIn('prefix=/opt', script_under_test)
+                # Simulate the Darwin find predicate on the coordinator.
+                self.assertIn("! -acl", script_under_test)
+                script_under_test = script_under_test.replace("! -acl", "! -name simulated-acl")
                 def run(action, token="a" * 32, *, ok=True):
                     return subprocess.run(["/bin/sh", "-c", script_under_test, "lock",
                                            action, token, "{}", str(root)],
@@ -50,6 +53,12 @@ class LockTests(unittest.TestCase):
                     base = prefix / "srv/build/lurker/protected/lab"
                     self.assertEqual((base / "active").stat().st_mode & 0o777, 0o700)
                     self.assertEqual(run("inspect").stdout.strip(), "{}")
+                    if system == "Darwin":
+                        saved = script_under_test
+                        for name in ("srv", "active", "owner.json", "token"):
+                            script_under_test = saved.replace("simulated-acl", name)
+                            self.assertNotEqual(run("inspect", ok=False).returncode, 0)
+                        script_under_test = saved
                     self.assertEqual(run("acquire", "b" * 32, ok=False).returncode, 73)
                     self.assertNotEqual(run("release", "b" * 32, ok=False).returncode, 0)
                     run("release")

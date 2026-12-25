@@ -11,8 +11,9 @@ set -eu
 umask 077
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH
+acl=
 case "$(uname -s)" in
-    Darwin) prefix=/opt ;;
+    Darwin) prefix=/opt; acl='! -acl' ;;
     *) prefix= ;;
 esac
 base=$prefix/srv/build/lurker/protected/lab
@@ -29,17 +30,17 @@ for path in "${prefix:-/}" "$prefix/srv" "$prefix/srv/build" "$prefix/srv/build/
             *) exit 73 ;;
         esac
     fi
-    if [ -L "$path" ] || [ -z "$(find "$path" -prune -type d -user root ! -perm -0020 ! -perm -0002 -print)" ]; then
+    if [ -L "$path" ] || [ -z "$(find "$path" -prune -type d -user root ! -perm -0020 ! -perm -0002 $acl -print)" ]; then
         printf 'unsafe machine lock ancestor: %s\n' "$path" >&2
         exit 73
     fi
 done
 if [ -e "$active" ] || [ -L "$active" ]; then
     test ! -L "$active"
-    test -n "$(find "$active" -prune -type d -user root -perm 0700 -print)"
+    test -n "$(find "$active" -prune -type d -user root -perm 0700 $acl -print)"
     for file in "$active/owner.json" "$active/token"; do
         test ! -L "$file"
-        test -n "$(find "$file" -prune -type f -user root -links 1 -perm 0600 -print)"
+        test -n "$(find "$file" -prune -type f -user root -links 1 -perm 0600 $acl -print)"
     done
 fi
 if [ "$action" = inspect ]; then

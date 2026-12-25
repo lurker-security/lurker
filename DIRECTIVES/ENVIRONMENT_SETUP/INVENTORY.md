@@ -38,6 +38,9 @@ siblings preserves the administrator path checks without putting protected
 executables beneath a login-writable directory. Apply creates missing parents
 as root before assigning the workspace leaf to the login account. Existing
 unsafe protected ancestry is rejected rather than changing its ownership.
+The shared host lock accepts the native group. On macOS, reject extended
+ACLs on the shared lab path and lock. Check the same paths before Setup,
+Build and QA use the lock.
 
 macOS uses the canonical `/opt/srv/build/lurker/protected/` path for protected
 files, matching the build host's `/srv` alias to `/opt/srv`. Native app
