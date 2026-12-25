@@ -456,6 +456,10 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
                         pending.update(current_key=progress["current_key"], updated=progress["updated"])
                     return pending
                 cause = "COLLECTION_TIMEOUT"
+            elif status == "kernel-changed":
+                from .interrupted import collect_interrupted
+                return collect_interrupted(root, frozen, host, Identity(**state["after"]), publication_lock,
+                                           reboot=state)
             elif status == "stopped":
                 if stopping(root / "launch", plan):
                     from .interrupted import collect_interrupted

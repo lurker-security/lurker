@@ -69,7 +69,9 @@ def package(frozen, result, files):
     limits = frozen["presentation"]["limits"]
     if result.get("interrupted") or any(row["reason"] == "round-aborted" for row in result["cases"] + result["operations"]):
         result["interrupted"] = True
-        limits = [f"Partial report. The operator stopped round {result['round']}.", *limits]
+        cause = ("The kernel changed during a reboot." if any(row["reason"] == "KERNEL_CHANGED" for row in issues)
+                 else f"The operator stopped round {result['round']}.")
+        limits = ["Partial report. " + cause, *limits]
     context = dict(result=result, groups=groups, issues=issues, limits=limits)
     files["index.html"] = render(frozen["files"]["report.html.j2"], context, "summary")
     files["results.json"] = json_bytes(result)

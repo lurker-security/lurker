@@ -204,3 +204,26 @@ class RoundRebootTests(unittest.TestCase):
         launch.assert_called_once()
         self.assertEqual(launch.call_args.args[5:], (original_probe, str(self.job/(reboot_stage_name(key)+'-native'))))
         self.assertEqual(launch.call_args.kwargs, {'launch':False, 'handoff':True})
+
+    def test_new_kernel_returns_the_checkpoint_without_launching_a_continuation(self):
+        from lurker_lab.common.records import json_bytes
+        from lurker_lab.suites.round_reboot import continue_reboot_case
+        host = SimpleNamespace(id="debian", allow_reboot=True, allow_hardware_stress_tests=False)
+        key = "debian/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default"
+        before = self.request["identity"] | dict(host_id=host.id, system="Linux", release="old")
+        after = Identity(**(before | dict(boot="second", release="new")))
+        request = self.request | dict(identity=before, plan_sha256="a"*64)
+        data = json_bytes(dict(case_key=key, before=before, plan_sha256=request["plan_sha256"], token=request["token"]))
+        stamp = hashlib.sha256(data).hexdigest()
+        plan = dict(schema=3, round=request["round"], plan=[dict(key=key)], deadline="2099-01-01T00:00:00Z")
+        terminal = dict(host=host.id, round=plan["round"], case_key=key, checkpoint_schema=2, checkpoint_sha256=stamp)
+        transport = SimpleNamespace(run=lambda args: SimpleNamespace(stdout=data))
+        prefix = "lurker_lab.suites.round_reboot."
+        with (patch(prefix+"capture", return_value={}), patch(prefix+"launch_locked_reboot", return_value={"status":"stopped"}),
+              patch(prefix+"observe_new_boot", return_value={"status":"blocked", "after":after.record()}),
+              patch(prefix+"identify", return_value=after), patch(prefix+"remote_job") as job):
+            state = continue_reboot_case(self.root, transport, host, dict(job_root=str(self.job), bootstrap="python"),
+                                         request, dict(result=terminal), plan, wait=True)
+        job.assert_not_called()
+        self.assertEqual(state, dict(status="kernel-changed", after=after.record(), case_key=key,
+                                     checkpoint_sha256=stamp, lock_retained=True))

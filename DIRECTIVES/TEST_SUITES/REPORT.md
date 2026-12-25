@@ -70,6 +70,12 @@ shows the round ID and sets `interrupted` to `true` in `results.json`.
 Keep completed results. Use `NOT RUN` for cases that the stop request
 prevented. Use `ERROR` for a case that started but lost its result.
 
+If a test reboot changes the kernel, the coordinator stops that host.
+It checks the original lock, checkpoint and completed receipts before
+publication. The partial report keeps verified results. The active case
+gets `ERROR` with `KERNEL_CHANGED` and both kernel versions. Later cases
+get `NOT RUN`. The host keeps the lock for recovery.
+
 Add the counts across the selected hosts. A product failure gives `FAIL`.
 Otherwise, any unresolved case, failed host operation, missing cleanup or
 empty product selection gives `INCOMPLETE`. All other completed runs give

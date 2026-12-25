@@ -67,6 +67,9 @@ def execute_worker_reboot(transport, host, request, job, checkpoint, local):
     boot = observe_new_boot(transport, before, before.release, lock, owner, timeout=300)
     atomic_json(local / 'boot.json', boot)
     if boot['status'] != 'verified':
+        after = boot.get('after')
+        if after and after['release'] != before.release:
+            return {'status': 'KERNEL_CHANGED', 'boot': boot}
         raise ValueError(boot['reason'])
     return {'status': 'PASS', 'boot': boot}
 
@@ -238,6 +241,9 @@ def continue_reboot_case(root, transport, host, envelope, request, state, plan, 
         expected = result['boot']['after'] if 'boot' in result else checkpoint.get('before', request['identity'])
         if changed.record() != expected:
             raise ValueError('guest reboot continuation has a different native identity')
+        if package and result['status'] == 'KERNEL_CHANGED':
+            return dict(status='kernel-changed', after=expected, case_key=key,
+                        checkpoint_sha256=stamp, lock_retained=True)
         resume = {'checkpoint_sha256': stamp, 'result': result}
         if per_case:
             resume['case_key'] = key
