@@ -64,7 +64,7 @@ class NativeOpenbsdSmokeControls(unittest.TestCase):
         self.assertTrue(result['steps'][-1]['observed'])
 
     def test_successful_unknown_command_is_a_fixed_failed_assertion(self):
-        self.binary.write_text(self.binary.read_text().replace('SystemExit(17)', 'SystemExit(0)'))
+        self.binary.write_text(self.binary.read_text().replace('SystemExit(1)', 'SystemExit(0)'))
         result = self.run_smoke()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'unknown-exit'))
 

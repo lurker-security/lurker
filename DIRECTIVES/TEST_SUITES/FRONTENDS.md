@@ -5,7 +5,7 @@ Use the OS default file container for the storage cases. Supply a test password 
 
 | ID | Action | Pass condition |
 | --- | --- | --- |
-| S01 | Run `lurker --help`. Run an unknown subcommand. | Help exits zero and lists all 25 actions in the frozen CLI catalog. The unknown subcommand exits nonzero. Neither command changes storage. |
+| S01 | Run `lurker --help`. Run an unknown subcommand. | Help exits zero and lists all 25 actions in the frozen CLI catalog. The unknown subcommand exits 1 and identifies the unknown action. Neither command changes storage. |
 | S02 | Run `lurker-helper capabilities`. Send one invalid JSON request to `lurker-helper run`. | The capabilities match this OS. The invalid request returns an operation error. No resource appears. |
 | S03 | Use the installed CLI to create, mount, write, close and reopen the default file container. | The native backend matches the OS default. The login user reads the original bytes after reopen. The final close releases only the test resources. |
 | S04 | Send create, mount and unmount actions to the installed helper through JSON on stdin. Repeat the mount and close. | Decode each `OperationResponse`. Require `ok=true` for each valid action. Match the native mount, payload and final inventory. |

@@ -27,7 +27,8 @@ if sys.argv[1:] == ['--help']:
     print({CLI_HELP!r})
     raise SystemExit(0)
 if sys.argv[1:] == ['lurker-lab-unrecognized-subcommand']:
-    raise SystemExit(17)
+    print('lurker: Unknown action "lurker-lab-unrecognized-subcommand". Run lurker help.', file=sys.stderr)
+    raise SystemExit(1)
 raise SystemExit(1)
 """
 

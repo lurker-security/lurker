@@ -1,12 +1,11 @@
 """Exercise the admitted FreeBSD CLI against native mount and GEOM snapshots."""
 
-from pathlib import Path
 from xml.etree.ElementTree import ParseError
 
 from lurker_lab.common.records import read_json, sha256_file
 from .freebsd_state import parse_geom
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
-from lurker_lab.suites.linux.linux_smoke import help_commands
+from lurker_lab.suites.interfaces.cli_smoke import check_commands
 from lurker_lab.suites.schema import fields
 
 
@@ -51,12 +50,7 @@ def exercise_cli(case, inputs, state, capture):
     if before["valid"] is not True:
         case.block("setup", {"capability": "native-storage-inventory", "error": before["error"]})
     case.check("storage-inventory-readable", True)
-    result = case.command("help-exit", [binary, "--help"], case.work, environment)
-    case.check("help-subcommands", help_commands(Path(result["log"]).read_text()))
-    result = case.operation("unknown-command", [binary, case.recipe["parameters"]["unknown"]], case.work, environment)
-    case.check("unknown-completed", result["status"] == "completed", argv=result["argv"], exit_value=result["exit"],
-               duration_ms=result["duration_ms"], log=result["published_log"])
-    case.check("unknown-exit", result["exit"])
+    check_commands(case, binary, environment)
     command, after = capture(case, inputs, environment, "storage-after")
     case.check("storage-unchanged", after == before and not case.retained, argv=command["argv"], exit_value=command["exit"],
                duration_ms=command["duration_ms"], log=command["published_log"],

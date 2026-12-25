@@ -39,11 +39,11 @@ class MacSmokeProtocolControls(unittest.TestCase):
         self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
         self.assertEqual([step['id'] for step in result['steps']],
                          ['installed-artifact-match', 'storage-inventory-readable', 'help-exit', 'help-subcommands',
-                          'unknown-completed', 'unknown-exit', 'storage-unchanged'])
-        self.assertEqual(result['steps'][-2]['observed'], 17)
+                          'unknown-completed', 'unknown-exit', 'unknown-diagnostic', 'storage-unchanged'])
+        self.assertEqual(result['steps'][-3]['observed'], 1)
 
     def test_successful_unknown_command_fails_the_smoke_case(self):
-        self.binary.write_text(self.binary.read_text().replace('SystemExit(17)', 'SystemExit(0)'))
+        self.binary.write_text(self.binary.read_text().replace('SystemExit(1)', 'SystemExit(0)'))
         result = self.run_case()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'unknown-exit'))
 

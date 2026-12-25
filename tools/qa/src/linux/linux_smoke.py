@@ -1,15 +1,8 @@
 """Exercise the installed Linux CLI without changing native storage."""
 
-from pathlib import Path
-import re
-
+from lurker_lab.suites.interfaces.cli_smoke import check_commands
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from .linux_state import storage_state
-
-
-def help_commands(content):
-    visible = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", content)
-    return sorted(re.findall(r"^  ([a-z][A-Za-z0-9]*)[ \t]{2,}\S", visible, flags=re.MULTILINE))
 
 
 def cli_smoke(case, inputs, identity, state):
@@ -22,12 +15,7 @@ def cli_smoke(case, inputs, identity, state):
     except (OSError, ValueError) as error:
         case.block("setup", {"capability": "native-storage-inventory", "error": str(error)})
     case.add_evidence("storage-before", before)
-    result = case.command("help-exit", [binary, "--help"], case.work, environment)
-    case.check("help-subcommands", help_commands(Path(result["log"]).read_text()))
-    result = case.operation("unknown-command", [binary, case.recipe["parameters"]["unknown"]], case.work, environment)
-    case.check("unknown-completed", result["status"] == "completed", argv=result["argv"], exit_value=result["exit"],
-               duration_ms=result["duration_ms"], log=result["published_log"])
-    case.check("unknown-exit", result["exit"])
+    check_commands(case, binary, environment)
     try:
         after = storage_state()
     except (OSError, ValueError) as error:

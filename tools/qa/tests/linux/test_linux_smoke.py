@@ -3,7 +3,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux.linux_smoke import cli_smoke, help_commands
+from lurker_lab.suites.linux.linux_smoke import cli_smoke
+from lurker_lab.suites.interfaces.cli_smoke import help_commands
 import test_workspace as fixtures
 
 
@@ -36,15 +37,23 @@ class NativeCliSmokeTests(unittest.TestCase):
     def test_native_help_unknown_exit_and_unchanged_storage_are_all_required(self):
         result = self.execute()
         self.assertEqual((result["status"], result["cleanup"]), ("PASS", "clean"))
-        self.assertEqual(result["steps"][-2]["observed"], 17)
+        self.assertEqual(result["steps"][-3]["observed"], 1)
         self.assertEqual(result["steps"][-1]["id"], "storage-unchanged")
 
     def test_unknown_command_cannot_succeed_and_still_pass(self):
-        with self.binary.open("a") as stream:
-            stream.write("\n")
-        self.binary.write_text(self.binary.read_text().replace("SystemExit(17)", "SystemExit(0)"))
+        self.binary.write_text(self.binary.read_text().replace("SystemExit(1)", "SystemExit(0)"))
         result = self.execute()
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "unknown-exit"))
+
+    def test_crash_is_not_a_refusal(self):
+        self.binary.write_text(self.binary.read_text().replace("SystemExit(1)", "SystemExit(101)"))
+        result = self.execute()
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "unknown-exit"))
+
+    def test_unrelated_error_is_not_a_refusal(self):
+        self.binary.write_text(self.binary.read_text().replace("Unknown action", "Other error"))
+        result = self.execute()
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "unknown-diagnostic"))
 
     def test_successful_help_without_the_frozen_commands_stops_before_unknown(self):
         self.binary.write_text(self.binary.read_text().replace("  decrypt ", "unrelated decryption prose"))

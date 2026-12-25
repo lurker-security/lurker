@@ -20,8 +20,8 @@ class PilotCatalogTests(unittest.TestCase):
         smoke = recipes["S01"]
         self.assertTrue(smoke["key"].endswith("/default"))
         self.assertEqual(smoke["parameters"]["unknown"], "lurker-lab-unrecognized-subcommand")
-        self.assertEqual([item["id"] for item in smoke["assertions"][-3:]],
-                         ["unknown-completed", "unknown-exit", "storage-unchanged"])
+        self.assertEqual([item["id"] for item in smoke["assertions"][-4:]],
+                         ["unknown-completed", "unknown-exit", "unknown-diagnostic", "storage-unchanged"])
         age = recipes["E01"]
         self.assertTrue(age["key"].endswith("/default"))
         self.assertEqual(age["parameters"]["private_diagnostics"], {"age-wrong-decrypt": {"wrong": "Decrypting age file:"}})
