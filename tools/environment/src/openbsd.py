@@ -100,10 +100,10 @@ def snapshot(identity, owner, action='inspect'):
     return json.loads(result.stdout)
 
 
-def prepare(identity, journal, *, apply, owner):
+def prepare(identity, journal, *, apply, owner, allow_memory_maps=False):
     before = snapshot(identity, owner)
     changes = []
-    if before['at_boot'] != '1' and apply:
+    if before['at_boot'] != '1' and apply and allow_memory_maps is True:
         step = {'id': 'openbsd-memory-maps', 'owner': 'root', 'before': before,
                 'requested': {'at_boot': '1'}, 'status': 'started'}
         path = Path(journal)/'openbsd-memory-maps.json'

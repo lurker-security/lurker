@@ -60,17 +60,20 @@ class OpenbsdSetupControls(unittest.TestCase):
         after = dict(before, at_boot='1', changed=True)
         with tempfile.TemporaryDirectory() as directory, \
                 patch('lurker_lab.environment.openbsd.snapshot', side_effect=[before, after]) as snapshot:
-            changes, observed = prepare(SimpleNamespace(), directory, apply=True, owner={'token': 'control'})
+            changes, observed = prepare(SimpleNamespace(), directory, apply=True, owner={'token': 'control'},
+                                        allow_memory_maps=True)
             self.assertEqual(observed, after)
             self.assertEqual(changes[0]['status'], 'reboot-required')
             self.assertEqual(json.loads((Path(directory)/'openbsd-memory-maps.json').read_text()), changes[0])
             self.assertEqual(snapshot.call_count, 2)
 
-    def test_inspection_and_repeat_do_not_change_configured_settings(self):
-        for apply, before in ((False, {'at_boot': None}), (True, {'at_boot': '1', 'reboot_required': True})):
+    def test_default_apply_inspection_and_repeat_do_not_change_settings(self):
+        for apply, options, before in ((True, {}, {'at_boot': None}), (True, {'allow_memory_maps': 1}, {'at_boot': '0'}),
+                                       (False, {'allow_memory_maps': True}, {'at_boot': None}),
+                                       (True, {'allow_memory_maps': True}, {'at_boot': '1', 'reboot_required': True})):
             with self.subTest(apply=apply), tempfile.TemporaryDirectory() as directory, \
                     patch('lurker_lab.environment.openbsd.snapshot', return_value=before) as snapshot:
-                self.assertEqual(prepare(SimpleNamespace(), directory, apply=apply, owner={}), ([], before))
+                self.assertEqual(prepare(SimpleNamespace(), directory, apply=apply, owner={}, **options), ([], before))
                 self.assertEqual(list(Path(directory).iterdir()), [])
                 snapshot.assert_called_once()
 
@@ -78,6 +81,6 @@ class OpenbsdSetupControls(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, \
                 patch('lurker_lab.environment.openbsd.snapshot', side_effect=[{'at_boot': None}, {'at_boot': '0'}]):
             with self.assertRaises(RuntimeError):
-                prepare(SimpleNamespace(), directory, apply=True, owner={})
+                prepare(SimpleNamespace(), directory, apply=True, owner={}, allow_memory_maps=True)
             record = json.loads((Path(directory)/'openbsd-memory-maps.json').read_text())
             self.assertEqual(record['status'], 'started')

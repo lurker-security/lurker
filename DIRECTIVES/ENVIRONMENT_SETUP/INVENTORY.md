@@ -114,6 +114,7 @@ inspection can use a private system temporary directory.
 | Field | Rule |
 | --- | --- |
 | `setup_owner` | Optional login name for the build hosts. It must match the SSH account. The default uses each SSH login. |
+| `setup_openbsd_memory_maps` | Optional Boolean. Default false. Permit Apply to set `kern.allowkmem=1` at boot on the [OpenBSD QA guest](HOSTS.md). This does not permit a reboot. |
 | `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
 | `keep_builds` | Positive integer. Default 5. Apply to completed release sets on the coordinator and workers. |
 | `keep_test_rounds` | Positive integer. Default 5. Apply separately to completed full rounds on the coordinator and workers. |

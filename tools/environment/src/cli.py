@@ -210,6 +210,8 @@ def run_host(site, host, identity, profile, directory, manifest):
                 "inventory_sha256": site.sha256, "source": manifest.get("source"), "bundle_path": bundle_path,
                 "bootstrap_changes": changes, "reserve_bytes": 2 * 1024**3,
             }
+            if host.id == "openbsd":
+                request["setup_openbsd_memory_maps"] = site.setup_openbsd_memory_maps
             atomic_json(request_file, request)
         if console.active():
             console.active().progress(host.id, "Preparing host and checking requirements")

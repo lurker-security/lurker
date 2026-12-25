@@ -31,6 +31,14 @@ reason = "Installed GnuPG lacks --add-recipients."
                 self.parse(example.replace(f"{field} = {json.dumps(rule[field])}",
                                            f"{field} = {json.dumps(bad)}"))
 
+    def test_openbsd_memory_map_policy_needs_explicit_authorization(self):
+        self.assertIs(load_site(EXAMPLE).setup_openbsd_memory_maps, False)
+        site = self.parse('setup_openbsd_memory_maps = true\n' + EXAMPLE.read_text())
+        self.assertIs(site.setup_openbsd_memory_maps, True)
+        for value in ('1', '"true"'):
+            with self.assertRaisesRegex(ValueError, "setup_openbsd_memory_maps"):
+                self.parse(f"setup_openbsd_memory_maps = {value}\n" + EXAMPLE.read_text())
+
     def test_setup_owner(self):
         self.assertEqual(load_site(EXAMPLE).setup_owner, "")
         site = self.parse('setup_owner = "tester"\n' + EXAMPLE.read_text())

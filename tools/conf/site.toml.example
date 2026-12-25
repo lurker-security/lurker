@@ -7,6 +7,9 @@ keep_test_rounds = 5
 # Optional remote output_root owner. Defaults to each SSH login. Group ownership is unchanged.
 # setup_owner = "developer"
 
+# Only on an assigned OpenBSD QA guest. Permit Apply to set kern.allowkmem=1 at boot.
+# setup_openbsd_memory_maps = true
+
 # Keep QA rules in test-exclusions.toml beside this file.
 
 # Directory names relative to each machine's output_root.

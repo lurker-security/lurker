@@ -40,7 +40,17 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
     only for its assigned tests.
 - **NetBSD.** Install the X11 sets and pkgsrc tools. Check the [puffs, perfuse and ReFUSE capabilities](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Do not replace base libraries to qualify stable support. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. On the assigned N06 guest, install the [ZFS shutdown hook](native/netbsd/README.md#zfs-shutdown-hook-for-n06) to export the test pool before CGD teardown. Preserve existing shutdown hooks.
   Apply prepares [X11](native/netbsd/README.md#desktop-test-prerequisites) and raises `kern.sbmax` to at least 4194304 for libperfuse.
-- **OpenBSD.** Install the matching X sets, sudo, package tools and FUSE. Setup installs the native `uv` package for the CryFS build. Verify bioctl, vnconfig and softraid, administrator-owned CryFS and its helper. Package removal tests use native `procmap` to find mapped files, including files with no open descriptor. Setup preserves `/etc/sysctl.conf` and sets `kern.allowkmem=1` for startup. Setup reports a blocked capability until this value is active. Assign the VM with `allow_reboot=true`, use the managed reboot command, then verify setup. Do not lower the securelevel. See https://man.openbsd.org/procmap and https://man.openbsd.org/sysctl.conf and https://man.openbsd.org/securelevel.
+- **OpenBSD.** Install the matching X sets, sudo, package tools and FUSE. Setup installs the native `uv` package for the CryFS build. Verify bioctl, vnconfig and softraid, administrator-owned CryFS and its helper.
+  OpenBSD QA uses `procmap` before package removal. It detects mapped files
+  after a process closes its file descriptor. Build does not need this access.
+  Setup reports a blocked QA prerequisite until `kern.allowkmem=1` is active
+  and configured at boot. It leaves the setting unchanged by default.
+  On an assigned QA guest, set `setup_openbsd_memory_maps = true` at the top
+  of `site.toml` to let Apply add the startup setting to `/etc/sysctl.conf`.
+  This permits kernel memory access system-wide for processes with device
+  access. Keep the securelevel. Reboot permission is separate. Use
+  `allow_reboot=true` on the assigned guest, reboot it and verify setup.
+  See https://man.openbsd.org/procmap and https://man.openbsd.org/sysctl.conf.
   When desktop tests are enabled, Apply takes a missing `Xvfb` from the X server set for the target release and architecture. It prepares the display socket directory.
   Install `pcsc-lite` for the VeraCrypt package build. The base system supplies FUSE and its pkg-config data.
   Install `gpatch`. Setup selects `/usr/local/bin/gpatch` as `patch` in the lab workspace for source tests.

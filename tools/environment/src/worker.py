@@ -196,7 +196,9 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         settings = {"at_boot": at_boot, "allowkmem": live.strip()}
     elif host.id == "openbsd":
         from . import openbsd
-        native_changes, settings = openbsd.prepare(identity, job, apply=request["action"] == "apply", owner=lock_owner)
+        native_changes, settings = openbsd.prepare(
+            identity, job, apply=request["action"] == "apply", owner=lock_owner,
+            allow_memory_maps=request.get("setup_openbsd_memory_maps", False))
         changes.extend(native_changes)
     destination = Path(roots["source_root"]) / "development"
     checkout = None
@@ -319,9 +321,12 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     if host.id == "netbsd":
         capabilities.append(netbsd.puffs_capability(settings))
     if host.id == "openbsd":
+        action = ("Reboot the assigned OpenBSD QA guest, then verify setup." if settings["at_boot"] == "1" else
+                  "OpenBSD QA requires kern.allowkmem=1 at boot. To authorize Apply, set "
+                  "setup_openbsd_memory_maps=true in site.toml. Then run Apply, reboot and verify.")
         capabilities.append(capability("setting.openbsd.memory-maps", {"allowkmem": "1", "at_boot": "1"}, settings,
                                        settings["allowkmem"] == "1" and settings["at_boot"] == "1",
-                                       "Apply the native map inspection setting, reboot the assigned VM, then verify setup."))
+                                       action))
     return {"toolchains": toolchains, "checkout": checkout, "settings": settings, "environment": exported,
             "prerequisites": prerequisites}
 

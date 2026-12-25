@@ -66,6 +66,7 @@ class Site:
     keep_test_rounds: int = 5
     setup_owner: str = ""
     gnupg_add_recipients: dict | None = None
+    setup_openbsd_memory_maps: bool = False
 
     @property
     def roots(self):
@@ -209,7 +210,10 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise ValueError(f"invalid site file {path}: {error}") from error
     known_fields(data, {"output_root", "parallel_hosts", "defaults", "hosts", "paths", "baseline_snapshot",
-                        "keep_builds", "keep_test_rounds", "setup_owner", "gnupg"}, "site")
+                        "keep_builds", "keep_test_rounds", "setup_owner", "setup_openbsd_memory_maps", "gnupg"}, "site")
+    maps = data.get("setup_openbsd_memory_maps", False)
+    if not isinstance(maps, bool):
+        raise ValueError("setup_openbsd_memory_maps must be a Boolean")
     gnupg = data.get("gnupg", {})
     known_fields(gnupg, {"add_recipients"}, "gnupg")
     rule = recipient_rule(gnupg["add_recipients"]) if "add_recipients" in gnupg else None
@@ -266,4 +270,4 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     return Site(path, hosts, output, fixture, baseline, parallel, digest, paths,
                 positive_integer(data.get("keep_builds", 5), "keep_builds"),
-                positive_integer(data.get("keep_test_rounds", 5), "keep_test_rounds"), owner, rule)
+                positive_integer(data.get("keep_test_rounds", 5), "keep_test_rounds"), owner, rule, maps)
