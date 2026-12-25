@@ -134,9 +134,7 @@ def run_directory_reboot_case(case, context, lifecycle_type, access_observations
         case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
     finally:
         if not waiting and case.cleanup != 'not-needed':
-            retired, stable = lifecycle.finish_cleanup(before)
+            retired, stable = case.resources.finish_directory(lifecycle, before)
             if case.cleanup == 'clean':
                 secret_path.unlink(missing_ok=True)
-    case.check(f'plain-{lifecycle.filesystem}-retired', retired)
-    case.check('native-inventory-restored', stable)
-    case.check('cleanup-complete', case.cleanup == 'clean')
+    case.resources.check_directory_release(lifecycle, retired, stable)

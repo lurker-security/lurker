@@ -25,7 +25,6 @@ from lurker_lab.suites.storage.mounted_identity import MountGuard
 from lurker_lab.suites.storage.mounted_preferences import PreferencesInventoryFailure, preferences_expected, run_preferences_phase
 from lurker_lab.suites.netbsd.netbsd_cryfs_mapping import cryfs_mount_matches
 from lurker_lab.suites.openbsd.openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
-from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES
 from lurker_lab.suites.storage.storage_inventory import (
     adapter_for, capture_storage, case_sessions, directory_runtime, registered_native_mount_matches,
@@ -484,17 +483,6 @@ class DirectoryPreferences:
             case.block('setup', {'capability': 'case-storage-capacity', **self.backing})
         case.check(f'plain-{self.filesystem}-backing', self.backing['status'] == 'ready')
 
-    def finish_cleanup(self, before):
-        case = self.case
-        retired, stable = self.cleanup(before)
-        clean = retired and stable and cleanup_private_trees(case, self.private_trees)['clean']
-        if not clean:
-            if not retired and 'resources' in vars(case):
-                case.resources.check_isolation()
-            case.retained.append({'kind': f'{self.identity.host_id}-preferences-backing', 'transaction': self.transaction, 'reason': 'protocol'})
-        case.cleanup = 'clean' if clean else 'retained'
-        return retired, stable
-
     def actions(self, case):
         self.case = case
         if case.recipe['id'] == 'R07':
@@ -518,23 +506,4 @@ class DirectoryPreferences:
             self.exercise(secrets.token_urlsafe(24).encode('ascii'))
 
     def run(self):
-        case = self.case
-        before = self.inventory('preferences-storage-before')
-        if before.get('valid') is not True:
-            case.block('setup', {'capability': 'native-storage-inventory'})
-        case.check('native-inventory-readable', True)
-        if 'resources' in vars(case):
-            return case.resources.run_directory(self, before)
-        try:
-            self.prepare_backing()
-            self.actions(case)
-        finally:
-            if case.cleanup != 'not-needed':
-                retired, stable = self.finish_cleanup(before)
-        self.check_release(retired, stable)
-
-    def check_release(self, retired, stable):
-        case = self.case
-        case.check(f'plain-{self.filesystem}-retired', retired)
-        case.check('native-inventory-restored', stable)
-        case.check('cleanup-complete', case.cleanup == 'clean')
+        return self.case.resources.run_directory(self)

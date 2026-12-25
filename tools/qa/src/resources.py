@@ -329,9 +329,13 @@ class CaseResources:
         return dict(reply, sequence=fixture.sequence, uncertain=fixture.uncertain,
                     cleanup=self.case.cleanup, retained=self.case.retained)
 
-    def run_directory(self, fixture, before):
+    def run_directory(self, fixture):
         """Prepare and retire the backing here, even if the product case dies."""
         case = self.case
+        before = fixture.inventory('preferences-storage-before')
+        if before.get('valid') is not True:
+            case.block('setup', {'capability': 'native-storage-inventory'})
+        case.check('native-inventory-readable', True)
         self.directory = fixture
         grant = self.record['directory'] = {
             'transaction': fixture.transaction, 'filesystem': fixture.filesystem, 'backend': fixture.backend,
@@ -355,8 +359,26 @@ class CaseResources:
         finally:
             if case.cleanup != 'not-needed':
                 self.begin_release()
-                retired, stable = fixture.finish_cleanup(before)
-        fixture.check_release(retired, stable)
+                retired, stable = self.finish_directory(fixture, before)
+        self.check_directory_release(fixture, retired, stable)
+
+    def finish_directory(self, fixture, before):
+        """Keep the product outcome and the release result separate."""
+        case = self.case
+        retired, stable = fixture.cleanup(before)
+        clean = retired and stable and self.release_trees(fixture.private_trees)['clean']
+        if not clean:
+            if not retired and self.directory is fixture:
+                self.check_isolation()
+            case.retained.append({'kind': f'{fixture.identity.host_id}-preferences-backing',
+                                  'transaction': fixture.transaction, 'reason': 'protocol'})
+        case.cleanup = 'clean' if clean else 'retained'
+        return retired, stable
+
+    def check_directory_release(self, fixture, retired, stable):
+        self.case.check(f'plain-{fixture.filesystem}-retired', retired)
+        self.case.check('native-inventory-restored', stable)
+        self.case.check('cleanup-complete', self.case.cleanup == 'clean')
 
     def directory_source(self):
         fixture = self.directory

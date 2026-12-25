@@ -286,7 +286,13 @@ class FreeBSDPreferencesTests(unittest.TestCase):
     def test_native_mount_refusal_records_the_first_assertion_and_retains_unverified_storage(self):
         work = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (work / 'vault').mkdir()
-        case = Mock(work=work, retained=[], recipe={'id': 'R02'})
+        from lurker_lab.suites.resources import CaseResources
+
+        case = Mock(work=work, retained=[], recipe={'id': 'R02'}, started='start', resuming=False,
+                    planned=dict(host='freebsd', key='R02', recipe_sha256='a' * 64), plan_sha256='1' * 64)
+        case.resources = CaseResources(case, None)
+        case.resources.run_actions = lambda actions: actions(case)
+        case.request.side_effect = lambda request: case.resources.directory_source()
 
         def check(identifier, observed):
             if identifier == 'first-mount-identified' and observed is False:
@@ -297,6 +303,8 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         lifecycle.case = case
         lifecycle.inputs = Mock()
         lifecycle.environment = {}
+        lifecycle.backend = 'cryfs'
+        lifecycle.cipher = None
         lifecycle.filesystem = 'ufs2'
         lifecycle.identity = SimpleNamespace(host_id='freebsd', uid=work.stat().st_uid)
         lifecycle.point = work / 'payload/mount'
