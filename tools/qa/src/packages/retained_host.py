@@ -156,7 +156,8 @@ class RetainedHost:
                        grants=self.grants, after_boot='recovery_boot' in self.binding)
         program = RELEASE_GRANTS
         if confirmation is not None:
-            observer, request['terminal'] = confirmation
+            observer, terminal = confirmation
+            request['terminal'] = dict(terminal, release=release)
             program = late_exit_program(observer, release=release)
         elif not release:
             raise ValueError('A late exit check requires an observer')

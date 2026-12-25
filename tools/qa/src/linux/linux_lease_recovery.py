@@ -63,31 +63,51 @@ def stopped_create(result, claim, resources, job):
     return dict(result=result, owner=claim['lock'])
 
 
-def confirm_create_exit(work, terminal):
+def confirm_terminal_exit(work, terminal):
     """Check the private launch records and original process births without sending signals."""
     from lurker_lab.common.records import bounded_regular_file, load_json
     from lurker_lab.suites.linux.linux_process_identity import linux_original_process_absence
     from lurker_lab.suites.resources import directory_id
 
-    folder = work / 'create'
+    result, owner = terminal['result'], terminal['owner']
+    action = Path(result['log']).parent.name
+    if action not in ('open-append', 'open-verify', 'create'):
+        raise ValueError('Unexpected terminal action')
+    folder = work / action
     directory_id(folder)
 
     def read(name):
         return load_json(bounded_regular_file(folder / (name + '.json'), 1024 * 1024))
 
-    result, owner = terminal['result'], terminal['owner']
     intent = read('intent')
     context = intent['storage_context']
     recorded = read('result')
     if (result['log'] != str(folder / 'observed.log') or intent['managed'] is not True
             or intent['argv'] != result['argv'] or intent['cwd'] != str(work)
-            or context['lock'] != owner or context['image'] != result['argv'][2] or context['action'] != 'create'
+            or context['lock'] != owner or context['image'] != result['argv'][-2] or context['action'] != action
             or read('observation') != result or read('child') != result['process'] or read('guardian') != result['guardian']
             or recorded['log'] != str(folder / 'terminal.log') or recorded | dict(argv=intent['argv'], log=result['log']) != result):
-        raise ValueError('The original format records changed')
-    formatter, = result['loop_proof_processes']
-    processes = [(formatter['pid'], formatter['original_start_ticks'])]
-    for child in (result['process'], result['guardian']):
+        raise ValueError('The original terminal records changed')
+    helper, = result['loop_proof_processes']
+    processes = [(helper['pid'], helper['original_start_ticks'])]
+    children = [result['process']]
+    if action != 'create':
+        proof = load_json(bounded_regular_file(folder / 'loop-proof-2' / 'stdout', 16384))
+        lease = proof['lease']
+        if (context['source'] != terminal['source'] or proof['source'] != terminal['source']
+                or proof['loop'] != terminal['loop'] or proof['image'] != context['image']
+                or lease['helper']['pid'] != helper['pid'] or lease['helper']['start_ticks'] != helper['original_start_ticks']
+                or lease['client']['pid'] != result['process']['pid'] or lease['client']['session'] != result['process']['pid']
+                or lease['client']['ppid'] != result['guardian']['pid'] or proof['boot'] != owner['boot']):
+            raise ValueError('The original open proof changed')
+        if terminal['release']:
+            end = read('eventual')
+            if end['process'] != result['process'] or end['exit'] != result['exit']:
+                raise ValueError('The original terminal is unresolved')
+    # The guardian holds the PTY until the password reader exits.
+    if action == 'create' or terminal['release']:
+        children.append(result['guardian'])
+    for child in children:
         family, boot, ticks = child['signature'].split(':')
         if family != 'linux' or boot != owner['boot'] or str(int(ticks)) != ticks:
             raise ValueError('The original process signature changed')

@@ -128,11 +128,18 @@ def recovery_inputs(target):
         raise ValueError('The retained host does not match its storage fixture.')
     before = evidence(selected, 'storage-before')
     step = cases[selected]['steps'][-1]['id']
-    if selected in {'S03', 'V01'} and step == 'native-inventory-restored':
+    reopen = (selected == 'V01' and step in {'open-append-completed', 'open-verify-completed'}
+              and evidence(selected, step.removesuffix('-completed') + '-terminal')['protocol_error']
+              == 'storage-prompt-proof-unavailable')
+    if reopen or (selected in {'S03', 'V01'} and step == 'native-inventory-restored'):
         grant, = target.grants
         if (grant['key'] != cases[selected]['key'] or target.recipes[grant['recipe_sha256']]['operation'] != 'cli-storage'
-                or evidence('B06', 'package-probe-observation')['candidate_processes']):
+                or before['valid'] is not True or evidence('B06', 'package-probe-observation')['candidate_processes']):
             raise ValueError('The original installed vault grant changed')
+        if reopen:
+            from .linux_open_refusal import reopen_inputs
+            previous, request = reopen_inputs(cases[selected], evidence, expected, job)
+            return python, installed, package, previous, request, before
         retired = retired_vault(cases[selected], job, expected, evidence, before)
         return python, installed, package, retired, None, before
     if selected == 'V01' and step == 'open-verify-completed':
@@ -286,10 +293,13 @@ def recover_linux(root, site, host):
                     atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=package['sha256']))
             return target.result
         claim = expected['claim']
+        from .linux_lease_recovery import confirm_terminal_exit
         confirmation = None
         if isinstance(result, dict) and 'stopped' in result:
-            from .linux_lease_recovery import confirm_create_exit
-            confirmation = confirm_create_exit, result['stopped']
+            confirmation = confirm_terminal_exit, result['stopped']
+        if isinstance(result, dict) and 'helper_start' in result:
+            confirmation = confirm_terminal_exit, dict(result=result['open_refusal'], owner=claim['lock'],
+                                                       loop=result['loop'], source=claim['source'])
         with target.restore(installed, confirmation=confirmation) as pending:
             if pending:
                 def fixture(action, **extra):
@@ -305,7 +315,7 @@ def recover_linux(root, site, host):
 
                 observed = fixture('inspect')
                 helper_failure = isinstance(result, dict) and set(result) == {'failed_source'}
-                if confirmation:
+                if isinstance(result, dict) and 'stopped' in result:
                     if observed == expected:
                         if run(target, python, inventory_program(), dict(action='inventory', before=before)) is not True:
                             raise ValueError('The original inventory differs before retirement.')

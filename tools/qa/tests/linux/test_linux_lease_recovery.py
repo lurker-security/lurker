@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json
-from lurker_lab.suites.linux.linux_lease_recovery import check_exit, confirm_create_exit, release_late_exit, stopped_create
+from lurker_lab.suites.linux.linux_lease_recovery import check_exit, confirm_terminal_exit, release_late_exit, stopped_create
 
 
 class FailedCreateTests(unittest.TestCase):
@@ -46,16 +46,16 @@ class FailedCreateTests(unittest.TestCase):
         terminal = stopped_create(self.result, self.claim, self.resources, self.work)
         with patch('lurker_lab.suites.linux.linux_process_identity.linux_original_process_absence') as check:
             check.return_value = dict(original_absent=True)
-            self.assertEqual(confirm_create_exit(self.work, terminal), self.folder)
+            self.assertEqual(confirm_terminal_exit(self.work, terminal), self.folder)
             self.assertEqual([(arg.args[0]['pid'], arg.args[0]['start_ticks']) for arg in check.call_args_list],
                              [(103, 33), (102, 22), (101, 11)])
             check.return_value = dict(original_absent=False)
             with self.assertRaisesRegex(ValueError, 'still present'):
-                confirm_create_exit(self.work, terminal)
+                confirm_terminal_exit(self.work, terminal)
             atomic_json(self.folder / 'child.json', dict(pid=900))
             check.reset_mock()
             with self.assertRaisesRegex(ValueError, 'records changed'):
-                confirm_create_exit(self.work, terminal)
+                confirm_terminal_exit(self.work, terminal)
             check.assert_not_called()
 
 

@@ -98,6 +98,66 @@ class RejectedFormat(unittest.TestCase):
         with patch.dict(image, uid=1001), self.assertRaises(ValueError):
             opening.open_inputs(*args)
 
+    def test_reopen_must_match_the_closed_image_and_unanswered_terminal(self):
+        job = self.dir.parent
+        operation = job / 'open-append'
+        case = dict(cleanup='retained', steps=[dict(id='open-append-completed', status='FAIL')])
+        owner = dict(uid=1000, boot='boot')
+        claim = dict(self.claim, lock=owner, transaction='tx', mountpoint='/private/mnt', profile=None, luks_format='tcrypt')
+        source = dict(uid=1000, gid=1000, device=1, inode=2, bytes=536870912, links=1, mode=0o100600)
+        chain = dict(loop=dict(loop='/dev/loop8'), mapper=dict(name='lurker_image_aaaabbbbcccc'))
+        state = dict(status='closed', next_phase=1, current_chain=None, original_chain=chain,
+                     release=dict(kernel_loops=0, process_references=0))
+        bound = dict(claim=claim | dict(source=source, profile={'format': 'tcrypt'}), state=state)
+        pending = dict(pid=105, original_start_ticks=5, authority='proc-start-ticks', boot='boot', original_absence='unconfirmed')
+        result = dict(self.result, exit=-15, protocol_error='storage-prompt-proof-unavailable', loop_proof_processes=[pending],
+                      log=str(operation / 'observed.log'), guardian=dict(pid=100, signature='linux:boot:1'),
+                      process=dict(pid=101, signature='linux:boot:2'), argv=['/usr/lib/lurker/bin/lurker', 'mount',
+                      '--method', 'veracrypt', '--mode', 'privileged', self.image, claim['mountpoint']])
+        resources = [dict(item, kind=kind, operation=str(operation), reason='protocol') for kind, item in (
+            ('terminal-guardian', result['guardian']), ('process', result['process']), ('native-loop-proof', pending))]
+        resources.append(dict(kind='installed-storage-fixture', transaction='tx', reason='protocol', operation=str(job)))
+        facts = {'storage-fixture-4-observe-close-write-observation': bound, 'open-append-terminal': result,
+                 'retained-resources': dict(resources=resources)}
+        args = case, lambda code, label: facts[label], dict(claim=claim), job
+        prior, request = opening.reopen_inputs(*args)
+        self.assertEqual(prior, bound)
+        self.assertEqual(request['loop'], '/dev/loop8')
+        for record, change in ((result, dict(prompts=1)), (result, dict(exit=0)), (pending, dict(boot='other')),
+                               (state, dict(current_chain=chain)), (state, dict(next_phase=2)), (source, dict(uid=1001))):
+            with patch.dict(record, change), self.assertRaises(ValueError):
+                opening.reopen_inputs(*args)
+
+        from lurker_lab.suites.linux.linux_lease_recovery import confirm_terminal_exit
+        from lurker_lab.common.records import atomic_json
+        operation.mkdir(mode=0o700)
+        native = dict(result, log=str(operation / 'terminal.log'))
+        del native['argv']
+        context = dict(lock=owner, image=self.image, source=source, action='open-append')
+        intent = dict(managed=True, argv=result['argv'], cwd=str(job), storage_context=context)
+        for name, value in dict(intent=intent, result=native, observation=result, child=result['process'],
+                                guardian=result['guardian']).items():
+            atomic_json(operation / (name + '.json'), value)
+        proof = operation / 'loop-proof-2'
+        proof.mkdir(mode=0o700)
+        lease = dict(helper=dict(pid=105, start_ticks=5), client=dict(pid=101, session=101, ppid=100))
+        atomic_json(proof / 'stdout', dict(lease=lease, source=source, image=self.image, boot='boot', loop='/dev/loop8'))
+        packet = dict(result=result, owner=owner, source=source, loop='/dev/loop8', release=False)
+        with patch('lurker_lab.suites.linux.linux_process_identity.linux_original_process_absence',
+                   return_value={'original_absent': True}) as absent:
+            self.assertEqual(confirm_terminal_exit(job, packet), operation)
+            with self.assertRaises(ValueError):
+                confirm_terminal_exit(job, dict(packet, loop='/dev/loop9'))
+            packet['release'] = True
+            with self.assertRaises(FileNotFoundError):
+                confirm_terminal_exit(job, packet)
+            atomic_json(operation / 'eventual.json', dict(process=result['process'], exit=-15))
+            self.assertEqual(confirm_terminal_exit(job, packet), operation)
+            self.assertEqual(absent.call_args.args[0]['pid'], 100)
+            absent.return_value = dict(original_absent=False)
+            with self.assertRaises(ValueError):
+                confirm_terminal_exit(job, packet)
+
     def test_inspection_cannot_interrupt_and_a_changed_reader_is_refused(self):
         self.assertNotIn('pidfd_send_signal', opening.reader_program(inspect_only=True))
         scope = {}
