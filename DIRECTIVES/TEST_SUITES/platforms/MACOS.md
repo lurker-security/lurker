@@ -103,7 +103,7 @@ For ZFS, supply the [native OpenZFS utilities and driver](../../ENVIRONMENT_SETU
 
 ## M05 console pilot
 
-Use `--suite macos-reopen` to run the five M05 cases. Run M01 for Apple Encryption, M03 for gocryptfs and CryFS, and the positive M04 case for VeraCrypt UFS2 first. After package installation, use a separate exFAT backing file for Cryptomator.
+The active M05 cases use Apple Encryption on APFS and CryFS and Cryptomator on exFAT. Each case requires only the installed package. M01, M03 and M04 do not supply any resources to M05. The ext4 and UFS2 cases stay disabled.
 Use a new fixture for M05. Write and sync the first four files. Close and reopen the vault. Append to the page and add the fifth file.
 Close and reopen the vault to verify all five files. Close it and reopen it again for the M05 check.
 Compare the five hashes during the last open. For Apple Encryption, compare the volume UUID. For VeraCrypt UFS2 and the directory engines, verify the native mount identity during each open. Close the plaintext mount before you close a directory backing mount.

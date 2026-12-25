@@ -32,7 +32,7 @@ def macos_reopen_recipe(backend):
     prefix.extend((assertion('final-boot-matched'), assertion('cleanup-complete')))
     parameters = {name: value for name, value in original['parameters'].items() if name != 'payload_sha256'}
     return original | {'id': 'M05', 'key': original['key'].replace('/M01/', '/M05/'), 'operation': OPERATION,
-                       'requires': [original['key']], 'assertions': prefix,
+                       'assertions': prefix,
                        'parameters': parameters | {'inputs': storage_sources()}}
 
 

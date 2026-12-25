@@ -279,21 +279,16 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 self.assertTrue(recipe['parameters']['negative_tests_permitted'])
                 self.assertIn('V08 installed storage option refusals', frozen['presentation']['limits'][0])
 
-    def test_macos_reopen_selection_freezes_full_inputs_and_uses_each_matching_backend_prerequisite(self):
+    def test_macos_reopen_selection_uses_its_own_fixtures_after_installation(self):
         root = self.prepare(host='macos', suite='macos-reopen')
         frozen = verify_archive(root)
         self.assertEqual(frozen['catalog']['kind'], 'macos-reopen-pilot')
-        self.assertEqual(len(frozen['plan']['plan']), 17)
-        cases = [row for row in frozen['plan']['plan'] if row['id'] == 'M05']
+        plan = frozen['plan']['plan']
+        self.assertFalse({'M01', 'M03', 'M04'} & {row['id'] for row in plan})
+        install, = (row['key'] for row in plan if row['id'] == 'B05')
+        cases = [row for row in plan if row['id'] == 'M05']
         self.assertEqual({row['key'].split('/')[2] for row in cases}, {'apple', 'veracrypt', 'gocryptfs', 'cryfs', 'cryptomator'})
-        prerequisites = {'apple': 'M01', 'veracrypt': 'M04', 'gocryptfs': 'M03', 'cryfs': 'M03', 'cryptomator': 'B05'}
-        keys = {row['key'] for row in frozen['plan']['plan']}
-        for row in cases:
-            _, _, backend, filesystem, *_ = row['key'].split('/')
-            required, = row['requires']
-            self.assertIn(required, keys)
-            prefix = ['B05', 'none', 'none'] if backend == 'cryptomator' else [prerequisites[backend], backend, filesystem]
-            self.assertEqual(required.split('/')[1:4], prefix)
+        self.assertTrue(all(row['requires'] == [install] for row in cases))
         self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
 
     def test_macos_platform_selection_freezes_owned_files_and_virtual_refusals(self):

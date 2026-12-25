@@ -15,7 +15,7 @@ class MacFuseReopenControls(unittest.TestCase):
             with self.subTest(backend=backend):
                 recipe = macos_fuse_reopen_recipe(backend)
                 self.assertEqual(recipe['key'].split('/')[1:4], ['M05', backend, prior['parameters']['filesystem']])
-                self.assertEqual(recipe['requires'], [prior['key']])
+                self.assertEqual(recipe['requires'], prior['requires'])
                 self.assertEqual(recipe['parameters']['inputs'], storage_sources())
                 ids = [step['id'] for step in recipe['assertions']]
                 self.assertLess(ids.index('pinned-inputs-match'), ids.index('create-terminal-protocol'))

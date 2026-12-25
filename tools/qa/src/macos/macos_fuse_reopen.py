@@ -1,7 +1,7 @@
 """Verify M05 for native VeraCrypt and both locally mounted directory engines."""
 
 from lurker_lab.suites.planning.catalog import assertion
-from .macos_directory_case import BACKINGS, MacDirectoryLifecycle, ROUTES, macos_directory_fixture, macos_directory_recipe
+from .macos_directory_case import BACKINGS, MacDirectoryLifecycle, macos_directory_fixture
 from .macos_guard import boot_fields
 from .macos_guardian_evidence import mount_record, verified_macos_fuse_mount
 from .macos_image_case import admit_image_case
@@ -20,11 +20,9 @@ def macos_fuse_reopen_recipe(backend):
         base = macos_ufs_rename_recipe()
         checks = base['assertions'][:7]
         checks.insert(2, assertion('pinned-inputs-match'))
-        requires = [base['key']]
     else:
         base = macos_directory_fixture(backend, 'M05', OPERATION)
         checks = base['assertions']
-        requires = [macos_directory_recipe(backend)['key']] if backend in ROUTES else base['requires']
     checks.append(assertion('initial-boot-matched'))
     for label, _ in MOUNTS:
         checks.extend((assertion(label + '-terminal-protocol'), assertion(label + '-exit', 0),
@@ -38,7 +36,7 @@ def macos_fuse_reopen_recipe(backend):
     if backend == 'veracrypt':
         case_key = case_key.removesuffix('/same-parent') + '/default'
     return base | {'id': 'M05', 'key': case_key, 'operation': OPERATION, 'timeout_seconds': 900,
-                   'requires': requires, 'assertions': checks,
+                   'assertions': checks,
                    'parameters': base['parameters'] | {'inputs': storage_sources()}}
 
 

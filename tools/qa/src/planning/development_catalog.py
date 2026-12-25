@@ -352,9 +352,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for filesystem in ('ufs1', None, *OPENBSD_EXCHANGE_TOOLS))
         if suite == 'netbsd-wedge':
             additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in CGD_DISKLABEL_MOUNTS)
-        if suite in {"macos-images", "macos-reopen"}:
-            additions.extend(macos_image_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
         if suite == 'macos-images':
+            additions.extend(macos_image_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
             additions.extend(macos_image_metadata_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
             additions.extend(macos_veracrypt_profile_recipe(cipher, credential) for cipher in VERACRYPT_CIPHERS
                              for credential in VERACRYPT_CREDENTIALS)
@@ -368,8 +367,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for backend in DIRECTORY_ENGINES for filesystem in MACOS_DIRECTORY_FILESYSTEMS)
         if suite == "macos-reopen":
             additions.extend(macos_reopen_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
-            additions.extend(macos_directory_recipe(backend) for backend in MACOS_DIRECTORY_ROUTES)
-            additions.append(macos_ufs_rename_recipe())
             additions.extend(macos_fuse_reopen_recipe(backend) for backend in MACOS_FUSE_REOPEN_BACKENDS)
         if suite == "macos-platform":
             additions.extend(macos_guardian_recipe(filesystem, negative) for filesystem in MACOS_GUARDIAN_ROUTES

@@ -12,9 +12,9 @@ from lurker_lab.suites.storage.payload_spec import storage_sources
 
 
 class MacExtraReopenControls(unittest.TestCase):
-    def test_frozen_case_depends_on_matching_m01_and_uses_all_pinned_sources(self):
+    def test_frozen_case_uses_the_package_directly_and_uses_all_pinned_sources(self):
         recipe = macos_reopen_recipe('apple')
-        self.assertEqual(recipe['requires'], [macos_image_recipe('apple')['key']])
+        self.assertEqual(recipe['requires'], macos_image_recipe('apple')['requires'])
         self.assertEqual(recipe['parameters']['inputs'], storage_sources())
         self.assertNotIn('payload_sha256', recipe['parameters'])
         identifiers = [check['id'] for check in recipe['assertions']]
