@@ -6,10 +6,10 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
-Keep native runs paused. Integrate the reviewed changes on `main`. Apply
-the [native OS policy](../SPECS/DEVELOPMENT.md#native-os-defaults) to
-Setup, Ansible, Build and Test Suites. Use local controls for this work.
-Preserve the first round and its retained resources for later verification.
+Review every failure. Fix only Test Suites defects. Leave genuine Lurker
+failures recorded. Use small, direct changes and local checks. Keep the
+campaign paused. Preserve the original evidence and retained resources.
+Leave the product, host settings and upgrade procedure unchanged.
 
 ## CLI campaign
 

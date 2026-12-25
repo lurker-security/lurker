@@ -6,6 +6,14 @@ context reset. Keep reports outside Git. Use the current published release
 on the 11 hosts. The previous cleanup removed the old rounds and packages.
 See revision `8db0ad243` for the earlier checks.
 
+## First round review
+
+- [ ] Check every failure against the original evidence and the case rules.
+  Separate errors and blocked cases from product failures.
+- [ ] Fix confirmed suite defects. Check the original failure, the report
+  and resource release separately. Keep unresolved causes explicit.
+- [ ] Run local controls and verify the saved results remain unchanged.
+
 ## Native OS defaults
 
 - [x] Review and integrate the pending CLI work. Check the Gentoo worker
