@@ -1477,6 +1477,14 @@ fn mount_inner(
             }
         }
         if session.fence.is_some() && supervisor::read_record::<supervisor::BackendResult>(&dir, "backend-result.json")?.is_some() {
+            if session.mount_identity.is_none() {
+                // The backend exited before a mount appeared. Only the guardian
+                // with the original directory open can restore its permissions.
+                fence::request_restore(&dir, &session)?;
+                child.wait().map_err(|e| AppError::io("Wait for mountpoint guardian", e))?;
+                discard_session(&runtime.path, &dir)?;
+                return Err(AppError::new("Cryptomator startup failed."));
+            }
             return Err(AppError::new(format!("Cryptomator startup failed; its mountpoint remains protected. Explicitly unmount {} to verify and restore it before retrying. Evidence: {}", session.source.display(), dir.display())));
         }
         if let Some(status) = child

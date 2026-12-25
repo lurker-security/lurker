@@ -154,6 +154,15 @@ class MacStorageRefusalControls(unittest.TestCase):
         with self.assertRaisesRegex(CaseFailed, 'wrong-native-resources-absent'):
             fixture.exercise(SECRET)
 
+    def test_failed_cryptomator_open_must_release_the_session_even_without_a_mount(self):
+        fixture = self.vault('V04', 'cryptomator')
+        del fixture.closed_fixture
+        fixture.plaintext_closed = Mock(return_value=True)
+        retained = {'backend': 'cryptomator', 'mount_identity': None, 'fence': {'armed': True}}
+        with (patch(MODULE + '.case_sessions', side_effect=[[], [], [], [retained]]),
+              self.assertRaisesRegex(CaseFailed, 'wrong-native-resources-absent')):
+            fixture.exercise(SECRET)
+
     def test_backend_startup_diagnostics_are_private_and_specific_to_the_assigned_engine(self):
         for backend in ('gocryptfs', 'cryfs'):
             recipe = self.fixture('V04', backend).case.recipe
