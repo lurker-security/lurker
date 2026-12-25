@@ -94,14 +94,13 @@ pub(super) fn format(file: &File, path: &Path, mib: u64, create: &CreateCommand,
 // dm-crypt will expose when the same vault is opened in privileged mode.
 pub(super) fn formatter_options(fs: crate::CreateFilesystem, sector_size: u64) -> &'static [&'static str] {
     use crate::CreateFilesystem::*;
-    if sector_size != 4096 {
-        return &[];
-    }
-    match fs {
-        Ext4 => &["-b", "4096"],
-        Xfs => &["-s", "size=4096"],
-        Fat32 => &["-S", "4096"],
-        Exfat | Ntfs => &["-s", "4096"],
+    match (fs, sector_size) {
+        // The embedded XFS driver predates metadata directories.
+        (Xfs, 4096) => &["-m", "metadir=0", "-s", "size=4096"],
+        (Xfs, _) => &["-m", "metadir=0"],
+        (Ext4, 4096) => &["-b", "4096"],
+        (Fat32, 4096) => &["-S", "4096"],
+        (Exfat | Ntfs, 4096) => &["-s", "4096"],
         _ => &[],
     }
 }
@@ -464,6 +463,13 @@ mod tests {
             assert!(!valid(&dump.replace(from, to)), "{from}");
         }
         assert!(!valid(&(dump + "Cipher name: serpent\n")));
+    }
+
+    #[test]
+    fn xfs_uses_lkl_features_and_the_vault_sector_size() {
+        use crate::CreateFilesystem::Xfs;
+        assert_eq!(formatter_options(Xfs, 512), ["-m", "metadir=0"]);
+        assert_eq!(formatter_options(Xfs, 4096), ["-m", "metadir=0", "-s", "size=4096"]);
     }
 
     #[test]

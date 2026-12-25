@@ -41,6 +41,8 @@ Physical devices and ZFS require the privileged route.
 The login-user formatter uses the LUKS sector size so the same filesystem
 can mount through dm-crypt. With 4096-byte sectors, ext4 uses 4096-byte
 blocks and FAT32 needs a vault of at least 280 MiB.
+For new login-user XFS vaults, `mkfs.xfs` uses `-m metadir=0`.
+The embedded XFS driver cannot mount metadata directories.
 
 ### macOS
 
