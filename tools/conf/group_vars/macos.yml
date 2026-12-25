@@ -49,5 +49,6 @@ uv_packages:
 upstream_downloads:
   argo: []
   additional:
-    - macfuse  # VeraCrypt
     - macos-fuse-t/cask/fuse-t  # FUSE-T FSKit for directory encryption
+    # Both casks install libfuse3.4.dylib. The guardian needs the macFUSE copy.
+    - macfuse

@@ -14,4 +14,7 @@ administrator copy the four tools to
 `/usr/local/libexec/lurker-filesystems/native-guardian-v2`.
 Each resolved component and ancestor must be root-owned without group or
 other write access. Run the tools as the login user.
-Install and approve macFUSE separately.
+Install FUSE-T first. Install and approve macFUSE last. Both installers write
+`/usr/local/lib/libfuse3.4.dylib`. The guardian requires the macFUSE copy.
+If FUSE-T replaced it, reinstall macFUSE. The build can use the SDK from
+the installer, but the SDK cannot supply the runtime library.
