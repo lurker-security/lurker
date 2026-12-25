@@ -11,6 +11,7 @@ from lurker_lab.suites.file_crypto.file_objects import object_snapshot
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_cross_mode_control import userspace_directory
+from .linux_state import storage_restored
 from .linux_create_policy_recipe import linux_create_policy_recipe
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
 from lurker_lab.suites.storage.storage_inventory import capture_storage
@@ -24,9 +25,10 @@ def no_private_sessions():
     runtime = None
     try:
         path = userspace_directory()
-        if not os.path.lexists(path):
+        try:
+            runtime = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except FileNotFoundError:
             return True
-        runtime = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         info = os.fstat(runtime)
         if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
             return False
@@ -104,7 +106,7 @@ def linux_create_policy(case, inputs, identity, state):
                 _, after = capture_storage(case, inputs, identity, environment, "storage-after", cleanup=True)
             except (OSError, ValueError, KeyError, TypeError):
                 after = {"valid": False}
-            same = after.get("valid") is True and after == before
+            same = storage_restored(before, after)
             case.add_evidence("policy-cleanup-observation", {"native_inventory_restored": same,
                                                             "private_fixture_preserved": preserved()})
             if same and preserved():

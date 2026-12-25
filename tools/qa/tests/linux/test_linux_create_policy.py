@@ -132,6 +132,15 @@ class LinuxCreatePolicyControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 linux_create_policy_recipe(host, filesystem)
 
+    def test_only_a_missing_runtime_counts_as_absent(self):
+        with patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=str(self.root))):
+            self.assertTrue(no_private_sessions())
+            (self.root / ".lurker").symlink_to(self.root)
+            self.assertFalse(no_private_sessions())
+        with patch("lurker_lab.suites.linux.linux_create_policy.userspace_directory", return_value=self.root), \
+                patch("os.open", side_effect=PermissionError()):
+            self.assertFalse(no_private_sessions())
+
     def test_session_probe_rejects_a_socket_or_symlink_instead_of_an_empty_operation_lock(self):
         runtime = self.root / "lurker-run/userspace"
         runtime.mkdir(mode=0o700, parents=True)

@@ -10,6 +10,7 @@ from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from .linux_create_policy import no_private_sessions
+from .linux_state import storage_restored
 from .linux_cross_mode_control import mount_at, userspace_directory
 from .linux_loop_identity import storage_source_record
 from .linux_userspace_mount import IMAGE_BYTES, PROVIDERS, login_session, worker_alive
@@ -86,7 +87,7 @@ class UserspaceVault(PrivateVault):
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
 
     def read_release(self, label, *, cleanup=False):
-        if self.inventory(label, cleanup=cleanup) != self.before or not no_private_sessions():
+        if not storage_restored(self.before, self.inventory(label, cleanup=cleanup)) or not no_private_sessions():
             return False
         if self.session and any(worker_alive(worker) for worker in self.session['workers']):
             return False
@@ -117,16 +118,16 @@ class UserspaceVault(PrivateVault):
         source_record = self.source_record(links=links)
         if (self.original is None or source_record != (self.original | {'links': links})
                 or alias is not None and storage_source_record(alias.lstat()) != source_record
-                or not current.get('valid') or current['mount_namespace'] != self.before['mount_namespace']
-                or current['devices'] != self.before['devices']):
+                or not current.get('valid') or current['mount_namespace'] != self.before['mount_namespace']):
             raise ValueError('The vault source or storage inventory changed')
         session = login_session(self, current['mounts'])
         if self.session is not None and self.session != session:
             raise ValueError('The original login-user session changed')
         self.session = session
         opened = {session['mount_id'], session['raw_mount_id']}
-        if [item for item in current['mounts'] if item['id'] not in opened] != self.before['mounts']:
-            raise ValueError('The login-user open changed unrelated mounts')
+        others = [item for item in current['mounts'] if item['id'] not in opened]
+        if not storage_restored(self.before, current | {'mounts': others}):
+            raise ValueError('The login-user open changed unrelated mounts or devices')
         descriptor = open_mount_directory(str(self.target))
         try:
             mount = linux_mount_identity(str(self.target), descriptor)

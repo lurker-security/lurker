@@ -22,11 +22,9 @@ PAYLOAD = b"Lurker cross-mode regular-file fixture\n"
 
 
 def userspace_directory():
-    import pwd
-    home = Path(pwd.getpwuid(os.getuid()).pw_dir)
-    if not home.is_absolute():
-        raise ValueError("Invalid login home")
-    return home.resolve(strict=True) / ".lurker/run/userspace"
+    from lurker_lab.suites.storage.storage_inventory import runtime_root
+
+    return runtime_root("run") / "userspace"
 
 
 def mounts():
