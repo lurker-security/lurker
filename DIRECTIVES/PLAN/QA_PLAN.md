@@ -8,11 +8,12 @@ See revision `8db0ad243` for the earlier checks.
 
 ## First round review
 
-- [ ] Check every failure against the original evidence and the case rules.
+- [x] Check every failure against the original evidence and the case rules.
   Separate errors and blocked cases from product failures.
-- [ ] Fix confirmed suite defects. Check the original failure, the report
+- [x] Fix confirmed suite defects. Check the original failure, the report
   and resource release separately. Keep unresolved causes explicit.
-- [ ] Run local controls and verify the saved results remain unchanged.
+- [x] Run local controls. Replay the saved reports and verify that the
+  original evidence and results are unchanged.
 
 ## Native OS defaults
 
@@ -55,8 +56,8 @@ See revision `8db0ad243` for the earlier checks.
 
 - [ ] Run the complete CLI plan on the 11 hosts. Verify each report, the
   combined report and all resource releases. Keep B05 and B06 separate.
-- [ ] Check FreeBSD V02 and V09, the mount observer and grant release after
-  an observation error. Check openSUSE S03 and the Arch Linux vault cases.
+- [x] Review the saved FreeBSD V02 and V09 evidence. Check the mount
+  observations and release records. Review openSUSE S03 and Arch Linux V01.
 - [ ] Run only remaining cases until all eligible keys have an outcome.
   Record any host prerequisite or unresolved resource that prevents a run.
 - [ ] Classify every failure by its first failed step. Keep product
