@@ -21,7 +21,7 @@ from lurker_lab.suites.storage.mounted_identity import mounted_mode_matches
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
 from lurker_lab.suites.netbsd.netbsd_storage_smoke import netbsd_backend_matches
-from lurker_lab.suites.netbsd.netbsd_zfs_backing import normal_reboot_import, validate_netbsd_cgd_pool_name
+from lurker_lab.suites.netbsd.netbsd_zfs_backing import enable_cgd_zfs, normal_reboot_import, validate_netbsd_cgd_pool_name
 from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
 from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
@@ -167,14 +167,7 @@ def run_file_reboot_case(case, context, fixture_type):
                                     control_input=NETBSD_ZFS_HOOK.encode('ascii'), timeout_seconds=30)
             if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
                 case.block('setup', {'capability': 'netbsd.ordered-zfs-shutdown-hook'})
-        load = ('/sbin/modstat | /usr/bin/grep -q "^zfs[[:space:]]" || /sbin/modload zfs\n'
-                '/sbin/zpool list -o name')
-        result = case.operation('reboot-enable-netbsd-zfs' if after_reboot else 'enable-netbsd-zfs',
-                                [identity.sudo, '-n', '/bin/sh', '-ec', load], case.work, environment, timeout_seconds=30)
-        if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
-            if after_reboot:
-                case.check('original-reboot-resources-released', False)
-            case.block('setup', {'capability': 'netbsd.zfs-module'})
+        enable_cgd_zfs(case, identity, environment, after_reboot=after_reboot)
     if identity.system == 'DragonFly' and (after_reboot or confirmed_round_handoff(
             owner, identity, context.get('confirmed_boot_history', ()))):
         argv = [identity.sudo, '-n', '--', '/bin/sh', '-c', LOAD_DRAGONFLY_MAPPER, 'lurker-lab-dragonfly-mapper']

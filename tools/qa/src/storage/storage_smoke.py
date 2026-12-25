@@ -205,6 +205,9 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if netbsd_disklabel and filesystem == 'ntfs':
         from lurker_lab.suites.netbsd.netbsd_ntfs_case import admit_ntfs
         admit_ntfs(case, environment)
+    if netbsd_disklabel and v01 and filesystem == 'zfs':
+        from lurker_lab.suites.netbsd.netbsd_zfs_backing import enable_cgd_zfs
+        enable_cgd_zfs(case, identity, environment)
     if netbsd_disklabel and filesystem in {'hammer2', 'zfs', *CGD_REFUSE_FILESYSTEMS}:
         require_netbsd_cgd_tools(case, filesystem)
     if identity.system == 'DragonFly' and filesystem in DRAGONFLY_ENCRYPTED_FUSE:

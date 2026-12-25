@@ -9,6 +9,26 @@ from lurker_lab.suites.linux.linux_zfs_identity import decode_zfs_pool
 from .netbsd_guard import root_path
 
 
+def enable_cgd_zfs(case, identity, environment, *, after_reboot=False):
+    """Load the NetBSD CGD prerequisite before we take the storage inventory."""
+    profile = case.recipe['parameters']['profile']
+    if (identity.system != 'NetBSD' or case.recipe['id'] not in {'V01', 'N06'}
+            or profile['backend'] != 'cgd' or profile['filesystem'] != 'zfs'):
+        raise ValueError('An assigned NetBSD ZFS vault is required.')
+    script = """modules=$(/sbin/modstat)
+test -n "$modules"
+if ! echo "$modules" | /usr/bin/grep -q '^zfs[[:space:]]'; then
+    /sbin/modload zfs
+fi
+/sbin/zpool list -o name"""
+    result = case.operation('reboot-enable-netbsd-zfs' if after_reboot else 'enable-netbsd-zfs',
+                            [identity.sudo, '-n', '/bin/sh', '-ec', script], case.work, environment, timeout_seconds=30)
+    if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
+        if after_reboot:
+            case.check('original-reboot-resources-released', False)
+        case.block('setup', {'capability': 'netbsd.zfs-module'})
+
+
 def netbsd_zfs_pool_names(output):
     listing = output(['/sbin/zpool', 'list', '-o', 'name'])
     if listing == 'no pools available\n':
