@@ -1889,6 +1889,20 @@ fn close_mapping(s: &Session, mapped: &str) -> AppResult<()> {
     native::close(mapped)
 }
 
+fn listed_mount<'a>(
+    current: &'a [Mounted],
+    recorded: Option<&Mounted>,
+    matches_device: impl Fn(&Mounted) -> bool,
+) -> Option<&'a Mounted> {
+    current.iter().find(|mount| {
+        // OpenBSD labels every FUSE source "fusefs". A writer holding the
+        // device cannot distinguish the plaintext mount from VeraCrypt's
+        // auxiliary mount. Require the journaled target and fsid.
+        let needs_record = cfg!(target_os = "openbsd") && mount.filesystem == "fuse";
+        recorded == Some(*mount) || (!needs_record && matches_device(mount))
+    })
+}
+
 pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> {
     selected_volumes(&[])
 }
@@ -1926,8 +1940,9 @@ pub(crate) fn selected_volumes(selected: &[PathBuf]) -> AppResult<Vec<ActiveVolu
             } else {
                 verify_session(&s)?;
             }
-            let mounted = current.iter().find(|m| s.mounted.as_ref()==Some(*m)
-                || (s.backend!=VolumeType::Pefs && matches_session_filesystem(&s,m)));
+            let mounted = listed_mount(&current, s.mounted.as_ref(), |mount| {
+                s.backend != VolumeType::Pefs && matches_session_filesystem(&s, mount)
+            });
             Ok(ActiveVolume {
                 method: crate::actions::method_name(s.backend).into(),
                 suspended,
@@ -2343,6 +2358,27 @@ mod tests {
             assert_eq!(status.code(), code);
             assert_eq!(status.signal(), signal);
         }
+    }
+
+    #[cfg(target_os = "openbsd")]
+    #[test]
+    fn openbsd_lists_only_the_recorded_fuse_mount() {
+        let mount = |target: &str, id| Mounted {
+            source: "fusefs".into(),
+            target: target.into(),
+            fsid: vec![id; 8],
+            filesystem: "fuse".into(),
+            readonly: false,
+        };
+        let recorded = mount("/vault", 2);
+        let current = [mount("/tmp/.veracrypt_aux_mnt-1", 1), recorded.clone()];
+        assert_eq!(
+            listed_mount(&current, Some(&recorded), |_| true),
+            Some(&recorded)
+        );
+        assert_eq!(listed_mount(&current, None, |_| true), None);
+        let replaced = [mount("/vault", 3)];
+        assert_eq!(listed_mount(&replaced, Some(&recorded), |_| true), None);
     }
 
     #[cfg(target_os = "netbsd")]
