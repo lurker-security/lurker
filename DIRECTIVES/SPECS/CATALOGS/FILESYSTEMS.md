@@ -51,6 +51,10 @@ TT NTFS Native FSKit extension. OpenZFS uses its native driver and tools.
 See [Apple image prerequisites](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 Apple Encryption uses APFS for devices. The desktop shows only **APFS (Encrypted)** for this target and omits `--filesystem`.
 
+On exFAT and FAT32 mounts with `noowners`, the displayed mode can be
+`0700` while another local user can read or change the files. Keep the
+[parent directory private](../../../docs/usage.md#macos-containers).
+
 The [LKL guardian](../../ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md)
 adds Btrfs and XFS on **VeraCrypt regular files only**. Apple disk images
 and physical partitions cannot use this path.

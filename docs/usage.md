@@ -375,6 +375,12 @@ FUSE-T and enable its FSKit extension on macOS 26 or later. The desktop shows mi
 
 ## macOS Containers
 
+**Privacy on a shared Mac.** Mount exFAT, FAT32 and FUSE-T directories
+inside a folder that only you can enter. Keep that folder private until
+you close the mount. Other local users can read and change mounted files
+if they can reach the mount through its parent. Mode `0700` on the mount
+point alone does not prevent this access.
+
 | Method | What it encrypts | Requirements |
 | --- | --- | --- |
 | Apple Encryption (default) | An AES-256 disk image for files or an encrypted APFS volume for devices | A password and the built-in `hdiutil` and `diskutil` tools |
@@ -384,9 +390,10 @@ FUSE-T and enable its FSKit extension on macOS 26 or later. The desktop shows mi
 lurker create ./vault.dmg --size 4GiB
 lurker create --method apple ./apple-vault.dmg --size 4GiB
 lurker create --method veracrypt --cipher serpent ./vault.hc --size 4GiB
-mkdir -p "$HOME/vault-mount"
-lurker open ./vault.dmg "$HOME/vault-mount"
-lurker close "$HOME/vault-mount"
+mkdir -m 700 "$HOME/vault-mount" &&
+  mkdir "$HOME/vault-mount/plain" &&
+  lurker open ./vault.dmg "$HOME/vault-mount/plain"
+lurker close "$HOME/vault-mount/plain"
 ```
 
 For Apple disk images, use a new file of at least 32 MiB and an empty

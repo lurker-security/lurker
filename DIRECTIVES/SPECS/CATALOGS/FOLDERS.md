@@ -34,6 +34,8 @@ takes no size, alternate cipher or replacement flag.
   its upstream provider. If startup fails before a mount appears, the
   guardian verifies the original empty directory and restores its mode.
   If it cannot verify release, Lurker keeps the session for recovery.
+  FUSE-T mounts can permit access by other local users. Keep the
+  [parent directory private](../../../docs/usage.md#macos-containers).
   Upstream gocryptfs labels macOS support beta.
   https://raw.githubusercontent.com/rfjakob/gocryptfs/master/README.md
 - **FreeBSD** supports basic gocryptfs upstream. Lurker corrects timestamp
