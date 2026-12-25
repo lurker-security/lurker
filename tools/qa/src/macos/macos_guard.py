@@ -62,14 +62,14 @@ def trusted_path(value, directory=False):
     # Private transaction directories and app files must still use wheel.
     import grp
     import subprocess
-    lock = Path('/opt/srv/build/lurker/protected/lab/active/owner.json')
+    lock = Path('/opt/srv/build/lurker/protected/lab/active')
     shared = []
     for entry in (path, *path.parents):
         info = entry.lstat()
         if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
             raise ValueError('administrator Mac path has an unsafe owner, mode or link')
         if info.st_gid != 0:
-            if (not entry.is_relative_to('/opt/srv') or entry not in (lock, *lock.parents)
+            if (not entry.is_relative_to('/opt/srv') or entry not in (lock / 'owner.json', lock / 'token', lock, *lock.parents)
                     or info.st_gid != grp.getgrnam('staff').gr_gid):
                 raise ValueError('administrator Mac path has an unexpected group')
             shared.append(str(entry))

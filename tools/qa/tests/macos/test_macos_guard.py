@@ -21,7 +21,7 @@ class MacTransactionGuardControls(unittest.TestCase):
 
         def attributes(entry, **kwargs):
             shared = entry.is_relative_to('/opt/srv')
-            kind = stat.S_IFREG | 0o600 if entry == owner else stat.S_IFDIR | mode
+            kind = stat.S_IFREG | 0o600 if entry.parent == owner.parent else stat.S_IFDIR | mode
             return os.stat_result((kind, 1, 1, 1, uid, group if shared else 0, 0, 0, 0, 0))
 
         with (patch.object(Path, 'resolve', lambda path, **kwargs: path),
@@ -30,6 +30,10 @@ class MacTransactionGuardControls(unittest.TestCase):
             listing.return_value = SimpleNamespace(returncode=0, stderr=b'', stdout=b'path\n'*7)
             self.assertEqual(macos_guard.trusted_path(owner), owner)
             self.assertEqual(len(listing.call_args.args[0][2:]), 7)
+            token = owner.with_name('token')
+            self.assertEqual(macos_guard.trusted_path(token), token)
+            with self.assertRaisesRegex(ValueError, 'unexpected group'):
+                macos_guard.trusted_path(owner.with_name('foreign'))
             with self.assertRaisesRegex(ValueError, 'unexpected group'):
                 macos_guard.trusted_path(grant, True)
             listing.return_value.stdout += b' 0: user:test allow write\n'
