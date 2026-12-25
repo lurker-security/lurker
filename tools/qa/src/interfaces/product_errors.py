@@ -4,6 +4,7 @@ TERMS = (
     'Permission denied', 'Operation not permitted', 'Authorization failed', 'Read-only file system',
     'No such file or directory', 'No space left on device', 'Invalid argument', 'Operation not supported',
     'Device busy', 'Device or resource busy', 'Not a directory', 'File exists', 'Input/output error',
+    'Device not configured', 'Directory has no recognized encrypted-vault configuration',
     'Failed to start', 'Failed to inspect', 'Failed to create', 'Failed to mount', 'Failed to format',
     'Prepare private runtime', 'Prepare CGD snapshot directory', 'No free NetBSD', 'CGD parameters',
     'cgdconfig', 'vndconfig', 'newfs', 'mount_ffs', 'anylinuxfs', 'macFUSE',

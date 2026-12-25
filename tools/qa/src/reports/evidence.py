@@ -118,6 +118,19 @@ def access_diagnosis(case, bundle, stem):
 
 def directory_diagnosis(case, bundle, stem):
     receipt = case.observation
+    step = case.first_step or ""
+    if step.endswith("-mount-identified"):
+        from ..interfaces.product_errors import valid_terms
+        name = f"evidence/{stem}-{step.removesuffix('-identified')}-error.json"
+        if name in receipt["evidence"]:
+            record = bundle.json(name)
+            problem = record.get("problem") if isinstance(record, dict) else None
+            match = re.match(r"\[Errno ([1-9][0-9]{0,3})\] ([^:\r\n]+)", problem) if isinstance(problem, str) else None
+            if match:
+                number, reason = match.groups()
+                if valid_terms([reason]):
+                    return f"The mount check returned {reason} (errno {number})."
+                return f"The mount check returned errno {number}."
     if case.first_step == "fault-session-removed":
         name = f"evidence/{stem}-fault-busy.json"
         if name in receipt["evidence"]:

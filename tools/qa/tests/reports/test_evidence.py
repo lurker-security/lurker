@@ -100,6 +100,32 @@ class PublicEvidenceTests(unittest.TestCase):
             self.assertNotIn("private-name", report)
         self.assertEqual(error_terms(b"cryfs unmount failed"), [])
 
+    def test_auto_reopen_failure_reports_only_the_recognized_format_error(self):
+        from lurker_lab.suites.interfaces.product_errors import error_terms
+        from lurker_lab.suites.reports.evidence import command_diagnosis
+        message = "Directory has no recognized encrypted-vault configuration"
+        record = dict(status="protocol-error", protocol_valid=False, protocol_error="incomplete-prompt-sequence",
+                      terminal_eof=True, retained=False, prompts=0, exit=1,
+                      error_terms=error_terms(f"lurker: {message}.\r\nprivate-name".encode()))
+        case = SimpleNamespace(first_step="append-terminal-protocol",
+                               observation={"evidence": ["evidence/test-append-terminal.json"]})
+        self.assertEqual(command_diagnosis(case, SimpleNamespace(json=lambda _: record), "test"),
+                         f"The command exited with code 1 before the first reply. The command reported {message}.")
+
+    def test_mount_error_belongs_to_the_failed_step_and_omits_private_text(self):
+        from lurker_lab.suites.reports.evidence import directory_diagnosis
+        record = {"problem": "[Errno 6] Device not configured: 'private-name'"}
+        bundle = SimpleNamespace(json=lambda _: record)
+        for phase in ("first", "write", "credential-open"):
+            case = SimpleNamespace(first_step=phase + "-mount-identified",
+                                   observation={"evidence": [f"evidence/test-{phase}-mount-error.json"]})
+            self.assertEqual(directory_diagnosis(case, bundle, "test"),
+                             "The mount check returned Device not configured (errno 6).")
+        record["problem"] = "[Errno 27] private text"
+        self.assertEqual(directory_diagnosis(case, bundle, "test"), "The mount check returned errno 27.")
+        case.first_step = "verify-mount-identified"
+        self.assertIsNone(directory_diagnosis(case, bundle, "test"))
+
     def test_early_exit_requires_a_closed_terminal_and_no_reply(self):
         from lurker_lab.suites.reports.evidence import command_diagnosis
         case = SimpleNamespace(first_step="create-terminal-protocol", observation={"evidence": ["evidence/test-create-terminal.json"]})

@@ -170,6 +170,9 @@ for each direction. Identify an attempt to read a passphrase for an
 existing output file. For a failed command that exits before the first
 reply, require a closed terminal and a verified exit. Keep the protocol
 failure. Publish only the exit code and approved error terms.
+Include the fixed format error when automatic directory detection fails.
+For a failed directory mount check, report the OS error number from that
+step and its approved error text. Omit the path and other exception text.
 
 If the terminal check detects authorization text, send no reply.
 Keep the protocol failure. When the process exits and the terminal
