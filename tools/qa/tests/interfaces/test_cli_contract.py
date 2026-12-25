@@ -50,11 +50,19 @@ CREATE = {
 GENERATE = {
     ("help", "generatePassphrase"): (0, "lurker generatePassphrase [OPTIONS]\nGenerate a random password\n\n"
                                      "Methods\n  luks1 luks2 veracrypt apple geli cgd softraid gocryptfs "
-                                     "cryfs cryptomator pefs age gnupg openssl\n\nOptions\n  --color auto|always|never"),
-    ("generatePassphrase", "--color=never", "--", "-one", "two", "three"):
+                                     "cryfs cryptomator pefs age gnupg openssl\n\nOptions\n"
+                                     "  --length N (1–4096 characters, default 43)\n  --uppercase\n  --lowercase\n"
+                                     "  --numbers\n  --special-characters\n  --space\n  --color auto|always|never"),
+    ("generatePassphrase", "--color=never", "--length=16", "--uppercase", "--lowercase", "--numbers",
+     "--special-characters", "--space", "--", "-one", "two", "three"):
         (1, "lurker: Invalid arguments for generatePassphrase. Run lurker generatePassphrase --help."),
     ("generatePassphrase", "--qa-invalid"): UNKNOWN,
     ("generatePassphrase", "--color=bad"): (1, "lurker: Choose --color auto, always or never."),
+    ("generatePassphrase", "--length=0"): (1, "lurker: Choose a length from 1 to 4096 characters."),
+    ("generatePassphrase", "--length=4097"): (1, "lurker: Choose a length from 1 to 4096 characters."),
+    ("generatePassphrase", "--space"): (1, "lurker: Select another character set with spaces."),
+    ("generatePassphrase", "--length=1", "--lowercase", "--numbers"):
+        (1, "lurker: Allow at least one character per selected set."),
 }
 
 
@@ -123,6 +131,22 @@ sys.exit(code)
         logs = [step["log"] for step in result["steps"] if step["log"]]
         self.assertEqual(len(logs), len(CREATE))
         self.assertTrue(all((case.result_root / log).is_file() for log in logs))
+
+    def test_aliases_use_the_same_help_and_all_argument_checks(self):
+        for name, alias in (("open", "mount"), ("close", "unmount")):
+            checks = {item["id"]: item["expected"] for item in contract._recipe("debian", name)["assertions"]}
+            self.assertEqual(checks["alias-help"], checks["subcommand-help"])
+            probes = {label: (args, error) for label, args, error in contract._probes(name, "Linux")}
+            for label, (args, error) in probes.items():
+                if args[0] == name:
+                    self.assertEqual(probes["alias-" + label], ([alias, *args[1:]], error))
+
+    def test_missing_method_reaches_the_required_option_check(self):
+        for name in ("encrypt", "generateKeyPair", "recipientExport", "recipientSet", "signatureCreate", "signatureVerify"):
+            probe, = [(args, error) for label, args, error in contract._probes(name, "Linux")
+                      if label == "missing-method"]
+            self.assertEqual(probe[1], name + " requires --method.")
+            self.assertEqual(len(probe[0]), 1 if name in ("generateKeyPair", "recipientExport") else 3)
 
     def test_missing_extra_and_duplicate_actions_fail(self):
         for index in (INDEX.split("\n", 1)[1], INDEX + "\n  other  Added", INDEX + "\n  create  Duplicate"):

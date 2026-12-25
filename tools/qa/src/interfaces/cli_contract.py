@@ -17,9 +17,11 @@ FILES = "age gnupg openssl"
 STORAGE = VAULTS + " " + FOLDERS
 ALL = STORAGE + " " + FILES
 BACKUP = "luks1 luks2 veracrypt geli cgd " + FOLDERS
-FLAGS = {"no-mount", "passphrase", "force", "json", "upgrade-kdf", "add"}
+CHARACTER_SETS = "uppercase lowercase numbers special-characters space"
+FLAGS = {"no-mount", "passphrase", "force", "json", "upgrade-kdf", "add", *CHARACTER_SETS.split()}
+ALIASES = {"open": "mount", "close": "unmount"}
 HINTS = {"color": "auto|always|never", "mode": "privileged|unprivileged", "cipher": "aes|serpent|twofish",
-         "key-slot": "N", "new-key-slot": "N", "timeout": "SECONDS"}
+         "key-slot": "N", "new-key-slot": "N", "length": "N", "timeout": "SECONDS"}
 DEFAULTS = {"Linux": ("luks2", "btrfs"), "Darwin": ("apple", "apfs"), "FreeBSD": ("geli", "ufs2"),
             "NetBSD": ("cgd", "ufs2"), "OpenBSD": ("softraid", "ufs2"), "DragonFly": ("luks1", "ufs1")}
 
@@ -36,7 +38,7 @@ COMMANDS = {
     "changeKey": ("SOURCE", "method key-slot key-file new-key-file upgrade-kdf recovery-key",
                   VAULTS + " gocryptfs cryptomator"),
     "testKey": ("SOURCE", "method key-slot key-file", "luks1 luks2 veracrypt apple geli pefs"),
-    "generatePassphrase": ("", "", ALL),
+    "generatePassphrase": ("", "length " + CHARACTER_SETS, ALL),
     "generateKeyFile": ("FILE", "", "luks1 luks2 veracrypt geli pefs openssl"),
     "generateKeyPair": ("", "method output user-id", FILES),
     "metadataDump": ("SOURCE", "method json", "luks1 luks2 veracrypt apple geli cgd " + FOLDERS + " " + FILES),
@@ -113,7 +115,7 @@ def _read_help(content):
     return None
 
 
-def _probes(name, system):
+def _refusals(name, system):
     # The CLI reads all options before it checks the operand count. Three
     # operands force an error before the CLI can start an operation.
     operands, options, methods = COMMANDS[name]
@@ -121,7 +123,8 @@ def _probes(name, system):
     if "method" in options and method not in methods.split():
         method = methods.split()[0]
     values = {"method": method, "size": "512MiB", "filesystem": filesystem,
-              "cipher": "aes", "mode": "privileged", "key-slot": "0", "new-key-slot": "1", "timeout": "5"}
+              "cipher": "aes", "mode": "privileged", "key-slot": "0", "new-key-slot": "1", "timeout": "5",
+              "length": "16"}
     args = ["--" + key + ("" if key in FLAGS else "=" + values.get(key, "sample")) for key in options.split()]
     invalid = f"Invalid arguments for {name}. Run lurker {name} --help."
     yield "option-syntax", [name, "--color=never", *args, "--", "-one", "two", "three"], invalid
@@ -131,9 +134,27 @@ def _probes(name, system):
     yield "unknown-option", [name, "--qa-invalid"], "Invalid option --qa-invalid. Run lurker help."
     arguments, error = RULES[name]
     yield "argument-rule", [name, *arguments.split()], error
-    if name in ("open", "close"):
-        alias = "mount" if name == "open" else "unmount"
-        yield "alias-rule", [alias, *arguments.split()], error
+    if name in {"encrypt", "generateKeyPair", "recipientExport", "recipientSet", "signatureCreate", "signatureVerify"}:
+        paths = [] if name in {"generateKeyPair", "recipientExport"} else ["in", "out"]
+        yield "missing-method", [name, *paths], f"{name} requires --method."
+    if name == "open":
+        yield "unlock-with-mountpoint", [name, "--no-mount", "vault", "view"], (
+            "--no-mount requires a vault source without a mountpoint.")
+    if name == "close":
+        yield "timeout-without-method", [name, "--timeout", "5", "vault"], "close requires --method."
+    if name == "generatePassphrase":
+        for value in ("0", "4097"):
+            yield "length-" + value, [name, "--length=" + value], "Choose a length from 1 to 4096 characters."
+        yield "space-only", [name, "--space"], "Select another character set with spaces."
+        yield "too-short", [name, "--length=1", "--lowercase", "--numbers"], (
+            "Allow at least one character per selected set.")
+
+
+def _probes(name, system):
+    for label, args, error in _refusals(name, system):
+        yield label, args, error
+        if name in ALIASES:
+            yield "alias-" + label, [ALIASES[name], *args[1:]], error
 
 
 def _command(label, code, output):
@@ -148,6 +169,8 @@ def _recipe(host, name):
     if name == "create":
         checks.extend((_command("help-actions", 0, sorted(COMMANDS)), _command("version-format", 0, True)))
     checks.append(_command("subcommand-help", 0, _expected_help(name)))
+    if name in ALIASES:
+        checks.append(_command("alias-help", 0, _expected_help(name)))
     parameters = {"action": name}
     for label, _, error in _probes(name, system):
         line = "lurker: " + error
@@ -195,6 +218,8 @@ def cli_contract(case, inputs, identity, state):
         # Keep the password generator out of every command that publishes output.
         args = ["help", name] if name == "generatePassphrase" else [name, "--help"]
         run("subcommand-help", args, _read_help)
+        if name in ALIASES:
+            run("alias-help", [ALIASES[name], "--help"], _read_help)
         for label, args, _ in _probes(name, identity.system):
             run(label, args, str.rstrip)
         case.check("no-files-written", {root: sum(1 for _ in (case.work / root).iterdir())
