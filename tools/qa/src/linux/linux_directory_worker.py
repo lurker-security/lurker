@@ -49,7 +49,8 @@ def interrupt_with_writer(fixture, binding, mount):
     argv = [fixture.inputs.tools['python'], '-I', '-S', '-B', str(fixture.script),
             '--sqlite-worker', str(fixture.point)]
     atomic_json(work / 'intent.json', dict(argv=argv, mount=mount))
-    process = subprocess.Popen(argv, cwd=case.work, env=fixture.environment, stdin=subprocess.PIPE,
+    # Pin the verified mount as the writer's working directory.
+    process = subprocess.Popen(argv, cwd=fixture.point, env=fixture.environment, stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
         atomic_json(work / 'writer.json', dict(pid=process.pid, birth=linux_process_stat(process.pid)['start_ticks']))

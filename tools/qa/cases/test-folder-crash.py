@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import re
 import resource
 import sqlite3
 import stat
@@ -37,9 +36,10 @@ def private_work_root(path):
 def sqlite_worker_mount(path):
     private_work_root(path.parent)
     if (path.name != "mounted vault" or path.resolve(strict=True) != path or not os.path.ismount(path)
-            or re.fullmatch(r"lurker-folder-crash-(gocryptfs|cryfs|cryptomator)-[a-z0-9_]+", path.parent.name) is None):
+            or path != Path.cwd()):
         raise ValueError("The SQLite worker requires the mounted disposable folder vault")
-    return path
+    # Relative writes stay on the mount that the executor selected at launch.
+    return Path(".")
 
 
 def sqlite_worker(mountpoint):

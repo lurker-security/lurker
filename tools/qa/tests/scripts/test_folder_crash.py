@@ -29,8 +29,20 @@ class SQLiteWriterTests(unittest.TestCase):
         self.assertEqual(CRASH.private_work_root(work), work)
         with self.assertRaisesRegex(ValueError, "mounted disposable folder vault"):
             CRASH.sqlite_worker_mount(mount)
-        with patch("os.path.ismount", return_value=True):
-            self.assertEqual(CRASH.sqlite_worker_mount(mount), mount)
+        with patch("os.path.ismount", return_value=True), patch.object(Path, "cwd", return_value=mount):
+            self.assertEqual(CRASH.sqlite_worker_mount(mount), Path("."))
             parent.chmod(0o755)
             with self.assertRaisesRegex(ValueError, "must have mode 0700"):
                 CRASH.sqlite_worker_mount(mount)
+
+    def test_writer_uses_the_executor_mount_under_the_login_home(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        parent = root / ".lurker-test" / ("a" * 24)
+        parent.mkdir(mode=0o700, parents=True)
+        mount = parent / "mounted vault"
+        mount.mkdir(mode=0o700)
+        with patch("os.path.ismount", return_value=True):
+            with self.assertRaisesRegex(ValueError, "mounted disposable folder vault"):
+                CRASH.sqlite_worker_mount(mount)
+            with patch.object(Path, "cwd", return_value=mount):
+                self.assertEqual(CRASH.sqlite_worker_mount(mount), Path("."))
