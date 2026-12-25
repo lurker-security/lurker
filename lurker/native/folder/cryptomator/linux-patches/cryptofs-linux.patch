@@ -319,7 +319,7 @@
  	private FileChannel getReadableChannel() {
 --- /dev/null
 +++ b/org/cryptomator/cryptofs/fh/CiphertextEpoch.java
-@@ -0,0 +1,366 @@
+@@ -0,0 +1,369 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +package org.cryptomator.cryptofs.fh;
 +
@@ -583,7 +583,10 @@
 +            readFully(data, ByteBuffer.wrap(actual), 0);
 +            if (!MessageDigest.isEqual(actual, binding))
 +                throw new IOException("Epoch ciphertext header differs");
-+            data.truncate(eof);
++            // The first write also creates the immutable header. An empty
++            // file still needs that header for CryptoFS to authenticate it.
++            long restoredEof = eof == 0 && data.size() >= headerLength ? headerLength : eof;
++            data.truncate(restoredEof);
 +            for (long index = recordCount; index > 0; index--) {
 +                byte[] bytes = validated(pending.resolve(recordName(index - 1)));
 +                var record = ByteBuffer.wrap(bytes);
@@ -592,7 +595,7 @@
 +            }
 +            // Shrink recovery may need to extend a removed tail. Every byte of
 +            // that tail was captured before truncate was admitted.
-+            if (data.size() != eof)
++            if (data.size() != restoredEof)
 +                throw new IOException("Epoch recovery did not restore original EOF");
 +            data.force(true);
 +            retire(pending);
