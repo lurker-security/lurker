@@ -6,34 +6,51 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
-The user requested a pause after the current commits. Leave the third
-CLI round under coordinator control. Wait for the user to resume work.
-See [the plan](QA_PLAN.md) for the open release and report checks.
+Continue the [CLI revision](QA_RE_ARCH.md). Use the published packages on
+all 11 hosts. Keep desktop, physical disk and experimental filesystem tests
+disabled. Use the coordinator. Do not change the product or host settings.
 
-```text
-wrap up current code changes, commit to git then pause work
-```
+Keep one list of host and case keys per cycle. Start with the full CLI plan.
+After each round, verify the reports and resource release. Select only keys
+that did not run. Keep each pass, failure and error. If a host cannot run a
+case, record the cause. Do not repeat an unchanged block without a reason.
+Review failures together. Fix suite defects only. Start a new full cycle
+after the fixes. Preserve product failures and the original evidence.
+
+### Operator request
 
 ```text
 /goal
 
-This is substantial revamp of the Test Suites architecture.
+We need to continue our work on Test Suites.
 
-Read the DIRECTIVE PLANS md file and STAY FOCUSED and STAY ALIGNED to your mission.
+Scope:
+- Keep physical device testing and desktop app testing BOTH disabled.
+- Your main focus is to continue our major rework on the Test Suites overall architecture and all test cases for the CLI clients on all 11 hosts. Check the latest codebase and changes. You can run these test cases for validation.
+- You are Test Suites developer, NOT Lurker developer. You need to develop and test the Test Suites. If Lurker has error, then record it. Your job is to work on the Test Suites only.
 
-Your mission is Test Suites development.
+Some main rules to follow closely:
+- Follow KISS, Less Is More, DRY, YAGNI.
+- Avoid unneccessary complexities, overengineering and overthinking.
+- The Test Suites will have a Test Executor that manage the execution of test cases END TO END and manage allocation and revocation of resources to test cases.
+- The Test Executor will also manage collecting report.
+- Try to simplify each individual test cases as much as possible. Each test case should only focus on its job of testing. Leave the administrative works to Test Executor.
 
-You are not forbidden to touch other parts of the repo. But try to stay focusing on Test Suites development.
-
-This is substantial Test Suites revamp so focus on making robust solid, lean, straightforward architecture and implementation. Don't go overengineering.
-
-Follow KISS, less is more, more is not more.
-
-Focus on working on the Test Suites end to end first for the re-architecture.
-
-Physical and Desktop apps and experimental filesystem are still modules in test suites we don't run for now. Configure to disable them.
-
-run test Suites and do focusd fix if any issues are found.
+Development and testing rule for you to develop the Test Suites.
+- Do NOT try to keep running the Test Suites, found an issue, fix that issue, run the Test suite again. That would be very wasteful of our time and effort.
+- Instead follow this guideline:
+  - Check the codebase for lastest logic, code, flow, features and update the Test Suites. Also work on the architecture rework around Test Executor and individual test cases.
+  - Then Run the full Test Suites.
+  - If issues are found, mark all passed test cases and failed test cases as skipped for the next run.
+  - Make sure all resource are properly released and development hosts are ready for new test run.
+  - Run the Test Suites again but this time only with test cases not run before, skipping all passed cases and error cases.
+  - And repeat this again and again untill ALL test cases are already executed at least onces, regardless of failed or passed.
+  - For all the test cases that failed - Check which one is due to Lurker, which one is due to test suites issue.
+  - BE CAREFUL NOW. DO NOT try to manipulate Test Suites to make a failed test cases Passed. Be accurate and thorough with your judgement. Only fix issues with Test Suites and Test Cases. If issues are from Lurker, accept that Test cases will failed.
+  - Fix all FAILED test cases and Test Suites issues that are from Test Suites, not from Lurker.
+  - Once fixed all, run Test Suites again, then apply the same rule of running all test cases until failed, then re run with only test cases not run before, skipping all Passed or Failed. So on until the end. Record all failed cases. Assess them against Lurker issues or Test Suites issues, then fix gain.
+  - Repeat until all Test Suites error are fixed. Leave failed cases due to Lurker error intact.
+  - Be noted, if test cases failed to cover Lurker's latest change or code state or feature, that is Test Suites error and is in scope for you to fix.
 ```
 
 ### Architecture request
