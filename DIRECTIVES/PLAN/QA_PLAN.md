@@ -11,8 +11,8 @@ See revision `8db0ad243` for the earlier checks.
 Use [the current scope](QA_NOTES.md#current-request) for this work. The
 earlier full cycle and suite-only limits do not apply to these fixes.
 
-- [ ] Check the first failure and release result for each selected case.
-  Include the remaining host reports when they arrive. Count B05 and B06
+- [x] Check the first failure and release result for each selected case.
+  Compare all 11 host reports with the combined report. Count B05 and B06
   separately. Keep the original reports.
 - [x] Check destination refusal before a password prompt and GnuPG
   recipient changes. Test valid input and refusal paths.
@@ -21,14 +21,17 @@ earlier full cycle and suite-only limits do not apply to these fixes.
 - [x] Check Mac helper discovery, OpenSSL loading, user access, failed
   opens, busy closes and alias refusal. Preserve code and path checks.
 - [x] Check BSD CryFS, mount identity, rename and busy close failures.
+- [x] Check the changed code with focused tests. Record which fixes need
+  verification with a new package. Do not start a new full round.
+- [ ] Verify the affected cases with updated packages. On macOS, install
+  macFUSE after FUSE-T for the native Btrfs and XFS driver. Check A02
+  session listing only with an idle account on Ubuntu and Fedora.
 - [ ] Keep the Mac access failures open until unrelated users cannot
   access the mounted files. Keep the access test unchanged.
 - [ ] Verify the retained FreeBSD and NetBSD resources before the next
   storage run. Check CGD release by the original image after mount loss.
 - [ ] Verify removal of an open exFAT file on NetBSD and access to an
   open file after rename on OpenBSD. Keep the descriptor open in both tests.
-- [ ] Check the affected code with focused tests. Identify each remaining
-  need for native verification. Do not start a new full round.
 
 ## First round review
 
