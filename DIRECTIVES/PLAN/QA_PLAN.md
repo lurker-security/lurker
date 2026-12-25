@@ -14,9 +14,12 @@ See revision `8db0ad243` for the earlier checks.
   11 host profiles and the restart path.
 - [x] Align protected path checks. Verify Mac group inheritance during
   preparation, installation, use, restoration and recovery.
-- [ ] Limit system changes to required host capabilities. Check native
+- [x] Limit system changes to required host capabilities. Check native
   BSD settings, Gentoo USE flags and optional graphical test settings.
-- [ ] Verify the changes with local controls. Keep native validation pending.
+- [x] Verify the changes with local controls and the packaged tools. Check
+  the original Mac B05 evidence without releasing the live lock.
+- [ ] Keep the campaign paused. When work resumes, verify the retained
+  resources on the hosts and check the changes in the next approved run.
 
 ## Development
 

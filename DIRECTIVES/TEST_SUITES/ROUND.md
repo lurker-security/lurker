@@ -19,9 +19,11 @@ It selects a new run under `workspace/results/<run>/gentoo/features/`
 if the variable is absent. Keep this variable out of package rounds.
 
 Check the final worker environment before installation and after a reboot.
-Use the assigned temporary path. Reject build variables in QA. Identify a
-rejected variable by name and omit its value. Check each command again
-before launch. Build uses the same checks with its own toolchain settings.
+Use the assigned temporary path. Reject build variables in QA. Do not
+add directories from Cargo or other build settings to the QA search path.
+Require an absolute path for each search directory. Report the name of
+a rejected variable and omit its value. Check each command again before
+launch. Build uses the same checks with its own toolchain settings.
 
 ## Package console
 
