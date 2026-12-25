@@ -6,6 +6,15 @@ from lurker_lab.common.macos import capabilities
 
 
 class MacOSProbeTests(unittest.TestCase):
+    def test_cli_probe_skips_login_and_approval_checks(self):
+        with patch("lurker_lab.common.macos.observed_command") as run, \
+             patch("lurker_lab.common.checks.xcode.inspect_local", return_value={"ready": "yes"}), \
+             patch("lurker_lab.common.macos.administrator_file", return_value=True):
+            records = capabilities(SimpleNamespace(uid=501), "/usr/bin/python3", desktop=False)
+        self.assertTrue(records)
+        self.assertTrue(all(record["id"].startswith("macos.") for record in records))
+        run.assert_not_called()
+
     def test_console_and_native_runtime_observations(self):
         observations = [(0, "501"), (0, "graphical domain")]
         with patch("lurker_lab.common.macos.observed_command", side_effect=observations) as run, \

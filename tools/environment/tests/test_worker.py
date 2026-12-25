@@ -129,8 +129,12 @@ class WorkerTests(unittest.TestCase):
             prepare = stack.enter_context(patch.object(x11_directory, 'snapshot', return_value=x11_directory.EXPECTED))
             mapper = stack.enter_context(patch.object(dragonfly_mapper, 'prepare', return_value=([], dragonfly_mapper.EXPECTED)))
             result = execute(request, root)
-            prepare.assert_called_once_with()
+            prepare.assert_not_called()
+            self.assertNotIn('setting.dragonfly.x11-directory', {row['id'] for row in result['receipt']['capabilities']})
             mapper.assert_called_once_with(identity, root, apply=False)
+            request['profile']['desktop_tests'] = True
+            result = execute(request, root)
+            prepare.assert_called_once_with()
             capability = next(row for row in result['receipt']['capabilities'] if row['id'] == 'setting.dragonfly.x11-directory')
             self.assertEqual(capability['status'], 'ready'); self.assertEqual(capability['observed'], x11_directory.EXPECTED)
             capability = next(row for row in result['receipt']['capabilities'] if row['id'] == 'setting.dragonfly.device-mapper')

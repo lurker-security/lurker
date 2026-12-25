@@ -149,13 +149,14 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     os.environ.update(PATH=environment["PATH"], RUSTUP_AUTO_INSTALL="0", GOTOOLCHAIN="local")
     capabilities.extend(sdk_capabilities)
     capabilities.append(alias_capability)
+    desktop = profile["desktop_tests"]
     settings = {}
     if host.id == "gentoo":
         path = Path("/etc/portage/package.use/zz-lurker-lab")
         configured = not path.is_symlink() and path.is_file() and path.read_text() == profile["portage_use"]
         capabilities.append(capability("setting.gentoo.use-flags", {"configured": True}, {"configured": configured},
                                        configured, "Check the Ansible-managed Gentoo USE flags."))
-    if host.id in ("dragonflybsd", "netbsd", "openbsd"):
+    if desktop and host.id in ("dragonflybsd", "netbsd", "openbsd"):
         from . import x11_directory
         socket_dir = x11_directory.snapshot()
         name = "dragonfly" if host.id == "dragonflybsd" else host.id
@@ -177,10 +178,10 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         if request["action"] != "doctor":
             atomic_json(job / "progress.json", {"detail": "Configure /dev/puffs and /dev/putter access",
                                                "step": "Configure /dev/puffs and /dev/putter access"})
-        native_changes, settings = netbsd.prepare(identity, job, apply=request["action"] == "apply")
+        native_changes, settings = netbsd.prepare(identity, job, apply=request["action"] == "apply", desktop=desktop)
         changes.extend(native_changes)
-        capabilities.append(netbsd.desktop_capability())
-    if host.id == "openbsd":
+        capabilities.append(netbsd.desktop_capability(desktop=desktop))
+    if desktop and host.id == "openbsd":
         from . import openbsd
         apply = request["action"] == "apply"
         xvfb_changes, executable = openbsd.prepare_xvfb(identity, job, apply=apply, owner=lock_owner)
@@ -277,7 +278,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             if row["id"] == "kernel.module.ntfs3" and row["status"] != "ready":
                 row = ntfs_fallback(row)
             capabilities.append(row)
-    if host.id == "gentoo":
+    if desktop and host.id == "gentoo":
         from . import gentoo_wtype
         capabilities.append(gentoo_wtype.probe(environment))
     capabilities.append(age_probe.probe(host, environment, job))
@@ -313,7 +314,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
         python = toolchains.get('tools', {}).get('python')
         if not python:
             python = next((item['observed'].get('path') for item in capabilities if item['id'] == 'tool.python'), None)
-        capabilities.extend(macos.capabilities(identity, python))
+        capabilities.extend(macos.capabilities(identity, python, desktop=desktop))
         capabilities.append(macos_fuse.build_capability())
     if host.id == "netbsd":
         capabilities.append(netbsd.puffs_capability(settings))

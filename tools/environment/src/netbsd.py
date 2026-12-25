@@ -194,20 +194,23 @@ def missing_x11():
     return [name for name, (path, _) in X11_SETS.items() if not Path(path).is_file()]
 
 
-def desktop_capability():
-    missing = missing_x11()
-    for name, program in (("xbase", "xauth"), ("xserver", "Xvfb")):
+def desktop_capability(*, desktop=True):
+    missing = [name for name in missing_x11() if desktop or name != "xserver"]
+    programs = (("xbase", "xauth"), ("xserver", "Xvfb")) if desktop else ()
+    for name, program in programs:
         if name not in missing and not os.access("/usr/X11R7/bin/" + program, os.X_OK):
             missing.append(name)
     return capability("desktop.netbsd-x11", {"missing": []}, {"missing": missing}, not missing,
                       f"Install the matching NetBSD X11 sets or run Apply on {RELEASE} {ARCH} with xbase.")
 
 
-def install_x11(identity, journal):
+def install_x11(identity, journal, *, desktop=True):
     changes = []
     if (identity.system, identity.release, identity.arch) != ("NetBSD", RELEASE, ARCH):
         return changes
     for name in missing_x11():
+        if name == "xserver" and not desktop:
+            continue
         path, members = X11_SETS[name]
         source = {"url": X11_URL + name + ".tar.xz", **NETBSD["x11"][name]}
         with tempfile.TemporaryDirectory(dir=journal) as scratch:
@@ -220,9 +223,9 @@ def install_x11(identity, journal):
     return changes
 
 
-def prepare(identity, journal, *, apply):
+def prepare(identity, journal, *, apply, desktop=False):
     before = snapshot(identity)
-    changes = install_x11(identity, journal) if apply else []
+    changes = install_x11(identity, journal, desktop=desktop) if apply else []
     required = required_settings(before)
     if apply and before["private_group"] and before != required:
         step = {"id": "netbsd-puffs", "owner": "root", "before": before, "requested": required, "status": "started"}

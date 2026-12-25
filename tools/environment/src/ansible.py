@@ -7,6 +7,7 @@ from pathlib import Path
 import shlex
 import subprocess
 
+from lurker_lab.common.assets import read_test_modules
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.ssh import ssh_options
 
@@ -30,6 +31,7 @@ def install(site, host, roots, manifest, local):
         raise ValueError(f"Apply needs one host in the {host.id} group in {inventory}.")
     options = {
         "lurker_operation": manifest["operation"],
+        "lurker_desktop_tests": read_test_modules()["desktop"],
         "lurker_output_root": str(Path(roots["work_root"]).parent),
         "lurker_cache_root": roots["cache_root"],
         "lurker_temp_root": roots["temp_root"],

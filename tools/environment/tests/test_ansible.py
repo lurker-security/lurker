@@ -50,6 +50,7 @@ class AnsibleTests(unittest.TestCase):
             self.assertTrue(Path(run.call_args.kwargs["env"][name]).is_relative_to(scratch))
         options = json.loads(args[-1])
         self.assertEqual(options["lurker_operation"], "setup")
+        self.assertIs(options["lurker_desktop_tests"], False)
         self.assertTrue(options["upgrade"])
         self.assertEqual(options["lurker_output_root"], "/srv/build/lurker/workspace")
         self.assertEqual(options["lurker_temp_root"], "/srv/build/lurker/workspace/tmp")

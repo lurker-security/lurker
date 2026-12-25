@@ -61,3 +61,15 @@ def asset_bytes(name):
     if resource.is_file():
         return resource.read_bytes()
     return asset_path(name).read_bytes()
+
+
+def read_test_modules():
+    """Use the same switches for package prerequisites and QA dispatch."""
+    import tomllib
+
+    modules = tomllib.loads(asset_bytes("_assets/test-modules.toml").decode())
+    if (modules.keys() != {"desktop", "physical_disk", "experimental_filesystems"}
+            or type(modules["desktop"]) is not bool or modules["physical_disk"] is not False
+            or modules["experimental_filesystems"] is not False):
+        raise ValueError("Invalid test modules. Physical disk and experimental filesystem tests must stay disabled.")
+    return modules

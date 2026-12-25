@@ -12,6 +12,7 @@
     lab_tools: "{{ lab_workspace }}/tools"
     ansible_remote_tmp: "{{ lab_tmp }}/ansible"
     upgrade_packages: "{{ upgrade | default(false) | bool }}"
+    lurker_desktop_tests: "{{ (lookup('file', playbook_dir + '/../conf/test-modules.toml') | community.general.from_toml).desktop }}"
     setup_inputs: "{{ lookup('file', playbook_dir + '/../common/src/lurker_lab/common/dependencies/setup.json') | from_json }}"
     target_profile: "{{ lookup('file', playbook_dir + '/../environment/src/profiles/' + platform + '.json') | from_json }}"
     package_minimums: "{{ target_profile.get('package_minimums', {}) }}"
@@ -21,6 +22,7 @@
       ansible.builtin.debug:
         msg:
           manager: "{{ package_manager }}"
+          desktop_tests: "{{ lurker_desktop_tests }}"
           os_packages: "{{ os_packages | default(omit) }}"
           brew_packages: "{{ brew_packages | default(omit) }}"
           optional_packages: "{{ optional_packages | default(omit) }}"
@@ -39,11 +41,10 @@
         path: /tmp/.X11-unix
         state: directory
         owner: root
-        group: wheel
         mode: '1777'
         follow: false
       become: true
-      when: platform in ['dragonflybsd', 'netbsd', 'openbsd']
+      when: lurker_desktop_tests and platform in ['dragonflybsd', 'netbsd', 'openbsd']
 
     - name: Install repository packages
       vars:

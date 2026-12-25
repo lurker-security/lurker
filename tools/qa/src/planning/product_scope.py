@@ -1,17 +1,11 @@
 """Use the same installed product boundary for selection and dispatch."""
 
-import tomllib
-
-from lurker_lab.common.assets import asset_bytes
+from lurker_lab.common.assets import read_test_modules
 from . import experimental_filesystems, physical_disk
 from .groups import SELECTIONS, case_group
 
 
-MODULES = tomllib.loads(asset_bytes("_assets/test-modules.toml").decode())
-if (MODULES.keys() != {"desktop", "physical_disk", "experimental_filesystems"}
-        or type(MODULES["desktop"]) is not bool or MODULES["physical_disk"] is not False
-        or MODULES["experimental_filesystems"] is not False):
-    raise ValueError("Invalid test modules. Physical disk and experimental filesystem tests must stay disabled.")
+MODULES = read_test_modules()
 DISABLED_SUITES = physical_disk.SUITES | experimental_filesystems.SUITES | {"dragonfly-abi"}
 DISABLED_GROUPS = set() if MODULES["desktop"] else {g for g in SELECTIONS if g.startswith("desktop")} | {"linux-wayland"}
 RETIRED = {"B01", "B02", "B03", "B04", "R05", "Y03", "Y05", "L04", "N04", "Y01"}

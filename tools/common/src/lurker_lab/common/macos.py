@@ -38,7 +38,7 @@ def administrator_file(path):
                for item in (resolved, *resolved.parents))
 
 
-def capabilities(identity, python=None):
+def capabilities(identity, python=None, *, desktop=True):
     records = []
     observed_xcode = xcode.inspect_local()
     records.append(capability("macos.xcode-tools", {"ready": "yes"}, observed_xcode, observed_xcode["ready"] == "yes",
@@ -52,6 +52,8 @@ def capabilities(identity, python=None):
         records.append(capability("macos." + name + "-installation", {"administrator_controlled": True},
                                   {"path": path, "administrator_controlled": controlled}, controlled,
                                   f"Install and approve the specified {name} runtime on the console."))
+    if not desktop:
+        return records
     status, console = observed_command(["/usr/bin/stat", "-f", "%u", "/dev/console"])
     domain, unused = observed_command(["/bin/launchctl", "print", "gui/" + str(identity.uid)])
     ready = status == 0 and console == str(identity.uid) and domain == 0

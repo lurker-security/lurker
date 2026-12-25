@@ -126,8 +126,9 @@ def native_capabilities(host, identity, owner, environment, journal, required):
         measure(["host.netbsd-fuse"], lambda: netbsd_fuse_probe.probe(host, environment, journal))
     elif identity.system == "Darwin":
         from lurker_lab.common import macos
-        measure([name for name in required if name.startswith("macos.")],
-                lambda: macos.capabilities(identity, host.tools["python"]))
+        login = "desktop.login-session"
+        measure([name for name in required if name.startswith("macos.") or name == login],
+                lambda: macos.capabilities(identity, host.tools["python"], desktop=login in required))
     elif identity.system == "DragonFly":
         from lurker_lab.common import dragonfly, dragonfly_mapper
 

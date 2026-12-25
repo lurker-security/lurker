@@ -5,6 +5,7 @@ from importlib.resources import files
 import json
 import re
 
+from lurker_lab.common.assets import read_test_modules
 from lurker_lab.common.inventory import HOST_IDS, default_site_path
 from lurker_lab.common.records import json_bytes
 
@@ -32,6 +33,7 @@ def load_profile(host_id, conf=None):
     manager = groups["package_manager"]
     native = groups["brew_packages" if manager == "brew" else "os_packages"]
     profile.update(manager=manager, packages=native["argo"] + native["additional"],
+                   desktop_tests=read_test_modules()["desktop"],
                    rust="rustup" if "rustup_packages" in groups else "system")
     if optional := groups.get("optional_packages"):
         profile["optional_packages"] = optional["argo"] + optional["additional"]

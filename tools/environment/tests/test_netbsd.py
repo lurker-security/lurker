@@ -60,7 +60,7 @@ class NetBSDSettingsTests(unittest.TestCase):
             return SimpleNamespace(stdout=output[0])
 
         with tempfile.TemporaryDirectory() as directory, patch.object(netbsd, "trusted_path"), \
-             patch.object(netbsd, "command", command), patch.object(netbsd, "install_x11", side_effect=lambda *_: []):
+             patch.object(netbsd, "command", command), patch.object(netbsd, "install_x11", side_effect=lambda *a, **kw: []):
             _, before = prepare(identity, directory, apply=False)
             self.assertEqual(before["device_group"], "unmapped GID 1000")
             self.assertEqual(before["link_group"], "unmapped GID 1001")
@@ -147,6 +147,9 @@ class NetBSDSettingsTests(unittest.TestCase):
             self.assertEqual(netbsd.install_x11(identity, directory), [])
             fetch.assert_not_called()
             identity.release = netbsd.RELEASE
+            self.assertEqual(netbsd.install_x11(identity, directory, desktop=False), [])
+            self.assertEqual(netbsd.desktop_capability(desktop=False)["status"], "ready")
+            fetch.assert_not_called()
             archive = Path(directory) / "xserver"
             archive.touch()
             fetch.return_value = archive
