@@ -21,6 +21,7 @@ class BSDVeraCryptRebootTests(unittest.TestCase):
         lifecycle.identity.system = 'OpenBSD'
         lifecycle.identity.uid = os.getuid()
         vault_resources(lifecycle.case, home, bsd_veracrypt_reboot_recipe("openbsd"))
+        lifecycle.case.resources.grant(['tmp'])
         lifecycle.open_phase.return_value = ('mounted', 'ufs2')
         with (patch('lurker_lab.suites.openbsd.openbsd_mount.TEST_ROOT', str(home)),
               patch.object(reboot, 'prepare_storage_case_inputs', return_value=home),
@@ -29,6 +30,8 @@ class BSDVeraCryptRebootTests(unittest.TestCase):
             with self.assertRaises(reboot.RebootCasePending) as waiting:
                 reboot.prepare_reboot(lifecycle, home)
             request = waiting.exception.request
+            self.assertTrue((home / 'tmp' / 'reboot-credential').is_file())
+            self.assertFalse((home / 'reboot-credential').exists())
             point = Path(request['mountpoint'])
             self.addCleanup(point.parent.rmdir)
             self.addCleanup(point.rmdir)

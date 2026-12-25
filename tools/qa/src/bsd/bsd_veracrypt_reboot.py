@@ -81,7 +81,7 @@ def prepare_reboot(lifecycle, archive):
         verify_bsd_vault_payload(lifecycle, 'append', mount, payloads)
         case.check('append-volume-before-reboot', lifecycle.observe('append-before-reboot') == lifecycle.volume
                    and lifecycle.probe.read_mount(lifecycle.mountpoint) == mount)
-        atomic_bytes(case.work / 'reboot-credential', secret)
+        atomic_bytes(case.work / 'tmp' / 'reboot-credential', secret)
         checkpoint = {'inventory': lifecycle.before, 'sessions': lifecycle.baseline, 'mountpoint': lifecycle.mountpoint,
                       'leaf': lifecycle.leaf, 'source': lifecycle.original, 'filesystem': filesystem,
                       'headers': headers, 'credential_sha256': hashlib.sha256(secret).hexdigest()}
@@ -108,8 +108,7 @@ def verify_after_reboot(lifecycle, checkpoint):
     lifecycle.before = lifecycle.inventory('reboot-storage-before')
     lifecycle.baseline = reboot_sessions(case, lifecycle.identity, lifecycle.sessions)
     lifecycle.prepare_mount_observation(after_reboot=True)
-    secret_path = case.work / 'reboot-credential'
-    secret = regular_bytes(case.work, secret_path.name)
+    secret = regular_bytes(case.work / 'tmp', 'reboot-credential')
     case.check('original-reboot-resources-released',
                reboot_inventory_matches(lifecycle.identity.system, checkpoint['inventory'], lifecycle.before)
                and lifecycle.baseline == checkpoint['sessions']
@@ -125,6 +124,4 @@ def verify_after_reboot(lifecycle, checkpoint):
         lifecycle.verify_source(checkpoint['headers'])
     finally:
         clean = lifecycle.record_cleanup()
-        if clean:
-            secret_path.unlink(missing_ok=True)
     case.check('cleanup-complete', clean)
