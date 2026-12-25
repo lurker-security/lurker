@@ -6,6 +6,13 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
+Keep native runs paused. Integrate the reviewed changes on `main`. Apply
+the [native OS policy](../SPECS/DEVELOPMENT.md#native-os-defaults) to
+Setup, Ansible, Build and Test Suites. Use local controls for this work.
+Preserve the first round and its retained resources for later verification.
+
+## CLI campaign
+
 Continue the [CLI revision](QA_RE_ARCH.md). Use the published packages on
 all 11 hosts. Keep desktop, physical disk and experimental filesystem tests
 disabled. Use the coordinator. Do not change the product or host settings.

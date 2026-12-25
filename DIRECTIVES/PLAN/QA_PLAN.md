@@ -6,6 +6,18 @@ context reset. Keep reports outside Git. Use the current published release
 on the 11 hosts. The previous cleanup removed the old rounds and packages.
 See revision `8db0ad243` for the earlier checks.
 
+## Native OS defaults
+
+- [x] Review and integrate the pending CLI work. Check the Gentoo worker
+  and Mac recovery controls on the coordinator.
+- [ ] Check final Build and QA command environments before use. Cover all
+  11 host profiles and the restart path.
+- [ ] Align protected path checks. Verify Mac group inheritance during
+  preparation, installation, use, restoration and recovery.
+- [ ] Limit system changes to required host capabilities. Check native
+  BSD settings, Gentoo USE flags and optional graphical test settings.
+- [ ] Verify the changes with local controls. Keep native validation pending.
+
 ## Development
 
 - [x] Check the module settings. Desktop, physical disk and experimental

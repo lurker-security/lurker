@@ -12,6 +12,24 @@ Edit on the coordinator. [Prepare](../ENVIRONMENT_SETUP/README.md),
 [build](../BUILD_AND_PACKAGING/README.md) and [test](../TEST_SUITES/README.md)
 on the target by default. Commit coherent changes and identify the revision tested.
 
+## Native OS defaults
+
+Use a fresh installation of the target OS as the baseline for Environment
+Setup, Ansible, Build and Test Suites. A host prepared by a provisioner or
+an earlier run cannot establish the OS defaults.
+
+- Check the capability that the operation needs. Accept an existing safe
+  configuration regardless of which tool prepared it.
+- Prefer the native setting, then a setting for the current process or
+  workspace. Change a system setting only when a required operation needs
+  it. Limit the change to the affected account or feature where possible.
+- Keep privileged paths under administrator control. Check ownership,
+  write access and links. Require a specific group only when it protects
+  access or the native interface requires it.
+- Setup and Ansible prepare prerequisites. Build and Test Suites report
+  missing prerequisites. They do not change persistent host policy.
+  Keep temporary grants and cleanup under the operation that owns them.
+
 ## Development files
 
 For Build, Packaging and Test Suites, prefer `/srv/build/lurker/` on the
