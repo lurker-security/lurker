@@ -15,6 +15,11 @@ from lurker_lab.suites.openbsd.openbsd_plain_ffs import openbsd_plain_ffs_label,
 
 
 class OpenBSDStorageAuthorityTests(unittest.TestCase):
+    def test_mountpoints_fit_statfs_including_the_duplicate_destination(self):
+        root = Path(fixture.OPENBSD_FIXTURE_BASE) / ('f' * 32)
+        for point in ('mnt', 'source/dup'):
+            self.assertLess(len(os.fsencode(root / point)), 90)
+
     def test_exchange_filesystems_need_executable_format_and_mount_tools(self):
         for filesystem, tools in exchange.OPENBSD_EXCHANGE_TOOLS.items():
             for blocked in (None, *tools):

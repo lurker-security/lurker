@@ -13,7 +13,7 @@ class OpenBSDStoragePayloadTests(unittest.TestCase):
     def setUp(self):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         transaction = 'a' * 32
-        root = '/srv/build/lurker/protected/lab/openbsd-storage-fixtures/' + transaction
+        root = '/srv/build/lurker/protected/lab/ob/' + transaction
         mount = {'system': 'OpenBSD', 'source': '/dev/sd2a', 'mountpoint': root + '/mnt', 'filesystem': 'ffs',
                  'readonly': False, 'fsid_authority': 'administrator', 'mount_id': 'fsid:0000000000000001',
                  'root': {'device': 1042, 'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o40700}}

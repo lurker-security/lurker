@@ -93,7 +93,7 @@ def run_reader(directory, request):
                      "--seed-sha256", seed["sha256"], "--cycles", "1"))
         if not request["try_create"]:
             argv.append("--reader-only")
-        prefix = "import-" + filesystem + "-"
+        prefix = filesystem + "-"
     result = subprocess.run(argv, cwd=directory, stdin=subprocess.DEVNULL, capture_output=True,
                             env={"PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin",
                                  "HOME": str(directory), "LC_ALL": "C", "TZ": "UTC"})
@@ -136,7 +136,7 @@ def admin_main():
             or HOST == "freebsd" and request["try_create"]):
         raise ValueError("invalid BSD reader selection")
     # OpenBSD statfs has 90 bytes for the full mount path and its terminator.
-    root = root_directory("/srv/build/lurker/protected/lab/" + ("obsd-ro" if HOST == "openbsd" else "freebsd-reader-fixtures"))
+    root = root_directory("/srv/build/lurker/protected/lab/" + ("ro" if HOST == "openbsd" else "freebsd-reader-fixtures"))
     directory = root / name
     claim = {key: value for key, value in request.items() if key != "action"}
     if request["action"] == "run":
@@ -147,7 +147,8 @@ def admin_main():
         return observed
     if request["action"] != "retire" or load_json(root_path(directory / "claim.json", single=True).read_bytes()) != claim:
         raise ValueError("reader retirement requires the original fixture claim")
-    for child in root_path(directory, directory=True).glob("import-*"):
+    pattern = "ext4-*" if HOST == "openbsd" else "import-*"
+    for child in root_path(directory, directory=True).glob(pattern):
         if any(os.path.ismount(child / name) for name in ("mount", "native")):
             raise ValueError("BSD reader mount remains in the admitted fixture")
     if not shutil.rmtree.avoids_symlink_attacks:

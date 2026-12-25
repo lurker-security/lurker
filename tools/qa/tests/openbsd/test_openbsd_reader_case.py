@@ -53,7 +53,7 @@ class OpenBSDReaderCaseTests(unittest.TestCase):
             system.stdin.buffer.read.return_value = json_bytes(request | {"filesystem": "ext4"})
             with self.assertRaisesRegex(RuntimeError, "stop at root"):
                 bsd_reader_admin.admin_main()
-            path = Path(root.call_args.args[0]) / request["transaction"] / "import-ext4-12345678"
+            path = Path(root.call_args.args[0]) / request["transaction"] / "ext4-12345678"
             for name in ("mount", "native"):
                 self.assertLess(len(os.fsencode(path / name)), 90)
 

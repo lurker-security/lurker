@@ -29,11 +29,10 @@ from .openbsd_crypto_release import openbsd_crypto_released
 from .openbsd_exchange_filesystem import (OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_extent, openbsd_exchange_filesystem,
                                           openbsd_exchange_writer)
 from lurker_lab.common.openbsd_guard import boot_identity, guard_owner, root_directory, root_path
-from .openbsd_mount import observe_openbsd_mount
+from .openbsd_mount import OPENBSD_FIXTURE_BASE, observe_openbsd_mount
 from .openbsd_storage import parse_disks, vnode_nodes
 
 
-OPENBSD_FIXTURE_BASE = '/srv/build/lurker/protected/lab/openbsd-storage-fixtures'
 OPENBSD_FIXTURE_SCOPE = 'installed-openbsd-storage-fixture'
 OPENBSD_FIXTURE_PHASES = ('write', 'append', 'verify')
 

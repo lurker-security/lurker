@@ -156,7 +156,7 @@ def main():
     if not (Path(NATIVE_READER).is_file() and os.access(NATIVE_READER, os.X_OK)):
         print(json.dumps({"filesystem": args.filesystem, "status": "blocked", "missing_native_reader": NATIVE_READER}))
         return 2
-    directory = Path(tempfile.mkdtemp(prefix="import-ext4-", dir=args.root))
+    directory = Path(tempfile.mkdtemp(prefix="ext4-", dir=args.root))
     if len(os.fsencode(directory / "native")) >= 90:
         directory.rmdir()
         parser.error("The OpenBSD mount path must have less than 90 bytes")

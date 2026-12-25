@@ -1,6 +1,7 @@
 """Fixed mounted payload profiles and persistent native source-chain facts."""
 
-from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
+from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_FIXTURE_BASE
+from lurker_lab.suites.openbsd.openbsd_mount import OPENBSD_FIXTURE_BASE
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from lurker_lab.suites.freebsd.freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
 from lurker_lab.suites.linux.linux_storage_identity import stable_linux_filesystem
@@ -42,6 +43,8 @@ LINUX_UFS_PROFILES = {LINUX_TCRYPT_UFS1: 'ufs1', LINUX_TCRYPT_UFS2: 'ufs2', 'ins
 
 
 def storage_payload_profile(name):
+    obsd = OPENBSD_FIXTURE_BASE.rsplit('/', 1)[1]
+    dfly = DRAGONFLY_FIXTURE_BASE.rsplit('/', 1)[1]
     profiles = {
         'installed-linux-storage-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         **{profile: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False)
@@ -71,21 +74,21 @@ def storage_payload_profile(name):
         **{name: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', CGD_DISKLABEL_MOUNTS[kind], False)
            for name, kind in NETBSD_DISKLABEL_PROFILES.items()},
         NETBSD_CONFIGURED_CLOSE: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
-        'installed-openbsd-storage-v1': ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
-        OPENBSD_FFS1: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
-        OPENBSD_REBOOT: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
-        **{name: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'fuse', False) for name in OPENBSD_EXCHANGE_PROFILES},
-        OPENBSD_CONFIGURED_CLOSE: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
-        'installed-dragonfly-storage-v1': ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
-        DRAGONFLY_CONFIGURED_CLOSE: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
-        DRAGONFLY_HAMMER2: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'hammer2', False),
-        DRAGONFLY_REBOOT: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
-        **{name: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'fuse', False) for name in DRAGONFLY_FUSE_PROFILES},
+        'installed-openbsd-storage-v1': ('OpenBSD', obsd, '/usr/local/bin/sudo', 'ffs', False),
+        OPENBSD_FFS1: ('OpenBSD', obsd, '/usr/local/bin/sudo', 'ffs', False),
+        OPENBSD_REBOOT: ('OpenBSD', obsd, '/usr/local/bin/sudo', 'ffs', False),
+        **{name: ('OpenBSD', obsd, '/usr/local/bin/sudo', 'fuse', False) for name in OPENBSD_EXCHANGE_PROFILES},
+        OPENBSD_CONFIGURED_CLOSE: ('OpenBSD', obsd, '/usr/local/bin/sudo', 'ffs', False),
+        'installed-dragonfly-storage-v1': ('DragonFly', dfly, '/usr/local/bin/sudo', 'ufs', False),
+        DRAGONFLY_CONFIGURED_CLOSE: ('DragonFly', dfly, '/usr/local/bin/sudo', 'ufs', False),
+        DRAGONFLY_HAMMER2: ('DragonFly', dfly, '/usr/local/bin/sudo', 'hammer2', False),
+        DRAGONFLY_REBOOT: ('DragonFly', dfly, '/usr/local/bin/sudo', 'ufs', False),
+        **{name: ('DragonFly', dfly, '/usr/local/bin/sudo', 'fuse', False) for name in DRAGONFLY_FUSE_PROFILES},
         'installed-linux-sqlite-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-freebsd-sqlite-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         'installed-netbsd-sqlite-v1': ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
-        'installed-openbsd-sqlite-v1': ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
-        'installed-dragonfly-sqlite-v1': ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
+        'installed-openbsd-sqlite-v1': ('OpenBSD', obsd, '/usr/local/bin/sudo', 'ffs', False),
+        'installed-dragonfly-sqlite-v1': ('DragonFly', dfly, '/usr/local/bin/sudo', 'ufs', False),
         'installed-linux-ufs1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),
         'installed-linux-ufs2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'fuse-ufs', False),
         'installed-linux-luks1-ufs1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),

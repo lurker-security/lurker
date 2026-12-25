@@ -55,8 +55,8 @@ Use the original owned fixture below the indicated directory in `/srv/build/lurk
 | Linux | `storage-fixtures` | LUKS2 with AES and Btrfs |
 | FreeBSD | `freebsd-storage-fixtures` | GELI with AES and UFS2 |
 | NetBSD | `netbsd-storage-fixtures` | CGD with AES and FFSv2 |
-| OpenBSD | `openbsd-storage-fixtures` | CRYPTO with AES and FFSv2 |
-| DragonFly BSD | `dfly-storage` | LUKS1 with AES and UFS1 |
+| OpenBSD | `ob` | CRYPTO with AES and FFSv2 |
+| DragonFly BSD | `df` | LUKS1 with AES and UFS1 |
 
 Require empty caller-owned source and mount leaves with mode 0700 before input.
 Create `source/image` with size `512MiB`. On NetBSD, keep its original CGD parameter file in the same private directory.

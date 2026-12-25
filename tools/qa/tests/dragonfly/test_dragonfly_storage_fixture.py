@@ -56,7 +56,8 @@ class DragonFlyStorageFixtureTests(unittest.TestCase):
 
     def test_native_authority_enforces_the_fixture_path_cap_and_fixed_actions(self):
         transaction = 'f' * 32
-        self.assertLess(len(f'{DRAGONFLY_FIXTURE_BASE}/{transaction}/mnt'.encode()), 80)
+        for point in ('mnt', 'source/dup'):
+            self.assertLess(len(f'{DRAGONFLY_FIXTURE_BASE}/{transaction}/{point}'.encode()), 80)
         source = administrator_dragonfly_fixture_source(configured_close=True)
         compile(source, 'DragonFly fixture authority', 'exec')
         with (patch('platform.system', return_value='DragonFly'), patch('platform.machine', return_value='x86_64'),

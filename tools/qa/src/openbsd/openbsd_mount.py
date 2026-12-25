@@ -9,6 +9,7 @@ from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_direct
 from lurker_lab.common.openbsd_guard import boot_identity, guard_owner, root_path
 
 
+OPENBSD_FIXTURE_BASE = '/srv/build/lurker/protected/lab/ob'
 TEST_ROOT = '/srv/build/lurker/workspace/test'
 
 
