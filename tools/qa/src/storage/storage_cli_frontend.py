@@ -104,6 +104,9 @@ class CliStorageFrontend:
             if self.identity.host_id != "netbsd" or self.identity.sudo != "/usr/pkg/bin/sudo":
                 raise ValueError("NetBSD CLI storage requires its assigned native sudo")
             sudo = netbsd_root_path(self.identity.sudo, single=True)
+            if not configured_close and action.startswith('close-'):
+                # The mount can disappear before cleanup. The image still identifies the CGD session.
+                argv = [self.binary, 'close', '--method', 'cgd', '--', image]
             return [str(sudo), "-n", "--", *argv]
         if self.identity.system == 'OpenBSD':
             if self.identity.host_id != 'openbsd' or self.identity.sudo != '/usr/local/bin/sudo':

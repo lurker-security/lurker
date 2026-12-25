@@ -97,7 +97,7 @@ class StorageCliFrontendControls(unittest.TestCase):
             call=self.case.private_terminal_operation.call_args
             if closing:
                 self.assertEqual(call.args[5:7],([],[]));self.assertNotIn('storage_context',call.kwargs)
-                self.assertEqual(call.args[1],[self.frontend.binary,'unmount','/protected/mount'])
+                self.assertEqual(call.args[1],[self.frontend.binary,'close','/protected/mount'])
             else:
                 self.assertEqual(call.kwargs['storage_context']['lock'],self.owner)
                 self.assertEqual(call.kwargs['storage_context']['source'],None if action=='create' else self.source_identity())
@@ -173,6 +173,24 @@ class StorageCliFrontendControls(unittest.TestCase):
             prefix=[self.identity.sudo,'-n','--'] if system in {'FreeBSD','NetBSD','OpenBSD','DragonFly'} else []
             self.assertEqual(call.args[1],prefix+['/admitted/lurker','create','/owned/image','--size=512MiB'])
 
+    def test_netbsd_cgd_cleanup_closes_the_original_image_once(self):
+        self.setup_host('netbsd', 'NetBSD', 'V01', filesystem='exfat', backend='cgd')
+        image, point = '/owned/image', '/protected/mount'
+        prefix = [self.identity.sudo, '-n', '--', self.frontend.binary, 'close']
+        self.assertEqual(self.frontend.command_argv('close-write', image, point), [*prefix, point])
+        self.case.status = 'FAIL'
+        self.frontend.binding = (image, point)
+        self.frontend.next_action = STORAGE_COMMANDS.index('close-write')
+        self.frontend.last_dispatched = 'open-write'
+        self.case.cleanup_private_terminal_operation = Mock(return_value={'exit': 1})
+        with patch('lurker_lab.suites.storage.storage_cleanup.installed_package_unchanged',
+                   return_value={'bytes_match': True, 'admin_owned': True}):
+            self.frontend.cleanup_close('write')
+            with self.assertRaises(ValueError):
+                self.frontend.cleanup_close('write')
+        self.case.cleanup_private_terminal_operation.assert_called_once_with(
+            'close-write', [*prefix, '--method', 'cgd', '--', image], self.case.work, {}, self.frontend.inputs)
+
     def test_netbsd_refuses_an_unassigned_sudo_before_dispatch(self):
         self.setup_host('netbsd', 'NetBSD')
         self.complete_until('create-installed-source-match')
@@ -193,7 +211,7 @@ class StorageCliFrontendControls(unittest.TestCase):
         with patch('lurker_lab.suites.storage.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
             self.frontend.cleanup_close('write')
         self.assertEqual(self.case.cleanup_private_terminal_operation.call_args.args[1],
-                         ['/usr/local/bin/sudo','-n','--','/admitted/lurker','unmount','/protected/mount'])
+                         ['/usr/local/bin/sudo','-n','--','/admitted/lurker','close','/protected/mount'])
         self.assertEqual(self.sudo.call_args.args,('/usr/local/bin/sudo',))
 
     def test_freebsd_unsafe_or_changed_sudo_refuses_before_dispatch_or_secret_submission(self):
@@ -258,7 +276,7 @@ class StorageCliFrontendControls(unittest.TestCase):
             self.frontend.cleanup_close('write')
             with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
         call=self.case.cleanup_private_terminal_operation.call_args
-        self.assertEqual(call.args[1],[self.frontend.binary,'unmount','/protected/mount'])
+        self.assertEqual(call.args[1],[self.frontend.binary,'close','/protected/mount'])
         self.assertEqual(len(call.args),5);self.assertEqual(self.case.steps,original)
 
     def test_cleanup_cannot_replay_a_failed_normal_close_or_use_changed_package_bytes(self):
@@ -270,7 +288,7 @@ class StorageCliFrontendControls(unittest.TestCase):
             with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
         self.case.cleanup_private_terminal_operation.assert_not_called()
 
-    def test_configured_close_failure_cleanup_uses_ordinary_unmount(self):
+    def test_configured_close_failure_cleanup_uses_ordinary_close(self):
         self.case.recipe['id'] = 'R04'
         self.case.status = 'FAIL'
         self.frontend.binding = ('/owned/image', '/protected/mount')
@@ -281,7 +299,7 @@ class StorageCliFrontendControls(unittest.TestCase):
                    return_value={'bytes_match': True, 'admin_owned': True}):
             self.frontend.cleanup_close('write')
         self.assertEqual(self.case.cleanup_private_terminal_operation.call_args.args[1],
-                         [self.frontend.binary, 'unmount', '/protected/mount'])
+                         [self.frontend.binary, 'close', '/protected/mount'])
 
     def test_linux_helper_package_digest_is_mandatory_before_any_command_or_secret(self):
         for record in (None,{}, {'executable':False,'sha256':'d'*64},{'executable':True,'sha256':'bad'}):
