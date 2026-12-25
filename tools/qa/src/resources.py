@@ -107,6 +107,11 @@ def retained_grant(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_
 def release_recorded_trees(*, sha256, after_boot=False, **grant):
     """Release private files only after the native adapter verifies the stopped case."""
     work, record = retained_grant(**grant, sha256=sha256, after_boot=after_boot)
+    # The short GnuPG home and its agent sockets live outside the case trees.
+    recipients = record.get('recipients')
+    if recipients is not None or os.path.lexists(work / 'gpg-recipient-fixture.json'):
+        if not recipients or recipients.get('released') is not True or os.path.lexists(recipients['path']):
+            raise ValueError('The recipient agents and their private home have no verified release')
     marker = work / 'resources-released.json'
     proof = {'sha256': sha256, 'released': True}
     if os.path.lexists(marker):
@@ -497,7 +502,10 @@ class CaseResources:
             if request == 'recipient-close':
                 if not self.case.retained and not self.commands_closed():
                     self.case.retained.append({'kind': 'case-work', 'operation': str(self.case.work), 'reason': 'protocol'})
-                return self.recipients.close(), self.case.retained
+                result = self.recipients.close()
+                self.record['recipients']['released'] = result['clean'] is True
+                self.save('releasing')
+                return result, self.case.retained
         raise ValueError('Missing recipient grant')
 
     def release_trees(self, names):

@@ -184,6 +184,33 @@ class ResourceTests(unittest.TestCase):
             release_recorded_trees(**grant)
         self.assertTrue((self.work / 'payload').exists())
 
+    def test_recovery_requires_a_verified_recipient_release_and_no_replacement_home(self):
+        self.failed_removal()
+        grant = self.recovery()
+        record = read_json(self.journal)
+        home = self.work.parent / "ll-gr-example"
+        home.mkdir(mode=0o700)
+
+        def release(verified):
+            record["recipients"] = dict(path=str(home), released=verified)
+            data = json_bytes(record)
+            self.journal.write_bytes(data)
+            grant["sha256"] = hashlib.sha256(data).hexdigest()
+            return release_recorded_trees(**grant)
+
+        with self.assertRaisesRegex(ValueError, "recipient agents"):
+            release(True)
+        self.assertTrue(home.exists())
+        home.rmdir()
+        with self.assertRaisesRegex(ValueError, "recipient agents"):
+            release(False)
+        self.assertTrue((self.work / "payload").exists())
+        self.assertTrue(release(True)["released"])
+        home.mkdir(mode=0o700)
+        with self.assertRaisesRegex(ValueError, "recipient agents"):
+            release(True)
+        self.assertTrue(home.exists())
+
     def test_grant_check_does_not_release_the_files(self):
         self.failed_removal()
         grant = self.recovery()
