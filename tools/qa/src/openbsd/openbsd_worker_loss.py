@@ -118,7 +118,7 @@ def openbsd_worker_loss_action(request, probe_source):
             def still_owned():
                 return (openbsd_worker_loss_binding(request)[0] == binding
                         and bsd_process_matches(monitor, process(monitor['pid']), 0)
-                        and bsd_process_matches(worker, child := process(worker['pid']), 0)
+                        and bsd_process_matches(worker, child := process(worker['pid']), request['lock']['uid'])
                         and child['ppid'] == monitor['pid'])
 
             return {'schema': 1, 'signal': observe_bsd_sigkill(worker['pid'], still_owned)}

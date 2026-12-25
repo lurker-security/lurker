@@ -76,13 +76,13 @@ class OpenBSDWorkerLossTests(unittest.TestCase):
             worker.openbsd_worker_loss_binding(self.request | {'transaction': 'b' * 32})
         self.read_session.assert_not_called()
 
-    def test_interrupt_revalidates_root_process_birth_and_parent(self):
+    def test_interrupt_revalidates_root_monitor_and_login_worker_birth_and_parent(self):
         request = self.request | {'action': 'interrupt', 'binding': self.binding}
         snapshots = {
             80: {'pid': 80, 'ppid': 4, 'birth_sec': 12, 'birth_usec': 44,
                  'uid': 0, 'ruid': 0, 'svuid': 0, 'zombie': False},
             81: {'pid': 81, 'ppid': 80, 'birth_sec': 12, 'birth_usec': 45,
-                 'uid': 0, 'ruid': 0, 'svuid': 0, 'zombie': False},
+                 'uid': os.getuid(), 'ruid': os.getuid(), 'svuid': os.getuid(), 'zombie': False},
         }
         self.use_patch('openbsd_worker_loss_process_probe', return_value=Mock(side_effect=snapshots.__getitem__))
 
@@ -94,6 +94,9 @@ class OpenBSDWorkerLossTests(unittest.TestCase):
         signal = self.use_patch('observe_bsd_sigkill', side_effect=check_binding)
         self.assertEqual(worker.openbsd_worker_loss_action(request, '')['signal'], 9)
         self.assertEqual(signal.call_args.args[0], 81)
+        for pid, change in ((81, {'svuid': 0}), (81, {'uid': 0}), (80, {'ruid': os.getuid()})):
+            with patch.dict(snapshots[pid], change), self.assertRaisesRegex(ValueError, 'process ownership changed'):
+                worker.openbsd_worker_loss_action(request, '')
         snapshots[81]['ppid'] = 19
         with self.assertRaisesRegex(ValueError, 'process ownership changed'):
             worker.openbsd_worker_loss_action(request, '')
