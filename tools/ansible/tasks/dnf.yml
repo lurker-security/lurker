@@ -1,9 +1,7 @@
 ---
-- name: Upgrade all Fedora packages
-  ansible.builtin.dnf5:
-    name: '*'
-    state: latest
-    update_cache: true
+# Ansible 2.22.1 tries to expire DNF5 metadata before it loads the repositories.
+- name: Refresh Fedora metadata and upgrade all packages
+  ansible.builtin.command: /usr/bin/dnf5 -y --refresh upgrade
   when: upgrade_packages
 
 - name: Install Fedora packages

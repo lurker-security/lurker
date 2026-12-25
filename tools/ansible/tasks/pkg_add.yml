@@ -1,8 +1,9 @@
 ---
+# pkg_add reads the repository listing on demand. Use its exit status even when stderr is empty.
 - name: Upgrade all packages for this OpenBSD release
-  community.general.openbsd_pkg:
-    name: '*'
-    state: latest
+  ansible.builtin.command: /usr/sbin/pkg_add -Iu
+  environment:
+    TERM: dumb
   when: upgrade_packages
 
 - name: Install OpenBSD packages

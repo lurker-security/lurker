@@ -1,8 +1,12 @@
 ---
-- name: Upgrade all FreeBSD or DragonFly packages
-  community.general.pkgng:
-    name: '*'
-    state: latest
+# A standalone update fails if any required catalogue cannot refresh.
+- name: Refresh all FreeBSD or DragonFly package catalogues
+  ansible.builtin.command: /usr/local/sbin/pkg update -f
+  changed_when: false
+  when: upgrade_packages
+
+- name: Upgrade all FreeBSD or DragonFly packages with the refreshed catalogues
+  ansible.builtin.command: /usr/local/sbin/pkg upgrade -Uy
   when: upgrade_packages
 
 - name: Install FreeBSD or DragonFly packages
@@ -18,7 +22,8 @@
       /usr/local/sbin/pkg version -t "$version" {{ item.value | quote }} | grep -Eq '^[=>]$'
     }
     if ! meets_minimum; then
-      /usr/local/sbin/pkg upgrade -y {{ item.key | quote }}
+      /usr/local/sbin/pkg update -f
+      /usr/local/sbin/pkg upgrade -Uy {{ item.key | quote }}
       meets_minimum
       echo changed
     fi
