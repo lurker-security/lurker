@@ -42,6 +42,16 @@ class RemainingSelection(unittest.TestCase):
         with patch(verify, side_effect=[self.first, second, report("pilot", dict(ubuntu="ERROR"))]):
             self.assertEqual(generator["remaining_keys"](["one", "two", "three"]), set())
 
+    def test_retry_unverified_dispatch_and_kernel_changes_only(self):
+        first = report("qualification", dict(ubuntu="ERROR", fedora="ERROR", macos="ERROR", debian="ERROR"))
+        for row, reason in zip(first[0]["cases"], ("DISPATCH_ERROR", "KERNEL_CHANGED", "script-error", "DISPATCH_ERROR")):
+            row["reason"] = reason
+        first[0]["cases"][-1]["receipt_sha256"] = "b" * 64
+        with patch(verify, return_value=first):
+            self.assertEqual(generator["remaining_keys"](["one"]), {key("ubuntu"), key("fedora")})
+        with patch(verify, side_effect=[first, report("pilot", dict(ubuntu="PASS", fedora="FAIL"))]):
+            self.assertEqual(generator["remaining_keys"](["one", "two"]), set())
+
     def test_runner_fix_requires_the_same_recipe_and_package(self):
         recipe = {"action": "close"}
         stamp = sha256(json_bytes(recipe)).hexdigest()

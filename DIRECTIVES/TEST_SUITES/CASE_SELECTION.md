@@ -87,8 +87,9 @@ python tools/qa/generate_inventory.py --csv --config tools/conf/site.toml \
   --output /srv/build/lurker/workspace/remaining.csv
 ```
 
-The generator verifies the unified reports. It marks only `BLOCKED` and
-`NOT RUN` cases. A pass, failure, error or exclusion removes that exact
+The generator verifies the unified reports. It marks `BLOCKED` and `NOT RUN` cases.
+It also marks `DISPATCH_ERROR` and `KERNEL_CHANGED` errors without a case
+receipt. Check the host before retry. All other results remove the exact
 host and case key for the cycle. If there are no marks, stop. Verify host
 release before dispatch. Keep the original reports for failure analysis.
 Use the full CLI plan again only after the suite changes.

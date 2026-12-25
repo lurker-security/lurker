@@ -95,6 +95,13 @@ def render(config=None):
     )
 
 
+def retryable(row):
+    if row["status"] in {"BLOCKED", "NOT RUN"}:
+        return True
+    return (row["status"] == "ERROR" and not row.get("receipt_sha256")
+            and row.get("reason") in {"DISPATCH_ERROR", "KERNEL_CHANGED"})
+
+
 def remaining_keys(reports, current=None):
     """Start with the full report. Subtract terminal results from every pilot."""
     from lurker_lab.suites.reports.verify_package import verified_report
@@ -118,7 +125,7 @@ def remaining_keys(reports, current=None):
             raise ValueError("The pilot changed the product or includes a case outside the remaining selection.")
         for row in result["cases"]:
             key = row["key"]
-            if revision == baseline and row["status"] not in {"BLOCKED", "NOT RUN"}:
+            if revision == baseline and not retryable(row):
                 continue
             stamp = load_json(files[row["data"]])["recipe_sha256"] if row.get("data") else None
             if revision != baseline and (not stamp or recipes.get(key) != stamp):
@@ -132,7 +139,7 @@ def remaining_keys(reports, current=None):
                     raise ValueError(f"The pilot does not prove the same package on {row['host']}.")
                 if checksum and packages.setdefault(row["host"], checksum) != checksum:
                     raise ValueError(f"The package changed on {row['host']}.")
-        pending.difference_update(key for key, status in rows.items() if status not in {"BLOCKED", "NOT RUN"})
+        pending.difference_update(row["key"] for row in result["cases"] if not retryable(row))
         del files
     if current is not None:
         for key in pending & recipes.keys():
@@ -177,7 +184,7 @@ def main():
     parser.add_argument("--csv", action="store_true", help="write the selection matrix")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--remaining-from", type=Path, action="append", metavar="REPORT",
-                        help="mark unexecuted cases from the full report and each later pilot, in order")
+                        help="mark pending cases and unverified dispatch or kernel changes in report order")
     source.add_argument("--failed-from", type=Path, metavar="REPORT", help="mark failed cases in a verified report")
     parser.add_argument("--check", action="store_true", help="compare without writing")
     args = parser.parse_args()
