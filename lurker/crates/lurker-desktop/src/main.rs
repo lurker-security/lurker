@@ -1596,6 +1596,60 @@ mod tests {
     }
 
     #[test]
+    fn combined_file_credentials_follow_the_selected_method() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.on_browse(|_| {});
+        w.invoke_change_tab(2);
+        let row = |key: &str| w.get_fields().iter().position(|f| f.key == key).unwrap();
+        let prepare = || logic::prepare("encrypt", &w.get_method(), w.get_fields().iter().collect(), false).unwrap();
+        for method in ["gnupg", "openssl"] {
+            w.invoke_choose_method(method.into());
+            update(&w, 0, "/input");
+            update(&w, 1, "/output");
+            let options = w.get_fields().row_data(2).unwrap().alternatives;
+            assert_eq!(options.row_data(2).unwrap().label, "Keyfile");
+            w.invoke_expand(2, 3);
+            assert_eq!(w.get_auth(), "Combined");
+            update(&w, row("recipient"), "/recipient");
+            let secret = row("$new");
+            if method == "gnupg" {
+                let field = w.get_fields().row_data(secret).unwrap();
+                assert_eq!(field.alternatives.row_data(0).unwrap().label, "Keyfile");
+                assert_eq!(field.alternatives.row_data(1).unwrap().label, "Passphrase");
+                w.invoke_expand(secret as i32, 0);
+                update(&w, secret, "/key");
+                w.invoke_expand(secret as i32, 1);
+            } else {
+                assert_eq!(w.get_fields().row_data(secret).unwrap().label, "Passphrase");
+                update(&w, row("key-file"), "/key");
+            }
+            update(&w, secret, "sample");
+            animate(&surface);
+            snapshot(&surface, &format!("{method}-combined"));
+            let (args, secrets) = prepare();
+            assert!(args.windows(2).any(|v| v == ["--recipient", "/recipient"]));
+            assert!(args.iter().any(|v| v == "--passphrase"));
+            assert!(!args.iter().any(|v| v == "--passphrase-file" || v == "sample"));
+            assert_eq!(secrets.new.as_deref(), Some("sample"));
+            if method == "gnupg" {
+                w.invoke_expand(secret as i32, 0);
+                let (args, secrets) = prepare();
+                assert!(args.windows(2).any(|v| v == ["--recipient", "/recipient"]));
+                assert!(args.windows(2).any(|v| v == ["--passphrase-file", "/key"]));
+                assert!(!args.iter().any(|v| v == "--passphrase"));
+                assert!(secrets.new.is_none());
+            } else {
+                assert!(args.windows(2).any(|v| v == ["--key-file", "/key"]));
+            }
+        }
+        w.hide().unwrap();
+    }
+
+    #[test]
     fn desktop_file_round_trip_uses_only_the_active_credential() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let surface = setup_test_window_with_proxy(true);

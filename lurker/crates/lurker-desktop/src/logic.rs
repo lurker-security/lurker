@@ -437,13 +437,8 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
                 "Add to a public-key-only message",
             )
         }
-        if a.spec().accepts("passphrase-file") && gpg {
-            add(
-                "passphrase-file",
-                "Passphrase file",
-                "file",
-                "Optional shared passphrase",
-            )
+        if gpg && matches!(a, RecipientSet | Check) {
+            add("passphrase-file", "Keyfile", "file", crate::choices::GPG_KEY_HINT)
         }
     }
     if a == MetadataBackup
@@ -527,16 +522,16 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
                 "Enter the current passphrase",
             ));
         }
-        if new {
+        if new && !gpg {
             fields.push(field(
                 "$new",
-                "New passphrase",
+                if a == Encrypt { "Passphrase" } else { "New passphrase" },
                 "secret",
-                "Enter a new passphrase",
+                "Enter a passphrase",
             ));
         }
         if keyfile {
-            fields.push(field("key-file", "Key file", "file", "32-byte AES key"));
+            fields.push(field("key-file", "Keyfile", "file", crate::choices::CMS_KEY_HINT));
         }
     } else {
         if current {

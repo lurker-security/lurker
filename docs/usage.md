@@ -187,7 +187,12 @@ For **Keys → VeraCrypt → Replace Key**, follow the native prompts in the dia
 and send the current or new passphrase when requested.
 
 **File** accepts one dropped regular file or a file picked in the form.
-Choose an output path and a credential. Under **Recipients**, choose **Export**
+Choose an output path and a credential. In **Combined** encryption, GnuPG
+lets you use recipients with either a **Keyfile** (first line only) or a
+typed **Passphrase**. OpenSSL CMS lets you combine recipient certificates,
+a **Passphrase** and a **Keyfile** (32 raw bytes or 64 hexadecimal digits).
+
+Under **Recipients**, choose **Export**
 to share public material or **Set** to change recipients on an encrypted file.
 Use **Utilities → Digital Signature** to **Sign** a file or **Verify** a
 detached signature with GnuPG or OpenSSL CMS. Utilities also holds **Generate**,

@@ -84,6 +84,9 @@ pub fn credential(label: &str, new: bool, file: Option<&str>) -> Field {
     field
 }
 
+pub const GPG_KEY_HINT: &str = "Passphrase on the first line";
+pub const CMS_KEY_HINT: &str = "32-byte AES key or 64 hex digits";
+
 /// Keep the backend-specific file combinations. The optional extra
 /// recipient, matching CMS certificate and combined inputs are conditional.
 pub fn file_credentials(fields: &mut Vec<Field>, action: Action, method: &str) {
@@ -114,27 +117,32 @@ pub fn file_credentials(fields: &mut Vec<Field>, action: Action, method: &str) {
             false,
         ));
     }
-    options.push(credential_option(
+    let passphrase = credential_option(
         if encrypt { "$new" } else { "$current" },
         "Passphrase",
         "secret",
         "Enter a passphrase",
         encrypt,
-    ));
+    );
+    options.push(passphrase.clone());
     if method == "gnupg" {
-        options.push(credential_option(
-            "passphrase-file",
-            "Passphrase File",
-            "file",
-            "Passphrase file",
-            false,
-        ));
+        let keyfile = credential_option("passphrase-file", "Keyfile", "file", GPG_KEY_HINT, false);
+        options.push(keyfile.clone());
+        if encrypt {
+            fields.push(Field {
+                key: "$new".into(),
+                label: "Shared secret".into(),
+                alternatives: logic::model(vec![keyfile, passphrase]),
+                active: -1,
+                ..Default::default()
+            });
+        }
     } else if method == "openssl" {
         options.push(credential_option(
             "key-file",
-            "Shared Key",
+            "Keyfile",
             "file",
-            "32-byte AES key",
+            CMS_KEY_HINT,
             encrypt,
         ));
     }
