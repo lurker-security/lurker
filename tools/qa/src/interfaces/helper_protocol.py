@@ -21,7 +21,7 @@ def helper_capabilities(system):
             'cryptomator_managed_close_protocol': 1 if system == 'FreeBSD' else None,
             'freebsd_native_guardian_protocol': 1 if system == 'FreeBSD' else None,
             'macos_native_guardian_protocol': 1 if mac else None,
-            'raid1c_members': system == 'OpenBSD', 'dragonfly_veracrypt_filesystem': system == 'DragonFly',
+            'dragonfly_veracrypt_filesystem': system == 'DragonFly',
             'noninteractive_sudo': not mac, 'trusted_privileged_tools': not mac,
             'unprivileged_veracrypt': linux, 'userspace_backend_protocol': 5 if linux else None,
             'userspace_backend_ready': None, 'userspace_backend_error': None,

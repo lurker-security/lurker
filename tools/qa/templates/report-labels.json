@@ -55,9 +55,6 @@
     "N03": "NTFS access and ACL policy",
     "N05": "CryFS shared writable mapping",
     "N06": "CGD and ZFS shutdown",
-    "O01": "Healthy two-member RAID1C mirror",
-    "O02": "RAID1C with a missing member",
-    "O03": "Invalid mirror members and CRYPTO keyfile",
     "O04": "CryFS confinement and access",
     "O05": "Reader import and create refusal",
     "Y02": "HAMMER2 vault file",
@@ -72,7 +69,6 @@
     "io-error": "Injected device I/O error",
     "power-loss": "Abrupt power loss",
     "firefox": "Firefox profile persistence",
-    "raid1c-descriptor": "RAID1C descriptor recovery",
     "cryptomator-fence": "Cryptomator mountpoint recovery"
   },
   "Coordinator controls": {

@@ -98,12 +98,8 @@ from lurker_lab.suites.netbsd.netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from lurker_lab.suites.openbsd.openbsd_install import cycle_openbsd, install_openbsd
 from lurker_lab.suites.openbsd.openbsd_cryfs_case import openbsd_cryfs_case
 from lurker_lab.suites.openbsd.openbsd_cryfs_recipe import OPERATION as OPENBSD_CRYFS_AUTHORIZATION
-from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE, openbsd_crypto_disk_case
+from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, openbsd_crypto_disk_case
 from lurker_lab.suites.openbsd.openbsd_preferences import OPERATION as OPENBSD_PREFERENCES, openbsd_preferences_case
-from lurker_lab.suites.openbsd.openbsd_raid1c_case import openbsd_raid1c_case
-from lurker_lab.suites.openbsd.openbsd_raid1c_reboot import openbsd_raid1c_reboot_case
-from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
-                                    REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
 from lurker_lab.suites.openbsd.openbsd_softraid_case import openbsd_softraid_metadata_case
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from lurker_lab.suites.openbsd.openbsd_veracrypt_partition_case import openbsd_veracrypt_partition_case
@@ -196,9 +192,8 @@ def supported_operations(host_id):
                        NETBSD_PREFERENCES, NETBSD_CGD_PARTITION, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT})
     if host_id == "openbsd":
         result.update({"cli-storage", "helper-storage", "desktop-mismatch", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
-                       OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL,
-                       OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT,
-                       OPENBSD_RAID1C_REBOOT})
+                       OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA,
+                       OPENBSD_CRYPTO_DEVICE, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
@@ -239,8 +234,6 @@ def execute_case(case, context):
         return netbsd_directory_reboot_case(case, context)
     if operation == OPENBSD_REBOOT:
         return openbsd_reboot_case(case, context)
-    if operation == OPENBSD_RAID1C_REBOOT:
-        return openbsd_raid1c_reboot_case(case, context)
     if operation == OPENBSD_DIRECTORY_REBOOT:
         return openbsd_directory_reboot_case(case, context)
     if operation == DRAGONFLY_REBOOT:
@@ -283,11 +276,9 @@ def execute_case(case, context):
         return openbsd_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation == OPENBSD_SOFTRAID_METADATA:
         return openbsd_softraid_metadata_case(case, inputs, identity, state, context["lock"])
-    if operation in {OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE}:
+    if operation == OPENBSD_CRYPTO_DEVICE:
         return openbsd_crypto_disk_case(case, inputs, identity, state, context['archive'], context['lock'],
                                         context.get('assigned_devices', ()))
-    if operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
-        return openbsd_raid1c_case(case, inputs, identity, state, context['lock'], context.get('archive'))
     if operation in {OPENBSD_READER_IMPORT, FREEBSD_READER_IMPORT}:
         return bsd_reader_case(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == NETBSD_CRYFS_MAPPING:

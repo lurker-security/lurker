@@ -14,9 +14,8 @@ Require explicit checks for the fault target, the observed error or exit, and th
 | --- | --- |
 | Full backing store and I/O faults | Run `tools/qa/cases/test-folder-fault.py` for a full backing store. Run `tools/qa/cases/test-folder-io-error.py` for a native Linux I/O error. Record the operation that failed and verify the committed data after reopen. Record failed worker exits and final cleanup. Exclude DragonFly full-storage workloads. |
 | Abrupt power loss | The administrator supplies an isolated disposable host and the external power cut. The suite writes and commits test data on that host, then verifies the data after restart. Record ordinary reopen and any copied-image repair separately. |
-| Browser profile | On supported Linux and BSD fixtures run the installed CLI with `tools/qa/cases/test-backends.py --firefox` or OpenBSD RAID1C's `tools/qa/cases/test-openbsd-raid1c.py --owner-user --firefox`, supplying the browser path. As the invoking user write a generated value from a loopback page, close and reopen the vault, then read it in a second Firefox process. |
+| Browser profile | On supported Linux and BSD fixtures run the installed CLI with `tools/qa/cases/test-backends.py --firefox`, supplying the browser path. As the invoking user write a generated value from a loopback page, close and reopen the vault, then read it in a second Firefox process. |
 | Release signature | Use a disposable signing identity. Verify the signed full inventory and a single downloaded artifact. Alter a copy of the inventory and a copy of an artifact independently and require rejection. On OpenBSD verify that an unenrolled signer is rejected, the enrolled intact package is accepted, and a modified copy fails native verification. |
-| OpenBSD RAID1C descriptor | Remove only the descriptor on a closed fixture. Auto must refuse without changing either member. Reopen with explicit membership, restore the private descriptor, then verify Auto and both payload reads. |
 | macOS Cryptomator mountpoint | On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use C07. |
 
 ## Physical Mac Cryptomator fence
@@ -105,14 +104,14 @@ The report compares both value hashes, the browser digest and the login UID.
 lurker-test campaign --build BUILD_ID --host debian --campaign firefox --disposable
 ```
 
-C05 uses the following routes. The OpenBSD route also checks the invoking user's file ownership and degraded recovery.
+C05 uses the following routes.
 
 | Host | Backend |
 | --- | --- |
 | Linux | gocryptfs |
 | FreeBSD | GELI |
 | NetBSD | CGD |
-| OpenBSD | RAID1C |
+| OpenBSD | softraid CRYPTO |
 | DragonFly BSD | LUKS1 |
 
 ## Abrupt power loss
@@ -185,14 +184,3 @@ lurker-test campaign --build BUILD_ID --host openbsd --campaign signatures --dis
 ```
 
 The command runs the native package installer in dry-run mode. It verifies refusal before enrollment, acceptance after enrollment, and signature mismatch after one change to a copy. It checks the package database and removes the temporary public key.
-
-## OpenBSD RAID1C descriptor recovery
-
-Assign a disposable OpenBSD host with an idle softraid controller and unused vnode devices.
-C04 uses two new 128 MiB file members under `/tmp`. Run the command on the coordinator.
-
-```sh
-lurker-test campaign --build BUILD_ID --host openbsd --campaign raid1c-descriptor --disposable
-```
-
-The command writes and closes a new mirror. With its descriptor held aside, Auto must refuse. Explicit membership must open both original members and recover the file and SQLite data. The command closes the array and restores the original descriptor. It opens the array with Auto and reads the data again. The worker records all ten steps and compares the original file hash with the hashes from both reopens.

@@ -4,7 +4,7 @@ import hashlib
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.planning.catalog import LINUX
-from .conformance_campaign import DESCRIPTOR, conformance_recipe
+from .conformance_campaign import conformance_recipe
 from .power_campaign import power_recipe
 from lurker_lab.suites.planning.qa_catalog import qa_catalog
 from lurker_lab.suites.planning.product_scope import require_product_scope
@@ -12,7 +12,7 @@ from lurker_lab.suites.schema import plan_row
 from lurker_lab.suites.storage.storage_campaign import BACKENDS, FAULTS, campaign_recipe
 
 
-CAMPAIGNS = (*FAULTS, DESCRIPTOR, "firefox", "power-loss", "cryptomator-fence")
+CAMPAIGNS = (*FAULTS, "firefox", "power-loss", "cryptomator-fence")
 
 
 def campaign_catalog(hosts, campaign, *, stress_hosts=()):
@@ -28,7 +28,7 @@ def campaign_catalog(hosts, campaign, *, stress_hosts=()):
             raise ValueError("power loss requires allow_hardware_stress_tests on a disposable Linux or BSD target")
         recipes = [power_recipe(host)]
         catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
-    elif campaign in {DESCRIPTOR, "firefox"}:
+    elif campaign == "firefox":
         recipes = [conformance_recipe(host, campaign)]
         catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
     elif host in LINUX and campaign in FAULTS:

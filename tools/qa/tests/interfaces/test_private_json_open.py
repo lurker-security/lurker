@@ -102,7 +102,7 @@ class PrivateJsonOpenControls(unittest.TestCase):
 
     def test_observer_context_and_exact_open_body_are_bound_before_any_launch(self):
         self.assertEqual(validate_helper_open_request(self.request,self.open,self.context),self.open)
-        for change in ({'source':'/another/image'},{'mountpoint':'/another/mnt'},{'allow_degraded':True},
+        for change in ({'source':'/another/image'},{'mountpoint':'/another/mnt'},
                        {'volume_type':'auto'},{'extra':'arbitrary'},{'action':'create'}):
             with self.assertRaises(ValueError):validate_helper_open_request(self.request|change,self.open,self.context)
         with patch('subprocess.Popen',side_effect=AssertionError('must refuse before launch')) as launched:

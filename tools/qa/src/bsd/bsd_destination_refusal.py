@@ -21,7 +21,7 @@ from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 OPERATION = 'bsd-file-destination-refusal'
 ROUTES = {'freebsd': {'geli': 'ufs2', 'veracrypt': 'ufs2'}, 'netbsd': {'cgd': 'ufs2'},
-          'openbsd': {'softraid': 'ufs2', 'raid1c': 'ufs2', 'veracrypt': 'ufs2'},
+          'openbsd': {'softraid': 'ufs2', 'veracrypt': 'ufs2'},
           'dragonflybsd': {'luks1': 'ufs1', 'veracrypt': 'hammer2'}}
 SYSTEMS = {'freebsd': 'FreeBSD', 'netbsd': 'NetBSD', 'openbsd': 'OpenBSD', 'dragonflybsd': 'DragonFly'}
 SENTINEL = b'Lurker V07 protected container destination\n'
@@ -97,9 +97,8 @@ def bsd_destination_refusal(case, inputs, identity, state):
         case.add_evidence('destination-before', original)
         case.check('fixture-ready', protected_destination(original, payload.lstat(), identity.uid))
         parameters = recipe['parameters']
-        peer = ['--member', str(payload / 'second-member')] if parameters['backend'] == 'raid1c' else []
         argv = [sudo, '-n', '--', binary, 'create', '--method', parameters['backend'],
-                '--filesystem', parameters['filesystem'], *peer, str(target), '--size=512MiB']
+                '--filesystem', parameters['filesystem'], str(target), '--size=512MiB']
         result = case.private_terminal_operation('refuse', argv, case.work, environment, inputs, [], [], timeout_seconds=60)
         terminal_check(case, 'refuse-terminal-protocol', result)
         case.check('refuse-exit', result['exit'])

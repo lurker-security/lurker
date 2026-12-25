@@ -212,18 +212,6 @@
       "Restart the guest with a CGD vault and a mounted ZFS pool.",
       "Verify export, pool identity, the new boot and the saved file hashes."
     ],
-    "O01": [
-      "Create a RAID1C mirror with two separate files. Open it again.",
-      "Check both members, the array identity and the healthy state."
-    ],
-    "O02": [
-      "Remove one member from a closed test pair. Try a normal open and an explicit open of the remaining member.",
-      "The normal open must fail. Check the degraded state and data on the remaining member."
-    ],
-    "O03": [
-      "Select the same file twice for RAID1C or supply a key file to CRYPTO.",
-      "Check refusal. Preserve the files and the original native state."
-    ],
     "O04": [
       "Use the authorized helper to initialize CryFS. Check access as the caller and another user.",
       "Verify native confinement, ownership and access controls."

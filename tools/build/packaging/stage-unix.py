@@ -35,7 +35,7 @@ ALLOW = {
     "veracrypt": {"Linux", "FreeBSD", "DragonFly", "OpenBSD"},
     "gocryptfs": {"Linux", "FreeBSD"}, "cryfs": {"Linux", "FreeBSD", "NetBSD", "OpenBSD"},
     "cryptomator": {"Linux", "FreeBSD"}, "geli": {"FreeBSD"}, "pefs": {"FreeBSD"},
-    "cgd": {"NetBSD"}, "softraid": {"OpenBSD"}, "raid1c": {"OpenBSD"},
+    "cgd": {"NetBSD"}, "softraid": {"OpenBSD"},
 }
 USERSPACE = {"luks-userspace", "veracrypt-userspace"}
 ARTIFACTS = {"luks-userspace": "luks", "veracrypt-create": "veracrypt", "veracrypt-userspace": "veracrypt",
@@ -63,7 +63,6 @@ TOOLS = {
                        *BSD_FILESYSTEM_TOOLS["NetBSD"]],
                "cryfs": ["umount"]},
     "OpenBSD": {"softraid": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount", *BSD_FILESYSTEM_TOOLS["OpenBSD"]],
-                "raid1c": ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount", *BSD_FILESYSTEM_TOOLS["OpenBSD"]],
                 "veracrypt": BSD_FILESYSTEM_TOOLS["OpenBSD"], "cryfs": ["umount"]},
     "DragonFly": {"luks1": ["cryptsetup", "vnconfig", "dmsetup", "kldload", "newfs", "mount", "umount"],
                   "veracrypt": ["tcplay", "vnconfig", "dmsetup", "kldload", "fstyp", "newfs_hammer2",
@@ -1411,7 +1410,7 @@ def desktop_display_requirements(system, desktop):
 
 
 def desktop_authorization(selected, desktop):
-    privileged = set(selected) & {"luks", "luks1", "veracrypt", "geli", "cgd", "softraid", "raid1c", "pefs"}
+    privileged = set(selected) & {"luks", "luks1", "veracrypt", "geli", "cgd", "softraid", "pefs"}
     if platform.system() == "OpenBSD" and "cryfs" in selected:
         privileged.add("cryfs")
     if not desktop or not privileged:

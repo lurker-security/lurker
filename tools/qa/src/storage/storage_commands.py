@@ -147,9 +147,9 @@ def storage_helper_request(host, action, image, mountpoint, passphrase=None):
     if (type(passphrase) is not bytes or not 16<=len(passphrase)<=64
             or any(char<32 or char>126 for char in passphrase)):
         raise ValueError('storage smoke requires a private printable passphrase')
-    common={'privilege_mode':'privileged','peer_sources':[],'passphrase':passphrase.decode('ascii'),'keyfile':None}
+    common={'privilege_mode':'privileged','passphrase':passphrase.decode('ascii'),'keyfile':None}
     if action=='create':
         return common|{'action':'create','target':image,'size_gb':profile['size_gb'],'force':False,
                        'source_kind':'file','volume_type':profile['backend'],'cipher':'aes','filesystem':None}
-    return common|{'action':'mount','source':image,'mountpoint':mountpoint,'tag':None,'allow_degraded':False,
+    return common|{'action':'mount','source':image,'mountpoint':mountpoint,'tag':None,
                    'volume_type':profile['backend'] if action=='open-write' else 'auto'}

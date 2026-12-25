@@ -16,7 +16,6 @@ class HelperProtocolControls(unittest.TestCase):
             self.assertIsNone(expected['userspace_backend_error'])
             self.assertEqual(expected['native_volume_listing'], None if system in {'Linux','Darwin'} else 1)
             self.assertEqual(expected['unprivileged_veracrypt'], system == 'Linux')
-            self.assertEqual(expected['raid1c_members'], system == 'OpenBSD')
             self.assertEqual(expected['dragonfly_directory_protocol'], 1 if system == 'DragonFly' else None)
             self.assertEqual(expected['cryptomator_managed_close_protocol'], 1 if system == 'FreeBSD' else None)
             self.assertEqual(expected['cryptomator_fence_protocol'], 1 if system == 'Darwin' else None)

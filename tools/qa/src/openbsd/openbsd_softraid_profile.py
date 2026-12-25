@@ -12,14 +12,13 @@ def decode_softraid_profile(packet, backend):
 
     # OpenBSD sys/dev/softraidvar.h defines the packed amd64 format. The
     # native metadata follows 16 sectors and begins with an invariant record.
-    if type(packet) is not bytes or len(packet) != 4096 or backend not in {'softraid', 'raid1c'}:
+    if type(packet) is not bytes or len(packet) != 4096 or backend != 'softraid':
         raise ValueError('Softraid profile requires a bounded native metadata read')
     magic, version = struct.unpack_from('<QI', packet)
     members, index, options, sector, _, level = struct.unpack_from('<6I', packet, 32)
-    expected_level, expected_members = (67, 1) if backend == 'softraid' else (28, 2)
     uuid = packet[16:32]
     if (magic != 0x4d4152436372616d or version != 6 or (level, members, options, sector) !=
-            (expected_level, expected_members, 1, 512) or not 0 <= index < members or not any(uuid)
+            (67, 1, 1, 512) or not 0 <= index < members or not any(uuid)
             or hashlib.md5(packet[:96], usedforsecurity=False).digest() != packet[96:112]):
         raise ValueError('Softraid invariant metadata differs from the assigned fresh volume')
 

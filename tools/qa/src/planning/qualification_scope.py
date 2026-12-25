@@ -25,7 +25,7 @@ DISK_SCOPE = {
         (("cgd",), DISK_SOURCES, ("ext4", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs", "fat32"), "mixed", "default"),
     ),
     "openbsd": (
-        (("softraid", "raid1c", "veracrypt"), DISK_SOURCES, ("ufs1", "ufs2", "ntfs", "exfat"), "mixed", "default"),
+        (("softraid", "veracrypt"), DISK_SOURCES, ("ufs1", "ufs2", "ntfs", "exfat"), "mixed", "default"),
     ),
     "dragonflybsd": (
         (("luks1", "veracrypt"), DISK_SOURCES, ("ext4", "ufs1", "hammer2", "ntfs", "exfat"), "mixed", "default"),
@@ -54,7 +54,7 @@ DEFAULT_FILE_ROUTES = {
     "linux": (("luks", "btrfs"), ("luks1", "btrfs"), ("veracrypt", "btrfs")),
     "freebsd": (("geli", "ufs2"), ("veracrypt", "ufs2")),
     "netbsd": (("cgd", "ufs2"),),
-    "openbsd": (("softraid", "ufs2"), ("raid1c", "ufs2"), ("veracrypt", "ufs2")),
+    "openbsd": (("softraid", "ufs2"), ("veracrypt", "ufs2")),
     "dragonflybsd": (("luks1", "ufs1"), ("veracrypt", "hammer2")),
     "macos": (("apple", "apfs"), ("veracrypt", "exfat")),
 }

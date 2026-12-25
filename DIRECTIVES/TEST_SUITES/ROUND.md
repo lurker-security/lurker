@@ -456,22 +456,6 @@ This selection uses a saved TGZ and one CRYPTO file with FFSv2. The test writes 
 
 If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the current site file. A new pilot checks the current host and boot directly.
 
-### OpenBSD RAID1C reboot in a round
-
-Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Use a verified TGZ with the guest's matching runtime inventory. Reserve space for two 512 MiB files in the case work directory.
-
-```sh
-lurker-test pilot --build BUILD_ID \
-  --host openbsd --suite openbsd-reboot \
-  --case openbsd/V10/raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default
-```
-
-The worker verifies the two file identities, mirror slots, array UUID and descriptor. It writes the payload, closes the array, then opens it with Auto and appends data. It leaves the mirror open for a normal reboot.
-
-On the confirmed new boot, the worker checks the installed CLI and verifies that the old mount, session, softraid disk and both vnodes are gone. It checks both original files and the descriptor before using Auto again. Both members must be online. The worker verifies the original FFSv2 identity and five payload hashes, closes the mirror and checks resource release before retiring the fixture.
-
-If the coordinator stops after requesting the reboot, use `lurker-test collect` with the original round ID and site file.
-
 ### OpenBSD CryFS reboot in a round
 
 Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Use a saved TGZ with a runtime inventory that matches this guest.
@@ -671,8 +655,6 @@ For NetBSD CGD on FFSv2, keep the original image and its CGD sidecar across the 
 For NetBSD CryFS, keep the original plain FFSv2 image. Verify release of the old plaintext mount and vnode device. Mount the same image, check its FFSv2 identity and the original ciphertext directory, and open the vault.
 
 For OpenBSD CRYPTO on FFSv2, verify that the old mount, vnode, and CRYPTO disk are gone. Use the original lock for administrator mount observations on the confirmed new boot. Verify the original image and FFSv2 filesystem on reopen.
-
-For [OpenBSD RAID1C on FFSv2](ROUND.md#openbsd-raid1c-reboot-in-a-round), preserve the original file pair and descriptor. Check release of both vnodes and the softraid disk before reopening with Auto. Verify each original file in its online mirror slot and match the original FFSv2 identity.
 
 For OpenBSD CryFS, verify that the plaintext mount and the root-owned CryFS session are gone. Attach the original backing image to its vnode. Check the original FFSv2 identity before mounting it. Match the ciphertext directory and verify the five file hashes after reopen.
 

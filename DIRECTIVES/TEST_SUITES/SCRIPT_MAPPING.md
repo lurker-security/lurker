@@ -18,7 +18,7 @@ The destination identifies the required evidence class. Review each assertion be
 | linux-userspace-extra | Login-user VeraCrypt and filesystem compatibility. Development overrides give component evidence only. |
 | linux-filesystem-round, linux-filesystem-imports, gentoo-native-fresh | Linux V01, V02 and D01–D06. Use the selected distribution and current driver cohort. |
 | macos-filesystems | M01–M06. Keep driver build, native controls and installed workflows distinct. |
-| bsd-veracrypt, freebsd-filesystem-imports, openbsd-filesystem-imports, openbsd-raid1c | BSD V01 and V03, O01–O05. Use ordinary mount for current reader cases. |
+| bsd-veracrypt, freebsd-filesystem-imports, openbsd-filesystem-imports | BSD V01 and V03, O04–O05. Use ordinary mount for current reader cases. |
 | dragonfly-filesystem-imports | Y01–Y08. Use admitted native routes and the active patches. Research imports give no writable credit. |
 | folder-fault | Separate bounded fault campaign. Run only on an assigned disposable target. |
 

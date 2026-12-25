@@ -108,10 +108,6 @@ from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHAN
 from lurker_lab.suites.openbsd.openbsd_preferences import (openbsd_cryfs_profile_recipe, openbsd_directory_lifecycle_recipe,
                                   openbsd_preferences_recipe, openbsd_worker_loss_recipe)
 from lurker_lab.suites.openbsd.openbsd_plain_ffs import OPENBSD_PLAIN_BACKINGS
-from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
-                                     openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
-                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_reboot_recipe, openbsd_raid1c_storage_recipe,
-                                     openbsd_raid1c_survivor_recipe)
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
 from lurker_lab.suites.bsd.bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
 from .qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
@@ -271,7 +267,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'netbsd-reboot':
             additions.extend((netbsd_reboot_recipe(), netbsd_directory_reboot_recipe(), netbsd_reboot_recipe('N06')))
         if suite == 'openbsd-reboot':
-            additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe(), openbsd_raid1c_reboot_recipe()))
+            additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe()))
         if suite == 'dragonfly-reboot':
             additions.append(dragonfly_reboot_recipe())
         if suite == "regression":
@@ -340,8 +336,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for backend in FREEBSD_GUARDIAN_BACKENDS for filesystem in FREEBSD_NATIVE_PARTITIONS)
         if suite == "openbsd":
             additions.append(openbsd_cryfs_recipe())
-            additions.extend((openbsd_raid1c_lifecycle_recipe(), openbsd_raid1c_input_refusal_recipe()))
-            additions.extend(openbsd_raid1c_survivor_recipe(route) for route in SURVIVOR_SLOTS)
             additions.extend(openbsd_reader_recipe(filesystem, identifier)
                              for filesystem in READER_TOOLS for identifier in ("V03", "O05"))
         if suite == "netbsd":
@@ -352,8 +346,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(netbsd_partition_recipe('V01', filesystem=filesystem)
                              for filesystem in ('ufs1', 'ufs2', *CGD_DISKLABEL_MOUNTS))
         if suite == 'openbsd-device-storage':
-            additions.extend(openbsd_crypto_disk_recipe(filesystem, backend=backend)
-                             for backend in ('softraid', 'raid1c') for filesystem in OPENBSD_CRYPTO_DISK_FILESYSTEMS)
+            additions.extend(openbsd_crypto_disk_recipe(filesystem)
+                             for filesystem in OPENBSD_CRYPTO_DISK_FILESYSTEMS)
             additions.extend(bsd_veracrypt_lifecycle_recipe('openbsd', filesystem=filesystem, assigned=True)
                              for filesystem in ('ufs1', None, *OPENBSD_EXCHANGE_TOOLS))
         if suite == 'netbsd-wedge':
@@ -421,7 +415,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host == 'openbsd':
                 additions.extend(bsd_file_lifecycle_recipe(host, filesystem=kind) for kind in OPENBSD_EXCHANGE_TOOLS)
                 additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem=kind) for kind in OPENBSD_EXCHANGE_TOOLS)
-                additions.extend(openbsd_raid1c_storage_recipe(filesystem) for filesystem in ('ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS))
             if host == 'dragonflybsd':
                 additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in DRAGONFLY_ENCRYPTED_FUSE)
                 additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem=filesystem) for filesystem in DRAGONFLY_ENCRYPTED_FUSE)
@@ -468,7 +461,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(dragonfly_luks1_profile_recipe(cipher, credential) for cipher in DRAGONFLY_LUKS1_CIPHERS
                              for credential in DRAGONFLY_LUKS1_CREDENTIALS)
         if suite == 'openbsd-softraid-metadata':
-            additions.extend((openbsd_softraid_metadata_recipe(), openbsd_raid1c_metadata_recipe()))
+            additions.append(openbsd_softraid_metadata_recipe())
         if suite == 'linux-veracrypt-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in VERACRYPT_METADATA_PROFILES)
         if suite in {'bsd-veracrypt-metadata', 'dragonfly-disk-metadata'}:
@@ -495,8 +488,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {'storage-options', 'bsd-file-refusals'}:
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))
-            if host == 'openbsd':
-                additions.extend((openbsd_raid1c_passphrase_recipe(), openbsd_raid1c_duplicate_recipe(), openbsd_raid1c_busy_recipe()))
             if host in BSD_VERACRYPT_ROUTES:
                 additions.extend(bsd_veracrypt_refusal_recipe(host, identifier) for identifier in ('V04', 'V05', 'V06'))
             if host in BSD_STORAGE_HOSTS:

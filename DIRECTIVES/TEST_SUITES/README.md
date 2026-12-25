@@ -90,7 +90,7 @@ python tools/qa/generate_inventory.py --output /path/to/private/inventory.html
 | [macOS](platforms/MACOS.md) | 1 | Apple images, encrypted APFS and normal reopen |
 | [FreeBSD](platforms/FREEBSD.md) | 1 | GELI geometry, guardian close and busy Cryptomator |
 | [NetBSD](platforms/NETBSD.md) | 1 | CGD, NTFS access, CryFS and ZFS shutdown |
-| [OpenBSD](platforms/OPENBSD.md) | 1 | CRYPTO, RAID1C, CryFS and read-only import |
+| [OpenBSD](platforms/OPENBSD.md) | 1 | CRYPTO, CryFS and read-only import |
 | [DragonFly BSD](platforms/DRAGONFLYBSD.md) | 1 | LUKS1, VeraCrypt, HAMMER2 and FAT32 exchange |
 
 ## Execution and evidence

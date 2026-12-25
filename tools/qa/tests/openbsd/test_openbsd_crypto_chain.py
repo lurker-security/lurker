@@ -6,7 +6,6 @@ import unittest
 from unittest import mock
 
 from lurker_lab.suites.openbsd import openbsd_crypto_chain as chain
-from lurker_lab.suites.openbsd.openbsd_raid1c_observer import administrator_raid1c_observer_source
 from lurker_lab.suites.openbsd.openbsd_storage_fixture import administrator_openbsd_fixture_source
 
 
@@ -21,13 +20,11 @@ MOUNT_PROOF = {"source": "/dev/sd2a", "mountpoint": "/fixture/mnt", "filesystem"
 
 
 class ChainObservationTests(unittest.TestCase):
-    def test_both_administrator_programs_read_the_original_mount_flags(self):
-        for program in (administrator_raid1c_observer_source, administrator_openbsd_fixture_source):
-            with self.subTest(program=program.__name__):
-                frozen = {}
-                exec(program(filesystem='ufs1').rsplit('\ntry:\n', 1)[0], frozen)
-                frozen['root_path'] = Path
-                self.assertEqual(frozen['writable_mount_flags'](MOUNT_PROOF, lambda _: MOUNT), ['local', 'synchronous'])
+    def test_administrator_program_reads_the_original_mount_flags(self):
+        frozen = {}
+        exec(administrator_openbsd_fixture_source(filesystem='ufs1').rsplit('\ntry:\n', 1)[0], frozen)
+        frozen['root_path'] = Path
+        self.assertEqual(frozen['writable_mount_flags'](MOUNT_PROOF, lambda _: MOUNT), ['local', 'synchronous'])
 
     def test_bioctl_binds_one_online_file_backed_crypto_member(self):
         self.assertEqual(chain.crypto_volume(BIOCTL, "sd2"), {
@@ -37,7 +34,7 @@ class ChainObservationTests(unittest.TestCase):
     def test_bioctl_refuses_incomplete_or_different_device_chain(self):
         duplicates = BIOCTL + BIOCTL.splitlines()[-1] + "\n"
         for wrong in (duplicates, BIOCTL.replace("sd2", "sd1"), BIOCTL.replace("vnd3a", "sd3a"),
-                      BIOCTL.replace("vnd3a", "vnd3c"), BIOCTL.replace("CRYPTO", "RAID1C"),
+                      BIOCTL.replace("vnd3a", "vnd3c"), BIOCTL.replace("CRYPTO", "RAID5"),
                       BIOCTL.replace("Online", "Offline"), BIOCTL.replace("536870912", "key disk")):
             with self.subTest(listing=wrong), self.assertRaises(ValueError):
                 chain.crypto_volume(wrong, "sd2")

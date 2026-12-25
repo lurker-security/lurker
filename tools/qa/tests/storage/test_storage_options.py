@@ -79,16 +79,13 @@ class StorageOptionControls(unittest.TestCase):
         refusals = [row for row in rows if row['id'] == 'V07' and '/inner/' in row['key']]
         expected = {key for host in hosts for key in refusal_scope_keys(host)
                     if '/V07/' in key and '/inner/' in key}
-        self.assertEqual(len(refusals), 8)
+        self.assertEqual(len(refusals), 7)
         self.assertEqual({row['key'] for row in refusals}, expected)
         for row in refusals:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'bsd-file-destination-refusal')
             self.assertFalse(recipe['parameters']['force'])
             self.assertIn('no-active-create-lease', row['assertions'])
-            if '/raid1c/' in row['key']:
-                self.assertIn('File exists. Use --force only for an intentional replacement.',
-                              recipe['parameters']['private_diagnostics']['refuse']['existing-destination'])
 
     @unittest.skipIf(os.getuid() == 0, 'native case requires a login user')
     def test_mac_drivers_and_tools_follow_the_fixture(self):
@@ -116,7 +113,7 @@ class StorageOptionControls(unittest.TestCase):
         expected = set(refusal_scope_keys('macos'))
         catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='storage-options')
         selected = {row['key']: catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'].startswith('V')}
-        self.assertEqual(len(expected), 25)
+        self.assertEqual(len(expected), 21)
         self.assertEqual(set(selected), expected)
         for key, recipe in selected.items():
             self.assertEqual(recipe, storage_options_recipe('macos') if '/V08/' in key else macos_storage_refusal_recipe(key))

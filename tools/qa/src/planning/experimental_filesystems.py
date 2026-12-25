@@ -13,7 +13,7 @@ APPLE_FORMATS = ("apfs", "exfat", "fat32", "ntfs", "zfs")
 WRITABLE = {
     "linux": dict.fromkeys(("luks", "luks1", "veracrypt"), LINUX_FORMATS),
     "freebsd": dict.fromkeys(("geli", "veracrypt"), FREEBSD_FORMATS),
-    "openbsd": dict.fromkeys(("softraid", "raid1c", "veracrypt"), OPENBSD_FORMATS),
+    "openbsd": dict.fromkeys(("softraid", "veracrypt"), OPENBSD_FORMATS),
     "netbsd": {"cgd": ("ufs2", "ufs1", "fat32", "ntfs", "exfat", "hammer2", "zfs")},
     "dragonflybsd": {"luks1": ("ufs1", "hammer2"), "veracrypt": ("hammer2", "ufs1", "fat32")},
     "macos": {"apple": APPLE_FORMATS, "veracrypt": (*APPLE_FORMATS, "btrfs", "xfs")},

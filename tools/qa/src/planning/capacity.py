@@ -12,8 +12,6 @@ from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import FIXTURE_ROOT a
 from lurker_lab.suites.freebsd.freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
 from lurker_lab.suites.macos.macos_partition_evidence import PARTITION_IMAGE_BYTES
 from lurker_lab.suites.netbsd.netbsd_storage_fixture import NETBSD_FIXTURE_BASE
-from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
-                                    REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from lurker_lab.suites.openbsd.openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
 
@@ -88,8 +86,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work, reports, temporary = 512 * MIB, 128 * MIB, 256 * MIB
     elif operation in {"package-install", "admit-product"}:
         work, reports, temporary = 2 * GIB, 256 * MIB, 256 * MIB
-    elif operation in {"raid1c-descriptor", "firefox"}:
-        # Two 128 MiB mirror members or one 256 MiB image, plus the profile and logs.
+    elif operation == "firefox":
         scratch = str(job) if recipe.get("privilege") == "login-user" else "/srv/build/lurker/protected/lab"
         allocations["campaign-fixture"] = (scratch, (512 if operation == "firefox" else 320) * MIB)
     elif operation == "io-error":
@@ -134,8 +131,6 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["encrypted-fixture"] = (OPENBSD_FIXTURE_BASE, GIB)
     elif operation == "dragonfly-storage-reboot":
         allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
-    elif operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL, OPENBSD_RAID1C_REBOOT}:
-        work = GIB
     elif operation == "linux-directory-reboot":
         allocations["directory-backing"] = ("/srv/build/lurker/protected/lab/plain-btrfs", 512 * MIB)
     elif operation == "netbsd-directory-reboot":

@@ -71,9 +71,7 @@ from lurker_lab.suites.openbsd.openbsd_directory_reboot import OPERATION as OPEN
 from lurker_lab.suites.openbsd.openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
 from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
 from lurker_lab.suites.freebsd.freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT
-from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
-from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import (OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL,
-                                    REBOOT_OPERATION as OPENBSD_RAID1C_REBOOT)
+from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
 from lurker_lab.suites.planning.experimental_filesystems import report_matrix
@@ -118,8 +116,7 @@ def required_capabilities(recipe):
             if backend == 'veracrypt':
                 return {'macos.macfuse-installation'}
         return set()
-    if recipe['operation'] in {'openbsd-preferences', OPENBSD_DIRECTORY_REBOOT, OPENBSD_SOFTRAID_METADATA,
-                               OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL, OPENBSD_RAID1C_REBOOT}:
+    if recipe['operation'] in {'openbsd-preferences', OPENBSD_DIRECTORY_REBOOT, OPENBSD_SOFTRAID_METADATA}:
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'freebsd-pefs-ufs2':
         return set()
@@ -238,7 +235,7 @@ def required_tools(recipe):
         return {"python", tool} if tool else {"python"}
     operation = recipe["operation"]
     if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT,
-                     OPENBSD_RAID1C_REBOOT, DRAGONFLY_REBOOT, FREEBSD_DIRECTORY_REBOOT, BSD_VERACRYPT_REBOOT}:
+                     DRAGONFLY_REBOOT, FREEBSD_DIRECTORY_REBOOT, BSD_VERACRYPT_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
         return {"python"}
@@ -260,9 +257,7 @@ def required_tools(recipe):
         return {'python', 'cc'} if recipe['parameters'].get('backend') in DIRECTORY_ENGINES else {'python'}
     if operation in {'macos-veracrypt-profile', 'macos-native-guardian', 'macos-ufs2-rename', 'macos-device-policy'}:
         return {'python'}
-    if operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
-        return {'python', 'cc'} if recipe['id'] == 'V01' else {'python'}
-    if operation in {OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE}:
+    if operation == OPENBSD_CRYPTO_DEVICE:
         return {'python', 'cc'}
     if (operation in {FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION}
             or operation == 'bsd-veracrypt-profile' and recipe['id'] != 'V09'):
@@ -685,7 +680,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 if selection["campaign"] == "power-loss":
                     from lurker_lab.suites.campaigns.power_worker import run_power
                     return run_power(current, context)
-                if selection["campaign"] in {"raid1c-descriptor", "firefox"}:
+                if selection["campaign"] == "firefox":
                     from lurker_lab.suites.campaigns.conformance_worker import run_conformance
                     return run_conformance(current, context)
                 from lurker_lab.suites.campaigns.campaign_worker import run_campaign

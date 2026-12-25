@@ -261,7 +261,7 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture, sour
         backend_evidence = {}
         selected = manifest["selected_backends"]
         sequence(selected, text, unique=True)
-        if {"geli", "veracrypt", "cgd", "softraid", "raid1c"}.intersection(selected):
+        if {"geli", "veracrypt", "cgd", "softraid"}.intersection(selected):
             for path in BSD_FILESYSTEM_TOOLS.get(system, ()):
                 if manifest["host_tools"].get(Path(path).name) != path:
                     raise ValueError("missing native filesystem tool: " + path)

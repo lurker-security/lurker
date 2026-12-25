@@ -11,22 +11,22 @@ from .private_cleanup import private_payload
 
 
 OPERATION = "cli-contract"
-VAULTS = "luks1 luks2 veracrypt apple geli cgd softraid raid1c"
+VAULTS = "luks1 luks2 veracrypt apple geli cgd softraid"
 FOLDERS = "gocryptfs cryfs cryptomator pefs"
 FILES = "age gnupg openssl"
 STORAGE = VAULTS + " " + FOLDERS
 ALL = STORAGE + " " + FILES
-BACKUP = "luks1 luks2 veracrypt geli cgd raid1c " + FOLDERS
-FLAGS = {"no-mount", "passphrase", "force", "degraded", "json", "upgrade-kdf", "add"}
+BACKUP = "luks1 luks2 veracrypt geli cgd " + FOLDERS
+FLAGS = {"no-mount", "passphrase", "force", "json", "upgrade-kdf", "add"}
 HINTS = {"color": "auto|always|never", "mode": "privileged|unprivileged", "cipher": "aes|serpent|twofish",
-         "key-slot": "N", "new-key-slot": "N", "timeout": "SECONDS", "member": "PATH"}
+         "key-slot": "N", "new-key-slot": "N", "timeout": "SECONDS"}
 DEFAULTS = {"Linux": ("luks2", "btrfs"), "Darwin": ("apple", "apfs"), "FreeBSD": ("geli", "ufs2"),
             "NetBSD": ("cgd", "ufs2"), "OpenBSD": ("softraid", "ufs2"), "DragonFly": ("luks1", "ufs1")}
 
 # Keep the operands, options and methods independent of the installed help.
 COMMANDS = {
-    "create": ("SOURCE", "method mode size filesystem cipher key-file force member", STORAGE),
-    "open": ("SOURCE MOUNTPOINT", "method mode no-mount key-file tag member degraded", STORAGE),
+    "create": ("SOURCE", "method mode size filesystem cipher key-file force", STORAGE),
+    "open": ("SOURCE MOUNTPOINT", "method mode no-mount key-file tag", STORAGE),
     "close": ("TARGET", "method mode tag force timeout", STORAGE),
     "encrypt": ("INPUT OUTPUT", "method passphrase passphrase-file key-file recipient force", FILES),
     "decrypt": ("INPUT OUTPUT", "method passphrase passphrase-file key-file private-key certificate force", FILES),
@@ -50,7 +50,7 @@ COMMANDS = {
     "signatureVerify": ("INPUT SIGNATURE", "method signer ca-file", "gnupg openssl"),
     "benchmark": ("", "method json", ALL),
     "check": ("[SOURCE]", "method backup recipient private-key certificate passphrase passphrase-file key-file",
-              "luks1 luks2 veracrypt apple geli cgd raid1c " + FOLDERS + " " + FILES),
+              "luks1 luks2 veracrypt apple geli cgd " + FOLDERS + " " + FILES),
     "scramble": ("FILE", "", ""),
     "shred": ("FILE", "", ""),
 }

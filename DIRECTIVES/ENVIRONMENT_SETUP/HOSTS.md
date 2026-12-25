@@ -10,7 +10,7 @@
 | gentoo | Portage, then merge the local repository package | Verified distfile, package keywords, USE flags and running kernel configuration |
 | freebsd | pkg, then native package add | GEOM, GELI, PEFS, FUSE, marker5 guardian and correct 512-byte provider support |
 | netbsd | pkgin or pkg_add, then native package add | CGD, WAPBL, user mounts, puffs permissions and the NTFS socket limit |
-| openbsd | pkg_add | bioctl, vnconfig, two independent mirror members, native readers and trusted CryFS |
+| openbsd | pkg_add | bioctl, vnconfig, native readers and trusted CryFS |
 | dragonflybsd | pkg, then native package add | Native cryptsetup, tcplay, dmsetup and HAMMER2. |
 | macos | Xcode command line tools and Homebrew, then app copy from DMG | Native arm64 tools, external macFUSE, FUSE-T FSKit, guardian and graphical login session |
 
@@ -37,7 +37,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
     only for its assigned tests.
 - **NetBSD.** Install the X11 sets and pkgsrc tools. Check the [puffs, perfuse and ReFUSE capabilities](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Do not replace base libraries to qualify stable support. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. On the assigned N06 guest, install the [ZFS shutdown hook](native/netbsd/README.md#zfs-shutdown-hook-for-n06) to export the test pool before CGD teardown. Preserve existing shutdown hooks.
   Apply prepares [X11](native/netbsd/README.md#desktop-test-prerequisites) and raises `kern.sbmax` to at least 4194304 for libperfuse.
-- **OpenBSD.** Install the matching X sets, sudo, package tools and FUSE. Setup installs the native `uv` package for the CryFS build. Verify bioctl, vnconfig and softraid, administrator-owned CryFS and its helper. Assign two distinct scratch members for RAID1C. Package removal tests use native `procmap` to find mapped files, including files with no open descriptor. Setup preserves `/etc/sysctl.conf` and sets `kern.allowkmem=1` for startup. Setup reports a blocked capability until this value is active. Assign the VM with `allow_reboot=true`, use the managed reboot command, then verify setup. Do not lower the securelevel. See https://man.openbsd.org/procmap and https://man.openbsd.org/sysctl.conf and https://man.openbsd.org/securelevel.
+- **OpenBSD.** Install the matching X sets, sudo, package tools and FUSE. Setup installs the native `uv` package for the CryFS build. Verify bioctl, vnconfig and softraid, administrator-owned CryFS and its helper. Package removal tests use native `procmap` to find mapped files, including files with no open descriptor. Setup preserves `/etc/sysctl.conf` and sets `kern.allowkmem=1` for startup. Setup reports a blocked capability until this value is active. Assign the VM with `allow_reboot=true`, use the managed reboot command, then verify setup. Do not lower the securelevel. See https://man.openbsd.org/procmap and https://man.openbsd.org/sysctl.conf and https://man.openbsd.org/securelevel.
   Apply takes a missing `Xvfb` from the X server set for the target release and architecture. It prepares the private display socket directory.
   Install `pcsc-lite` for the VeraCrypt package build. The base system supplies FUSE and its pkg-config data.
   Install `gpatch`. Setup selects `/usr/local/bin/gpatch` as `patch` in the lab workspace for source tests.

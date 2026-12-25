@@ -651,7 +651,6 @@ def main():
         if (source.parent != Path("/dev") or not stat.S_ISCHR(metadata.st_mode)
                 or metadata.st_uid != 0):
             raise ValueError("FreeBSD device must be a canonical root-owned character provider")
-    peer = directory / "peer.img"
     # Meet ordinary host password policies without changing their settings.
     password = "Lurker9!" + secrets.token_urlsafe(24)
     if args.password_file:
@@ -736,8 +735,6 @@ def main():
         operands = []
         if args.filesystem and args.backend not in DIRECTORIES:
             operands.extend(["--filesystem", args.filesystem])
-        if args.backend == "raid1c":
-            operands.extend(["--member", peer])
         operands.append(source)
         if args.freebsd_device:
             operands.insert(0, "--force")

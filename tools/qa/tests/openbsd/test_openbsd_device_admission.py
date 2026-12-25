@@ -19,8 +19,8 @@ from lurker_lab.suites.planning.qa_catalog import qa_catalog
 class OpenBSDDeviceAdmissionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        recipes = [openbsd_crypto_disk_recipe(fs, backend=backend)
-                   for backend in ('softraid', 'raid1c') for fs in OPENBSD_CRYPTO_DISK_FILESYSTEMS]
+        recipes = [openbsd_crypto_disk_recipe(fs)
+                   for fs in OPENBSD_CRYPTO_DISK_FILESYSTEMS]
         recipes.extend(bsd_veracrypt_lifecycle_recipe('openbsd', filesystem=fs, assigned=True)
                        for fs in ('ufs1', None, *OPENBSD_EXCHANGE_TOOLS))
         cls.devices = {r['key']: with_file_prerequisite(r) for r in recipes}
@@ -46,7 +46,7 @@ class OpenBSDDeviceAdmissionTests(unittest.TestCase):
         run(case, None, self.identity, None, None, self.owner, assignments)
 
     def test_package_devices_require_the_exact_paired_file_case_before_admission(self):
-        self.assertEqual(len(self.devices), 12)
+        self.assertEqual(len(self.devices), 8)
         for key, recipe in self.devices.items():
             with self.subTest(key=key):
                 self.assertNotIn('native_virtual_disk', recipe['parameters'])
@@ -65,7 +65,6 @@ class OpenBSDDeviceAdmissionTests(unittest.TestCase):
               patch('lurker_lab.suites.openbsd.openbsd_veracrypt_partition_case.administrator_python') as admin):
             admin.side_effect = AssertionError('unexpected native observer')
             for backend, rows in (('softraid', [invalid, second]),
-                                  ('raid1c', [invalid, second, first | {'serial': 'third'}]),
                                   ('veracrypt', [invalid | gpt, second | gpt])):
                 recipe = next(r for k, r in self.devices.items() if f'/{backend}/ufs2/' in k)
                 with self.subTest(backend=backend), self.assertRaisesRegex(RuntimeError, 'device unavailable'):
@@ -78,28 +77,18 @@ class OpenBSDDeviceAdmissionTests(unittest.TestCase):
         second = first | {'serial': 'second'}
         gpt = first | {'serial': 'third', 'partition_uuid': '10203040-5060-4708-8090-a0b0c0d0e0f0'}
         with patch('lurker_lab.suites.openbsd.openbsd_crypto_disk_case.OpenBSDSoftraidDiskCase') as worker:
-            for backend, expected in (('softraid', [second]), ('raid1c', [second, first])):
-                recipe = next(r for k, r in self.devices.items() if f'/{backend}/ufs2/' in k)
-                self.admit(recipe, [gpt, second, first])
-                self.assertEqual(worker.call_args.args[-2:], (expected, backend))
+            recipe = next(r for k, r in self.devices.items() if '/softraid/ufs2/' in k)
+            self.admit(recipe, [gpt, second, first])
+            self.assertEqual(worker.call_args.args[-1], [second])
 
-    def test_changed_disk_or_mirror_stops_the_command_before_credentials(self):
+    def test_changed_disk_stops_the_command_before_credentials(self):
         worker = OpenBSDSoftraidDiskCase.__new__(OpenBSDSoftraidDiskCase)
         worker.case = Mock()
-        worker.initial_descriptors = []
         worker.assigned = [{'source': '/dev/sd2c', 'serial': 'first'}]
         worker.observe_idle = Mock(return_value={
-            'assigned': [{'source': '/dev/sd2c', 'serial': 'different'}], 'descriptors': []})
-        worker.backend = 'softraid'
+            'assigned': [{'source': '/dev/sd2c', 'serial': 'different'}]})
         for label in ('create', 'write', 'append', 'verify'):
             with self.subTest(label=label), self.assertRaisesRegex(ValueError, 'changed before'):
                 worker.terminal(label, [], b'')
             worker.observe_idle.assert_called_with(label + '-before-command')
-        worker.backend = 'raid1c'
-        worker.assigned.append({'source': '/dev/sd3c', 'serial': 'second'})
-        worker.descriptor = {'sha256': 'known'}
-        worker.mirror_native = Mock(return_value={'assigned': worker.assigned, 'descriptor': {'sha256': 'different'}})
-        with self.assertRaisesRegex(ValueError, 'changed before'):
-            worker.terminal('append', [], b'')
-        worker.mirror_native.assert_called_once_with('append-before-command', 'descriptor', baseline=[])
         worker.case.private_terminal_operation.assert_not_called()

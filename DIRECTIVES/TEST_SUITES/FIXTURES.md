@@ -73,7 +73,7 @@ A missing seed blocks only its dependent imports. Never use a previous operator'
 Use a new regular file per case. For device cases, create a disposable virtual disk.
 Use a loop device on Linux or an image attachment on the Mac.
 On BSD, use a disposable test disk with the topology required by the OS profile.
-Give the test disk a unique serial or storage UUID. Use two independent disks for RAID1C.
+Give the test disk a unique serial or storage UUID.
 Record the backing file, disk identity, partition identifiers, size, geometry and mount inventory.
 Recheck the complete identity immediately before each destructive operation. Refuse a changed, busy, shared or system target.
 Never select a disk by its device name alone. Never treat an existing host disk as a default fixture.

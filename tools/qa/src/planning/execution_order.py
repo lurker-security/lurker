@@ -11,11 +11,11 @@ PHASES = {name: index for index, name in enumerate((
 ))}
 NEGATIVE_CASES = {
     "S07", "E09", "E10", "E11", "V04", "V05", "V06", "V07", "V08",
-    "R04", "R07", "R08", "L08", "F05", "N03", "N05", "O03", "O05", "M06",
+    "R04", "R07", "R08", "L08", "F05", "N03", "N05", "O05", "M06",
 }
 REBOOT_OPERATIONS = {"freebsd-geli-reboot", "linux-storage-reboot", "linux-directory-reboot",
                      "netbsd-storage-reboot", "netbsd-directory-reboot", "openbsd-storage-reboot",
-                     "openbsd-directory-reboot", "openbsd-raid1c-reboot",
+                     "openbsd-directory-reboot",
                      "dragonfly-storage-reboot",
                      "freebsd-directory-reboot", "bsd-veracrypt-reboot"}
 
@@ -29,7 +29,7 @@ def _execution_phase(row, recipe):
     variant = row["key"].rsplit("/", 1)[-1]
     if identifier in {"V10", "F06", "N06"} or recipe.get("operation") in REBOOT_OPERATIONS:
         return PHASES["reboot"]
-    if identifier in {"R03", "N01", "O02"}:
+    if identifier in {"R03", "N01"}:
         return PHASES["recovery"]
     if ((identifier in NEGATIVE_CASES and variant != "happy-only")
             or (identifier in {"M02", "M04"} and recipe["parameters"]["negative"])):

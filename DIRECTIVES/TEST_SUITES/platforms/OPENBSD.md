@@ -3,14 +3,13 @@
 Verify read-only access for [experimental XFS and APFS imports](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths)
 separately from compatible ext4 imports.
 
-Use the native amd64 package. Test softraid CRYPTO, RAID1C, private VeraCrypt and confined CryFS.
-Use FFSv2 for default backing tests. Use passwords for CRYPTO, RAID1C and CryFS.
+Use the native amd64 package. Test softraid CRYPTO, private VeraCrypt and confined CryFS.
+Use FFSv2 for default backing tests. Use passwords for CRYPTO and CryFS.
 Use passwords and binary keyfiles for the three VeraCrypt ciphers.
 
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
 | V01 | CRYPTO file or assigned whole disk | ufs1, ufs2, ntfs, exfat |
-| V01 | RAID1C with two independent files or two assigned whole disks | ufs1, ufs2, ntfs, exfat |
 | V01 | VeraCrypt file or assigned data partition | ufs1, ufs2, ntfs, exfat |
 | V02 | CryFS on plain scratch filesystems | ufs1, ufs2, ntfs |
 | V03 | Existing VeraCrypt file, automatic reader | ext4, xfs, apfs |
@@ -22,17 +21,9 @@ Btrfs, HAMMER2 and ZFS have no qualified product route.
 
 | ID | Procedure | Required result |
 | --- | --- | --- |
-| O01 | Create a two-member RAID1C array. Reopen with both files. | Both distinct members and the published descriptor identify one array. The native status is healthy. Caller bytes survive a normal close. |
-| O02 | On separate closed fixture copies, remove one member from each pair. Test ordinary and explicit degraded open. | Ordinary open refuses the incomplete pair. The explicit surviving member opens with native degraded status. Verify the payload in both directions. |
-| O03 | Supply the same file as both RAID1C members. Supply a regular keyfile to CRYPTO. | Both requests refuse the inputs. Existing members and the native resource inventory remain intact. |
 | O04 | Initialize CryFS through the authorized helper. Check the published vault and caller-visible list. | The configured native confinement applies. The invoking user owns the private vault. An unrelated account cannot read its plaintext. |
 | O05 | Mount each V03 fixture through the ordinary CLI. Try creation with that inner filesystem on a new file. | Read and hash the imported bytes without an access-mode prompt. Creation fails. No new formatted target remains. |
 
-Use `tools/qa/cases/test-openbsd-raid1c.py` for the member and survivor controls.
-Use `--suite bsd-file-storage` for the V01 RAID1C file pairs on FFSv1 and FFSv2. Create a new pair for each FFS version. Open by explicit type first. Use Auto and the original descriptor for the append and final verification phases. Verify both native member vnodes and the original FFS identity before each close. Check the namespace operations, all five final hashes, and access with both accounts. A successful native package installation is a prerequisite.
-
-For O01–O03, run the pilot with `--suite openbsd`. O02 uses a separate closed pair for each surviving member. The worker checks the ordinary refusal, the sole native vnode, the original FFSv2 identity, and the payload hash. It restores the held member after normal close.
-To run the O02 development control on a disposable guest, use `tools/qa/cases/test-openbsd-raid1c.py` with `--degraded-recovery primary`. Repeat with `--degraded-recovery secondary`. Each invocation creates its own pair.
 For O04, run `lurker-test pilot --build BUILD_ID --host openbsd --suite openbsd`. The worker checks the installed helper's SHA-256. It observes locked unveil in the native process state and checks plaintext access with the native `nobody` account. See https://man.openbsd.org/OpenBSD-8.0/ps.1.
 
 The suite supplies the [sealed reader bundle](../FIXTURES.md#reader-fixtures). Run V03 and O05 with the same `--suite openbsd` pilot.
@@ -47,13 +38,9 @@ Use `--suite bsd-file-storage` for the two CRYPTO file cases. Verify the [native
 
 Use `--suite bsd-file-storage` for the two VeraCrypt file cases. The suite identifies the original file in the private engine's native listing. It checks that the listed vnode covers the volume file in the new auxiliary mount. It checks the inner partition boundaries, filesystem serial, and native writer. Use an explicit VeraCrypt open for the first mount and Auto for the two reopens. After the final close, compare both original header digests and verify that the native inventory and session list match their initial state.
 
-## V01 RAID1C on NTFS and exFAT
-
-Use `--suite bsd-file-storage` for the two RAID1C file cases. Use a new pair of files for each filesystem. The suite matches both original file identities to the two online array slots. It checks the inner partition boundaries, filesystem serial, and native writer. Use the explicit RAID1C mount first. Use Auto with the original descriptor for the append and verify phases. After each close, verify that the native inventory and session list match their initial state.
-
 ## V10 session check after restart
 
-Check the session directory before RAID1C and VeraCrypt readback.
+Check the session directory before VeraCrypt readback.
 If the directory is absent, record an empty list. A CLI query can create
 the temporary root with the login user's identity before the privileged
 command starts. If the directory exists, use the CLI list. An unsafe or
@@ -62,23 +49,17 @@ list before opening the vault.
 
 ## V01 device selection
 
-The 12 device cases require disposable SCSI guest disks. Without an assignment, run the 12 file cases and omit the device cases. Keep the results separate.
+The eight device cases require disposable SCSI guest disks. Without an assignment, run the eight file cases and omit the device cases. Keep the results separate.
 
 The [OpenBSD device adapter](../../../lurker/crates/lurker-core/src/bsd/openbsd/physical.rs) requires a canonical `/dev/sdN` partition. It rejects `/dev/vndN` partitions and disks that the softraid controller supplies. A disklabel on a private vnode cannot meet this requirement. The native `vscsi` interface requires a user process to handle SCSI commands. The base `iscsid` initiator needs a separate target.
 
-For a device pilot, select `--suite bsd-file-storage --suite openbsd-device-storage`. Each device case requires the corresponding file case to pass. CRYPTO uses the first assigned whole disk. RAID1C uses both assigned whole disks in order. VeraCrypt requires one separate GPT disk. If an assignment fails verification, block the affected case. Never substitute another disk.
+For a device pilot, select `--suite bsd-file-storage --suite openbsd-device-storage`. Each device case requires the corresponding file case to pass. CRYPTO uses the first assigned whole disk. VeraCrypt requires one separate GPT disk. If an assignment fails verification, block the affected case. Never substitute another disk.
 
 ## V01 CRYPTO on an assigned whole disk
 
 Use `--suite openbsd-device-storage` for CRYPTO on FFSv1, FFSv2, NTFS, and exFAT. Supply the [OpenBSD SCSI assignment](../../ENVIRONMENT_SETUP/INVENTORY.md#assigned-resources). The suite finds the disk by serial and capacity. It checks the whole-disk node and refuses a mounted disk, swap disk, RAID member, or disk with an open descriptor. The create subcommand overwrites data on the assigned disk.
 
 The suite checks the original disk before each payload phase. It checks the physical RAID member, the mapped partition, and the filesystem identity. Use an explicit CRYPTO open first and Auto for the append and verify phases. After each close, verify that the original disk is idle.
-
-## V01 RAID1C on two assigned whole disks
-
-Use `--suite openbsd-device-storage` for RAID1C on FFSv1, FFSv2, NTFS, and exFAT. Supply [two OpenBSD SCSI assignments](../../ENVIRONMENT_SETUP/INVENTORY.md#assigned-resources). The create subcommand overwrites data on both disks. Before create, the suite verifies that both assigned disks are distinct and idle.
-
-The suite checks both native RAID1C member headers and the new persistent descriptor. It uses an explicit RAID1C mount for the write phase and Auto for the append and verify phases. Both original disks must be online in the same array. After the final close, the suite removes the descriptor it verified for this test and checks that the initial descriptor inventory is restored.
 
 ## V01 VeraCrypt on an assigned data partition
 

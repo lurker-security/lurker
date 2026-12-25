@@ -42,20 +42,18 @@ class OpenBSDSoftraidProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'differs from the original file'):
                 read_original_profile(claim)
 
-    def test_reads_public_profile_for_both_native_layouts(self):
+    def test_reads_public_profile_for_native_crypto(self):
         first = decode_softraid_profile(native_profile(1, 0, 67), 'softraid')
-        second = decode_softraid_profile(native_profile(2, 1, 28), 'raid1c')
         self.assertEqual(first, {'format': 'softraid', 'version': 6, 'volume_uuid': bytes(range(1, 17)).hex(),
                                  'member_count': 1, 'member_index': 0, 'sector_bytes': 512, 'cipher': 'aes-xts',
                                  'key_bits': 512, 'masking_cipher': 'aes-256-ecb', 'key_check': 'hmac-sha1',
                                  'kdf': 'bcrypt-pbkdf', 'kdf_rounds': 313, 'salt_bytes': 128})
-        self.assertEqual(second, first | {'format': 'raid1c', 'member_count': 2, 'member_index': 1})
 
     def test_rejects_wrong_layout_checksum_and_cipher(self):
         valid = native_profile(1, 0, 67)
         bad_invariant = valid[:16] + b'X' + valid[17:]
         bad_crypto = valid[:290] + b'X' + valid[291:]
         for packet in (valid[:-1], bad_invariant, bad_crypto, native_profile(1, 0, 67, algorithm=1),
-                       native_profile(2, 1, 28), native_profile(1, 1, 67)):
+                       native_profile(2, 1, 67), native_profile(1, 1, 67)):
             with self.subTest(prefix=packet[:16]), self.assertRaises(ValueError):
                 decode_softraid_profile(packet, 'softraid')

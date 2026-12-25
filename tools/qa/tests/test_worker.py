@@ -142,9 +142,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         linux = self.identity
         self.fixture.site.hosts["debian"] = replace(self.fixture.site.hosts["debian"],
                                                     allow_reboot=False, allow_hardware_stress_tests=True)
-        openbsd = Identity("openbsd", "OpenBSD", "amd64", "8.0", "", "", os.getuid(),
-                           str(self.root / "bsd-home"), "b" * 64, "native-control-boot", "/usr/local/bin/sudo")
-        for identity, campaign, expected in ((linux, "firefox", 3), (openbsd, "raid1c-descriptor", 3),
+        for identity, campaign, expected in ((linux, "firefox", 3),
                                              (linux, "io-error", 5),
                                              (linux, "power-loss", 3), (linux, "full-storage", 8)):
             with self.subTest(campaign=campaign):

@@ -17,7 +17,7 @@ coverage table. The `cli-filesystem` group covers the other formats.
 | Each of the six Linux hosts | LUKS2, LUKS1, VeraCrypt | Btrfs | ext4, XFS, NTFS, exFAT, FAT32, ZFS |
 | FreeBSD | GELI, VeraCrypt | UFS2 | UFS1, ext4, Btrfs, XFS, NTFS, exFAT, ZFS |
 | NetBSD | CGD | UFS2 | UFS1, FAT32, NTFS, exFAT, HAMMER2, ZFS |
-| OpenBSD | softraid CRYPTO, RAID1C, VeraCrypt | UFS2 | UFS1, NTFS, exFAT |
+| OpenBSD | softraid CRYPTO, VeraCrypt | UFS2 | UFS1, NTFS, exFAT |
 | DragonFly BSD | LUKS1 | UFS1 | HAMMER2 |
 | DragonFly BSD | VeraCrypt | HAMMER2 | UFS1, FAT32 |
 | macOS | Encrypted APFS | APFS | None |

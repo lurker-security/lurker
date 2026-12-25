@@ -166,14 +166,14 @@ class PackagingPolicy(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "outside approved scope"):
                 stager.stage(args)
 
-    def test_raid1c_staging_rejects_other_unix_targets_before_output(self):
+    def test_softraid_staging_rejects_other_unix_targets_before_output(self):
         source = mock.Mock()
         args = argparse.Namespace(source_root=self.root, source_commit="a" * 40, source_manifest=None,
-                                  select=["raid1c"], backend=[], output=self.root / "package")
+                                  select=["softraid"], backend=[], output=self.root / "package")
         for system in ("Linux", "FreeBSD", "DragonFly", "NetBSD"):
             with self.subTest(system=system):
                 with mock.patch.object(stager, "Source", return_value=source), mock.patch.object(stager.platform, "system", return_value=system):
-                    with self.assertRaisesRegex(ValueError, "outside approved scope: raid1c/" + system):
+                    with self.assertRaisesRegex(ValueError, "outside approved scope: softraid/" + system):
                         stager.stage(args)
                 self.assertFalse(args.output.exists())
 
@@ -1191,9 +1191,9 @@ Version needs section '.gnu.version_r' contains 2 entries:
                     executable = Path(member.name).name in ("lurker", "lurker-helper", "lurker-cryptomator", "java")
                     self.assertEqual(0o755 if executable else 0o644, member.mode, member.name)
 
-    def _raid1c_stage_fixture(self):
+    def _softraid_stage_fixture(self):
         args, source = self._stage_fixture()
-        args.select = ["raid1c"]
+        args.select = ["softraid"]
         provenance = json.loads(args.binary_manifest.read_text())
         provenance["os"] = "OpenBSD"
         args.binary_manifest.write_text(json.dumps(provenance))
@@ -1252,15 +1252,15 @@ Version needs section '.gnu.version_r' contains 2 entries:
     def test_login_user_folder_or_cli_only_does_not_require_desktop_elevation(self):
         with mock.patch.object(stager.platform, "system", return_value="Linux"), mock.patch.object(stager.shutil, "which") as lookup:
             self.assertIsNone(stager.desktop_authorization({"gocryptfs", "cryfs", "cryptomator"}, True))
-            self.assertIsNone(stager.desktop_authorization({"luks", "geli", "cgd", "softraid", "raid1c"}, False))
+            self.assertIsNone(stager.desktop_authorization({"luks", "geli", "cgd", "softraid"}, False))
         lookup.assert_not_called()
-        for backend in ("luks1", "geli", "cgd", "softraid", "raid1c", "pefs", "veracrypt"):
+        for backend in ("luks1", "geli", "cgd", "softraid", "pefs", "veracrypt"):
             with self.subTest(backend=backend), mock.patch.object(stager.shutil, "which", return_value=None):
                 with self.assertRaisesRegex(ValueError, "desktop native operations require"):
                     stager.desktop_authorization({backend}, True)
 
-    def test_raid1c_stages_host_tools_without_private_runtime_or_qualification_claim(self):
-        args, source = self._raid1c_stage_fixture()
+    def test_softraid_stages_host_tools_without_private_runtime_or_qualification_claim(self):
+        args, source = self._softraid_stage_fixture()
         base = ["bioctl", "vnconfig", "disklabel", "newfs", "mount", "umount"]
         drivers = ["/usr/local/sbin/mkntfs", "/usr/local/bin/ntfs-3g",
                    "/usr/local/sbin/mkexfatfs", "/usr/local/sbin/mount.exfat-fuse"]
@@ -1271,8 +1271,8 @@ Version needs section '.gnu.version_r' contains 2 entries:
         self.assertEqual(tools, [call.args[0] for call in lookup.call_args_list])
         private_runtime.assert_not_called()
         manifest = json.loads((args.output / "share/lurker/manifest.json").read_text())
-        self.assertEqual(["raid1c"], manifest["selected_backends"])
-        self.assertEqual({"raid1c": tools}, manifest["host_tool_requirements"])
+        self.assertEqual(["softraid"], manifest["selected_backends"])
+        self.assertEqual({"softraid": tools}, manifest["host_tool_requirements"])
         self.assertEqual({Path(tool).name: path for tool, path in paths.items()}, manifest["host_tools"])
         self.assertFalse((args.output / "share/lurker/lurker_runtime").exists())
         self.assertEqual([], manifest["bundled_artifacts"])
@@ -1280,8 +1280,8 @@ Version needs section '.gnu.version_r' contains 2 entries:
         self.assertEqual("not performed by staging", manifest["native_operation_qualification"])
         self.assertEqual([], list((args.output / "libexec/lurker/backends").iterdir()))
 
-    def test_raid1c_missing_native_tool_blocks_publication(self):
-        args, source = self._raid1c_stage_fixture()
+    def test_softraid_missing_native_tool_blocks_publication(self):
+        args, source = self._softraid_stage_fixture()
         with mock.patch.object(stager, "Source", return_value=source), mock.patch.object(stager.platform, "system", return_value="OpenBSD"), mock.patch.object(stager.shutil, "which", side_effect=lambda name, **kwargs: None if name == "bioctl" else "/sbin/" + name):
             with self.assertRaisesRegex(ValueError, "host tool missing: bioctl"):
                 stager.stage(args)

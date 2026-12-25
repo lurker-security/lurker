@@ -1,23 +1,12 @@
 import unittest
 
-from lurker_lab.suites.campaigns.conformance_campaign import DESCRIPTOR, conformance_recipe, proof_matches
+from lurker_lab.suites.campaigns.conformance_campaign import conformance_recipe, proof_matches
 
 
 class ConformanceProofTests(unittest.TestCase):
     def setUp(self):
-        self.base = {"schema": 1, "source_commit": "a" * 40, "binary_sha256": "b" * 64, "backend": "raid1c"}
+        self.base = {"schema": 1, "source_commit": "a" * 40, "binary_sha256": "b" * 64, "backend": "softraid"}
         self.inputs = ("a" * 40, "b" * 64, 501)
-
-    def test_restore_both_payload_reads_and_descriptor(self):
-        recipe = conformance_recipe("openbsd", DESCRIPTOR)
-        report = self.base | dict(original_sha256="1" * 64, explicit_sha256="1" * 64, auto_sha256="1" * 64,
-                                  restored_descriptor_sha256="2" * 64)
-        self.assertTrue(proof_matches(report, recipe, *self.inputs))
-        for key in ("explicit_sha256", "auto_sha256", "original_sha256", "restored_descriptor_sha256"):
-            self.assertFalse(proof_matches(report | {key: None if key != "restored_descriptor_sha256" else ""},
-                                           recipe, *self.inputs))
-        with self.assertRaises(ValueError):
-            proof_matches(report | {"binary_sha256": "0" * 64}, recipe, *self.inputs)
 
     def test_profile_must_be_read_by_the_login_user_with_same_browser(self):
         recipe = conformance_recipe("openbsd", "firefox")
@@ -46,7 +35,7 @@ class ConformanceProofTests(unittest.TestCase):
             browser = root / "firefox"
             browser.write_bytes(b"fixture")
             browser.chmod(0o700)
-            for host, name in (("openbsd", DESCRIPTOR), ("debian", "firefox"), ("freebsd", "firefox")):
+            for host, name in (("openbsd", "firefox"), ("debian", "firefox"), ("freebsd", "firefox")):
                 case = SimpleNamespace(work=root / host, recipe=conformance_recipe(host, name))
                 case.work.mkdir()
                 identity = SimpleNamespace(host_id=host, sudo="/usr/bin/sudo")
@@ -55,29 +44,28 @@ class ConformanceProofTests(unittest.TestCase):
                 self.assertEqual(argv[argv.index("--root") + 1], str(case.work) if host == "debian" else "/srv/build/lurker/protected/lab")
                 self.assertIn("--worker-report", argv)
                 self.assertIn("/installed/lurker", argv)
-                self.assertEqual("--descriptor-recovery" in argv, name == DESCRIPTOR)
-                self.assertEqual(browser_sha, None if name == DESCRIPTOR else sha256_file(browser))
+                self.assertEqual(browser_sha, sha256_file(browser))
                 self.assertTrue((case.work / "test-backends.py").is_file())
 
     def test_missing_or_reordered_steps_cannot_pass(self):
         from unittest.mock import Mock
         from lurker_lab.suites.campaigns.conformance_worker import check_steps
 
-        case = Mock(recipe=conformance_recipe("openbsd", DESCRIPTOR))
+        case = Mock(recipe=conformance_recipe("openbsd", "firefox"))
         steps = [{"name": name, "status": "passed"} for name in case.recipe["parameters"]["steps"]]
         for rows in (steps[:-1], steps[::-1], steps + steps):
             with self.assertRaises(ValueError):
                 check_steps(case, {"cases": rows}, {})
         case.reset_mock()
         check_steps(case, {"cases": steps}, {})
-        self.assertEqual(case.check.call_count, 10)
+        self.assertEqual(case.check.call_count, len(steps))
 
     def test_package_cycle_and_capabilities_are_host_specific(self):
         from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
         from lurker_lab.suites.planning.execution_order import execution_order
         from lurker_lab.suites.worker import required_capabilities
 
-        for host, operation, identifier in (("openbsd", DESCRIPTOR, "C04"), ("openbsd", "firefox", "C05"),
+        for host, operation, identifier in (("openbsd", "firefox", "C05"),
                                             ("debian", "firefox", "C05")):
             catalog, rows = campaign_catalog([host], operation)
             ordered = execution_order(rows, catalog["recipes"])
@@ -85,4 +73,4 @@ class ConformanceProofTests(unittest.TestCase):
             recipe = catalog["recipes"][ordered[1]["recipe_sha256"]]
             self.assertEqual(required_capabilities(recipe), {"fuse.device-access"} if host == "debian" else set())
         with self.assertRaises(ValueError):
-            campaign_catalog(["debian"], DESCRIPTOR)
+            campaign_catalog(["macos"], "firefox")

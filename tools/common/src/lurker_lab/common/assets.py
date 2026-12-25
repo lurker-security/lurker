@@ -25,7 +25,6 @@ ASSETS = {"_assets/icon-manifest.json": "assets/branding/generated/manifest.json
           "_assets/power/powerloss_case.py": "tools/qa/cases/powerloss_case.py",
           "_assets/power/powerloss_workload.py": "tools/qa/cases/powerloss_workload.py",
           "_assets/dragonfly-platform/test-backends.py": "tools/qa/cases/test-backends.py",
-          "_assets/openbsd-platform/test-openbsd-raid1c.py": "tools/qa/cases/test-openbsd-raid1c.py",
           "_assets/dragonfly-platform/gocryptfs/recovery.py": "tools/qa/cases/dragonfly/recovery.py",
           "_assets/dragonfly-platform/gocryptfs/installed_product.py": "tools/qa/cases/dragonfly/installed_product.py",
           "_assets/bsd-readers/test-openbsd-filesystem-imports.py": "tools/qa/cases/test-openbsd-filesystem-imports.py",

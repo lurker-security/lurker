@@ -164,8 +164,8 @@ If the OS rejects a virtual provider, record the device case as blocked until an
 A device assignment never authorizes use of a boot disk, system partition or unknown mount.
 
 For the OpenBSD whole-disk selection, put one or two disposable SCSI disks in the site file. Use `transport = "scsi"` and omit `partition_uuid`.
-CRYPTO uses the first disk. RAID1C requires two distinct disks and uses the site order for the two mirror members.
-Use the serial from each disk's SCSI unit serial page and the exact capacity in bytes. Use 512-byte sectors for RAID1C and for NTFS and exFAT.
+CRYPTO uses the first disk.
+Use the serial from each disk's SCSI unit serial page and the exact capacity in bytes. Use 512-byte sectors for NTFS and exFAT.
 Confirm that the guest can read the serial before you start the suite. The suite stops if the guest cannot verify the disk.
 
 For OpenBSD VeraCrypt, supply a separate disposable SCSI disk with 512-byte sectors. Set `partition_uuid` to the UUID of a GPT Microsoft basic data partition.

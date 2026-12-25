@@ -99,7 +99,7 @@ def _provenance(metadata, files):
     revision = digest(manifest['source_commit'], git=True)
     if (type(manifest['schema']) is not int or manifest['schema'] != 1 or manifest['os'] != 'OpenBSD'
             or manifest['architecture'] != 'amd64' or not manifest['desktop_runtime']
-            or manifest['selected_backends'] != ['cryfs', 'raid1c', 'softraid', 'veracrypt']
+            or manifest['selected_backends'] != ['cryfs', 'softraid', 'veracrypt']
             or manifest['bundled_artifacts'] != ['cryfs', 'veracrypt-bsd']):
         raise ValueError('OpenBSD package lacks its native desktop and full backend profile')
     if (rust['source_commit'] != revision or notices['source_commit'] != revision

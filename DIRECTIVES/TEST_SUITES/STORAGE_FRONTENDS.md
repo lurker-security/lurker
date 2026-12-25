@@ -20,7 +20,7 @@ Keep the passphrase in memory. Do not put it, its digest, or a serialized helper
 CLI create must omit the type, cipher, and filesystem options to exercise the defaults.
 Helper create must select the frozen native backend and AES profile in its required API fields.
 Open the first mount with the explicit native type. Use Auto for both reopens and normal closes.
-Do not add force, a read-only selector, a keyfile, a tag, or a mirror member to these cases.
+Do not add force, a read-only selector, a keyfile or a tag to these cases.
 
 Use this fixed command order:
 

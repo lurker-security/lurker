@@ -1,15 +1,14 @@
-"""Run the installed CLI through the existing profile and descriptor scripts."""
+"""Run the installed CLI through the existing profile script."""
 
 import os
 from pathlib import Path
-import pwd
 import re
 import shutil
 
 from lurker_lab.common.records import bounded_regular_file, sha256_file
 from lurker_lab.suites.bundles import load_json
 from .campaign_assets import stage_scripts
-from .conformance_campaign import DESCRIPTOR, conformance_recipe, proof_matches
+from .conformance_campaign import conformance_recipe, proof_matches
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.storage.storage_inventory import capture_storage
@@ -17,15 +16,7 @@ from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 def campaign_args(case, inputs, identity, cli, env):
     script = stage_scripts(inputs, case.work, "dragonfly-platform", ("test-backends.py",))
-    extra = []
-    if identity.host_id == "openbsd":
-        script = stage_scripts(inputs, case.work, "openbsd-platform", ("test-openbsd-raid1c.py",))
-        if case.recipe["operation"] == DESCRIPTOR:
-            extra.append("--descriptor-recovery")
-        else:
-            extra.extend(["--owner-user", pwd.getpwuid(identity.uid).pw_name])
-    else:
-        extra.extend(["--backend", case.recipe["parameters"]["backend"]])
+    extra = ["--backend", case.recipe["parameters"]["backend"]]
     browser_sha = None
     if case.recipe["operation"] == "firefox":
         browser = shutil.which("firefox", path=env["PATH"]) or shutil.which("firefox-esr", path=env["PATH"])

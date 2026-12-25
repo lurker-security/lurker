@@ -20,7 +20,7 @@ CREATE_HELP = """lurker create [OPTIONS] SOURCE
 Initialize encrypted storage
 
 Methods
-  luks1 luks2 veracrypt apple geli cgd softraid raid1c gocryptfs cryfs cryptomator pefs
+  luks1 luks2 veracrypt apple geli cgd softraid gocryptfs cryfs cryptomator pefs
 
 Options
   --method METHOD
@@ -30,11 +30,10 @@ Options
   --cipher aes|serpent|twofish
   --key-file KEY_FILE
   --force
-  --member PATH
   --color auto|always|never"""
 INDEX = "\n".join(f"  {name:<21} Purpose" for name in CLI_ACTIONS)
 CREATE_OPTIONS = ("create", "--color=never", "--method=luks2", "--mode=privileged", "--size=512MiB",
-                  "--filesystem=btrfs", "--cipher=aes", "--key-file=sample", "--force", "--member=sample",
+                  "--filesystem=btrfs", "--cipher=aes", "--key-file=sample", "--force",
                   "--", "-one", "two", "three")
 INVALID_CREATE = (1, "lurker: Invalid arguments for create. Run lurker create --help.")
 UNKNOWN = (1, "lurker: Invalid option --qa-invalid. Run lurker help.")
@@ -50,7 +49,7 @@ CREATE = {
 }
 GENERATE = {
     ("help", "generatePassphrase"): (0, "lurker generatePassphrase [OPTIONS]\nGenerate a random password\n\n"
-                                     "Methods\n  luks1 luks2 veracrypt apple geli cgd softraid raid1c gocryptfs "
+                                     "Methods\n  luks1 luks2 veracrypt apple geli cgd softraid gocryptfs "
                                      "cryfs cryptomator pefs age gnupg openssl\n\nOptions\n  --color auto|always|never"),
     ("generatePassphrase", "--color=never", "--", "-one", "two", "three"):
         (1, "lurker: Invalid arguments for generatePassphrase. Run lurker generatePassphrase --help."),
@@ -131,7 +130,7 @@ sys.exit(code)
             self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "help-actions"))
 
     def test_help_detects_method_operand_option_and_value_changes(self):
-        for old, new in (("luks2 ", ""), ("SOURCE", "FILE"), ("--member", "--other"), ("--force", "--force VALUE"),
+        for old, new in (("luks2 ", ""), ("SOURCE", "FILE"), ("--force", "--force VALUE"),
                          ("--size SIZE", "--size"), ("privileged|unprivileged", "privileged")):
             self.assertNotEqual(contract._read_help(CREATE_HELP.replace(old, new)), contract._expected_help("create"))
         self.assertNotEqual(contract._read_help(CREATE_HELP + "\n  --force"), contract._expected_help("create"))

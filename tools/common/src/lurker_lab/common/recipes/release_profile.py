@@ -5,7 +5,7 @@ LINUX = {"archlinux", "debian", "ubuntu", "fedora", "opensuse", "gentoo"}
 BACKENDS = {
     "linux": ["luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
     "freebsd": ["geli", "pefs", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
-    "netbsd": ["cgd", "cryfs"], "openbsd": ["softraid", "raid1c", "veracrypt", "cryfs"],
+    "netbsd": ["cgd", "cryfs"], "openbsd": ["softraid", "veracrypt", "cryfs"],
     "dragonflybsd": ["luks1", "veracrypt"],
     "macos": ["apple", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
 }

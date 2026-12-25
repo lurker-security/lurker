@@ -92,7 +92,7 @@ print(json.dumps(fixture['completed']),flush=True)
             opening=self.opening|{'phase':phase}
             request=storage_helper_request('debian',action,opening['image'],mountpoint,b'fixed-test-passphrase')
             self.assertEqual(validate_helper_open_request(request,opening,self.context),opening)
-            for change in ({'source':'/other/image'},{'mountpoint':'/other/mnt'},{'allow_degraded':True},
+            for change in ({'source':'/other/image'},{'mountpoint':'/other/mnt'},
                            {'privilege_mode':'unprivileged'},{'force':True},{'passphrase':'short'},
                            {'volume_type':'auto' if phase==0 else 'luks'}):
                 with self.subTest(phase=phase,change=change),self.assertRaises(ValueError):

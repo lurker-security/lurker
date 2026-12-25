@@ -232,7 +232,7 @@ class QualificationCandidateTests(unittest.TestCase):
         host = 'openbsd'
         catalog, rows = development_catalog([host], '1' * 64, self.registered, suite='openbsd-softraid-metadata')
         profiles = {row['key'].split('/')[2]: row for row in rows if row['id'] == 'V09'}
-        self.assertEqual(set(profiles), {'softraid', 'raid1c'})
+        self.assertEqual(set(profiles), {'softraid'})
         row = profiles['softraid']
         self.assertIn(row['key'], metadata_scope_keys(host))
         recipe = catalog['recipes'][row['recipe_sha256']]
@@ -240,13 +240,6 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(required_capabilities(recipe), {'setting.openbsd.memory-maps'})
         self.assertLess(row['assertions'].index('native-profile-match'), row['assertions'].index('original-ffs2-authenticated'))
         self.assertLess(row['assertions'].index('original-ffs2-authenticated'), row['assertions'].index('native-profile-stable'))
-        mirror = profiles['raid1c']
-        self.assertIn(mirror['key'], metadata_scope_keys(host))
-        mirror_recipe = catalog['recipes'][mirror['recipe_sha256']]
-        self.assertEqual(mirror_recipe['parameters']['native_profile']['member_count'], 2)
-        self.assertEqual(required_capabilities(mirror_recipe), {'setting.openbsd.memory-maps'})
-        self.assertLess(mirror['assertions'].index('original-ffs2-and-both-members-authenticated'),
-                        mirror['assertions'].index('native-profiles-stable'))
 
     def test_login_user_veracrypt_refuses_wrong_input_before_the_verified_reopen(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-userspace-veracrypt')
@@ -386,45 +379,6 @@ class QualificationCandidateTests(unittest.TestCase):
                 else:
                     self.assertIn(f'reopened-{filesystem}-unrelated-access-denied', row['assertions'])
                 self.assertIn(f'{filesystem}-feature-observations-recorded', row['assertions'])
-
-    def test_openbsd_o01_plans_both_native_members_and_a_payload_reopen(self):
-        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd')
-        [row] = [row for row in rows if row['id'] == 'O01']
-        recipe = catalog['recipes'][row['recipe_sha256']]
-        self.assertEqual(recipe['parameters']['native_profile']['member_count'], 2)
-        self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
-        self.assertLess(row['assertions'].index('written-payload-match'), row['assertions'].index('close-exit'))
-        self.assertLess(row['assertions'].index('reopened-original-ffs2-and-members'),
-                        row['assertions'].index('reopened-payload-match'))
-        self.assertIn('reopen-resources-released', row['assertions'])
-
-    def test_openbsd_o02_requires_both_independent_installed_survivor_routes(self):
-        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd')
-        survivors = {row['key'].split('/')[-1]: row for row in rows if row['id'] == 'O02'}
-        self.assertEqual(set(survivors), {'primary-survives', 'secondary-survives'})
-        for route, row in survivors.items():
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['operation'], 'openbsd-raid1c-refusal')
-            self.assertEqual(recipe['parameters']['survivor'], route)
-            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
-            checks = row['assertions']
-            self.assertLess(checks.index('ordinary-open-state-preserved'), checks.index('degraded-open-exit'))
-            self.assertLess(checks.index('degraded-resources-released'), checks.index('held-member-restored'))
-        missing = survivors['secondary-survives']['key']
-        partial = [row for row in rows if row['key'] != missing]
-        self.assertIn('1 OpenBSD O02 survivor routes, starting with ' + missing, other_qualification_gaps(partial))
-
-    def test_openbsd_o03_freezes_both_refusals_and_checks_preservation(self):
-        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd')
-        [row] = [row for row in rows if row['id'] == 'O03']
-        recipe = catalog['recipes'][row['recipe_sha256']]
-        self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
-        for label in ('duplicate-member', 'crypto-keyfile'):
-            self.assertIn(label, recipe['parameters']['private_diagnostics'])
-            self.assertIn(label + '-members-preserved', row['assertions'])
-            self.assertIn(label + '-native-state-preserved', row['assertions'])
-        self.assertIn('crypto-keyfile-and-destination-preserved', row['assertions'])
-        self.assertNotIn('open-exit', row['assertions'])
 
     def test_dragonfly_v01_luks1_checks_native_profile_and_five_reopened_hashes(self):
         from lurker_lab.suites.storage.storage_commands import storage_cli_command
@@ -685,7 +639,7 @@ class QualificationCandidateTests(unittest.TestCase):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
         routes = [row for row in rows if row['id'] == 'V04' and '/inner/file/' in row['key']
-                  and row['key'].split('/')[2] not in {'veracrypt', 'raid1c'}]
+                  and row['key'].split('/')[2] not in {'veracrypt'}]
         self.assertEqual({row['key'] for row in routes}, {
             'dragonflybsd/V04/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default',
             'freebsd/V04/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default',
@@ -697,12 +651,6 @@ class QualificationCandidateTests(unittest.TestCase):
             checks = route['assertions']
             self.assertLess(checks.index('close-write-native-resources-released'), checks.index('wrong-passphrase-refused'))
             self.assertLess(checks.index('wrong-passphrase-ciphertext-stable'), checks.index('open-append-completed'))
-        raid1c, = (row for row in rows if row['id'] == 'V04' and '/raid1c/' in row['key'])
-        self.assertIn(raid1c['key'], refusal_scope_keys('openbsd'))
-        self.assertLess(raid1c['assertions'].index('native-resources-released'),
-                        raid1c['assertions'].index('wrong-passphrase-refused'))
-        self.assertLess(raid1c['assertions'].index('wrong-passphrase-members-preserved'),
-                        raid1c['assertions'].index('reopened-payload-match'))
         vera = [row for row in rows if row['id'] == 'V04' and '/veracrypt/' in row['key']]
         self.assertEqual({row['host'] for row in vera}, {'dragonflybsd', 'freebsd', 'openbsd'})
         for row in vera:
@@ -717,22 +665,19 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, focused = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-refusals')
         self.assertEqual(catalog['kind'], 'bsd-file-refusals-pilot')
         cases = [row for row in focused if row['id'].startswith('V')]
-        self.assertEqual(len(cases), 32)
+        self.assertEqual(len(cases), 28)
         self.assertEqual(cases, [row for row in combined if row['id'] in {'V04', 'V05', 'V06', 'V07'} and '/inner/file/' in row['key']])
         duplicate = [row for row in cases if row['id'] == 'V05']
         self.assertEqual({row['host'] for row in duplicate}, set(hosts))
-        duplicate_assertions = {'veracrypt': 'duplicate-hardlink-source-stable',
-                                'raid1c': 'duplicate-peer-hardlink-source-stable'}
+        duplicate_assertions = {'veracrypt': 'duplicate-hardlink-source-stable'}
         for row in duplicate:
             self.assertIn(row['key'], refusal_scope_keys(row['host']))
             backend = row['key'].split('/')[2]
             self.assertIn(duplicate_assertions.get(backend, 'duplicate-hardlink-original-mount-stable'), row['assertions'])
-            if backend == 'raid1c':
-                self.assertIn('duplicate-primary-hardlink-source-stable', row['assertions'])
             self.assertIn('duplicate-leaves-retired', row['assertions'])
         busy = [row for row in cases if row['id'] == 'V06']
         self.assertEqual({row['host'] for row in busy}, set(hosts))
-        busy_assertions = {'veracrypt': 'busy-mount-and-payload-stable', 'raid1c': 'busy-original-mount-and-members'}
+        busy_assertions = {'veracrypt': 'busy-mount-and-payload-stable'}
         for row in busy:
             self.assertIn(row['key'], refusal_scope_keys(row['host']))
             backend = row['key'].split('/')[2]
@@ -770,21 +715,6 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('bsd-unrelated-access-denied'), checks.index('verify-identity-before-close'))
             self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
 
-    def test_openbsd_raid1c_on_assigned_disks_verifies_the_descriptor_and_both_members(self):
-        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd-device-storage')
-        routes = [row for row in rows if row['id'] == 'V01' and '/raid1c/' in row['key']]
-        self.assertEqual({row['key'] for row in routes}, {
-            key for key in storage_scope_keys('openbsd') if '/V01/raid1c/' in key and '/inner/device/' in key})
-        for row in routes:
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['fixture'], 'assigned-openbsd-whole-disk-pair')
-            self.assertEqual(required_tools(recipe), {'python', 'cc'})
-            checks = row['assertions']
-            self.assertLess(checks.index('assigned-whole-disk-ready'), checks.index('create-exit'))
-            self.assertLess(checks.index('physical-mirror-descriptor-bound'), checks.index('write-original-disk-mounted'))
-            self.assertLess(checks.index('bsd-unrelated-access-denied'), checks.index('verify-identity-before-close'))
-            self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
-
     def test_openbsd_veracrypt_on_assigned_partitions_uses_the_native_workload(self):
         catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd-device-storage')
         routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/' in row['key']]
@@ -807,7 +737,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 45)
+        self.assertEqual(len(routes), len(hosts) + 41)
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/veracrypt/')},
                          {'ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs', 'zfs', 'xfs', 'btrfs'})
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/geli/')},
@@ -896,16 +826,6 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertLess(steps.index('namespace-move-file-between-parents'), steps.index('write-guardian-close-proven'))
                 self.assertLess(steps.index('payload-verify-phase-complete'), steps.index('bsd-owner-access'))
                 close = 'verify-guardian-close-proven'
-            elif '/raid1c/' in row['key']:
-                recipe = catalog['recipes'][row['recipe_sha256']]
-                self.assertEqual(required_tools(recipe), {'python', 'cc'})
-                self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
-                self.assertEqual(recipe['parameters']['filesystem'], row['key'].split('/')[3])
-                self.assertLess(steps.index('pinned-inputs-match'), steps.index('created-members-and-descriptor'))
-                self.assertLess(steps.index('write-original-filesystem-and-members'), steps.index('namespace-move-file-between-parents'))
-                self.assertLess(steps.index('payload-verify-phase-complete'), steps.index('bsd-owner-access'))
-                self.assertLess(steps.index('verify-resources-released'), steps.index('native-profiles-stable'))
-                close = 'verify-close-exit'
             elif '/veracrypt/' in row['key']:
                 filesystem = row['key'].split('/')[3]
                 if filesystem in {'ufs1', 'exfat', 'ntfs'}:
@@ -1246,20 +1166,20 @@ class QualificationCandidateTests(unittest.TestCase):
                                                     'policy': 'site-reboot-guest-unassigned'})
         with self.assertRaisesRegex(ValueError, 'without a reboot guest'):
             execute_case(case, context | {'allow_reboot': True})
-        mirror = next(key for key in reboot_scope_keys('openbsd') if '/raid1c/' in key)
-        incomplete = [row for row in original_rows if row['key'] != mirror]
+        crypto_key = next(key for key in reboot_scope_keys('openbsd') if '/softraid/' in key)
+        incomplete = [row for row in original_rows if row['key'] != crypto_key]
         with patch('lurker_lab.suites.planning.qualification_candidates.qualification_candidates',
                    return_value=(original_catalog, incomplete)):
             with patch('lurker_lab.suites.planning.qualification_requirements.other_qualification_gaps', return_value=[]):
                 _, unassigned = qualification_catalog('1' * 64, reboot_hosts=set())
-                self.assertIn(mirror, {row['key'] for row in unassigned})
-            with self.assertRaisesRegex(ValueError, '1 V10 recipes, starting with ' + mirror):
+                self.assertIn(crypto_key, {row['key'] for row in unassigned})
+            with self.assertRaisesRegex(ValueError, '1 V10 recipes, starting with ' + crypto_key):
                 qualification_catalog('1' * 64, reboot_hosts={'openbsd'})
         _, unassigned = qualification_catalog('1' * 64, reboot_hosts=set())
         self.assertEqual({row['key'] for row in unassigned if row['id'] == 'V10'},
                          {key for host in HOST_IDS for key in reboot_scope_keys(host)})
         _, assigned = qualification_catalog('1' * 64, reboot_hosts={'openbsd'})
-        self.assertIn(mirror, {row['key'] for row in assigned})
+        self.assertIn(crypto_key, {row['key'] for row in assigned})
 
     def test_platform_reboot_policy_applies_only_to_hosts_without_an_assignment(self):
         from lurker_lab.suites.freebsd.freebsd_reboot_case import freebsd_reboot_recipe
@@ -1316,11 +1236,10 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(steps.index('open-fixture-ready-for-reboot'), steps.index('normal-reboot-confirmed'))
             self.assertLess(steps.index('reboot-installed-artifact-match'), steps.index(verify))
 
-    def test_openbsd_candidate_reboot_selects_all_four_vaults_without_build_steps(self):
+    def test_openbsd_candidate_reboot_selects_all_three_backends_without_build_steps(self):
         from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
         from lurker_lab.suites.openbsd.openbsd_directory_reboot import openbsd_directory_reboot_recipe
         from lurker_lab.suites.planning.execution_order import REBOOT_OPERATIONS
-        from lurker_lab.suites.openbsd.openbsd_raid1c_recipe import openbsd_raid1c_reboot_recipe
         from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
 
@@ -1329,11 +1248,8 @@ class QualificationCandidateTests(unittest.TestCase):
         selected = {row['key']: row for row in rows}
         crypto, cryfs = openbsd_reboot_recipe(), openbsd_directory_reboot_recipe()
         veracrypt = bsd_veracrypt_reboot_recipe('openbsd')
-        mirror = openbsd_raid1c_reboot_recipe()
-        self.assertEqual(required_tools(mirror), {'cc', 'python'})
-        self.assertEqual(required_capabilities(mirror), {'setting.openbsd.memory-maps'})
-        self.assertEqual(set(selected), {crypto['key'], cryfs['key'], veracrypt['key'], mirror['key']})
-        for recipe in (crypto, cryfs, veracrypt, mirror):
+        self.assertEqual(set(selected), {crypto['key'], cryfs['key'], veracrypt['key']})
+        for recipe in (crypto, cryfs, veracrypt):
             self.assertIn(recipe['operation'], REBOOT_OPERATIONS)
             row = selected[recipe['key']]
             self.assertEqual(row['requires'], [])

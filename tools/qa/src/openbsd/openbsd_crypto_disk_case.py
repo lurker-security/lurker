@@ -1,4 +1,4 @@
-"""Run the installed OpenBSD CRYPTO and RAID1C lifecycles on assigned disks."""
+"""Run the installed OpenBSD CRYPTO lifecycle on assigned disks."""
 
 import os
 from pathlib import Path
@@ -27,7 +27,6 @@ from .openbsd_crypto_disk import OPENBSD_CRYPTO_DISK_FILESYSTEMS, administrator_
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from lurker_lab.common.openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source
-from .openbsd_raid1c_disk import administrator_openbsd_raid1c_disk_source
 from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
 from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
@@ -36,19 +35,15 @@ from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 OPERATION = 'openbsd-crypto-device'
-RAID1C_DEVICE = 'openbsd-raid1c-device'
 PHASES = ('write', 'append', 'verify')
 
 
-def openbsd_crypto_disk_recipe(filesystem, *, backend='softraid'):
-    if filesystem not in OPENBSD_CRYPTO_DISK_FILESYSTEMS or backend not in {'softraid', 'raid1c'}:
+def openbsd_crypto_disk_recipe(filesystem):
+    if filesystem not in OPENBSD_CRYPTO_DISK_FILESYSTEMS:
         raise ValueError('OpenBSD physical softraid requires its assigned native backend and filesystem')
-    mirror = backend == 'raid1c'
     checks = [assertion(name) for name in ('installed-artifact-match', 'pinned-inputs-match', 'storage-inventory-readable',
                                           'assigned-whole-disk-ready', 'create-terminal-protocol')]
     checks.extend((assertion('create-exit', 0), assertion('assigned-disk-released-after-create')))
-    if mirror:
-        checks.append(assertion('physical-mirror-descriptor-bound'))
     for phase in PHASES:
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
                        assertion(phase + '-original-disk-mounted')))
@@ -60,10 +55,10 @@ def openbsd_crypto_disk_recipe(filesystem, *, backend='softraid'):
         checks.extend((assertion(phase + '-identity-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-native-mapping-released')))
     checks.extend(assertion(name) for name in ('installed-source-unchanged', 'native-inventory-restored', 'cleanup-complete'))
-    return {'schema': 1, 'key': f'openbsd/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
-            'id': 'V01', 'host': 'openbsd', 'suite': 'storage', 'operation': RAID1C_DEVICE if mirror else OPERATION,
+    return {'schema': 1, 'key': f'openbsd/V01/softraid/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
+            'id': 'V01', 'host': 'openbsd', 'suite': 'storage', 'operation': OPERATION,
             'artifact_kind': 'installed', 'timeout_seconds': 3600, 'requires': [key_for('openbsd', 'B05')],
-            'fixture': 'assigned-openbsd-whole-disk-pair' if mirror else 'assigned-openbsd-whole-disk',
+            'fixture': 'assigned-openbsd-whole-disk',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'filesystem': filesystem, 'inputs': storage_sources()}, 'assertions': checks}
 
@@ -76,17 +71,15 @@ def openbsd_disk_preserved(before, after, *, initialize=False):
 
 
 class OpenBSDSoftraidDiskCase:
-    def __init__(self, case, inputs, identity, state, owner, assignments, backend):
+    def __init__(self, case, inputs, identity, state, owner, assignments):
         self.case, self.inputs, self.identity, self.state = case, inputs, identity, state
-        self.owner, self.assignments, self.backend = owner, assignments, backend
+        self.owner, self.assignments = owner, assignments
         self.filesystem = case.recipe['parameters']['filesystem']
         self.binary = installed_candidate(case, state)
         self.environment = private_environment(case, inputs)
         self.sudo = [str(root_path(identity.sudo, single=True)), '-n', '--']
         self.admin = administrator_python()
         self.assigned = None
-        self.descriptor = None
-        self.initial_descriptors = []
         self.closing = False
         self.mount_observations = 0
 
@@ -100,20 +93,12 @@ class OpenBSDSoftraidDiskCase:
             raise ValueError('OpenBSD assigned disk authority did not complete')
         return load_json(bounded_regular_file(result['log'], 65536))
 
-    def mirror_native(self, label, action, *, cleanup=False, **fields):
-        return self.native(label, administrator_openbsd_raid1c_disk_source(self.filesystem),
-                           {'assignments': self.assignments, 'action': action, **fields}, cleanup=cleanup)
-
     def observe_idle(self, label, *, cleanup=False):
-        if self.backend == 'raid1c':
-            return self.mirror_native(label, 'idle', cleanup=cleanup)
         record = self.native(label, administrator_openbsd_whole_disk_source(),
                              {'assignment': self.assignments[0], 'idle': True}, cleanup=cleanup)
-        return {'assigned': [record], 'descriptors': []}
+        return {'assigned': [record]}
 
     def observe_open(self, label, *, cleanup=False):
-        if self.backend == 'raid1c':
-            return self.mirror_native(label, 'mounted', cleanup=cleanup, path=self.mountpoint)
         record = self.native(label, administrator_openbsd_crypto_disk_source(self.filesystem),
                              {'assignment': self.assignments[0], 'path': self.mountpoint}, cleanup=cleanup)
         return record | {'assigned': [record['assigned']]}
@@ -126,14 +111,8 @@ class OpenBSDSoftraidDiskCase:
 
     def terminal(self, label, operands, password):
         check = label + '-before-command'
-        if self.backend == 'raid1c' and label != 'create':
-            current = self.mirror_native(check, 'descriptor', baseline=self.initial_descriptors)
-            expected = {'assigned': self.assigned, 'descriptor': self.descriptor}
-        else:
-            current = self.observe_idle(check)
-            expected = {'assigned': self.assigned, 'descriptors': self.initial_descriptors}
-        if current != expected:
-            raise ValueError('OpenBSD assigned disk or mirror descriptor changed before the command')
+        if self.observe_idle(check)['assigned'] != self.assigned:
+            raise ValueError('OpenBSD assigned disk changed before the command')
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if label == 'create' else ['Passphrase: ']
         result = self.case.private_terminal_operation(label, [*self.sudo, self.binary, *operands], self.case.work,
                                                       self.environment, self.inputs, prompts, [password] * len(prompts),
@@ -145,23 +124,17 @@ class OpenBSDSoftraidDiskCase:
         case = self.case
         password = secrets.token_urlsafe(32).encode('ascii')
         device = self.assigned[0]['source']
-        member = ['--member', self.assigned[1]['source']] if self.backend == 'raid1c' else []
-        self.terminal('create', ['create', '--method', self.backend, '--filesystem', self.filesystem, '--force', *member, device],
+        self.terminal('create', ['create', '--method', 'softraid', '--filesystem', self.filesystem, '--force', device],
                       password)
         created = self.observe_idle('created-disk')['assigned']
         case.add_evidence('created-disk-identity', created)
         case.check('assigned-disk-released-after-create', all(openbsd_disk_preserved(disk, current, initialize=True)
                    for disk, current in zip(self.assigned, created, strict=True)))
         self.assigned = created
-        if self.backend == 'raid1c':
-            descriptor = self.mirror_native('created-mirror-descriptor', 'descriptor', baseline=self.initial_descriptors)
-            case.add_evidence('physical-mirror-descriptor', descriptor)
-            case.check('physical-mirror-descriptor-bound', descriptor['assigned'] == self.assigned)
-            self.descriptor = descriptor['descriptor']
         original = None
         for phase in PHASES:
             self.closing = False
-            options = ['--method', self.backend, *member] if phase == 'write' else []
+            options = ['--method', 'softraid'] if phase == 'write' else []
             self.terminal(phase, ['mount', *options, device, self.mountpoint], password)
             snapshot = self.observe_open(phase + '-native-mapping')
             mount = self.probe.read_mount(self.mountpoint)
@@ -191,7 +164,7 @@ class OpenBSDSoftraidDiskCase:
         case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
 
     def close_argv(self):
-        return [*self.sudo, self.binary, 'close', '--method', self.backend, self.mountpoint]
+        return [*self.sudo, self.binary, 'close', '--method', 'softraid', self.mountpoint]
 
     def cleanup(self, before, underlay):
         if self.case.retained:
@@ -216,13 +189,6 @@ class OpenBSDSoftraidDiskCase:
         restored = idle['assigned'] == self.assigned and after == expected
         if not restored or self.case.retained or mount_root_metadata(self.point.lstat()) != underlay:
             return restored, False
-        if self.descriptor is not None:
-            result = self.mirror_native('retire-mirror-descriptor', 'retire', cleanup=True,
-                                        baseline=self.initial_descriptors, record=self.descriptor)
-            if result != {'assigned': self.assigned, 'descriptor': self.descriptor}:
-                return restored, False
-        elif idle['descriptors'] != self.initial_descriptors:
-            return restored, False
         self.point.rmdir()
         self.point.parent.rmdir()
         return restored, cleanup_private_trees(self.case)['clean']
@@ -236,11 +202,11 @@ class OpenBSDSoftraidDiskCase:
         case.check('storage-inventory-readable', before.get('valid') is True)
         try:
             ready = self.observe_idle('assigned-disk')
-            self.assigned, self.initial_descriptors = ready['assigned'], ready['descriptors']
+            self.assigned = ready['assigned']
         except (OSError, ValueError):
             if not case.retained:
                 case.block('device', {'capability': 'verified-idle-openbsd-scsi-whole-disk'})
-        if (self.assigned is not None and (self.backend == 'raid1c' or self.filesystem in OPENBSD_EXCHANGE_TOOLS)
+        if (self.assigned is not None and self.filesystem in OPENBSD_EXCHANGE_TOOLS
                 and any(disk['sector_bytes'] != 512 for disk in self.assigned)):
             case.block('device', {'capability': 'openbsd-softraid-512-byte-sectors',
                                   'sector_bytes': [disk['sector_bytes'] for disk in self.assigned]})
@@ -274,8 +240,7 @@ class OpenBSDSoftraidDiskCase:
 
 def openbsd_crypto_disk_case(case, inputs, identity, state, archive, owner, assignments):
     filesystem = case.recipe['parameters']['filesystem']
-    backend = 'raid1c' if case.recipe['operation'] == RAID1C_DEVICE else 'softraid'
-    expected = openbsd_crypto_disk_recipe(filesystem, backend=backend)
+    expected = openbsd_crypto_disk_recipe(filesystem)
     if case.plan['schema'] == 3:
         expected = with_file_prerequisite(expected)
     if (identity.system != platform.system() or identity.system != 'OpenBSD' or identity.host_id != 'openbsd'
@@ -289,15 +254,15 @@ def openbsd_crypto_disk_case(case, inputs, identity, state, archive, owner, assi
     # Select by site order before validation. Dropping a bad first entry
     # would redirect destructive CRYPTO creation to another disk.
     disks = [disk for disk in assignments if disk['kind'] == 'guest-disk' and 'partition_uuid' not in disk]
-    selected = disks if backend == 'raid1c' else disks[:1]
-    if (len(disks) not in ({2} if backend == 'raid1c' else {1, 2})
+    selected = disks[:1]
+    if (len(disks) not in {1, 2}
             or not all(openbsd_whole_assignment(disk) for disk in selected)):
-        capability = 'two-assigned-openbsd-scsi-whole-disks' if backend == 'raid1c' else 'assigned-openbsd-scsi-whole-disk'
+        capability = 'assigned-openbsd-scsi-whole-disk'
         case.block('device', {'capability': capability, 'assignments': len(disks)})
     if filesystem in OPENBSD_EXCHANGE_TOOLS:
         require_openbsd_exchange_tools(case, filesystem)
     try:
-        worker = OpenBSDSoftraidDiskCase(case, inputs, identity, state, owner, selected, backend)
+        worker = OpenBSDSoftraidDiskCase(case, inputs, identity, state, owner, selected)
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-openbsd-administrator-tools'})
     worker.run(archive)
