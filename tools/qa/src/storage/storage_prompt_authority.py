@@ -40,9 +40,8 @@ def native_storage_query(authority, value, source, prefix):
         # The inspection runner supplies this exact original handle. A global
         # retention list can also contain unrelated concurrent inspections.
         authority.processes.append(process)
-    # Starting the last read-only observer can take more than ten seconds on a busy guest.
-    limit = 60 if prefix == 'lease-absence' else 10
-    result=native_probe.native_query(authority.root,label,argv,timeout=min(limit,int(remaining)),limit=16384,on_start=started)
+    # Each observer must sync its journal. Use the same bound before and after the prompt.
+    result=native_probe.native_query(authority.root,label,argv,timeout=min(60,int(remaining)),limit=16384,on_start=started)
     authority.records.append(result)
     if result['exit']!=0 or result['stderr']['bytes'] or result['stdout']['bytes']>16384:
         raise ValueError('native loop proof did not complete with one bounded observation')

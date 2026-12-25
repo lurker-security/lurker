@@ -183,24 +183,24 @@ class StoragePromptAuthorityControls(unittest.TestCase):
         with self.assertRaises(ValueError):authority.finish()
         self.assertEqual(self.query.call_count,calls)
 
-    def test_only_the_final_absence_check_has_the_longer_limit(self):
+    def test_each_observation_has_the_same_limit(self):
         now = utc_now()
         authority = self.installed_authority()
         with patch('lurker_lab.suites.storage.storage_prompt_authority.utc_now', return_value=now):
             authority.deadline = now + timedelta(seconds=90)
             authority.prove('/dev/loop8', 3001)
-            self.assertEqual(self.query.call_args.kwargs['timeout'], 10)
+            self.assertEqual([c.kwargs['timeout'] for c in self.query.call_args_list], [60, 60])
             authority.finish()
             self.assertEqual(self.query.call_args.kwargs['timeout'], 60)
 
-    def test_absence_check_cannot_extend_the_case_deadline(self):
+    def test_proof_and_absence_cannot_extend_the_case_deadline(self):
         authority = self.installed_authority()
-        authority.prove('/dev/loop8', 3001)
         now = utc_now()
         authority.deadline = now + timedelta(seconds=12)
         with patch('lurker_lab.suites.storage.storage_prompt_authority.utc_now', return_value=now):
+            authority.prove('/dev/loop8', 3001)
             authority.finish()
-        self.assertEqual(self.query.call_args.kwargs['timeout'], 12)
+        self.assertEqual([c.kwargs['timeout'] for c in self.query.call_args_list], [12, 12, 12])
 
     def test_present_zombie_does_not_satisfy_retirement(self):
         authority=self.installed_authority();authority.prove('/dev/loop8',3001);self.absence_state='present'
