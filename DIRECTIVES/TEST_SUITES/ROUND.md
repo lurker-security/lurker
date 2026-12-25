@@ -127,6 +127,12 @@ command only after the worker stops. Use the affected host ID.
 lurker-test recover --round ROUND_ID --host HOST
 ```
 
+For a failed Mac B05 preparation, require the original completed command,
+the same machine lock and no other command or grant. Check that the
+preparation process has exited. Verify that the transaction directory,
+the protected app input and the app prefix are absent before releasing
+the lock. Keep the original installation result.
+
 The recovery command accepts specific recorded failure states. It checks
 the original assignment, ownership and native resource records. It stops
 if the evidence cannot establish safe cleanup. On success it records the

@@ -8,9 +8,9 @@ from pathlib import Path
 from lurker_lab.common.formats.macos_images import image_inventory
 from lurker_lab.common.records import atomic_json, json_bytes, load_json
 from lurker_lab.suites.classification import case_path
-from lurker_lab.suites.packages.retained_host import RetainedHost
+from lurker_lab.suites.packages.retained_host import RetainedHost, run
 from lurker_lab.suites.schema import digest
-from .macos_guard import case_directory
+from .macos_guard import case_directory, guard_owner, trusted_path
 from .macos_mutation import ROOT_MUTATE
 from .macos_program import APPLE_FRAMEWORK
 from .macos_state import disk_inventory
@@ -119,8 +119,70 @@ def recovery_inputs(target):
     return python, transaction, probe, before, image
 
 
+def verify_unstarted(owner, transaction, pid):
+    """The installer exited before creating any protected transaction directory."""
+    import re
+    import subprocess
+
+    if not re.fullmatch('[a-f0-9]{32}', transaction) or type(pid) is not int or pid < 2:
+        raise ValueError('Invalid Mac preparation identity')
+    active = guard_owner(owner)
+    observed = subprocess.run(['/bin/ps', '-p', str(pid), '-o', 'lstart='], capture_output=True, timeout=10)
+    if observed.returncode != 1 or observed.stdout or observed.stderr:
+        raise ValueError('The Mac preparation process has no confirmed exit')
+    for name in ('lab/macos-app-transactions', 'macos-apps', 'macos-app-inputs'):
+        parent = active.parent.parent / name
+        try:
+            parent.lstat()
+        except FileNotFoundError:
+            continue
+        trusted_path(parent, True)
+        try:
+            (parent / transaction).lstat()
+        except FileNotFoundError:
+            continue
+        raise ValueError('The Mac preparation has a protected transaction')
+    return True
+
+
+def unstarted_preparation(target):
+    bundle = target.bundle
+    row, = (r for r in target.plan['plan'] if r['host'] == 'macos' and r['id'] == 'B05')
+    key = row['key']
+    prefix = Path(case_path(key)).stem
+    transaction = sha256((target.sha + '/' + key).encode()).hexdigest()[:32]
+    base = 'evidence/' + prefix + '-'
+    retained = dict(kind='native-package-state', action='prepare', transaction=transaction, reason='protocol')
+    receipt = bundle.json(case_path(key))
+    command = bundle.json(base + 'package-prepare-command.json')
+    observed = bundle.json(base + 'package-prepare-observation.json')
+    python = command['argv'][2]
+    if (target.grants or bundle.json('host.json')['retained'] != [prefix, 'native-process-ownership']
+            or bundle.json(base + 'retained-resources.json') != {'resources': [retained]}
+            or receipt['status'] != 'FAIL' or [(s['id'], s['status']) for s in receipt['steps']] != [
+                ('initial-installation-restorable', 'FAIL')]
+            or {name for name in bundle.files if name.endswith('-command.json')} != {base + 'package-prepare-command.json'}
+            or observed.get('ready') is not False or observed.get('uncertain') is not True
+            or command['status'] != 'completed' or command['exit'] != 1 or command['retained'] is not False
+            or command['argv'][:7] != [target.identity.sudo, '-n', python, '-I', '-S', '-B', '-c']
+            or not re.fullmatch(re.escape(APPLE_FRAMEWORK) + r'3\.([0-9]{1,2})/bin/python3\.\1', python)):
+        raise ValueError('The Mac package preparation is unresolved')
+    return transaction, python, command['process']['pid']
+
+
 def recover_image(root, site):
-    target = RetainedHost(root, site, 'macos')
+    target = RetainedHost(root, site, 'macos', allow_failed_install=True)
+    if target.failed_install:
+        from .macos_fixed import BASE_SOURCE
+        transaction, python, pid = unstarted_preparation(target)
+        with target.restore(transaction) as pending:
+            if pending:
+                program = BASE_SOURCE + '\n' + getsource(verify_unstarted) + (
+                    '\nimport sys\nprint(json.dumps(verify_unstarted(**json.load(sys.stdin))))')
+                packet = dict(owner=target.owner, transaction=transaction, pid=pid)
+                if run(target, python, program, packet, admin=True) is not True:
+                    raise ValueError('Cannot confirm the absence of a Mac installation')
+        return target.result
     python, transaction, probe, before, image = recovery_inputs(target)
 
     def query(argv, data=None):
