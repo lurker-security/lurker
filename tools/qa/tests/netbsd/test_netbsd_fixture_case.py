@@ -1,11 +1,29 @@
+import os
+from pathlib import Path
+import stat
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
+from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture, cgd_temporary_parent
 
 
 class NetBSDStorageCaseTests(unittest.TestCase):
+    def test_snapshot_parent_is_observed_without_creation_or_link_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory) / "scratch"
+            self.assertEqual(cgd_temporary_parent(parent), {"state": "absent"})
+            parent.mkdir()
+            parent.chmod(0o1777)
+            self.assertEqual(cgd_temporary_parent(parent), dict(state="present", uid=os.getuid(),
+                                                               mode=stat.S_IFDIR | 0o1777))
+            link = parent.with_name("alias")
+            link.symlink_to(parent)
+            self.assertTrue(stat.S_ISLNK(cgd_temporary_parent(link)["mode"]))
+            with patch.object(Path, "lstat", side_effect=PermissionError(13, "denied")):
+                self.assertEqual(cgd_temporary_parent(parent), dict(state="unavailable", errno=13))
+
     def test_mount_observation_requires_original_closed_fixture(self):
         fixture = NetBSDStorageFixture.__new__(NetBSDStorageFixture)
         fixture.closed_metadata = False

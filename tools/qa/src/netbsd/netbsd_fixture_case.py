@@ -18,6 +18,17 @@ from lurker_lab.suites.storage.storage_fixture_case import StorageFixture, Stora
 from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 
 
+def cgd_temporary_parent(path):
+    """Observe the shared snapshot parent. Do not open it or change it."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return {"state": "absent"}
+    except OSError as error:
+        return {"state": "unavailable", "errno": error.errno}
+    return {"state": "present", "uid": info.st_uid, "mode": info.st_mode}
+
+
 class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner, *, after_reboot=False):
         identifier = case.recipe.get("id")
@@ -48,6 +59,8 @@ class NetBSDStorageFixture(StorageFixture):
         self.base, self.scope = NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
         self.observed_mount = None
+        if not after_reboot and identifier not in {"S06", "R06"}:
+            case.add_evidence("cgd-temporary-parent", cgd_temporary_parent(Path("/tmp/lurker")))
         self.closed_metadata = expected["operation"] == CGD_METADATA
         if self.closed_metadata:
             return
