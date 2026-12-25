@@ -12,15 +12,19 @@ See revision `8db0ad243` for the earlier checks.
   filesystem tests are disabled in `tools/conf/test-modules.toml`.
 - [x] Check CLI help, passphrase generation, Linux FAT32 in each mode,
   BSD mount path lengths and independent macOS M05 selection.
-- [ ] Compare the CLI cases with the current actions, options, storage
+- [x] Compare the CLI cases with the current actions, options, storage
   lifecycle, authority, runtime paths and support catalog. Check the
   case matrix and host exclusions. Keep the original operator CSV.
-- [ ] Move remaining case administration to the Test Executor. Use shared
-  adapters for native observations. Check grants, release, installation
-  restoration, first failure and host reports.
+- [x] Move shared directory grants, native observations and release checks
+  to the Test Executor and platform adapters. Check file grants, process
+  exit, cleanup and first failure with local controls.
+- [ ] Check the executor on all hosts. Review any remaining case-specific
+  release work against the platform evidence. Check restoration and reports.
 - [x] Select unexecuted host and case keys from verified reports. Keep
   completed results and exclusions. Check the selection with local controls.
-- [ ] Verify the CLI plan, inventory and local controls before dispatch.
+- [x] Verify the CLI plan, inventory and local controls before dispatch.
+  The plan has 1,699 eligible host and case pairs, 29 exclusions and 22
+  installation operations. Each eligible case requires only B05.
 
 ## Validation
 
