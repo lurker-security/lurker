@@ -94,6 +94,16 @@ pub(crate) fn persistent_parent() -> AppResult<()> {
     validate_runtime_ownership(path)
 }
 
+#[cfg(any(target_os = "openbsd", test))]
+pub(crate) fn allow_cryfs_traversal(parent: &fs::File) -> std::io::Result<()> {
+    let mut permissions = parent.metadata()?.permissions();
+    if permissions.mode() & 0o011 != 0o011 {
+        permissions.set_mode(permissions.mode() | 0o011);
+        parent.set_permissions(permissions)?;
+    }
+    Ok(())
+}
+
 /// Private loader companions are read from their actual installation paths,
 /// without following an alias into a different library or manifest inventory.
 pub(crate) fn trusted_runtime_directory(path: &Path) -> AppResult<()> {
@@ -170,6 +180,17 @@ pub fn trusted_system_executable(name: &str) -> AppResult<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cryfs_parents_only_gain_search_access() {
+        let root = crate::temporary_fixture().unwrap();
+        let parent = fs::File::open(root.path()).unwrap();
+        for (before, after) in [(0o700, 0o711), (0o711, 0o711), (0o755, 0o755)] {
+            parent.set_permissions(fs::Permissions::from_mode(before)).unwrap();
+            allow_cryfs_traversal(&parent).unwrap();
+            assert_eq!(parent.metadata().unwrap().mode() & 0o7777, after);
+        }
+    }
 
     #[test]
     fn writable_staging_paths_cannot_be_elevated_even_through_aliases() {

@@ -138,20 +138,26 @@ fn engine_state(owner: Owner, initialization: Option<&Path>) -> AppResult<PathBu
     }
     crate::trust::persistent_parent()?;
     let parent = Path::new("/var/db/lurker/cryfs");
-    match fs::DirBuilder::new().mode(0o755).create(parent) {
+    match fs::DirBuilder::new().mode(0o711).create(parent) {
         Ok(()) => (),
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
         Err(e) => return Err(AppError::io("Create native CryFS state parent", e)),
     }
     crate::trust::trusted_runtime_directory(parent)?;
     let parent_fd = directory(parent)?;
+    // CryFS opens its state as the caller. A restrictive umask can leave
+    // either Lurker parent at 0700, including on an earlier installation.
+    for dir in [&directory(Path::new("/var/db/lurker"))?, &parent_fd] {
+        crate::trust::allow_cryfs_traversal(dir)
+            .map_err(|e| AppError::io("Allow access to private CryFS state", e))?;
+    }
     let name = CString::new(owner.uid.to_string()).unwrap();
     let made = unsafe { libc::mkdirat(parent_fd.as_raw_fd(), name.as_ptr(), 0o700) } == 0;
     if !made && std::io::Error::last_os_error().raw_os_error() != Some(libc::EEXIST) { return Err(fd_error("Create caller CryFS state")); }
     let held = open_at(&parent_fd, &name, libc::O_RDONLY | libc::O_DIRECTORY, 0)?;
     if made { new_filesystem::assign_root(&held, owner)?; }
     let metadata = held.metadata().map_err(|e| AppError::io("Inspect caller CryFS state", e))?;
-    if metadata.uid() != owner.uid || metadata.gid() != owner.gid || metadata.mode() & 0o077 != 0 { return Err(AppError::new("Existing CryFS state must remain private and owned by its caller.")); }
+    if metadata.uid() != owner.uid || metadata.mode() & 0o077 != 0 { return Err(AppError::new("Existing CryFS state must remain private and owned by its caller.")); }
     Ok(parent.join(owner.uid.to_string()))
 }
 

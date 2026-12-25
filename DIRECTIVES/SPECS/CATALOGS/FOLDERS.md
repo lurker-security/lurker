@@ -48,6 +48,9 @@ takes no size, alternate cipher or replacement flag.
   the invoking account; root is regained only for native mount setup and dropped
   permanently before filesystem initialization. Creation initializes privately
   and publishes ciphertext as the caller through held directory descriptors.
+  CryFS needs search access to `/var/db/lurker` and `/var/db/lurker/cryfs`.
+  Lurker adds missing search bits only on these two trusted parents. The
+  caller owns the private state directory below them. Its mode is 0700.
   Per-caller root-controlled records bind source inode, process birth and kernel
   fsid for discovery and normal close. The fixed CryFS profile is unchanged;
   size, alternate ciphers, keyfiles and replacement remain unsupported.
