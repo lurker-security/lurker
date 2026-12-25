@@ -22,6 +22,11 @@ DragonFly BSD. Qualify DragonFly cryptsetup versions, patches, profiles
 and file and device behavior separately. A successful native CLI lifecycle
 does not establish security or recovery qualification.
 
+On OpenBSD, `softraid` uses CRYPTO for one vault file or one eligible
+whole disk. Lurker excludes RAID1C because keeping two mirror members
+together and managing recovery when they fall out of sync is too
+cumbersome for individual vaults.
+
 ## Physical-device setup scope
 
 - Support physical-device encryption setup where feasible on Linux, macOS, FreeBSD, DragonFly BSD, NetBSD and OpenBSD. Qualify each backend and device type on its native OS before advertising support.
