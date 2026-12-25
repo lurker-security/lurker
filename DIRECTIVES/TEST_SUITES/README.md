@@ -87,7 +87,7 @@ python tools/qa/generate_inventory.py --output /path/to/private/inventory.html
 | Profile | Hosts | Examples |
 | --- | ---: | --- |
 | [Linux](platforms/LINUX.md) | 6 | Arch Linux, Debian, Fedora, Gentoo, openSUSE Leap and Ubuntu. Check privilege modes, key slots, replacement and Wayland. |
-| [macOS](platforms/MACOS.md) | 1 | Apple images, encrypted APFS and normal reopen |
+| [macOS](platforms/MACOS.md) | 1 | Apple Encryption on files and devices, plus normal reopen |
 | [FreeBSD](platforms/FREEBSD.md) | 1 | GELI geometry, guardian close and busy Cryptomator |
 | [NetBSD](platforms/NETBSD.md) | 1 | CGD, NTFS access, CryFS and ZFS shutdown |
 | [OpenBSD](platforms/OPENBSD.md) | 1 | CRYPTO, CryFS and read-only import |

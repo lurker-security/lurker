@@ -388,16 +388,18 @@ and a regular VeraCrypt file. Both installers can write
 reinstall macFUSE after FUSE-T to restore Btrfs and XFS support.
 Lurker on macOS cannot open LUKS containers.
 
-If macOS refuses to create an encrypted APFS image on a mounted exFAT
+If macOS refuses to create an encrypted image containing APFS on a mounted exFAT
 disk image, create it on a supported filesystem and copy it after closing.
 
 ### Apple Encryption targets
 
 Choose **Apple Encryption** in the desktop or use `--method apple` in the CLI.
 
-- **Vault File** creates an encrypted disk image. Pick APFS (default), exFAT,
-  FAT32, NTFS or ZFS. Some filesystems require additional tools.
-- **Device** displays **APFS (Encrypted)** as the only filesystem. Omit
+- **Vault File** uses `hdiutil` to encrypt the entire disk image. Choose APFS
+  (default), exFAT, FAT32, NTFS or ZFS inside the image. Some filesystems
+  require additional tools.
+- **Device** uses `diskutil` to create an encrypted APFS volume. The desktop
+  shows **APFS (Encrypted)** as the only filesystem. Omit
   `--filesystem`, `--size` and `--cipher`. Use an unmounted, dedicated data
   disk or partition. Lurker rejects startup disks and disks with existing
   APFS containers.

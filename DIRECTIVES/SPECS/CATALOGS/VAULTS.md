@@ -249,6 +249,9 @@ If cipher choices change, also update:
 
 ## Apple Encryption (macOS)
 
+The desktop and CLI expose one method, **Apple Encryption** (`--method apple`).
+The selected target determines which macOS tool handles encryption.
+
 ### Vault files
 
 - Create defaults to `apple` on macOS; Linux defaults to `luks`.

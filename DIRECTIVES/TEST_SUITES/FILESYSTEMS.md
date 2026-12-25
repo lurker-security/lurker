@@ -20,11 +20,13 @@ coverage table. The `cli-filesystem` group covers the other formats.
 | OpenBSD | softraid CRYPTO, VeraCrypt | UFS2 | UFS1, NTFS, exFAT |
 | DragonFly BSD | LUKS1 | UFS1 | HAMMER2 |
 | DragonFly BSD | VeraCrypt | HAMMER2 | UFS1, FAT32 |
-| macOS | Encrypted APFS | APFS | None |
-| macOS | Apple encrypted image | APFS | exFAT, FAT32, NTFS, ZFS |
+| macOS | Apple Encryption | APFS | exFAT, FAT32, NTFS, ZFS |
 | macOS | VeraCrypt | exFAT | APFS, FAT32, NTFS, ZFS, Btrfs, XFS |
 
-The planner checks 179 writable combinations of host, method and format.
+Apple Encryption uses the same method for [APFS devices](platforms/MACOS.md).
+The vault file table counts only disk images for that method.
+
+The planner lists 174 writable combinations of host, method and format.
 Each Linux host also has 18 login-user combinations. These use all three
 methods and all six formats other than ZFS.
 

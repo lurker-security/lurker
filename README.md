@@ -71,16 +71,6 @@ Protect disks, containers, directories and individual files with the CLI or the 
       <td><sup>—</sup></td>
     </tr>
     <tr height="60">
-      <td align="left">A&#8203;P&#8203;F&#8203;S<br>E&#8203;n&#8203;c&#8203;r&#8203;y&#8203;p&#8203;t&#8203;e&#8203;d</td>
-      <td><sup>—</sup></td>
-      <td><img src="assets/readme/status/onion.png" width="24" align="absmiddle" alt="Wrapper"></td>
-      <td><sup>—</sup></td>
-      <td><sup>—</sup></td>
-      <td><sup>—</sup></td>
-      <td><sup>—</sup></td>
-      <td><sup>—</sup></td>
-    </tr>
-    <tr height="60">
       <td align="left">G&#8203;E&#8203;L&#8203;I</td>
       <td><sup>—</sup></td>
       <td><sup>—</sup></td>
@@ -122,6 +112,8 @@ Protect disks, containers, directories and individual files with the CLI or the 
     </tr>
   </tbody>
 </table>
+
+On macOS, [Apple Encryption](docs/usage.md#apple-encryption-targets) creates an encrypted disk image for a vault file or an encrypted APFS volume on an eligible data disk or partition.
 
 ### Directory encryption
 
