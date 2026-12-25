@@ -18,6 +18,8 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Move shared directory grants, native observations and release checks
   to the Test Executor and platform adapters. Check file grants, process
   exit, cleanup and first failure with local controls.
+- [x] Check short BSD mount grants and the reboot credential with local
+  controls. Check Linux prompt ownership and release with local controls.
 - [ ] Check the executor on all hosts. Review any remaining case-specific
   release work against the platform evidence. Check restoration and reports.
 - [x] Select unexecuted host and case keys from verified reports. Keep

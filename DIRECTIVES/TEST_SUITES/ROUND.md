@@ -148,6 +148,11 @@ If the mount check fails before file access, the executor checks the
 worker exit, the exit of each native child and the saved output. A missing
 receipt after file access starts prevents release.
 
+On FreeBSD, OpenBSD and DragonFly BSD, the executor grants one short
+VeraCrypt mount path. Keep the same grant through a planned reboot.
+Verify the parent and the empty mount directory before removal. Remove
+the reboot credential with the original private temporary directory.
+
 For a retained directory mount on FreeBSD or NetBSD, check the original
 open command, private directory, backing filesystem, mount and session
 processes. Require the same grant and no previous close attempt. Use the
@@ -164,6 +169,14 @@ For a retained S03 create, match the original grant and terminal records.
 Check all three process identities before and after native release.
 Require an empty fixture and the original inventory. Do not send a signal
 or repeat the create command.
+
+A Linux prompt check has 60 seconds or the time left for the command,
+whichever is shorter. If a check fails before the first reply on a vault
+reopen, keep the failure. Recovery can interrupt a waiting password
+reader only after the CLI and helper exit. Match the previous close,
+case grant, original terminal, sudo session, executable and arguments.
+Require an idle loop, no mapper and the same reader through a process
+descriptor. Verify terminal closure and process exit before release.
 
 The Linux adapter accepts one new `binfmt_misc` mount on the original
 systemd automount at `/proc/sys/fs/binfmt_misc`. Require the same parent,
