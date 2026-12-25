@@ -75,6 +75,22 @@ python tools/qa/generate_inventory.py --csv --failed-from /path/to/report \
   --output tools/conf/test-selection.csv
 ```
 
+For one CLI cycle, give the full report first. Add each later pilot report
+in order. Use a separate output file. Keep the site configuration, package
+and suite revisions fixed.
+
+```bash
+python tools/qa/generate_inventory.py --csv --config tools/conf/site.toml \
+  --remaining-from FULL_REPORT --remaining-from PILOT_REPORT \
+  --output /srv/build/lurker/workspace/remaining.csv
+```
+
+The generator verifies the unified reports. It marks only `BLOCKED` and
+`NOT RUN` cases. A pass, failure, error or exclusion removes that exact
+host and case key for the cycle. If there are no marks, stop. Verify host
+release before dispatch. Keep the original reports for failure analysis.
+Use the full CLI plan again only after the suite changes.
+
 Run `python tools/qa/generate_inventory.py --csv` to update the example.
 Add `--check` to compare the files without writing.
 

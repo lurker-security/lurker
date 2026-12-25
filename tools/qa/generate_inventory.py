@@ -17,7 +17,7 @@ EXAMPLE_CSV = ROOT.parent / "conf/test-selection.example.csv"
 sys.path.insert(0, str(ROOT.parent / "common/src"))
 
 from lurker_lab.common.inventory import HOST_IDS, default_site_path, load_site
-from lurker_lab.common.records import atomic_bytes, read_json
+from lurker_lab.common.records import atomic_bytes, load_json
 from lurker_lab.suites.planning.catalog import DIMENSIONS
 from lurker_lab.suites.planning.exclusions import load_exclusions
 from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group
@@ -94,26 +94,55 @@ def render(config=None):
     )
 
 
-def selection_csv(config=None, failed_from=None):
-    """Use the same variant keys and assignment status as the HTML catalog."""
-    failed = None
-    if failed_from is not None:
-        from lurker_lab.suites.reports.verify_package import verify_package
+def remaining_keys(reports):
+    """Start with the full report. Subtract terminal results from every pilot."""
+    from lurker_lab.suites.reports.verify_package import verified_report
 
-        verify_package(failed_from)
-        results = read_json(failed_from / "results.json")
-        failed = {row["key"] for row in results["cases"] if row["status"] == "FAIL"}
+    pending = None
+    packages = {}
+    for path in reports:
+        result, files = verified_report(path)
+        expected = "qualification" if pending is None else "pilot"
+        if result["scope"] != "round" or result["kind"] != expected:
+            raise ValueError(f"Use the unified {expected} report for {path}.")
+        revision = (result["suite_commit"], result["product_commit"])
+        rows = {r["key"]: r["status"] for r in result["cases"]}
+        if not revision[1] or "RUNNING" in rows.values():
+            raise ValueError("Use finished reports for one product revision.")
+        if pending is None:
+            baseline = revision
+            pending = set(rows)
+        elif revision != baseline or not pending.issuperset(rows):
+            raise ValueError("The pilot changed revisions or includes a case outside the remaining selection.")
+        for row in result["operations"]:
+            if row["id"] == "B05" and row["data"]:
+                checksum = load_json(files[row["data"]])["artifact_sha256"]
+                if checksum and packages.setdefault(row["host"], checksum) != checksum:
+                    raise ValueError(f"The package changed on {row['host']}.")
+        pending.difference_update(key for key, status in rows.items() if status not in {"BLOCKED", "NOT RUN"})
+        del files
+    return pending
+
+
+def selection_csv(config=None, failed_from=None, remaining_from=None):
+    """Use the same variant keys and assignment status as the HTML catalog."""
+    selected = remaining_keys(remaining_from) if remaining_from else None
+    if failed_from is not None:
+        from lurker_lab.suites.reports.verify_package import verified_report
+
+        results, _ = verified_report(failed_from)
+        selected = {row["key"] for row in results["cases"] if row["status"] == "FAIL"}
     variants = defaultdict(dict)
     for key, recipe in selected_cases(config).items():
         host, code, variant = key.split("/", 2)
         mark = assignment_status(case_group(key), recipe)
         if mark == "eligible":
-            mark = "X" if failed is None or key in failed else ""
-            if failed is not None:
-                failed.discard(key)
+            mark = "X" if selected is None or key in selected else ""
+            if selected is not None:
+                selected.discard(key)
         variants[code, variant][host] = mark
-    if failed:
-        raise ValueError(f"Failed case is no longer eligible. Check {min(failed)}.")
+    if selected:
+        raise ValueError(f"Selected case is no longer eligible. Check {min(selected)}.")
     labels = report_labels()["procedures"]
     output = StringIO()
     writer = csv.DictWriter(output, fieldnames=HEADER, restval="-", lineterminator="\n")
@@ -128,18 +157,22 @@ def main():
     parser.add_argument("--config", type=Path, help="override tools/conf/site.toml for a private inventory")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--csv", action="store_true", help="write the selection matrix")
-    parser.add_argument("--failed-from", type=Path, metavar="REPORT", help="mark failed cases in a verified report")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--remaining-from", type=Path, action="append", metavar="REPORT",
+                        help="mark unexecuted cases from the full report and each later pilot, in order")
+    source.add_argument("--failed-from", type=Path, metavar="REPORT", help="mark failed cases in a verified report")
     parser.add_argument("--check", action="store_true", help="compare without writing")
     args = parser.parse_args()
     output = args.output or (EXAMPLE_CSV if args.csv else DEFAULT_OUTPUT)
-    if args.failed_from and not args.csv:
-        parser.error("use --csv with --failed-from")
-    if output.resolve() == EXAMPLE_CSV and (not args.csv or args.config or args.failed_from):
+    reports = args.failed_from or args.remaining_from
+    if reports and not args.csv:
+        parser.error("use --csv to select cases from reports")
+    if output.resolve() == EXAMPLE_CSV and (not args.csv or args.config or reports):
         parser.error("use a separate --output for a private selection")
     if args.csv:
         if output.resolve() == DEFAULT_OUTPUT:
             parser.error("use a separate --output for the CSV")
-        data = selection_csv(args.config, args.failed_from).encode()
+        data = selection_csv(args.config, args.failed_from, args.remaining_from).encode()
     elif output.resolve() == DEFAULT_OUTPUT:
         if args.config:
             parser.error("use a separate --output for a site inventory")

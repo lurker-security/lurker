@@ -26,7 +26,8 @@ def read_report(files):
     return result
 
 
-def verify_package(root):
+def verified_report(root):
+    """Return the report and its files from one verified read."""
     files = {name: regular_bytes(root, name) for name in tree_files(root)}
     result = read_report(files)
     verify_links(files)
@@ -74,4 +75,9 @@ def verify_package(root):
         raise ValueError("The consolidated results differ from the host reports.")
     if set(files) != required:
         raise ValueError("The report has missing or unrelated files.")
+    return result, files
+
+
+def verify_package(root):
+    result, files = verified_report(root)
     return {key: result[key] for key in ("round", "scope", "verdict", "counts")} | {"verified_files": len(files)}

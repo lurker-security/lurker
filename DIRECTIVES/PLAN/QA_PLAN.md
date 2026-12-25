@@ -10,13 +10,15 @@ See revision `8db0ad243` for the earlier checks.
 
 - [x] Check the module settings. Desktop, physical disk and experimental
   filesystem tests are disabled in `tools/conf/test-modules.toml`.
+- [x] Check CLI help, passphrase generation, Linux FAT32 in each mode,
+  BSD mount path lengths and independent macOS M05 selection.
 - [ ] Compare the CLI cases with the current actions, options, storage
   lifecycle, authority, runtime paths and support catalog. Check the
   case matrix and host exclusions. Keep the original operator CSV.
 - [ ] Move remaining case administration to the Test Executor. Use shared
   adapters for native observations. Check grants, release, installation
   restoration, first failure and host reports.
-- [ ] Select unexecuted host and case keys from verified reports. Keep
+- [x] Select unexecuted host and case keys from verified reports. Keep
   completed results and exclusions. Check the selection with local controls.
 - [ ] Verify the CLI plan, inventory and local controls before dispatch.
 
