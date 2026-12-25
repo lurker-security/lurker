@@ -403,12 +403,14 @@ class CaseResources:
                 grant['processes'] = [binding[role]['pid'] for role in ('worker', 'monitor')]
                 grant['interruption'] = {'binding': binding, 'released': False}
             else:
-                grant['processes'] = fixture.adapter.directory_processes(fixture.vault, fixture.point, fixture.backend, fixture.cipher)
+                grant['processes'] = fixture.directory_processes()
+                if not grant['processes'] and fixture.backend != 'pefs':
+                    raise ValueError('Missing directory worker and monitor')
         except (KeyError, OSError, TypeError, ValueError):
             grant['processes'] = None
-            if first:
-                raise
+            raise
         finally:
+            fixture.processes = grant['processes']
             self.save('active')
 
     def interrupt_directory(self):
@@ -439,7 +441,7 @@ class CaseResources:
                     or mount_root_metadata(fixture.point.lstat()) != fixture.underlay
                     or mount_root_metadata(fixture.vault.lstat()) != fixture.cipher):
                 return
-            current = fixture.adapter.directory_processes(fixture.vault, fixture.point, fixture.backend, fixture.cipher)
+            current = fixture.directory_processes()
             original = self.record['directory'].get('processes', current)
             if (not original or current and current != original
                     or any(fixture.adapter.process(pid, fixture.probe) != {'absent': True} for pid in original)):
@@ -460,12 +462,15 @@ class CaseResources:
         if not state['mounted'] and not state['sessions']:
             if mount_root_metadata(fixture.point.lstat()) != fixture.underlay:
                 state['underlay_changed'] = True
+            elif not fixture.processes_exited():
+                state['processes_unresolved'] = True
             else:
                 grant = self.record['directory']
                 if getattr(fixture, 'interrupted_mount', None) is not None:
                     grant['interruption']['released'] = True
                     fixture.interrupted_mount = None
                 fixture.original_mount = None
+                fixture.processes = ()
                 grant['mount'] = None
                 self.save('active')
         return state

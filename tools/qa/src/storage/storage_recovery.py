@@ -131,6 +131,7 @@ def resume_directory(request, work, record, case, identity, inputs, intent):
     fixture.backing = request['directory']
     fixture.vault = Path(fixture.backing['directory']['path']) / 'vault'
     fixture.underlay, fixture.cipher, fixture.original_mount = grant['underlay'], grant['cipher'], grant.get('mount')
+    fixture.processes = grant.get('processes', ())
     terminal = request['terminal']
     fixture.reopen = '--method' not in terminal['argv']
     if (fixture.transaction != grant['transaction'] or fixture.transaction != request['transaction']

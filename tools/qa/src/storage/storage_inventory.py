@@ -181,8 +181,9 @@ class PlatformAdapter:
     def directory_state(self, vault, point, probe=None):
         return {'mounted': self.mount_present(point, probe), 'sessions': len(case_sessions(vault, point))}
 
-    def directory_processes(self, vault, point, backend, cipher):
-        sessions = case_sessions(vault, point)
+    def directory_processes(self, vault, point, backend, cipher, *, sessions=None):
+        if sessions is None:
+            sessions = case_sessions(vault, point)
         if not sessions:
             return []
         [session] = sessions

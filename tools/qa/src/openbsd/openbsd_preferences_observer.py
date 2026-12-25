@@ -26,7 +26,7 @@ def observe_openbsd_preferences(request, *, allow_confirmed_reboot=False):
     vault, mountpoint = openbsd_preferences_paths(request['transaction'])
     if request['action'] == 'mount':
         return observe_openbsd_mount({'schema': 1, 'lock': owner, 'path': str(mountpoint)}, **boot_options)
-    result = bsd_preferences_sessions(vault, mountpoint, owner, root_path)
+    result = bsd_preferences_sessions(vault, mountpoint, owner, root_path, extra_fields=("process", "supervisor"))
     guard_owner(owner, **boot_options)
     return result
 

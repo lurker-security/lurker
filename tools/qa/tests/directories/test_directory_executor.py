@@ -125,6 +125,20 @@ class DirectoryExecutorTests(unittest.TestCase):
         self.assertEqual(self.events, ['prepare', 'retire'])
         self.assertFalse(self.life.point.exists())
 
+    def test_a_live_monitor_prevents_retiring_the_backing_after_detach(self):
+        self.life.adapter.process.side_effect = lambda pid, _: {'absent': True} if pid == 101 else {'pid': 102}
+        result = self.execute('success')
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
+        self.assertTrue(result['steps'][-1]['observed']['processes_unresolved'])
+        self.assertEqual(self.events, ['prepare'])
+        self.assertFalse(self.case.resources.isolated)
+
+    def test_missing_process_identity_cannot_authorize_release(self):
+        self.life.adapter.directory_processes.side_effect = ValueError('no original session')
+        result = self.execute('success')
+        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
+        self.assertNotIn('retire', self.events)
+
     def test_crash_before_an_observation_rechecks_native_identity_and_closes_first(self):
         result = self.execute('crash')
         self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'clean'))

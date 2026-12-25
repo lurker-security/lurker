@@ -51,7 +51,8 @@ class LinuxFolderRecoveryTests(unittest.TestCase):
         life.storage_restored = lambda before, after: before == after
         life.mounted, life.session_remains = table.exists, table.exists
         life.adapter = SimpleNamespace(directory_state=lambda *args: dict(mounted=table.exists(), sessions=int(table.exists())),
-                                       directory_processes=lambda *args: [101, 102])
+                                       directory_processes=lambda *args: [101, 102],
+                                       process=lambda *_: {'absent': True})
         life.observe_mount = lambda: {'mountpoint': str(life.point), 'mount_id': table.read_text()}
         life.session_root = lambda: root
         life.session_binding = lambda: {'name': 'session-101-1', 'worker': {'pid': 101}, 'monitor': {'pid': 102}}

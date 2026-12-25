@@ -32,6 +32,17 @@ class StorageInventoryControls(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     directory_runtime()
 
+    def test_openbsd_processes_come_only_from_the_bound_administrator_record(self):
+        observer = ADAPTERS["OpenBSD"]
+        source = {"device": 3, "inode": 91}
+        session = dict(source="/vault", mountpoint="/point", backend="cryfs", source_identity=source,
+                       process={"pid": 900}, supervisor={"pid": 801})
+        with patch("lurker_lab.suites.storage.storage_inventory.case_sessions", side_effect=AssertionError()):
+            rows = observer.directory_processes("/vault", "/point", "cryfs", source, sessions=[session])
+            self.assertEqual(rows, [900, 801])
+            with self.assertRaises(ValueError):
+                observer.directory_processes("/vault", "/other", "cryfs", source, sessions=[session])
+
     def test_unsafe_parent_blocks_observation(self):
         with (tempfile.TemporaryDirectory() as name,
               patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=name))):

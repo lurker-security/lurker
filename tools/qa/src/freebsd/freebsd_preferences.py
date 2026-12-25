@@ -223,6 +223,7 @@ class FreeBSDPreferences(DirectoryPreferences):
             [session] = case_sessions(self.vault, self.point)
             if (session['backend'] != self.backend or session['source'] != str(self.vault) or session['mountpoint'] != str(self.point)
                     or session['source_identity'] != {name: self.cipher[name] for name in ('device', 'inode')}
+                    or session['mounted_directory'] != {name: current['root'][name] for name in ('device', 'inode')}
                     or not registered_mount_matches(session['mount_identity'], current)):
                 raise ValueError('FreeBSD session differs from the native folder mount')
         return current

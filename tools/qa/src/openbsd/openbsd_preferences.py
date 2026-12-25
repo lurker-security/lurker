@@ -78,6 +78,11 @@ class OpenBSDPreferences(DirectoryPreferences):
             raise ValueError('OpenBSD preferences observer requires the original mountpoint')
         return self.read('mount')
 
+    def directory_processes(self):
+        # OpenBSD keeps the caller's session in the privileged runtime.
+        return self.adapter.directory_processes(self.vault, self.point, self.backend, self.cipher,
+                                                sessions=self.read('sessions')['sessions'])
+
     def session_remains(self):
         return bool(self.read('sessions')['sessions'])
 

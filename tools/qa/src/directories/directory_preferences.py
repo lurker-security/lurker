@@ -184,6 +184,7 @@ class DirectoryPreferences:
     reopen = False
     underlay = None
     original_mount = None
+    processes = ()
 
     def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
         self.case, self.inputs, self.identity = case, inputs, identity
@@ -219,6 +220,13 @@ class DirectoryPreferences:
 
     def inventory(self, label, *, cleanup=False):
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
+
+    def directory_processes(self):
+        return self.adapter.directory_processes(self.vault, self.point, self.backend, self.cipher)
+
+    def processes_exited(self):
+        return self.processes is not None and all(
+            self.adapter.process(pid, self.probe) == {'absent': True} for pid in self.processes)
 
     def session_remains(self):
         return self.vault is not None and bool(case_sessions(self.vault, self.point))
@@ -441,6 +449,12 @@ class DirectoryPreferences:
         observed = self.observe_mount()
         if self.original_mount is not None and observed != self.original_mount:
             return False
+        if self.original_mount is None or self.processes is None:
+            # The case stopped before it could report the mount or its processes.
+            # Observe both again. A journal alone cannot authorize release.
+            self.processes = self.directory_processes()
+            if not self.processes and self.backend != 'pefs':
+                return False
         case = self.case
         result = case.cleanup_operation('preferences-close-owned', self.close_argv(), case.work, self.environment)
         return result['exit'] == 0 and not case.retained
@@ -460,6 +474,9 @@ class DirectoryPreferences:
                 close = self.close_owned_mount if mounted else self.close_pending_session
                 if not close() or self.mounted() or self.session_remains():
                     return retired, stable
+            if not self.processes_exited():
+                case.add_evidence('directory-processes-unresolved', {'pids': self.processes})
+                return retired, stable
             if self.underlay is not None and mount_root_metadata(self.point.lstat()) != self.underlay:
                 return retired, stable
             retired = self.backing_action('retire', 'preferences-retire-backing', cleanup=True)['status'] == 'retired'
