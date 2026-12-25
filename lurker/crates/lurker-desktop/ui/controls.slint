@@ -146,7 +146,7 @@ export component Selector inherits Rectangle {
         padding-left: (root.compact ? 10px : 14px) * Style.z;
         padding-right: (root.compact ? 8px : 13px) * Style.z;
         Text {
-            text: root.value == "luks2" ? "LUKS2" : root.value == "luks1" ? "LUKS1" : root.value == "veracrypt" ? "VeraCrypt" : root.value == "openssl" ? "OpenSSL CMS" : root.value == "gnupg" ? "GnuPG" : root.value;
+            text: root.value == "luks2" ? "LUKS2" : root.value == "luks1" ? "LUKS1" : root.value == "veracrypt" ? "VeraCrypt" : root.value == "openssl" ? "OpenSSL" : root.value == "gnupg" ? "GnuPG" : root.value;
             font-size: (root.compact ? 14px : 15px) * Style.z; font-weight: root.action ? 600 : 500;
             color: root.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
         }

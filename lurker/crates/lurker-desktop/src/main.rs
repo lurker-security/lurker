@@ -953,6 +953,7 @@ mod tests {
         bind(&w);
         w.show().unwrap();
         w.invoke_change_tab(2);
+        assert!(w.get_method_labels().iter().map(|m| m.to_string()).eq(["age", "GnuPG", "OpenSSL"]));
         assert_eq!(
             w.get_actions().iter().map(|e| e.title.to_string()).collect::<Vec<_>>(),
             ["Encrypt", "Decrypt", "Recipients", "Metadata"]

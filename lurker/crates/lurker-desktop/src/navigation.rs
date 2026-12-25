@@ -137,7 +137,7 @@ pub fn method_label(method: &str) -> &str {
         "cryptomator" => "Cryptomator",
         "pefs" => "PEFS",
         "gnupg" => "GnuPG",
-        "openssl" => "OpenSSL CMS",
+        "openssl" => "OpenSSL",
         _ => method,
     }
 }
