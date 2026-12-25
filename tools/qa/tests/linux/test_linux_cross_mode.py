@@ -23,6 +23,48 @@ class CrossModeTests(unittest.TestCase):
         self.assertEqual(case.failed_open, dict(mode="privileged", exit=1, error_terms=["Permission denied"]))
         case.run.assert_called_once_with(case.mount_argv("privileged"))
 
+    def test_unlock_only_binds_the_raw_session_then_closes_by_original_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            case = CrossMode("lurker", "sudo", "losetup", root, root / "tmp")
+            case.mounts["unprivileged"].mkdir(mode=0o700)
+            with case.source.open("wb") as file:
+                file.truncate(512 * 1024**2)
+            case.source.chmod(0o600)
+            info = case.source.stat()
+            case.claim = info.st_dev, info.st_ino
+            session = root / "userspace/volume-control"
+            session.mkdir(parents=True)
+            evidence = session / "session.json"
+            evidence.touch(mode=0o600)
+            record = dict(source=str(case.source), source_device=info.st_dev, source_inode=info.st_ino,
+                          mountpoint=str(session.parent / "unmounted"), filesystem_mount_id=None,
+                          raw_mount_id=12, owner_uid=os.getuid(), provider="veracrypt4", readonly=False,
+                          filesystem=None, process=None)
+            raw = (session / "raw/.veracrypt_aux_mnt1", (12, "0:9", "fuse.veracrypt", "source", ["rw"]))
+            case.login_sessions = Mock(return_value=[evidence])
+            case.loop_records = Mock(return_value=[])
+            case.run = Mock(return_value=subprocess.CompletedProcess([], 0))
+            case.closed = Mock(return_value=True)
+            with patch("lurker_lab.suites.linux.linux_cross_mode_control.mounts") as mounts:
+                for change in ({"filesystem_mount_id": 8}, {"raw_mount_id": 13}, {"source_inode": 0},
+                               {"process": 700}, {"mountpoint": "/elsewhere"}):
+                    evidence.write_text(json.dumps(record | change))
+                    mounts.return_value = [raw]
+                    with self.assertRaises(ValueError):
+                        case.finish_login_close(None)
+                evidence.write_text(json.dumps(record))
+                mounts.return_value = [raw, (case.mounts["unprivileged"], raw[1])]
+                with self.assertRaises(ValueError):
+                    case.finish_login_close(None)
+                case.run.assert_not_called()
+                mounts.side_effect = [[raw], []]
+                self.assertTrue(case.sequential("unprivileged", unlock=True))
+                opened, closed = [call.args[0] for call in case.run.call_args_list]
+                self.assertEqual(opened, ["lurker", "open", "--method", "veracrypt", "--mode", "unprivileged",
+                                          "--no-mount", "--key-file", str(case.key), str(case.source)])
+                self.assertEqual(closed, ["lurker", "close", "--method", "veracrypt", str(case.source)])
+
     def test_capacity_reserves_fixture_space_on_the_assigned_work_filesystem(self):
         with patch("lurker_lab.suites.planning.capacity.allocation_capacity", return_value={"ready": False}) as measure:
             record = case_capacity({"result_root": "/reports"}, "/assigned/work",

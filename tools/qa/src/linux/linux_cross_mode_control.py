@@ -14,6 +14,7 @@ STEPS = (
     "login-user-open-and-write",
     "privileged-reopen-and-read",
     "login-user-reopen-and-read",
+    "login-user-unlock-without-mount",
     "concurrent-open-single-owner",
     "concurrent-owner-read",
     "all-owned-resources-closed",
@@ -190,12 +191,13 @@ class CrossMode:
         return False
 
     def finish_login_close(self, reference):
-        """Close only the remaining raw mount of the verified login session."""
+        """Close a verified raw mount after unlock or partial filesystem close."""
+        unlock = reference is None
         target = self.mounts["unprivileged"]
         info = self.source.lstat()
         sessions = self.login_sessions()
         if (len(sessions) != 1 or sessions[0].resolve(strict=True) != sessions[0]
-                or reference[2:] != self.claim or self.claim != (info.st_dev, info.st_ino)
+                or (not unlock and reference[2:] != self.claim) or self.claim != (info.st_dev, info.st_ino)
                 or info.st_mode != 0o100600 or info.st_uid != os.getuid() or info.st_nlink != 1
                 or info.st_size != 512 * 1024**2 or self.loop_records()):
             raise ValueError("The original VeraCrypt source changed.")
@@ -205,9 +207,12 @@ class CrossMode:
                 or record.st_nlink != 1 or record.st_size > 65536):
             raise ValueError("The login session record changed.")
         session = json.loads(path.read_bytes())
+        if unlock:
+            reference = (None, session["raw_mount_id"])
         expected = dict(source=str(self.source), source_device=info.st_dev, source_inode=info.st_ino,
-                        mountpoint=str(target), filesystem_mount_id=reference[0], raw_mount_id=reference[1],
-                        filesystem="ext4", owner_uid=os.getuid(), provider="veracrypt4", readonly=False)
+                        mountpoint=str(path.parent.parent / "unmounted" if unlock else target),
+                        filesystem_mount_id=reference[0], raw_mount_id=reference[1],
+                        filesystem=None if unlock else "ext4", owner_uid=os.getuid(), provider="veracrypt4", readonly=False)
         raw = path.parent / "raw/.veracrypt_aux_mnt1"
 
         def remaining():
@@ -215,23 +220,28 @@ class CrossMode:
                     or p.is_relative_to(path.parent.parent) or p.is_relative_to(target)]
 
         active = remaining()
-        if (any(session.get(name) != value for name, value in expected.items()) or session["readonly"] is not False
+        if (any(session[name] != value for name, value in expected.items()) or session["readonly"] is not False
+                or (unlock and session["process"] is not None)
                 or len(active) != 1 or active[0][0] != raw or active[0][1][0] != reference[1]
                 or active[0][1][2] != "fuse.veracrypt" or "rw" not in active[0][1][4]
                 or target.lstat().st_mode != 0o40700 or target.lstat().st_uid != os.getuid()):
             raise ValueError("The remaining mount differs from the recorded login session.")
-        result = self.run(self.command("close", "unprivileged", target))
+        result = self.run(self.command("close", "unprivileged", self.source if unlock else target))
         return (result.returncode == 0 and not remaining() and self.source.lstat()[:7] == info[:7]
                 and self.closed())
 
-    def sequential(self, mode, *, write=False):
+    def sequential(self, mode, *, write=False, unlock=False):
         from ..interfaces.product_errors import error_terms
 
-        status = self.run(self.mount_argv(mode))
+        argv = (self.command("open", mode, "--mode", mode, "--no-mount", "--key-file", self.key, self.source)
+                if unlock else self.mount_argv(mode))
+        status = self.run(argv)
         if status.returncode != 0:
             self.failed_open = dict(mode=mode, exit=status.returncode,
                                     error_terms=error_terms(status.stdout + b"\n" + status.stderr))
             return False
+        if unlock:
+            return self.finish_login_close(None)
         matched = self.payload(mode, write=write)
         return self.close(mode) and matched
 
@@ -256,6 +266,7 @@ class CrossMode:
         yield self.sequential("unprivileged", write=True)
         yield self.sequential("privileged")
         yield self.sequential("unprivileged")
+        yield self.sequential("unprivileged", unlock=True)
         winner = self.race()
         yield winner is not None
         yield self.payload(winner)
