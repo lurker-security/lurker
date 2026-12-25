@@ -273,6 +273,9 @@ class PublicEvidenceTests(unittest.TestCase):
         case.first_step = "namespace-payload-move-file-between-parents"
         self.assertEqual(report("namespace-payload-observation", {"receipt": receipt}),
                          "Rename succeeded. Reading the new name returned errno 2.")
+        action["observation"]["operation"] = "stat-held-file"
+        self.assertEqual(report("namespace-payload-observation", {"receipt": receipt}),
+                         "Rename succeeded. fstat on the open file returned errno 2.")
         action["observation"]["native_errno"] = "private-name"
         self.assertIsNone(report("namespace-payload-observation", {"receipt": receipt}))
 

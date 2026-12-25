@@ -52,6 +52,23 @@ class NamespaceDirectoryControls(unittest.TestCase):
         self.assertEqual(parent.read('before')[1]['sha256'],original['sha256'])
         self.assertEqual(parent.read('sentinel')[1]['sha256'],sentinel['sha256'])
 
+    def test_rename_reports_failure_to_stat_the_original_descriptor(self):
+        parent = self.directory()
+        original = parent.create('before', b'fixed original')
+        verified = parent.verified_file('before', original)
+        fstat = os.fstat
+
+        def stat_file(fd):
+            if fd == verified[0] and (self.root / parent.name / 'after').exists():
+                raise FileNotFoundError(errno.ENOENT, 'private path')
+            return fstat(fd)
+
+        with (patch.object(parent, 'verified_file', return_value=verified),
+              patch.object(os, 'fstat', stat_file), self.assertRaises(PayloadMismatch) as caught):
+            parent.rename_file('before', parent, 'after', original)
+        self.assertEqual(caught.exception.observation, {'operation': 'stat-held-file',
+                         'rename_completed': True, 'old_name_absent': True, 'native_errno': errno.ENOENT})
+
     def test_only_netbsd_and_dragonfly_msdos_allow_a_relocated_inode_on_the_held_file(self):
         attempts = [('NetBSD', 'msdos', True, True), ('NetBSD', 'ffs', True, False),
                     ('NetBSD', 'msdos', False, False), ('DragonFly', 'msdos', True, True),

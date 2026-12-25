@@ -88,13 +88,15 @@ class NamespaceDirectory(PayloadDirectory):
             os.fsync(self.descriptor)
             if target is not self:os.fsync(target.descriptor)
             self.absent(name)
+            operation = 'read-renamed-file'
             try:
                 received,after=target.read(destination, after_rename=True)
+                operation = 'stat-held-file'
+                held = payload_file_record(os.fstat(descriptor))
             except OSError as error:
                 raise PayloadMismatch({'rename_completed': True, 'old_name_absent': True,
-                                       'operation': 'read-renamed-file', 'native_errno': error.errno},
-                                      'namespace target could not be read after rename') from error
-            held=payload_file_record(os.fstat(descriptor))
+                                       'operation': operation, 'native_errno': error.errno},
+                                      'namespace file verification failed after rename') from error
             # NetBSD and DragonFly derive file inodes from MSDOS directory
             # entries. The held file must still match the new entry.
             changed_by_rename = {'sha256', 'ctime_ns'}

@@ -207,10 +207,13 @@ def rename_diagnosis(case, bundle, stem):
         match last:
             case {"errno": number} if type(number) is int and 0 < number <= 4095:
                 return f"The rename check returned errno {number}."
-            case {"observation": {"operation": "read-renamed-file", "rename_completed": True,
+            case {"observation": {"operation": check, "rename_completed": True,
                                   "old_name_absent": True, "native_errno": number}}:
                 if type(number) is int and 0 < number <= 4095:
-                    return f"Rename succeeded. Reading the new name returned errno {number}."
+                    if check == "read-renamed-file":
+                        return f"Rename succeeded. Reading the new name returned errno {number}."
+                    if check == "stat-held-file":
+                        return f"Rename succeeded. fstat on the open file returned errno {number}."
             case {"observation": {"bytes_match": True, "before_rename": {"mtime_ns": before},
                                   "after_rename": {"mtime_ns": after}}}:
                 if type(before) is int and type(after) is int and before != after:
