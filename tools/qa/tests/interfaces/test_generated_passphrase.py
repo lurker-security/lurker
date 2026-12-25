@@ -23,6 +23,17 @@ class GeneratedPassphraseTests(unittest.TestCase):
             with self.subTest(data=data):
                 self.assertFalse(generated_passphrase_valid(data))
 
+    def test_custom_profiles_require_exact_sets_length_and_one_line(self):
+        sample = b"Ab1! " * 3 + b" "
+        for profile, value in (("generated-digits", b"5"), ("generated-length", b"-_" * 2048),
+                               ("generated-mixed", sample)):
+            self.assertTrue(generated_passphrase_valid(value + b"\r\n", profile))
+            for bad in (value[:-1], value + b"X", value + b"\n", b"\x00" * len(value)):
+                self.assertFalse(generated_passphrase_valid(bad + b"\n", profile))
+        for char in (b"A", b"b", b"1", b"!", b" "):
+            self.assertFalse(generated_passphrase_valid(sample.replace(char, b"9" if char != b"1" else b"!") + b"\n",
+                                                        "generated-mixed"))
+
     def test_profile_cannot_enable_public_or_arbitrary_capture(self):
         for withhold, profile in ((False, "generated-passphrase"), (True, "arbitrary"), (True, True)):
             with self.subTest(profile=profile), self.assertRaises(ValueError):

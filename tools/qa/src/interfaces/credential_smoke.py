@@ -6,6 +6,7 @@ import stat
 
 from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
+from .generated_passphrase import PASSPHRASES
 from .credential_recipe import credential_smoke_recipe
 from .helper_recipe import helper_system
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
@@ -54,11 +55,13 @@ def credential_smoke(case, inputs, identity, state):
         case.check("keyfile-create-exit", result["exit"])
         original = keyfile_snapshot(keyfile)
         case.check("keyfile-private-32-bytes", original is not None)
-        result = case.private_operation("passphrase", [binary, "generatePassphrase"], case.work, environment, inputs,
-                                        output_profile="generated-passphrase")
-        terminal_check(case, "passphrase-terminal-protocol", result)
-        case.check("passphrase-exit", result["exit"])
-        case.check("passphrase-format", result["generated_passphrase_valid"])
+        for profile, options in PASSPHRASES.items():
+            label = profile.removeprefix("generated-")
+            result = case.private_operation(label, [binary, "generatePassphrase", *options], case.work,
+                                            environment, inputs, output_profile=profile)
+            terminal_check(case, label + "-terminal-protocol", result)
+            case.check(label + "-exit", result["exit"])
+            case.check(label + "-format", result["generated_passphrase_valid"])
         # Measure ctime around the refused operation itself, without a test
         # read or descriptor close between those two metadata observations.
         before_repeat = fields(keyfile.lstat())
@@ -66,6 +69,7 @@ def credential_smoke(case, inputs, identity, state):
                                         case.work, environment, inputs)
         terminal_check(case, "keyfile-repeat-terminal-protocol", result)
         case.check("keyfile-repeat-exit", result["exit"])
+        case.check("keyfile-repeat-diagnostic", result["diagnostics"]["existing"])
         after_repeat = fields(keyfile.lstat()) if os.path.lexists(keyfile) else None
         repeated = keyfile_snapshot(keyfile)
         # Record only comparisons. Neither bytes nor a key digest belong in receipts.

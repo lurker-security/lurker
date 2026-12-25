@@ -105,8 +105,8 @@
       "The form must prevent creation. No vault or helper request can remain."
     ],
     "S08": [
-      "Generate a key file and a passphrase. Repeat the request for the same key file.",
-      "Check the length, encoding and access mode. Preserve the first file. Keep secrets out of the report."
+      "Generate a key file and passphrases with default and custom options. Try the same key file again.",
+      "Check length, character sets, encoding, access mode and the refusal. Preserve the first file. Keep secrets out of the report."
     ],
     "S09": [
       "Use the specified desktop controls and capture the visible window at each required step.",

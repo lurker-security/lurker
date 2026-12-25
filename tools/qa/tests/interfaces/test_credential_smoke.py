@@ -14,11 +14,16 @@ import test_workspace as fixtures
 
 CLI = '''import base64,os,pathlib,sys
 if sys.argv[1]=='generatePassphrase':
+ if sys.argv[2:]==['--length=1','--numbers']: print('8');raise SystemExit(0)
+ if sys.argv[2:]==['--length','4096']: print('Z_'*2048);raise SystemExit(0)
+ if sys.argv[2:]==['--length','16','--uppercase','--lowercase','--numbers','--special-characters','--space']:
+  print('Aa0! '*3+' ');raise SystemExit(0)
  print(base64.urlsafe_b64encode(bytes(range(32))).rstrip(b'=').decode());raise SystemExit(0)
 path=pathlib.Path(sys.argv[2])
 if path.exists():
  # REPEAT
- raise SystemExit(2)
+ print('lurker: Key file destination already exists.',file=sys.stderr)
+ raise SystemExit(1)
 fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
 os.write(fd,bytes(range(32)));os.close(fd)
 # CREATED
@@ -55,18 +60,25 @@ class CredentialSmokeTests(unittest.TestCase):
             for path in root.rglob("*"):
                 if path.is_file():
                     self.assertNotIn(bytes(range(32)), path.read_bytes())
+                    self.assertNotIn(b"Aa0! " * 3, path.read_bytes())
+                    self.assertNotIn(b"Z_" * 2048, path.read_bytes())
                     self.assertNotIn(b"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8", path.read_bytes())
         return result, case
 
     def test_native_script_checks_all_credential_assertions_and_removes_private_files(self):
         result, _ = self.execute()
         self.assertEqual(result["status"], "PASS")
-        self.assertEqual(len(result["steps"]), 12)
+        self.assertEqual(len(result["steps"]), 22)
 
     def test_bad_passphrase_format_is_a_failed_assertion_with_clean_private_files(self):
         self.binary.write_text(self.binary.read_text().replace("print(base64.urlsafe_b64encode(bytes(range(32))).rstrip(b'=').decode())", "print('invalid')"))
         result, _ = self.execute()
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "passphrase-format"))
+
+    def test_unrelated_failure_is_not_a_keyfile_refusal(self):
+        self.binary.write_text(self.binary.read_text().replace("Key file destination already exists.", "Other error."))
+        result, _ = self.execute()
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "keyfile-repeat-diagnostic"))
 
     def test_nonzero_repeat_that_damages_the_keyfile_cannot_pass(self):
         self.binary.write_text(self.binary.read_text().replace("# REPEAT", "path.write_bytes(b'x'*32)"))
@@ -90,8 +102,9 @@ class CredentialSmokeTests(unittest.TestCase):
         result, case = self.execute("macos")
         self.assertEqual(result["status"], "PASS")
         self.assertTrue((case.work / "keyfile-repeat").is_dir())
-        self.assertEqual([step["id"] for step in result["steps"][7:10]],
-                         ["keyfile-repeat-terminal-protocol", "keyfile-repeat-exit", "keyfile-original-preserved"])
+        self.assertEqual([step["id"] for step in result["steps"][-6:-2]],
+                         ["keyfile-repeat-terminal-protocol", "keyfile-repeat-exit",
+                          "keyfile-repeat-diagnostic", "keyfile-original-preserved"])
 
     def test_mac_rejects_a_successful_second_creation_even_if_bytes_match(self):
         self.binary.write_text(self.binary.read_text().replace("# REPEAT", "raise SystemExit(0)"))
@@ -116,7 +129,7 @@ class CredentialSmokeTests(unittest.TestCase):
             self.assertEqual(recipe["key"].split("/")[7], "cli")
             self.assertEqual(recipe["requires"][0].split("/")[1], "B05")
             self.assertTrue(recipe["key"].endswith("/default"))
-            self.assertEqual(len(recipe["assertions"]), 12)
+            self.assertEqual(len(recipe["assertions"]), 22)
 
 
 if __name__ == "__main__":
