@@ -1,5 +1,6 @@
 """Bounded public payload I/O relative to a held, rechecked mount descriptor."""
 
+import errno
 import hashlib
 import inspect
 import os
@@ -80,6 +81,21 @@ def payload_name(name):
     if not isinstance(name,str) or not name or name in {'.','..'} or '/' in name or any(ord(c)<32 for c in name):
         raise ValueError('payload entry requires one fixed filename')
     return name
+
+
+def sync_directory(guard, descriptor):
+    try:
+        os.fsync(descriptor)
+    except OSError as error:
+        mount = guard.expected
+        if (error.errno != errno.EINVAL or descriptor != guard.descriptor
+                or (mount['system'], mount.get('filesystem')) != ('DragonFly', 'msdos')):
+            raise
+        # DragonFly msdosfs flushes the FAT but rejects the VROOT entry.
+        # Require a complete sync on the same mount through the payload directory.
+        with PayloadDirectory(guard) as payload:
+            payload.sync()
+        return dict(synced=True, root_errno=error.errno, method='msdos-payload-directory')
 
 
 class PayloadDirectory:
@@ -233,8 +249,9 @@ class PayloadDirectory:
 
     def sync(self, root=False):
         self.check(True)
-        os.fsync(self.guard.descriptor if root else self.descriptor)
+        result = sync_directory(self.guard, self.guard.descriptor if root else self.descriptor)
         self.check(True)
+        return result
 
     def close(self):
         if self.descriptor is not None:

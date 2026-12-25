@@ -77,6 +77,15 @@ Use `run_payload_phase()` for the fixed ordered actions and durable JSON receipt
 The write phase has 14 actions. The append phase has 18 actions. The verify phase has 9 actions.
 Before append, verify all four original files. Append the fixed page bytes and create `second.txt` exclusively.
 Sync each changed file, the payload directory, and the mount root. Read and compare all required bytes.
+
+On DragonFly BSD 6.4, the MSDOS driver flushes the FAT and returns
+`EINVAL` for the root directory entry. Record this result. Require a
+successful sync on the same mount through the checked payload directory.
+Keep the normal close, reopen and data checks. All other sync errors fail.
+
+- https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/DragonFly_RELEASE_6_4/sys/vfs/msdosfs/msdosfs_vnops.c
+- https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/DragonFly_RELEASE_6_4/sys/vfs/msdosfs/msdosfs_denode.c
+
 Store the phase journal outside the tested mount, on a different filesystem.
 Keep the first failed action and completed prefix. Refuse a repeated journal path.
 Keep unexpected entries and failed payloads until an authorized, identity-checked retirement.

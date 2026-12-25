@@ -34,6 +34,30 @@ class PayloadFileControls(unittest.TestCase):
             self.assertEqual(os.stat(self.root/PAYLOAD_DIRECTORY).st_mode & 0o777,0o700)
             self.assertEqual(os.stat(self.root/PAYLOAD_DIRECTORY/'page.txt').st_mode & 0o777,0o600)
 
+    def test_only_dragonfly_msdos_root_einval_uses_a_second_held_directory(self):
+        import errno
+        from lurker_lab.suites.storage.payload_files import sync_directory
+
+        invalid = OSError(errno.EINVAL, 'no root entry')
+        io = OSError(errno.EIO, 'write failure')
+        with (PayloadDirectory(self.guard, create=True) as payload,
+              patch.dict(self.guard.expected, system='DragonFly', filesystem='msdos'),
+              patch.object(self.guard, 'check'), patch('os.fsync', side_effect=[invalid, None]) as sync):
+            proof = payload.sync(root=True)
+            self.assertEqual(proof, dict(synced=True, root_errno=errno.EINVAL, method='msdos-payload-directory'))
+            self.assertEqual(sync.call_count, 2)
+            self.assertNotEqual(sync.call_args.args[0], self.guard.descriptor)
+            for descriptor, errors in ((self.guard.descriptor, [io]), (payload.descriptor, [invalid]),
+                                       (self.guard.descriptor, [invalid, io])):
+                sync.side_effect = errors
+                with self.assertRaises(OSError) as failed:
+                    sync_directory(self.guard, descriptor)
+                self.assertIs(failed.exception, errors[-1])
+            for change in (dict(system='NetBSD'), dict(filesystem='ufs')):
+                sync.side_effect = [invalid]
+                with patch.dict(self.guard.expected, change), self.assertRaises(OSError):
+                    payload.sync(root=True)
+
     def test_existing_payload_and_existing_entry_are_preserved(self):
         with PayloadDirectory(self.guard,True) as payload:
             payload.create('sentinel',b'original')

@@ -6,7 +6,7 @@ import stat
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.storage.mounted_identity import MountGuard
-from lurker_lab.suites.storage.payload_files import PayloadDirectory, PayloadMismatch, payload_file_record, payload_name
+from lurker_lab.suites.storage.payload_files import PayloadDirectory, PayloadMismatch, payload_file_record, payload_name, sync_directory
 
 
 def namespace_file_identity(mount, record):
@@ -32,7 +32,7 @@ class NamespaceDirectory(PayloadDirectory):
         self.descriptor=os.open(name,os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,dir_fd=parent.descriptor)
         try:
             self.check(True)
-            os.fsync(parent.descriptor)
+            sync_directory(self.guard, parent.descriptor)
         except BaseException:
             self.close()
             raise
@@ -119,7 +119,7 @@ class NamespaceDirectory(PayloadDirectory):
         old=self.name
         os.rename(old,destination,src_dir_fd=self.parent.descriptor,dst_dir_fd=self.parent.descriptor)
         self.name=destination
-        os.fsync(self.parent.descriptor)
+        sync_directory(self.guard, self.parent.descriptor)
         self.parent.absent(old)
         self.check(True)
         return {'root':self.original,'old_name_absent':True,'parent_synced':True}
@@ -148,7 +148,7 @@ class NamespaceDirectory(PayloadDirectory):
         if mount_root_metadata(os.stat(self.name,dir_fd=self.parent.descriptor,follow_symlinks=False))!=self.original:
             raise ValueError('namespace directory changed before removal')
         os.rmdir(self.name,dir_fd=self.parent.descriptor)
-        os.fsync(self.parent.descriptor)
+        sync_directory(self.guard, self.parent.descriptor)
         self.parent.check(True)
         try:os.stat(self.name,dir_fd=self.parent.descriptor,follow_symlinks=False)
         except FileNotFoundError:return {'root':self.original,'absent':True,'parent_synced':True}
