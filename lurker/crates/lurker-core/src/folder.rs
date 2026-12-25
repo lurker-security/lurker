@@ -1642,6 +1642,20 @@ fn unmount_generic(runtime: &Runtime, c: UnmountCommand, output: Output, source_
         if result.status.success() {
             break;
         }
+        #[cfg(target_os = "macos")]
+        if darwin_fuse_t_fskit_mount(&identity)
+            && session.process.as_ref().is_some_and(|p| matches!(alive(p), Ok(false)))
+        {
+            // FSKit can take a few seconds to detach after the worker exits.
+            // Wait only for this mount. The final check rejects any replacement.
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(5)
+                && mount_identity(&session.mountpoint)?.as_ref() == Some(&identity)
+            {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            break;
+        }
         if !retry_busy || !darwin_unmount_busy(&result.stderr) {
             return Err(AppError::new(
                 "Directory is busy or native unmount failed; session preserved. Close consumers and retry.",
