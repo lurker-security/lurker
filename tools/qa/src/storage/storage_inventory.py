@@ -222,6 +222,16 @@ def adapter_for(identity):
     return ADAPTERS[identity.system]
 
 
+def idle_session_tracking(case, identity, label, *, required=False):
+    """Check for records without listing, pruning or publishing another session."""
+    state = adapter_for(identity).session_tracking()
+    case.add_evidence(label, {'state': state})
+    idle = state in ('absent', 'empty')
+    if required and not idle:
+        case.block('setup', {'capability': 'idle-session-tracking', 'available': False, 'state': state})
+    return idle
+
+
 def restored(system, before, after, *, key=None):
     return ADAPTERS[system].restored(before, after, key=key)
 

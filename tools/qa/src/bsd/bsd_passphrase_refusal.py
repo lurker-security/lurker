@@ -2,8 +2,7 @@
 
 from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from .bsd_reader_admin import bounded_regular_file
-from .bsd_veracrypt_evidence import native_session_listing
+from lurker_lab.suites.storage.storage_inventory import idle_session_tracking
 from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.schema import case_key
@@ -43,28 +42,18 @@ def observe_bsd_passphrase_refusal(case, frontend, fixture, secret):
             or frontend.next_action != 3 or frontend.last_dispatched != 'close-write'):
         raise ValueError('Wrong BSD passphrase requires its original closed installed vault')
 
-    def sessions(label):
-        argv = [frontend.binary, 'session', '--json', '--color=never']
-        result = case.operation(label, argv, case.work, fixture.environment, timeout_seconds=60)
-        if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
-            raise ValueError('BSD passphrase refusal requires its native session inventory')
-        return native_session_listing(bounded_regular_file(result['log'], 1024**2))
-
     installed = installed_package_unchanged(frontend.state)
     case.add_evidence('wrong-passphrase-installed', installed)
     case.check('wrong-passphrase-installed-source', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
-    original, before = closed_ciphertext_digest(fixture), sessions('wrong-passphrase-sessions-before')
+    idle_session_tracking(case, identity, 'wrong-passphrase-sessions-before', required=True)
+    original = closed_ciphertext_digest(fixture)
     case.check('wrong-passphrase-source-admitted', original is not None)
     wrong = (b'X' if secret[:1] != b'X' else b'Y') + secret[1:]
     argv = frontend.command_argv('open-write', claim['image'], claim['mountpoint'])
     result = case.private_terminal_operation('wrong-passphrase', argv, case.work, fixture.environment, fixture.inputs,
                                              ['Passphrase: '], [wrong], timeout_seconds=300)
     closed, unchanged = observe_closed_refusal(case, fixture, result, original, ROUTES[identity.host_id][2], 'wrong-passphrase')
-    try:
-        closed = closed and sessions('wrong-passphrase-sessions-after') == before
-    except (OSError, ValueError) as error:
-        case.add_evidence('wrong-passphrase-session-error', {'error_type': type(error).__name__})
-        closed = False
+    closed = closed and idle_session_tracking(case, identity, 'wrong-passphrase-sessions-after')
     if not closed:
         fixture.uncertain = True
     terminal_check(case, 'wrong-passphrase-terminal-protocol', result)

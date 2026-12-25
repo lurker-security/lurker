@@ -7,8 +7,6 @@ import platform
 
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from .bsd_reader_admin import bounded_regular_file
-from .bsd_veracrypt_evidence import native_session_listing
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.file_crypto.file_objects import object_snapshot, same_protected_object
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
@@ -16,7 +14,7 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from lurker_lab.suites.storage.destination import original_lease_released, run_destination
 from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.suites.interfaces.private_cleanup import grant_directories
-from lurker_lab.suites.storage.storage_inventory import capture_storage
+from lurker_lab.suites.storage.storage_inventory import capture_storage, idle_session_tracking
 
 
 OPERATION = 'bsd-file-destination-refusal'
@@ -76,12 +74,7 @@ def bsd_destination_refusal(case, inputs, identity, state):
         _, inventory = capture_storage(case, inputs, identity, environment, label + '-storage', cleanup=cleanup)
         if inventory.get('valid') is not True or case.retained:
             raise ValueError('BSD native storage inventory is unavailable')
-        operation = case.cleanup_operation if cleanup else case.operation
-        argv = [binary, 'session', '--json', '--color=never']
-        result = operation(label + '-sessions', argv, case.work, environment, timeout_seconds=60)
-        if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
-            raise ValueError('BSD native session inventory is unavailable')
-        return inventory, native_session_listing(bounded_regular_file(result['log'], 1024**2))
+        return inventory, idle_session_tracking(case, identity, label + '-sessions', required=label == 'before')
 
     try:
         before = observe(case, 'before')

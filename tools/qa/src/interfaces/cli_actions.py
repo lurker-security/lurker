@@ -9,7 +9,7 @@ import secrets
 import stat
 
 from lurker_lab.suites.cases import matches_recipe
-from lurker_lab.suites.storage.storage_inventory import adapter_for
+from lurker_lab.suites.storage.storage_inventory import idle_session_tracking
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json
 from lurker_lab.suites.file_crypto.cms_certificates import native_command
 from lurker_lab.suites.file_crypto.cms_selection import select_provider, verified_selection
@@ -469,9 +469,7 @@ def cli_actions(case, inputs, identity, state):
     environment = private_environment(case, inputs)
     with private_payload(case) as payload:
         if variant == "session":
-            tracking = adapter_for(identity).session_tracking()
-            if tracking not in {"empty", "absent"}:
-                case.block("setup", {"capability": "idle-session-tracking", "available": False, "state": tracking})
+            idle_session_tracking(case, identity, "session-tracking-before", required=True)
             for label, args in (("list-text", []), ("list-json", ["list", "--json"]),
                                 ("status-unknown", ["status", str(payload / "absent"), "--json"])):
                 result = case.private_operation(label, [binary, "session", *args], case.work, environment, inputs)

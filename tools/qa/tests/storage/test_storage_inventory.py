@@ -5,10 +5,31 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.storage.storage_inventory import ADAPTERS, CleanupInventory, capture_storage, directory_runtime, runtime_root
+from lurker_lab.suites.storage.storage_inventory import ADAPTERS, CleanupInventory, capture_storage, directory_runtime, idle_session_tracking, runtime_root
 
 
 class StorageInventoryControls(unittest.TestCase):
+    def test_idle_check_keeps_foreign_records_private_and_blocks_only_before_use(self):
+        case = Mock()
+        identity = SimpleNamespace(system="NetBSD", host_id="netbsd")
+        with (tempfile.TemporaryDirectory() as name, patch("platform.system", return_value="NetBSD"),
+              patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=name))):
+            self.assertTrue(idle_session_tracking(case, identity, "empty", required=True))
+            root = Path(name).resolve() / ".lurker"
+            root.mkdir(mode=0o700)
+            session = root / "session"
+            session.mkdir(mode=0o700)
+            foreign = session / "other-user-data"
+            foreign.touch()
+            self.assertFalse(idle_session_tracking(case, identity, "after"))
+            case.block.assert_not_called()
+            self.assertFalse(idle_session_tracking(case, identity, "before", required=True))
+            case.block.assert_called_once()
+            case.add_evidence.assert_called_with("before", {"state": "occupied"})
+            self.assertNotIn(foreign.name, str(case.mock_calls))
+            self.assertTrue(foreign.exists())
+            case.operation.assert_not_called()
+
     def test_account_state_is_shared_across_cli_environments_and_never_created(self):
         for system, adapter in ADAPTERS.items():
             with (self.subTest(system=system), tempfile.TemporaryDirectory() as name,
