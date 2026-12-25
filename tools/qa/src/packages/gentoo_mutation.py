@@ -8,6 +8,46 @@ from .gentoo_program import AUDITOR_SOURCE
 from .gentoo_state import installation_evidence, registration_snapshot
 
 
+def retire_gentoo(root, reference, result):
+    """Keep the protected journal. Retire both grants only after a verified restore."""
+    import os
+    import shutil
+
+    if (result['action'] != 'restore' or result['exit'] != 0 or result['stage'] != 'restored'
+            or result['initial_restored'] is not True or result['candidate_processes'] != []):
+        return result
+    if (result['transaction'] != root.name or reference.name != root.name
+            or load_json(root_path(root/'state.json').read_bytes()) != {'schema': 1, 'stage': 'restored', 'pending': None}):
+        raise ValueError('Gentoo has no completed restore for these grants')
+    lease = root_path('/srv/build/lurker/protected/gentoo-distfiles', True) / root.name
+    receipt = root/'released.json'
+    proof = {'attempt': result['attempt'], 'transaction': root.name}
+    if os.path.lexists(receipt):
+        if (load_json(root_path(receipt).read_bytes()) != proof or os.path.lexists(lease)
+                or os.path.lexists(reference)):
+            raise ValueError('A retired Gentoo grant changed')
+        return result | {'grants_released': True}
+
+    if os.path.lexists(reference):
+        info = root_path(reference, True).lstat()
+        if ([info.st_dev, info.st_ino] != load_json(root_path(root/'reference-id.json').read_bytes())
+                or reference_inventory(reference) != load_json(root_path(root/'reference.json').read_bytes())):
+            raise ValueError('The Gentoo repository changed before release')
+    if os.path.lexists(lease) and check_distdir(root, reference) != lease:
+        raise ValueError('The Gentoo work lease changed before release')
+    mounts = Path('/proc/self/mountinfo').read_text().splitlines()
+    if (not mounts or not shutil.rmtree.avoids_symlink_attacks
+            or any(Path(row.split()[4]).is_relative_to(tree) for row in mounts for tree in (lease, reference))):
+        raise ValueError('Cannot confirm unmounted Gentoo grants')
+    for path in (lease, reference):
+        if os.path.lexists(path):
+            shutil.rmtree(path)
+        if os.path.lexists(path):
+            raise ValueError('The Gentoo grant is still present')
+    save_record(receipt, proof)
+    return result | {'grants_released': True}
+
+
 def mutate_gentoo(data, *, recovery_boot=None):
     import fcntl
     import os
@@ -33,7 +73,16 @@ def mutate_gentoo(data, *, recovery_boot=None):
             raise ValueError('native Gentoo lifecycle differs from its immutable preparation claim')
         candidate = claim['candidate']
         validate_files(candidate['files'])
-        reference = root_path('/srv/build/lurker/protected/gentoo-candidates/' + transaction, True)
+        reference = root_path('/srv/build/lurker/protected/gentoo-candidates', True) / transaction
+        previous = root/'actions'/attempt
+        if (action == 'restore' and (previous/'result.json').exists()
+                and load_json(root_path(root/'state.json').read_bytes())['stage'] == 'restored'):
+            result = load_json(root_path(previous/'result.json').read_bytes())
+            if (load_json(root_path(previous/'request.json').read_bytes()) != data
+                    or result['attempt'] != attempt or result['action'] != action or result['sha256'] != candidate['sha256']):
+                raise ValueError('The Gentoo restore request changed')
+            return retire_gentoo(root, reference, result)
+        root_path(reference, True)
         package = root_path(reference/'candidate.gentoo.tar.gz')
         prepared = load_json(root_path(root/'prepared.json').read_bytes())
         marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}
@@ -124,7 +173,7 @@ def mutate_gentoo(data, *, recovery_boot=None):
                 raise ValueError('native Gentoo attempt changed its action or owner')
             if not (action_root/'result.json').exists():
                 raise ValueError('native Gentoo attempt has no terminal result; do not restart it')
-            return load_json(root_path(action_root/'result.json').read_bytes())
+            return retire_gentoo(root, reference, load_json(root_path(action_root/'result.json').read_bytes()))
         if state['stage'] == 'restored' and action != 'probe':
             raise ValueError('native Gentoo transaction already restored its initial installation')
         if action in {'install', 'remove', 'reinstall'} and state['stage'] != {'install': 'prepared', 'remove': 'installed', 'reinstall': 'removed'}[action]:
@@ -194,11 +243,11 @@ def mutate_gentoo(data, *, recovery_boot=None):
                   'portage': after['portage']}
         save_record(action_root/'result.json', result)
         save_record(state_path, {'schema': 1, 'stage': next_stage, 'pending': None})
-        return result
+        return retire_gentoo(root, reference, result)
 
 
 MUTATION_SOURCE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in (
-    observe_files, active_references, registration_snapshot, installation_evidence, mutate_gentoo))
+    observe_files, active_references, registration_snapshot, installation_evidence, retire_gentoo, mutate_gentoo))
 ROOT_MUTATE = MUTATION_SOURCE + '''
 import sys
 try:

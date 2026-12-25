@@ -179,6 +179,9 @@ scratch files. The native Portage account owns this private directory.
 Root keeps the lock and the transaction journal in `protected/lab/`.
 Bind each preparation to its immutable claim. Replay its saved result only after checking the protected reference again.
 Retain ownership when a native child or preparation intent remains unresolved.
+After final restoration, verify the candidate directory, its contents and the
+Portage lease. Remove both trees only when no mount remains. Keep the
+transaction journal. A repeat request must confirm that both paths are absent.
 
 Use `gentoo_database.py` to inspect registration data and its exact removal scope.
 Check the saved ebuild, phase set, dependencies, file types, and link targets before native removal.

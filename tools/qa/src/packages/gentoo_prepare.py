@@ -112,6 +112,8 @@ def prepare_gentoo(data):
         save_record(root/'package-audit.json', inspected)
         inventory = seal_repository(reference, protected, candidate, inspected)
         save_record(root/'reference.json', inventory)
+        info = reference.lstat()
+        save_record(root/'reference-id.json', [info.st_dev, info.st_ino])
         create_distdir(root, reference)
         guard_owner(owner)
         if (selected_packages() != selection or any(category.glob('lurker-*'))
