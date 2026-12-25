@@ -145,6 +145,7 @@ def resume_directory(request, work, record, case, identity, inputs, intent):
             or ('mount' in grant) != ('mount' in request) or grant.get('mount') != request.get('mount')):
         raise ValueError('The original directory grant changed')
     if 'mount' not in grant:
+        from lurker_lab.suites.bsd.bsd_process_exit import bsd_process_matches
         from lurker_lab.suites.directories.worker_loss import bound_worker_session
         from lurker_lab.suites.schema import timestamp
         from lurker_lab.suites.storage.storage_inventory import directory_runtime
@@ -162,6 +163,13 @@ def resume_directory(request, work, record, case, identity, inputs, intent):
         fixture.original_mount = fixture.observe_mount()
         if bound_worker_session(*args) != binding:
             raise ValueError('The session changed during mount verification')
+        worker, monitor = binding['worker'], binding['monitor']
+        child = fixture.probe.process(worker['pid'])
+        if (not bsd_process_matches(worker, child, identity.uid)
+                or not bsd_process_matches(monitor, fixture.probe.process(monitor['pid']), identity.uid)
+                or child['ppid'] != monitor['pid']):
+            raise ValueError('The kernel did not confirm the original directory processes')
+        fixture.processes = [worker['pid'], monitor['pid']]
         intent.mkdir(mode=0o700)
     elif grant['mount'] is None:
         if (identity.system != 'FreeBSD' or terminal['exit'] != 1 or not close_pending_session(fixture, intent, terminal)

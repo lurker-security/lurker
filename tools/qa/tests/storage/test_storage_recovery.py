@@ -192,7 +192,12 @@ class StorageRecoveryTests(unittest.TestCase):
         self.enterContext(patch('lurker_lab.suites.freebsd.freebsd_preferences.FreeBSDPreferences', return_value=fixture))
         self.enterContext(patch('lurker_lab.suites.storage.storage_inventory.directory_runtime'))
         bind = self.enterContext(patch('lurker_lab.suites.directories.worker_loss.bound_worker_session'))
-        session = dict(name='session-123-1797943642200000000', journal={'inode': 42})
+        session = dict(name='session-123-1797943642200000000', journal={'inode': 42},
+                       worker={'pid': 30, 'birth': '10:1'}, monitor={'pid': 29, 'birth': '9:1'})
+        credentials = dict(uid=identity.uid, ruid=identity.uid, svuid=identity.uid, zombie=False, birth_usec=1)
+        native = {30: dict(credentials, pid=30, ppid=29, birth_sec=10),
+                  29: dict(credentials, pid=29, ppid=1, birth_sec=9)}
+        fixture.probe.process.side_effect = native.__getitem__
 
         def release():
             resume_directory(request, self.work, record, None, identity, None, intent)
@@ -210,8 +215,15 @@ class StorageRecoveryTests(unittest.TestCase):
         fixture.cleanup.assert_not_called()
         self.assertFalse(intent.exists())
         record['directory'] = grant
+        for change in (dict(ppid=28), dict(birth_sec=11), dict(uid=identity.uid + 1)):
+            bind.side_effect = [session, session]
+            with patch.dict(native[30], change), self.assertRaisesRegex(ValueError, 'kernel did not confirm'):
+                release()
+            self.assertFalse(intent.exists())
+            fixture.cleanup.assert_not_called()
         bind.side_effect = [session, session]
         release()
+        self.assertEqual(fixture.processes, [30, 29])
         self.assertEqual(fixture.original_mount, fixture.observe_mount.return_value)
         fixture.cleanup.assert_called_once_with(request['before'])
         self.assertTrue(intent.is_dir())
