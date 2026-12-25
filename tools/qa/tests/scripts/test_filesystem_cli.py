@@ -5,6 +5,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cases"))
 
@@ -130,6 +131,21 @@ class PayloadWorkerTests(unittest.TestCase):
 
 
 class NativeFilesystemTests(unittest.TestCase):
+    def test_pefs_requires_the_assigned_mount_before_payload_or_release(self):
+        root = "/dev/md1 /backing ufs rw 0 0"
+        row = "/backing/data /backing/view pefs rw 0 0"
+        with patch.object(suite.subprocess, "run") as mount:
+            def probe(table):
+                mount.return_value.stdout = table
+                return suite.payload_mounted(Path("/backing/view"), "pefs", Path("/backing/data"))
+
+            self.assertTrue(probe(root + "\n" + row))
+            self.assertFalse(probe(root))
+            for table in ("", "incomplete", row + "\n" + row, row.replace("data", "other"),
+                          row.replace("view", "other"), row.replace("pefs", "fuse")):
+                with self.subTest(table=table), self.assertRaises(RuntimeError):
+                    probe(table)
+
     def test_pefs_metadata_preserves_private_bytes_and_file_identity(self):
         with tempfile.TemporaryDirectory() as root:
             source = Path(root)

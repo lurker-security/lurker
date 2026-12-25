@@ -50,12 +50,17 @@ def verify_trusted(path):
         raise ValueError("Use administrator-owned paths with protected ancestors")
 
 
-def verify_backing_mount(unit, target):
-    rows = [line.split() for line in native("/sbin/mount", "-p").splitlines()]
-    entries = [row for row in rows if len(row) == 6 and row[1] == str(target)]
+def verify_backing_mount(unit, target, *, allow_absent=False):
+    rows = [line.split() for line in native("/sbin/mount", "-p").splitlines() if line.strip() and not line.startswith("#")]
+    if not rows or any(len(row) != 6 or row[1].startswith(str(target) + "/") for row in rows):
+        raise RuntimeError("Cannot verify the original writable backing mount or a child remains")
+    entries = [row for row in rows if row[1] == str(target) or row[0] == f"/dev/{unit}"]
+    if allow_absent and not entries:
+        return False
     if (len(entries) != 1 or entries[0][:3] != [f"/dev/{unit}", str(target), "ufs"]
             or "rw" not in entries[0][3].split(",")):
         raise RuntimeError("The original writable backing mount changed")
+    return True
 
 
 def read_filesystem_receipt(observed, target, login):
@@ -154,9 +159,10 @@ def main():
                 if not DEVICE.fullmatch(unit) or unit in initial_units:
                     raise RuntimeError("Memory disk ownership is uncertain")
                 owned_vnode(unit, image)
-                if os.path.ismount(target):
-                    verify_backing_mount(unit, target)
+                if verify_backing_mount(unit, target, allow_absent=True):
                     native("/sbin/umount", target)
+                    if verify_backing_mount(unit, target, allow_absent=True):
+                        raise RuntimeError("The backing mount remains")
                 owned_vnode(unit, image)
                 native("/sbin/mdconfig", "-d", "-u", unit[2:])
             if native("/sbin/mdconfig", "-l").split() != initial_units or native("/sbin/mount", "-p") != initial_mounts:

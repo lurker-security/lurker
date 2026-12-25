@@ -439,10 +439,25 @@ def pefs_metadata(source):
             "database_digest": hashlib.sha256(content).hexdigest()}
 
 
+def payload_mounted(mountpoint, backend, source):
+    if backend != "pefs":
+        return os.path.ismount(mountpoint)
+    table = subprocess.run(["/sbin/mount", "-p"], capture_output=True, text=True, check=True, timeout=3)
+    rows = [line.split() for line in table.stdout.splitlines() if line.strip() and not line.startswith("#")]
+    if not rows or any(len(row) != 6 for row in rows):
+        raise RuntimeError("Cannot read the FreeBSD mount table")
+    matches = [row for row in rows if row[1] == str(mountpoint) or row[0] == str(source)]
+    if not matches:
+        return False
+    if len(matches) != 1 or matches[0][:3] != [str(source), str(mountpoint), "pefs"]:
+        raise RuntimeError("The original PEFS mount changed")
+    return True
+
+
 def payload_phase(mountpoint, expected, phase, filesystem=None, backend=None, source=None,
                   freebsd_snapshot=None, namespace_receipt=None, deleted_namespace=None,
                   privacy_receipt=None):
-    if not os.path.ismount(mountpoint):
+    if not payload_mounted(mountpoint, backend, source):
         raise RuntimeError("Mount missing; refusing payload write to underlay")
     result = {}
     if platform.system() == "Linux":
@@ -690,16 +705,15 @@ def main():
               "fixture": str(directory), "cases": [], "status": "running"}
     receipt = directory / "result.json"
     atomic_json(receipt, result)
-    mounted = False
+    close_pending = False
 
     def mount_present():
         try:
-            return bounded_payload_call(lambda: os.path.ismount(mountpoint), min(args.timeout, 5))
+            return bounded_payload_call(lambda: payload_mounted(mountpoint, args.backend, source), min(args.timeout, 5))
         except PayloadWorkerError as error:
             result["mount_probe_error"] = str(error)
             result.setdefault("payload_workers", []).append(error.worker)
-            # Unknown mount state must retain recovery resources, never claim cleanup.
-            return True
+            return None
 
     def cli(action, operands):
         backend = "auto" if args.auto_detect and action == "mount" and args.backend not in {"cgd", "veracrypt"} else args.backend
@@ -747,7 +761,7 @@ def main():
             result["pefs_metadata_preserved_after_close"] = []
         for phase in ("write", "append", "verify"):
             cli("mount", [source, mountpoint])
-            mounted = True
+            close_pending = True
             result["payload_phase"] = phase
             atomic_json(receipt, result)
             result.update(bounded_payload_call(
@@ -759,9 +773,11 @@ def main():
             if phase == "append":
                 expected["page.txt"] += APPEND
                 expected["second.txt"] = SECOND
+            close_pending = False
+            if args.backend == "pefs" and mount_present() is not True:
+                raise RuntimeError("Cannot verify the original PEFS mount before close")
             cli("unmount", [mountpoint])
-            mounted = False
-            if mount_present():
+            if mount_present() is not False:
                 raise RuntimeError("CLI close left the payload mounted")
             if args.backend == "pefs":
                 if bounded_payload_call(lambda: pefs_metadata(source), args.timeout) != original_metadata:
@@ -774,12 +790,15 @@ def main():
         if isinstance(error, PayloadWorkerError):
             result.setdefault("payload_workers", []).append(error.worker)
     finally:
-        if mounted or mount_present():
+        worker_active = any(worker["remaining"] for worker in result.get("payload_workers", []))
+        if close_pending and not worker_active and mount_present() is True:
             try:
                 cli("unmount", [mountpoint])
             except Exception as error:
                 result["cleanup_error"] = str(error)
-        result["mount_remaining"] = mount_present()
+        result["mount_remaining"] = worker_active or mount_present() is not False
+        if result["mount_remaining"]:
+            result["status"] = "failed"
         result["finished"] = time.time()
         atomic_json(receipt, result)
     if paths:
