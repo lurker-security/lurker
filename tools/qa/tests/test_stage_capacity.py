@@ -144,6 +144,27 @@ class CaseCapacityTests(unittest.TestCase):
                 self.assertEqual(result["paths"]["installation"]["path"], prefix)
                 self.assertTrue(result["admission_enforced"])
 
+    def test_isolated_runtime_and_gentoo_installation_measure_their_own_volumes(self):
+        for operation, host, path in (
+                ("file-dependencies", "dragonflybsd", "/srv/build/lurker/protected/lab/e11"),
+                ("admit-product", "gentoo", "/var/db/pkg"),
+                ("admit-product", "gentoo", "/srv/build/lurker/protected/gentoo-candidates"),
+                ("admit-product", "gentoo", "/srv/build/lurker/protected/gentoo-distfiles")):
+            def space(current):
+                return observed(current, RESERVE, 2) if current == path else observed(current)
+            with self.subTest(path=path), patch("lurker_lab.common.capacity.volume", side_effect=space):
+                result = case_capacity(self.roots, "/lab/job", self.environment, host,
+                                       dict(phase="exercise", operation=operation))
+                self.assertFalse(result["ready"])
+                self.assertTrue(result["filesystems"]["1"]["ready"])
+                self.assertFalse(result["filesystems"]["2"]["ready"])
+
+    def test_file_runtime_keeps_one_budget_on_a_shared_volume(self):
+        for host in ("macos", "netbsd", "fedora"):
+            result = self.measure("file-dependencies", host=host)
+            self.assertEqual(result["filesystems"]["1"]["required_bytes"], 2 * GIB + 128 * MIB + RESERVE)
+            self.assertEqual("isolated-runtime" in result["paths"], host != "macos")
+
     def test_finalization_records_low_space_without_an_admission_gate(self):
         result = self.measure("package-cycle", phase="finalize", free=0)
         self.assertFalse(result["ready"])

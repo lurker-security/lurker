@@ -7,6 +7,7 @@ import stat
 from lurker_lab.common.capacity import GIB, MIB, RESERVE, allocation_capacity
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_FIXTURE_BASE
+from lurker_lab.suites.file_crypto.isolation_devfs import ROOT_BASE as FILE_ROOT_BASE
 from lurker_lab.suites.freebsd.freebsd_geli_profile import freebsd_geli_image_bytes
 from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTURE_ROOT
 from lurker_lab.suites.freebsd.freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
@@ -86,13 +87,20 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work, reports, temporary = 512 * MIB, 128 * MIB, 256 * MIB
     elif operation in {"package-install", "admit-product"}:
         work, reports, temporary = 2 * GIB, 256 * MIB, 256 * MIB
+        if host_id == "gentoo":
+            work = 256 * MIB
+            allocations["candidate"] = ("/srv/build/lurker/protected/gentoo-candidates", GIB)
+            allocations["portage"] = ("/srv/build/lurker/protected/gentoo-distfiles", 2 * GIB)
     elif operation == "firefox":
         scratch = str(job) if recipe.get("privilege") == "login-user" else "/srv/build/lurker/protected/lab"
         allocations["campaign-fixture"] = (scratch, (512 if operation == "firefox" else 320) * MIB)
     elif operation == "io-error":
         allocations["io-error-fixture"] = ("/srv/build/lurker/protected/lab", 64 * MIB)
     elif operation == "file-dependencies":
-        work = 2 * GIB
+        if host_id == "macos":
+            work = 2 * GIB
+        else:
+            allocations["isolated-runtime"] = (FILE_ROOT_BASE, 2 * GIB - work)
     elif operation in {"desktop-smoke", "desktop-mismatch"}:
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
     elif operation == "openbsd-cryfs-authorization":
@@ -160,7 +168,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         prefix = "/usr/pkg" if host_id == "netbsd" else "/usr/local"
         records = "/var/db"
         if host_id not in {"macos", "netbsd", "openbsd", "freebsd", "dragonflybsd"}:
-            prefix, records = "/usr/lib", "/var/lib"
+            prefix = "/usr/lib"
+            records = "/var/db/pkg" if host_id == "gentoo" else "/var/lib"
             allocations["integration"] = ("/usr/share", 64 * MIB if not finalization else 0)
             allocations["launchers"] = ("/usr/bin", 16 * MIB if not finalization else 0)
         if host_id == "macos":
