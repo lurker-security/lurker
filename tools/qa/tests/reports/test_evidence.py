@@ -227,6 +227,27 @@ class PublicEvidenceTests(unittest.TestCase):
         record["session_preserved"] = "private"
         self.assertIsNone(directory_diagnosis(case, bundle, "test"))
 
+    def test_worker_loss_reports_the_cli_refusal_without_copying_the_log(self):
+        from lurker_lab.suites.reports.evidence import directory_diagnosis
+        step = dict(id="fault-close-reported", log="logs/test-fault-close-cli.txt", exit=1)
+        case = SimpleNamespace(first_step="fault-session-removed", observation={"evidence": [], "steps": [step]})
+        bundle = SimpleNamespace(read=lambda _: b"private\nManaged folder control could not be verified; preserve its session.\n")
+        self.assertEqual(directory_diagnosis(case, bundle, "test"),
+                         "The CLI could not verify control of the folder and asked to keep the session.")
+        step["log"] = "logs/other.txt"
+        self.assertIsNone(directory_diagnosis(case, bundle, "test"))
+
+    def test_session_path_error_requires_the_auxiliary_mount_for_this_phase(self):
+        from lurker_lab.suites.reports.evidence import directory_diagnosis
+        case = SimpleNamespace(first_step="write-original-ntfs-mount",
+                               observation={"evidence": ["evidence/test-write-mounted-incorrect-session-path.json"]})
+        volume = {"reported_mountpoint": "/private", "auxiliary": "/private", "mountpoint": "/requested"}
+        bundle = SimpleNamespace(json=lambda _: volume)
+        self.assertEqual(directory_diagnosis(case, bundle, "test"),
+                         "The CLI listed the VeraCrypt auxiliary mount instead of the requested mount.")
+        volume["reported_mountpoint"] = volume["mountpoint"]
+        self.assertIsNone(directory_diagnosis(case, bundle, "test"))
+
     def test_rename_failure_uses_only_the_failed_operation(self):
         from lurker_lab.suites.reports.evidence import rename_diagnosis
         action = {"status": "FAIL", "id": "rename-file", "errno": 2}

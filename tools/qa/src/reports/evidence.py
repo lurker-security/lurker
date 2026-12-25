@@ -131,7 +131,20 @@ def directory_diagnosis(case, bundle, stem):
                 if valid_terms([reason]):
                     return f"The mount check returned {reason} (errno {number})."
                 return f"The mount check returned errno {number}."
+    if "-original-" in step and step.endswith("-mount"):
+        phase = step.partition("-original-")[0]
+        name = f"evidence/{stem}-{phase}-mounted-incorrect-session-path.json"
+        if name in receipt["evidence"]:
+            volume = bundle.json(name)
+            if (isinstance(volume, dict) and volume.get("auxiliary")
+                    and volume.get("reported_mountpoint") == volume["auxiliary"] != volume.get("mountpoint")):
+                return "The CLI listed the VeraCrypt auxiliary mount instead of the requested mount."
     if case.first_step == "fault-session-removed":
+        log = f"logs/{stem}-fault-close-cli.txt"
+        if (any(s["id"] == "fault-close-reported" and s.get("exit") == 1 and s.get("log") == log
+                for s in receipt.get("steps", ()))
+                and b"Managed folder control could not be verified; preserve its session." in bundle.read(log)):
+            return "The CLI could not verify control of the folder and asked to keep the session."
         name = f"evidence/{stem}-fault-busy.json"
         if name in receipt["evidence"]:
             record = bundle.json(name)
