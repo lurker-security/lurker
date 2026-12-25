@@ -172,7 +172,7 @@ def required_capabilities(recipe):
             return {'fuse.device-access', 'host.linux-ufs2'}
         if filesystem == 'ufs1':
             return {'fuse.device-access', 'kernel.module.ufs'}
-        # The native NTFS probe accepts ntfs3 or the newer writable ntfs kernel driver.
+        # The native NTFS probe chooses a kernel writer or the distribution's NTFS-3G.
         return {'fuse.device-access'} if filesystem == 'ntfs' else {'fuse.device-access', 'kernel.module.' + filesystem}
     if recipe['operation'] in {'freebsd-preferences', FREEBSD_DIRECTORY_REBOOT}:
         return set() if recipe['parameters']['backend'] == 'pefs' else {'fuse.device-access'}

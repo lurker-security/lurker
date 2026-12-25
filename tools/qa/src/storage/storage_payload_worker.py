@@ -14,6 +14,7 @@ from lurker_lab.suites.dragonfly.dragonfly_luks1_chain import dragonfly_chain_ma
 from lurker_lab.suites.dragonfly.dragonfly_mount import administrator_dragonfly_mount_source
 from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import administrator_dragonfly_fixture_source
 from lurker_lab.suites.linux.linux_guard import administrator_python
+from lurker_lab.suites.linux.linux_ntfs_identity import NTFS_MOUNTS
 from lurker_lab.suites.linux.linux_state import linux_mount_type
 from lurker_lab.suites.linux.linux_storage_identity import administrator_storage_source, linux_storage_route
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
@@ -255,8 +256,8 @@ def run_storage_payload(manifest,result):
     labels = {linux_mount_type(policy['filesystem']) if system == 'Linux' else policy['filesystem']}
     if policy.get('ufs') == 'ufs2':
         labels = {'fuse', 'fuse.ufs'}
-    elif policy['filesystem'] == 'ntfs':
-        labels.add('ntfs3')
+    elif system == 'Linux' and policy['filesystem'] == 'ntfs':
+        labels = NTFS_MOUNTS.values()
     elif system == 'NetBSD' and policy.get('inner_filesystem') in CGD_REFUSE_FILESYSTEMS:
         labels = {cgd_mount_names(observed['cgd']['unit'], policy['inner_filesystem'])[1]}
     if (mount['filesystem'] not in labels or mount['readonly'] or mount['root']['uid']!=os.getuid()

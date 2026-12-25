@@ -2,6 +2,8 @@
 
 from .linux_mapper_superblock import observe_mapper_superblock
 
+NTFS_MOUNTS = {'ntfs3': 'ntfs3', 'ntfs': 'ntfs', 'ntfs-3g': 'fuseblk'}
+
 
 def decode_ntfs_boot_sector(data, mapper_bytes):
     import struct
@@ -34,6 +36,8 @@ def decode_ntfs_boot_sector(data, mapper_bytes):
 
 def linux_ntfs_identity(mount, mapper):
     filesystem = mount['filesystem']
-    if filesystem not in {'ntfs3', 'ntfs'}:
-        raise ValueError('Linux NTFS requires a native kernel filesystem')
+    if filesystem not in NTFS_MOUNTS.values():
+        raise ValueError('Linux NTFS requires a supported writable driver')
+    if filesystem == 'fuseblk' and mount['source'] not in (mapper['path'], '/dev/mapper/' + mapper['name']):
+        raise ValueError('NTFS-3G did not mount the assigned mapper')
     return observe_mapper_superblock(mount, mapper, filesystem, decode_ntfs_boot_sector, offset=0, size=512)

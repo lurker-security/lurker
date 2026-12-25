@@ -56,6 +56,7 @@ from .storage_payload_case import storage_payload_case
 from .storage_recipe import storage_case_recipe
 from .storage_smoke_cleanup import run_storage
 from lurker_lab.suites.linux.linux_ntfs_case import require_native_ntfs
+from lurker_lab.suites.linux.linux_ntfs_identity import NTFS_MOUNTS
 from lurker_lab.suites.linux.linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter, read_ufs_module
 
 
@@ -122,7 +123,7 @@ def helper_opened_source_matches(result,chain,phase):
     except (KeyError,TypeError,ValueError,AttributeError):return False
 
 
-def storage_open_chain_matches(chain,claim,identity):
+def storage_open_chain_matches(chain, claim, identity, *, ntfs_driver=None):
     if identity.system=='FreeBSD':return freebsd_chain_matches(chain,claim,identity)
     if identity.system=='NetBSD':return netbsd_chain_matches(chain,claim,identity.boot)
     if identity.system=='OpenBSD':return openbsd_chain_matches(chain,claim,identity.boot)
@@ -143,7 +144,7 @@ def storage_open_chain_matches(chain,claim,identity):
                        and filesystem['filesystem'] == kind and filesystem['device'] == mapper['device']
                        and filesystem['mount_id'] == mount['mount_id'] and 0 < filesystem['filesystem_bytes'] <= mapper['bytes'])
         elif kind == 'ntfs':
-            matched = (mount['filesystem'] in {'ntfs3', 'ntfs'} and mount['filesystem_device'] == mapper['device']
+            matched = (mount['filesystem'] == NTFS_MOUNTS[ntfs_driver] and mount['filesystem_device'] == mapper['device']
                        and filesystem['filesystem'] == 'ntfs' and filesystem['device'] == mapper['device']
                        and mapper['bytes'] - filesystem['filesystem_bytes'] in {0, filesystem['sector_bytes']})
         elif kind=='ufs1':
@@ -315,8 +316,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                                            **({'source':original} if linux else {}), **copied_key)
             opened=observe('observe-open-'+phase,'open-'+phase+'-source-chain-match')
             chain=opened['state']['current_chain']
-            case.check('open-'+phase+'-source-chain-match',storage_open_chain_matches(chain,bound,identity)
-                       and (not ntfs or chain['mount']['filesystem'] == ntfs_driver)
+            case.check('open-'+phase+'-source-chain-match', storage_open_chain_matches(chain, bound, identity, ntfs_driver=ntfs_driver)
                        and (not helper or not linux or helper_opened_source_matches(opened_result,chain,phase)))
             try:
                 with fixture.mount_guard() as guard:mounted=guard.check()

@@ -18,7 +18,7 @@ from .linux_btrfs_identity import decode_btrfs_identity, linux_btrfs_identity
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_crc
-from .linux_ntfs_identity import decode_ntfs_boot_sector
+from .linux_ntfs_identity import NTFS_MOUNTS, decode_ntfs_boot_sector
 from .linux_state import mount_inventory
 from .linux_ufs1_identity import decode_ufs1_superblock
 from .linux_xfs_identity import decode_xfs_superblock
@@ -139,6 +139,8 @@ def plain_zfs_observation(claim, row):
 def plain_backing_observation(claim, row, kind='btrfs', *, native_filesystem=None, require_private_root=True,
                              allow_readonly=False, allow_reboot=False):
     native_filesystem = native_filesystem or kind
+    if kind == 'ntfs':
+        native_filesystem = NTFS_MOUNTS[native_filesystem]
     source = mount_unescape(row['source'])
     readonly = allow_readonly and kind == 'ufs1' and 'ro' in row['options']
     if (row['filesystem'] != native_filesystem or row['root'] != '/'
@@ -242,6 +244,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
     import fcntl
 
     native_filesystem = plain_native_filesystem(filesystem, native_filesystem)
+    kernel_ntfs = native_filesystem in {'ntfs', 'ntfs3'}
     actions = {'prepare', 'observe', 'retire'}
     if allow_reboot:
         if filesystem != 'btrfs':
@@ -328,11 +331,11 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                 mount_options += ',readwrite'
             if filesystem in PROJECTED_OWNERS:
                 mount_options += f",uid={owner['uid']},gid={gid},umask=0077"
-            mount_command = [mount, '-i'] if filesystem in {'ntfs', 'hammer2', 'apfs'} else [mount]
+            mount_command = [mount, '-i'] if kernel_ntfs or filesystem in {'hammer2', 'apfs'} else [mount]
             mount_source = plain_zfs_name(claim) if filesystem == 'zfs' else str(image)
             storage_native_command(journal, 'mount-' + filesystem, [*mount_command, '-t', native_filesystem, '-o', mount_options,
                                                                     mount_source, str(mountpoint)])
-            if filesystem == 'ntfs':
+            if kernel_ntfs:
                 # The kernel can give a fresh NTFS root mode 0777 despite dmask.
                 # Publish access only after the root and the data directory are private.
                 mountpoint.chmod(0o700)
@@ -403,9 +406,9 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                     backing = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem)
                 directory = mountpoint / 'data'
                 directory.mkdir(mode=0o700)
-                if filesystem != 'exfat':
+                if native_filesystem not in {'exfat', 'ntfs-3g'}:
                     os.chown(directory, owner['uid'], claim['gid'])
-                if filesystem == 'ntfs':
+                if kernel_ntfs:
                     directory.chmod(0o700)
             receipt = {'schema': 1, 'transaction': transaction, 'status': 'ready',
                        'backing': backing, 'directory': plain_login_directory(claim, backing)}
@@ -431,7 +434,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
 
 def plain_native_filesystem(filesystem, native_filesystem):
     native_filesystem = native_filesystem or filesystem
-    allowed = {'ntfs': {'ntfs', 'ntfs3'}, 'ufs1': {'ufs'}}.get(filesystem, {filesystem})
+    allowed = {'ntfs': NTFS_MOUNTS, 'ufs1': {'ufs'}}.get(filesystem, {filesystem})
     if filesystem not in set(DIRECTORY_FILESYSTEMS) - {'ufs2'} or native_filesystem not in allowed:
         raise ValueError('Plain Linux backing filesystem is not assigned')
     return native_filesystem
@@ -448,6 +451,7 @@ def administrator_plain_btrfs_source(filesystem='btrfs', *, native_filesystem=No
     source = administrator_loop_source(allow_confirmed_reboot=allow_reboot).split('\ntry:\n raw=', 1)[0]
     source += '\nimport hashlib,os,pwd,re,shutil\nfrom pathlib import Path\n_storage_children=[]\n'
     source += f'PLAIN_BASE=Path({str(PLAIN_BASE)!r})\nIMAGE_BYTES={IMAGE_BYTES}\nFORMATTERS={FORMATTERS!r}\n'
+    source += f'NTFS_MOUNTS={NTFS_MOUNTS!r}\n'
     source += f'PROJECTED_OWNERS={PROJECTED_OWNERS!r}\nLINUX={tuple(sorted(LINUX))!r}\nDIRECTORY_FILESYSTEMS={DIRECTORY_FILESYSTEMS!r}\n'
     functions = (
         root_directory, save_record, mount_root_metadata, mount_inventory, mount_unescape, linux_mount_identity,

@@ -166,7 +166,7 @@ class LinuxPlainBackingTests(unittest.TestCase):
                 backing.plain_zfs_observation(claim, row)
             observer.assert_not_called()
 
-    def test_ntfs_requires_the_selected_native_kernel_driver(self):
+    def test_ntfs_requires_the_selected_driver_and_private_owner(self):
         point = str(Path(self.enterContext(tempfile.TemporaryDirectory())).resolve())
         claim = {'mountpoint': point, 'image': '/protected/backing.img', 'source': {'inode': 77},
                  'lock': {'uid': 1001}, 'gid': 1002}
@@ -185,6 +185,15 @@ class LinuxPlainBackingTests(unittest.TestCase):
             for native in ('ntfs', 'fuseblk'):
                 with self.assertRaisesRegex(ValueError, 'assigned writable filesystem'):
                     backing.plain_backing_observation(claim, row | {'filesystem': native}, 'ntfs', native_filesystem='ntfs3')
+            fuse = row | {'filesystem': 'fuseblk'}
+            with self.assertRaisesRegex(ValueError, 'assigned native mount row'):
+                backing.plain_backing_observation(claim, fuse, 'ntfs', native_filesystem='ntfs-3g')
+            mount_probe.return_value = mount | {'filesystem': 'fuseblk'}
+            observed = backing.plain_backing_observation(claim, fuse, 'ntfs', native_filesystem='ntfs-3g')
+            self.assertEqual(observed['filesystem'], geometry)
+            mount_probe.return_value['root'] = mount['root'] | {'mode': 0o40777}
+            with self.assertRaisesRegex(ValueError, 'assigned native mount row'):
+                backing.plain_backing_observation(claim, fuse, 'ntfs', native_filesystem='ntfs-3g')
             mount_probe.return_value = mount | {'root': mount['root'] | {'mode': 0o40777}}
             with self.assertRaisesRegex(ValueError, 'assigned native mount row'):
                 backing.plain_backing_observation(claim, row, 'ntfs', native_filesystem='ntfs3')
@@ -194,6 +203,7 @@ class LinuxPlainBackingTests(unittest.TestCase):
                 backing.plain_backing_observation(claim, row, 'ntfs', native_filesystem='ntfs3', require_private_root=False)
         with self.assertRaisesRegex(ValueError, 'filesystem is not assigned'):
             backing.administrator_plain_btrfs_source('ntfs', native_filesystem='fuseblk')
+        compile(backing.administrator_plain_btrfs_source('ntfs', native_filesystem='ntfs-3g'), '<plain-ntfs-3g>', 'exec')
 
     def test_an_unrelated_loop_is_refused_before_reading_the_image_superblock(self):
         with patch.object(backing, 'open_mount_directory') as opening:

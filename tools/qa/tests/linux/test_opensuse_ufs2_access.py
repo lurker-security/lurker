@@ -101,6 +101,18 @@ class OpenSuseUfs2AccessTests(unittest.TestCase):
                     "--regid", "65533", "--clear-groups", "--no-new-privs", "--", "/usr/bin/python3",
                 ])
 
+                for driver, mode, private in (('fuseblk', 0o700, True), ('fuseblk', 0o600, True),
+                                              ('fuseblk', 0o710, False), ('ntfs3', 0o700, False)):
+                    with self.subTest(driver=driver, mode=mode):
+                        case.reset_mock()
+                        mount["filesystem"] = driver
+                        payload.read.return_value = (b"test payload", original_page | {"mode": 0o100000 | mode})
+                        verify_reopened_access(case, fixture, self.account, filesystem="ntfs")
+                        self.assertEqual([call.args for call in case.check.call_args_list], [
+                            ("verify-ntfs-owner-access", private),
+                            ("verify-ntfs-unrelated-access-denied", True),
+                        ])
+                mount["filesystem"] = "fuse.ufs"
                 case.reset_mock()
                 payload.read.return_value = (b"wrong", original_page | {"sha256": "f" * 64})
                 case.check.side_effect = RuntimeError("owner mismatch")

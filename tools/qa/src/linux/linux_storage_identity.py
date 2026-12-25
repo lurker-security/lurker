@@ -16,7 +16,7 @@ from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_s
 from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
 from .linux_mapper_superblock import observe_mapper_superblock
-from .linux_ntfs_identity import decode_ntfs_boot_sector, linux_ntfs_identity
+from .linux_ntfs_identity import NTFS_MOUNTS, decode_ntfs_boot_sector, linux_ntfs_identity
 from .linux_state import mount_inventory
 from .linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity
 from .linux_ufs2_identity import UFS2_OBSERVERS, observe_linux_ufs2
@@ -342,6 +342,8 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
     if native_filesystem == 'apfs':
         functions += [observe_mapper_superblock, apfs_object_checksum, decode_apfs_superblock, linux_apfs_identity]
     source='import json,os,re,stat,struct,sys\nfrom pathlib import Path\n'+f'TCRYPT_BLOCK_FILESYSTEMS = {TCRYPT_BLOCK_FILESYSTEMS!r}\n'
+    if native_filesystem == 'ntfs':
+        source += f'NTFS_MOUNTS = {NTFS_MOUNTS!r}\n'
     source+='\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
 try:

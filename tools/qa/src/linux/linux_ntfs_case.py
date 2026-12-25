@@ -5,6 +5,7 @@ import shutil
 
 from lurker_lab.suites.planning.catalog import LINUX, assertion
 from .linux_guard import root_path
+from .linux_ntfs_identity import NTFS_MOUNTS
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
@@ -15,7 +16,7 @@ def linux_ntfs_recipe(host, *, backend='luks'):
     recipe.update(key=f'{host}/V01/{backend}/ntfs/inner/file/mixed/cli/passphrase/aes/default',
                   id='V01', suite='storage')
     parameters = recipe['parameters']
-    parameters.update(create_selection='explicit-native-cli', filesystem_option='ntfs', mount_driver='native-kernel')
+    parameters.update(create_selection='explicit-native-cli', filesystem_option='ntfs')
     parameters['profile'].update(backend=backend, filesystem='ntfs', native_filesystem='ntfs')
     if backend != 'luks':
         parameters['create_profile'] = {'backend': backend, 'cipher': 'aes'}
@@ -59,11 +60,24 @@ def require_native_ntfs(case, identity, environment):
             with Path(observed['log']).open('rb') as stream:
                 description = stream.read(4097)
             if (observed['exit'] == 0 and len(description) <= 4096
-                    and (name == 'ntfs3' or b'NTFS read-write filesystem driver' in description.splitlines())):
+                    and (name == 'ntfs3' or any(line.strip() == b'NTFS read-write filesystem driver'
+                                                for line in description.splitlines()))):
                 driver = name
                 break
+    evidence = {'formatter': formatter, 'release': identity.release}
+    if driver is None and case.recipe['operation'] in {'cli-storage', 'linux-directory-lifecycle'}:
+        # Lurker uses mount -t ntfs-3g only when neither kernel writer is available.
+        try:
+            for name in ('ntfs-3g', 'mount.ntfs-3g'):
+                path = tool(name)
+                if path is None:
+                    case.block('setup', {'capability': 'tool.' + name, 'problem': 'native-ntfs-helper-unavailable'})
+                evidence[name] = path
+        except (OSError, ValueError) as error:
+            case.block('setup', {'capability': 'native-ntfs-tools', 'problem': str(error)})
+        driver = 'ntfs-3g'
     if driver is None:
         case.block('setup', {'capability': 'native-ntfs-kernel-driver', 'problem': 'writable-native-ntfs-unavailable'})
-    case.add_evidence('native-ntfs', {'driver': driver, 'formatter': formatter, 'release': identity.release})
+    case.add_evidence('native-ntfs', evidence | {'driver': driver, 'mount_type': NTFS_MOUNTS[driver]})
     case.check('native-ntfs-ready', True)
     return driver

@@ -9,6 +9,7 @@ import stat
 
 from lurker_lab.suites.bundles import load_json
 from .linux_guard import root_path
+from .linux_ntfs_identity import NTFS_MOUNTS
 from .linux_state import linux_mount_type
 from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
 from lurker_lab.suites.storage.payload_spec import payload_expectations
@@ -137,7 +138,7 @@ def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="
             or (filesystem == 'ufs2' and fixture.identity.host_id != 'opensuse'
                 and case.recipe.get('operation') not in {'linux-ufs2-namespace', 'linux-luks-device'})
             or filesystem == 'ufs2' and fixture.state['current_chain']['mount']['filesystem'] not in {'fuse', 'fuse.ufs'}
-            or filesystem == "ntfs" and fixture.state["current_chain"]["mount"]["filesystem"] not in {"ntfs", "ntfs3"}
+            or filesystem == "ntfs" and fixture.state["current_chain"]["mount"]["filesystem"] not in NTFS_MOUNTS.values()
             or filesystem not in {"ufs2", "ntfs"} and fixture.state["current_chain"]["mount"]["filesystem"] != native_filesystem):
         raise ValueError("Linux access check requires its original open filesystem and phase")
 
@@ -161,9 +162,9 @@ def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="
             return
         case.add_evidence(owner_log, {"mount": mount, "directory": meta, "page": page})
         expected = payload_expectations(phase)["page.txt"]
-        # The kernel projects FAT modes from mount options. Its private
-        # file mode can include owner execute even when creation requested 0600.
-        private_file_modes = {0o600, 0o700} if filesystem in {"exfat", "fat32"} else {0o600}
+        # FAT and NTFS-3G can project owner execute through the mount mask.
+        projected = filesystem in {"exfat", "fat32"} or (filesystem == "ntfs" and mount["filesystem"] == "fuseblk")
+        private_file_modes = {0o600, 0o700} if projected else {0o600}
         case.check(
             owner_assertion,
             os.getuid() == os.geteuid() == owner_uid

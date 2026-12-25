@@ -20,6 +20,15 @@ and stock drivers. Include ZFS where OpenZFS is available.
 | V01 | Login-user VeraCrypt on regular files | btrfs, ext4, xfs, ntfs, exfat, fat32 |
 | V02 | gocryptfs, CryFS and Cryptomator on plain scratch filesystems | ext4, btrfs, xfs, ntfs, exfat, zfs |
 
+For privileged V01 files and plain V02 backings, select `ntfs3` first.
+Use `ntfs` only if the module description confirms write support.
+If neither kernel writer is available, use the distribution's NTFS-3G.
+Record the driver and mount type. Accept `fuseblk` only for NTFS-3G.
+Check the NTFS boot sector and the exact mapper or loop device.
+For V01, check owner access and unrelated-user denial on each open.
+Require mode 0700 for the root and payload directory. Require mode 0600
+for the test page. NTFS-3G can also report mode 0700 for that file.
+
 For [experimental writes](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths),
 use disposable images or their loop devices. Apply V01 with the kernel
 backends and V02 on plain backing only where the release enables UFS1,
@@ -35,7 +44,6 @@ Use a password and the fixed profile for each directory engine.
 | L01 | Run `metadataDump --json`, `addKey` and `removeKey` on LUKS1 and LUKS2. Try an occupied slot, wrong survivor credential and last usable slot. | Only authorized changes occur. Each surviving slot opens the same data. A removed credential fails. Preserve the cipher and KDF profile. |
 | L02 | Open one VeraCrypt file across privileged and login-user modes. Use `open --no-mount` as the login user. Check the raw mount and the absence of a filesystem mount. Close by source. Run the simultaneous-open control. Require exit 1 and a source conflict for the rejected open. Hide the kernel backing path in a root-only directory and try its hard link and an independent login-owned file on a filesystem with leases. | Only one owner obtains the source, including through the hard link. The independent file creates and mounts. Both modes reopen the original sequentially. Verify bytes and the loop backing device/inode before release. |
 | L03 | Exercise `--force` on a closed test file and on an attached file. Test password and binary keyfile routes. | Replacement publishes only after successful creation. Refusal preserves the attached source and mount. |
-| L04 | Create a fresh NTFS root through LUKS2. Test owner and unrelated-user access through both opens. | Owner access succeeds. Unrelated access fails at the mounted root. Existing metadata survives reopen. |
 | L05 | For experimental UFS2, run the namespace sequence separately through LUKS2 and each directory engine on plain UFS2. | Each unlink, rename, directory listing and normal close succeeds. The driver exits normally. All five reopened hashes match. |
 | L06 | Open a tagged LUKS mapping. Inspect its native identity. Close it by its supported identifier. | The tag selects only the test mapping. A separate control mapping remains available. |
 | L07 | Run the installed desktop on a private Wayland display. | The expected login-user process maps a software-rendered window. Native input and normal window close succeed. |

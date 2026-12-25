@@ -8,6 +8,7 @@ import struct
 
 from .linux_state import linux_mount_type
 from .linux_hammer2_identity import hammer2_mount_matches
+from .linux_ntfs_identity import NTFS_MOUNTS
 
 FICLONE = 0x40049409
 UNSUPPORTED = {errno.ENOTTY, errno.ENOSYS, errno.EOPNOTSUPP}
@@ -149,7 +150,7 @@ def observe_zfs_features(guard, native_zfs, unrelated_uid):
 
 def observe_ntfs_features(guard, native_ntfs, unrelated_uid):
     mount = guard.check(writable=True)
-    if (mount['filesystem'] not in {'ntfs3', 'ntfs'} or native_ntfs['filesystem'] != 'ntfs'
+    if (mount['filesystem'] not in NTFS_MOUNTS.values() or native_ntfs['filesystem'] != 'ntfs'
             or native_ntfs['device'] != mount['filesystem_device'] or unrelated_uid in {0, os.getuid()}):
         raise ValueError('NTFS features require the original native filesystem proof and an unrelated caller')
     return {'journal': {'status': 'unknown', 'observation': 'native boot sector does not report journal state',
