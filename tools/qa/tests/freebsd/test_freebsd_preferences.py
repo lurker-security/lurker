@@ -190,6 +190,38 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         life.case.cleanup_operation.return_value["exit"] = 1
         self.assertFalse(life.close_failed_mount())
 
+    def test_live_foreground_cryfs_prevents_release_after_the_wrapper_exits(self):
+        import os
+        import pwd
+        from lurker_lab.suites.freebsd import freebsd_folder_close as close
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        source, point = root / "vault", root / "payload/mount"
+        source.mkdir(mode=0o700)
+        point.mkdir(mode=0o700, parents=True)
+        uid = os.getuid()
+        request = dict(uid=uid, source=str(source), point=str(point), device=source.stat().st_dev,
+                       backend="cryfs", sha256="a" * 64, profile=[21, 22])
+        row = f"cryfs@{source} on {point} (fusefs.cryfs, nosuid, read-only, mounted by {pwd.getpwuid(uid).pw_name})"
+        original = Path.stat
+
+        def stat(path, *args, **kwargs):
+            if str(path) == "/usr/local/bin/lurker":
+                return SimpleNamespace(st_uid=0, st_mode=0o100755)
+            return original(path, *args, **kwargs)
+
+        with (patch.object(Path, "stat", stat), patch.object(Path, "resolve", lambda p, **k: p),
+              patch.object(close, "sha256_file", return_value=request["sha256"]),
+              patch.object(close, "case_sessions", return_value=[]),
+              patch.object(close.subprocess, "check_output", return_value=row),
+              patch.object(close.subprocess, "run") as run,
+              patch("os.kill", side_effect=ProcessLookupError()), patch("os.killpg") as group):
+            with self.assertRaisesRegex(ValueError, "group is still active"):
+                close.close_failed_mount(request)
+            group.assert_called_once_with(22, 0)
+            run.assert_not_called()
+        compile(close.close_program(), "<close>", "exec")
+
     def test_failed_profile_uses_the_recorded_read_only_command_without_opening_the_mount(self):
         from lurker_lab.suites.freebsd.freebsd_preferences import FreeBSDPreferences
 

@@ -121,6 +121,14 @@ def close_failed_mount(request):
                 or mounts() != [row]):
             raise ValueError("The original read-only CryFS profile mount changed.")
         require_exit(request["profile"])
+        # The PTY leader starts foreground CryFS in its process group. The
+        # wrapper can exit first, leaving the filesystem worker in that group.
+        try:
+            os.killpg(request["profile"][1], 0)
+        except ProcessLookupError:
+            pass
+        else:
+            raise ValueError("The CryFS profile process group is still active.")
         subprocess.run(["/sbin/umount", str(point)], check=True, stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     elif records:
