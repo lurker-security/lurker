@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.records import atomic_json
 from lurker_lab.suites.openbsd import openbsd_exchange_filesystem as exchange
 from lurker_lab.suites.openbsd import openbsd_plain_ffs as backing
+from lurker_lab.suites.openbsd.openbsd_preferences_observer import openbsd_preferences_paths
 from lurker_lab.suites.openbsd import openbsd_storage_fixture as fixture
 from lurker_lab.suites.openbsd.openbsd_plain_ffs import openbsd_plain_ffs_label, openbsd_plain_ntfs_daemon
 
@@ -19,6 +20,10 @@ class OpenBSDStorageAuthorityTests(unittest.TestCase):
         root = Path(fixture.OPENBSD_FIXTURE_BASE) / ('f' * 32)
         for point in ('mnt', 'source/dup'):
             self.assertLess(len(os.fsencode(root / point)), 90)
+
+    def test_cryfs_source_and_target_fit_the_native_mount_table(self):
+        for path in openbsd_preferences_paths("f" * 32):
+            self.assertLess(len(os.fsencode(path)), 90)
 
     def test_exchange_filesystems_need_executable_format_and_mount_tools(self):
         for filesystem, tools in exchange.OPENBSD_EXCHANGE_TOOLS.items():

@@ -22,7 +22,7 @@ from .openbsd_storage import parse_disks, vnode_nodes
 from .openbsd_storage_fixture import openbsd_fixture_queries
 
 
-OPENBSD_PLAIN_FFS_BASE = '/srv/build/lurker/protected/lab/obsd-ffs'
+OPENBSD_PLAIN_FFS_BASE = '/srv/build/lurker/protected/lab/obd'
 OPENBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ntfs')
 OPENBSD_NTFS_FORMAT, OPENBSD_NTFS_MOUNT = OPENBSD_EXCHANGE_TOOLS['ntfs']
 PLAIN_FFS_BYTES = 64 * 1024**2
