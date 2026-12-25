@@ -14,11 +14,12 @@ def retained_mount(case, evidence, probe):
 
     before = original("native-before")
     backing = original("apfs-backing-created-identity")
-    binding = original("fault-worker")["session"]
+    worker = original("fault-worker")
+    binding = worker["session"]
     source, backend = binding["source"], binding["backend"]
     prefix = Path(case_path(case["key"])).stem
     close = original("fault-close-cli-command")
-    if (backend not in {"cryfs", "gocryptfs", "cryptomator"}
+    if (not {"image", "underlay"} <= worker.keys() or backend not in {"cryfs", "gocryptfs", "cryptomator"}
             or case["key"] != f"macos/R03/{backend}/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default"
             or case["status"] != "FAIL" or case["cleanup"] != "retained"
             or f"evidence/{prefix}-cleanup-fault-session-command.json" in case.get("evidence", [])
@@ -36,6 +37,7 @@ def retained_mount(case, evidence, probe):
         raise ValueError("The retained Mac folder session differs from the failed close.")
     binary = evidence("B05", "package-inventory")["files"]["Contents/MacOS/lurker"]
     request = dict(before=before, backing=backing, binding=binding, case=prefix,
+                   underlay=worker["underlay"], image=worker["image"],
                    cli=probe["path"], sha256=binary["sha256"])
     pids = probe["candidate_processes"]
     if pids != []:
@@ -43,7 +45,7 @@ def retained_mount(case, evidence, probe):
         if (backend != "cryptomator" or binding["monitor"]["pid"] not in pids
                 or binding["worker"]["pid"] in pids):
             raise ValueError("Unexpected processes still use the private Mac application.")
-        request["fence"] = digest(original("fault-worker")["audit_sha256"][0])
+        request["fence"] = digest(worker["audit_sha256"][0])
     return request
 
 
@@ -111,6 +113,8 @@ def close_session(request, root, source, point, processes, *, close=None):
             or processes.info(binding["worker"]["pid"]) is not None
             or not fenced and (processes.info(binding["monitor"]["pid"]) is not None or any(point.iterdir()))):
         raise ValueError("The Mac worker or mount is still active or changed.")
+    if not fenced and mount_root_metadata(point.lstat()) != request["underlay"]:
+        raise ValueError("The Mac mount directory changed before close.")
     present = case_sessions(source, point)
     if fenced and not present:
         raise ValueError("The original fenced Mac session is missing.")
@@ -120,8 +124,8 @@ def close_session(request, root, source, point, processes, *, close=None):
                 or bound_worker_session(root, os.getuid(), source, point, backend, cipher) != binding
                 or sha256_file(trusted_path(request["cli"])) != request["sha256"]):
             raise ValueError("The Mac session, ciphertext or CLI changed.")
-        if fenced:
-            expected = verified_fence(request, root, point, processes)
+        if fenced and verified_fence(request, root, point, processes) != request["underlay"]:
+            raise ValueError("The original Mac fence directory changed.")
         argv = [request["cli"], "unmount", "--method", backend, str(source)]
         if close is None:
             result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True)
@@ -132,7 +136,7 @@ def close_session(request, root, source, point, processes, *, close=None):
                              or b"Backend exit result is unavailable" in output):
             raise ValueError("The CLI did not report the lost backend.")
     if (not unmounted() or processes.info(binding["monitor"]["pid"]) is not None
-            or fenced and (mount_root_metadata(point.lstat()) != expected or any(point.iterdir()))
+            or mount_root_metadata(point.lstat()) != request["underlay"] or any(point.iterdir())
             or case_sessions(source, point) or os.path.lexists(root / binding["name"])
             or os.path.lexists(root / ("failed-" + binding["name"]))):
         raise ValueError("The original Mac session remains.")
@@ -146,7 +150,7 @@ def release(request):
     from lurker_lab.common.formats.macos_images import image_inventory
     from lurker_lab.suites.directories.directory_preferences import directory_runtime
     from lurker_lab.suites.macos.macos_guard import case_directory
-    from lurker_lab.suites.macos.macos_plain_apfs import MacPlainAPFSImage, image_identity
+    from lurker_lab.suites.macos.macos_plain_apfs import MacPlainAPFSImage
     from lurker_lab.suites.macos.macos_state import disk_inventory
     from lurker_lab.suites.macos.macos_worker_identity import DarwinProcesses
 
@@ -165,7 +169,8 @@ def release(request):
                                 # hdiutil can report successful ejection on stderr. Verify the exit and inventory.
                                 native=lambda label, argv, **kw: subprocess.check_output(argv, stderr=subprocess.PIPE))
     image = MacPlainAPFSImage(lifecycle, payload)
-    image.source_identity = image_identity(image.source, os.getuid())
+    image.source_identity = tuple(request["image"])
+    image.verify_source()
     image.original = request["backing"]
     attached = inventory() != request["before"]
     if attached:
@@ -174,6 +179,7 @@ def release(request):
                   payload / "plain/mount", DarwinProcesses(os.getuid()))
     if attached and not image.retire("recovery"):
         raise ValueError("The Mac APFS test image is still attached.")
+    image.verify_source()
     return dict(image=str(image.source), closed=True)
 
 

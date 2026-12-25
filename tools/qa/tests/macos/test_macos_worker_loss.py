@@ -43,7 +43,7 @@ class MacWorkerFixture(unittest.TestCase):
         life.check_owner = Mock()
         life.inventory = Mock(return_value={})
         life.prepare_image_prerequisites = Mock()
-        life.image = Mock()
+        life.image = Mock(source_identity=(1, 2))
         life.image.directory = work / 'private-backing'
         life.image.directory.mkdir(mode=0o700)
         life.image.attach.return_value = {'directory': mount_root_metadata(life.image.directory.stat())}

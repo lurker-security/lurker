@@ -125,6 +125,7 @@ class MacWorkerLoss(MacDirectoryStorage):
         try:
             binding, tokens = self.live_worker('fault-first')
             self.case.add_evidence('fault-worker', {'session': binding, 'mount': self.volume,
+                                   'underlay': self.underlay, 'image': list(self.image.source_identity),
                                    'audit_sha256': [hashlib.sha256(token).hexdigest() for token in tokens]})
             if self.live_worker('fault-final') != (binding, tokens):
                 raise ValueError('original task tokens or private session changed')
@@ -191,7 +192,8 @@ class MacWorkerLoss(MacDirectoryStorage):
                 or self.session() != binding):
             raise ValueError('The interrupted FSKit session needs verified recovery')
         self.check_owner()
-        request = dict(binding=binding, cli=self.binary, sha256=self.installed['files']['Contents/MacOS/lurker']['sha256'])
+        request = dict(binding=binding, cli=self.binary, underlay=self.underlay,
+                       sha256=self.installed['files']['Contents/MacOS/lurker']['sha256'])
         if self.backend == 'cryptomator' and self.processes.info(binding['monitor']['pid']) is not None:
             request['fence'] = hashlib.sha256(self.monitor_token).hexdigest()
         elif mount_root_metadata(point.lstat()) != self.underlay:

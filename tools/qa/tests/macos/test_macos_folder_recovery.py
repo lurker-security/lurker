@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json, sha256_file
+from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.macos.macos_folder_recovery import close_session, release, release_mount
 
 
@@ -16,6 +17,7 @@ class FailedCloseTests(unittest.TestCase):
         self.source, self.point = self.root / "source", self.root / "mount"
         for path in (self.source, self.point):
             path.mkdir(mode=0o700)
+        self.underlay = mount_root_metadata(self.point.lstat())
         self.binding = dict(backend="cryfs", name="session-1-2", source=str(self.source), mountpoint=str(self.point),
                             worker=dict(pid=42), monitor=dict(pid=44))
         self.processes = Mock()
@@ -31,7 +33,7 @@ class FailedCloseTests(unittest.TestCase):
             [], 1, b"", b"Backend did not confirm a clean close")))
 
     def close(self):
-        close_session(dict(binding=self.binding, cli="/cli", sha256="original"),
+        close_session(dict(binding=self.binding, underlay=self.underlay, cli="/cli", sha256="original"),
                       self.root, self.source, self.point, self.processes)
 
     def test_only_the_original_login_python_can_load_the_frozen_suite(self):
@@ -54,9 +56,8 @@ class FailedCloseTests(unittest.TestCase):
         payload = self.root / "cases/case/payload"
         payload.mkdir(parents=True)
         fake = Mock(source=payload / "backing.dmg", directory=payload / "backing/data")
-        request = dict(job=str(self.root), case="case", before=dict(schema=1, valid=True, images=[], disks=[]), backing={})
+        request = dict(job=str(self.root), case="case", before=dict(schema=1, valid=True, images=[], disks=[]), backing={}, image=[1, 2])
         with (patch("lurker_lab.suites.macos.macos_plain_apfs.MacPlainAPFSImage", return_value=fake) as image,
-              patch("lurker_lab.suites.macos.macos_plain_apfs.image_identity"),
               patch("lurker_lab.suites.macos.macos_worker_identity.DarwinProcesses"),
               patch("lurker_lab.suites.macos.macos_folder_recovery.close_session"),
               patch("lurker_lab.suites.directories.directory_preferences.directory_runtime"),
@@ -68,6 +69,39 @@ class FailedCloseTests(unittest.TestCase):
             self.mounts.assert_called_with(["test-detach"], stderr=PIPE)
             self.assertTrue(release(request)["closed"])
             fake.retire.assert_called_once_with("recovery")
+            self.assertEqual(fake.source_identity, (1, 2))
+            self.assertEqual(fake.verify_source.call_count, 4)
+
+    def test_recovery_rejects_a_replacement_image_before_any_native_command(self):
+        payload = self.root / "cases/case/payload"
+        payload.mkdir(parents=True)
+        source = payload / "backing.dmg"
+        source.write_bytes(b"initial")
+        info = source.stat()
+        source.rename(payload / "original")
+        source.write_bytes(b"replacement")
+        source.chmod(0o600)
+        request = dict(job=str(self.root), case="case", before={}, image=[info.st_dev, info.st_ino])
+        with self.assertRaisesRegex(ValueError, "original image"):
+            release(request)
+        self.command.assert_not_called()
+        self.mounts.assert_not_called()
+
+    def test_replaced_mount_directory_stops_close(self):
+        self.point.rename(self.root / "original")
+        self.point.mkdir(mode=0o700)
+        with self.assertRaisesRegex(ValueError, "changed before close"):
+            self.close()
+        self.command.assert_not_called()
+
+    def test_mount_directory_replaced_during_close_stops_release(self):
+        def replace(*args, **kwargs):
+            self.point.rename(self.root / "original")
+            self.point.mkdir(mode=0o700)
+            return CompletedProcess([], 1, b"", b"Backend did not confirm a clean close")
+        self.command.side_effect = replace
+        with self.assertRaisesRegex(ValueError, "session remains"):
+            self.close()
 
     def test_only_recorded_source_can_close(self):
         self.close()
@@ -115,7 +149,7 @@ class FailedCloseTests(unittest.TestCase):
                 "/Lurker.app/Contents/Helpers/lurker-cryptomator", "mount", "5"]
         self.processes.observe.return_value = (b"token", 1, argv)
         self.processes.token.return_value = b"token"
-        request = dict(binding=self.binding, cli=cli, sha256="original", fence=sha256(b"token").hexdigest())
+        request = dict(binding=self.binding, underlay=self.underlay, cli=cli, sha256="original", fence=sha256(b"token").hexdigest())
         return lambda: close_session(request, self.root, self.source, self.point, self.processes)
 
     def test_only_cli_close_can_release_the_original_fence(self):
