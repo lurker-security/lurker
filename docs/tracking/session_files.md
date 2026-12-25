@@ -23,7 +23,7 @@ data in a temporary directory. Some files are necessary to unlock a vault.
 | --- | --- | --- |
 | `~/.config/lurker/` | All | Desktop appearance, saved only when the user selects a setting |
 | `/var/run/lurker/` | FreeBSD | Filesystem initialization and optional shutdown operations |
-| `/var/db/lurker/` | NetBSD, OpenBSD | Physical CGD parameters on NetBSD, physical RAID1C descriptors and CryFS integrity data on OpenBSD |
+| `/var/db/lurker/` | NetBSD, OpenBSD | Physical CGD parameters on NetBSD and CryFS integrity data on OpenBSD |
 | `/tmp/lurker/` | Linux, BSD | Temporary work |
 | `/private/tmp/lurker/` | macOS | Temporary work. |
 | `~/.lurker/run/` | All | Private backend state and internal mounts |
@@ -47,7 +47,6 @@ and synchronization because mounts can expose decrypted data.
 | --- | --- | --- |
 | `.lurker-vault-<random>/` | Beside the destination | Linux vault creation |
 | `.lurker-bsd-<id>/` | Beside the destination | BSD vault creation |
-| `.lurker-raid1c-<id>-<index>/` | Beside each member | OpenBSD RAID1C creation |
 | `.lurker-<pid>-<nonce>-<attempt>/` | Beside the destination | macOS vault creation |
 | `.lurker-initialize/` | Inside the new encrypted directory | Directory initialization |
 | `.lurker-<random>/` | Beside the source file | File shredding |
@@ -64,7 +63,6 @@ and synchronization because mounts can expose decrypted data.
 | `/var/tmp/.tmp<random>` | Temporary exFAT image on NetBSD |
 | `<source>.before-repair` | Backup beside a Linux LUKS source before repair |
 | `<image>.cgdparams` | Required parameters beside a NetBSD CGD image |
-| `<primary-member>.raid1c.json` | Mirror descriptor beside the primary OpenBSD RAID1C member |
 | `.pefs.conf` | Lurker creates this configuration link inside a FreeBSD PEFS directory. |
 
 On NetBSD, `cgdconfig` generates the CGD parameters. Lurker writes the

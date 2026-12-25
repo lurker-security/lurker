@@ -80,7 +80,6 @@ Lurker paths under `/var/db/`. Create subdirectories only as needed.
 | Purpose | Location |
 | --- | --- |
 | NetBSD physical CGD parameters | `/var/db/lurker/cgd/` |
-| OpenBSD physical RAID1C descriptors | `/var/db/lurker/raid1c/` |
 | OpenBSD CryFS integrity state | `/var/db/lurker/cryfs/<UID>/` |
 | Inactive DragonFly BSD CryFS prototype | `/var/db/lurker/cryfs/<UID>/` |
 | Development and QA hosts only | `/var/db/lurker/lab/` |
@@ -222,7 +221,7 @@ them on the next backend use without restoring or archiving them.
 
 A record never authorizes an operation. Recheck the live source, mapping,
 mount and owner under the [existing privilege rules](../SPECS/ARCHITECTURE.md#core-invariants).
-Preserve physical device and mirror checks, file-backed device ownership,
+Preserve physical device checks, file-backed device ownership,
 worker flush confirmation and [native close guarantees](../SPECS/CATALOGS/PLATFORMS.md).
 
 ## Simplify public actions

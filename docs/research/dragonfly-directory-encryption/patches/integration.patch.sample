@@ -275,7 +275,7 @@ index 0000000..c9e430e
 +pub(super) fn mount(runtime: &Runtime, mut command: MountCommand, output: Output, initializing: bool, initial_source: Option<&Path>) -> AppResult<PathBuf> {
 +    let owner = caller(true)?;
 +    if command.privilege_mode != PrivilegeMode::Privileged || command.keyfile.is_some()
-+        || command.readonly || !command.peer_sources.is_empty() || command.allow_degraded { return Err(invalid()); }
++        || command.readonly { return Err(invalid()); }
 +    if command.volume_type == VolumeType::Auto { command.volume_type = detect_type(&command.source)?; }
 +    if !is_folder(command.volume_type) { return Err(invalid()); }
 +    let (engine, broker) = package(command.volume_type)?;
@@ -442,7 +442,7 @@ index 0000000..c9e430e
 +        let directory = mount(runtime, MountCommand { privilege_mode: PrivilegeMode::Privileged,
 +            source: source.clone(), mountpoint: staging.join("mount"), volume_type: VolumeType::Cryfs,
 +            passphrase: Some(secret), keyfile: None, tag: None, readonly: false,
-+            peer_sources: Vec::new(), allow_degraded: false }, Output::silent(), true, Some(&target))?;
++            }, Output::silent(), true, Some(&target))?;
 +        let session = runtime.sessions()?.into_iter().find(|(path, _)| path == &directory).ok_or_else(invalid)?.1;
 +        close_directory(&directory, session, Output::silent())?;
 +    } else {
