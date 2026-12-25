@@ -66,6 +66,13 @@ class BsdReferenceProtocolTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "inventory is unavailable"):
                     observations(diagnostic)
 
+    def test_dragonfly_header_alone_cannot_confirm_release(self):
+        def query(argv):
+            text = "21 /bin/sh\n" if argv[0] == "/bin/ps" else "USER CMD PID FD PATH INUM MODE SZ|DV R/W\n"
+            return {"exit": 0, "stdout": text, "stderr": ""}
+        with patch("platform.system", return_value="DragonFly"), self.assertRaisesRegex(ValueError, "unavailable"):
+            active_references(["/work/image"], query, product_wide=False)
+
     def test_dragonfly_uses_the_wide_path_inventory_without_its_filename_filter(self):
         calls = []
         def query(argv):

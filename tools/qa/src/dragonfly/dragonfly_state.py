@@ -7,6 +7,7 @@ import re
 import subprocess
 
 from lurker_lab.common.records import atomic_json, read_json
+from lurker_lab.suites.bsd.bsd_processes import active_references
 from lurker_lab.suites.freebsd.freebsd_state import parse_mounts
 from lurker_lab.common.commands import native_command
 
@@ -58,7 +59,7 @@ def mapper_state(control, modules, observation):
     return {'available': False, 'listing': None}
 
 
-def observe(sudo, journal):
+def observe(sudo, journal, *, references=None):
     if platform.system() != 'DragonFly' or not Path(sudo).is_absolute():
         raise ValueError('this storage observer requires native DragonFly and its resolved sudo')
     journal = Path(journal)
@@ -72,13 +73,19 @@ def observe(sudo, journal):
             if not allow_error:
                 raise
         record = read_json(journal / label / 'result.json')
-        if record['log_bytes'] > 1024**2 or record['stderr_bytes'] > 1024**2:
+        limit = 8 * 1024**2 if references else 1024**2
+        if record['log_bytes'] > limit or record['stderr_bytes'] > 1024**2:
             raise ValueError('native DragonFly storage observation exceeds its limit')
         result = {'exit': record['exit'], 'stdout': (journal / label / 'native.log').read_text(),
                   'stderr': (journal / label / 'stderr.log').read_text()}
         if result['stderr'] and not allow_error:
             raise ValueError('native DragonFly storage observation has a diagnostic')
         return result
+
+    if references:
+        def inspect(argv):
+            return query(Path(argv[0]).name, [sudo, '-n', '--', *argv])
+        return dict(active_references(references, inspect, product_wide=False), valid=True)
 
     # DragonFly reads fstab while formatting this inventory. A stock fstab can be root-only.
     mounts = parse_mounts(query('mounts', [sudo, '-n', '/sbin/mount', '-p'])['stdout'])
@@ -105,11 +112,12 @@ def main(argv=None):
     parser.add_argument('--sudo', required=True)
     parser.add_argument('--journal', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--references', nargs=2, metavar=('SOURCE', 'MOUNTPOINT'))
     args = parser.parse_args(argv)
     if args.output.exists() or args.output.is_symlink() or args.journal.exists() or args.journal.is_symlink():
         parser.error('native storage journal and output must be new paths')
     try:
-        result, code = observe(args.sudo, args.journal), 0
+        result, code = observe(args.sudo, args.journal, references=args.references), 0
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         result, code = {'schema': 1, 'valid': False, 'error': str(error)}, 1
     atomic_json(args.output, result)

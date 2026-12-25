@@ -1,4 +1,10 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.records import atomic_json
+from lurker_lab.suites.dragonfly.dragonfly_state import observe
 
 from lurker_lab.suites.dragonfly.dragonfly_state import mapper_state, parse_disks, parse_modules
 
@@ -16,6 +22,25 @@ MODULES = '''Id Refs Address                Size Name
 
 
 class DragonFlyStorageParsers(unittest.TestCase):
+    def test_reference_check_keeps_the_wide_file_list_in_the_private_journal(self):
+        def command(journal, label, argv, *args, **kwargs):
+            self.assertEqual(argv[:3], ['/usr/local/bin/sudo', '-n', '--'])
+            output = ('21 /bin/sh\n' if label == 'ps' else
+                      'USER CMD PID FD PATH INUM MODE SZ|DV R/W\n'
+                      'user program 24 3 /private/image 4 -r-- 64 r\n'
+                      'user program 25 5 /other 5 -r-- 64 r\n')
+            path = journal / label
+            path.mkdir()
+            (path / 'native.log').write_text(output)
+            (path / 'stderr.log').write_text('')
+            atomic_json(path / 'result.json', dict(exit=0, log_bytes=len(output), stderr_bytes=0))
+
+        with (TemporaryDirectory() as directory, patch('platform.system', return_value='DragonFly'),
+              patch('lurker_lab.suites.dragonfly.dragonfly_state.native_command', side_effect=command)):
+            result = observe('/usr/local/bin/sudo', Path(directory) / 'journal',
+                             references=('/private/image', '/private/mnt'))
+            self.assertEqual(result, dict(schema=1, valid=True, processes=[24], observed_processes=1, file_probes=1))
+
     def test_disks_and_loaded_kernel_modules_have_stable_unique_identities(self):
         self.assertEqual(parse_disks('ad0 vn3 vn1 vn0 md0\n'), ['ad0', 'md0', 'vn0', 'vn1', 'vn3'])
         active = 'mapper/lurker_luks1_63723_1796872504634138697_0 mapper/lurker_linear_63723_1796872504634138697_0 vn5 vbd0'

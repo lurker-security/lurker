@@ -30,7 +30,8 @@ def active_references(paths, query, *, product_wide=True):
         # native PATH inventory includes that vnode without the broken filter.
         result = query(["/usr/bin/fstat", "-m", "-w"])
         lines = result["stdout"].splitlines()
-        if result["exit"] != 0 or result["stderr"] or not lines or lines[0].split()[:5] != ["USER", "CMD", "PID", "FD", "PATH"]:
+        if (result["exit"] != 0 or result["stderr"] or not any(line.strip() for line in lines[1:])
+                or lines[0].split()[:5] != ["USER", "CMD", "PID", "FD", "PATH"]):
             raise ValueError("native DragonFly mapped-file inventory is unavailable")
         expected = set(map(str, paths))
         for value in expected:

@@ -223,6 +223,12 @@ class BSDVeraCryptKeyfile(PrivateVault):
         mountpoint = Path(self.mountpoint)
         if mount_root_metadata(mountpoint.lstat()) != self.leaf:
             return {'clean': False, 'problem': 'original mountpoint identity changed'}
+        if self.identity.system == 'DragonFly':
+            from ..dragonfly.dragonfly_smoke import capture_state
+            _, refs = capture_state(self.case, self.inputs, self.identity, self.environment, 'vault-references',
+                                    references=(self.source, mountpoint))
+            if not refs.get('valid') or refs.get('processes') != [] or self.case.retained:
+                return {'clean': False, 'problem': 'DragonFly vault references unresolved'}
         mountpoint.rmdir()
         mountpoint.parent.rmdir()
         names = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp') if self.after_reboot else ('payload', 'home', 'tmp')
