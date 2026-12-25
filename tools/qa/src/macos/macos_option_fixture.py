@@ -67,12 +67,18 @@ class MacOptionFixture:
         return {'claim': self.claim, 'state': {'status': 'closed', 'next_phase': 0}}
 
     def closed(self, *, cleanup=False):
-        return (self.baseline == self.resources(cleanup=cleanup)
-                and mount_root_metadata(self.source.parent.lstat()) == self.claim['source_parent_identity']
+        if (self.baseline != self.resources(cleanup=cleanup)
+                or not storage_leaf_matches(str(self.point), self.claim['mountpoint_identity'], os.getuid(), os.getgid())):
+            return False
+        parent = self.claim['source_parent_identity']
+        if self.bound is None:
+            # Create can fail before an image exists. Only release the original empty grant.
+            return (cleanup and self.claim['source'] is None
+                    and storage_leaf_matches(str(self.source.parent), parent, os.getuid(), os.getgid()))
+        return (mount_root_metadata(self.source.parent.lstat()) == parent
                 and list(self.source.parent.iterdir()) == [self.source]
                 and image_identity(self.source, self.identity.uid) == self.bound
-                and self.claim['source'] == storage_source_record(self.source.lstat())
-                and storage_leaf_matches(str(self.point), self.claim['mountpoint_identity'], os.getuid(), os.getgid()))
+                and self.claim['source'] == storage_source_record(self.source.lstat()))
 
     def cleanup(self, before):
         case = self.case

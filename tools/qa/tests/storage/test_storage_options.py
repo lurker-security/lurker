@@ -264,6 +264,21 @@ class StorageOptionControls(unittest.TestCase):
             self.assertFalse(fixture.cleanup(inventory)['clean'])
             self.assertTrue(fixture.source.exists())
 
+    def test_mac_v08_failed_create_releases_only_the_original_empty_grant(self):
+        for extra in (None, "image", "partial"):
+            with self.subTest(extra=extra):
+                case, _, original, _, _, inventory, _ = self.fixture()
+                case.recipe = storage_options_recipe("macos")
+                fixture = MacOptionFixture(case, object(), SimpleNamespace(uid=os.getuid()), original.environment, {})
+                with patch.object(fixture, "resources", return_value=([], [], inventory)):
+                    fixture.call("prepare")
+                    self.assertFalse(fixture.closed())
+                    if extra:
+                        (fixture.source.parent / extra).touch()
+                    case.status = "FAIL"
+                    self.assertEqual(fixture.cleanup(inventory)["clean"], extra is None)
+                    self.assertEqual(case.status, "FAIL")
+
     def test_mac_v08_retains_an_unencrypted_fixture_and_fails_the_native_assertion(self):
         case, frontend, original, _, _, inventory, _ = self.fixture()
         case.recipe = storage_options_recipe('macos')
