@@ -26,7 +26,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     let spec = action.spec();
     let os = std::env::consts::OS;
     let tab = match action {
-        GenerateKeyPair => 2,
+        GenerateKeyPair | SignatureCreate | SignatureVerify => 2,
         Benchmark | Check => window.get_scope(),
         _ => window.get_form_tab(),
     };
@@ -106,7 +106,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         })
         .or_else(|| options.first().copied())
         .unwrap_or("");
-    let unified = matches!(spec.group, "Keys" | "Metadata");
+    let unified = matches!(spec.group, "Keys" | "Metadata" | "Recipients" | "Signatures");
     if unified {
         let filter = if spec.group == "Keys" { method } else { "" };
         let variants = navigation::variants(spec.group, tab, os, filter);
@@ -116,7 +116,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         ));
         window.set_variant_index(variants.iter().position(|a| *a == action).unwrap_or(0) as i32);
         window.set_page(
-            navigation::actions(tab, os)
+            navigation::actions(selected_tab, os)
                 .iter()
                 .find(|s| s.group == spec.group)
                 .map_or(name, |s| s.name)
@@ -167,7 +167,9 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
         Close if tab == 0 => "Close Vault".into(),
         _ => heading.as_str().into(),
     });
-    window.set_heading(if unified && !window.get_session_dialog() {
+    window.set_heading(if spec.group == "Signatures" {
+        "Digital Signature".into()
+    } else if unified && !window.get_session_dialog() {
         spec.group.into()
     } else {
         heading.into()
@@ -220,6 +222,10 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
             .filter(|f| matches!(f.key.as_str(), "@source" | "@dest" | "filesystem" | "size"))
         {
             if let Some(v) = old.iter().find(|f| f.key == field.key) {
+                // GnuPG Export takes a fingerprint where Set takes a file.
+                if spec.group == "Recipients" && field.kind != v.kind {
+                    continue;
+                }
                 if field.key != "filesystem" || field.choices.iter().any(|name| name == v.value) {
                     if field.alternatives.row_count() > 0 && v.alternatives.row_count() > 0 {
                         *field = v;

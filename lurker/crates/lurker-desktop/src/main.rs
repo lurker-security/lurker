@@ -707,7 +707,6 @@ mod tests {
         for tab in [0, 1] {
             w.invoke_change_tab(tab);
             assert_eq!(w.get_action(), "session");
-            assert!(w.get_actions().iter().all(|item| item.group.is_empty()));
             for item in w
                 .get_actions()
                 .iter()
@@ -941,6 +940,44 @@ mod tests {
             assert_eq!(w.get_action(), action);
             if tab == 2 {
                 assert_eq!(w.get_fields().row_data(0).unwrap().value, "draft");
+            }
+        }
+        w.hide().unwrap();
+    }
+
+    #[test]
+    fn file_and_signature_pages_route_each_button_to_its_action() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let surface = setup_test_window();
+        let w = MainWindow::new().unwrap();
+        bind(&w);
+        w.show().unwrap();
+        w.invoke_change_tab(2);
+        assert_eq!(
+            w.get_actions().iter().map(|e| e.title.to_string()).collect::<Vec<_>>(),
+            ["Encrypt", "Decrypt", "Recipients", "Metadata"]
+        );
+        for (tab, title, actions, labels, methods) in [
+            (2, "Recipients", ["recipientExport", "recipientSet"], ["Export", "Set"],
+             &["age", "gnupg", "openssl"][..]),
+            (3, "Digital Signature", ["signatureCreate", "signatureVerify"], ["Sign", "Verify"],
+             &["gnupg", "openssl"][..]),
+        ] {
+            w.invoke_change_tab(tab);
+            let page = w.get_actions().iter().find(|e| e.title == title).unwrap();
+            w.invoke_choose_action(page.name.clone());
+            assert_eq!(w.get_method(), methods[0]);
+            assert!(w.get_methods().iter().map(|m| m.to_string()).eq(methods.iter().copied()));
+            w.invoke_choose_method("openssl".into());
+            for i in [1, 0] {
+                w.invoke_choose_variant(i);
+                render(&surface);
+                assert_eq!(w.get_page(), page.name);
+                assert_eq!(w.get_heading(), title);
+                assert_eq!(w.get_method(), "openssl");
+                assert_eq!(w.get_action(), actions[i as usize]);
+                assert_eq!(w.get_button_label(), labels[i as usize]);
+                snapshot(&surface, actions[i as usize]);
             }
         }
         w.hide().unwrap();
@@ -1758,7 +1795,7 @@ mod tests {
         assert!(!visible.contains(&(0, "resume")));
         assert!(!visible.contains(&(0, "mount")));
         assert!(!visible.contains(&(0, "unmount")));
-        for (tab, count) in [(0, 6), (1, 6), (2, 7), (3, 5)] {
+        for (tab, count) in [(0, 6), (1, 6), (2, 4), (3, 6)] {
             assert_eq!(visible.iter().filter(|(t, _)| *t == tab).count(), count);
         }
     }

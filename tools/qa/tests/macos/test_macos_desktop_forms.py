@@ -80,21 +80,21 @@ class MacFormsTests(unittest.TestCase):
                 if y == 29:
                     self.tab = min(range(4), key=lambda n: abs((497, 597, 697, 796)[n] - x))
                     self.assertLess(abs(x - (497, 597, 697, 796)[self.tab]), 3)
-                    row = 133
+                    row = 103 if self.tab >= 2 else 133
                 else:
                     self.assertEqual(x, 60)
                     row = round(y / 0.8)
                     self.assertNotIn((self.tab, row), ((0, 365), (1, 289)))
                 return bytes(surface(self.tab, row, 0.8))
             if name.startswith('zoom-'):
-                zoom, row = {'zoom-out': (0.9, 133), 'zoom-minimum': (0.8, 133),
-                             'zoom-in': (0.9, 171), 'zoom-reset': (1, 171)}[name]
+                zoom, row = {'zoom-out': (0.9, 103), 'zoom-minimum': (0.8, 103),
+                             'zoom-in': (0.9, 293), 'zoom-reset': (1, 293)}[name]
                 return bytes(surface(3, row, zoom))
             if name == 'directory-create':
                 return bytes(surface(1))
             if name in {'shredder-scramble', 'empty-shredder-disabled'}:
-                return bytes(surface(3))
-            image = surface(2 if name.startswith(('file-', 'credential-')) else 0)
+                return bytes(surface(3, 103))
+            image = surface(2, 103) if name.startswith(('file-', 'credential-')) else surface()
             if name in {'vault-light', 'vault-dark', 'system-selected', 'dark-selected'}:
                 mode = {'vault-light': 'light', 'system-selected': 'system'}.get(name, 'dark')
                 pref = self.home / '.config/lurker/appearance'
@@ -142,11 +142,11 @@ class MacFormsTests(unittest.TestCase):
         driver = forms.MacDesktopForms(self.ui, view, self.home)
         driver.run()
         self.assertEqual(tuple(driver.completed), forms.STEPS)
-        self.assertEqual(len({s for s in driver.completed if s.endswith('-form')}), 36)
+        self.assertEqual(len({s for s in driver.completed if s.endswith('-form')}), 32)
         self.assertEqual(tuple(driver.images), forms.SCREENSHOTS)
         self.assertTrue(all(data.startswith(b'\x89PNG') for data in driver.images.values()))
         self.ui.field.assert_called_once_with(355, '512MiB')
-        self.assertEqual(self.ui.click.call_count, 72)
+        self.assertEqual(self.ui.click.call_count, 68)
         self.ui.dismiss.assert_called_once_with()
         self.ui.submit.assert_not_called()
         self.assertEqual(self.ui.click.call_args.args, (1090, 32))

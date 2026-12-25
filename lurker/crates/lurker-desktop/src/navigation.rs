@@ -54,16 +54,19 @@ pub fn methods(spec: &Spec, tab: i32, os: &str) -> Vec<&'static str> {
 pub const UTILITIES: i32 = 3;
 
 pub fn actions(tab: i32, os: &str) -> Vec<&'static Spec> {
-    if tab == UTILITIES {
-        return [Scramble, Shred, GeneratePassphrase, Benchmark, Check]
+    if tab == 2 {
+        return [Encrypt, Decrypt, RecipientExport, MetadataDump]
             .into_iter()
             .map(Action::spec)
             .collect();
     }
-    let mut pages = Vec::new();
-    if tab < 2 {
-        pages.push(Session.spec());
+    if tab == UTILITIES {
+        return [Scramble, Shred, GeneratePassphrase, Benchmark, Check, SignatureCreate]
+            .into_iter()
+            .map(Action::spec)
+            .collect();
     }
+    let mut pages = vec![Session.spec()];
     for spec in ACTIONS {
         match spec.action {
             Session | GeneratePassphrase | GenerateKeyFile | GenerateKeyPair | Benchmark
@@ -108,6 +111,10 @@ pub fn variant_title(action: Action, tab: i32) -> &'static str {
         ChangeKey => "Replace Key",
         RemoveKey => "Remove Key",
         TestKey => "Test Key",
+        RecipientExport => "Export",
+        RecipientSet => "Set",
+        SignatureCreate => "Sign",
+        SignatureVerify => "Verify",
         MetadataDump => "Information",
         MetadataBackup => "Backup",
         MetadataRestore => "Restore",
@@ -181,27 +188,18 @@ fn icon(a: Action) -> Image {
 pub fn switch(window: &MainWindow, tab: i32) {
     shredder::clear(window);
     window.set_tab(tab);
-    let mut group = "";
     let entries = actions(tab, std::env::consts::OS)
         .into_iter()
-        .map(|s| {
-            let label = if tab != 2 || s.group == group {
-                String::new()
-            } else {
-                group = s.group;
-                group.to_owned()
-            };
-            Entry {
-                group: label.into(),
-                name: s.name.into(),
-                title: match s.action {
-                    _ if matches!(s.group, "Keys" | "Metadata") => s.group.into(),
-                    GeneratePassphrase => "Generate".into(),
-                    Shred => "Shredder".into(),
-                    _ => title(s.action).into(),
-                },
-                icon: icon(s.action),
-            }
+        .map(|s| Entry {
+            name: s.name.into(),
+            title: match s.action {
+                _ if matches!(s.group, "Keys" | "Metadata" | "Recipients") => s.group.into(),
+                SignatureCreate => "Digital Signature".into(),
+                GeneratePassphrase => "Generate".into(),
+                Shred => "Shredder".into(),
+                _ => title(s.action).into(),
+            },
+            icon: icon(s.action),
         })
         .collect::<Vec<_>>();
     let first = entries.first().map(|s| s.name.clone());

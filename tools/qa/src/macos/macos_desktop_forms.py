@@ -18,11 +18,9 @@ TABS = {
     'directory': (('create', 133), ('mount', 171), ('unmount', 209), ('change-key', 369),
                   ('generate-passphrase', 449), ('metadata-dump', 529), ('metadata-backup', 567),
                   ('metadata-restore', 605), ('benchmark', 685), ('check', 765)),
-    'file': (('encrypt', 133), ('decrypt', 171), ('generate-passphrase', 251), ('generate-key-file', 289),
-             ('generate-key-pair', 327), ('metadata-dump', 407),
-             ('recipient-export', 525), ('recipient-set', 563), ('signature-create', 643),
-             ('signature-verify', 681), ('benchmark', 761), ('check', 841)),
-    'shredder': (('scramble', 133), ('shred', 171)),
+    'file': (('encrypt', 103), ('decrypt', 141), ('recipients', 179), ('metadata', 217)),
+    'utilities': (('scramble', 103), ('shred', 141), ('generate', 179), ('benchmark', 217),
+                  ('check', 255), ('digital-signature', 293)),
 }
 SCREENSHOTS = ('vault-create', 'vault-light', 'vault-advanced', 'directory-create',
                'file-encrypt', 'file-recipient', 'shredder-scramble')
@@ -177,26 +175,26 @@ class MacDesktopForms:
         self.observe('method-reset', lambda f: not changed(f, start, *method), (850, 781))
 
         self.observe('directory-create', lambda f: selected(f, 1, 133, previous=start), (tab_x(1, 1), 36))
-        file_view = self.observe('file-encrypt', lambda f: selected(f, 2, 133), (tab_x(2, 1), 36))
+        file_view = self.observe('file-encrypt', lambda f: selected(f, 2, 103), (tab_x(2, 1), 36))
         credential = (864, 349, 190, 25)
         self.observe('credential-menu', lambda f: changed(f, file_view, 925, 390, 120, 54), (1060, 362))
         self.observe('file-recipient', lambda f: changed(f, file_view, *credential)
                      and changed(f, file_view, 314, 535, 170, 100), (1060, 440))
         self.observe('credential-reset', lambda f: not changed(f, file_view, *credential), (850, 781))
-        empty = self.observe('shredder-scramble', lambda f: selected(f, 3, 133)
+        empty = self.observe('shredder-scramble', lambda f: selected(f, 3, 103)
                              and not red(region(f, 932, 781, 1, 1)), (tab_x(3, 1), 36))
         self.observe('empty-shredder-disabled', lambda f: region(f, 280, 90, 780, 630)
                      == region(empty, 280, 90, 780, 630), (1004, 781))
         self.navigation()
 
     def navigation(self):
-        self.observe('zoom-out', lambda f: selected(f, 3, 133, 0.9), (1042, 36))
-        self.observe('zoom-minimum', lambda f: selected(f, 3, 133, 0.8), (1054, 32))
+        self.observe('zoom-out', lambda f: selected(f, 3, 103, 0.9), (1042, 36))
+        self.observe('zoom-minimum', lambda f: selected(f, 3, 103, 0.8), (1054, 32))
         previous = None
         for tab, (name, rows) in enumerate(TABS.items()):
             for action, y in rows:
-                point = (tab_x(tab, 0.8), 29) if y == 133 else (60, round(y * 0.8))
+                point = (tab_x(tab, 0.8), 29) if y == rows[0][1] else (60, round(y * 0.8))
                 previous = self.observe(name + '-' + action + '-form',
                                         lambda f: selected(f, tab, y, 0.8, previous), point)
-        self.observe('zoom-in', lambda f: selected(f, 3, 171, 0.9), (1130, 29))
-        self.observe('zoom-reset', lambda f: selected(f, 3, 171), (1090, 32))
+        self.observe('zoom-in', lambda f: selected(f, 3, 293, 0.9), (1130, 29))
+        self.observe('zoom-reset', lambda f: selected(f, 3, 293), (1090, 32))

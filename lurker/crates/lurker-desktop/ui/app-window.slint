@@ -11,7 +11,7 @@ import "fonts/InterTight-Bold.ttf";
 import "fonts/JetBrainsMono-Regular.ttf";
 import "fonts/JetBrainsMono-Medium.ttf";
 
-export struct Entry { group: string, name: string, title: string, icon: image }
+export struct Entry { name: string, title: string, icon: image }
 import { ConsoleDialog } from "console.slint";
 import { Expander } from "expander.slint";
 import { Alternative, Field, Tick, Small, Rule, ChoiceRow, Press, Selector, Editor } from "controls.slint";
@@ -170,8 +170,9 @@ export component MainWindow inherits Window {
     in-out property <[string]> variant-labels;
     in-out property <int> variant-index;
     property <bool> scoped: action == "benchmark" || action == "check";
-    property <bool> grouped: group == "Keys" || group == "Metadata" || generating || scoped;
+    property <bool> grouped: variants.length > 0 || generating || scoped;
     property <bool> show-selector: !session-dialog && (generating || scoped
+        || group == "Recipients" || group == "Signatures"
         || (group == "Keys" && tab == 0) || (group == "Metadata" && tab != 2));
     property <bool> show-methods: methods.length > 0 && !dialog-live;
     property <string> upstream: !show-methods ? ""
@@ -320,7 +321,7 @@ export component MainWindow inherits Window {
                             ChoiceRow {
                                 inset: true;
                                 label: root.generating ? "Generate" : root.scoped ? "Kind"
-                                    : root.group == "Keys" ? "Action" : "Metadata";
+                                    : root.group == "Metadata" ? "Metadata" : "Action";
                                 options: root.generating ? ["Secure Passphrase", "Secure Key File", "Secure Key Pair"]
                                     : root.scoped ? root.scopes : root.variant-labels;
                                 reasons: root.scoped ? root.scope-reasons : [];
@@ -359,13 +360,7 @@ export component MainWindow inherits Window {
                         if root.show-methods: FormPanel {
                             framed: !root.grouped;
                             VerticalLayout { padding-left: 20px * Style.z; padding-right: 14px * Style.z;
-                        if root.group == "Recipients" || root.group == "Signatures": HorizontalLayout {
-                            padding-top: Style.row-padding; padding-bottom: Style.row-padding;
-                            Text { text: "Method"; width: 80px * Style.z; vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600; }
-                            Rectangle { horizontal-stretch: 1; }
-                            Selector { max-width: 241px * Style.z; min-width: 128px * Style.z; horizontal-stretch: 1; items: root.methods; reasons: root.method-reasons; value: root.method; choose(v) => { root.choose-method(v); } }
-                        }
-                        if root.group != "Recipients" && root.group != "Signatures": ChoiceRow {
+                        ChoiceRow {
                             label: "Method"; options: root.method-labels; reasons: root.method-reasons;
                             selected: root.method-index; busy: root.busy;
                             overflow-index: root.method-overflow; expanded <=> root.methods-expanded;
@@ -559,8 +554,6 @@ export component MainWindow inherits Window {
                 viewport-width: self.visible-width;
                 VerticalLayout { padding-top: 12px * Style.z; padding-right: 10px * Style.z; padding-bottom: 26px * Style.z; alignment: start;
                     for item in root.actions: VerticalLayout {
-                        if item.group != "": Small { height: 32px * Style.z; x: 13px * Style.z; text: item.group; font-size: 13px * Style.z; font-family: "Inter Tight"; font-weight: 600; letter-spacing: 0; color: #9e9ea4; horizontal-alignment: left; vertical-alignment: bottom; }
-                        if item.group != "": Rectangle { height: 10px * Style.z; }
                         Rectangle {
                             height: 38px * Style.z; border-radius: 8px * Style.z;
                             background: (root.session-dialog ? "session" : root.page) == item.name ? #891e29 : hit.has-hover ? #252427 : transparent;

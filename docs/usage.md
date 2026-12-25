@@ -173,7 +173,7 @@ the unlocked vault. If the mountpoint is empty, Open prompts for one.
 Session buttons retain the same width with or without a dropdown. Create is
 available only in the sidebar.
 
-Choose a method and target in the sidebar forms. **Privileged** and
+Use the method buttons and choose a target in the sidebar forms. **Privileged** and
 **Unprivileged** appear when the OS supports both modes for the file
 vault. **Vault → Create** shows the filesystem choices and default for
 the target. Enter a size in MiB, GiB or TiB. Fractional values must
@@ -187,7 +187,10 @@ For **Keys → VeraCrypt → Replace Key**, follow the native prompts in the dia
 and send the current or new passphrase when requested.
 
 **File** accepts one dropped regular file or a file picked in the form.
-Choose an output path and a credential. **Utilities** holds **Generate**,
+Choose an output path and a credential. Under **Recipients**, choose **Export**
+to share public material or **Set** to change recipients on an encrypted file.
+Use **Utilities → Digital Signature** to **Sign** a file or **Verify** a
+detached signature with GnuPG or OpenSSL CMS. Utilities also holds **Generate**,
 **Benchmark** and **Check**. The passphrase generator displays the result
 in the form and offers **Copy**.
 
