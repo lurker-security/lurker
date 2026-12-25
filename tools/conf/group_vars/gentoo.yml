@@ -49,7 +49,6 @@ os_packages:
     - dev-libs/popt
     - dev-libs/wayland
     - dev-util/wayland-scanner
-    - gui-wm/sway
     - media-fonts/dejavu
     - sys-apps/pcsc-lite
     - sys-fs/btrfs-progs
@@ -61,12 +60,15 @@ os_packages:
     - sys-fs/lvm2
     - sys-fs/ntfs3g
     - sys-fs/xfsprogs
-    - x11-apps/xauth
-    - x11-base/xorg-server
     - x11-libs/libXcursor
     - x11-libs/libxkbcommon
     - x11-libs/libXrandr
-    - x11-misc/xdotool
+
+desktop_test_packages:
+  - gui-wm/sway
+  - x11-apps/xauth
+  - x11-base/xorg-server
+  - x11-misc/xdotool
 
 optional_packages:
   argo: []
@@ -90,7 +92,9 @@ upstream_downloads:
   additional:
     - direnv
     - go  # Includes the runtime license missing from the Gentoo package.
-    - wtype
+
+desktop_test_downloads:
+  - wtype
 
 portage_use: |
   # Managed by lurker-lab. Keep unrelated package.use files.

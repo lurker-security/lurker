@@ -17,12 +17,16 @@
     target_profile: "{{ lookup('file', playbook_dir + '/../environment/src/profiles/' + platform + '.json') | from_json }}"
     package_minimums: "{{ target_profile.get('package_minimums', {}) }}"
     optional: "{{ optional_packages | default({'argo': [], 'additional': []}) }}"
+    test_packages: "{{ desktop_test_packages | default([]) if lurker_desktop_tests else [] }}"
+    test_downloads: "{{ desktop_test_downloads | default([]) if lurker_desktop_tests else [] }}"
   tasks:
     - name: List package groups without connecting to hosts
       ansible.builtin.debug:
         msg:
           manager: "{{ package_manager }}"
           desktop_tests: "{{ lurker_desktop_tests }}"
+          desktop_test_packages: "{{ test_packages }}"
+          desktop_test_downloads: "{{ test_downloads }}"
           os_packages: "{{ os_packages | default(omit) }}"
           brew_packages: "{{ brew_packages | default(omit) }}"
           optional_packages: "{{ optional_packages | default(omit) }}"
@@ -54,7 +58,7 @@
           HOMEBREW_LOGS: "{{ lab_results }}/homebrew/{{ lurker_operation | default('packages') }}"
         repository_packages: "{{ brew_packages if package_manager == 'brew' else os_packages }}"
         install_packages: >-
-          {{ repository_packages.argo + repository_packages.additional
+          {{ repository_packages.argo + repository_packages.additional + test_packages
              + (optional.argo + optional.additional if with_optional | default(false) | bool else []) }}
       ansible.builtin.include_tasks:
         file: "tasks/{{ package_manager }}.yml"
@@ -64,7 +68,7 @@
 
     - name: Install login-user tools
       vars:
-        downloads: "{{ upstream_downloads.argo + upstream_downloads.additional if upstream_downloads is defined else [] }}"
+        downloads: "{{ (upstream_downloads.argo + upstream_downloads.additional if upstream_downloads is defined else []) + test_downloads }}"
         user_bin: "{{ lab_tools }}/bin"
       ansible.builtin.include_tasks:
         file: tasks/tools.yml

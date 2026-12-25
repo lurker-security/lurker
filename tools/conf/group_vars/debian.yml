@@ -26,7 +26,6 @@ os_packages:
     - pkg-config
     - rustup
     - uuid-dev
-    - xauth
     - xz-utils
   additional:
     - autoconf
@@ -70,14 +69,17 @@ os_packages:
     - libxrandr-dev
     - libzstd-dev
     - ntfs-3g
-    - sway
     - unzip
-    - wtype
-    - xdotool
     - xfsprogs
-    - xvfb
     - zip
     - zlib1g-dev
+
+desktop_test_packages:
+  - xauth
+  - sway
+  - wtype
+  - xdotool
+  - xvfb
 
 optional_packages:
   argo: []

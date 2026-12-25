@@ -34,7 +34,9 @@ os_packages:
     - patch
     - range-v3
     - spdlog
-    - xdotool
+
+desktop_test_packages:
+  - xdotool
 
 rustup_packages:
   argo:

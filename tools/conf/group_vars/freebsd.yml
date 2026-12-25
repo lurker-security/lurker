@@ -55,11 +55,13 @@ os_packages:
     - pefs-kmod
     - range-v3
     - wayland
-    - xauth
-    - xdotool
     - xfsprogs
-    - xorg-vfbserver
     - yasm
+
+desktop_test_packages:
+  - xauth
+  - xdotool
+  - xorg-vfbserver
 
 rustup_packages:
   argo:

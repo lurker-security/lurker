@@ -83,4 +83,4 @@
 
 - name: Supply the Gentoo Wayland input tool
   ansible.builtin.include_tasks: wtype.yml
-  when: "lurker_desktop_tests and 'wtype' in downloads"
+  when: "'wtype' in downloads"

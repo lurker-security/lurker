@@ -39,5 +39,7 @@ os_packages:
     - pcsc-lite
     - range-v3
     - spdlog
-    - xdotool
     - yasm
+
+desktop_test_packages:
+  - xdotool

@@ -35,6 +35,8 @@ def load_profile(host_id, conf=None):
     profile.update(manager=manager, packages=native["argo"] + native["additional"],
                    desktop_tests=read_test_modules()["desktop"],
                    rust="rustup" if "rustup_packages" in groups else "system")
+    if profile["desktop_tests"]:
+        profile["packages"].extend(groups.get("desktop_test_packages", []))
     if optional := groups.get("optional_packages"):
         profile["optional_packages"] = optional["argo"] + optional["additional"]
     if "portage_use" in groups:

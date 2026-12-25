@@ -32,6 +32,9 @@ ansible-playbook tools/ansible/packages.yml --limit debian -e upgrade=true
 
 `--tags list` prints the package lists offline. Omit `--limit` for all hosts.
 Use `-e with_optional=true` to include optional ZFS packages.
+The [module settings](../conf/test-modules.toml) control desktop test
+packages, display setup and login checks. Setup keeps the desktop build
+dependencies when these tests are disabled. It leaves installed tools in place.
 
 | Ansible | `lurker-env apply` | Behavior |
 | --- | --- | --- |

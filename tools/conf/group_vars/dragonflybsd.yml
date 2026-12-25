@@ -35,9 +35,11 @@ os_packages:
     - libxkbcommon
     - patch
     - wayland
-    - xauth
-    - xdotool
-    - xorg-vfbserver
+
+desktop_test_packages:
+  - xauth
+  - xdotool
+  - xorg-vfbserver
 
 go_packages:
   argo: []

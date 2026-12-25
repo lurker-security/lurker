@@ -60,16 +60,18 @@ os_packages:
     - ntfsprogs
     - pcsclite
     - popt
-    - sway
     - ttf-dejavu
     - unzip
     - wayland
-    - wtype
-    - xdotool
     - xfsprogs
-    - xorg-server-xvfb
-    - xorg-xauth
     - zip
+
+desktop_test_packages:
+  - sway
+  - wtype
+  - xdotool
+  - xorg-server-xvfb
+  - xorg-xauth
 
 rustup_packages:
   argo:

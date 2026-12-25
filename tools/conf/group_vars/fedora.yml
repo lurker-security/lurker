@@ -77,14 +77,16 @@ os_packages:
     - perl
     - popt-devel
     - rpm-build
-    - sway
     - systemd-devel
     - wayland-devel
-    - wtype
-    - xdotool
-    - xorg-x11-server-Xvfb
-    - xorg-x11-xauth
     - zlib-ng
+
+desktop_test_packages:
+  - sway
+  - wtype
+  - xdotool
+  - xorg-x11-server-Xvfb
+  - xorg-x11-xauth
 
 rustup_packages:
   argo:

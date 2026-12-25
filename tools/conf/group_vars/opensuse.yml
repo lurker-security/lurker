@@ -74,17 +74,19 @@ os_packages:
     - pcsc-lite-devel
     - popt-devel
     - rpm-build
-    - sway
-    - sway-branding-upstream
     - systemd-devel
     - unzip
     - wayland-devel
-    - wtype
-    - xauth
-    - xdotool
-    - xorg-x11-server-Xvfb
     - xz-devel
     - zip
+
+desktop_test_packages:
+  - sway
+  - sway-branding-upstream
+  - wtype
+  - xauth
+  - xdotool
+  - xorg-x11-server-Xvfb
 
 rustup_packages:
   argo:
