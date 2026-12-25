@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case, CaseFailed
+from lurker_lab.suites.resources import CaseResources
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics
 from lurker_lab.suites.planning.development_catalog import development_catalog
@@ -44,12 +45,13 @@ class NetBSDCgdMetadataCaseTests(unittest.TestCase):
         if failure == "cgd-memory-kib":
             observed["memory_kib"] = 65536
         recipe = netbsd_cgd_metadata_recipe()
-        row = {"key": recipe["key"], "recipe_sha256": hashlib.sha256(json_bytes(recipe)).hexdigest(),
+        row = {"host": "netbsd", "key": recipe["key"], "recipe_sha256": hashlib.sha256(json_bytes(recipe)).hexdigest(),
                "assertions": [check["id"] for check in recipe["assertions"]]}
         case = Case({"deadline": utc_text(utc_now() + timedelta(seconds=600))}, row, recipe, "a" * 64,
                     root / "result", root / "work")
         identity = SimpleNamespace(uid=os.getuid(), system="NetBSD")
-        inputs = object()
+        inputs = SimpleNamespace(environment={})
+        case.resources = CaseResources(case, {"inputs": inputs})
         package = object()
         owner = object()
         claim = {"image": "/private/source/image", "source_parent": "/private/source",
@@ -75,7 +77,7 @@ class NetBSDCgdMetadataCaseTests(unittest.TestCase):
             case.check("installed-artifact-match", True)
             return SimpleNamespace(command=command, binary="/usr/pkg/bin/lurker")
 
-        backup = case.work / "cgd-recovery.json"
+        backup = case.work / "tmp" / "cgd-recovery.json"
 
         def private_command(label, argv, cwd, environment, native, timeout_seconds):
             self.assertEqual((cwd, native), (case.work, inputs))
@@ -105,7 +107,7 @@ class NetBSDCgdMetadataCaseTests(unittest.TestCase):
                     "published_log": None, "duration_ms": 5, "diagnostics": diagnostics}
 
         module = "lurker_lab.suites.netbsd.netbsd_cgd_metadata_case."
-        with (patch(module + "private_environment", return_value={}),
+        with (patch.object(case.resources, "run_storage", side_effect=lambda fixture, frontend, actions: actions(case)),
               patch.object(case, "private_operation", side_effect=private_command),
               patch(module + "NetBSDStorageFixture", return_value=fixture),
               patch(module + "CliStorageFrontend", side_effect=frontend),
@@ -120,7 +122,12 @@ class NetBSDCgdMetadataCaseTests(unittest.TestCase):
             else:
                 with self.assertRaisesRegex(CaseFailed, failure):
                     netbsd_cgd_metadata_case(case, inputs, identity, package, owner)
-            self.assertFalse(backup.exists())
+            if failure in (None, "cgd-metadata-backup", "cgd-private-backup", "cgd-backup-check"):
+                self.assertTrue(backup.exists())
+            case.resources.finish(complete=failure is None)
+            self.assertFalse(backup.parent.exists())
+            self.assertFalse(case.retained)
             self.assertNotIn(b"private test data", json_bytes(case.steps))
-            cleanup.assert_called_once_with(case, inputs, identity, {}, SimpleNamespace(command=command, binary="/usr/pkg/bin/lurker"), fixture, before)
+            environment = dict(HOME=str(case.work/"home"), TMPDIR=str(backup.parent))
+            cleanup.assert_called_once_with(case, inputs, identity, environment, SimpleNamespace(command=command, binary="/usr/pkg/bin/lurker"), fixture, before)
             self.assertEqual([call.args for call in fixture.call.call_args_list], [("prepare",), ("bind-source",)])

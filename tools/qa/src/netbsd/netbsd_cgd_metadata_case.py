@@ -1,6 +1,7 @@
 """Inspect the installed CLI's freshly created CGD sidecar while it is closed."""
 
 import os
+from pathlib import Path
 import secrets
 import stat
 
@@ -16,7 +17,7 @@ from lurker_lab.suites.storage.storage_smoke_cleanup import run_storage
 
 
 def check_cgd_metadata(case, inputs, environment, binary, image):
-    """Check the CLI report and backup. Keep the recovery data in the private work directory."""
+    """Check the CLI report and the backup in the executor temporary directory."""
     def command(label, action, *options):
         argv = [binary, action, "--method", "cgd", "--color=never", *options, image]
         result = case.private_operation(label, argv, case.work, environment, inputs, timeout_seconds=60)
@@ -28,22 +29,18 @@ def check_cgd_metadata(case, inputs, environment, binary, image):
                    failure_reason="timeout" if result["status"] in {"timeout", "observer-timeout"} else "assertion")
 
     command("cgd-metadata-dump", "metadataDump", "--json")
-    backup = case.work / "cgd-recovery.json"
+    backup = Path(environment["TMPDIR"]) / "cgd-recovery.json"
     if os.path.lexists(backup):
         raise ValueError("CGD metadata backup requires a new private path")
+    command("cgd-metadata-backup", "metadataBackup", "--output", str(backup))
     try:
-        command("cgd-metadata-backup", "metadataBackup", "--output", str(backup))
-        try:
-            info = backup.lstat()
-            private = (info.st_mode == (stat.S_IFREG | 0o600) and info.st_uid == os.getuid()
-                       and info.st_nlink == 1 and 0 < info.st_size <= 8192)
-        except OSError:
-            private = False
-        case.check("cgd-private-backup", private)
-        command("cgd-backup-check", "check", "--backup", str(backup))
-    finally:
-        if not case.retained:
-            backup.unlink(missing_ok=True)
+        info = backup.lstat()
+        private = (info.st_mode == (stat.S_IFREG | 0o600) and info.st_uid == os.getuid()
+                   and info.st_nlink == 1 and 0 < info.st_size <= 8192)
+    except OSError:
+        private = False
+    case.check("cgd-private-backup", private)
+    command("cgd-backup-check", "check", "--backup", str(backup))
 
 
 def netbsd_cgd_metadata_case(case, inputs, identity, package, owner):
