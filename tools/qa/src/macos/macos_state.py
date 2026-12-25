@@ -128,7 +128,7 @@ def observe(journal):
         raise ValueError('this storage observer requires native macOS')
     journal = Path(journal)
     journal.mkdir(mode=0o700)
-    environment = {'PATH': '/usr/bin:/bin:/usr/sbin:/sbin', 'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'}
+    environment = {'PATH': '/usr/bin:/bin:/usr/sbin:/sbin'}
     images = native_command(journal, 'images', ['/usr/bin/hdiutil', 'info', '-plist'], journal, environment, capture=True)
     disks = native_command(journal, 'disks', ['/usr/sbin/diskutil', 'list', '-plist'], journal, environment, capture=True)
     return {'schema': 1, 'valid': True, 'images': image_inventory(images), 'disks': disk_inventory(disks)}

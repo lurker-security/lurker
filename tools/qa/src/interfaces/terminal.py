@@ -9,7 +9,7 @@ import time
 from lurker_lab.common.transport.jobs import birth_signature
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.commands import BUILD_ENVIRONMENT, utc_now, utc_text
+from lurker_lab.common.commands import command_environment, utc_now, utc_text
 from lurker_lab.suites.schema import digest, integer, sequence, text, timestamp
 from .generated_passphrase import PASSPHRASES
 from .terminal_worker import WITHHELD_LOG, output_options, redact
@@ -69,11 +69,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         if any(form in encoded_context for secret in credentials for form in
                (secret,json.dumps(secret.decode('ascii'))[1:-1].encode('ascii'))):
             raise ValueError('a terminal credential cannot occur in public storage context')
-    if not isinstance(environment, dict) or set(environment) - BUILD_ENVIRONMENT:
-        raise ValueError("terminal environment contains an unapproved variable")
-    for value in environment.values():
-        if not isinstance(value, str) or "\x00" in value:
-            raise ValueError("terminal environment must contain strings without NUL")
+    actual_env = command_environment(environment)
     public=[*argv,*environment.values(),*prompts,str(cwd),str(root),str(python),str(tools_archive)]
     if any(form in value for secret in values if secret for form in
            (secret, json.dumps(secret)[1:-1]) for value in public):
@@ -88,7 +84,6 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     root = Path(root)
     private_directory(root.parent)
     root.mkdir(mode=0o700)
-    actual_env = environment | {"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TERM": "dumb"}
     intent = {"schema": 1, "argv": argv, "cwd": str(Path(cwd).resolve()), "environment": actual_env, "prompts": prompts,
               "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds,
               "credentials": "private-control-pipe" if credentials else "none", "tools_sha256": tools_sha256, **options}

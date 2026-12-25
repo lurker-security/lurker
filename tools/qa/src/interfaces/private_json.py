@@ -13,7 +13,7 @@ import time
 from lurker_lab.common.transport.jobs import process_identity
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.commands import BUILD_ENVIRONMENT, utc_now, utc_text
+from lurker_lab.common.commands import command_environment, utc_now, utc_text
 from .private_json_worker import PRIVATE_JSON_LOG, helper_input
 from .private_json_facts import admit_private_json_result, private_observation_record, private_process_identity
 from lurker_lab.suites.storage.storage_helper_input import validate_helper_admission
@@ -51,10 +51,7 @@ def execute_private_json(argv, cwd, environment, root, timeout_seconds, round_de
     if helper_open is not None:
         if helper_admission is None:raise ValueError('helper open observation requires installed input admission')
         helper_open=validate_helper_open_request(request,helper_open,helper_admission)
-    if not isinstance(environment,dict) or set(environment)-BUILD_ENVIRONMENT:
-        raise ValueError('private helper environment contains an unapproved variable')
-    for value in environment.values():
-        if not isinstance(value,str) or '\0' in value:raise ValueError('invalid private helper environment')
+    actual_env = command_environment(environment)
     public=[*argv,*environment.values(),str(cwd),str(root),str(python),str(tools_archive)]
     if helper_admission is not None:public.append(json_bytes(helper_admission).decode())
     if helper_create is not None:public.append(json_bytes(helper_create).decode())
@@ -67,7 +64,6 @@ def execute_private_json(argv, cwd, environment, root, timeout_seconds, round_de
     started=utc_now();deadline=min(started+timedelta(seconds=timeout_seconds),timestamp(round_deadline))
     if deadline<=started:raise ValueError('private helper deadline passed before launch')
     root=Path(root);private_directory(root.parent);root.mkdir(mode=0o700)
-    actual_env=environment|{'LC_ALL':'C','LANG':'C','TZ':'UTC','TERM':'dumb'}
     intent={'schema':1,'argv':argv,'cwd':str(Path(cwd).resolve()),'environment':actual_env,
             'started':utc_text(started),'deadline':utc_text(deadline),'timeout_seconds':timeout_seconds,
             'input_policy':'private-memory-pipe','output_policy':'withhold','projection':'operation-response-v1',

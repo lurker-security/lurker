@@ -12,7 +12,7 @@ from lurker_lab.common.recipes import checkout_scripts
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.build.prerequisites import runtime_inputs, inventory as runtime_inventory
-from lurker_lab.common.commands import BUILD_ENVIRONMENT, native_command
+from lurker_lab.common.commands import command_environment, native_command
 from lurker_lab.common.formats.macos_app import verify_filesystem_stage
 from lurker_lab.common.recipes.macos_inputs import ASSETS, input_record, snapshot_inputs
 from lurker_lab.common.validation import digest, fields, integer
@@ -42,9 +42,8 @@ def validate_request(request):
         if not isinstance(tools.get(name), str) or not Path(tools[name]).is_absolute():
             raise ValueError('native Mac build lacks a selected tool path')
     environment = request['environment']
-    if (not isinstance(environment, dict) or set(environment) - BUILD_ENVIRONMENT
-            or any(not isinstance(value, str) or '\x00' in value for value in environment.values())
-            or environment.get('CARGO_TARGET_DIR') != str(target)
+    command_environment(environment, build=True)
+    if (environment.get('CARGO_TARGET_DIR') != str(target)
             or not Path(environment.get('JAVA_HOME', '')).is_absolute()):
         raise ValueError('native Mac build environment differs from the approved SDK contract')
     runtime = request['runtime']
@@ -107,10 +106,10 @@ def build(request, journal):
     private_directory(cache)
     references = journal / 'references'
     references.mkdir(mode=0o700)
-    environment = request['environment'] | {'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC', 'PYTHONDONTWRITEBYTECODE': '1'}
+    environment = request['environment'] | {'PYTHONDONTWRITEBYTECODE': '1'}
 
     def run(label, argv, *, capture=False):
-        return native_command(journal, label, argv, source, environment, capture=capture)
+        return native_command(journal, label, argv, source, environment, capture=capture, build=True)
 
     git = request['tools']['git']
     for label, args, expected in [('commit', ['rev-parse', 'HEAD'], request['product']['commit']),

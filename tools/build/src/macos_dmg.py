@@ -110,7 +110,7 @@ def inspect_dmg(request, journal):
     atomic_json(journal / 'request.json', request)
     mount = journal / 'mounted'
     mount.mkdir(mode=0o700)
-    environment = {'HOME': str(Path.home()), 'PATH': '/usr/bin:/bin:/usr/sbin:/sbin', 'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'}
+    environment = {'HOME': str(Path.home()), 'PATH': '/usr/bin:/bin:/usr/sbin:/sbin'}
 
     def run(label, argv, *, capture=False):
         return native_command(journal, label, argv, journal, environment, capture=capture)

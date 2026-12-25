@@ -64,7 +64,7 @@ def observe(sudo, journal, *, references=None):
         raise ValueError('this storage observer requires native DragonFly and its resolved sudo')
     journal = Path(journal)
     journal.mkdir(mode=0o700)
-    environment = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'}
+    environment = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin'}
 
     def query(label, argv, *, allow_error=False):
         try:

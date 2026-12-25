@@ -67,7 +67,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.check_stopped_package_round()
 
     def check_stopped_package_round(self):
-        from lurker_lab.common.commands import BUILD_ENVIRONMENT
+        from lurker_lab.common.commands import TEST_ENVIRONMENT
         from lurker_lab.common.layout import prepare_layout
         from lurker_lab.suites.abort import stop_worker, stop_requested
         from lurker_lab.suites.qa_planner import prepare_qa
@@ -94,7 +94,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         calls = []
 
         def action(case, context):
-            self.assertLessEqual(set(context["inputs"].environment), BUILD_ENVIRONMENT)
+            self.assertLessEqual(set(context["inputs"].environment), TEST_ENVIRONMENT)
             calls.append(case.planned["id"])
             if case.planned["id"] == "B05":
                 context["state"]["candidate"] = context["assignment"]

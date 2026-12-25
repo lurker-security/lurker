@@ -16,17 +16,20 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.common.validation import integer, sequence, text, timestamp
 
 
-BUILD_ENVIRONMENT = {
-    "HOME", "USER", "LOGNAME", "PATH", "JAVA_HOME", "CARGO_HOME", "RUSTUP_HOME", "CARGO_TARGET_DIR",
+TEST_ENVIRONMENT = frozenset({
+    "HOME", "USER", "LOGNAME", "PATH", "TMPDIR", "XDG_CACHE_HOME", "PYTHONDONTWRITEBYTECODE",
+})
+BUILD_ENVIRONMENT = TEST_ENVIRONMENT | {
+    "JAVA_HOME", "CARGO_HOME", "RUSTUP_HOME", "CARGO_TARGET_DIR",
     "UV_TOOL_DIR", "UV_TOOL_BIN_DIR", "HOMEBREW_CACHE", "HOMEBREW_LOGS", "MAVEN_OPTS",
-    "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "XDG_CACHE_HOME", "GOPATH", "GOCACHE", "GOENV", "GOFLAGS", "CGO_ENABLED",
+    "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "GOPATH", "GOCACHE", "GOENV", "GOFLAGS", "CGO_ENABLED",
     "CC", "CXX", "AR", "LD", "CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS", "MAKE", "MAKEFLAGS",
     "LURKER_FREEBSD_LKL_BINARY", "LURKER_FREEBSD_LKL_CLIENT_SOURCE", "LURKER_FREEBSD_LKL_HEADERS",
     "LURKER_FREEBSD_CRYPTO_SOURCE_CACHE", "LURKER_FREEBSD_ABI_PROFILE",
     "LURKER_OPENBSD_LKL_BC", "LURKER_OPENBSD_LKL_ARCHIVE", "LURKER_OPENBSD_LKL_ELF_HEADER",
     "RUSTFLAGS", "RUSTDOCFLAGS", "CARGO_ENCODED_RUSTFLAGS", "PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR",
     "PKG_CONFIG_SYSROOT_DIR", "CMAKE_PREFIX_PATH", "LIBRARY_PATH", "CPATH", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET",
-    "TMPDIR", "PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX", "LURKER_GO_LICENSE_DIR", "LURKER_BUILD_PROGRESS",
+    "PYTHONPYCACHEPREFIX", "LURKER_GO_LICENSE_DIR", "LURKER_BUILD_PROGRESS",
 }
 _retained = {}
 OPENBSD_COMMAND_START = """\
@@ -37,6 +40,21 @@ import sys
 resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 os.execv(sys.argv[1], sys.argv[1:])
 """
+
+
+def command_environment(environment, *, build=False):
+    """Check only explicit inputs. Never publish a rejected value."""
+    allowed = BUILD_ENVIRONMENT if build else TEST_ENVIRONMENT
+    if not isinstance(environment, dict):
+        raise ValueError("Expected a command environment")
+    for name, value in environment.items():
+        if not isinstance(name, str) or not name.isascii() or not name.isidentifier():
+            raise ValueError("Invalid command environment variable name")
+        if name not in allowed:
+            raise ValueError(f"Command environment contains an unapproved variable {name}")
+        if not isinstance(value, str) or "\x00" in value:
+            raise ValueError(f"Invalid command environment value for {name}")
+    return environment | {"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TERM": "dumb"}
 
 
 def retained_children():
@@ -83,7 +101,7 @@ def stop_group(child):
     return False
 
 
-def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, control_input=None, *, stop_on_timeout=False):
+def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, control_input=None, *, stop_on_timeout=False, build=False):
     """Stop an owned command group on request. Retain unverified processes."""
     sequence(argv, text)
     if not argv or not Path(argv[0]).is_absolute():
@@ -91,11 +109,7 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, contr
     integer(timeout_seconds, 1)
     if control_input is not None and (type(control_input) is not bytes or len(control_input) > 2 * 1024**2):
         raise ValueError("control input must be bounded bytes; credentials use their private terminal adapter")
-    if not isinstance(environment, dict) or set(environment) - BUILD_ENVIRONMENT:
-        raise ValueError("command environment contains an unapproved variable")
-    for value in environment.values():
-        if not isinstance(value, str) or "\x00" in value:
-            raise ValueError("command environment values must be strings without NUL")
+    actual_env = command_environment(environment, build=build)
     started = utc_now()
     deadline = min(started + timedelta(seconds=timeout_seconds), timestamp(round_deadline))
     remaining = (deadline - started).total_seconds()
@@ -104,7 +118,6 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, contr
     root = Path(root)
     private_directory(root.parent)
     root.mkdir(mode=0o700)
-    actual_env = environment | {"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TERM": "dumb"}
     intent = {"schema": 1, "argv": argv, "cwd": str(Path(cwd).resolve()), "environment": actual_env,
               "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds,
               "stdin": "closed" if control_input is None else "private-control-pipe"}
@@ -142,8 +155,9 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, contr
     return result
 
 
-def native_command(journal, label, argv, source, environment, *, capture=False):
+def native_command(journal, label, argv, source, environment, *, capture=False, build=False):
     """Wait for this exact child; the enclosing qualification job owns its limit."""
+    environment = command_environment(environment, build=build)
     root = Path(journal) / label
     root.mkdir(mode=0o700)
     atomic_json(root / 'intent.json', {'schema': 1, 'argv': argv, 'cwd': str(source), 'environment': environment})

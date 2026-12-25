@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from lurker_lab.common.commands import BUILD_ENVIRONMENT, utc_now, utc_text
+from lurker_lab.common.commands import command_environment, utc_now, utc_text
 from .gpg_agent_paths import verify_directories
 from .gpg_agent_scope import identity
 from lurker_lab.suites.schema import timestamp
@@ -20,7 +20,8 @@ _scopes = {}
 class GnuPGAgentScope:
     def __init__(self, root, inputs, agent, namespace, environment, *, round_deadline, startup_seconds=10, close_seconds=10,
                  accepted_agent_exits=(0,)):
-        if os.geteuid() == 0 or set(environment) - BUILD_ENVIRONMENT or not verify_directories(namespace):
+        actual_env = command_environment(environment)
+        if os.geteuid() == 0 or not verify_directories(namespace):
             raise ValueError('native agent scope requires private login-user inputs')
         if (not Path(agent).is_absolute() or not 1 <= startup_seconds <= 30 or not 1 <= close_seconds <= 30
                 or type(accepted_agent_exits) is not tuple or accepted_agent_exits not in ((0,), (0, 2))
@@ -44,7 +45,7 @@ class GnuPGAgentScope:
                 '--extra-socket', 'none', '--browser-socket', 'none', '--no-detach', '--daemon',
                 inputs.tools['python'], '-c', code, str(inputs.tools_archive), str(self.root), self.digest]
         atomic_json(self.root / 'launch-intent.json', {'schema': 1, 'argv': argv, 'output': 'withheld', 'intent_sha256': self.digest})
-        self.process = subprocess.Popen(argv, cwd=self.root, env=environment | {'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'},
+        self.process = subprocess.Popen(argv, cwd=self.root, env=actual_env,
                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                         start_new_session=True, close_fds=True)
         deadline = time.monotonic() + max(0, (startup_deadline - utc_now()).total_seconds())

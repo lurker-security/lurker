@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.common.commands import BUILD_ENVIRONMENT
+from lurker_lab.common.commands import TEST_ENVIRONMENT
 from lurker_lab.suites.interfaces.terminal_protocol import terminal_diagnostics
 from lurker_lab.suites.linux import linux_userspace_veracrypt as vault
 
@@ -21,7 +21,7 @@ class LoginUserRefusals(unittest.TestCase):
                                                 SimpleNamespace(uid=os.getuid()), {})
 
     def test_private_runtime_and_explicit_mode_for_all_operations(self):
-        self.assertLessEqual(set(self.session.environment), BUILD_ENVIRONMENT)
+        self.assertLessEqual(set(self.session.environment), TEST_ENVIRONMENT)
         self.assertEqual(self.session.environment['TMPDIR'], str(self.case.work / 'tmp'))
         self.assertEqual(self.session.runtime, Path(pwd.getpwuid(os.getuid()).pw_dir).resolve() / '.lurker/run/userspace')
         for action in ('create', 'mount', 'close'):

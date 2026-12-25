@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.transport.jobs import live_identity
 from lurker_lab.common.records import read_json
-from lurker_lab.common.commands import execute, retained_children, utc_text
+from lurker_lab.common.commands import command_environment, execute, retained_children, utc_text
 
 
 class NativeCommandTests(unittest.TestCase):
@@ -96,9 +96,21 @@ raise SystemExit(101)
 
     def test_unapproved_environment_does_not_launch(self):
         self.environment["MODEL_API_KEY"] = "not-an-allowed-build-variable"
-        with self.assertRaisesRegex(ValueError, "unapproved"):
+        with self.assertRaisesRegex(ValueError, "unapproved variable MODEL_API_KEY") as error:
             self.run_command('print("forbidden")')
+        self.assertNotIn(self.environment["MODEL_API_KEY"], str(error.exception))
         self.assertFalse((self.root / "command").exists())
+
+    def test_only_build_commands_accept_toolchain_overrides(self):
+        for name in ("CC", "RUSTFLAGS", "CARGO_HOME", "JAVA_HOME", "LURKER_BUILD_PROGRESS"):
+            inputs = self.environment | {name: "build-only"}
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
+                command_environment(inputs)
+            self.assertEqual(command_environment(inputs, build=True)[name], "build-only")
+        for build in (False, True):
+            for inputs in ({"PATH": None}, {"HOME": "bad\x00path"}, {"LURKER_FEATURE_RECEIPTS": "/tmp"}):
+                with self.subTest(build=build, inputs=inputs), self.assertRaises(ValueError):
+                    command_environment(inputs, build=build)
 
     def test_control_record_is_delivered_without_persisting_its_contents(self):
         data = b"private-control-nonce-" * 10000

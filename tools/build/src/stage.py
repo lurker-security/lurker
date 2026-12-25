@@ -101,7 +101,7 @@ class Stage:
                     "detail": ("Build" if self.prefix == "b04" else "Package") + " · " + label.replace("-", " "),
                     "current": 0 if self.prefix == "b04" else 1, "total": 2})
         result = execute(argv, cwd, environment, command, min(timeout_seconds or remaining, remaining),
-                         self.deadline, control_input, stop_on_timeout=release)
+                         self.deadline, control_input, stop_on_timeout=release, build=True)
         if result["retained"]:
             self.cleanup = "unknown"
             self.retained.append({"kind": "process", **result["process"], "operation": label})
