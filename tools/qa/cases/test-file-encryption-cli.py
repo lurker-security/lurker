@@ -164,9 +164,6 @@ def run_cases(directory, cli, age_keygen, gpg, openssl, pdf, logs, terminal, res
             gpg_public.extend(["--recipient", public])
 
         os.environ["GNUPGHOME"] = str(homes[0])
-        listed = invoke("gnupg-keys", "recipientList", "--method", "gnupg").read_text()
-        if fingerprints[0] not in listed:
-            raise RuntimeError("GnuPG key listing did not contain Alice's fingerprint")
         case("gnupg-keyring", "gnupg", ["--recipient", fingerprints[0]], [([], homes[0])])
         case("gnupg-passphrase", "gnupg", ["--passphrase"], [(["--passphrase"], None)])
         key_flags = ["--passphrase-file", passphrase_file]

@@ -17,7 +17,7 @@ CLI_ACTIONS = (
     "create open close encrypt decrypt "
     "session addKey removeKey changeKey testKey "
     "generatePassphrase generateKeyFile generateKeyPair metadataDump metadataBackup "
-    "metadataRestore metadataRepair recipientList recipientExport recipientSet "
+    "metadataRestore metadataRepair recipientExport recipientSet "
     "signatureCreate signatureVerify benchmark check scramble shred"
 ).split()
 BITCOIN = {"name": "bitcoin.pdf", "url": "https://bitcoin.org/bitcoin.pdf", "bytes": 184292,

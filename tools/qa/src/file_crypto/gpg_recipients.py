@@ -3,28 +3,15 @@
 import hashlib
 import os
 from pathlib import Path
-import stat
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
 from .file_catalog import require_file_recipe
 from .gpg_recipient_metadata import ecdh_recipients, recipient_profile
 from .gpg_recipient_restore import restore_recipient
-from .gpg_recipients_fixture import GnuPGRecipients, PRIVATE_STDOUT
+from .gpg_recipients_fixture import GnuPGRecipients
 from lurker_lab.suites.packages.installed import installed_candidate
 from lurker_lab.suites.interfaces.private_cleanup import private_payload
-
-
-def listed_fingerprint(path, fingerprint):
-    try:
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as incoming:
-            info = os.fstat(incoming.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_size > 65536 or info.st_uid != os.getuid() or info.st_mode & 0o077:
-                return False
-            rows = incoming.read(65537).decode('utf-8').splitlines()
-            return sum(row.split('\t', 1)[0] == fingerprint for row in rows) == 1
-    except (OSError, UnicodeError):
-        return False
 
 
 def gpg_recipients(case, inputs, identity, state, fixture):
@@ -49,13 +36,7 @@ def gpg_recipients(case, inputs, identity, state, fixture):
             case.check('recipient-keyrings-distinct', proof['distinct'])
             case.check('recipient-keys-private', proof['private_keys'])
             alice = recipients.realms['alice'].environment
-            listing = recipients.root / 'listed-keys'
-            result = case.private_operation('keys-list', [inputs.tools['python'], '-c', PRIVATE_STDOUT, str(listing),
-                                            binary, 'recipientList', '--method', 'gnupg'], case.work, alice, inputs)
-            terminal_check(case, 'keys-list-terminal-protocol', result)
-            case.check('keys-list-exit', result['exit'])
             fingerprint = recipients.profiles['alice']['fingerprint']
-            case.check('listed-primary-fingerprint', listed_fingerprint(listing, fingerprint))
             data = fixture.read_bytes()
             if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
                 raise ValueError('pinned input changed before recipient staging')

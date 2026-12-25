@@ -106,7 +106,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <main>
 <div id="overview">
 <h2 id="cli-action-reference">Action overview</h2>
-<p><strong>26 public actions.</strong> <code>mount</code> and <code>unmount</code> are exact aliases of <code>open</code> and <code>close</code>. Both close commands lock vaults. Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
+<p><strong>25 public actions.</strong> <code>mount</code> and <code>unmount</code> are exact aliases of <code>open</code> and <code>close</code>. Both close commands lock vaults. Both frontends use the same action catalog. See the <a href="usage.md#cli">CLI examples</a> and run <code>lurker help</code> to inspect your build.</p>
 <p><a href="actions.md#main-actions">Actions by group</a> · <a href="#1-main-actions">Main actions</a> · <a href="#2-main-actions-by-encryption-method">Main methods</a> · <a href="#3-removed-actions">Removed actions</a></p>
 <p>✓ means at least one method applies. — means none. Value estimates user benefit. Coverage depends on the host and provider.</p>
 <h3 id="1-main-actions">1. Main actions</h3>
@@ -773,16 +773,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>age-inspect <span>--json</span> INPUT</code><small>Inspect recipient types, armor and size.</small></td>
 <td class="method"><code>gpg <span>--list-only</span> <span>--list-packets</span> INPUT</code><small>Inspect the outer packets. The diagnostic text can vary by version.</small></td>
 <td class="method"><code>openssl cms <span>-cmsout</span> <span>-inform DER</span> <span>-in INPUT</span> <span>-print</span> <span>-noout</span></code><small>The native printout can include encoded payload bytes. Keep it private.</small></td>
-</tr>
-<tr id="file-recipientList">
-<th scope="row"><code>recipientList</code><small>OpenPGP keyring</small></th>
-<td class="syntax">
-<code>lurker recipientList <span>--method gnupg</span> [--json]</code>
-<p>List local encryption-capable public keys and full fingerprints. Use a verified fingerprint with <code>--recipient</code>.</p>
-</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><code>gpg <span>--with-colons</span> <span>--with-subkey-fingerprint</span> <span>--list-keys</span></code><small>Check encryption capability, expiry and revocation on each primary key and its subkeys.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="file-recipientExport">
 <th scope="row"><code>recipientExport</code><small>Public material</small></th>

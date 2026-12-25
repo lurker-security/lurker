@@ -46,10 +46,6 @@ pub struct FileRequest {
     pub certificate: Option<PathBuf>,
 }
 
-pub fn list_gnupg_keys() -> AppResult<Vec<String>> {
-    gpg::list_keys()
-}
-
 pub fn run(mut request: FileRequest, ask_passphrase: bool) -> AppResult<()> {
     validate_credentials(&request, ask_passphrase || request.passphrase.is_some())?;
     let input_metadata = fs::metadata(&request.input)

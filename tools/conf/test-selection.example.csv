@@ -16,7 +16,6 @@ A01,none/none/none/none/login-user/cli/none/none/metadata-repair,X,X,X,X,X,X,X,X
 A01,none/none/none/none/login-user/cli/none/none/metadata-restore,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/open,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/recipient-export,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
-A01,none/none/none/none/login-user/cli/none/none/recipient-list,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/recipient-set,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/remove-key,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks
 A01,none/none/none/none/login-user/cli/none/none/scramble,X,X,X,X,X,X,X,X,X,X,X,CLI help and argument checks

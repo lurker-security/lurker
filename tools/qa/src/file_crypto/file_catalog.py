@@ -93,8 +93,7 @@ def gpg_recipient_recipe(host):
     if host not in HOST_IDS:
         raise ValueError('unknown native file case profile')
     assertions = [assertion(name) for name in ('installed-artifact-match', 'pinned-input-match', 'recipient-fixtures-ready',
-                  'recipient-keyrings-distinct', 'recipient-keys-private', 'keys-list-terminal-protocol')]
-    assertions += [assertion('keys-list-exit', 0), assertion('listed-primary-fingerprint')]
+                  'recipient-keyrings-distinct', 'recipient-keys-private')]
     diagnostics = {}
     for run, recipients in (('fingerprint', ('alice',)), ('public-files', ('alice', 'bob'))):
         assertions += [assertion(run + '-encrypt-terminal-protocol'), assertion(run + '-encrypt-exit', 0),
@@ -111,7 +110,7 @@ def gpg_recipient_recipe(host):
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
             'parameters': {'input': copy.deepcopy(BITCOIN),
-                           'recipient_key': 'cv25519', 'gpg_invocations': {'alice': 4, 'bob': 1, 'empty': 1}, 'private_diagnostics': diagnostics},
+                           'recipient_key': 'cv25519', 'gpg_invocations': {'alice': 3, 'bob': 1, 'empty': 1}, 'private_diagnostics': diagnostics},
             'assertions': assertions}
 
 

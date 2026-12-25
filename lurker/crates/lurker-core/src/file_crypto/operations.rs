@@ -184,14 +184,6 @@ impl Request {
                 return manage_key(self, backend, secrets)
             }
             SignatureCreate | SignatureVerify => return signature(self, backend, secrets),
-            RecipientList => {
-                let entries = gpg::list_keys()?;
-                return Ok(if self.has("json") {
-                    json!(entries).to_string()
-                } else {
-                    entries.join("\n")
-                });
-            }
             MetadataDump => {
                 let path = regular(&inputs[0])?;
                 if detect(&path)? != Some(method) {

@@ -136,7 +136,6 @@ lurker generateKeyPair --method age --output identity.txt
 lurker recipientExport --method age --private-key identity.txt --output recipient.txt
 lurker encrypt --method age --recipient recipient.txt report.pdf shared.age
 lurker decrypt --method age --private-key identity.txt shared.age copy.pdf
-lurker recipientList --method gnupg
 lurker generateKeyFile transport.key
 lurker encrypt --method openssl --key-file transport.key report.pdf report.cms
 lurker decrypt --method openssl --key-file transport.key report.cms copy-cms.pdf
@@ -443,7 +442,7 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 
 ## CLI action reference
 
-**26 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
+**25 public actions.** Both frontends use the same action catalog. See the [CLI examples](#cli) and run `lurker help` to inspect your build.
 
 [Actions by group](actions.md#main-actions) · [Main actions](#1-main-actions) · [Main methods](#2-main-actions-by-encryption-method) · [Removed actions](#3-removed-actions)
 
@@ -470,7 +469,6 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 | `metadataBackup` | ✓ | ✓ | — | Critical | Save recovery metadata only |
 | `metadataRestore` | ✓ | ✓ | — | Critical | Restore metadata to closed storage |
 | `metadataRepair` | ✓ | — | — | Critical | Fix LUKS header or reencryption metadata |
-| `recipientList` | — | — | ✓ | High | List public encryption keys |
 | `recipientExport` | — | — | ✓ | High | Export public recipient material |
 | `recipientSet` | — | — | ✓ | High | Replace recipients or add a GnuPG recipient |
 | `signatureCreate` | — | — | ✓ | High | Create a detached signature |
@@ -510,7 +508,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPT
 | `metadataBackup` | LUKS, VC, GELI, CGD | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `metadataRestore` | LUKS, VC, GELI, CGD | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `metadataRepair` | LUKS | — | — |
-| `recipientList` | — | — | GnuPG |
 | `recipientExport` | — | — | age, GnuPG, CMS |
 | `recipientSet` | — | — | age, GnuPG, CMS |
 | `signatureCreate` | — | — | GnuPG, CMS |

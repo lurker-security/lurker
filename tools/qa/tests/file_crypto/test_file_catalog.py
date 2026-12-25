@@ -162,13 +162,13 @@ class FileCatalogTests(unittest.TestCase):
                 for person in people:
                     self.assertIn(run + '-' + person + '-restored-byte-match', identifiers)
                     self.assertIn(run + '-' + person + '-reference-byte-match', identifiers)
-            self.assertEqual(recipe['parameters']['gpg_invocations'], {'alice': 4, 'bob': 1, 'empty': 1})
+            self.assertEqual(recipe['parameters']['gpg_invocations'], {'alice': 3, 'bob': 1, 'empty': 1})
             self.assertEqual(identifiers[-2:], ['agents-closed', 'cleanup-complete'])
             for item in recipe['assertions']:
                 validate_expected(item['comparison'], item['expected'])
         first = gpg_recipient_recipe('debian')
         first['parameters']['gpg_invocations']['alice'] = 0
-        self.assertEqual(gpg_recipient_recipe('debian')['parameters']['gpg_invocations']['alice'], 4)
+        self.assertEqual(gpg_recipient_recipe('debian')['parameters']['gpg_invocations']['alice'], 3)
         with self.assertRaisesRegex(ValueError, 'unknown native'):
             gpg_recipient_recipe('unknown')
 

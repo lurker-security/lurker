@@ -357,7 +357,7 @@ impl Request {
             GeneratePassphrase => {
                 self.passphrase_options()?;
             }
-            Encrypt | GenerateKeyPair | RecipientList | RecipientExport | RecipientSet | SignatureCreate
+            Encrypt | GenerateKeyPair | RecipientExport | RecipientSet | SignatureCreate
             | SignatureVerify => {
                 self.required("method")?;
             }
@@ -433,7 +433,7 @@ mod tests {
 
     #[test]
     fn exact_vocabulary() {
-        assert_eq!(ACTIONS.len(), 26);
+        assert_eq!(ACTIONS.len(), 25);
         for s in ACTIONS {
             assert_eq!(Action::parse(s.name), Some(s.action));
             assert_eq!(s.action.spec().name, s.name);
@@ -445,6 +445,7 @@ mod tests {
             }
         }
         for old in [
+            "recipientList",
             "suspend",
             "resume",
             "keys",

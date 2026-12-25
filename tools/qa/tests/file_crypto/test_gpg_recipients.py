@@ -24,17 +24,6 @@ import test_workspace as fixtures
 CLI = r'''import os,pathlib,shutil,subprocess,sys
 args=sys.argv[1:];gpg=shutil.which('gpg')
 # BYPASS_TOOL_WRAPPER
-if args[0]=='recipientList':
- result=subprocess.run([gpg,'--no-options','--batch','--with-colons','--with-fingerprint','--list-keys'],capture_output=True)
- if result.returncode:raise SystemExit(result.returncode)
- primary=False
- for line in result.stdout.decode().splitlines():
-  fields=line.split(':')
-  if fields[0]=='pub':primary=True
-  elif fields[0]=='fpr' and primary:
-   print(fields[9]+'\tInert public fixture identity');primary=False
- # WRONG_LISTING
- raise SystemExit(0)
 source,destination=args[-2:];os.umask(0o077)
 command=[gpg,'--no-options','--batch','--no-auto-key-retrieve','--auto-key-locate','clear','--output',destination]
 if args[0]=='encrypt':
@@ -144,11 +133,6 @@ class GnuPGRecipientCaseTests(unittest.TestCase):
     def test_mac_recipe_checks_the_fingerprint_and_both_public_files(self):
         result = self.execute('macos')
         self.assertEqual(result['status'], 'PASS', result['steps'][-1]['id'])
-
-    def test_wrong_listed_fingerprint_fails_before_encrypting(self):
-        self.binary.write_text(self.binary.read_text().replace("print(fields[9]+'\\tInert", "print('0'*40+'\\tInert"))
-        result = self.execute()
-        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'listed-primary-fingerprint'))
 
     def test_an_unexpected_recipient_algorithm_fails_the_packet_check(self):
         self.gpg.write_text(self.gpg.read_text().replace('# WRONG_RECIPIENT_PROFILE', "prefix=prefix.replace(b'KeyID123\\x12',b'KeyID123\\x08')"))

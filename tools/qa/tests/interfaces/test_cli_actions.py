@@ -98,9 +98,6 @@ if action == 'benchmark':
     assert method == 'age' and args == ['--json']
     print(json.dumps([dict(method=method, host='linux', seconds=2.0, MiB_per_second=4.0,
                            workload='4 MiB round trip including setup and verification')]))
-elif action == 'recipientList':
-    assert gpg and args == ['--json']
-    print(json.dumps([fingerprint + '\tprivate-test-content']))
 elif action in ('generateKeyPair', 'recipientExport'):
     out = option('output')
     if out.exists():
@@ -382,11 +379,11 @@ class ActionTests(unittest.TestCase):
     def test_missing_cms_tool_blocks_only_its_recipe(self):
         self.assertEqual(self.execute("openssl-key-pair", FILES, provider=False)["status"], "BLOCKED")
 
-    def test_failed_recipient_list_closes_agents_and_stops(self):
+    def test_failed_recipient_export_closes_agents_and_stops(self):
         with patch.object(PrivateKeyrings, "close", return_value={"clean": True}) as close:
-            failure = self.execute("gnupg-recipients", FILES.replace("json.dumps([fingerprint +", "json.dumps(['X' +"))
+            failure = self.execute("gnupg-recipients", FILES.replace("Recipient exported.", "Unexpected result."))
         close.assert_called_once()
-        self.assertEqual((failure["status"], failure["steps"][-1]["id"]), ("FAIL", "listed-fingerprint"))
+        self.assertEqual((failure["status"], failure["steps"][-1]["id"]), ("FAIL", "export-old"))
 
     def test_add_recipient_keeps_payload_and_both_can_read(self):
         self.assertEqual(self.execute("gnupg-add", FILES)["status"], "PASS")

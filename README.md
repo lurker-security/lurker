@@ -317,7 +317,7 @@ lurker close vault.img
 
 Vaults and encrypted directories share `open SOURCE MOUNTPOINT` and `close TARGET`. The aliases `mount` and `unmount` do the same, including locking the vault on close. Use `open --no-mount SOURCE` for a vault you only want to unlock.
 
-Lurker chooses the native format for your OS. For VeraCrypt files, specify `--method veracrypt`. Choose a [file vault mode](docs/usage.md#luks-and-veracrypt-file-modes) with `--mode privileged` or `--mode unprivileged`. Linux defaults to privileged LUKS and prefers login-user VeraCrypt when available. See the [26 actions](docs/actions.md).
+Lurker chooses the native format for your OS. For VeraCrypt files, specify `--method veracrypt`. Choose a [file vault mode](docs/usage.md#luks-and-veracrypt-file-modes) with `--mode privileged` or `--mode unprivileged`. Linux defaults to privileged LUKS and prefers login-user VeraCrypt when available. See the [25 actions](docs/actions.md).
 
 FreeBSD GELI and VeraCrypt XFS/Btrfs containers and guarded data partitions require the separately installed native guardian and an empty, private mountpoint owned by the login user below administrator-controlled ancestors. VeraCrypt partitions also require the current private backend with native device-cache flush support. See [FreeBSD setup](DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md).
 

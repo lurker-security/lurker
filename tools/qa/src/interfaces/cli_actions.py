@@ -82,7 +82,7 @@ PROFILES = {
     )),
     "openssl-signatures": ("openssl", (*CMS_FIXTURES, *_signature_steps("openssl failed ("), "provider-bound")),
     "gnupg-recipients": ("gnupg", (
-        "recipient-fixtures-ready", ("list-recipients", 0), "listed-fingerprint",
+        "recipient-fixtures-ready",
         *_recipient_steps("Recipient exported.", "Fingerprint mismatch.", "GnuPG could not find a matching private key."),
         "keyrings-confined", "agents-closed",
     )),
@@ -375,11 +375,6 @@ class _Files:
             elif variant == "gnupg-add":
                 self.add_recipient(root, old, new, keys.realms["bob"].environment)
             else:
-                listing = root / "recipients"
-                self.run("list-recipients", "recipientList", "--json", capture=listing)
-                rows = _private_json(listing)
-                self.case.check("listed-fingerprint", isinstance(rows, list) and len(rows) == 1
-                                and isinstance(rows[0], str) and rows[0].split("\t", 1)[0] == old)
                 self.replace(root, old, new, other_environment=keys.realms["bob"].environment)
             records = {name: keys.realms[name].observation() for name in users}
             self.case.add_evidence("gnupg-invocations", records)

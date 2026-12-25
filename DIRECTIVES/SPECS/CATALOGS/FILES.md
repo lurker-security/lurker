@@ -29,7 +29,6 @@ for new public-key encryption.
 ```text
 lurker encrypt --method age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT
 lurker decrypt --method age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT
-lurker recipientList --method gnupg
 ```
 
 Supply both paths and select a method for encryption. Decryption can also identify supported file headers.
@@ -57,8 +56,7 @@ LF or CRLF. age has no shared key file option.
   legacy and SSH identities. Protected identities can prompt for a passphrase.
   The external `age` executable is unnecessary.
 - [GnuPG](../../../lurker/crates/lurker-core/src/file_crypto/gpg.rs) uses the installed
-  `gpg`. The read-only key list shows encryption-capable keys and full
-  fingerprints. Recipient files go directly to
+  `gpg`. Use GnuPG to look up full fingerprints. Recipient files go directly to
   `--recipient-file` without import. Automatic key retrieval, implicit
   recipients from `gpg.conf` and output compression are disabled.
   GnuPG receives shared passphrases through a pipe.

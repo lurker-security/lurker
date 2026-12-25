@@ -19,7 +19,7 @@ TABS = {
                   ('generate-passphrase', 449), ('metadata-dump', 529), ('metadata-backup', 567),
                   ('metadata-restore', 605), ('benchmark', 685), ('check', 765)),
     'file': (('encrypt', 133), ('decrypt', 171), ('generate-passphrase', 251), ('generate-key-file', 289),
-             ('generate-key-pair', 327), ('metadata-dump', 407), ('recipient-list', 487),
+             ('generate-key-pair', 327), ('metadata-dump', 407),
              ('recipient-export', 525), ('recipient-set', 563), ('signature-create', 643),
              ('signature-verify', 681), ('benchmark', 761), ('check', 841)),
     'shredder': (('scramble', 133), ('shred', 171)),

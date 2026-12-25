@@ -1758,7 +1758,7 @@ mod tests {
         assert!(!visible.contains(&(0, "resume")));
         assert!(!visible.contains(&(0, "mount")));
         assert!(!visible.contains(&(0, "unmount")));
-        for (tab, count) in [(0, 6), (1, 6), (2, 8), (3, 5)] {
+        for (tab, count) in [(0, 6), (1, 6), (2, 7), (3, 5)] {
             assert_eq!(visible.iter().filter(|(t, _)| *t == tab).count(), count);
         }
     }

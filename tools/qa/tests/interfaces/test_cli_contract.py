@@ -100,12 +100,12 @@ sys.exit(code)
         return result, case
 
     def test_each_host_has_one_installed_cli_case_per_action(self):
-        self.assertEqual(len(contract.COMMANDS), 26)
+        self.assertEqual(len(contract.COMMANDS), 25)
         self.assertEqual(set(contract.RULES), set(CLI_ACTIONS))
         for host in HOST_IDS:
             recipes = contract.cli_contract_recipes(host)
             self.assertEqual([recipe["parameters"]["action"] for recipe in recipes], CLI_ACTIONS)
-            self.assertEqual(len({recipe["key"] for recipe in recipes}), 26)
+            self.assertEqual(len({recipe["key"] for recipe in recipes}), 25)
             for recipe in recipes:
                 self.assertEqual(case_key(row(recipe)["key"])[6:8], ["login-user", "cli"])
                 self.assertEqual(recipe["requires"], [key_for(host, "B05")])

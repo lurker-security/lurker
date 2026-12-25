@@ -73,8 +73,6 @@ catalog! {
         "luks1 luks2 veracrypt geli cgd gocryptfs cryfs cryptomator pefs"),
     MetadataRepair => ("metadataRepair", "Metadata", "Fix LUKS header or reencryption metadata", "SOURCE", 1, 1, "method",
         "luks1 luks2"),
-    RecipientList => ("recipientList", "Recipients", "List public encryption keys", "", 0, 0, "method json",
-        "gnupg"),
     RecipientExport => ("recipientExport", "Recipients", "Export public recipient material", "[FPR]", 0, 1, "method private-key certificate output",
         "age gnupg openssl"),
     RecipientSet => ("recipientSet", "Recipients", "Replace recipients or add a GnuPG recipient", "INPUT OUTPUT", 2, 2, "method passphrase passphrase-file key-file private-key certificate recipient add",
