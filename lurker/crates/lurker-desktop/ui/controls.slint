@@ -3,7 +3,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Style } from "theme.slint";
 
 export struct Alternative { key: string, generate: bool, label: string, kind: string, hint: string, draft: string }
-export struct Field { minimum: int, maximum: int, depends: string, alternatives: [Alternative], active: int, pending: bool, key: string, label: string, value: string, hint: string, kind: string, unit: string, checked: bool, choices: [string], reasons: [string] }
+export struct Field { minimum: int, maximum: int, depends: string, alternatives: [Alternative], active: int, key: string, label: string, value: string, hint: string, kind: string, unit: string, checked: bool, choices: [string], reasons: [string] }
 
 export component Small inherits Text {
     font-family: Style.mono; font-size: 11px * Style.z; font-weight: 500;
@@ -123,6 +123,8 @@ export component Selector inherits Rectangle {
     in property <[string]> items;
     in property <[string]> reasons;
     in property <bool> filesystem: false;
+    in property <bool> split;
+    callback activate;
     in property <bool> primary;
     in property <bool> soft;
     in property <bool> compact;
@@ -174,6 +176,32 @@ export component Selector inherits Rectangle {
         }
     }
     touch := TouchArea { enabled: root.active; mouse-cursor: self.enabled ? pointer : default; clicked => { root.open(); } }
+    if root.split: Rectangle {
+        x: 0; width: parent.width - 34px * Style.z;
+        accessible-role: button; accessible-label: root.value;
+        accessible-action-default => { root.activate(); }
+        background: main-hit.has-hover || main-keys.has-focus ? Style.ink.transparentize(0.93) : transparent;
+        border-radius: 7px * Style.z;
+        Rectangle {
+            x: parent.width - 1px; width: 1px;
+            y: 7px * Style.z; height: parent.height - 2 * self.y;
+            background: Style.selector-edge;
+        }
+        main-keys := FocusScope {
+            enabled: root.active;
+            key-pressed(event) => {
+                if !event.repeat && (event.text == Key.Space || event.text == Key.Return) {
+                    root.activate(); return accept;
+                }
+                if event.text == Key.DownArrow { root.open(); return accept; }
+                return reject;
+            }
+        }
+        main-hit := TouchArea {
+            enabled: root.active; mouse-cursor: pointer;
+            clicked => { root.activate(); }
+        }
+    }
     menu := PopupWindow {
         x: root.action ? root.width - self.width : 0;
         y: root.filesystem ? -self.height - 2px : root.height + 2px;

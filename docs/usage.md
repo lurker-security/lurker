@@ -179,9 +179,13 @@ vault. **Vault → Create** shows the filesystem choices and default for
 the target. Enter a size in MiB, GiB or TiB. Fractional values must
 resolve to whole MiB.
 
-Select a credential to expand it. Switching choices keeps the values in
-the form. Only the expanded choice is used. **Generate** can fill a new
-passphrase or save a new key file. Save the credential before submitting.
+Use the arrow beside a target or credential type to change it. Click the
+type name to open the picker or focus the input. Clearing the input keeps
+the type selected. Switching types preserves each value in the form.
+Lurker uses only the selected value when you submit.
+
+**Generate** can fill a new passphrase or save a new key file.
+Save the credential before submitting.
 There is no repeat-passphrase field. Submission clears the credentials.
 For **Keys → VeraCrypt → Replace Key**, follow the native prompts in the dialog
 and send the current or new passphrase when requested.

@@ -1,0 +1,150 @@
+import { PathPreview } from "path-preview.slint";
+import { Style } from "theme.slint";
+import { Field, Selector } from "controls.slint";
+
+export component ToolIcon inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> selected;
+    callback clicked;
+    width: 31px * Style.z;
+    accessible-role: button; accessible-label: label; accessible-enabled: enabled;
+    accessible-action-default => { if enabled { root.clicked(); } }
+    border-radius: 6px * Style.z;
+    background: selected ? Style.soft : touch.has-hover || keys.has-focus ? Style.button-hover : transparent;
+    Image {
+        width: 17px * Style.z; height: self.width;
+        x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+        source: root.icon; image-fit: contain;
+        colorize: root.selected ? Style.soft-ink : touch.has-hover ? Style.highlight : Style.secondary;
+    }
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if !event.repeat && (event.text == Key.Space || event.text == Key.Return) {
+                root.clicked(); return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled; mouse-cursor: pointer;
+        clicked => { keys.focus(); root.clicked(); }
+    }
+}
+
+component GeneratePill inherits Rectangle {
+    callback clicked;
+    width: 84px * Style.z;
+    accessible-role: button; accessible-label: "Generate";
+    accessible-action-default => { root.clicked(); }
+    property <color> ink: hit.has-hover || keys.has-focus ? Style.highlight : Style.secondary;
+    Image { source: @image-url("icons/generate-pill.svg"); image-fit: contain; colorize: root.ink; }
+    Text {
+        text: "Generate"; color: root.ink; font-size: 13px * Style.z; font-weight: 600;
+        vertical-alignment: center; horizontal-alignment: center;
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { keys.focus(); root.clicked(); } }
+}
+
+export component ChoiceField inherits Rectangle {
+    in property <Field> field;
+    in property <length> label-width;
+    callback choose(string);
+    callback edit(string);
+    callback browse;
+    callback generate;
+    property <bool> multiple: field.alternatives.length > 1;
+    property <bool> stacked: multiple && label-width == 0px;
+    property <length> offset: multiple ? label-width : 0px;
+    height: Style.control-height + (stacked ? Style.control-height + 8px * Style.z : 0px);
+    horizontal-stretch: 1;
+
+    // Separate editors keep passphrase visibility and undo history local to the selected type.
+    for option[i] in field.alternatives: Rectangle {
+        if root.field.active == i: row := Rectangle {
+            property <bool> secret: option.kind == "secret";
+            property <bool> browseable: !secret && option.kind != "text" && option.kind != "none";
+            property <bool> reveal;
+            property <string> content;
+            init => { self.content = root.field.value; }
+            property <string> value: root.field.value;
+            changed value => {
+                if self.content != self.value { self.content = self.value; }
+                if self.value == "" { self.reveal = false; }
+            }
+            if root.multiple: Selector {
+                x: 0; y: 0;
+                width: root.stacked ? min(parent.width, 163px * Style.z) : root.label-width - 12px * Style.z;
+                compact: true; split: option.kind != "none";
+                value: option.label; items: root.field.choices;
+                accessible-label: root.field.label + " type, " + option.label;
+                choose(label) => { root.choose(label); }
+                activate => {
+                    if row.browseable { root.browse(); }
+                    else { input.focus(); }
+                }
+            }
+            Rectangle {
+                x: root.offset; width: parent.width - self.x;
+                y: parent.height - self.height; height: Style.control-height;
+                if option.kind == "none": Text {
+                    text: option.hint; vertical-alignment: center; wrap: word-wrap;
+                    color: Style.secondary; font-size: 14px * Style.z;
+                }
+                editor := Rectangle {
+                    visible: option.kind != "none";
+                    border-radius: 8px * Style.z; border-width: input.has-focus ? 2px : 1px;
+                    border-color: input.has-focus ? Style.highlight : Style.field-edge; background: Style.field;
+                    HorizontalLayout {
+                        padding-left: 12px * Style.z; padding-top: 4px * Style.z;
+                        padding-bottom: 4px * Style.z; padding-right: 4px * Style.z; spacing: 4px * Style.z;
+                        Rectangle {
+                            clip: true;
+                            if input.text == "": Text {
+                                x: 0; width: parent.width; text: option.hint; vertical-alignment: center;
+                                color: Style.hint; font-size: 14px * Style.z; overflow: elide;
+                            }
+                            preview := PathPreview {
+                                width: parent.width; directory: option.kind == "folder";
+                                path: self.visible ? row.content : "";
+                                visible: !input.has-focus && row.content != "" && !row.secret;
+                            }
+                            input := TextInput {
+                                opacity: preview.visible ? 0 : 1;
+                                width: parent.width; height: parent.height;
+                                single-line: true; text <=> row.content; font-size: 15px * Style.z;
+                                input-type: row.secret && !row.reveal ? InputType.password : InputType.text;
+                                color: Style.ink; vertical-alignment: center; horizontal-alignment: left;
+                                selection-background-color: Style.accent; selection-foreground-color: white;
+                                accessible-label: root.field.label + " " + option.label;
+                                edited => { root.edit(self.text); }
+                            }
+                        }
+                        if option.generate: GeneratePill { clicked => { root.generate(); } }
+                        if row.secret: ToolIcon {
+                            icon: row.reveal ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg");
+                            label: row.reveal ? "Hide passphrase" : "Show passphrase";
+                            clicked => { row.reveal = !row.reveal; }
+                        }
+                        if row.browseable: ToolIcon {
+                            icon: option.kind == "device" ? @image-url("icons/drive.svg") : @image-url("icons/folder.svg");
+                            label: "Choose " + option.label; clicked => { root.browse(); }
+                        }
+                        ToolIcon {
+                            icon: @image-url("icons/x.svg"); label: "Clear " + option.label;
+                            clicked => { root.edit(""); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

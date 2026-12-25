@@ -197,12 +197,7 @@ fn submit(window: &MainWindow, confirmed: bool) -> Result<(), String> {
 fn update(window: &MainWindow, index: usize, path: &str) {
     let fields = window.get_fields();
     if let Some(mut field) = fields.row_data(index) {
-        if field.key == "@source" && field.alternatives.row_count() > 0 && field.active < 0 {
-            choices::set_target(&mut field, path);
-        } else {
-            field.value = path.into();
-        }
-        field.pending = false;
+        field.value = path.into();
         fields.set_row_data(index, field);
         if index == 0 {
             modes::refresh(window);
@@ -245,19 +240,6 @@ fn install_window_events(window: &MainWindow) {
         }
         if w.get_busy() || !w.get_message().is_empty() {
             return EventResult::Propagate;
-        }
-        if matches!(
-            event,
-            WindowEvent::MouseInput {
-                state: slint::winit_030::winit::event::ElementState::Released,
-                ..
-            }
-        ) {
-            for (row, _) in w.get_fields().iter().enumerate().filter(|(_, f)| f.pending) {
-                let _ = w
-                    .as_weak()
-                    .upgrade_in_event_loop(move |w| choices::finish_clear(&w, row));
-            }
         }
         if matches!(event, WindowEvent::Focused(true)) {
             if w.get_action() == "session" {
@@ -451,7 +433,7 @@ fn bind(window: &MainWindow) {
         let index = index.max(0) as usize;
         let kind = if shredder::active(&w) {
             "file".to_owned()
-        } else if let Some(field) = choices::editing(&w, index) {
+        } else if let Some(field) = w.get_fields().row_data(index) {
             if field.kind == "mount" {
                 "folder".to_owned()
             } else {
@@ -680,7 +662,7 @@ mod tests {
         modes::apply(&w, &mut args).unwrap();
         assert_eq!(args[1], "--mode=privileged");
         let row = w.get_fields().iter().position(|f| f.key == "$new").unwrap();
-        w.invoke_expand(row as i32, 1);
+        w.invoke_choose_type(row as i32, "Passphrase".into());
         assert_eq!(w.get_requested_mode(), "privileged");
         w.invoke_change_tab(2);
         assert!(!w.get_mode_visible());
@@ -1038,7 +1020,7 @@ mod tests {
             .iter()
             .all(|f| f.value != "private test value"));
         w.on_browse(|_| {});
-        w.invoke_expand(2, 0);
+        w.invoke_choose_type(2, "Recipient".into());
         assert_eq!(w.get_auth(), "Recipient");
         assert!(!choices::project(w.get_fields().iter().collect())
             .iter()
@@ -1470,7 +1452,7 @@ mod tests {
     }
 
     #[test]
-    fn expanding_credentials_keep_drafts_and_submit_only_the_visible_choice() {
+    fn credential_selectors_keep_drafts_and_submit_only_the_visible_choice() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let surface = setup_test_window();
         let w = MainWindow::new().unwrap();
@@ -1493,9 +1475,10 @@ mod tests {
             update(&w, row as usize, "/selected.key");
         });
         let fields = w.get_fields();
-        w.invoke_expand(1, 0);
-        w.invoke_expand(2, 1);
-        animate(&surface);
+        w.invoke_choose_type(1, "Keyfile".into());
+        w.invoke_browse(1);
+        w.invoke_choose_type(2, "New Passphrase".into());
+        render(&surface);
         snapshot(&surface, "credentials");
         let prepare = || logic::prepare("addKey", "luks2", fields.iter().collect(), false).unwrap();
         w.invoke_generate_into(2);
@@ -1503,29 +1486,27 @@ mod tests {
         assert_eq!(first.len(), 43);
         w.invoke_generate_into(2);
         assert!(first != fields.row_data(2).unwrap().value);
-        w.invoke_expand(1, 1);
+        w.invoke_choose_type(1, "Passphrase".into());
         update(&w, 1, "draft");
-        w.invoke_expand(2, 0);
-        animate(&surface);
+        w.invoke_choose_type(2, "New Keyfile".into());
+        w.invoke_browse(2);
+        render(&surface);
         let (args, secrets) = prepare();
         assert!(args.iter().all(|v| v != "draft" && v != "--key-file"));
         assert!(args.iter().any(|v| v == "--new-key-file"));
         assert!(secrets.current.as_deref() == Some("draft") && secrets.new.is_none());
         w.on_browse(|_| panic!("switching back must reuse the selected path"));
-        w.invoke_expand(1, 0);
-        w.invoke_expand(2, 1);
-        animate(&surface);
+        w.invoke_choose_type(1, "Keyfile".into());
+        w.invoke_choose_type(2, "New Passphrase".into());
+        render(&surface);
         let (args, secrets) = prepare();
         assert!(args.iter().any(|v| v == "--key-file"));
         assert!(args.iter().all(|v| v != "--new-key-file"));
         assert!(secrets.current.is_none() && secrets.new.as_ref().unwrap().len() == 43);
-        w.invoke_expand(1, -1);
-        animate(&surface);
+        update(&w, 1, "");
         assert_eq!(fields.row_data(1).unwrap().active, 0);
         assert!(fields.row_data(1).unwrap().value.is_empty());
-        choices::finish_clear(&w, 1);
-        assert_eq!(fields.row_data(1).unwrap().active, -1);
-        w.invoke_expand(1, 1);
+        w.invoke_choose_type(1, "Passphrase".into());
         assert!(fields.row_data(1).unwrap().value == "draft");
         let mut field = fields.row_data(2).unwrap();
         assert!(choices::clear_credentials(&mut field));
@@ -1534,38 +1515,47 @@ mod tests {
     }
 
     #[test]
-    fn asynchronous_picker_retains_the_editor_after_clear() {
+    fn split_field_menu_changes_type_and_clear_keeps_the_editor() {
+        use slint::platform::Key;
         let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let _surface = setup_test_window();
+        let surface = setup_test_window();
         let w = MainWindow::new().unwrap();
         bind(&w);
-        w.on_browse(|_| {});
-        w.set_fields(model(vec![
-            choices::target(lurker_core::actions::Action::Create),
-            choices::credential("Credential", true, Some("key-file")),
-        ]));
-        w.invoke_expand(1, 0);
-        update(&w, 1, "/first.key");
-        w.invoke_expand(1, -1);
-        assert!(w.get_fields().row_data(1).unwrap().pending);
-        choices::editing(&w, 1).unwrap();
-        choices::finish_clear(&w, 1);
-        update(&w, 1, "/replacement.key");
-        let field = w.get_fields().row_data(1).unwrap();
-        assert_eq!(field.active, 0);
-        let projected = choices::project(vec![field]);
-        assert_eq!(projected[0].key, "key-file");
-        assert_eq!(projected[0].value, "/replacement.key");
-        w.set_fields(model(vec![choices::credential(
-            "New Passphrase",
-            true,
-            None,
-        )]));
-        w.invoke_expand(0, -1);
-        choices::finish_clear(&w, 0);
-        assert_eq!(w.get_fields().row_data(0).unwrap().active, 0);
-        w.invoke_generate_into(0);
-        assert_eq!(w.get_fields().row_data(0).unwrap().value.len(), 43);
+        w.show().unwrap();
+        w.invoke_change_tab(2);
+        w.invoke_choose_method("openssl".into());
+        let weak = w.as_weak();
+        w.on_browse(move |row| {
+            assert_eq!(row, 2);
+            update(&weak.unwrap(), row as usize, "/certificate");
+        });
+        render(&surface);
+        snapshot(&surface, "split-field");
+        assert_eq!(w.get_auth(), "Recipient");
+        click(&w, 360., 492.);
+        render(&surface);
+        assert_eq!(w.get_fields().row_data(2).unwrap().value, "/certificate");
+        click(&w, 460., 492.);
+        render(&surface);
+        snapshot(&surface, "split-menu");
+        key(&w, Key::DownArrow);
+        key(&w, Key::DownArrow);
+        key(&w, Key::Return);
+        render(&surface);
+        assert_eq!(w.get_auth(), "Passphrase");
+        click(&w, 360., 492.);
+        key(&w, "sample");
+        render(&surface);
+        assert_eq!(w.get_fields().row_data(2).unwrap().value, "sample");
+        click(&w, 1190., 492.);
+        render(&surface);
+        assert!(w.get_fields().row_data(2).unwrap().value.is_empty());
+        assert_eq!(w.get_auth(), "Passphrase");
+        w.invoke_generate_into(2);
+        assert_eq!(w.get_fields().row_data(2).unwrap().value.len(), 43);
+        w.invoke_choose_type(2, "Recipient".into());
+        assert_eq!(w.get_fields().row_data(2).unwrap().value, "/certificate");
+        w.hide().unwrap();
     }
 
     #[test]
@@ -1580,16 +1570,18 @@ mod tests {
         surface.set_size(PhysicalSize::new(920, 620));
         for method in ["gnupg", "openssl"] {
             w.invoke_choose_method(method.into());
-            w.invoke_expand(2, 1);
-            animate(&surface);
+            w.invoke_choose_type(2, "Passphrase".into());
+            render(&surface);
+            snapshot(&surface, "compact-split");
+            click(&w, 334., 492.);
             key(&w, "sample");
             render(&surface);
             assert_eq!(w.get_fields().row_data(2).unwrap().value, "sample");
             snapshot(&surface, method);
-            w.invoke_expand(2, 0);
-            animate(&surface);
-            w.invoke_expand(2, 1);
-            animate(&surface);
+            w.invoke_choose_type(2, "Recipient".into());
+            render(&surface);
+            w.invoke_choose_type(2, "Passphrase".into());
+            render(&surface);
             assert_eq!(w.get_fields().row_data(2).unwrap().value, "sample");
         }
         surface.set_size(PhysicalSize::new(1280, 900));
@@ -1613,7 +1605,7 @@ mod tests {
             update(&w, 1, "/output");
             let options = w.get_fields().row_data(2).unwrap().alternatives;
             assert_eq!(options.row_data(2).unwrap().label, "Keyfile");
-            w.invoke_expand(2, 3);
+            w.invoke_choose_type(2, "Combined".into());
             assert_eq!(w.get_auth(), "Combined");
             update(&w, row("recipient"), "/recipient");
             let secret = row("$new");
@@ -1621,15 +1613,15 @@ mod tests {
                 let field = w.get_fields().row_data(secret).unwrap();
                 assert_eq!(field.alternatives.row_data(0).unwrap().label, "Keyfile");
                 assert_eq!(field.alternatives.row_data(1).unwrap().label, "Passphrase");
-                w.invoke_expand(secret as i32, 0);
+                w.invoke_choose_type(secret as i32, "Keyfile".into());
                 update(&w, secret, "/key");
-                w.invoke_expand(secret as i32, 1);
+                w.invoke_choose_type(secret as i32, "Passphrase".into());
             } else {
                 assert_eq!(w.get_fields().row_data(secret).unwrap().label, "Passphrase");
                 update(&w, row("key-file"), "/key");
             }
             update(&w, secret, "sample");
-            animate(&surface);
+            render(&surface);
             snapshot(&surface, &format!("{method}-combined"));
             let (args, secrets) = prepare();
             assert!(args.windows(2).any(|v| v == ["--recipient", "/recipient"]));
@@ -1637,7 +1629,7 @@ mod tests {
             assert!(!args.iter().any(|v| v == "--passphrase-file" || v == "sample"));
             assert_eq!(secrets.new.as_deref(), Some("sample"));
             if method == "gnupg" {
-                w.invoke_expand(secret as i32, 0);
+                w.invoke_choose_type(secret as i32, "Keyfile".into());
                 let (args, secrets) = prepare();
                 assert!(args.windows(2).any(|v| v == ["--recipient", "/recipient"]));
                 assert!(args.windows(2).any(|v| v == ["--passphrase-file", "/key"]));
@@ -1674,10 +1666,9 @@ mod tests {
             w.invoke_choose_method("age".into());
             dropped(&w, std::slice::from_ref(source));
             update(&w, 1, target.to_str().unwrap());
-            w.invoke_expand(2, 0);
             update(&w, 2, "/not-used");
-            w.invoke_expand(2, 1);
-            animate(&surface);
+            w.invoke_choose_type(2, "Passphrase".into());
+            render(&surface);
             snapshot(&surface, action);
             update(&w, 2, &secret);
             w.invoke_submit(false);

@@ -13,7 +13,7 @@ import "fonts/JetBrainsMono-Medium.ttf";
 
 export struct Entry { name: string, title: string, icon: image }
 import { ConsoleDialog } from "console.slint";
-import { Expander } from "expander.slint";
+import { ChoiceField } from "choice-field.slint";
 import { Alternative, Field, Tick, Small, Rule, ChoiceRow, Press, Selector, Editor } from "controls.slint";
 export { Field, Alternative }
 
@@ -134,7 +134,7 @@ export component MainWindow inherits Window {
 
     in-out property <bool> can-drop;
     in-out property <bool> device-target;
-    callback expand(int, int);
+    callback choose-type(int, string);
     callback generate-into(int);
     in-out property <bool> upgrade;
     callback change-tab(int);
@@ -399,14 +399,16 @@ export component MainWindow inherits Window {
                             if show-field: field-row := VerticalLayout {
                                 property <bool> above: root.form-space < 556px * Style.z && (f.kind != "flag" || root.form-space < 410px * Style.z);
                                 property <length> label-width: above ? 0px : 175px * Style.z;
-                                if field-row.above: Text {
+                                property <bool> locked: root.dialog-live && f.key == "@source";
+                                property <bool> split: !locked && f.alternatives.length > 1;
+                                if field-row.above && !field-row.split: Text {
                                     height: Style.stacked-label-height; text: f.label; vertical-alignment: center;
                                     color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
                                 }
                                 HorizontalLayout {
-                                    padding-top: field-row.above || f.kind == "flag" ? 0px : Style.row-padding;
+                                    padding-top: (field-row.above && !field-row.split) || f.kind == "flag" ? 0px : Style.row-padding;
                                     padding-bottom: f.kind == "flag" ? 0px : Style.row-padding;
-                                    if !field-row.above: Text {
+                                    if !field-row.above && !field-row.split: Text {
                                         text: f.label;
                                         width: field-row.label-width; wrap: word-wrap;
                                         vertical-alignment: center; color: Style.ink; font-size: 15px * Style.z; font-weight: 600;
@@ -419,25 +421,25 @@ export component MainWindow inherits Window {
                                             toggle => { f.checked = !f.checked; root.destination-edited(); }
                                         }
                                     }
-                                    property <bool> locked: root.dialog-live && f.key == "@source";
-                                    if locked: PathPreview { height: Style.control-height; path: f.value; directory: root.form-tab == 1; }
-                                    if !locked && f.alternatives.length > 0: Expander {
+                                    if field-row.locked: PathPreview { height: Style.control-height; path: f.value; directory: root.form-tab == 1; }
+                                    if !field-row.locked && f.alternatives.length > 0: ChoiceField {
                                         field: f;
-                                        expand(index) => { root.expand(i, index); }
+                                        label-width: field-row.label-width;
+                                        choose(label) => { root.choose-type(i, label); }
                                         edit(v) => {
-                                            f.value = v; f.pending = false;
+                                            f.value = v;
                                             if f.key == "@source" { root.destination-edited(); }
                                         }
                                         generate => { root.generate-into(i); }
                                         browse => { root.browse(i); }
                                     }
                                     property <bool> close-path: root.form-tab == 1 && root.action == "close" && f.key == "@source";
-                                    if !locked && close-path: RowPath {
+                                    if !field-row.locked && close-path: RowPath {
                                         path: f.value; label: f.hint;
                                         edit(v) => { f.value = v; root.destination-edited(); }
                                         choose => { root.browse(i); }
                                     }
-                                    if !locked && !close-path && f.alternatives.length == 0: Editor { field: f;
+                                    if !field-row.locked && !close-path && f.alternatives.length == 0: Editor { field: f;
                                         valid-number(v) => { return root.valid-number(v, f.minimum, f.maximum); }
                                         step-value(delta) => { return root.step-value(f.value, f.minimum, f.maximum, delta); }
                                         unit(v) => { f.unit = v; }

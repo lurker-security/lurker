@@ -214,7 +214,6 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
     window.set_methods(strings(options));
     window.set_method(method.into());
     let mut fields = form(action, tab, method);
-    window.set_auth("".into());
     if choice.is_some() {
         let old = window.get_fields();
         for field in fields
@@ -265,8 +264,8 @@ fn apply_fields(window: &MainWindow, mut fields: Vec<Field>) {
     window.set_upgrade(false);
     window.set_filesystem_revision(window.get_filesystem_revision().wrapping_add(1));
     window.set_filesystem_device(false);
-    window.set_device_target(fields.iter().any(|f| f.kind == "device"));
     window.set_fields(model(fields));
+    crate::choices::refresh(window);
     crate::filesystems::refresh(window, true);
     crate::modes::refresh(window);
 }
@@ -650,9 +649,6 @@ pub fn prepare(
     fields: Vec<Field>,
     confirmed: bool,
 ) -> Result<(Vec<String>, Secrets), String> {
-    if fields.iter().any(|f| f.key == "$file" && f.active < 0) {
-        return Err("Choose a file credential.".into());
-    }
     let fields = crate::choices::project(fields);
     let device = fields.iter().any(|f| f.kind == "device");
     let mut args = vec![action.to_owned()];

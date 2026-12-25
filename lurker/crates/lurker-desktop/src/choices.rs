@@ -1,4 +1,4 @@
-//! Expanding path and credential choices. Only the active value is projected
+//! Target and credential selectors. Only the active value is projected
 //! into a request. Inactive drafts belong to this form, never the session.
 use crate::{logic, Alternative, Field, MainWindow};
 use lurker_core::actions::{Action, Request};
@@ -9,6 +9,19 @@ pub fn alternative(label: &str, kind: &str, hint: &str) -> Alternative {
         label: label.into(),
         kind: kind.into(),
         hint: hint.into(),
+        ..Default::default()
+    }
+}
+
+fn choice(key: &str, label: &str, options: Vec<Alternative>, active: usize) -> Field {
+    Field {
+        key: key.into(),
+        label: label.into(),
+        active: active as i32,
+        kind: options[active].kind.clone(),
+        hint: options[active].hint.clone(),
+        choices: logic::strings(options.iter().map(|a| a.label.as_str())),
+        alternatives: logic::model(options),
         ..Default::default()
     }
 }
@@ -25,13 +38,7 @@ pub fn target(action: Action) -> Field {
     if action == Action::Close {
         options.push(alternative("Mount Point", "folder", "Current mount point"));
     }
-    Field {
-        key: "@source".into(),
-        label: "Target".into(),
-        alternatives: logic::model(options),
-        active: -1,
-        ..Default::default()
-    }
+    choice("@source", "Target", options, 1)
 }
 
 fn credential_option(
@@ -50,11 +57,16 @@ fn credential_option(
 
 pub fn credential(label: &str, new: bool, file: Option<&str>) -> Field {
     let secret = if new { "$new" } else { "$current" };
+    let replacement = file == Some("new-key-file");
     let mut options = Vec::new();
     if let Some(key) = file {
         options.push(credential_option(
             key,
-            "Keyfile",
+            if replacement {
+                "New Keyfile"
+            } else {
+                "Keyfile"
+            },
             "file",
             "Select a key file",
             new,
@@ -62,7 +74,11 @@ pub fn credential(label: &str, new: bool, file: Option<&str>) -> Field {
     }
     options.push(credential_option(
         secret,
-        "Passphrase",
+        if replacement {
+            "New Passphrase"
+        } else {
+            "Passphrase"
+        },
         "secret",
         if new {
             "Enter a new passphrase"
@@ -71,17 +87,7 @@ pub fn credential(label: &str, new: bool, file: Option<&str>) -> Field {
         },
         new,
     ));
-    let mut field = Field {
-        key: secret.into(),
-        label: label.into(),
-        alternatives: logic::model(options),
-        active: -1,
-        ..Default::default()
-    };
-    if file.is_none() {
-        activate(&mut field, 0);
-    }
-    field
+    choice(secret, label, options, usize::from(file.is_some()))
 }
 
 pub const GPG_KEY_HINT: &str = "Passphrase on the first line";
@@ -107,7 +113,13 @@ pub fn file_credentials(fields: &mut Vec<Field>, action: Action, method: &str) {
             false,
         ));
     } else if method == "gnupg" {
-        options.push(credential_option("", "Keyring", "none", "", false));
+        options.push(credential_option(
+            "",
+            "Keyring",
+            "none",
+            "GnuPG selects a matching private key.",
+            false,
+        ));
     } else {
         options.push(credential_option(
             "private-key",
@@ -129,13 +141,12 @@ pub fn file_credentials(fields: &mut Vec<Field>, action: Action, method: &str) {
         let keyfile = credential_option("passphrase-file", "Keyfile", "file", GPG_KEY_HINT, false);
         options.push(keyfile.clone());
         if encrypt {
-            fields.push(Field {
-                key: "$new".into(),
-                label: "Shared secret".into(),
-                alternatives: logic::model(vec![keyfile, passphrase]),
-                active: -1,
-                ..Default::default()
-            });
+            fields.push(choice(
+                "$new",
+                "Shared secret",
+                vec![keyfile, passphrase],
+                1,
+            ));
         }
     } else if method == "openssl" {
         options.push(credential_option(
@@ -147,7 +158,12 @@ pub fn file_credentials(fields: &mut Vec<Field>, action: Action, method: &str) {
         ));
     }
     if combined {
-        options.push(credential_option("", "Combined", "none", "", false));
+        let hint = if method == "gnupg" {
+            "Use recipients with a passphrase or keyfile."
+        } else {
+            "Combine recipients, a passphrase and a keyfile as needed."
+        };
+        options.push(credential_option("", "Combined", "none", hint, false));
     }
     fields.retain_mut(|f| {
         match f.key.as_str() {
@@ -163,16 +179,7 @@ pub fn file_credentials(fields: &mut Vec<Field>, action: Action, method: &str) {
         }
         true
     });
-    fields.insert(
-        2,
-        Field {
-            key: "$file".into(),
-            label: "Credential".into(),
-            active: -1,
-            alternatives: logic::model(options),
-            ..Default::default()
-        },
-    );
+    fields.insert(2, choice("$file", "Credential", options, 0));
 }
 
 pub fn selected(f: &Field) -> Option<Alternative> {
@@ -211,7 +218,7 @@ pub fn project(fields: Vec<Field>) -> Vec<Field> {
         .collect()
 }
 
-// Clear both the visible credential and its collapsed alternatives.
+// Clear both the visible credential and its inactive alternatives.
 pub fn clear_credentials(f: &mut Field) -> bool {
     if !matches!(f.key.as_str(), "$current" | "$new" | "$file") {
         return false;
@@ -225,39 +232,24 @@ pub fn clear_credentials(f: &mut Field) -> bool {
 }
 
 pub fn activate(field: &mut Field, index: i32) {
-    field.pending = false;
     if field.active == index {
         return;
     }
-    if let Some(mut old) = field.alternatives.row_data(field.active as usize) {
+    let Some(mut option) = field.alternatives.row_data(index as usize) else {
+        return;
+    };
+    if let Some(mut old) = selected(field) {
         old.draft = std::mem::take(&mut field.value);
         field.alternatives.set_row_data(field.active as usize, old);
     }
     field.active = index;
-    if let Some(mut option) = field.alternatives.row_data(index as usize) {
-        field.kind = option.kind.clone();
-        field.hint = option.hint.clone();
-        field.value = std::mem::take(&mut option.draft);
-        field.alternatives.set_row_data(index as usize, option);
-    } else {
-        field.value = Default::default();
-        field.kind = Default::default();
-    }
+    field.kind = option.kind.clone();
+    field.hint = option.hint.clone();
+    field.value = std::mem::take(&mut option.draft);
+    field.alternatives.set_row_data(index as usize, option);
 }
 
-pub fn set_target(field: &mut Field, value: &str) {
-    if field.alternatives.row_count() > 0 {
-        let index = if std::path::Path::new(value).starts_with("/dev") {
-            0
-        } else {
-            1
-        };
-        activate(field, index);
-    }
-    field.value = value.into();
-}
-
-fn refresh(w: &MainWindow) {
+pub fn refresh(w: &MainWindow) {
     let fields = w.get_fields();
     let target = fields.iter().find(|field| field.key == "@source");
     w.set_device_target(target.as_ref().is_some_and(|f| f.kind == "device"));
@@ -270,35 +262,13 @@ fn refresh(w: &MainWindow) {
         .and_then(|field| selected(&field))
         .map(|a| a.label);
     w.set_auth(auth.unwrap_or_default());
-    w.invoke_destination_edited();
-}
-
-// Record only the fields cleared before this click. The dispatch itself may
-// clear a different field, or resume editing one by opening a native picker.
-pub fn finish_clear(w: &MainWindow, row: usize) {
-    let fields = w.get_fields();
-    if let Some(mut field) = fields.row_data(row).filter(|f| f.pending) {
-        activate(&mut field, -1);
-        fields.set_row_data(row, field);
-        refresh(w);
-    }
-}
-
-pub fn editing(w: &MainWindow, row: usize) -> Option<Field> {
-    let fields = w.get_fields();
-    let mut field = fields.row_data(row)?;
-    if field.pending {
-        field.pending = false;
-        fields.set_row_data(row, field.clone());
-    }
-    Some(field)
 }
 
 fn generate(row: usize, window: &MainWindow) {
     if window.get_busy() {
         return;
     }
-    let Some(field) = editing(window, row) else {
+    let Some(field) = window.get_fields().row_data(row) else {
         return;
     };
     let Some(option) = selected(&field).filter(|a| a.generate) else {
@@ -340,7 +310,7 @@ pub fn bind(window: &MainWindow) {
         }
     });
     let weak = window.as_weak();
-    window.on_expand(move |row, index| {
+    window.on_choose_type(move |row, label| {
         let Some(w) = weak.upgrade() else { return };
         if w.get_busy() {
             return;
@@ -349,21 +319,13 @@ pub fn bind(window: &MainWindow) {
         let Some(mut field) = fields.row_data(row as usize) else {
             return;
         };
-        if index < 0 {
-            field.value = Default::default();
-            // Single-method password fields are always directly editable.
-            field.pending = field.alternatives.row_count() > 1;
-        } else {
-            activate(&mut field, index);
-        }
-        let browse = !field.pending
-            && field.value.is_empty()
-            && matches!(field.kind.as_str(), "file" | "save" | "folder" | "device");
+        let Some(index) = field.choices.iter().position(|v| v == label) else {
+            return;
+        };
+        activate(&mut field, index as i32);
         fields.set_row_data(row as usize, field);
         refresh(&w);
-        if browse {
-            w.invoke_browse(row);
-        }
+        w.invoke_destination_edited();
     });
 }
 
@@ -379,7 +341,8 @@ mod tests {
         assert_eq!(args, ["close", "--", "/point"]);
 
         let mut field = target(Action::Create);
-        set_target(&mut field, "/dev/example");
+        activate(&mut field, 0);
+        field.value = "/dev/example".into();
         let size = Field {
             key: "size".into(),
             value: "1.5".into(),
@@ -400,7 +363,8 @@ mod tests {
         )
         .unwrap();
         assert!(!args.iter().any(|s| s == "--size"));
-        set_target(&mut field, "/vault");
+        activate(&mut field, 1);
+        field.value = "/vault".into();
         let (args, _) = logic::prepare("create", "luks2", vec![field, size, key], false).unwrap();
         assert!(args.windows(2).any(|w| w == ["--size", "1.5GiB"]));
     }
@@ -408,7 +372,8 @@ mod tests {
     #[test]
     fn switching_targets_restores_only_the_chosen_path() {
         let mut f = target(Action::Close);
-        set_target(&mut f, "/vault");
+        assert_eq!(f.kind, "file");
+        f.value = "/vault".into();
         activate(&mut f, 0);
         f.value = "/dev/example".into();
         activate(&mut f, 1);
