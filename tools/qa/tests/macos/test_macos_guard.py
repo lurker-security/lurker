@@ -12,36 +12,62 @@ from lurker_lab.suites.macos import macos_guard
 
 
 class MacTransactionGuardControls(unittest.TestCase):
-    def test_inherited_staff_group_is_limited_to_the_shared_lock_chain(self):
-        owner = Path('/opt/srv/build/lurker/protected/lab/active/owner.json')
-        grant = owner.parents[1] / 'macos-apps'
-        staff = SimpleNamespace(gr_gid=20)
-        mode = 0o755
-        uid, group = 0, staff.gr_gid
+    def test_inherited_groups_across_the_application_lifecycle(self):
+        from lurker_lab.suites.macos.macos_mutation import MUTATION_SOURCE
+
+        # Run the same guard that the isolated administrator process receives.
+        program = {}
+        exec(MUTATION_SOURCE, program)
+        check = program["trusted_path"]
+        base = Path('/opt/srv/build/lurker/protected')
+        lock = base / 'lab/active'
+        transaction = 'a' * 32
+        journal = base / 'lab/macos-app-transactions' / transaction
+        app = base / 'macos-apps' / transaction / 'Lurker.app'
+        reference = base / 'macos-app-inputs' / transaction / 'Lurker.app'
+        files = (lock/'owner.json', lock/'token', journal/'guard', journal/'prepared.json',
+                 reference/'Contents/MacOS/lurker', app/'Contents/MacOS/lurker',
+                 journal/'actions'/'restore'/'result.json')
+        inherited = {lock, lock/'owner.json', lock/'token', *lock.parents} - {Path('/')}
+        changed = None
 
         def attributes(entry, **kwargs):
-            shared = entry.is_relative_to('/opt/srv')
-            kind = stat.S_IFREG | 0o600 if entry.parent == owner.parent else stat.S_IFDIR | mode
-            return os.stat_result((kind, 1, 1, 1, uid, group if shared else 0, 0, 0, 0, 0))
+            group = gid if entry in inherited else 0
+            mode = stat.S_IFREG | 0o600 if entry in files else stat.S_IFDIR | (0o700 if entry == lock else 0o755)
+            uid = 0
+            if entry == changed:
+                uid, group, mode = replacement
+            return os.stat_result((mode, 1, 1, 1, uid, group, 0, 0, 0, 0))
 
+        def inspect_acl(argv, **kwargs):
+            self.assertEqual(argv[:2], ['/bin/ls', '-lde'])
+            self.assertTrue(set(map(Path, argv[2:])) <= inherited)
+            return SimpleNamespace(returncode=0, stderr=b'', stdout=b'path\n' * len(argv[2:]) + acl)
+
+        acl = b''
         with (patch.object(Path, 'resolve', lambda path, **kwargs: path),
               patch.object(Path, 'lstat', attributes), patch.object(Path, 'stat', attributes),
-              patch('grp.getgrnam', return_value=staff), patch('subprocess.run') as listing):
-            listing.return_value = SimpleNamespace(returncode=0, stderr=b'', stdout=b'path\n'*7)
-            self.assertEqual(macos_guard.trusted_path(owner), owner)
-            self.assertEqual(len(listing.call_args.args[0][2:]), 7)
-            token = owner.with_name('token')
-            self.assertEqual(macos_guard.trusted_path(token), token)
-            with self.assertRaisesRegex(ValueError, 'unexpected group'):
-                macos_guard.trusted_path(owner.with_name('foreign'))
-            with self.assertRaisesRegex(ValueError, 'unexpected group'):
-                macos_guard.trusted_path(grant, True)
-            listing.return_value.stdout += b' 0: user:test allow write\n'
-            with self.assertRaisesRegex(ValueError, 'ACL'):
-                macos_guard.trusted_path(owner)
-            for uid, group, mode in ((501, 20, 0o755), (0, 20, 0o775), (0, 21, 0o755)):
-                with self.assertRaisesRegex(ValueError, 'unsafe|unexpected group'):
-                    macos_guard.trusted_path(owner)
+              patch('subprocess.run', side_effect=inspect_acl)):
+            for gid in (0, 20, 501):
+                for path in files:
+                    with self.subTest(group=gid, path=path):
+                        self.assertEqual(check(path), path)
+                acl = b' 0: user:test allow write\n'
+                with self.assertRaisesRegex(ValueError, 'ACL'):
+                    check(lock/'token')
+                acl = b''
+            for changed, replacement in (
+                (base, (501, 20, stat.S_IFDIR | 0o755)),
+                (base, (0, 20, stat.S_IFDIR | 0o775)),
+                (lock, (0, 20, stat.S_IFDIR | 0o755)),
+                (lock/'token', (0, 20, stat.S_IFREG | 0o644)),
+                (app, (0, 20, stat.S_IFDIR | 0o755)),
+                (journal, (0, 20, stat.S_IFDIR | 0o700)),
+            ):
+                target = (app/'Contents/MacOS/lurker' if changed == app else
+                          journal/'guard' if changed == journal else lock/'token')
+                with self.subTest(changed=changed), self.assertRaises(ValueError):
+                    check(target)
 
     def test_assign_wheel_only_to_fresh_transaction_directories(self):
         with tempfile.TemporaryDirectory() as name, patch.object(macos_guard, 'trusted_path'), patch('os.chown') as own:
@@ -118,4 +144,4 @@ class MacTransactionGuardControls(unittest.TestCase):
         tree = ast.parse(source, feature_version=(3, 9))
         imports = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
         imports.update(node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom))
-        self.assertEqual(imports, {'re', 'pathlib', 'os', 'grp', 'stat', 'json', 'tempfile', 'hashlib', 'subprocess', 'sys'})
+        self.assertEqual(imports, {'re', 'pathlib', 'os', 'stat', 'json', 'tempfile', 'hashlib', 'subprocess', 'sys'})

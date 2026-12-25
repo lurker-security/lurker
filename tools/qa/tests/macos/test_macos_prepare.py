@@ -13,7 +13,7 @@ class MacProtectedInputControls(unittest.TestCase):
         tree = ast.parse(ROOT_PREPARE, feature_version=(3, 9))
         imports = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
         imports.update(node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom))
-        self.assertEqual(imports, {'json', 're', 'pathlib', 'os', 'grp', 'stat', 'tempfile', 'hashlib', 'subprocess', 'sys', 'fcntl', 'pwd'})
+        self.assertEqual(imports, {'json', 're', 'pathlib', 'os', 'stat', 'tempfile', 'hashlib', 'subprocess', 'sys', 'fcntl', 'pwd'})
         self.assertIn('def copy_app_files(', BASE_SOURCE)
         self.assertNotIn('import lurker_lab', ROOT_PREPARE)
 

@@ -12,7 +12,7 @@ class FixedMacLifecycleControls(unittest.TestCase):
         tree = ast.parse(ROOT_MUTATE, feature_version=(3, 9))
         imports = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
         imports.update(node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom))
-        self.assertEqual(imports, {'json', 're', 'pathlib', 'os', 'grp', 'stat', 'tempfile', 'hashlib', 'subprocess', 'sys', 'fcntl', 'pwd', 'shutil'})
+        self.assertEqual(imports, {'json', 're', 'pathlib', 'os', 'stat', 'tempfile', 'hashlib', 'subprocess', 'sys', 'fcntl', 'pwd', 'shutil'})
         self.assertNotIn('import lurker_lab', ROOT_MUTATE)
         self.assertNotIn('kill(', ROOT_MUTATE)
         self.assertIn("'/usr/bin/ditto'", ROOT_MUTATE)

@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,25 @@ from lurker_lab.suites.linux.linux_guard import administrator_python, confirmed_
 
 @unittest.skipUnless(sys.platform == 'linux', 'native Linux OS Python paths are required')
 class LinuxAdministratorPaths(unittest.TestCase):
+    def test_inherited_group_is_limited_to_shared_paths_and_private_lock(self):
+        lock = Path('/srv/build/lurker/protected/lab/active')
+        token = lock / 'token'
+        mode = 0o600
+
+        def attributes(path):
+            bits = stat.S_IFREG | mode if path == token else stat.S_IFDIR | (0o700 if path == lock else 0o755)
+            return os.stat_result((bits, 1, 1, 1, 0, 123 if path != Path('/') else 0, 0, 0, 0, 0))
+
+        with (patch.object(Path, 'resolve', lambda path, **kw: path),
+              patch.object(Path, 'lstat', attributes), patch.object(Path, 'stat', attributes)):
+            self.assertEqual(root_path(token), token)
+            for directory in (lock.parent / 'transaction', Path('/usr/bin')):
+                with self.assertRaises(ValueError):
+                    root_path(directory, True)
+            mode = 0o644
+            with self.assertRaisesRegex(ValueError, 'private'):
+                root_path(token)
+
     def test_openrc_without_machine_id_must_match_frozen_public_host_identity(self):
         from hashlib import sha256
         from lurker_lab.suites.linux.linux_guard import guard_owner

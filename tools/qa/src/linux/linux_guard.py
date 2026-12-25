@@ -9,10 +9,16 @@ def root_path(value, directory=False, *, single=True):
     path = Path(value)
     if not path.is_absolute() or path != path.resolve(strict=True):
         raise ValueError('administrator Linux path is not canonical')
+    lock = Path('/srv/build/lurker/protected/lab/active')
+    shared = {lock / 'owner.json', lock / 'token', lock, *lock.parents} - {Path('/')}
     for entry in (path, *path.parents):
         info = entry.lstat()
-        if info.st_uid != 0 or info.st_gid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
+        if (info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode)
+                or (entry not in shared and info.st_gid != 0)):
             raise ValueError('administrator Linux path has an unsafe owner, group, mode or link')
+        if ((entry == lock and stat.S_IMODE(info.st_mode) != 0o700)
+                or (entry in (lock / 'owner.json', lock / 'token') and stat.S_IMODE(info.st_mode) != 0o600)):
+            raise ValueError('The Linux host lock must be private')
     info = path.stat()
     if not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and (not single or info.st_nlink == 1)):
         raise ValueError('administrator Linux path has the wrong type or multiple links')
@@ -20,11 +26,14 @@ def root_path(value, directory=False, *, single=True):
 
 
 def root_directory(value, mode=0o700):
+    import os
     from pathlib import Path
     path = Path(value)
     if not path.exists():
         root_directory(path.parent, 0o755)
         path.mkdir(mode=mode)
+        if path.lstat().st_gid != 0:
+            os.chown(path, 0, 0, follow_symlinks=False)
         path.chmod(mode)
     return root_path(path, True)
 

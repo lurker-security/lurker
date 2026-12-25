@@ -58,21 +58,22 @@ def trusted_path(value, directory=False):
     path = Path(value)
     if not path.is_absolute() or path != path.resolve(strict=True):
         raise ValueError('administrator Mac path is not canonical')
-    # The shared workspace and lock can inherit staff from /opt/srv.
-    # Private transaction directories and app files must still use wheel.
-    import grp
+    # The OS assigns the parent's group to new directories and lock files.
     import subprocess
     lock = Path('/opt/srv/build/lurker/protected/lab/active')
+    shared_paths = {lock / 'owner.json', lock / 'token', lock, *lock.parents} - {Path('/')}
     shared = []
     for entry in (path, *path.parents):
         info = entry.lstat()
         if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
             raise ValueError('administrator Mac path has an unsafe owner, mode or link')
-        if info.st_gid != 0:
-            if (not entry.is_relative_to('/opt/srv') or entry not in (lock / 'owner.json', lock / 'token', lock, *lock.parents)
-                    or info.st_gid != grp.getgrnam('staff').gr_gid):
-                raise ValueError('administrator Mac path has an unexpected group')
+        if entry in shared_paths:
+            if ((entry == lock and stat.S_IMODE(info.st_mode) != 0o700)
+                    or (entry in (lock / 'owner.json', lock / 'token') and stat.S_IMODE(info.st_mode) != 0o600)):
+                raise ValueError('The Mac host lock must be private')
             shared.append(str(entry))
+        elif info.st_gid != 0:
+            raise ValueError('administrator Mac path has an unexpected group')
     if shared:
         acl = subprocess.run(['/bin/ls', '-lde', *shared], capture_output=True, timeout=10,
                              env={'LC_ALL': 'C', 'PATH': '/usr/bin:/bin'})

@@ -8,6 +8,9 @@ is `/srv/build/lurker/workspace/test`.
 Keep jobs in `workspace/test/` and host evidence in `workspace/results/`.
 On macOS, use `/opt/srv/build/lurker/` as the base. Root owns the private
 storage fixtures in `protected/lab/` and the root checks in `protected/tmp/`.
+On Linux and macOS, accept the native group on the shared lab directories
+and the host lock. Require root ownership. Reject links and write access
+for other accounts. Keep the private installation checks separate.
 Standalone checks use the same defaults. Keep failed backing files in
 their original job directory. Never move an image with an open resource.
 
