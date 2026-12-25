@@ -86,6 +86,8 @@ Keep the CGD recovery parameters with each image.
   The formatter sees a sparse file sized to the disklabel slice. Lurker
   copies the initialized metadata, checks it with read-only exfatfsck and
   refuses mounts whose volume or cluster heap exceeds the slice.
+  ReFUSE returns `EBUSY` if you try to remove an open file or replace it
+  with a rename. Close the file before you remove or replace it.
 - **HAMMER2** uses the optional [module and tools package](../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#netbsd)
   for the running GENERIC kernel and architecture. Load the matching module
   before selecting HAMMER2. The data filesystem is `@DATA`.

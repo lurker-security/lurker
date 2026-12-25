@@ -142,63 +142,89 @@
 -	set_fuse_context_uid_gid(pcn->pcn_cred);
 +	if (set_fuse_context_uid_gid(pcn->pcn_cred) != 0)
 +		return EACCES;
-@@ -638 +706,2 @@
+@@ -624,0 +693,18 @@
++/*
++ * ReFUSE calls unlink directly. pkgsrc fuse-exfat aborts when it
++ * cleans up a file that still has an open handle, including a rename
++ * destination. Refuse the operation before it changes the directory.
++ */
++static bool
++exfat_open_file(const struct puffs_node *pn)
++{
++	const struct refusenode *rn;
++	const char *program = getprogname();
++
++	if (pn == NULL || pn->pn_va.va_type != VREG)
++		return false;
++	rn = pn->pn_data;
++	return rn->opencount > 0 && program != NULL &&
++	    strcmp(program, "mount.exfat-fuse") == 0;
++}
++
+@@ -638 +724,2 @@
 -	set_fuse_context_uid_gid(pcn->pcn_cred);
 +	if (set_fuse_context_uid_gid(pcn->pcn_cred) != 0)
 +		return EACCES;
-@@ -659 +728,2 @@
+@@ -640 +727,2 @@
+-	/* wrap up return code */
++	if (exfat_open_file(pn_targ))
++		return EBUSY;
+@@ -659 +747,2 @@
 -	set_fuse_context_uid_gid(pcn->pcn_cred);
 +	if (set_fuse_context_uid_gid(pcn->pcn_cred) != 0)
 +		return EACCES;
-@@ -680 +750,2 @@
+@@ -680 +769,2 @@
 -	set_fuse_context_uid_gid(pcn_src->pcn_cred);
 +	if (set_fuse_context_uid_gid(pcn_src->pcn_cred) != 0)
 +		return EACCES;
-@@ -706 +777,2 @@
+@@ -706 +796,2 @@
 -	set_fuse_context_uid_gid(pcn_targ->pcn_cred);
 +	if (set_fuse_context_uid_gid(pcn_targ->pcn_cred) != 0)
 +		return EACCES;
-@@ -725 +797,2 @@
+@@ -707,0 +799,2 @@
++	if (src != targ && exfat_open_file(targ))
++		return EBUSY;
+@@ -725 +818,2 @@
 -	set_fuse_context_uid_gid(pcn->pcn_cred);
 +	if (set_fuse_context_uid_gid(pcn->pcn_cred) != 0)
 +		return EACCES;
-@@ -749 +822,2 @@
+@@ -749 +843,2 @@
 -	set_fuse_context_uid_gid(pcr);
 +	if (set_fuse_context_uid_gid(pcr) != 0)
 +		return EACCES;
-@@ -781 +855,2 @@
+@@ -781 +876,2 @@
 -	set_fuse_context_uid_gid(cred);
 +	if (set_fuse_context_uid_gid(cred) != 0)
 +		return EACCES;
-@@ -822 +897,2 @@
+@@ -822 +918,2 @@
 -	set_fuse_context_uid_gid(pcr);
 +	if (set_fuse_context_uid_gid(pcr) != 0)
 +		return EACCES;
-@@ -853 +929,2 @@
+@@ -853 +950,2 @@
 -	set_fuse_context_uid_gid(pcr);
 +	if (set_fuse_context_uid_gid(pcr) != 0)
 +		return EACCES;
-@@ -889 +966,2 @@
+@@ -889 +987,2 @@
 -	set_fuse_context_uid_gid(pcr);
 +	if (set_fuse_context_uid_gid(pcr) != 0)
 +		return EACCES;
-@@ -927 +1005,2 @@
+@@ -927 +1026,2 @@
 -	set_fuse_context_uid_gid(pcr);
 +	if (set_fuse_context_uid_gid(pcr) != 0)
 +		return EACCES;
-@@ -998 +1077,2 @@
+@@ -998 +1098,2 @@
 -	set_fuse_context_uid_gid(cr);
 +	if (set_fuse_context_uid_gid(cr) != 0)
 +		return EACCES;
-@@ -1202,0 +1283,5 @@
+@@ -1202,0 +1304,5 @@
 +	fuse->mount_uid = geteuid();
 +	fuse->allow_other = config.allow_other;
 +	fuse->allow_root = config.allow_root;
 +	fuse->default_permissions = config.default_permissions;
 +
-@@ -1232,0 +1318 @@
+@@ -1232,0 +1339 @@
 +        PUFFSOP_SET(pops, puffs_fuse, node, access);
-@@ -1399,0 +1486,8 @@
+@@ -1399,0 +1507,8 @@
 +
 +/* Version of the native userspace access compatibility contract. */
 +unsigned int refuse_access_policy_version(void);

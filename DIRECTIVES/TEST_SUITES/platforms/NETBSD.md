@@ -17,6 +17,11 @@ Verify [the NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#
 
 The `bsd-file-storage` selection runs V01 with separate CGD files for NTFS, FAT32, HAMMER2, ext4, exFAT, and ZFS. For NTFS, the script checks the socket buffer limit before it creates the image. For HAMMER2, supply the native writable driver and tools. For ZFS, supply the native module and the base system tools. Before the storage inventory, V01 and N06 check the module list and load ZFS if necessary. N06 repeats the check after reboot. The script uses a 1032 MiB image and checks the disklabel slice, the native signature, and the DATA filesystem and cluster UUIDs. For ext4 and exFAT, supply the native format and mount tools and the verified NetBSD FUSE prerequisites. The script checks the ext4 UUID or exFAT serial and the filesystem size. It also checks the ext4 feature flags. Each case checks the disklabel recovery sidecar, original vnode, and native mount. It verifies the namespace changes, final file hashes, owner modes, and access from a separate account before the final close.
 
+For V01 exFAT, keep the descriptor open during file removal.
+An `EBUSY` result fails the namespace check. The executor verifies the
+original mount or its absence and the original CGD chain. It uses the
+image for the ordinary cleanup close and checks both device releases.
+
 V09 creates a fresh default CGD file with a password. It reads the sidecar of the original closed image. It checks AES-XTS, the 512-bit key length, the FFS verifier, and the fixed Argon2id parameters. It verifies that the image has no native references before it removes the image and sidecar.
 For N03, verify the original CGD image, its disklabel recovery sidecar and the mounted NTFS partition.
 Try to change the mode of a new file and add a named ACL. Record each result, the file owner and its mode.
