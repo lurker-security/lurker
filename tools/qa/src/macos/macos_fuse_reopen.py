@@ -91,7 +91,7 @@ class MacDirectoryReopen(MacDirectoryLifecycle):
     def detached_after_close(self, label):
         table = self.mounts(label)
         self.ensure_backing(table)
-        return mount_record(table, self.mountpoint) is None
+        return mount_record(table, self.mountpoint) is None and self.session_released()
 
 
 def macos_fuse_reopen_case(case, inputs, identity, state, archive):

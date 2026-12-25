@@ -110,10 +110,14 @@ class MacPreferencesLifecycle(MacImageLifecycle):
         self.case.add_evidence(label + '-identity', observed)
         return observed
 
+    def session_released(self):
+        return not directory_preferences.case_sessions(self.source, self.mountpoint)
+
     def closed(self, label, *, cleanup=False):
         table = self.mounts(label + '-mount-table', cleanup=cleanup)
         return (mount_record(table, self.mountpoint) is None and not os.path.ismount(self.mountpoint)
-                and sorted(table.splitlines()) == self.initial_mounts and self.detached(label + '-disks', cleanup=cleanup))
+                and sorted(table.splitlines()) == self.initial_mounts and self.detached(label + '-disks', cleanup=cleanup)
+                and (cleanup or self.session_released()))
 
     def restore_detached_fence(self):
         sessions = directory_preferences.case_sessions(self.source, self.mountpoint)
@@ -158,13 +162,14 @@ class MacPreferencesLifecycle(MacImageLifecycle):
                     self.native('preferences-close-owned', self.close_arguments(), cleanup=True)
                 if not self.closed('preferences-cleanup-after', cleanup=True):
                     return {'clean': False, 'problem': 'preferences mount release is unresolved'}
+            if self.case.status == 'FAIL' and self.backend == 'cryptomator' and self.source_identity is not None:
+                if not self.restore_detached_fence():
+                    return {'clean': False, 'problem': 'preferences fence restoration is unresolved'}
+            elif not self.session_released():
+                return {'clean': False, 'problem': 'directory session remains'}
             if (self.backend == 'cryfs' and self.case.recipe['id'] == 'R07'
-                    and (directory_preferences.case_sessions(self.source, self.mountpoint)
-                         or directory_preferences.case_sessions(self.source.with_name('cancelled'), self.mountpoint))):
-                return {'clean': False, 'problem': 'CryFS session ownership is unresolved'}
-            if (self.case.status == 'FAIL' and self.backend == 'cryptomator' and self.source_identity is not None
-                    and not self.restore_detached_fence()):
-                return {'clean': False, 'problem': 'preferences fence restoration is unresolved'}
+                    and directory_preferences.case_sessions(self.source.with_name('cancelled'), self.mountpoint)):
+                return {'clean': False, 'problem': 'cancelled CryFS session remains'}
             return cleanup_private_trees(self.case)
         except (OSError, ValueError, TypeError, KeyError) as error:
             return {'clean': False, 'problem': str(error)}

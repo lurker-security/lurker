@@ -62,6 +62,20 @@ class MacPreferencesTests(unittest.TestCase):
         lifecycle.case.cleanup_operation.assert_not_called()
         cleanup.assert_not_called()
 
+    def test_a_detached_mount_with_a_live_session_keeps_the_payload_and_backing(self):
+        for kind in ("cryfs", "gocryptfs"):
+            lifecycle, point, record = self.retained_fence()
+            lifecycle.backend = kind
+            with (patch('lurker_lab.suites.directories.directory_preferences.case_sessions', return_value=[record]),
+                  patch('lurker_lab.suites.macos.macos_preferences.cleanup_private_trees') as cleanup):
+                self.assertFalse(lifecycle.cleanup()['clean'])
+                cleanup.assert_not_called()
+                storage, _, _ = self.retained_fence(MacDirectoryStorage)
+                storage.mounts = Mock(return_value="")
+                storage.image = Mock()
+                self.assertFalse(storage.retire('retire', cleanup=True))
+                storage.image.retire.assert_not_called()
+
     def test_directory_storage_restores_the_failed_fence_before_retiring_its_backing(self):
         lifecycle, point, record = self.retained_fence(MacDirectoryStorage)
         del lifecycle.closed

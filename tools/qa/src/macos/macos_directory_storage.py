@@ -99,14 +99,15 @@ class MacDirectoryImage(MacPreferencesLifecycle):
     def plaintext_closed(self, label, *, cleanup=False):
         table = self.mounts(label + '-mount-table', cleanup=cleanup)
         return (mount_record(table, self.mountpoint) is None and sorted(table.splitlines()) == self.backing_mounts
-                and self.image.observe(label + '-backing', cleanup=cleanup) == self.image.original)
+                and self.image.observe(label + '-backing', cleanup=cleanup) == self.image.original
+                and (cleanup or self.session_released()))
 
     def closed(self, label, *, cleanup=False):
         return self.plaintext_closed(label, cleanup=cleanup)
 
     def retire(self, label, *, cleanup=False):
         table = self.mounts(label + '-mounts-before', cleanup=cleanup)
-        if mount_record(table, self.mountpoint) is not None:
+        if mount_record(table, self.mountpoint) is not None or not self.session_released():
             return False
         return (self.image.retire(label, cleanup=cleanup)
                 and sorted(self.mounts(label + '-mounts-after', cleanup=cleanup).splitlines()) == self.initial_mounts)
@@ -187,7 +188,7 @@ class MacFuseDirectoryStorage(MacDirectoryLifecycle):
     def plaintext_closed(self, label):
         table = self.mounts(label)
         return (mount_record(table, self.mountpoint) is None and sorted(table.splitlines()) == self.backing_mounts
-                and self.ensure_backing(table) == self.backing_mount)
+                and self.ensure_backing(table) == self.backing_mount and self.session_released())
 
     def exercise(self, passphrase):
         self.mount_parent.mkdir(mode=0o700)

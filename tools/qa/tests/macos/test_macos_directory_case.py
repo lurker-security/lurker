@@ -53,6 +53,7 @@ class MacDirectoryCaseControls(unittest.TestCase):
             lifecycle.mountpoint, lifecycle.backing = str(root / 'mount'), root / 'backing'
             lifecycle.mounts = Mock(return_value='')
             lifecycle.launch = None
+            lifecycle.session_released = Mock(return_value=True)
             with self.assertRaisesRegex(ValueError, 'backing driver ownership is unresolved'):
                 lifecycle.retire_backing('cleanup', cleanup=True)
 

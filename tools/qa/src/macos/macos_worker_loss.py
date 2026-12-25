@@ -174,11 +174,6 @@ class MacWorkerLoss(MacDirectoryStorage):
         self.case.check('fault-session-removed', released and self.runtime_released(binding, output))
         self.interrupted = False
 
-    def retire(self, label, *, cleanup=False):
-        if self.source_identity is not None and case_sessions(self.source, self.mountpoint):
-            return False
-        return super().retire(label, cleanup=cleanup)
-
     def release_busy_session(self):
         from .macos_folder_recovery import close_session
 

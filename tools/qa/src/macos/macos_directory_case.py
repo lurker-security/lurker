@@ -15,6 +15,7 @@ from .macos_directory_payload import SIDECAR
 from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record
 from .macos_image_case import HDIUTIL, MacImageLifecycle, admit_image_case
 from lurker_lab.suites.storage.mount_probe import case_mount_probe
+from lurker_lab.suites.storage.storage_inventory import case_sessions
 from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.storage.payload_spec import storage_sources
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
@@ -166,10 +167,13 @@ class MacDirectoryLifecycle(MacImageLifecycle):
         self.case.add_evidence(label + '-native-mount', {'plain': mount, 'ciphertext_backing': backing})
         return mount
 
+    def session_released(self):
+        return not case_sessions(self.vault, self.mountpoint)
+
     def retire_backing(self, label, *, cleanup=False):
         table = self.mounts(label + '-before', cleanup=cleanup)
-        if mount_record(table, self.mountpoint) is not None:
-            raise ValueError('native backing close requires the plaintext mount to be closed')
+        if mount_record(table, self.mountpoint) is not None or not self.session_released():
+            raise ValueError('native backing close requires the plaintext mount to be closed and the session removed')
         if mount_record(table, str(self.backing)) is not None:
             self.ensure_backing(table)
             self.native(label + '-unmount', ['/sbin/umount', str(self.backing)], cleanup=cleanup)
@@ -235,7 +239,8 @@ class MacDirectoryLifecycle(MacImageLifecycle):
             case.check(label + '-local-fskit', True)
             case.check(label + '-payload-matches', self.verify_payload(label, phase))
             self.close(label + '-close', label + '-volume-before-close')
-            case.check(label + '-plain-mount-released', mount_record(self.mounts(label + '-released'), self.mountpoint) is None)
+            case.check(label + '-plain-mount-released', mount_record(self.mounts(label + '-released'), self.mountpoint) is None
+                       and self.session_released())
             self.volume = None
         case.check('backing-driver-retired', self.retire_backing('directory-retire'))
 
