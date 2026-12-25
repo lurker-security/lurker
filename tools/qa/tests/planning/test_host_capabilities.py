@@ -33,6 +33,7 @@ class HostCapabilityTests(unittest.TestCase):
 
     def test_linux_helper_uses_the_first_trusted_executable_in_product_order(self):
         self.assertEqual(probes.LINUX_FILESYSTEM_HELPERS, (
+            "/usr/lib/lurker/libexec/lurker/filesystems/lurker-fs",
             "/usr/local/libexec/lurker-fs", "/usr/local/bin/lurker-fs",
             "/usr/libexec/lurker-fs", "/usr/bin/lurker-fs"))
         root = Path(self.enterContext(TemporaryDirectory())).resolve()

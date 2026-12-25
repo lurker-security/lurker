@@ -63,6 +63,7 @@ from lurker_lab.suites.netbsd.netbsd_directory_reboot import OPERATION as NETBSD
 from .inputs_transfer import unpack_inputs
 from lurker_lab.common.checks.physical_mac import hardware_problem
 from .preflight import observe_inputs
+from .planning.host_capabilities import INSTALLED_CAPABILITIES, native_capabilities
 from lurker_lab.suites.dragonfly.dragonfly_modules import prepare_mapper
 from lurker_lab.suites.reports.native_report import publish_host_report
 from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
@@ -313,7 +314,7 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
     tools = set().union(*(required_tools(recipe) for recipe in recipes))
     required = set().union(*(required_capabilities(recipe) for recipe in recipes))
     # Private providers are available only after the candidate is installed.
-    required.discard("host.netbsd-fuse")
+    required.difference_update(INSTALLED_CAPABILITIES)
     building = any(recipe["operation"] == "release-build" for recipe in recipes)
     observed = observe_inputs(host, profile, identity, roots, owner, job, python, tools, required, building)
     if profile is not None:
@@ -595,6 +596,8 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         return execute_child(current, actions, context=arguments)
 
     isolated = {}
+    # Package installation precedes the first dependent case on each boot.
+    capabilities = {item["id"]: item["status"] for item in observed.get("capabilities", ())}
     stopped = False
     for row in rows:
         recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
@@ -645,10 +648,12 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 # Preflight is read-only. Check the current boot during case preparation.
                 required = required - {"setting.dragonfly.device-mapper"}
             if required:
-                capabilities = {item['id']: item['status'] for item in observed['capabilities']}
-                if 'host.netbsd-fuse' in required:
-                    from lurker_lab.common.checks import netbsd_fuse_probe
-                    capabilities['host.netbsd-fuse'] = netbsd_fuse_probe.probe(host, environment, current.work)['status']
+                deferred = (required & INSTALLED_CAPABILITIES) - capabilities.keys()
+                if deferred:
+                    for item in native_capabilities(host, identity, owner, environment, current.work, deferred):
+                        if item['id'] in deferred:
+                            current.add_evidence('installed-provider', item)
+                            capabilities[item['id']] = item['status']
                 unavailable = {name: capabilities.get(name, 'missing') for name in sorted(required)
                                if capabilities.get(name) != 'ready'}
                 if unavailable:

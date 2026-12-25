@@ -285,8 +285,10 @@ These development controls do not complete filesystem, device, desktop, recovery
 Check the installed components against the [release requirements](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions).
 Use the files on the host directly. No separate installer record is required.
 
-For the Linux userspace filesystem helper, follow Lurker's installed search
-order. Look for `lurker-fs` in `/usr/local/libexec`, `/usr/local/bin`,
+Check the Linux filesystem helper and NetBSD private providers after B05,
+before the first dependent case on each boot. Record the result with that case.
+On Linux, look for `lurker-fs` in `/usr/lib/lurker/libexec/lurker/filesystems`
+first. Then check `/usr/local/libexec`, `/usr/local/bin`,
 `/usr/libexec` and `/usr/bin`. Select the first trusted executable. Record its
 resolved path and SHA-256. If its protocol differs from `lurker-userspace-5`,
 block the dependent cases. Do not select a later copy to get a passing probe.

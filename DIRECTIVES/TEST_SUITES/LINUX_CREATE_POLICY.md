@@ -8,7 +8,7 @@ among APFS, UFS1, UFS2 and HAMMER2. For an enabled experiment, apply
 [the matching storage case](platforms/LINUX.md) instead. Fix the expected
 outcome from the release scope before dispatch.
 Each variant requires the [verified installation](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs) of the supplied package.
-Require the ready `host.linux-filesystem` capability from the current preflight. Check the private case filesystem space before dispatch.
+Require the ready `host.linux-filesystem` capability from the installed package check. Check the private case filesystem space before dispatch.
 Run as the login user. Use VeraCrypt, AES, the selected filesystem, and a new 0.5 GiB file target.
 Use `--method veracrypt --size=512MiB` with a private random 32-byte keyfile. Keep its bytes and digest out of evidence.
 Do not supply force, a device path, or a development backend override.

@@ -12,9 +12,12 @@ from lurker_lab.common import linux_kernel
 from lurker_lab.common.checks.probes import capability
 from lurker_lab.common.recipes.component_proof import trusted_path
 from lurker_lab.common.recipes.component_proof import observe_installation
+from lurker_lab.common.recipes.filesystem_delivery import LINUX_BINARY
 
 
+INSTALLED_CAPABILITIES = {"host.netbsd-fuse", "host.linux-filesystem"}
 LINUX_FILESYSTEM_HELPERS = (
+    "/usr/lib/lurker/" + LINUX_BINARY,
     "/usr/local/libexec/lurker-fs", "/usr/local/bin/lurker-fs",
     "/usr/libexec/lurker-fs", "/usr/bin/lurker-fs",
 )
