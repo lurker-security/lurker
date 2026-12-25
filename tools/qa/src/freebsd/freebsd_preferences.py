@@ -111,8 +111,10 @@ def close_pending_session(fixture, intent=None, terminal=None):
 class FreeBSDPreferences(DirectoryPreferences):
     filesystem = 'ufs2'
     reboot_backing = False
-    storage_restored = staticmethod(storage_restored)
     close_pending_session = close_pending_session
+
+    def storage_restored(self, before, after):
+        return storage_restored(before, after, zfs=self.filesystem == 'zfs')
 
     def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
         super().__init__(case, inputs, identity, state, owner, after_reboot=after_reboot)

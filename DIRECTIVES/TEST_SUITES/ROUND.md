@@ -224,7 +224,8 @@ row only for state `Z`. After a failed read-only package check, verify
 the worker exit and each completed query before restoration. Check the
 installed files and all active references again. Keep the failed record.
 
-FreeBSD can load two GEOM classes on the first GELI ZFS file test.
+FreeBSD can load two GEOM classes on the first GELI ZFS file test or
+the first directory test with a ZFS backing.
 Accept the new `ZFS::ZVOL` and `ZFS::VDEV` classes only as an empty pair.
 Require no references to either class and no other change to mounts or
 providers. Keep the existing rule for an empty ELI class. If the recorded
