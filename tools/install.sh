@@ -1,7 +1,9 @@
 #!/bin/sh
-# Install the lab commands and Ansible for this login. Run from the checkout.
+# Link the coordinator commands to this checkout.
 set -eu
 umask 077
+test "$#" -eq 0 || { echo 'Usage: sh tools/install.sh' >&2; exit 1; }
+cd "$(dirname "$0")/.."
 case "$(uname -s)" in
     Darwin) workspace=/opt/srv/build/lurker/workspace ;;
     *) workspace=/srv/build/lurker/workspace ;;
@@ -16,17 +18,27 @@ private() {
 }
 private "$workspace"
 test "$(cd -P "$workspace" && pwd -P)" = "$workspace"
-for path in tools tools/bin cache tmp; do
+for path in cache tmp; do
     test -d "$workspace/$path" || mkdir -m 700 "$workspace/$path"
     private "$workspace/$path"
 done
-export UV_TOOL_DIR="$workspace/tools"
-export UV_TOOL_BIN_DIR="$UV_TOOL_DIR/bin"
-export UV_PYTHON_INSTALL_DIR="$UV_TOOL_DIR/python"
 export UV_CACHE_DIR="$workspace/cache/uv"
 export XDG_CACHE_HOME="$workspace/cache/xdg"
 export TMPDIR="$workspace/tmp"
-export PATH="$UV_TOOL_BIN_DIR:$PATH"
-uv tool install "${1:-./tools}"
-uv tool install ansible --with-executables-from ansible-core
-printf 'Add %s to the lab command search path.\n' "$UV_TOOL_BIN_DIR"
+test -x .venv/bin/python || uv venv --python '>=3.11' .venv
+uv pip install --python .venv/bin/python -r tools/pyproject.toml ansible
+
+# Remove the two previous installations before linking the commands.
+if [ -f "$workspace/tools/lurker-lab/uv-receipt.toml" ]; then
+    private "$workspace/tools"
+    private "$workspace/tools/bin"
+    UV_TOOL_DIR="$workspace/tools" UV_TOOL_BIN_DIR="$workspace/tools/bin" uv tool uninstall lurker-lab
+fi
+if uv pip show --python .venv/bin/python lurker-lab >/dev/null 2>&1; then
+    uv pip uninstall --python .venv/bin/python lurker-lab
+fi
+ln -sf ../../tools/environment/lurker_env.py .venv/bin/lurker-env
+ln -sf ../../tools/build/lurker_build.py .venv/bin/lurker-build
+ln -sf ../../tools/qa/lurker_test.py .venv/bin/lurker-test
+ln -sf ../../tools/qa/lurker_test_worker.py .venv/bin/lurker-test-worker
+printf 'Activate the coordinator tools with . .venv/bin/activate\n'
