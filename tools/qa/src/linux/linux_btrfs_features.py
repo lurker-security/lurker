@@ -6,6 +6,7 @@ import fcntl
 import os
 import struct
 
+from .linux_state import linux_mount_type
 from .linux_hammer2_identity import hammer2_mount_matches
 
 FICLONE = 0x40049409
@@ -94,7 +95,7 @@ def observe_block_features(guard, native, unrelated_uid, filesystem, journal):
     mount = guard.check(writable=True)
     mounted_device = (hammer2_mount_matches(mount, native) if filesystem == "hammer2"
                       else native["device"] == mount["filesystem_device"])
-    if (mount["filesystem"] != filesystem or native["filesystem"] != filesystem
+    if (mount["filesystem"] != linux_mount_type(filesystem) or native["filesystem"] != filesystem
             or not mounted_device or unrelated_uid in {0, os.getuid()}):
         raise ValueError(f"{filesystem} features require its original filesystem proof and an unrelated caller")
     return {
@@ -119,6 +120,11 @@ def observe_exfat_features(guard, native_exfat, unrelated_uid):
     journal = {"status": "unsupported", "observation": "native exFAT single-FAT profile",
                "fat_count": native_exfat["fat_count"]}
     return observe_block_features(guard, native_exfat, unrelated_uid, "exfat", journal)
+
+
+def observe_fat32_features(guard, native, unrelated_uid):
+    journal = {"status": "unsupported", "observation": "native FAT32", "fat_count": native["fat_count"]}
+    return observe_block_features(guard, native, unrelated_uid, "fat32", journal)
 
 
 def observe_hammer2_features(guard, native_hammer2, unrelated_uid):

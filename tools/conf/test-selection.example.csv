@@ -194,6 +194,7 @@ V01,luks/exfat/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-
 V01,luks/ext4/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks/ext4/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks/fat32/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks/fat32/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks/ntfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks/ntfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks/xfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
@@ -206,6 +207,7 @@ V01,luks1/exfat/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,
 V01,luks1/ext4/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks1/ext4/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks1/fat32/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
+V01,luks1/fat32/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks1/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,File vault lifecycle
 V01,luks1/ntfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks1/ntfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
@@ -225,6 +227,7 @@ V01,veracrypt/exfat/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,X,-,
 V01,veracrypt/ext4/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,veracrypt/ext4/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,X,-,-,-,-,File vault lifecycle
 V01,veracrypt/fat32/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,X,File vault lifecycle
+V01,veracrypt/fat32/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,veracrypt/fat32/inner/file/mixed/cli/passphrase/aes/exchange,-,-,-,-,-,-,-,-,-,X,-,File vault lifecycle
 V01,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,File vault lifecycle
 V01,veracrypt/ntfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,excluded,File vault lifecycle

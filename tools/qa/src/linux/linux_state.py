@@ -4,6 +4,10 @@ from pathlib import Path
 import re
 
 
+def linux_mount_type(filesystem):
+    return {"fat32": "vfat", "ufs1": "ufs"}.get(filesystem, filesystem)
+
+
 def mount_inventory(content):
     rows = []
     for line in content.splitlines():

@@ -14,6 +14,7 @@ from lurker_lab.suites.dragonfly.dragonfly_luks1_chain import dragonfly_chain_ma
 from lurker_lab.suites.dragonfly.dragonfly_mount import administrator_dragonfly_mount_source
 from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import administrator_dragonfly_fixture_source
 from lurker_lab.suites.linux.linux_guard import administrator_python
+from lurker_lab.suites.linux.linux_state import linux_mount_type
 from lurker_lab.suites.linux.linux_storage_identity import administrator_storage_source, linux_storage_route
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from lurker_lab.suites.freebsd.freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS, administrator_freebsd_storage_source
@@ -247,7 +248,7 @@ def run_storage_payload(manifest,result):
             probe = NativeMountProbe(compiled)
     observed=chain('before')
     mount=observed['mount']
-    labels = {policy['filesystem']}
+    labels = {linux_mount_type(policy['filesystem']) if system == 'Linux' else policy['filesystem']}
     if policy.get('ufs') == 'ufs2':
         labels = {'fuse', 'fuse.ufs'}
     elif policy['filesystem'] == 'ntfs':

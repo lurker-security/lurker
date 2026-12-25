@@ -19,8 +19,9 @@ from lurker_lab.suites.dragonfly.dragonfly_plain_fuse import require_dragonfly_f
 from lurker_lab.suites.linux.fedora_ufs2_admission import admit_fedora_ufs2
 from lurker_lab.suites.packages.installed import private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
-from lurker_lab.suites.linux.linux_block_file_recipe import require_apfs_formatter, require_exfat_formatter, require_hammer2_formatter
-from lurker_lab.suites.linux.linux_btrfs_features import (observe_apfs_features, observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
+from lurker_lab.suites.linux.linux_state import linux_mount_type
+from lurker_lab.suites.linux.linux_block_file_recipe import require_apfs_formatter, require_fat_formatter, require_hammer2_formatter
+from lurker_lab.suites.linux.linux_btrfs_features import (observe_apfs_features, observe_btrfs_features, observe_exfat_features, observe_fat32_features, observe_ext4_features, observe_hammer2_features,
                                    observe_ntfs_features, observe_ufs1_features, observe_ufs2_features, observe_xfs_features,
                                    observe_zfs_features)
 from lurker_lab.suites.linux.linux_hammer2_identity import hammer2_mount_matches
@@ -131,10 +132,10 @@ def storage_open_chain_matches(chain,claim,identity):
         kind=route['type'];filesystem=chain[kind];mount=chain['mount'];mapper=chain['mapper']
         if kind=='btrfs':
             matched=mount['filesystem']=='btrfs' and filesystem['device_bytes']==mapper['bytes']
-        elif kind in ('ext4', 'xfs', 'exfat', 'hammer2', 'apfs'):
+        elif kind in ('ext4', 'xfs', 'exfat', 'fat32', 'hammer2', 'apfs'):
             mounted_device = (hammer2_mount_matches(mount, filesystem) if kind == 'hammer2'
                               else mount['filesystem_device'] == mapper['device'])
-            matched = (mount['filesystem'] == kind and mounted_device
+            matched = (mount['filesystem'] == linux_mount_type(kind) and mounted_device
                        and filesystem['filesystem'] == kind and filesystem['device'] == mapper['device']
                        and 0 < filesystem['filesystem_bytes'] <= mapper['bytes'])
         elif kind == 'zfs':
@@ -208,8 +209,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         require_netbsd_cgd_tools(case, filesystem)
     if identity.system == 'DragonFly' and filesystem in DRAGONFLY_ENCRYPTED_FUSE:
         require_dragonfly_fuse_tools(case, filesystem)
-    if v01 and linux and filesystem == 'exfat':
-        require_exfat_formatter(case)
+    if v01 and linux and filesystem in {'exfat', 'fat32'}:
+        require_fat_formatter(case, filesystem)
     if v01 and linux and filesystem == 'hammer2':
         require_hammer2_formatter(case)
     if v01 and linux and filesystem == 'zfs':
@@ -351,7 +352,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                         verify_reopened_access(case,fixture,unrelated,filesystem=filesystem)
                     observe_features = {'apfs': observe_apfs_features, 'btrfs': observe_btrfs_features,
                                         'exfat': observe_exfat_features, 'ext4': observe_ext4_features,
-                                        'hammer2': observe_hammer2_features,
+                                        'fat32': observe_fat32_features, 'hammer2': observe_hammer2_features,
                                         'ntfs': observe_ntfs_features, 'ufs1': observe_ufs1_features, 'ufs2': observe_ufs2_features,
                                         'xfs': observe_xfs_features, 'zfs': observe_zfs_features}[filesystem]
                     try:

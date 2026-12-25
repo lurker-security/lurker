@@ -16,8 +16,8 @@ class QualificationStorageScopeTests(unittest.TestCase):
 
     def test_expands_both_storage_layers_and_all_reader_rows_on_each_profile(self):
         expected = {
-            "archlinux": (78, 30, 0), "debian": (78, 30, 0), "fedora": (78, 30, 0),
-            "gentoo": (78, 30, 0), "opensuse": (78, 30, 0), "ubuntu": (78, 30, 0),
+            "archlinux": (81, 30, 0), "debian": (81, 30, 0), "fedora": (81, 30, 0),
+            "gentoo": (81, 30, 0), "opensuse": (81, 30, 0), "ubuntu": (81, 30, 0),
             "freebsd": (36, 26, 1), "netbsd": (16, 6, 0), "openbsd": (16, 3, 3),
             "dragonflybsd": (21, 0, 0), "macos": (17, 18, 0),
         }

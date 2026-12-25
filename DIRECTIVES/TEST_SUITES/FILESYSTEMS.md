@@ -27,8 +27,10 @@ Apple Encryption uses the same method for [APFS devices](platforms/MACOS.md).
 The vault file table counts only disk images for that method.
 
 The planner lists 174 writable combinations of host, method and format.
-Each Linux host also has 18 login-user combinations. These use all three
-methods and all six formats other than ZFS.
+Each Linux host has 21 privileged combinations and 18 login-user
+combinations. Test all three methods with all seven formats in privileged
+mode. Omit ZFS in login-user mode. Check the FAT32 serial and geometry on
+the same mapper as the Linux `vfat` mount.
 
 On OpenBSD, V03 opens an existing VeraCrypt file with ext4. It verifies
 read-only access and the expected contents. A reader does not prove write support.

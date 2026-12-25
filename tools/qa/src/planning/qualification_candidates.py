@@ -23,6 +23,7 @@ SELECTION_HOSTS = {
     "linux-xfs": LINUX,
     "linux-ntfs": LINUX,
     "linux-exfat": LINUX,
+    "linux-fat32": LINUX,
     "linux-hammer2": LINUX,
     "linux-zfs": LINUX,
     "linux-apfs": LINUX,

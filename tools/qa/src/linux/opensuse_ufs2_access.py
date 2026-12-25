@@ -9,6 +9,7 @@ import stat
 
 from lurker_lab.suites.bundles import load_json
 from .linux_guard import root_path
+from .linux_state import linux_mount_type
 from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
 from lurker_lab.suites.storage.payload_spec import payload_expectations
 
@@ -130,8 +131,8 @@ def unrelated_command(sudo, python, account, *paths):
 
 def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="verify"):
     admitted_phases = ("write", "append", "verify") if filesystem == "ntfs" else ("verify",)
-    native_filesystem = 'ufs' if filesystem == 'ufs1' else filesystem
-    if (filesystem not in {"ufs1", "ufs2", "btrfs", "ext4", "xfs", "ntfs", "exfat", "hammer2", "zfs", "apfs"} or phase not in admitted_phases
+    native_filesystem = linux_mount_type(filesystem)
+    if (filesystem not in {"ufs1", "ufs2", "btrfs", "ext4", "xfs", "ntfs", "exfat", "fat32", "hammer2", "zfs", "apfs"} or phase not in admitted_phases
             or fixture.state["status"] != "open" or fixture.state["next_phase"] != ("write", "append", "verify").index(phase)
             or (filesystem == 'ufs2' and fixture.identity.host_id != 'opensuse'
                 and case.recipe.get('operation') not in {'linux-ufs2-namespace', 'linux-luks-device'})
@@ -160,9 +161,9 @@ def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="
             return
         case.add_evidence(owner_log, {"mount": mount, "directory": meta, "page": page})
         expected = payload_expectations(phase)["page.txt"]
-        # The kernel projects exFAT modes from mount options. Its private
+        # The kernel projects FAT modes from mount options. Its private
         # file mode can include owner execute even when creation requested 0600.
-        private_file_modes = {0o600, 0o700} if filesystem == "exfat" else {0o600}
+        private_file_modes = {0o600, 0o700} if filesystem in {"exfat", "fat32"} else {0o600}
         case.check(
             owner_assertion,
             os.getuid() == os.geteuid() == owner_uid

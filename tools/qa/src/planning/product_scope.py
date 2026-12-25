@@ -55,6 +55,9 @@ def verify_coverage(keys, hosts):
         if actual != expected or readers != {r for r in READ_ONLY if r[0] == host}:
             raise ValueError(f"Stable vault coverage differs on {host}. Check {sorted(expected ^ actual)}")
         if host in LINUX:
+            privileged = {(r[2], r[3]) for r in rows if r[1] == "V01" and r[5:7] == ["file", "mixed"]}
+            if privileged != expected:
+                raise ValueError(f"Privileged vault coverage differs on {host}. Check {sorted(privileged ^ expected)}")
             login = {(r[2], r[3]) for r in rows if r[1] == "V01" and r[6] == "login-user"}
             if login != {pair for pair in expected if pair[1] != "zfs"}:
                 raise ValueError(f"Login-user vault coverage differs on {host}")

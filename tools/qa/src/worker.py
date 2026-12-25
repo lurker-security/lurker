@@ -24,6 +24,7 @@ from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
 from lurker_lab.suites.packages.candidate_installation import RESTORERS, admit_candidate, installation_check
 from lurker_lab.suites.packages.candidates import record_installed_package
 from .cases import Case
+from .linux.linux_state import linux_mount_type
 from .executor import execute_child
 from .resources import resource_conflict
 from lurker_lab.suites.campaigns.power_campaign import power_key
@@ -184,8 +185,8 @@ def required_capabilities(recipe):
         return {'kernel.module.dm_crypt'} if driver == 'ntfs' else {'kernel.module.dm_crypt', 'kernel.module.' + driver}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:
         filesystem = recipe['parameters']['filesystem_option']
-        if filesystem in ('ext4', 'xfs', 'exfat', 'hammer2', 'zfs', 'apfs'):
-            return {'kernel.module.dm_crypt', 'kernel.module.' + filesystem}
+        if filesystem in ('ext4', 'xfs', 'exfat', 'fat32', 'hammer2', 'zfs', 'apfs'):
+            return {'kernel.module.dm_crypt', 'kernel.module.' + linux_mount_type(filesystem)}
     if recipe['operation'] == 'linux-veracrypt-metadata' and recipe['privilege'] == 'login-user':
         return {'fuse.device-access', 'kernel.module.fuse'}
     if (recipe['operation'] in {'linux-luks-metadata', 'linux-veracrypt-metadata'}

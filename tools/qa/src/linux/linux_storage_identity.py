@@ -7,6 +7,7 @@ from lurker_lab.suites.bundles import load_json
 from .linux_apfs_identity import apfs_object_checksum, decode_apfs_superblock, linux_apfs_identity
 from .linux_btrfs_identity import decode_btrfs_identity,linux_btrfs_identity
 from .linux_crypt_target import decode_crypt_status,linux_crypt_target
+from lurker_lab.suites.storage.fat32_identity import decode_fat32_boot_sector
 from .linux_exfat_identity import decode_exfat_boot_sector, linux_exfat_identity
 from .linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_crc, linux_hammer2_identity
 from .linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
@@ -190,6 +191,8 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
             filesystem = linux_xfs_identity(mount, mapper)
         elif kind == "ntfs":
             filesystem = linux_ntfs_identity(mount, mapper)
+        elif kind == "fat32":
+            filesystem = observe_mapper_superblock(mount, mapper, "vfat", decode_fat32_boot_sector, offset=0, size=512)
         elif kind == "exfat":
             filesystem = linux_exfat_identity(mount, mapper)
         elif kind == 'hammer2':
@@ -328,6 +331,8 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
         functions += [observe_mapper_superblock, decode_xfs_superblock, linux_xfs_identity]
     if native_filesystem == "ntfs":
         functions += [observe_mapper_superblock, decode_ntfs_boot_sector, linux_ntfs_identity]
+    if native_filesystem == "fat32":
+        functions += [observe_mapper_superblock, decode_fat32_boot_sector]
     if native_filesystem == "exfat":
         functions += [observe_mapper_superblock, decode_exfat_boot_sector, linux_exfat_identity]
     if native_filesystem == 'hammer2':
@@ -336,7 +341,7 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
         functions += [decode_zfs_pool, protected_zfs_tool, read_linux_zfs_pool, linux_zfs_identity]
     if native_filesystem == 'apfs':
         functions += [observe_mapper_superblock, apfs_object_checksum, decode_apfs_superblock, linux_apfs_identity]
-    source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+f'TCRYPT_BLOCK_FILESYSTEMS = {TCRYPT_BLOCK_FILESYSTEMS!r}\n'
+    source='import json,os,re,stat,struct,sys\nfrom pathlib import Path\n'+f'TCRYPT_BLOCK_FILESYSTEMS = {TCRYPT_BLOCK_FILESYSTEMS!r}\n'
     source+='\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
 try:

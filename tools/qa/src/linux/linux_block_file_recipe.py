@@ -3,18 +3,19 @@
 from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.planning.catalog import LINUX, assertion
 from .linux_plain_btrfs import plain_tool
+from .linux_state import linux_mount_type
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 def linux_block_file_recipe(host, filesystem, *, backend="luks"):
-    if host not in LINUX or filesystem not in ("ext4", "xfs", "exfat", "hammer2", "zfs", "apfs") or backend not in ("luks", "luks1", "veracrypt"):
+    if host not in LINUX or filesystem not in ("ext4", "xfs", "exfat", "fat32", "hammer2", "zfs", "apfs") or backend not in ("luks", "luks1", "veracrypt"):
         raise ValueError("V01 requires an admitted Linux native file filesystem")
     recipe = storage_smoke_recipe(host, "S03")
     recipe.update(key=f"{host}/V01/{backend}/{filesystem}/inner/file/mixed/cli/passphrase/aes/default",
                   id="V01", suite="storage")
     parameters = recipe["parameters"]
     parameters.update(create_selection="explicit-native-cli", filesystem_option=filesystem)
-    parameters["profile"].update(filesystem=filesystem, native_filesystem=filesystem)
+    parameters["profile"].update(filesystem=filesystem, native_filesystem=linux_mount_type(filesystem))
     if backend != "luks":
         parameters["profile"]["backend"] = backend
         parameters["create_profile"] = {"backend": backend, "cipher": "aes"}
@@ -34,13 +35,14 @@ def linux_block_file_recipe(host, filesystem, *, backend="luks"):
     return recipe
 
 
-def require_exfat_formatter(case):
+def require_fat_formatter(case, filesystem='exfat'):
+    tool = 'mkfs.fat' if filesystem == 'fat32' else 'mkfs.exfat'
     try:
-        path = plain_tool('mkfs.exfat')
+        path = plain_tool(tool)
         observed = {'path': path, 'sha256': sha256_file(path)}
     except (OSError, ValueError) as error:
-        case.block('setup', {'capability': 'tool.mkfs.exfat', 'problem': str(error)})
-    case.add_evidence('native-exfat-formatter', observed)
+        case.block('setup', {'capability': 'tool.' + tool, 'problem': str(error)})
+    case.add_evidence(f'native-{filesystem}-formatter', observed)
 
 
 def require_hammer2_formatter(case):

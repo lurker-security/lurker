@@ -127,7 +127,7 @@ from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount_recipe
 from lurker_lab.suites.desktop.wayland_recipe import wayland_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-hammer2", "linux-zfs", "linux-apfs", "linux-create-refusal",
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-fat32", "linux-hammer2", "linux-zfs", "linux-apfs", "linux-create-refusal",
                       "policy", "regression", "implemented", "linux-reboot",
                       "freebsd-profile", "freebsd-device-storage", "freebsd-reboot", "linux-keyslots", "linux-cross-mode", "linux-force",
                       "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
@@ -141,7 +141,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs", "linux-reboot-pilot": "linux-reboot",
                   "luks1-pilot": "linux-luks1",
-                  "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs", "ntfs-pilot": "linux-ntfs", "exfat-pilot": "linux-exfat",
+                  "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs", "ntfs-pilot": "linux-ntfs", "exfat-pilot": "linux-exfat", "fat32-pilot": "linux-fat32",
                   "linux-hammer2-pilot": "linux-hammer2", "linux-zfs-pilot": "linux-zfs", "linux-apfs-pilot": "linux-apfs",
                   "create-refusal-pilot": "linux-create-refusal",
                   "policy-pilot": "policy", "regression-pilot": "regression",
@@ -201,8 +201,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("XFS development selection requires Linux hosts")
     if suite == "linux-ntfs" and not set(hosts) <= LINUX:
         raise ValueError("NTFS development selection requires Linux hosts")
-    if suite == "linux-exfat" and not set(hosts) <= LINUX:
-        raise ValueError("exFAT development selection requires Linux hosts")
+    if suite in {"linux-exfat", "linux-fat32"} and not set(hosts) <= LINUX:
+        raise ValueError("FAT development selection requires Linux hosts")
     if suite == "linux-create-refusal" and not set(hosts) <= LINUX:
         raise ValueError("Destination refusal development selection requires Linux hosts")
     if suite == 'policy' and not set(hosts) <= LINUX:
@@ -524,8 +524,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "linux-ntfs":
             additions.extend(storage_case_recipe(host, 'V01', filesystem='ntfs', backend=backend)
                              for backend in ('luks', 'luks1', 'veracrypt'))
-        if suite == "linux-exfat":
-            additions.extend(linux_block_file_recipe(host, 'exfat', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
+        if suite in {"linux-exfat", "linux-fat32"}:
+            additions.extend(linux_block_file_recipe(host, suite.removeprefix("linux-"), backend=backend)
+                             for backend in ("luks", "luks1", "veracrypt"))
         if suite in {'linux-ntfs', 'linux-exfat'}:
             filesystem = suite.removeprefix('linux-')
             additions.extend(linux_directory_lifecycle_recipe(host, backend, filesystem) for backend in DIRECTORY_ENGINES)
