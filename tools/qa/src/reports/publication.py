@@ -17,7 +17,7 @@ from lurker_lab.suites.frozen import verify_archive
 from .product_packages import consolidate
 from .rendering import render_views
 from .report_data import report_data
-from lurker_lab.suites.schema import integer
+from lurker_lab.suites.schema import PRODUCT_PRESENTATIONS, integer
 from lurker_lab.suites.snapshots import results_record, snapshot_record, unstarted_exclusions
 
 
@@ -50,7 +50,7 @@ def snapshot_files(root, frozen, snapshot):
     evidence, bundles = evidence_for(root, frozen, snapshot)
     destination = root / "reports" / str(snapshot["revision"])
     contents = {"snapshot.json": json_bytes(snapshot)}
-    if frozen["presentation"]["schema"] == 2:
+    if frozen["presentation"]["schema"] in PRODUCT_PRESENTATIONS:
         exclusions = unstarted_exclusions(frozen["plan"], snapshot, frozen["files"]["inventory.json"])
         if exclusions:
             evidence = [replace(item, cases=tuple(exclusions.get(c.key, c) for c in item.cases)) for item in evidence]

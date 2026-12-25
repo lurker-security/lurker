@@ -92,7 +92,7 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
         if campaign:
             labels.update({row["id"]: text["Campaigns"][campaign] for row in rows if row["id"].startswith("C")})
         products = {a.get("product_commit") for a in assignments.values()}
-        presentation = {"schema": 2, "kind": kind, "platforms": {name: PLATFORMS[name] for name in hosts},
+        presentation = {"schema": 3, "kind": kind, "platforms": {name: PLATFORMS[name] for name in hosts},
                         "labels": {row["id"]: labels[row["id"]] for row in rows},
                         "product_commit": next(iter(products)) if len(products) == 1 else None,
                         "matrix": {host: report_matrix(host) for host in hosts},

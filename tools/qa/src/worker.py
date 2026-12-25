@@ -80,7 +80,7 @@ from lurker_lab.suites.planning.experimental_filesystems import report_matrix
 from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES, filesystem_scope
 from .receipts import host_record
 from .round_reboot import reboot_stage_name
-from .schema import digest, fields, schema
+from .schema import PRODUCT_PRESENTATIONS, digest, fields, schema
 from .snapshots import exit_code
 from lurker_lab.common.recipes.native_inputs import NativeInputs
 
@@ -468,7 +468,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         rules = inventory.get("exclusions", inventory.get("gnupg_add_recipients"))
         expected_catalog, expected_rows = assigned_catalog(inventory["hosts"], selection, rules)
         lockfile_sha256 = None
-        scope = report_matrix if frozen["presentation"]["schema"] == 2 else filesystem_scope
+        scope = report_matrix if frozen["presentation"]["schema"] in PRODUCT_PRESENTATIONS else filesystem_scope
         if frozen["presentation"]["matrix"] != {name: scope(name) for name in plan["hosts"]}:
             raise ValueError("QA filesystem scope differs from the fixed catalog")
     else:

@@ -24,7 +24,7 @@ class ProductReportTests(unittest.TestCase):
         self.case = case
         operation = CaseResult(case.key.replace("/S09/", "/B06/"), "PASS", "ok")
         plan = [dict(host="debian", key=c.key, recipe_sha256=d * 64) for c, d in ((case, "a"), (operation, "b"))]
-        presentation = dict(kind="pilot", limits=["Physical disk tests are disabled."], labels={"S09": "Forms", "B06": "Restore"},
+        presentation = dict(schema=3, kind="pilot", limits=["Physical disk tests are disabled."], labels={"S09": "Forms", "B06": "Restore"},
                             matrix={"debian": {"luks": ["ext4"]}}, platforms={"debian": "Debian <control>"},
                             product_commit="1" * 40)
         self.frozen = dict(plan=dict(plan=plan, schema=3, hosts=["debian"], round="test", suite_commit="a" * 40,
@@ -55,6 +55,21 @@ class ProductReportTests(unittest.TestCase):
                 result = json.loads(output.getvalue())
                 self.assertEqual((result["scope"], result["verified_files"]), (scope, len(payload)))
                 self.assertEqual(result["verdict"], "FAIL")
+
+    def test_frozen_presentation_controls_new_storage_diagnostics(self):
+        stem = sha256(self.case.key.encode()).hexdigest()
+        self.case.observation["evidence"].append(f"evidence/{stem}-first-mount-error.json")
+        self.bundle.json = lambda _: {"problem": "[Errno 6] Device not configured: 'private'"}
+        case = replace(self.case, first_step="first-mount-identified")
+        host = replace(self.host, cases=(case, self.host.cases[-1]))
+        for version, message in ((2, None), (3, "The mount check returned Device not configured (errno 6).")):
+            with self.subTest(version=version):
+                self.frozen["presentation"]["schema"] = version
+                result, local = host_package(self.frozen, host, self.bundle)
+                self.assertEqual(result["cases"][0]["diagnosis"], message)
+                self.assertEqual(result["cases"][0]["status"], "FAIL")
+                accepted, _, _ = consolidate(self.frozen, [host], {"debian": self.transport(local)})
+                self.assertEqual(accepted, [host])
 
     def test_preserve_reports_that_predate_the_exclusion_column(self):
         template = self.frozen["files"]["report.html.j2"]

@@ -7,6 +7,7 @@ from lurker_lab.common.validation import digest, evidence_path, fields, integer,
 
 SUITES = {"build", "smoke", "file", "storage", "regression", "platform"}
 CLEANUP = {"clean", "retained", "unknown", "not-needed"}
+PRODUCT_PRESENTATIONS = (2, 3)
 QA_STATUSES = ("NOT RUN", "RUNNING", "PASS", "FAIL", "BLOCKED", "ERROR", "NOT APPLICABLE")
 STATUSES = ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID")
 

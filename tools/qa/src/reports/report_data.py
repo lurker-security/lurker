@@ -10,7 +10,7 @@ from lurker_lab.common.assertions import canonical
 from lurker_lab.suites.bundles import regular_bytes
 from lurker_lab.suites.planning.qualification_scope import FILESYSTEMS
 from lurker_lab.suites.receipts import choice
-from lurker_lab.suites.schema import QA_STATUSES, fields, schema, sequence, text, timestamp
+from lurker_lab.suites.schema import PRODUCT_PRESENTATIONS, QA_STATUSES, fields, schema, sequence, text, timestamp
 from lurker_lab.suites.snapshots import results_record
 
 
@@ -43,7 +43,7 @@ UNAVAILABLE = "\u2014"
 
 
 def presentation_record(value, hosts):
-    if isinstance(value, dict) and value.get("schema") == 2:
+    if isinstance(value, dict) and value.get("schema") in PRODUCT_PRESENTATIONS:
         fields(value, "schema kind platforms matrix limits labels product_commit")
         choice(value["kind"], {"pilot", "qualification", "campaign"})
         for name in ("platforms", "matrix"):

@@ -17,7 +17,7 @@ from .bundles import EvidenceTimestampChanged, file_record, load_json, regular_b
 from lurker_lab.suites.packages.candidates import candidate_inputs
 from .fixtures import validate_lock
 from .receipts import choice
-from .schema import digest, evidence_path, fields, integer, round_plan, schema, sequence, slug
+from .schema import PRODUCT_PRESENTATIONS, digest, evidence_path, fields, integer, round_plan, schema, sequence, slug
 
 
 REQUIRED = {"round.json", "catalog.json", "fixtures.json", "inventory.json", "profiles.json",
@@ -165,7 +165,7 @@ def verify_archive(root):
             raise ValueError("frozen product bundle differs from its source identity")
     presentation = load_json(data["presentation.json"])
     template = "_assets/report.html.j2"
-    if presentation.get("schema") == 2:
+    if presentation.get("schema") in PRODUCT_PRESENTATIONS:
         from .reports.report_data import presentation_record
         presentation_record(presentation, plan["hosts"])
         if plan["schema"] != 3 or set(presentation["labels"]) != {row["id"] for row in plan["plan"]}:

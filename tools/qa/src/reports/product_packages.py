@@ -87,7 +87,7 @@ def host_package(frozen, item, bundle):
     cases, operations, files, product = [], [], {}, []
     for case in item.cases:
         recipe = frozen["catalog"]["recipes"][rows[case.key]["recipe_sha256"]]
-        row = case_files(case, recipe, bundle, files)
+        row = case_files(case, recipe, bundle, files, presentation_version=presentation["schema"])
         row.update(host=host, platform=platform, title=presentation["labels"][row["id"]], detail=case.detail)
         if row["group"] == "operations":
             operations.append(row)

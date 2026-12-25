@@ -110,11 +110,12 @@ def abort_round(root, site):
     from .coordinator import _collect_round
     from .frozen import verify_archive
     from .reports.publication import replay_snapshot, revisions
+    from .schema import PRODUCT_PRESENTATIONS
     from .retention import release_packages
 
     frozen = verify_archive(root)
     plan, launch = frozen["plan"], root / "launch"
-    if plan["schema"] != 3 or root.name != plan["round"] or frozen["presentation"]["schema"] != 2:
+    if plan["schema"] != 3 or root.name != plan["round"] or frozen["presentation"]["schema"] not in PRODUCT_PRESENTATIONS:
         raise ValueError("Abort requires an installed product round.")
     with collection_lock(launch / ".dispatch", wait=True):
         if not stopping(launch, plan):

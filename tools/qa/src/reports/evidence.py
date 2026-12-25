@@ -116,7 +116,7 @@ def access_diagnosis(case, bundle, stem):
     return None
 
 
-def directory_diagnosis(case, bundle, stem):
+def storage_diagnosis(case, bundle, stem):
     receipt = case.observation
     step = case.first_step or ""
     if step.endswith("-mount-identified"):
@@ -145,6 +145,12 @@ def directory_diagnosis(case, bundle, stem):
                 for s in receipt.get("steps", ()))
                 and b"Managed folder control could not be verified; preserve its session." in bundle.read(log)):
             return "The CLI could not verify control of the folder and asked to keep the session."
+    return rename_diagnosis(case, bundle, stem)
+
+
+def directory_diagnosis(case, bundle, stem):
+    receipt = case.observation
+    if case.first_step == "fault-session-removed":
         name = f"evidence/{stem}-fault-busy.json"
         if name in receipt["evidence"]:
             record = bundle.json(name)
@@ -232,7 +238,7 @@ def diagnosis(case, bundle, stem):
             return detail
     if case.status == "FAIL":
         detail = (command_diagnosis(case, bundle, stem) or access_diagnosis(case, bundle, stem)
-                  or directory_diagnosis(case, bundle, stem) or rename_diagnosis(case, bundle, stem))
+                  or directory_diagnosis(case, bundle, stem))
         if detail:
             return detail
     if case_key(case.key)[1] in {"S09", "S10"}:
@@ -247,7 +253,7 @@ def diagnosis(case, bundle, stem):
     return None
 
 
-def case_files(case, recipe, bundle, files):
+def case_files(case, recipe, bundle, files, *, presentation_version=3):
     """Build a log only when a case receipt exists. Never fabricate missing evidence."""
     key = case.key
     stem = hashlib.sha256(key.encode()).hexdigest()
@@ -261,6 +267,8 @@ def case_files(case, recipe, bundle, files):
     check_images(recipe, receipt, bundle)
     row.update(log=f"logs/{stem}.txt", data=f"evidence/{stem}.json", duration_ms=receipt["duration_ms"],
                cleanup=receipt["cleanup"], diagnosis=diagnosis(case, bundle, stem))
+    if presentation_version >= 3 and case.status == "FAIL" and not row["diagnosis"]:
+        row["diagnosis"] = storage_diagnosis(case, bundle, stem)
     for label, path in image_names(recipe).items():
         if path in receipt["evidence"]:
             files[path] = bundle.read(path)

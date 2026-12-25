@@ -10,7 +10,7 @@ from .product_packages import host_package
 from lurker_lab.suites.collection import ingest
 from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from .publication import publish_snapshot, replay_snapshot
-from lurker_lab.suites.schema import timestamp
+from lurker_lab.suites.schema import PRODUCT_PRESENTATIONS, timestamp
 
 
 def publish_host_report(archive, host, facts, destination, cutoff):
@@ -23,7 +23,7 @@ def publish_host_report(archive, host, facts, destination, cutoff):
     if destination.exists() or destination.is_symlink():
         raise ValueError("native report publication already exists")
     private_directory(destination)
-    if frozen["presentation"]["schema"] == 2:
+    if frozen["presentation"]["schema"] in PRODUCT_PRESENTATIONS:
         item = classify_host(plan, plan_sha, host, base, frozen["catalog"]["recipes"],
                              max(cutoff, plan["created"], key=timestamp),
                              assignment=load_json(frozen["files"]["packages.json"])[host])

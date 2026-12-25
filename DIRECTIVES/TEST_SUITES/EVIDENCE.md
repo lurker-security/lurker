@@ -66,6 +66,10 @@ Keep archived version 1 records readable. Version any record whose fields change
 
 ## Round archive
 
+Use the report presentation version saved with the round. Version 3 adds
+details for failed mount checks, rename checks and session checks. Replay
+version 2 without these details so the host reports stay byte-identical.
+
 Write the worker's current observations to `evidence/preflight.json`.
 In the version 1 host record, `setup_sha256` now contains the digest of that file.
 Keep the field so the collector can read older archives. A digest in a previous
