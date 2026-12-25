@@ -186,7 +186,7 @@ export component MainWindow inherits Window {
         : method == "apple" ? "https://www.apple.com/"
         : method == "geli" ? "https://www.freebsd.org/"
         : method == "cgd" ? "https://www.netbsd.org/"
-        : method == "softraid" || method == "raid1c" ? "https://www.openbsd.org/"
+        : method == "softraid" ? "https://www.openbsd.org/"
         : method == "pefs" ? "https://pefs.io/"
         : "";
     in-out property <[string]> method-labels;

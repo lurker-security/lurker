@@ -54,10 +54,6 @@ use netbsd as native;
 #[cfg(target_os = "openbsd")]
 mod openbsd;
 #[cfg(target_os = "openbsd")]
-mod raid1c;
-#[cfg(target_os = "openbsd")]
-mod raid1c_native;
-#[cfg(target_os = "openbsd")]
 use openbsd as native;
 #[cfg(target_os = "dragonfly")]
 mod dragonfly;
@@ -220,8 +216,6 @@ struct Session {
     source: PathBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     create_target: Option<PathBuf>,
-    #[serde(default)]
-    peer_sources: Vec<PathBuf>,
     #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
     #[serde(default)]
     veracrypt_proof: Option<veracrypt::RecoveryProof>,
@@ -260,9 +254,6 @@ struct Session {
     #[serde(default)]
     initialization_directory: Option<InitializationDirectory>,
     readonly: bool,
-    #[cfg(target_os = "openbsd")]
-    #[serde(default)]
-    mirror: Option<raid1c::Mirror>,
 }
 
 struct Registry {
@@ -364,19 +355,6 @@ impl Registry {
         for s in self.records()? {
             if s.source == path
                 || s.create_target.as_deref() == Some(path)
-                || s.peer_sources.iter().any(|peer| peer == path)
-                || {
-                    #[cfg(target_os = "openbsd")]
-                    {
-                        s.mirror
-                            .as_ref()
-                            .is_some_and(|m| m.owns(path, identity.as_ref()))
-                    }
-                    #[cfg(not(target_os = "openbsd"))]
-                    {
-                        false
-                    }
-                }
                 || identity
                     .as_ref()
                     .is_some_and(|m| m.dev() == s.identity.dev && m.ino() == s.identity.ino)
@@ -549,15 +527,10 @@ fn credential(
 }
 
 pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
-    command.validate_raid1c_options(std::env::consts::OS)?;
     if command.privilege_mode() != PrivilegeMode::Privileged {
         return Err(AppError::new(
             "Native BSD disk backends require Privileged mode.",
         ));
-    }
-    #[cfg(target_os = "openbsd")]
-    if raid1c::handles(&command) {
-        return raid1c::run(command, output);
     }
     match command {
         #[cfg(target_os = "freebsd")]
@@ -721,11 +694,8 @@ fn create(c: CreateCommand, output: Output) -> AppResult<()> {
         dragonfly_veracrypt: None,
         mapped: None,
         mounted: None,
-        peer_sources: Vec::new(),
         #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
         veracrypt_proof: None,
-        #[cfg(target_os = "openbsd")]
-        mirror: None,
         intended_mountpoint: None,
         initialization_directory: None,
         readonly: false,
@@ -1153,11 +1123,8 @@ fn mount(c: MountCommand, output: Output) -> AppResult<()> {
         dragonfly_veracrypt: None,
         mapped: None,
         mounted: None,
-        peer_sources: Vec::new(),
         #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
         veracrypt_proof: None,
-        #[cfg(target_os = "openbsd")]
-        mirror: None,
         intended_mountpoint: (!c.open_only).then(|| target.clone()),
         initialization_directory: None,
         readonly: c.readonly,
@@ -1365,11 +1332,8 @@ fn mount_pefs(c: MountCommand, output: Output) -> AppResult<()> {
         freebsd_guardian: None,
         mapped: None,
         mounted: None,
-        peer_sources: Vec::new(),
         #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
         veracrypt_proof: None,
-        #[cfg(target_os = "openbsd")]
-        mirror: None,
         intended_mountpoint: Some(target.clone()),
         initialization_directory: None,
         readonly: c.readonly,
@@ -1625,10 +1589,6 @@ pub(crate) fn change_session(row: &ActiveVolume, path: &Path) -> AppResult<()> {
         return Err(AppError::new("An existing mount must be closed first."));
     }
     let target = view_target(path)?;
-    #[cfg(target_os = "openbsd")]
-    if session.backend == VolumeType::Raid1c {
-        raid1c::check_target(&session, &target)?;
-    }
     #[cfg(target_os = "dragonfly")]
     let owner = (session.backend == VolumeType::Veracrypt)
         .then(crate::new_filesystem::invoking_owner).transpose()?;
@@ -1676,19 +1636,6 @@ fn unmount_matching(c: UnmountCommand, output: Output, source_only: bool) -> App
         }
         s.source == target
             || s.create_target.as_ref() == Some(&target)
-            || s.peer_sources.iter().any(|peer| peer == &target)
-            || {
-                #[cfg(target_os = "openbsd")]
-                {
-                    s.mirror
-                        .as_ref()
-                        .is_some_and(|m| m.owns(&target, identity.as_ref()))
-                }
-                #[cfg(not(target_os = "openbsd"))]
-                {
-                    false
-                }
-            }
             || s.mounted.as_ref().is_some_and(|m| m.target == target)
             || (cfg!(target_os = "dragonfly")
                 && s.backend == VolumeType::Veracrypt
@@ -1731,10 +1678,6 @@ fn unmount_matching(c: UnmountCommand, output: Output, source_only: bool) -> App
 fn verify_session(s: &Session) -> AppResult<()> {
     if let Some(physical) = &s.physical {
         physical.verify(&s.source)?;
-    }
-    #[cfg(target_os = "openbsd")]
-    if s.backend == VolumeType::Raid1c {
-        return raid1c::verify(s);
     }
     if !s.identity.matches(&s.source) {
         return Err(AppError::new(
@@ -1804,10 +1747,6 @@ fn close_session_with_flags(registry: &Registry, s: &mut Session, force: bool) -
             ));
         }
         physical.verify(&s.source)?;
-    }
-    #[cfg(target_os = "openbsd")]
-    if s.backend == VolumeType::Raid1c {
-        return raid1c::cleanup_with_flags(registry, s, force);
     }
     #[cfg(target_os = "freebsd")]
     freebsd::reconcile_detach(registry, s)?;
@@ -2437,7 +2376,6 @@ mod tests {
             backend: default_backend(),
             source: source.clone(),
             create_target: None,
-            peer_sources: Vec::new(),
             identity: Identity::read(&source).unwrap(),
             physical: None,
             backing: None,
@@ -2464,8 +2402,6 @@ mod tests {
             readonly: false,
             #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
             veracrypt_proof: None,
-            #[cfg(target_os = "openbsd")]
-            mirror: None,
         };
         let target = directory.join(format!("init-{}", session.id));
         fs::create_dir(&target).unwrap();
@@ -2599,11 +2535,8 @@ mod tests {
             dragonfly_veracrypt: None,
             mapped: None,
             mounted: None,
-            peer_sources: Vec::new(),
             #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
             veracrypt_proof: None,
-            #[cfg(target_os = "openbsd")]
-            mirror: None,
             intended_mountpoint: None,
             initialization_directory: None,
             readonly: false,
@@ -2703,8 +2636,6 @@ mod tests {
         let mount_request = |source: &Path, password: &str| MountCommand {
             file_identity: None,
             open_only: false,
-            peer_sources: Vec::new(),
-            allow_degraded: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: source.to_owned(),
             mountpoint: mountpoint.clone(),
@@ -2732,7 +2663,6 @@ mod tests {
             let source = directory.join(format!("{backend} 密碼 with spaces.img"));
             create(
                 CreateCommand {
-                    peer_sources: Vec::new(),
                     privilege_mode: PrivilegeMode::Privileged,
                     target: source.clone(),
                     size_gb: Some("0.125".into()),
@@ -2823,7 +2753,6 @@ mod tests {
         let mountpoint = directory.join("mnt");
         let passphrase = "temporary external attachment test";
         let command = CreateCommand {
-            peer_sources: Vec::new(),
             privilege_mode: PrivilegeMode::Privileged,
             target: source.clone(),
             size_gb: Some("0.125".into()),
@@ -2851,8 +2780,6 @@ mod tests {
                 MountCommand {
                     file_identity: None,
                     open_only: false,
-                    peer_sources: Vec::new(),
-                    allow_degraded: false,
                     privilege_mode: PrivilegeMode::Privileged,
                     source: alias.clone(),
                     mountpoint: mountpoint.clone(),
@@ -2912,7 +2839,6 @@ mod tests {
             let passphrase = "temporary managed session test";
             create(
                 CreateCommand {
-                    peer_sources: Vec::new(),
                     privilege_mode: PrivilegeMode::Privileged,
                     target: source.clone(),
                     size_gb: Some("0.125".into()),
@@ -2931,8 +2857,6 @@ mod tests {
                 MountCommand {
                     file_identity: None,
                     open_only: false,
-                    peer_sources: Vec::new(),
-                    allow_degraded: false,
                     privilege_mode: PrivilegeMode::Privileged,
                     source: source.clone(),
                     mountpoint: mountpoint.clone(),

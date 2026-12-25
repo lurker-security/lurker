@@ -43,13 +43,9 @@ fn paths(kind: VolumeType, root: &Path) -> AppResult<Vec<PathBuf>> {
         #[cfg(target_os = "netbsd")]
         Cgd => return Ok(vec![crate::bsd::cgd_params(root)?]),
         #[allow(unreachable_patterns)]
-        Cgd | Raid1c => {
+        Cgd => {
             let mut name = root.as_os_str().to_owned();
-            name.push(if kind == Cgd {
-                ".cgdparams"
-            } else {
-                ".raid1c.json"
-            });
+            name.push(".cgdparams");
             return Ok(vec![name.into()]);
         }
         _ => return Err(AppError::new("No sidecar metadata for this method.")),
@@ -158,9 +154,6 @@ fn validate(kind: VolumeType, files: &[Vec<u8>]) -> AppResult<Value> {
                     report[field] = token.trim_end_matches(';').into()
                 }
             }
-        }
-        Raid1c => {
-            let _: Value = serde_json::from_slice(data).map_err(|_| invalid())?;
         }
         _ => return Err(invalid()),
     }

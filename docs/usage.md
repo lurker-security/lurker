@@ -276,8 +276,7 @@ The first command must print `1`. The second must print `PUFFS access ready`.
 
 Native containers require administrator authorization and `FILE --size SIZE`.
 The defaults are GELI/UFS2 on FreeBSD, CGD/FFSv2 on NetBSD, softraid
-CRYPTO/FFS on OpenBSD and LUKS1/UFS on DragonFly BSD. OpenBSD CRYPTO
-and RAID1C require writable attachments.
+CRYPTO/FFS on OpenBSD and LUKS1/UFS on DragonFly BSD. OpenBSD CRYPTO requires writable attachments.
 
 On NetBSD, identify the intended GPT wedge before using destructive creation:
 
@@ -349,22 +348,6 @@ retry `lurker close` by source to let Lurker check and release
 the journaled resources. After an interrupted create, close by the original
 destination and inspect the staging path reported by Lurker. Keep the original
 image and use the native filesystem recovery tools on a verified copy.
-
-### OpenBSD RAID1C
-
-Specify the size of each member of the two-file mirror.
-
-```bash
-lurker create --method raid1c --member ./mirror-b.img ./mirror-a.img --size 1GiB
-mkdir ./mirror-mount
-lurker open --method raid1c --member ./mirror-b.img ./mirror-a.img ./mirror-mount
-lurker close ./mirror-mount
-```
-
-Keep both members and the `.raid1c.json` descriptor. To unlock an existing
-array with only one surviving member, use
-`lurker open --method raid1c --degraded ./mirror-a.img ./mirror-mount`.
-RAID1C uses a password and refuses forced replacement of existing files.
 
 ## macOS Drag-and-Drop Installer
 
@@ -501,36 +484,36 @@ LUKS1 has eight slots. LUKS2 has up to 32, subject to header space. `changeKey` 
 
 ### 2. Main actions by encryption method
 
-LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPTO and RAID1C = OpenBSD softraid · CMS = OpenSSL CMS.
+LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPTO = OpenBSD softraid · CMS = OpenSSL CMS.
 
 | Action | Vault | Directory | File |
 | --- | --- | --- | --- |
-| `create` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `open` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `close` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `create` | LUKS, VC, Apple, GELI, CGD, CRYPTO | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `open` | LUKS, VC, Apple, GELI, CGD, CRYPTO | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `close` | LUKS, VC, Apple, GELI, CGD, CRYPTO | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `encrypt` | — | — | age, GnuPG, CMS |
 | `decrypt` | — | — | age, GnuPG, CMS |
-| `session` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `session` | LUKS, VC, Apple, GELI, CGD, CRYPTO | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `addKey` | LUKS, GELI | — | — |
 | `removeKey` | LUKS, GELI | — | — |
-| `changeKey` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, Cryptomator³ | — |
+| `changeKey` | LUKS, VC, Apple, GELI, CGD, CRYPTO | gocryptfs, Cryptomator³ | — |
 | `testKey` | LUKS, VC (Linux or tcplay), Apple (devices), GELI | PEFS | — |
-| `generatePassphrase` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `generatePassphrase` | LUKS, VC, Apple, GELI, CGD, CRYPTO | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 | `generateKeyFile` | LUKS, VC, GELI | PEFS | CMS |
 | `generateKeyPair` | — | — | age, GnuPG, CMS |
 | `metadataDump` | LUKS, VC¹, Apple, GELI, CGD² | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
-| `metadataBackup` | LUKS, VC, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | — |
-| `metadataRestore` | LUKS, VC, GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `metadataBackup` | LUKS, VC, GELI, CGD | gocryptfs, CryFS, Cryptomator, PEFS | — |
+| `metadataRestore` | LUKS, VC, GELI, CGD | gocryptfs, CryFS, Cryptomator, PEFS | — |
 | `metadataRepair` | LUKS | — | — |
 | `recipientList` | — | — | GnuPG |
 | `recipientExport` | — | — | age, GnuPG, CMS |
 | `recipientSet` | — | — | age, GnuPG, CMS |
 | `signatureCreate` | — | — | GnuPG, CMS |
 | `signatureVerify` | — | — | GnuPG, CMS |
-| `benchmark` | LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
-| `check` | LUKS, VC, Apple (files), GELI, CGD, RAID1C⁴ | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `benchmark` | LUKS, VC, Apple, GELI, CGD, CRYPTO | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
+| `check` | LUKS, VC, Apple (files), GELI, CGD | gocryptfs, CryFS, Cryptomator, PEFS | age, GnuPG, CMS |
 
-¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.
+¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration.
 
 [`recipientSet`](usage.html#file-recipientSet) writes a new copy for the specified recipients with a fresh content key. For a GnuPG message with only public-key recipients, `recipientSet --add` keeps the existing recipients, content key and encrypted payload. Earlier copies remain readable with their original credentials.
 
@@ -553,7 +536,6 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPT
 
 | Action | Methods | Reason |
 | --- | --- | --- |
-| `replaceMember` | RAID1C | RAID administration |
 | `importKey` | GnuPG | Keyring administration |
 | `exportRecoveryKey` | Cryptomator | Provider-specific recovery |
 | `translatePath` | gocryptfs | Filename diagnostics |

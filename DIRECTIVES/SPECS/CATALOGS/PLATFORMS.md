@@ -49,7 +49,7 @@ implementation compiled for the target.
 | macOS | Apple Encryption uses `hdiutil` for disk image files and `diskutil` for APFS devices. VeraCrypt files use a private backend in the login session and native macFUSE with its kernel extension. |
 | FreeBSD | GELI uses native device tools. Lurker calls `pefs` from the native `pefs-kmod` package. VeraCrypt uses a private build. |
 | NetBSD | CGD uses native device tools. |
-| OpenBSD | The softraid CRYPTO and RAID1C workflows use `bioctl`. VeraCrypt uses a private build. |
+| OpenBSD | softraid CRYPTO uses `bioctl`. VeraCrypt uses a private build. |
 | DragonFly BSD | Lurker wraps the system `cryptsetup` for LUKS1 and `tcplay` for VeraCrypt. |
 
 Arch Linux, Debian, Fedora, Gentoo, openSUSE and Ubuntu share one Linux

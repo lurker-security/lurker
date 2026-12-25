@@ -65,5 +65,5 @@ Index modules from the respective README. Link to these specifications from othe
 - Expand the encryption table to fill all available README width. Let the Encryption column absorb spare width while keeping OS columns compact.
 - Keep the encryption table within GitHub's rendered README width without horizontal scrolling. Size OS columns to their contents; avoid oversized fixed-width columns or footer cells that force overflow.
 - Keep every OS name on one unbroken line. Do not insert zero-width spaces, soft breaks, or line breaks inside OS headers.
-- Render the merged softraid label on exactly two lines: `softraid`, then `CRYPTO / RAID1C`. Keep the entire second line together.
+- Render the softraid label on exactly two lines: `softraid`, then `CRYPTO`.
 - See [frontend checks](DIRECTIVES/TEST_SUITES/FRONTENDS.md) for rendered layout verification.

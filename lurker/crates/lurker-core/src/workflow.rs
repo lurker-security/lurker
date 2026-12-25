@@ -1,5 +1,5 @@
 // Native BSD adapters use fixed profiles: the GELI selector below, CGD
-// AES-XTS512/Argon2id, softraid native CRYPTO / two-member RAID1C, and
+// AES-XTS512/Argon2id, softraid native CRYPTO, and
 // DragonFly LUKS1 XTS512/PBKDF2-SHA256.
 // They never inherit Linux LUKS2 flags.
 // Directory engines use fixed upstream authenticated formats: gocryptfs

@@ -84,7 +84,6 @@ pub fn run_observed(command: CommandAction, output: Output, observe: impl FnOnce
                     validate_request(&command)?;
                     if c.privilege_mode != row.privilege_mode
                         || (c.volume_type != VolumeType::Auto && actions::method_name(c.volume_type) != row.method)
-                        || !c.peer_sources.is_empty() || c.allow_degraded
                     {
                         return Err(AppError::new("The request does not match the open vault."));
                     }
@@ -339,7 +338,6 @@ fn validate_platform(command: &CommandAction) -> AppResult<()> {
             return Err(AppError::new("Supply a mountpoint unless opening a vault with --no-mount."));
         }
     }
-    command.validate_raid1c_options(std::env::consts::OS)?;
     if let CommandAction::Create(create) = command {
         create.validate_filesystem(std::env::consts::OS)?;
     }
@@ -589,7 +587,7 @@ mod openbsd_directory_policy_tests {
             file_identity: None,
             open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
-            source: root.path().to_owned(), peer_sources: Vec::new(), allow_degraded: false,
+            source: root.path().to_owned(),
             mountpoint: root.path().join("mount"), tag: None, volume_type: VolumeType::Auto,
             passphrase: None, keyfile: None, readonly: false,
         });

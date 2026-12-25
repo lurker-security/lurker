@@ -36,7 +36,6 @@ table separately from [test coverage](../../TEST_SUITES/ENCRYPTION.md).
 | Apple Encryption | — | ✓ | — | — | — | — |
 | GELI | — | — | ✓ | — | — | — |
 | softraid CRYPTO | — | — | — | ✓ | — | — |
-| softraid RAID1C | — | — | — | ✓ | — | — |
 | CGD | — | — | — | — | ✓ | — |
 
 ### Lurker-provided support

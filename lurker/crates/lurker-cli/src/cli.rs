@@ -54,7 +54,6 @@ fn help(name: Option<&str>) -> AppResult<()> {
                 "length" => " N (1–4096 characters, default 43)".into(),
                 "key-slot" | "new-key-slot" => " N".into(),
                 "timeout" => " SECONDS".into(),
-                "member" => " PATH".into(),
                 _ => format!(" {}", key.replace('-', "_").to_uppercase()),
             };
             line!("  --{key}{hint}");
@@ -91,7 +90,7 @@ fn help(name: Option<&str>) -> AppResult<()> {
         }
         line!("  {:<21} {}", spec.name, spec.purpose);
     }
-    line!("\nStorage   --method luks1|luks2|veracrypt|apple|geli|cgd|softraid|raid1c\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--mode privileged|unprivileged   LUKS and VeraCrypt file vaults only\nIf only one mode is supported, either value uses it.\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
+    line!("\nStorage   --method luks1|luks2|veracrypt|apple|geli|cgd|softraid\nDirectory --method gocryptfs|cryfs|cryptomator|pefs\nFile      --method age|gnupg|openssl\n\n--mode privileged|unprivileged   LUKS and VeraCrypt file vaults only\nIf only one mode is supported, either value uses it.\n--cipher aes|serpent|twofish   --size 4GiB   --filesystem NAME\n--key-file FILE   --new-key-file FILE   --recipient RECIPIENT\n--color auto|always|never   --json where supported\nMount access follows filesystem and driver capabilities.");
     Ok(())
 }
 

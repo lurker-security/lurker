@@ -382,7 +382,6 @@ pub(in crate::bsd) fn create_physical(
         backing: Some(source.to_string_lossy().into_owned()),
         source,
         create_target: None,
-        peer_sources: Vec::new(),
         identity,
         physical: Some(proof),
         dragonfly_backing_reservation: None,

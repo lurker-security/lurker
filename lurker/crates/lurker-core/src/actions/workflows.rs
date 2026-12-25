@@ -1,5 +1,5 @@
 use super::{common::io_error, on_platform, Action::*, Request, Route, Secrets};
-use crate::{file_crypto::FileBackend, AppError, AppResult, CommandAction, VolumeType};
+use crate::{file_crypto::FileBackend, AppError, AppResult, CommandAction};
 use serde_json::{json, Value};
 use std::{
     fs::{self, File},
@@ -101,7 +101,7 @@ fn tool(method: &str) -> &str {
         "veracrypt" => "private VeraCrypt backend",
         "apple" => "hdiutil",
         "cgd" => "cgdconfig",
-        "softraid" | "raid1c" => "bioctl",
+        "softraid" => "bioctl",
         "cryptomator" => "lurker-cryptomator",
         other => other,
     }
@@ -193,11 +193,6 @@ fn bench(method: &str, run: &mut Run) -> AppResult<Value> {
         verify(&plain, &output)?;
     } else {
         let kind = super::volume_type(method).unwrap();
-        if kind == VolumeType::Raid1c {
-            return Err(AppError::new(
-                "Benchmark needs two independent RAID members.",
-            ));
-        }
         let mut create = request(
             "create",
             method,

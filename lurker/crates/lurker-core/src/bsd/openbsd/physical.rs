@@ -258,7 +258,7 @@ pub(in super::super) fn ensure_physical_idle(source: &Path) -> AppResult<()> {
     Ok(())
 }
 
-/// Initialize the one native RAID chunk used by CRYPTO or mirrored RAID1C.
+/// Initialize the one native RAID chunk used by CRYPTO.
 /// The shared lifecycle must already require explicit destructive confirmation.
 pub(in super::super) fn prepare_physical(source: &Path) -> AppResult<()> {
     ensure_physical_idle(source)?;

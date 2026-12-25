@@ -189,20 +189,6 @@ fn run_helper_checked(
     };
     let keyslots = matches!(&command, CommandAction::Keyslots(_));
     let filesystem = cfg!(target_os = "dragonfly") && matches!(&command, CommandAction::Create(c) if c.filesystem.is_some());
-    // OpenBSD Auto unmounts can refer to mirrored sessions by mountpoint alone.
-    // Require the member-aware helper there before sending any native request.
-    let raid1c = (cfg!(target_os = "openbsd") && !directory_backend)
-        || command.volume_type() == lurker_core::VolumeType::Raid1c
-        || match &command {
-            CommandAction::Create(c) => !c.peer_sources.is_empty(),
-            CommandAction::Mount(c) => {
-                !c.peer_sources.is_empty()
-                    || c.allow_degraded
-                    || std::path::PathBuf::from(format!("{}.raid1c.json", c.source.display()))
-                        .exists()
-            }
-            _ => false,
-        };
     let extended = matches!(&command, CommandAction::Mount(c) if c.open_only)
         || matches!(&command, CommandAction::Unmount(c) if c.force);
     let plan = lurker_core::vault_modes::Preflight::for_command(&command);
@@ -212,7 +198,6 @@ fn run_helper_checked(
         || keyfile
         || keyslots
         || filesystem
-        || raid1c
         || cryptomator_fence
         || cryptomator_managed
         || freebsd_native
@@ -313,11 +298,6 @@ fn run_helper_checked(
             && capabilities["linux_loop_lease_protocol"] != 1
         {
             return Err("Installed lurker-helper does not support the owned loop-device lease protocol. Update it together with the desktop app.".into());
-        }
-        if raid1c
-            && (capabilities["protocol_version"] != 3 || capabilities["raid1c_members"] != true)
-        {
-            return Err("Installed lurker-helper does not support RAID1C members and degraded recovery. Update it together with the desktop app.".into());
         }
         if privileged_tools
             && matches!(
@@ -466,7 +446,7 @@ mod tests {
         fs::create_dir(&directory).unwrap();
         let helper = directory.join("helper");
         let mut commands = vec![CommandAction::Create(lurker_core::CreateCommand {
-            privilege_mode: PrivilegeMode::Privileged, target: directory.join("vault"), peer_sources: Vec::new(),
+            privilege_mode: PrivilegeMode::Privileged, target: directory.join("vault"),
             size_gb: None, force: false, source_kind: lurker_core::SourceKind::Directory,
             volume_type: VolumeType::Gocryptfs, cipher: lurker_core::CreateCipher::Aes, filesystem: None,
             passphrase: Some("fixture password".into()), keyfile: None,
@@ -476,7 +456,7 @@ mod tests {
                 file_identity: None,
                 open_only: false,
                 privilege_mode: PrivilegeMode::Privileged, source: directory.join("unresolved-vault"),
-                peer_sources: Vec::new(), allow_degraded: false, mountpoint: directory.join("mount"),
+                mountpoint: directory.join("mount"),
                 tag: None, volume_type: kind, passphrase: Some("fixture password".into()), keyfile: None, readonly: false,
             }));
             commands.push(CommandAction::Unmount(UnmountCommand {
@@ -521,8 +501,6 @@ mod tests {
                 open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source: directory.join("encrypted.img"),
-                peer_sources: Vec::new(),
-                allow_degraded: false,
                 mountpoint: directory.join("mount"),
                 tag: None,
                 volume_type: backend,
@@ -546,7 +524,6 @@ mod tests {
             commands.push(CommandAction::Create(lurker_core::CreateCommand {
                 privilege_mode: PrivilegeMode::Privileged,
                 target: directory.join("new.img"),
-                peer_sources: Vec::new(),
                 size_gb: Some("2".into()),
                 force: false,
                 source_kind: lurker_core::SourceKind::File,
@@ -573,8 +550,6 @@ mod tests {
                 "cryptomator_managed_close_protocol":1,
                 "cryptomator_fence_protocol":1,
                 "dragonfly_directory_protocol":1,
-                // Keep the OpenBSD member fence satisfied while isolating the guardian.
-                "raid1c_members":true,
                 "freebsd_native_guardian_protocol":capability
             });
             fs::write(
@@ -638,7 +613,6 @@ fi
             CommandAction::Create(lurker_core::CreateCommand {
                 privilege_mode: PrivilegeMode::Privileged,
                 target: vault.clone(),
-                peer_sources: Vec::new(),
                 size_gb: None,
                 force: false,
                 source_kind: lurker_core::SourceKind::Directory,
@@ -653,8 +627,6 @@ fi
                 open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source: vault.clone(),
-                peer_sources: Vec::new(),
-                allow_degraded: false,
                 mountpoint: directory.join("mount"),
                 tag: None,
                 volume_type: VolumeType::Auto,
@@ -712,8 +684,6 @@ fi
             open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: vault,
-            peer_sources: Vec::new(),
-            allow_degraded: false,
             mountpoint: directory.join("mount"),
             tag: None,
             volume_type: VolumeType::Auto,
@@ -769,7 +739,7 @@ fi
         let commands = [
             CommandAction::Create(lurker_core::CreateCommand {
                 privilege_mode: PrivilegeMode::Privileged,
-                target: directory.join("native.hc"), peer_sources: Vec::new(),
+                target: directory.join("native.hc"),
                 size_gb: Some("2.1".into()), force: false,
                 source_kind: lurker_core::SourceKind::File, volume_type: VolumeType::Veracrypt,
                 cipher: lurker_core::CreateCipher::Aes,
@@ -780,7 +750,7 @@ fi
                 file_identity: None,
                 open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
-                source: directory.join("native.hc"), peer_sources: Vec::new(), allow_degraded: false,
+                source: directory.join("native.hc"),
                 mountpoint: directory.join("mount"), tag: None, volume_type: VolumeType::Auto,
                 passphrase: Some("synthetic test password".into()), keyfile: None, readonly: false,
             }),
@@ -851,8 +821,6 @@ fi
                 open_only: false,
                 privilege_mode: PrivilegeMode::Privileged,
                 source,
-                peer_sources: Vec::new(),
-                allow_degraded: false,
                 mountpoint: directory.join("mount"),
                 tag: None,
                 volume_type: VolumeType::Auto,
@@ -934,7 +902,7 @@ fi
             &helper,
             r#"#!/bin/sh
 if [ "$1" = capabilities ]; then
-  printf '%s\n' '{"protocol_version":3,"trusted_privileged_tools":true,"raid1c_members":true}'
+  printf '%s\n' '{"protocol_version":3,"trusted_privileged_tools":true}'
 else
   touch "${0}.ran"
 fi
@@ -985,7 +953,6 @@ fi
         let command = CommandAction::Create(lurker_core::CreateCommand {
             privilege_mode: PrivilegeMode::Privileged,
             target: directory.join("vault"),
-            peer_sources: Vec::new(),
             size_gb: None,
             force: false,
             source_kind: lurker_core::SourceKind::Directory,
@@ -1037,50 +1004,6 @@ fi
             "{error}"
         );
         assert!(!directory.join("helper.ran").exists());
-        fs::remove_dir_all(directory).unwrap();
-    }
-
-    #[test]
-    fn mirrored_requests_require_explicit_member_capability_before_stdin() {
-        let _guard = HELPER_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory =
-            crate::test_directory().join(format!("lurker-raid1c-helper-{}", std::process::id()));
-        fs::create_dir(&directory).unwrap();
-        let helper = directory.join("helper");
-        let command = CommandAction::Mount(lurker_core::MountCommand {
-            file_identity: None,
-            open_only: false,
-            privilege_mode: PrivilegeMode::Privileged,
-            source: directory.join("primary"),
-            peer_sources: vec![directory.join("peer")],
-            allow_degraded: false,
-            mountpoint: directory.join("mount"),
-            tag: None,
-            volume_type: VolumeType::Raid1c,
-            passphrase: Some("fixture password".into()),
-            keyfile: None,
-            readonly: false,
-        });
-        fs::write(&helper, "#!/bin/sh\nif [ \"$1\" = capabilities ]; then printf '%s\\n' '{\"protocol_version\":3,\"trusted_privileged_tools\":true,\"linux_loop_lease_protocol\":1}'; else : > \"${0}.ran\"; fi\n").unwrap();
-        fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
-        let error = run_helper(&helper, command.clone()).unwrap_err();
-        assert!(error.contains("does not support RAID1C"), "{error}");
-        assert!(!directory.join("helper.ran").exists());
-        fs::write(
-            &helper,
-            r#"#!/bin/sh
-if [ "$1" = capabilities ]; then
-  printf '%s\n' '{"protocol_version":3,"trusted_privileged_tools":true,"linux_loop_lease_protocol":1,"raid1c_members":true,"noninteractive_sudo":true}'
-else
-  cat >/dev/null
-  printf '%s\n' '{"ok":true,"logs":[],"error":null}'
-fi
-"#,
-        )
-        .unwrap();
-        assert!(run_helper(&helper, command).unwrap().ok);
         fs::remove_dir_all(directory).unwrap();
     }
 
@@ -1277,8 +1200,6 @@ fi
             open_only: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             source: directory.join("vault"),
-            peer_sources: Vec::new(),
-            allow_degraded: false,
             mountpoint: directory.join("mount"),
             tag: None,
             volume_type: VolumeType::Veracrypt,
@@ -1323,7 +1244,7 @@ fi
         let mount = CommandAction::Mount(lurker_core::MountCommand {
             file_identity: None,
             open_only: false, privilege_mode: PrivilegeMode::Unprivileged,
-            source, peer_sources: vec![], allow_degraded: false, mountpoint: dir.path().join("mount"),
+            source, mountpoint: dir.path().join("mount"),
             tag: None, volume_type: VolumeType::Veracrypt, passphrase: Some("fixture password".into()),
             keyfile: None, readonly: false,
         });
@@ -1357,8 +1278,6 @@ fi
             open_only: false,
             privilege_mode: PrivilegeMode::Unprivileged,
             source: directory.join("vault"),
-            peer_sources: Vec::new(),
-            allow_degraded: false,
             mountpoint: directory.join("mount"),
             tag: None,
             volume_type: VolumeType::Veracrypt,
@@ -1438,8 +1357,6 @@ fi
             open_only: false,
             privilege_mode: PrivilegeMode::Privileged,
             source: "vault".into(),
-            peer_sources: Vec::new(),
-            allow_degraded: false,
             mountpoint: "mnt".into(),
             tag: None,
             volume_type: VolumeType::Veracrypt,

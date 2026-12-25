@@ -94,7 +94,7 @@ fn help_and_usage_have_the_same_contract() {
         for (group, methods) in [
             (
                 "vault",
-                "luks1 luks2 veracrypt apple geli cgd softraid raid1c",
+                "luks1 luks2 veracrypt apple geli cgd softraid",
             ),
             ("directory", "gocryptfs cryfs cryptomator pefs"),
             ("file", "age gnupg openssl"),

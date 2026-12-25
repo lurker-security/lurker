@@ -442,17 +442,12 @@ impl Request {
         }
         let tag = self.text("tag").map(str::to_owned);
         let keyfile = self.path("key-file").map(Path::to_owned);
-        let peer_sources = self
-            .path("member")
-            .map(Path::to_owned)
-            .into_iter()
-            .collect::<Vec<_>>();
         let force = self.has("force");
         let command = if create {
             if kind.is_directory() {
                 self.only("method key-file")?
             } else {
-                self.only("method mode force size filesystem member key-file cipher")?
+                self.only("method mode force size filesystem key-file cipher")?
             }
             let source_kind = if kind.is_directory() {
                 SourceKind::Directory
@@ -496,7 +491,6 @@ impl Request {
                 force,
                 volume_type: kind,
                 source_kind,
-                peer_sources,
                 size_gb,
                 cipher: self
                     .text("cipher")
@@ -507,11 +501,11 @@ impl Request {
                 keyfile,
             })
         } else if mount {
-            self.only("method mode no-mount key-file tag member degraded")?;
+            self.only("method mode no-mount key-file tag")?;
             if kind.is_directory() && tag.is_some() {
                 return Err(AppError::new("Tags require LUKS."));
             }
-            if !source.exists() && !(kind == VolumeType::Raid1c && self.has("degraded")) {
+            if !source.exists() {
                 return Err(AppError::new("Source does not exist."));
             }
             CommandAction::Mount(MountCommand {
@@ -520,9 +514,7 @@ impl Request {
                 source: source.clone(),
                 mountpoint: self.paths.get(1).cloned().unwrap_or_default(),
                 privilege_mode,
-                allow_degraded: self.has("degraded"),
                 volume_type: kind,
-                peer_sources,
                 tag,
                 passphrase: secrets.current.clone(),
                 keyfile,

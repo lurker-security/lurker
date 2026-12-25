@@ -189,7 +189,6 @@ fn create_cgd(c: CreateCommand, output: Output) -> AppResult<()> {
         backend: VolumeType::Cgd,
         source,
         create_target: None,
-        peer_sources: Vec::new(),
         identity,
         physical: Some(physical),
         backing: None,

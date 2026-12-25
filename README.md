@@ -91,7 +91,7 @@ Protect disks, containers, directories and individual files with the CLI or the 
       <td><sup>—</sup></td>
     </tr>
     <tr height="60">
-      <td align="left" nowrap>softraid<br>CRYPTO&nbsp;/&nbsp;RAID1C</td>
+      <td align="left" nowrap>softraid<br>CRYPTO</td>
       <td><sup>—</sup></td>
       <td><sup>—</sup></td>
       <td><sup>—</sup></td>

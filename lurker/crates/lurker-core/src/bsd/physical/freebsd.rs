@@ -50,7 +50,6 @@ pub(super) fn create(c: CreateCommand, output: Output) -> AppResult<()> {
         backend,
         source,
         create_target: None,
-        peer_sources: Vec::new(),
         veracrypt_proof: None,
         identity,
         physical: Some(physical),

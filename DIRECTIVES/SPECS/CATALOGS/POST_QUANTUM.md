@@ -35,7 +35,6 @@ uses 32 random bytes for a passphrase or keyfile.
 | Apple Encryption | - | - | - | - | - | - | △ | - | - | - | - |
 | GELI | - | - | - | - | - | - | - | ✓ | - | - | - |
 | softraid CRYPTO | - | - | - | - | - | - | - | - | ✓ | - | - |
-| softraid RAID1C | - | - | - | - | - | - | - | - | ✓ | - | - |
 | CGD | - | - | - | - | - | - | - | - | - | ✓ | - |
 
 The [vault ratings](VAULTS.md) cover **AES-256** with a strong password

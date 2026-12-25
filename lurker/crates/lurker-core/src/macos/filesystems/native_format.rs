@@ -142,7 +142,6 @@ mod tests {
             let command = CreateCommand {
                 privilege_mode: crate::PrivilegeMode::Unprivileged,
                 target: "vault.hc".into(),
-                peer_sources: Vec::new(),
                 size_gb: Some("1".into()),
                 force: false,
                 source_kind: SourceKind::File,

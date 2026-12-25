@@ -30,7 +30,6 @@ use std::{
 pub const FLAGS: &[&str] = &[
     "passphrase",
     "no-mount",
-    "degraded",
     "force",
     "json",
     "add",
@@ -336,13 +335,6 @@ impl Request {
         }
         if self.has("passphrase") && self.has("passphrase-file") {
             return Err(invalid());
-        }
-        if self.has("member") || self.has("degraded") {
-            if self.method() != Some("raid1c") {
-                return Err(AppError::new(
-                    "--member and --degraded require --method raid1c.",
-                ));
-            }
         }
         if self.has("tag")
             && (!cfg!(target_os = "linux")

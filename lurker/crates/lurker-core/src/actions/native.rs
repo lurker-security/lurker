@@ -24,7 +24,7 @@ impl Request {
                     && self.action == TestKey
                     && cfg!(target_os = "linux")
             }
-            VolumeType::Pefs | VolumeType::Geli | VolumeType::Softraid | VolumeType::Raid1c => true,
+            VolumeType::Pefs | VolumeType::Geli | VolumeType::Softraid => true,
             VolumeType::Cgd => {
                 matches!(self.action, ChangeKey | MetadataRestore)
                     || self.paths.first().is_some_and(|p| !p.is_file())
@@ -54,7 +54,7 @@ impl Request {
         {
             return Err(AppError::new("Select a supported method for this action."));
         }
-        if (kind.is_directory() || matches!(kind, VolumeType::Raid1c | VolumeType::Cgd))
+        if (kind.is_directory() || kind == VolumeType::Cgd)
             && (matches!(self.action, MetadataDump | MetadataBackup | MetadataRestore)
                 || self.has("backup"))
         {
@@ -74,7 +74,7 @@ impl Request {
             return crate::folder::maintain(self, kind, secrets);
         }
         #[cfg(target_os = "openbsd")]
-        if matches!(kind, VolumeType::Softraid | VolumeType::Raid1c) && self.action == ChangeKey {
+        if kind == VolumeType::Softraid && self.action == ChangeKey {
             self.only("method")?;
             return crate::bsd::softraid_password(kind, &self.paths[0], secrets);
         }

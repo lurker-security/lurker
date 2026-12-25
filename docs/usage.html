@@ -154,42 +154,42 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <li><code>generateKeyFile</code> and <code>generatePassphrase</code> need no method. <code>generateKeyPair</code> requires <code>--method age|gnupg|openssl</code>. CMS recipients also need a matching X.509 certificate.</li>
 </ul>
 <h3 id="2-main-actions-by-encryption-method">2. Main actions by encryption method</h3>
-<p>LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPTO and RAID1C = OpenBSD softraid · CMS = OpenSSL CMS.</p>
+<p>LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPTO = OpenBSD softraid · CMS = OpenSSL CMS.</p>
 <div class="table-wrap coverage" role="region" aria-label="Main actions by encryption method" tabindex="0">
 <table>
 <thead>
 <tr><th scope="col">Action</th><th scope="col">Vault</th><th scope="col">Directory</th><th scope="col">File</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row"><code>create</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>create</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 
 
-<tr><th scope="row"><code>open</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>close</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>open</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>close</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>encrypt</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>decrypt</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>session</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>session</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>addKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>removeKey</code></th><td>LUKS, GELI</td><td>—</td><td>—</td></tr>
-<tr><th scope="row"><code>changeKey</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, Cryptomator³</td><td>—</td></tr>
+<tr><th scope="row"><code>changeKey</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO</td><td>gocryptfs, Cryptomator³</td><td>—</td></tr>
 <tr><th scope="row"><code>testKey</code></th><td>LUKS, VC (Linux or tcplay), Apple (devices), GELI</td><td>PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>generatePassphrase</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>generatePassphrase</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>generateKeyFile</code></th><td>LUKS, VC, GELI</td><td>PEFS</td><td>CMS</td></tr>
 <tr><th scope="row"><code>generateKeyPair</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>metadataDump</code></th><td>LUKS, VC¹, Apple, GELI, CGD²</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>metadataBackup</code></th><td>LUKS, VC, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
-<tr><th scope="row"><code>metadataRestore</code></th><td>LUKS, VC, GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>metadataBackup</code></th><td>LUKS, VC, GELI, CGD</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
+<tr><th scope="row"><code>metadataRestore</code></th><td>LUKS, VC, GELI, CGD</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>—</td></tr>
 <tr><th scope="row"><code>metadataRepair</code></th><td>LUKS</td><td>—</td><td>—</td></tr>
 <tr><th scope="row"><code>recipientList</code></th><td>—</td><td>—</td><td>GnuPG</td></tr>
 <tr><th scope="row"><code>recipientExport</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>recipientSet</code></th><td>—</td><td>—</td><td>age, GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>signatureCreate</code></th><td>—</td><td>—</td><td>GnuPG, CMS</td></tr>
 <tr><th scope="row"><code>signatureVerify</code></th><td>—</td><td>—</td><td>GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>benchmark</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO, RAID1C</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
-<tr><th scope="row"><code>check</code></th><td>LUKS, VC, Apple (files), GELI, CGD, RAID1C⁴</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>benchmark</code></th><td>LUKS, VC, Apple, GELI, CGD, CRYPTO</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
+<tr><th scope="row"><code>check</code></th><td>LUKS, VC, Apple (files), GELI, CGD</td><td>gocryptfs, CryFS, Cryptomator, PEFS</td><td>age, GnuPG, CMS</td></tr>
 </tbody>
 </table></div>
-<p>¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration. ⁴ RAID1C recovery descriptor only.</p>
+<p>¹ Active volume or tcplay. ² Original CGD parameters. ³ Requires Cryptomator library integration.</p>
 <p><a href="#file-recipientSet"><code>recipientSet</code></a> writes a new copy for the specified recipients with a fresh content key. For a GnuPG message with only public-key recipients, <code>recipientSet --add</code> keeps the existing recipients, content key and encrypted payload. Earlier copies remain readable with their original credentials.</p>
 <p><code>check</code> covers backup validation, supported image checksums, gocryptfs integrity scans and file or key checks as applicable. Metadata backups exclude payloads. <code>benchmark</code> measures Lurker workflows across methods.</p>
 <h3 id="3-removed-actions">3. Removed actions</h3>
@@ -215,7 +215,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <tr><th scope="col">Action</th><th scope="col">Methods</th><th scope="col">Reason</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row"><code>replaceMember</code></th><td>RAID1C</td><td>RAID administration</td></tr>
 <tr><th scope="row"><code>importKey</code></th><td>GnuPG</td><td>Keyring administration</td></tr>
 <tr><th scope="row"><code>exportRecoveryKey</code></th><td>Cryptomator</td><td>Provider-specific recovery</td></tr>
 <tr><th scope="row"><code>translatePath</code></th><td>gocryptfs</td><td>Filename diagnostics</td></tr>
@@ -240,7 +239,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <p><strong>NetBSD.</strong> <code>CGD</code> is the mapping name. For example, on amd64, <code>cgd0</code> corresponds to <code>RAW_CGD</code> at <code>/dev/rcgd0d</code> and <code>BLOCK_CGD</code> at <code>/dev/cgd0d</code>. <code>PARAMS</code> and <code>NEW_PARAMS</code> are separate private parameter files for the same backing device.</p>
 <p><strong>OpenBSD.</strong> <code>CHUNK</code> and <code>PEER</code> are RAID partitions. The same bioctl command creates or assembles a volume, so verify existing members before unlocking. <code>DISK</code> is the resulting virtual disk name. For a virtual disk named <code>sdN</code>, partition a has raw path <code>/dev/rsdNa</code> (<code>RAW_PART</code>) and block path <code>/dev/sdNa</code> (<code>PART</code>).</p>
 <p><strong>Paths.</strong> <code>SOURCE</code> identifies a backing file, device or volume. <code>TARGET</code> identifies an active vault by its source or mountpoint. Brackets mark optional arguments and a vertical bar separates alternatives.</p>
-<p><strong>Encryption methods.</strong> <code>--method METHOD</code> accepts <code>luks1</code>, <code>luks2</code>, <code>veracrypt</code>, <code>apple</code>, <code>geli</code>, <code>cgd</code>, <code>softraid</code> and <code>raid1c</code> where supported. On macOS <code>apple</code> creates encrypted disk images for files and encrypted APFS volumes for devices. Omit <code>--filesystem</code> for Apple devices. Use stored metadata or an active session when available. A failed LUKS probe cannot identify VeraCrypt. Select <code>--method veracrypt</code> for an unidentified VeraCrypt source and authenticate the header locally. NetBSD CGD requires the original parameters even with <code>--method cgd</code>. An explicit mismatch fails without conversion.</p>
+<p><strong>Encryption methods.</strong> <code>--method METHOD</code> accepts <code>luks1</code>, <code>luks2</code>, <code>veracrypt</code>, <code>apple</code>, <code>geli</code>, <code>cgd</code> and <code>softraid</code> where supported. On macOS <code>apple</code> creates encrypted disk images for files and encrypted APFS volumes for devices. Omit <code>--filesystem</code> for Apple devices. Use stored metadata or an active session when available. A failed LUKS probe cannot identify VeraCrypt. Select <code>--method veracrypt</code> for an unidentified VeraCrypt source and authenticate the header locally. NetBSD CGD requires the original parameters even with <code>--method cgd</code>. An explicit mismatch fails without conversion.</p>
 <p><strong>Credentials.</strong> Each credential is a prompted password or one binary keyfile where supported. <code>--key-file FILE</code> supplies the initial or authorizing credential. <code>--new-key-file FILE</code> supplies the credential being enrolled. Neither option accepts a raw volume key.</p>
 <p><strong>Linux.</strong> Lurker uses the login-user path for eligible VeraCrypt files when the helpers are ready. Other operations request authorization when needed. Authentication failures never trigger an elevated retry. A LUKS <code>--tag TAG</code> identifies a mapping for its lifetime.</p>
 <p><strong>Output.</strong> <code>--json</code> returns structured results without color or secrets. <code>--color auto|always|never</code> controls human-readable output. <code>--help</code> displays command usage.</p>
@@ -259,7 +258,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/geli.md">GELI</a><small>geli / geom eli</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/cgd.md">CGD</a><small>cgdconfig</small></th>
 <th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/softraid.md">softraid CRYPTO</a><small>bioctl</small></th>
-<th scope="col"><a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/softraid.md">softraid RAID1C</a><small>bioctl</small></th>
 </tr></thead><tbody>
 <tr id="vault-create">
 <th scope="row"><code>create</code><small>Initialization</small></th>
@@ -269,7 +267,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <p>Creating a vault on a device erases its contents.</p>
 <p>Initialize the vault and its filesystem. Specify a file size such as <code>4GiB</code> or <code>512MiB</code>. Device creation uses the entire selected device or partition. <code>--force</code> permits replacement of an eligible unmounted file.</p>
 <p>Choose the encryption method with <code>--method</code>, for example <code>--method luks2</code> or <code>--method veracrypt</code>. Select the algorithm with <code>--cipher aes|serpent|twofish</code> and the inner filesystem with <code>--filesystem NAME</code>. Use <code>--key-file FILE</code> for keyfile authentication.</p>
-<p>The host supplies the default method and filesystem. Cipher selection applies to LUKS and VeraCrypt, with AES as the default. OpenBSD RAID1C requires <code>--member PATH</code>.</p>
+<p>The host supplies the default method and filesystem. Cipher selection applies to LUKS and VeraCrypt, with AES as the default.</p>
 </td>
 <td class="method"><ol><li><code>cryptsetup luksFormat <span>--type</span> luks1 DEV</code></li><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mkfs.btrfs /dev/mapper/NAME</code></li><li><code>cryptsetup close NAME</code></li></ol></td>
 <td class="method"><ol><li><code>cryptsetup luksFormat <span>--type</span> luks2 DEV</code></li><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mkfs.btrfs /dev/mapper/NAME</code></li><li><code>cryptsetup close NAME</code></li></ol></td>
@@ -279,7 +277,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>geli init -e AES-XTS -l 256 PROVIDER</code></li><li><code>geli attach PROVIDER</code></li><li><code>newfs -U PROVIDER.eli</code></li><li><code>geli detach PROVIDER</code></li></ol></td>
 <td class="method"><ol><li><code>cgdconfig -g -k argon2id -V ffs -o PARAMS aes-xts 512</code></li><li><code>cgdconfig -V re-enter CGD DEV PARAMS</code></li><li><code>newfs -I -O 2 RAW_CGD</code></li><li><code>cgdconfig -u CGD</code></li></ol></td>
 <td class="method"><ol><li><code>bioctl -c C -l CHUNK softraid0</code></li><li><code>disklabel -E DISK</code></li><li><code>newfs -O 2 RAW_PART</code></li><li><code>bioctl -d DISK</code></li></ol><small>Create partition a for FFS on the new virtual disk in the label editor.</small></td>
-<td class="method"><ol><li><code>bioctl -c 1C -l CHUNK,PEER softraid0</code></li><li><code>disklabel -E DISK</code></li><li><code>newfs -O 2 RAW_PART</code></li><li><code>bioctl -d DISK</code></li></ol><small>Create partition a for FFS on the new virtual mirror in the label editor.</small></td>
 </tr>
 <tr id="vault-open">
 <th scope="row"><code>open</code><small>Closed or unlocked → Mounted</small></th>
@@ -288,7 +285,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <p><code>lurker open --method luks2 vault.img view/</code> mounts the vault at <code>view/</code>. The image stays encrypted.</p>
 <p>Unlock the vault and mount its filesystem. Reuse an unlocked vault where supported. The driver determines write access.</p>
 <p>Use <code>--method METHOD</code> to require a specific encryption method, <code>--key-file FILE</code> for a keyfile or <code>--tag TAG</code> to name a Linux LUKS mapping.</p>
-<p>OpenBSD RAID1C accepts <code>--member PATH</code>. Use <code>--degraded</code> explicitly to recover an existing mirror from one survivor.</p>
 </td>
 <td class="method"><ol><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mount /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
 <td class="method"><ol><li><code>cryptsetup open <span>--type</span> luks DEV NAME</code></li><li><code>mount /dev/mapper/NAME MOUNTPOINT</code></li></ol></td>
@@ -298,7 +294,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>geli attach PROVIDER</code></li><li><code>mount -t ufs PROVIDER.eli MOUNTPOINT</code></li></ol></td>
 <td class="method"><ol><li><code>cgdconfig CGD DEV PARAMS</code></li><li><code>mount -t ffs BLOCK_CGD MOUNTPOINT</code></li></ol></td>
 <td class="method"><ol><li><code>bioctl -c C -l CHUNK softraid0</code></li><li><code>mount -t ffs PART MOUNTPOINT</code></li></ol></td>
-<td class="method"><ol><li><code>bioctl -c 1C -l CHUNK,PEER softraid0</code></li><li><code>mount -t ffs PART MOUNTPOINT</code></li></ol><small>For degraded recovery of an existing mirror, supply only the surviving chunk.</small></td>
 </tr>
 <tr id="vault-no-mount">
 <th scope="row"><code>open --no-mount</code><small>Closed → Unlocked</small></th>
@@ -314,7 +309,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>geli attach PROVIDER</code></td>
 <td class="method"><code>cgdconfig CGD DEV PARAMS</code></td>
 <td class="method"><code>bioctl -c C -l CHUNK softraid0</code></td>
-<td class="method"><code>bioctl -c 1C -l CHUNK,PEER softraid0</code></td>
 </tr>
 <tr id="vault-close">
 <th scope="row"><code>close</code><small>Unlocked or Mounted → Closed</small></th>
@@ -332,7 +326,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>diskutil apfs lockVolume VOLUME</code><strong>Busy mount with --force</strong><code>diskutil unmount force VOLUME</code></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>geli detach [-f] PROVIDER</code></li></ol></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>cgdconfig -u CGD</code></li></ol></td>
-<td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
 <td class="method"><ol><li><code>umount [-f] MOUNTPOINT</code></li><li><code>bioctl -d DISK</code></li></ol></td>
 </tr>
 
@@ -352,7 +345,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>geli list</code></td>
 <td class="method"><code>cgdconfig -lv</code></td>
 <td class="method"><code>bioctl softraid0</code><small>Select CRYPTO volumes.</small></td>
-<td class="method"><code>bioctl softraid0</code><small>Select RAID1C mirrors.</small></td>
 </tr>
 <tr id="vault-addKey">
 <th scope="row"><code>addKey</code><small>LUKS or GELI</small></th>
@@ -369,7 +361,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><ol><li><code>geli dump PROVIDER</code></li><li><code>geli setkey -n N PROVIDER</code></li></ol><small>Choose an unused N. Selecting an occupied slot replaces its credential.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="vault-removeKey">
 <th scope="row"><code>removeKey</code><small>LUKS or GELI</small></th>
@@ -383,7 +374,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method"><ol><li><code>geli attach -C -n K PROVIDER</code></li><li><code>geli delkey -n N PROVIDER</code></li></ol><small>Verify the surviving slot K first. N is the other slot.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
@@ -403,7 +393,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>geli setkey -n N PROVIDER</code><small>Select the occupied slot to replace.</small></td>
 <td class="method"><ol><li><code>cgdconfig -G -k argon2id -o NEW_PARAMS PARAMS</code></li><li><code>cgdconfig -V ffs CGD DEV NEW_PARAMS</code></li><li><code>cgdconfig -u CGD</code></li><li><code>mv NEW_PARAMS PARAMS</code></li></ol><small>For an inactive FFS vault. Replace the file only after a successful check. Old copies still work with the old password.</small></td>
 <td class="method"><code>bioctl -P DISK</code></td>
-<td class="method"><code>bioctl -P DISK</code></td>
 </tr>
 <tr id="vault-testKey">
 <th scope="row"><code>testKey</code><small>Credential check</small></th>
@@ -419,7 +408,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>geli attach -C PROVIDER</code><small>Use -n N to select a specific slot.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="vault-generatePassphrase">
 <th scope="row"><code>generatePassphrase</code><small>Text secret</small></th>
@@ -427,7 +415,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <code>lurker generatePassphrase</code>
 <p>Print a random 43-character unpadded base64url passphrase. Keep the output private. No method is required.</p>
 </td>
-<td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
@@ -451,7 +438,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="vault-metadataDump">
 <th scope="row"><code>metadataDump</code><small>Vault metadata</small></th>
@@ -468,7 +454,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>geli dump PROVIDER</code><small>Two slots, numbered 0 and 1.</small></td>
 <td class="method"><strong>Lurker</strong><small>Read the algorithm, key length and derivation settings from the associated parameters file. Omit secret material.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 </tr>
 <tr id="vault-metadataBackup">
 <th scope="row"><code>metadataBackup</code><small>Recovery metadata</small></th>
@@ -484,7 +469,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>geli backup PROVIDER FILE</code></td>
 <td class="method"><strong>Lurker</strong><small>Save the original <code>.cgdparams</code> including its salt. Keep the password separately.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><strong>Lurker</strong><small>Save the <code>.raid1c.json</code> member descriptor only. Keep both members.</small></td>
 </tr>
 <tr id="vault-metadataRestore">
 <th scope="row"><code>metadataRestore</code><small>Closed vault</small></th>
@@ -500,7 +484,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><code>geli restore FILE PROVIDER</code></td>
 <td class="method"><strong>Lurker</strong><small>Restore the original parameters for this backing device. Generating a new salt changes the derived key.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><strong>Lurker</strong><small>Restore the descriptor for the matching members. This cannot rebuild the mirror.</small></td>
 </tr>
 <tr id="vault-metadataRepair">
 <th scope="row"><code>metadataRepair</code><small>LUKS metadata</small></th>
@@ -510,7 +493,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </td>
 <td class="method"><code>cryptsetup repair --type luks1 DEV</code><small>Correct certain header errors such as invalid offsets for unused keyslots.</small></td>
 <td class="method"><code>cryptsetup repair --type luks2 DEV</code><small>Recover a damaged header from its valid counterpart or recover interrupted reencryption so it can resume. Reencryption recovery requires a passphrase or keyfile.</small></td>
-<td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
@@ -532,7 +514,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
 <td class="method"><strong>Lurker</strong></td>
-<td class="method"><strong>Lurker</strong></td>
 </tr>
 <tr id="vault-check">
 <th scope="row"><code>check</code><small>Read-only checks</small></th>
@@ -549,7 +530,6 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 <td class="method"><strong>Lurker</strong><small>Check saved provider metadata and compare its recorded geometry with the source.</small></td>
 <td class="method"><strong>Lurker</strong><small>Check the saved parameters against the original configuration where available. A valid parameter file alone cannot prove access.</small></td>
 <td class="method empty" aria-label="Outside this method’s scope">—</td>
-<td class="method"><strong>Lurker</strong><small>Match the descriptor to the mirror members. This does not test payload recovery.</small></td>
 </tr>
 </tbody></table></div></section>
 <section id="directory">
@@ -893,7 +873,7 @@ section tbody tr:target > :is(th,td) { background: #fff2ce; box-shadow: inset 0 
 </tbody></table></div></section>
 </main>
 <footer><div class="footnotes">
-<p><strong>Scope.</strong> See the <a href="usage.md#cli">usage guide</a> for installed CLI examples. The <a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/README.md">archived research index</a> covers 15 tools. The tables split LUKS1 from LUKS2 and softraid CRYPTO from RAID1C. DragonFly <a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/tcplay.md">tcplay</a> shares the VeraCrypt column.</p>
+<p><strong>Scope.</strong> See the <a href="usage.md#cli">usage guide</a> for installed CLI examples. The <a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/README.md">archived research index</a> covers 15 tools. The tables split LUKS1 from LUKS2. DragonFly <a href="https://github.com/lurker-security/lurker/blob/301cf3c6fc831b08878396037dda4f5369662099/DIRECTIVES/RESEARCH/encryption-cli/tcplay.md">tcplay</a> shares the VeraCrypt column.</p>
 <p><strong>Reading the commands.</strong> Replace uppercase placeholders with your paths and values. Named algorithms and formats are literal. Native commands use each tool’s own option names and defaults. Availability depends on the installed version and OS. The examples illustrate actions and have not been qualified as storage workflows.</p>
 <p><strong>Current profiles.</strong> Consult the catalogs for <a href="../DIRECTIVES/SPECS/CATALOGS/VAULTS.md">vaults</a>, <a href="../DIRECTIVES/SPECS/CATALOGS/FOLDERS.md">directories</a> and <a href="../DIRECTIVES/SPECS/CATALOGS/FILES.md">files</a>. The comparison and filter work offline.</p>
 </div></footer>

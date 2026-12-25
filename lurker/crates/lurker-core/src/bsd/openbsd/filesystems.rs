@@ -396,7 +396,6 @@ mod tests {
     #[test]
     fn unsupported_create_selections_fail_before_allocation() {
         assert!(validate_filesystem(Some(CreateFilesystem::Btrfs), VolumeType::Softraid).is_err());
-        assert!(validate_filesystem(Some(CreateFilesystem::Ufs1), VolumeType::Raid1c).is_ok());
     }
 
     #[test]

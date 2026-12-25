@@ -239,7 +239,6 @@ impl Drop for Fixture {
 }
 fn create(source: &Path, cipher: CreateCipher, force: bool) -> CommandAction {
     CommandAction::Create(CreateCommand {
-        peer_sources: Vec::new(),
         privilege_mode: PrivilegeMode::Unprivileged,
         target: source.into(),
         size_gb: Some("0.125".into()),
@@ -256,8 +255,6 @@ fn mount(source: &Path, at: &Path) -> CommandAction {
     CommandAction::Mount(MountCommand {
         file_identity: None,
         open_only: false,
-        peer_sources: Vec::new(),
-        allow_degraded: false,
         privilege_mode: PrivilegeMode::Unprivileged,
         source: source.into(),
         mountpoint: at.into(),

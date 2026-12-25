@@ -989,8 +989,6 @@ fn create_common(runtime: &Runtime, c: CreateCommand, output: Output) -> AppResu
                 MountCommand {
                     file_identity: None,
                     open_only: false,
-                    peer_sources: Vec::new(),
-                    allow_degraded: false,
                     privilege_mode: initialize_privilege,
                     source: staging.clone(),
                     mountpoint: mp.clone(),

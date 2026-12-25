@@ -126,7 +126,6 @@ pub fn method_label(method: &str) -> &str {
         "geli" => "GELI",
         "cgd" => "CGD",
         "softraid" => "softraid",
-        "raid1c" => "RAID1C",
         "cryfs" => "CryFS",
         "cryptomator" => "Cryptomator",
         "pefs" => "PEFS",

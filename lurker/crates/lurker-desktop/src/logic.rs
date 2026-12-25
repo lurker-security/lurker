@@ -252,7 +252,7 @@ pub fn select(window: &MainWindow, name: &str, choice: Option<&str>) {
 fn apply_fields(window: &MainWindow, mut fields: Vec<Field>) {
     fields.sort_by_key(|field| match field.key.as_str() {
         "@dest" if field.kind == "mount" => 3,
-        "filesystem" | "cipher" | "force" | "tag" | "degraded" => 2,
+        "filesystem" | "cipher" | "force" | "tag" => 2,
         "key-slot" | "new-key-slot" | "upgrade-kdf" => 1,
         _ => 0,
     });
@@ -356,12 +356,6 @@ pub(super) fn form(a: Action, tab: i32, m: &str) -> Vec<Field> {
     }
     if matches!(a, Create) && !directory {
         add("size", "Size", "size", "e.g. 1.5")
-    }
-    if m == "raid1c" && a.spec().accepts("member") {
-        add("member", "Second member", "file", "Mirror member path")
-    }
-    if m == "raid1c" && a.spec().accepts("degraded") {
-        add("degraded", "Recovery", "flag", "Allow a degraded mirror")
     }
     if a.spec().accepts("tag")
         && tab == 0

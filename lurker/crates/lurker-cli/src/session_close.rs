@@ -183,7 +183,6 @@ mod tests {
                 VolumeType::Cryptomator,
                 VolumeType::Pefs,
                 VolumeType::Softraid,
-                VolumeType::Raid1c,
                 VolumeType::Veracrypt,
             ] {
                 assert_eq!(

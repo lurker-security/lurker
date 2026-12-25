@@ -117,7 +117,6 @@ fn bad(action: CommandAction) -> OperationResponse {
 const PASSWORD: &str = "Lurker integration p@ssphrase 你好 123456789!";
 fn create(target: &Path, kind: SourceKind, ty: VolumeType, cipher: CreateCipher) -> CommandAction {
     CommandAction::Create(CreateCommand {
-        peer_sources: Vec::new(),
         privilege_mode: lurker_core::PrivilegeMode::Privileged,
         target: target.into(),
         size_gb: (kind == SourceKind::File).then(|| "0.25".into()),
@@ -134,8 +133,6 @@ fn mount(source: &Path, at: &Path, ty: VolumeType, tag: Option<&str>) -> Command
     CommandAction::Mount(MountCommand {
         file_identity: None,
         open_only: false,
-        peer_sources: Vec::new(),
-        allow_degraded: false,
         privilege_mode: lurker_core::PrivilegeMode::Privileged,
         source: source.into(),
         mountpoint: at.into(),

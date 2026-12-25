@@ -209,10 +209,6 @@ mod tests {
         assert_eq!(Fs::for_vault("macos", Apple, Block), [Fs::Apfs]);
         assert!(Fs::for_vault("linux", Gocryptfs, SourceKind::Directory).is_empty());
         assert!(Fs::for_vault("netbsd", Veracrypt, File).is_empty());
-        assert_eq!(
-            Fs::for_vault("openbsd", Raid1c, File),
-            Fs::for_vault("openbsd", Softraid, File)
-        );
         for (os, method) in [("openbsd", Softraid), ("freebsd", Geli)] {
             assert_eq!(
                 Fs::for_vault(os, method, File),

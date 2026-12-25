@@ -48,7 +48,6 @@ pub(super) fn create(c: CreateCommand, output: Output) -> AppResult<()> {
         backend: VolumeType::Veracrypt,
         source,
         create_target: None,
-        peer_sources: Vec::new(),
         veracrypt_proof: None,
         identity,
         physical: Some(physical),
@@ -59,8 +58,6 @@ pub(super) fn create(c: CreateCommand, output: Output) -> AppResult<()> {
         freebsd_guardian: None,
         #[cfg(target_os = "openbsd")]
         openbsd_detach: None,
-        #[cfg(target_os = "openbsd")]
-        mirror: None,
         mapped: None,
         mounted: None,
         intended_mountpoint: None,
