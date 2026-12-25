@@ -79,6 +79,30 @@ class LinuxLuks1ProfileControls(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'metadata changed'):
                     read_luks1_profile(stream.fileno(), cipher='aes')
 
+    def test_only_a_mounted_payload_can_change_image_times_between_header_reads(self):
+        from lurker_lab.suites.linux.linux_storage_identity import read_storage_luks_profile
+
+        with tempfile.TemporaryFile() as stream:
+            stream.write(header('aes'))
+            stream.truncate(536870912)
+            stream.flush()
+            descriptor = stream.fileno()
+            read = os.pread
+
+            def writeback(fd, size, offset):
+                os.pwrite(fd, b'x', 4 * 1024 * 1024)
+                stamp = os.fstat(fd).st_mtime_ns + 1000000000
+                os.utime(fd, ns=(stamp, stamp))
+                return read(fd, size, offset)
+
+            with patch('os.pread', side_effect=writeback):
+                with self.assertRaisesRegex(ValueError, 'image changed'):
+                    read_luks1_profile(descriptor, cipher='aes')
+                self.assertEqual(read_storage_luks_profile(descriptor, 'luks1')[1]['payload_offset'], 2097152)
+            raw = read(descriptor, 592, 0)
+            with patch('os.pread', side_effect=(raw, raw[:-1] + b'X')), self.assertRaisesRegex(ValueError, 'metadata changed'):
+                read_storage_luks_profile(descriptor, 'luks1')
+
     def test_dragonfly_partition_uses_its_exact_aligned_extent(self):
         packet = header('aes')
         packet[72:78] = b'sha256'

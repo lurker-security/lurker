@@ -58,7 +58,7 @@ def decode_luks1_profile(header, source_bytes, cipher, *, system='Linux', source
             'uuid': identifier, 'invocation_policy_proven': False}
 
 
-def read_luks1_profile(descriptor, *, cipher, system='Linux'):
+def read_luks1_profile(descriptor, *, cipher, system='Linux', live_payload=False):
     import os
     import stat
 
@@ -72,8 +72,10 @@ def read_luks1_profile(descriptor, *, cipher, system='Linux'):
     after = os.fstat(descriptor)
 
     def identity(info):
+        # A mounted filesystem can flush payload writes between the two header reads.
+        times = () if live_payload else (info.st_mtime_ns, info.st_ctime_ns)
         return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
-                info.st_size, info.st_nlink, info.st_mtime_ns, info.st_ctime_ns)
+                info.st_size, info.st_nlink, times)
 
     if identity(before) != identity(after):
         raise ValueError('LUKS1 image changed during its profile observation')

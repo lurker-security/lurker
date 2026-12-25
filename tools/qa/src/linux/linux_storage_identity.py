@@ -230,7 +230,7 @@ def read_storage_luks_profile(source, luks_format):
     if luks_format == 'tcrypt':
         return {'format': 'tcrypt'}, read_tcrypt_geometry(source)
     if luks_format == 'luks1':
-        profile = read_luks1_profile(source, cipher='aes')
+        profile = read_luks1_profile(source, cipher='aes', live_payload=True)
         return {'format': 'luks1', 'uuid': profile['uuid']}, profile
     return luks2_header_identity(source), read_luks2_profile(source)
 
