@@ -43,8 +43,7 @@ class SQLiteRecipeControls(unittest.TestCase):
             selected = storage_case_recipe(host, 'R01')
             selected['parameters']['profile']['backend'] = 'changed'
             self.assertEqual(storage_smoke_recipe(host, 'S03'), original)
-            for identifier in ('S03', 'S04'):
-                self.assertEqual(storage_case_recipe(host, identifier), storage_smoke_recipe(host, identifier))
+            self.assertEqual(storage_case_recipe(host, 'S03'), original)
             with self.assertRaises(ValueError): storage_case_recipe(host, 'R02')
 
     def test_unimplemented_native_adapters_cannot_select_r01(self):

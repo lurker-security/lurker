@@ -8,12 +8,12 @@ from lurker_lab.suites.storage.storage_recipe import storage_command_assertions
 def netbsd_ntfs_recipe():
     assertions = [assertion(name) for name in ("installed-artifact-match", "ntfs-prerequisites-ready",
                                                "storage-inventory-readable", "fixture-admitted")]
-    assertions += storage_command_assertions("cli", "create")
+    assertions += storage_command_assertions("create")
     assertions.append(assertion("source-and-disklabel-verifier-match"))
-    assertions += storage_command_assertions("cli", "open-write")
+    assertions += storage_command_assertions("open-write")
     assertions += [assertion(name) for name in ("original-cgd-ntfs-mount", "ntfs-fixed-owner-mode",
                                                "ntfs-named-acl-unsupported")]
-    assertions += storage_command_assertions("cli", "close-write")
+    assertions += storage_command_assertions("close-write")
     assertions += [assertion(name) for name in ("native-resources-released", "native-inventory-restored", "cleanup-complete")]
     profile = default_storage_profile("netbsd") | {"filesystem": "ntfs", "native_filesystem": "puffs|perfuse|fuseblk"}
     return {"schema": 1, "key": "netbsd/N03/cgd/ntfs/container/file/mixed/cli/passphrase/aes/default",

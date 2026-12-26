@@ -130,17 +130,13 @@ class StorageFixture:
             return value
         self.case.guard()
         actions = STORAGE_OBSERVATIONS | {'retire'}
-        preserve = (action == 'preserve-stage' and cleanup and self.identity.system == 'Linux'
-                    and self.case.recipe['id'] == 'S04' and self.case.status == 'FAIL')
-        if preserve:
-            actions.add(action)
         resources = vars(self.case).get('resources')
         observing_exit = (resources is not None and resources.storage is self
                           and resources.record['phase'] == 'releasing'
                           and action in {'bind-source', 'observe-open-write', 'observe-open-append', 'observe-open-verify'})
         if (action not in actions or (self.uncertain and action!='inspect') or self.case.retained
                 or self.case.status not in ({'PASS','FAIL'} if cleanup else {'PASS'})
-                or (cleanup and not preserve and not observing_exit and action not in {
+                or (cleanup and not observing_exit and action not in {
                     'inspect', 'verify-closed', 'observe-close-write', 'observe-close-append', 'observe-close-verify', 'retire'})):
             raise ValueError('installed storage fixture cannot change or replay an uncertain operation')
         if self.state is None and action!='prepare' and not (action=='inspect' and self.sequence>0):
@@ -170,7 +166,7 @@ class StorageFixture:
                 raise ValueError('fixture observation changed its original ownership or paths')
             expected_status=('prepared' if action=='prepare' else 'closed' if action in {'bind-source','verify-closed'} or action.startswith('observe-close-')
                              else 'open' if action.startswith('observe-open-')
-                             else 'retired' if action=='retire' or preserve else state['status'])
+                             else 'retired' if action=='retire' else state['status'])
             if state['status']!=expected_status:raise ValueError('fixture observation differs from its requested transition')
             if self.claim is not None:
                 self.validate_claim_binding(action, claim, state)
@@ -256,8 +252,6 @@ class LinuxStorageFixture(StorageFixture):
                                                     luks_format=self.luks_format, configured_close=self.configured_close)
 
     def request_extra(self, action):
-        if action == 'preserve-stage' and self.case.recipe['id'] == 'S04':
-            return {'failed_source': self.failed_source}
         if self.metadata_profile is not None:
             return {'metadata_profile': self.metadata_profile}
         return {} if self.filesystem_route is None else {'filesystem':self.filesystem_route}

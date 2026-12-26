@@ -3,7 +3,7 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.storage.storage_commands import (STORAGE_COMMANDS, default_storage_profile,
-                                               storage_cli_command, storage_helper_request, storage_paths)
+                                               storage_cli_command, storage_paths)
 
 
 class StorageCommandControls(unittest.TestCase):
@@ -31,18 +31,6 @@ class StorageCommandControls(unittest.TestCase):
             for action in STORAGE_COMMANDS:
                 argv=storage_cli_command(host,'/installed/lurker',action,image,point)
                 self.assertNotIn('--force',argv);self.assertNotIn('--filesystem',argv);self.assertNotIn('--readonly',argv)
-
-    def test_helper_body_contains_exact_private_credential_and_no_access_selector(self):
-        secret=b'Private-Storage-Secret-3007';image='/private/vault.img';point='/protected/case/mount'
-        for host in HOST_IDS:
-            created=storage_helper_request(host,'create',image,point,secret)
-            self.assertEqual((created['passphrase'],created['force'],created['filesystem']),(secret.decode(),False,None))
-            self.assertEqual(created['volume_type'],default_storage_profile(host)['backend'])
-            reopened=storage_helper_request(host,'open-append',image,point,secret)
-            self.assertEqual(reopened['volume_type'],'auto');self.assertNotIn('readonly',reopened)
-            closed=storage_helper_request(host,'close-verify',image,point)
-            self.assertNotIn('passphrase',closed)
-            with self.assertRaises(ValueError):storage_helper_request(host,'close-verify',image,point,secret)
 
     def test_create_selects_the_assigned_backend_and_inner_filesystem(self):
         for host, backend, filesystem in (("ubuntu", "luks", "ufs1"), ("fedora", "luks", "ufs2"),
@@ -77,11 +65,9 @@ class StorageCommandControls(unittest.TestCase):
                                            '/private/image', '/fixture/mount', open_backend='veracrypt')
                 self.assertEqual(argv[2:-2], ['--method', 'veracrypt', '--mode', 'privileged'])
 
-    def test_unsafe_paths_unknown_actions_and_invalid_credentials_are_refused(self):
+    def test_unsafe_paths_and_unknown_actions_are_refused(self):
         for image,point in (('/dev/loop0','/mount'),('/tmp/../vault','/mount'),('/vault','/vault/mount'),
                             ('relative','/mount'),('//vault','/mount'),('/vault','/'),('/vault\n','/mount')):
             with self.assertRaises(ValueError):storage_paths(image,point)
-        for secret in (None,b'tiny',b'Bad-Credential-\n-3007',b'x'*65):
-            with self.assertRaises(ValueError):storage_helper_request('debian','create','/vault','/mount',secret)
         with self.assertRaises(ValueError):storage_cli_command('debian','/installed/lurker','force-close','/vault','/mount')
         with self.assertRaises(ValueError):default_storage_profile('unknown')

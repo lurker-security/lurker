@@ -14,11 +14,11 @@ PROFILE = {'format': 'softraid', 'version': 6, 'member_count': 1, 'member_index'
 def openbsd_softraid_metadata_recipe():
     host = 'openbsd'
     checks = [assertion(name) for name in ('installed-artifact-match', 'storage-inventory-readable', 'source-parent-admitted')]
-    checks.extend(storage_command_assertions('cli', 'create'))
+    checks.extend(storage_command_assertions('create'))
     checks.extend((assertion('created-source-owned'), assertion('native-profile-match')))
-    checks.extend(storage_command_assertions('cli', 'open-write'))
+    checks.extend(storage_command_assertions('open-write'))
     checks.append(assertion('original-ffs2-authenticated'))
-    checks.extend(storage_command_assertions('cli', 'close-write'))
+    checks.extend(storage_command_assertions('close-write'))
     checks.extend(assertion(name) for name in ('original-resources-released', 'native-profile-stable',
                                               'native-inventory-restored', 'cleanup-complete'))
     return {'schema': 1, 'key': 'openbsd/V09/softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default',

@@ -1,1 +1,1 @@
-"""macOS package, desktop and storage checks."""
+"""macOS package and CLI storage checks."""

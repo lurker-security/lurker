@@ -1,4 +1,4 @@
-"""Frozen S03/S04 default-container commands; private helper bodies stay in memory."""
+"""Frozen CLI vault commands."""
 
 from pathlib import PurePosixPath
 
@@ -131,20 +131,3 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
         backend=profile['backend'] if action=='open-write' or host=='netbsd' else 'auto'
         return [binary,'mount',*method_options(backend),image,mountpoint]
     return [binary,'close',mountpoint]
-
-
-def storage_helper_request(host, action, image, mountpoint, passphrase=None):
-    profile=default_storage_profile(host);storage_paths(image,mountpoint)
-    if action not in STORAGE_COMMANDS:raise ValueError('unknown default-container helper action')
-    if action.startswith('close-'):
-        if passphrase is not None:raise ValueError('normal helper close must not carry a credential')
-        return {'action':'unmount','privilege_mode':'privileged','target':mountpoint,'tag':None,'volume_type':'auto'}
-    if (type(passphrase) is not bytes or not 16<=len(passphrase)<=64
-            or any(char<32 or char>126 for char in passphrase)):
-        raise ValueError('storage smoke requires a private printable passphrase')
-    common={'privilege_mode':'privileged','passphrase':passphrase.decode('ascii'),'keyfile':None}
-    if action=='create':
-        return common|{'action':'create','target':image,'size_gb':profile['size_gb'],'force':False,
-                       'source_kind':'file','volume_type':profile['backend'],'cipher':'aes','filesystem':None}
-    return common|{'action':'mount','source':image,'mountpoint':mountpoint,'tag':None,
-                   'volume_type':profile['backend'] if action=='open-write' else 'auto'}

@@ -108,7 +108,7 @@ def storage_options_recipe(host):
     profile = default_storage_profile(host)
     privilege = 'login-user' if host == 'macos' else 'mixed'
     assertions = [assertion('installed-artifact-match'), assertion('storage-inventory-readable'),
-                  assertion('options-file-fixture-ready'), *storage_command_assertions('cli', 'create'),
+                  assertion('options-file-fixture-ready'), *storage_command_assertions('create'),
                   assertion('options-original-file-closed')]
     diagnostics = {'readonly': {'removed-option': READ_ONLY}}
     directory = None

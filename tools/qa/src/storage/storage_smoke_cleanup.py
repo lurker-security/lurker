@@ -1,7 +1,6 @@
 """Retire only the original observed native smoke fixture; never extend its assertions."""
 
 import os
-from pathlib import Path
 import platform
 
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
@@ -96,9 +95,9 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
     if (identity.system not in {'Linux','FreeBSD','NetBSD','OpenBSD','DragonFly'} or platform.system()!=identity.system
             or identity.uid!=os.getuid() or os.geteuid()!=os.getuid()
             or os.geteuid()==0 or case.status not in {'PASS','FAIL'}
-            or case.recipe.get('operation') not in {'cli-storage','helper-storage','sqlite-profile',
+            or case.recipe.get('operation') not in {'cli-storage','sqlite-profile',
                                                       'linux-ufs1-file','fedora-ufs2-namespace','freebsd-geli-profile',
-                                                      'debian-ufs2-helper','linux-ufs2-namespace','linux-luks-metadata',
+                                                      'linux-ufs2-namespace','linux-luks-metadata',
                                                       'storage-option-refusal',
                                                       NETBSD_CGD_METADATA, VERACRYPT_OPERATION,
                                                       DRAGONFLY_LUKS1_PROFILE, OPENBSD_SOFTRAID_METADATA}
@@ -131,22 +130,12 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
                     result=frontend.cleanup_close(phase)
                     good=(result.get('status')=='completed' and result.get('exit')==0 and result.get('retained') is False
                           and result.get('protocol_valid') is True and not case.retained)
-                    if case.recipe['parameters']['frontend']=='helper':
-                        response=result.get('response',{})
-                        good=good and all(response.get(name) is True for name in ('response_valid','ok','error_absent','stderr_empty'))
                     facts['close_completed']=bool(good)
                     if not good:raise ValueError('original ordinary storage cleanup did not complete')
                     fixture.call('observe-close-'+phase,cleanup=True)
                 if fixture.state['status'] not in {'prepared','closed'}:
                     raise ValueError('storage cleanup cannot retire an open or uncertain fixture')
-                action = 'retire'
-                if (identity.system == 'Linux' and case.recipe.get('id') == 'S04'
-                        and case.status == 'FAIL' and fixture.state['status'] == 'prepared'
-                        and getattr(frontend, 'failed_source', None)
-                        and any(Path(fixture.claim['source_parent']).iterdir())):
-                    action = 'preserve-stage'
-                    fixture.failed_source = frontend.failed_source
-                retired = fixture.call(action, cleanup=True)
+                retired = fixture.call('retire', cleanup=True)
                 facts['retired']=retired['state']['status']=='retired' and not fixture.uncertain and not case.retained
             else:facts['no_fixture_created']=True
             if not case.retained and (unused or facts['retired']):

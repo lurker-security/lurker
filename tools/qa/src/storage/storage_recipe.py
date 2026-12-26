@@ -1,7 +1,6 @@
-"""S03/S04 frozen lifecycle expectations; registration requires every native adapter."""
+"""CLI frozen lifecycle expectations; registration requires every native adapter."""
 
 from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX_VAULTS, assertion, key_for
-from lurker_lab.suites.interfaces.helper_protocol import helper_capabilities
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .payload_spec import storage_sources
@@ -75,11 +74,6 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     if identifier == 'L05':
         from lurker_lab.suites.linux.linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
         return linux_ufs2_namespace_recipe(host)
-    if identifier == 'D02':
-        from lurker_lab.suites.linux.debian_ufs2_recipe import debian_ufs2_recipe
-        if host != 'debian':
-            raise ValueError('D02 requires its assigned Debian host')
-        return debian_ufs2_recipe()
     if identifier == 'D05':
         from lurker_lab.suites.linux.opensuse_ufs2_recipe import opensuse_ufs2_recipe
         return opensuse_ufs2_recipe(host)
@@ -169,41 +163,33 @@ def ufs1_file_recipe(host, identifier, key, suite, package_format):
 
 def storage_smoke_key(host, identifier):
     profile=default_storage_profile(host)
-    if identifier not in {'S03','S04'}:raise ValueError('unknown default-container smoke case')
+    if identifier != 'S03':
+        raise ValueError('unknown default-container smoke case')
     values=dict.fromkeys(DIMENSIONS,'none')
     values.update(backend=profile['backend'],filesystem=profile['filesystem'],role='container',source='file',
-                  privilege='login-user' if host=='macos' else 'mixed',frontend='cli' if identifier=='S03' else 'helper',
+                  privilege='login-user' if host=='macos' else 'mixed',frontend='cli',
                   credential='passphrase',cipher='aes',variant='default')
     key='/'.join((host,identifier,*(values[name] for name in DIMENSIONS)))
     case_key(key)
     return key
 
 
-def storage_command_assertions(frontend, label):
-    if frontend not in {'cli','helper'}:raise ValueError('unknown installed storage frontend')
-    result=[assertion(label+'-installed-source-match'),assertion(label+'-completed'),
-            assertion(label+'-private-protocol-valid'),assertion(label+'-exit',0)]
-    if frontend=='helper':
-        result += [assertion(label+'-'+name) for name in ('response-json-valid','response-ok','response-error-absent','stderr-empty')]
-    return result
+def storage_command_assertions(label):
+    return [assertion(label + '-installed-source-match'), assertion(label + '-completed'),
+            assertion(label + '-private-protocol-valid'), assertion(label + '-exit', 0)]
 
 
 def storage_smoke_recipe(host, identifier):
     profile=default_storage_profile(host);key=storage_smoke_key(host,identifier)
-    helper=identifier=='S04';frontend='helper' if helper else 'cli'
     steps=[assertion('installed-artifact-match')]
-    if helper:steps.append(assertion('installed-helper-admitted'))
     steps += [assertion(name) for name in ('pinned-inputs-match','storage-inventory-readable',
                                           'source-parent-admitted','mountpoint-admitted')]
-    if helper:
-        steps += [assertion('capabilities-completed'),assertion('capabilities-exit',0),
-                  assertion('capabilities-json-valid'),assertion('capabilities-match')]
-    steps += storage_command_assertions(frontend,'create')
+    steps += storage_command_assertions('create')
     steps.append(assertion('created-source-owned'))
     if host != 'openbsd':
         steps.append(assertion('created-backend-match'))
     for phase in ('write','append','verify'):
-        steps += storage_command_assertions(frontend,'open-'+phase)
+        steps += storage_command_assertions('open-'+phase)
         steps += [assertion('open-'+phase+'-'+name) for name in
                   ('source-chain-match','mount-identity-match','caller-match','writable')]
         steps += [assertion('payload-'+phase+'-'+action) for action in payload_actions(phase)]
@@ -211,20 +197,19 @@ def storage_smoke_recipe(host, identifier):
         if phase=='write':
             steps += [assertion('namespace-'+action) for action in NAMESPACE_ACTIONS]
             steps += [assertion('namespace-source-chain-stable')]
-        steps += storage_command_assertions(frontend,'close-'+phase)
+        steps += storage_command_assertions('close-'+phase)
         steps += [assertion('close-'+phase+'-'+name) for name in ('original-processes-terminal','native-resources-released')]
     steps += [assertion(name) for name in ('source-identity-stable','installed-source-unchanged',
                                           'native-inventory-restored','cleanup-complete')]
-    parameters={'profile':profile,'inputs':storage_sources(),'frontend':frontend,
-                'create_selection':'explicit-native-helper' if helper else 'implicit-native-cli',
+    parameters={'profile':profile,'inputs':storage_sources(),'frontend':'cli',
+                'create_selection':'implicit-native-cli',
                 'first_open_selection':'explicit-native','reopen_selection':'auto',
                 'credential_generation':'url-safe-random-32-bytes','credential_storage':'memory-only',
-                'input_channel':'private-json-pipe' if helper else 'private-hidden-terminal',
+                'input_channel':'private-hidden-terminal',
                 'output_policy':'withhold','force':False,'filesystem_option':None,
                 'access_mode_option':None,'namespace':True,'payload_phases':['write','append','verify']}
-    if helper:parameters['capabilities']=helper_capabilities(profile['system'])
     return {'schema':1,'key':key,'id':identifier,'host':host,'suite':'smoke',
-            'operation':'helper-storage' if helper else 'cli-storage','artifact_kind':'installed',
+            'operation':'cli-storage','artifact_kind':'installed',
             'timeout_seconds':7200,'requires':[key_for(host,'B05')],'fixture':'encrypted-file',
             'privilege':'login-user' if host=='macos' else 'mixed','phase':'exercise',
             'cleanup':'release-owned-storage','parameters':parameters,'assertions':steps}

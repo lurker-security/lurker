@@ -37,7 +37,7 @@ def _profile(filesystem, key, identifier, suite):
                        'private_diagnostics': {'create': dict(CREATE_DIAGNOSTICS)}},
         'assertions': [
             assertion('installed-artifact-match'), assertion('storage-inventory-readable'),
-            assertion('source-parent-admitted'), *storage_command_assertions('cli', 'create'),
+            assertion('source-parent-admitted'), *storage_command_assertions('create'),
             assertion('created-source-owned'), assertion('geli-sector-bytes', 4096 if filesystem == 'ufs2' else FILESYSTEMS[filesystem]),
             assertion('geli-cipher', 'aes-xts'), assertion('geli-key-bits', 256),
             assertion('geli-iterations', 600000), assertion('geli-metadata-checksum-valid'),

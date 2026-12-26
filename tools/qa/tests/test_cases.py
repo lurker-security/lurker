@@ -75,16 +75,14 @@ class CaseExecutionTests(unittest.TestCase):
         log = self.root / "observed.log"
         log.write_bytes(b"no outcome")
         inputs = SimpleNamespace(tools={"python": sys.executable}, tools_archive=None, tools_sha256=None)
-        for index, method in enumerate(("terminal_operation", "private_json_operation")):
-            case = Case(self.plan, self.row, self.recipe, "1"*64, self.root / f"results{index}", self.root / f"work{index}")
-            result = dict(status="observer-timeout", retained=True, process={"pid": 1}, guardian={"pid": 2}, log=str(log))
-            function = "execute_terminal" if index == 0 else "execute_private_json"
-            with patch("lurker_lab.suites.cases." + function, return_value=result):
-                record = case.run(lambda c: getattr(c, method)("probe", [], self.root, {}, inputs, *([[], []] if index == 0 else [{}])),
-                                  report_script_errors=True)
-            self.assertEqual(record["steps"], [])
-            self.assertTrue(case.retained)
-            self.assertEqual(qa_outcome(CaseResult(self.row["key"], record["status"], record["reason"])).status, "ERROR")
+        case = self.case()
+        result = dict(status="observer-timeout", retained=True, process={"pid": 1}, guardian={"pid": 2}, log=str(log))
+        with patch("lurker_lab.suites.cases.execute_terminal", return_value=result):
+            record = case.run(lambda c: c.terminal_operation("probe", [], self.root, {}, inputs, [], []),
+                              report_script_errors=True)
+        self.assertEqual(record["steps"], [])
+        self.assertTrue(case.retained)
+        self.assertEqual(qa_outcome(CaseResult(self.row["key"], record["status"], record["reason"])).status, "ERROR")
 
     def test_unconfirmed_qa_cleanup_is_script_error_after_passing_assertions(self):
         self.plan["schema"] = 3

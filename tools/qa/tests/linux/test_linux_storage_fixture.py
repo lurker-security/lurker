@@ -11,7 +11,6 @@ import uuid
 
 from lurker_lab.suites.linux.linux_storage_fixture import (administrator_storage_fixture_source,storage_fixture_operation,
                                                     storage_fixture_directories)
-from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.common.mount_paths import mount_root_metadata
 
 
@@ -67,42 +66,6 @@ class StorageFixtureControls(unittest.TestCase):
         with self.assertRaises(ValueError):self.action('prepare')
         with self.assertRaises(ValueError):self.action('retire')
         self.assertEqual(image.read_bytes(),b'preserve');self.release.assert_not_called()
-
-    def test_failed_helper_stage_is_preserved_only_after_native_release(self):
-        claim = self.action("prepare")["claim"]
-        folder = Path(claim["source_parent"]) / ".lurker-vault-1aBc23"
-        folder.mkdir(mode=0o700)
-        stage = folder / "container"
-        stage.write_bytes(b"private")
-        module = "lurker_lab.suites.linux.linux_storage_fixture."
-        def root_file(info):
-            return storage_source_record(info) | {"gid": 0, "uid": 0}
-        record = root_file(stage.stat())
-        with (patch(module + "vault_stage", return_value=(str(stage), record)),
-              patch(module + "storage_source_record", side_effect=root_file)):
-            with self.assertRaisesRegex(ValueError, "differs from"):
-                storage_fixture_operation(self.request | {"action": "preserve-stage", "failed_source": record | {"inode": 3}})
-            self.assertTrue(stage.exists())
-            self.release.side_effect = ValueError("active")
-            with self.assertRaisesRegex(ValueError, "active"):
-                self.action("preserve-stage")
-            self.assertTrue(stage.exists())
-            self.release.side_effect = None
-            result = storage_fixture_operation(self.request | {"action": "preserve-stage", "failed_source": record})
-        self.assertEqual(result["state"]["status"], "retired")
-        preserved = folder.parent.parent / "journal/failed-create/container"
-        self.assertEqual(preserved.read_bytes(), b"private")
-        self.assertEqual(preserved.stat().st_ino, record["inode"])
-        self.assertFalse(Path(claim["source_parent"]).exists())
-
-    def test_arbitrary_unpublished_file_cannot_enter_the_journal(self):
-        claim = self.action("prepare")["claim"]
-        path = Path(claim["image"])
-        path.write_bytes(b"private")
-        with self.assertRaises(ValueError):
-            self.action("preserve-stage")
-        self.assertEqual(path.read_bytes(), b"private")
-        self.release.assert_not_called()
 
     def test_binding_requires_released_original_source_and_cannot_repeat(self):
         claim,profile=self.bind()

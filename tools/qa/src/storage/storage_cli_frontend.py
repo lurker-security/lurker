@@ -40,7 +40,7 @@ def linux_installed_lease_tools(state,binary):
 
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner):
-        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','R01','R04','R07','R08','D02','D04','D05',
+        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','R01','R04','R07','R08','D04','D05',
                                          'L03','L05','N01','N03',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         parameters = case.recipe['parameters']
@@ -72,7 +72,7 @@ class CliStorageFrontend:
         self.binding=None;self.source_binding=None;self.last_dispatched=None
 
     def cleanup_close(self,phase):
-        return cleanup_storage_close(self,phase,'cli')
+        return cleanup_storage_close(self, phase)
 
     def command_argv(self, action, image, mountpoint, *, configured_close=True):
         argv = storage_cli_command(self.identity.host_id, self.binary, action, image, mountpoint,
@@ -114,8 +114,6 @@ class CliStorageFrontend:
 
     def command(self, action, image, mountpoint, passphrase=None, *, source=None, keyfile=None):
         self.case.guard()
-        if self.case.recipe['id'] == 'D02' and action != 'create':
-            raise ValueError('D02 opens and closes storage through the installed helper')
         if self.case.recipe['id'] == 'V08' and action != 'create':
             raise ValueError('V08 uses only credential-free refusal requests after creation')
         if self.case.recipe['operation'] == CGD_METADATA and action != 'create':
@@ -123,7 +121,7 @@ class CliStorageFrontend:
         if (self.case.status!='PASS' or self.case.retained or self.next_action>=len(STORAGE_COMMANDS)
                 or action!=STORAGE_COMMANDS[self.next_action]):
             raise ValueError('CLI storage command changed its admitted lifecycle order')
-        assertions=storage_command_assertions('cli',action);offset=len(self.case.steps)
+        assertions=storage_command_assertions(action);offset=len(self.case.steps)
         if action_steps(self.case.recipe['assertions'][offset:offset+len(assertions)]) != action_steps(assertions):
             raise ValueError('CLI storage attempted a command before its required native assertions')
         argv=self.command_argv(action,image,mountpoint)

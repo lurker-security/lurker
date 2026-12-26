@@ -1,4 +1,4 @@
-"""Run the installed Mac CLI and helper storage lifecycle on native APFS."""
+"""Run the installed Mac CLI storage lifecycle on native APFS."""
 
 import hashlib
 import os
@@ -21,7 +21,6 @@ from lurker_lab.suites.storage.mounted_sqlite import sqlite_mount_actions
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, grant_directories
 from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
 from lurker_lab.suites.storage.storage_cli_frontend import CliStorageFrontend
-from lurker_lab.suites.storage.storage_helper_frontend import HelperStorageFrontend
 from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 from lurker_lab.suites.storage.storage_smoke import storage_original_command_terminal
 
@@ -30,9 +29,8 @@ class MacStorageLifecycle(MacImageLifecycle):
     def __init__(self, case, inputs, identity, state, owner, archive):
         self.case, self.inputs, self.identity, self.state = case, inputs, identity, state
         self.environment = private_environment(case, inputs)
-        self.helper = case.recipe['id'] == 'S04'
         self.sqlite = case.recipe['id'] == 'R01'
-        self.frontend = self.admit_frontend(owner)
+        self.frontend = CliStorageFrontend(case, inputs, identity, state, self.environment, owner=owner)
         self.profile_identity = None
         if self.sqlite:
             require_sqlite_runtime(case, inputs, self.environment)
@@ -43,10 +41,6 @@ class MacStorageLifecycle(MacImageLifecycle):
         self.mountpoint = str(self.source.with_name('mnt'))
         self.source_identity = self.volume = self.open_phase = None
         self.original_volume_uuid = None
-
-    def admit_frontend(self, owner):
-        frontend = HelperStorageFrontend if self.helper else CliStorageFrontend
-        return frontend(self.case, self.inputs, self.identity, self.state, self.environment, owner=owner)
 
     def prepare(self):
         case = self.case
@@ -131,8 +125,7 @@ class MacStorageLifecycle(MacImageLifecycle):
             if self.volume is None or self.open_phase is None or self.observe('owned-mounted', cleanup=True) != self.volume:
                 return {'clean': False, 'problem': 'native Mac storage ownership unresolved'}
             result = self.frontend.cleanup_close(self.open_phase)
-            if (not storage_original_command_terminal(result) or not self.detached('cleanup-detached', cleanup=True)
-                    or self.helper and result['response'].get('ok') is not True):
+            if not storage_original_command_terminal(result) or not self.detached('cleanup-detached', cleanup=True):
                 return {'clean': False, 'problem': 'native Mac storage release unresolved'}
         result = cleanup_private_trees(self.case)
         return result | {'inventory_restored': True}
@@ -168,8 +161,6 @@ class MacStorageLifecycle(MacImageLifecycle):
 
     def exercise(self):
         case = self.case
-        if self.helper:
-            self.frontend.capabilities()
         secret = secrets.token_urlsafe(32).encode('ascii')
         self.frontend.command('create', str(self.source), self.mountpoint, secret)
         self.bind_created_image()
@@ -210,7 +201,7 @@ class MacStorageLifecycle(MacImageLifecycle):
 
 
 def macos_storage_smoke(case, inputs, identity, state, archive, owner):
-    if case.recipe['id'] not in {'S03', 'S04', 'R01'}:
+    if case.recipe['id'] not in {'S03', 'R01'}:
         raise ValueError('Mac native storage requires an assigned default-image case')
     expected = storage_case_recipe('macos', case.recipe['id'])
     if (case.recipe != expected or case.planned['key'] != expected['key'] or case.status != 'PASS' or case.retained

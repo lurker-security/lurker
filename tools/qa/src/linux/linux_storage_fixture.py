@@ -1,4 +1,4 @@
-"""Own S03/S04 fixture paths and observations without creating encrypted storage."""
+"""Own CLI fixture paths and observations without creating encrypted storage."""
 
 import inspect
 
@@ -6,7 +6,6 @@ from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.storage.encrypted_control import encrypted_control_unreferenced
 from .linux_guard import guard_owner,root_directory,root_path,save_record
 from .linux_loop_identity import storage_source_record
-from .linux_vault_stage import vault_stage
 from .linux_btrfs_identity import linux_btrfs_identity
 from .linux_storage_identity import (administrator_storage_source, linux_mapper_identity, linux_profile_mapper,
                                      linux_storage_route, linux_tcrypt_mount_mapper, observe_linux_storage,
@@ -93,45 +92,6 @@ def storage_fixture_source(claim):
     finally:os.close(descriptor)
 
 
-def preserve_failed_stage(claim, journal, expected=None):
-    """Keep an unused helper stage in the original private journal. Never publish or delete it."""
-    import os
-    from pathlib import Path
-
-    stage, source = vault_stage(claim['image'], 0)
-    if expected is not None and expected != source:
-        raise ValueError('The failed stage differs from the file held by the helper.')
-    folder = Path(stage).parent
-    if source['gid'] != 0 or source['device'] != claim['source_parent_identity']['device']:
-        raise ValueError('The failed stage has a different group or filesystem.')
-    parent = open_mount_directory(claim['source_parent'])
-    try:
-        if (mount_root_metadata(os.fstat(parent)) != claim['source_parent_identity']
-                or os.listdir(parent) != [folder.name] or os.path.lexists(journal / 'failed-create')):
-            raise ValueError('The original private source directory changed.')
-        private = open_mount_directory(str(folder))
-        try:
-            def current():
-                return (os.listdir(private) == ['container']
-                        and os.path.samestat(os.fstat(private), os.stat(folder.name, dir_fd=parent, follow_symlinks=False))
-                        and storage_source_record(os.stat('container', dir_fd=private, follow_symlinks=False)) == source)
-            if not current():
-                raise ValueError('The original failed stage is unavailable.')
-            released = encrypted_control_unreferenced({'source': source})
-            if not current():
-                raise ValueError('The failed stage changed during the release checks.')
-            destination = journal / 'failed-create'
-            os.rename(folder.name, destination, src_dir_fd=parent)
-            if (not os.path.samestat(os.fstat(private), destination.lstat()) or os.listdir(parent)
-                    or storage_source_record((destination / 'container').lstat()) != source):
-                raise ValueError('The journal does not hold the original stage.')
-            return {'source': source, 'release': released}
-        finally:
-            os.close(private)
-    finally:
-        os.close(parent)
-
-
 def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False, native_filesystem=None,
                               luks_format='luks2', configured_close=False):
     import fcntl
@@ -143,12 +103,6 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     optional = {'metadata_profile'} if allow_metadata else {'filesystem'}
     actions = {'prepare','inspect','bind-source','verify-closed','observe-open-write','observe-close-write',
                'observe-open-append','observe-close-append','observe-open-verify','observe-close-verify','retire'}
-    if not (allow_ufs or allow_metadata or native_filesystem or configured_close) and luks_format == 'luks2':
-        actions.add('preserve-stage')
-        if isinstance(request, dict) and request.get('action') == 'preserve-stage':
-            optional = {'failed_source'}
-            if 'failed_source' in request and not isinstance(request['failed_source'], dict):
-                raise ValueError('Invalid failed source record.')
     if (not isinstance(request,dict) or set(request) not in (fields, fields | optional)
             or type(request['schema']) is not int or request['schema']!=1
             or not isinstance(request['transaction'],str) or re.fullmatch('[a-f0-9]{32}',request['transaction']) is None
@@ -285,14 +239,10 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             if kind=='ufs2':
                 released['ufs2_driver_terminal']=True
             state.update(status='closed',next_phase=index+1,current_chain=None,release=released)
-        elif action in {'retire', 'preserve-stage'}:
+        elif action == 'retire':
             if state['status'] not in {'prepared','closed'}:raise ValueError('installed storage cannot retire an open or uncertain fixture')
             storage_fixture_directories(claim)
-            if action == 'preserve-stage':
-                if state['status'] != 'prepared' or state['next_phase'] != 0 or claim['source'] is not None:
-                    raise ValueError('Only the initial unbound helper stage can be preserved.')
-                state['preserved'] = preserve_failed_stage(claim, journal, request.get('failed_source'))
-            elif claim['source'] is None:
+            if claim['source'] is None:
                 if os.listdir(claim['source_parent']):raise ValueError('unbound installed storage files must be retained')
             else:
                 storage_fixture_source(claim)
@@ -314,7 +264,7 @@ def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=Fals
                                         luks_format=luks_format).rsplit('\ntry:\n raw=',1)[0]
     source+='\nSTORAGE_FIXTURE_BASE='+repr(STORAGE_FIXTURE_BASE)+'\n'
     functions = [root_directory, save_record, encrypted_control_unreferenced, storage_fixture_directories,
-                 vault_stage, preserve_failed_stage, protect_configured_close_directory,
+                 protect_configured_close_directory,
                  luks_create_cipher, storage_fixture_source, storage_fixture_operation]
     if allow_metadata and luks_format == 'tcrypt':
         functions.append(linux_veracrypt_create_cipher)

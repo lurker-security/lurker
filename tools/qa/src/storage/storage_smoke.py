@@ -1,4 +1,4 @@
-"""Installed native CLI and private-helper storage sequences."""
+"""Installed native CLI storage sequences."""
 
 from functools import partial
 import os
@@ -9,7 +9,6 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bsd.bsd_file_lifecycle import observe_bsd_file_lifecycle
 from lurker_lab.suites.bsd.bsd_passphrase_refusal import observe_bsd_passphrase_refusal
 from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
-from lurker_lab.suites.linux.debian_ufs2_admission import admit_debian_ufs2
 from lurker_lab.suites.directories.directory_credential_recipe import credential_entry_secret
 from lurker_lab.suites.dragonfly.dragonfly_credential import observe_credential_refusals
 from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
@@ -50,7 +49,6 @@ from lurker_lab.suites.freebsd.freebsd_storage_smoke import freebsd_backend_matc
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.netbsd.netbsd_recovery_case import netbsd_missing_sidecar
 from lurker_lab.suites.netbsd.netbsd_storage_smoke import netbsd_backend_matches, netbsd_chain_matches
-from .storage_helper_frontend import HelperStorageFrontend
 from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
 from .storage_recipe import storage_case_recipe
@@ -97,29 +95,6 @@ def storage_default_backend_matches(profile,system='Linux',*,luks_format='luks2'
                 and profile.get('sector_bytes')==512 and profile.get('keyslots')==1)
     return (luks_format=='luks2' and profile.get('kdf')=='argon2id'
             and profile.get('metadata_copies')==2 and profile.get('metadata_checksums_valid') is True)
-
-
-def helper_created_source_matches(result,source,uid,gid):
-    try:
-        observed=result['helper_create_lifetime'];stage=observed['retirement']['source']
-        return (observed['valid'] is True and observed['resources_unproven'] is False
-                and isinstance(stage,dict) and set(stage)=={'device','inode','mode','uid','gid','links','bytes'}
-                and all(type(value) is int and value>=0 for value in stage.values())
-                and stage['device']>0 and stage['inode']>0 and stage['uid']==stage['gid']==0
-                and stage['mode']==0o100600 and stage['links']==1 and stage['bytes']==536870912
-                and json_bytes(source)==json_bytes(stage|{'uid':uid,'gid':gid}))
-    except (KeyError,TypeError,ValueError):return False
-
-
-def helper_opened_source_matches(result,chain,phase):
-    try:
-        observed=result['helper_open_lifetime'];retirement=observed['retirement'];proof=retirement['proof']
-        return (observed['valid'] is True and observed['resources_unproven'] is False
-                and type(retirement['phase']) is int and retirement['phase']==('write','append','verify').index(phase)
-                and json_bytes(retirement['source'])==json_bytes(chain['source'])
-                and retirement['source_lease_proven'] is True and retirement['mounted_source_proven'] is False
-                and json_bytes({key:value for key,value in proof.items() if key!='lease'})==json_bytes(chain['loop']))
-    except (KeyError,TypeError,ValueError,AttributeError):return False
 
 
 def storage_open_chain_matches(chain, claim, identity, *, ntfs_driver=None):
@@ -187,10 +162,9 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         raise ValueError('installed storage lifecycle requires its original frozen assigned native recipe')
     linux=identity.system=='Linux'
     configured_close = expected['id'] == 'R04'
-    environment=private_environment(case,inputs);helper=expected['parameters']['frontend']=='helper'
+    environment=private_environment(case,inputs)
     sqlite = expected['operation'] == 'sqlite-profile'
     ufs1=expected['operation']=='linux-ufs1-file'
-    d02=expected['operation']=='debian-ufs2-helper'
     d04=expected['operation']=='fedora-ufs2-namespace'
     d05 = expected['id'] == 'D05'
     ufs2_namespace = expected['operation'] == 'linux-ufs2-namespace'
@@ -200,7 +174,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     filesystem = expected['parameters']['profile']['filesystem']
     ntfs = linux and filesystem == 'ntfs'
     netbsd_disklabel = identity.system == 'NetBSD' and filesystem in CGD_DISKLABEL_MOUNTS
-    cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
+    frontend = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner)
     ntfs_driver = require_native_ntfs(case, identity, environment) if ntfs else None
     if netbsd_disklabel and filesystem == 'ntfs':
         from lurker_lab.suites.netbsd.netbsd_ntfs_case import admit_ntfs
@@ -221,9 +195,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if v01 and linux and filesystem == 'apfs':
         require_apfs_formatter(case)
     driver_sha256 = None
-    if d02:
-        driver_sha256 = admit_debian_ufs2(case,inputs,identity,state)
-    elif d04:
+    if d04:
         driver_sha256 = admit_fedora_ufs2(case,inputs,identity,state)
     elif d05 or (linux and v01) or ntfs:
         try:
@@ -237,14 +209,12 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         driver_sha256=admit_corrected_ufs2_driver(case,inputs)
     if ufs1:
         module_sha256 = admit_writable_ufs1(case, identity)
-    if ufs1 or d02 or d04 or d05 or ufs2_namespace:
+    if ufs1 or d04 or d05 or ufs2_namespace:
         formatter=read_ufs_formatter(environment)
         if not formatter['ready']:
             case.block('setup',{'capability':'tool.makefs-freebsd','observed':formatter})
         case.add_evidence('ufs-formatter',formatter)
         case.check('ufs-formatter-ready',True)
-    frontend = (HelperStorageFrontend(case,inputs,identity,state,environment,owner=owner,
-                                      **({'creator': cli} if d02 else {})) if helper else cli)
     if sqlite:
         require_sqlite_runtime(case, inputs, environment)
         payloads = None
@@ -254,7 +224,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if before.get('valid') is not True:
         case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable',True)
-    fixture_options={'ufs2_driver_sha256':driver_sha256} if d02 or d04 or d05 or ufs2_namespace else {}
+    fixture_options={'ufs2_driver_sha256':driver_sha256} if d04 or d05 or ufs2_namespace else {}
     fixtures = {'Linux': LinuxStorageFixture, 'FreeBSD': FreeBSDStorageFixture, 'NetBSD': NetBSDStorageFixture,
                 'OpenBSD': OpenBSDStorageFixture, 'DragonFly': DragonFlyStorageFixture}
     try:fixture=fixtures[identity.system](case,inputs,identity,environment,owner,**fixture_options)
@@ -272,7 +242,6 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             source_ready = storage_leaf_matches(claim['source_parent'], parent, identity.uid, os.getgid())
         case.check('source-parent-admitted', source_ready and claim['source'] is None)
         case.check('mountpoint-admitted',storage_leaf_matches(claim['mountpoint'],claim['mountpoint_identity'],identity.uid,os.getgid()))
-        if helper:frontend.capabilities()
         if binary_keyfiles:
             keys, original_keys = prepare_binary_keyfiles(case, negative=not force)
             original_key = {'keyfile': (keys['original.bin'], original_keys['original.bin'])}
@@ -280,7 +249,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         else:
             secret = credential_entry_secret() if expected['id'] == 'R07' else secrets.token_urlsafe(32).encode('ascii')
             original_key = copied_key = {}
-        created=frontend.command('create',claim['image'],claim['mountpoint'],secret,**original_key)
+        frontend.command('create',claim['image'],claim['mountpoint'],secret,**original_key)
         # Bind the new image before a failed publication check can start cleanup.
         checks = replace_closed_image(case, frontend, fixture, secret, original_key.get('keyfile'), before) if force else {}
         bound=observe('bind-source','created-source-owned')['claim'];original=bound['source'];profile=bound['profile']
@@ -288,8 +257,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             case.check(name, value)
         case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
                    and original['mode']==0o100600 and original['links']==1
-                   and original['bytes']==expected['parameters']['profile']['source_bytes']
-                   and (not helper or d02 or not linux or helper_created_source_matches(created,original,identity.uid,os.getgid())))
+                   and original['bytes']==expected['parameters']['profile']['source_bytes'])
         # OpenBSD identifies the actual CRYPTO backend when the native disk is open.
         if netbsd_disklabel:
             case.check('created-backend-match', netbsd_backend_matches(profile, verification='disklabel'))
@@ -311,12 +279,11 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             case.check('configured-source-protected', bound.get('configured_close') is True
                        and protected == expected_parent)
         for phase in ('write','append','verify'):
-            opened_result=frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,
-                                           **({'source':original} if linux else {}), **copied_key)
+            frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,
+                             **({'source':original} if linux else {}), **copied_key)
             opened=observe('observe-open-'+phase,'open-'+phase+'-source-chain-match')
             chain=opened['state']['current_chain']
-            case.check('open-'+phase+'-source-chain-match', storage_open_chain_matches(chain, bound, identity, ntfs_driver=ntfs_driver)
-                       and (not helper or not linux or helper_opened_source_matches(opened_result,chain,phase)))
+            case.check('open-'+phase+'-source-chain-match', storage_open_chain_matches(chain, bound, identity, ntfs_driver=ntfs_driver))
             try:
                 with fixture.mount_guard() as guard:mounted=guard.check()
             except (OSError,ValueError):mounted=None

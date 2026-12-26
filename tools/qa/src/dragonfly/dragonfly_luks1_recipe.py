@@ -22,13 +22,13 @@ def dragonfly_luks1_profile_recipe(cipher, credential):
     checks = [assertion(name) for name in ('installed-artifact-match', 'storage-inventory-readable', 'source-parent-admitted')]
     if credential == 'keyfile':
         checks.append(assertion('binary-keyfiles-private'))
-    checks.extend(storage_command_assertions('cli', 'create'))
+    checks.extend(storage_command_assertions('create'))
     checks.append(assertion('created-source-owned'))
     checks.extend(assertion('luks1-' + name.replace('_', '-'), native[name]) for name in sorted(native))
     checks.append(assertion('luks1-pbkdf2-iterations-recorded'))
-    checks.extend(storage_command_assertions('cli', 'open-write'))
+    checks.extend(storage_command_assertions('open-write'))
     checks.append(assertion('original-ufs1-authenticated'))
-    checks.extend(storage_command_assertions('cli', 'close-write'))
+    checks.extend(storage_command_assertions('close-write'))
     checks.append(assertion('original-resources-released'))
     if credential == 'keyfile':
         checks.append(assertion('binary-keyfiles-unchanged'))

@@ -34,7 +34,7 @@ class NetBSDStorageFixture(StorageFixture):
         filesystem = case.recipe["parameters"].get("filesystem_option") if identifier == 'V01' else None
         expected = storage_case_recipe(identity.host_id, identifier, filesystem=filesystem)
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or identifier not in {"S03", "S04", "N01", "N03", "R01", "R04",
+                or identifier not in {"S03", "N01", "N03", "R01", "R04",
                                                  "V01", "V04", "V05", "V06", "V08", "V09"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)

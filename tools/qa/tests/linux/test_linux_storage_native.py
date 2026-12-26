@@ -1,22 +1,21 @@
 """Real native LUKS2/Btrfs persistence controls; no installed-product qualification."""
 
-from datetime import timedelta
 import json
 import os
 from pathlib import Path
 import platform
 import secrets
 import shutil
+import subprocess
 import sys
 from types import SimpleNamespace
 import unittest
 import uuid
 
 from lurker_lab.common.lock import HostLock
-from lurker_lab.common.records import atomic_json
+from lurker_lab.common.records import atomic_json, json_bytes
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.storage.encrypted_control import administrator_encrypted_control_source,administrator_encrypted_inspect_source
 from lurker_lab.suites.linux.linux_guard import administrator_python
 from lurker_lab.suites.linux.linux_storage_identity import administrator_storage_source
@@ -24,7 +23,6 @@ from lurker_lab.suites.storage.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.storage.mounted_payload import payload_actions
 from lurker_lab.common.checks.native_probe import native_query
 from lurker_lab.suites.storage.payload_inputs import load_payload_inputs
-from lurker_lab.suites.interfaces.private_json import execute_private_json
 
 
 @unittest.skipUnless(platform.system()=='Linux' and os.environ.get('LURKER_LAB_ISOLATION_HOST')
@@ -33,7 +31,7 @@ class NativeLinuxEncryptedStorageControls(unittest.TestCase):
     def test_native_encrypted_chain_and_all_mounted_actions_survive_two_normal_reopens(self):
         identity=Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_bytes()))
         self.assertEqual((identity.system,identity.uid),('Linux',os.getuid()))
-        inputs=load_payload_inputs(os.environ['LURKER_LAB_STORAGE_INPUTS'])
+        load_payload_inputs(os.environ['LURKER_LAB_STORAGE_INPUTS'])
         operation='encrypted-storage-control-'+uuid.uuid4().hex
         journal=Path.cwd()/operation;journal.mkdir(mode=0o700)
         archive=journal/'tools.zip';packaged=package_tools(archive)
@@ -65,7 +63,7 @@ int main(void){printf("%lx %lx %zu %zu %zu\\n",(unsigned long)BTRFS_IOC_FS_INFO,
         abi=command([str(journal/'abi')]);self.assertEqual(abi.stdout.strip(),
                    b'8400941f d000941e 1024 4096 3072\nc138fd0c 312 40 48 176 24')
         lock=HostLock(Transport(),identity,uuid.uuid4().hex,operation);owner=lock.acquire();atomic_json(journal/'owner.json',owner)
-        secret=secrets.token_urlsafe(32).encode('ascii');sequence=0;facts=[];inspected=None
+        secret=secrets.token_urlsafe(32).encode('ascii');inspected=None
         def query(source,request):
             packet=journal/('request-'+str(counter+1)+'.json');atomic_json(packet,request)
             result=command(['/bin/sh','-c','request=$1; shift; exec "$@" < "$request"','native-storage-read',str(packet),
@@ -77,17 +75,20 @@ int main(void){printf("%lx %lx %zu %zu %zu\\n",(unsigned long)BTRFS_IOC_FS_INFO,
             code,value=query(administrator_encrypted_inspect_source(),{'schema':1,'lock':owner})
             self.assertEqual(code,0,value);inspected=value;return value
         def control(action,retire=False):
-            nonlocal sequence,uncertain
-            sequence+=1;request={'schema':1,'action':action,'lock':owner}
+            nonlocal uncertain
+            request={'schema':1,'action':action,'lock':owner}
             request.update({'retire':retire} if action=='unmount' else {'passphrase':secret.decode('ascii')})
             uncertain=True
-            result=execute_private_json([identity.sudo,'-n',administrator_python(),'-I','-S','-B','-c',administrator_encrypted_control_source()],
-                      journal,{'HOME':str(journal),'PATH':'/usr/sbin:/usr/bin:/sbin:/bin'},journal/('private-'+str(sequence)),600,
-                      utc_text(utc_now()+timedelta(minutes=20)),request=request,python=sys.executable,
-                      tools_archive=archive,tools_sha256=packaged['sha256'])
-            facts.append(result);atomic_json(journal/'commands.json',facts)
-            self.assertEqual((result['status'],result['retained'],result['protocol_valid'],result['exit']),('completed',False,True,0))
-            self.assertEqual((result['response']['ok'],result['response']['error_absent'],result['response']['credential_exposed']),(True,True,False))
+            # This native control takes one private request and returns a fixed reply.
+            result = subprocess.run(
+                [identity.sudo, '-n', administrator_python(), '-I', '-S', '-B', '-c',
+                 administrator_encrypted_control_source()],
+                input=json_bytes(request), cwd=journal, capture_output=True, timeout=600,
+                env={'HOME': str(journal), 'PATH': '/usr/sbin:/usr/bin:/sbin:/bin'},
+            )
+            self.assertFalse(secret in result.stdout or secret in result.stderr)
+            self.assertEqual((result.returncode, result.stderr), (0, b''))
+            self.assertEqual(json.loads(result.stdout), {'ok': True, 'logs': [], 'error': None})
             uncertain=False
             return inspect_control()
         phases=[];original_profile=None

@@ -2,7 +2,6 @@
 
 from datetime import timedelta
 import hashlib
-import json
 import os
 from pathlib import Path
 import tempfile
@@ -34,14 +33,13 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                                     tools_archive='/inert/tools.zip',tools_sha256='1'*64)
         self.inventory={'valid':True,'schema':1,'mounts':[],'devices':[]};self.frontend_calls=[];self.native_calls=[];self.payload_calls=[]
         self.sqlite_identities = []
-        self.bad_command=None;self.bad_chain=False;self.bad_payload=False;self.bad_created_source=False;self.bad_open_loop=False;self.retained_command=None;self.fixtures=[]
+        self.bad_command=None;self.bad_chain=False;self.bad_payload=False;self.retained_command=None;self.fixtures=[]
         self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.storage_leaf_matches',return_value=True))
         self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.capture_storage',return_value=(None,self.inventory)))
         self.enterContext(patch('lurker_lab.suites.storage.storage_smoke_cleanup.capture_storage',return_value=(None,self.inventory)))
-        for module in ('storage_smoke','storage_cli_frontend','storage_helper_frontend','storage_cleanup'):
+        for module in ('storage_smoke','storage_cli_frontend','storage_cleanup'):
             self.enterContext(patch('lurker_lab.suites.storage.'+module+'.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}))
         self.enterContext(patch('lurker_lab.suites.storage.storage_cli_frontend.installed_candidate',side_effect=self.admit_cli))
-        self.enterContext(patch('lurker_lab.suites.storage.storage_helper_frontend.installed_helper',side_effect=self.admit_helper))
         self.prepare=self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.prepare_storage_case_inputs',side_effect=self.prepare_inputs))
         self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.storage_payload_case',side_effect=self.payload))
         self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.LinuxStorageFixture',side_effect=self.fixture))
@@ -49,8 +47,6 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
     def admit_cli(self, case, state):
         case.check('installed-artifact-match', True)
         return '/usr/lib/lurker/bin/lurker'
-    def admit_helper(self,case,state):
-        self.admit_cli(case,state);case.check('installed-helper-admitted',True);return '/usr/lib/lurker/bin/lurker-helper'
     def prepare_inputs(self,case,archive):case.check('pinned-inputs-match',True);return self.root/'pinned-inputs'
 
     def make_case(self,identifier,*,filesystem=None,backend=None,credential=None):
@@ -61,12 +57,12 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         case=Case({'deadline':utc_text(utc_now()+timedelta(minutes=10))},planned,recipe,'1'*64,
                   case_root/'results',case_root/'work')
         case.private_terminal_operation=lambda label,*args,**kwargs:self.command(case,label,args[0])
-        case.private_json_operation=lambda label,*args,**kwargs:self.command(case,label,args[0])
         case.cleanup_private_terminal_operation=lambda label,*args,**kwargs:self.command(case,'cleanup-'+label,args[0])
-        case.cleanup_private_json_operation=lambda label,*args,**kwargs:self.command(case,'cleanup-'+label,args[0])
-        capability=self.root/(identifier+'-capabilities.json');capability.write_text(json.dumps(recipe['parameters'].get('capabilities',{})))
-        case.operation=Mock(return_value={'status':'completed','exit':0,'argv':['/usr/lib/lurker/bin/lurker-helper','capabilities'],
-                           'duration_ms':1,'published_log':'logs/inert.txt','log':str(capability)})
+        if identifier == 'R01':
+            case.operation = Mock(return_value={
+                'status': 'completed', 'exit': 0, 'duration_ms': 1, 'published_log': 'logs/inert.txt',
+                'argv': [self.inputs.tools['python'], '-I', '-S', '-B', '-c', 'import sqlite3'],
+            })
         return case
 
     def command(self,case,label,argv):
@@ -76,16 +72,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         return {'status':'timeout' if retained else 'completed','retained':retained,'exit':None if retained else 1 if label==self.bad_command else 0,
                 'protocol_valid':True,'argv':argv,'duration_ms':1,'published_log':'logs/inert.txt',
                 'process':{'pid':2001,'signature':'original child','signature_tz':'UTC'},
-                'guardian':{'pid':2002,'signature':'original guardian','signature_tz':'UTC'},
-                'helper_open_lifetime':{'valid':True,'resources_unproven':False,'retirement':{
-                    'source':self.fixtures[-1].claim['source'],
-                    'phase':('open-write','open-append','open-verify').index(label) if label.startswith('open-') else 0,
-                    'source_lease_proven':True,'mounted_source_proven':False,
-                    'proof':{'loop':'/dev/loop8' if self.bad_open_loop else '/dev/loop7','autoclear':True,'readonly':False,'lease':{}}}},
-                'helper_create_lifetime':{'valid':True,'resources_unproven':False,
-                    'retirement':{'source':{'uid':0,'gid':0,'mode':0o100600,'links':1,'bytes':536870912,
-                                            'device':2049,'inode':74 if self.bad_created_source else 73}}},
-                'response':{'response_valid':True,'ok':True,'error_absent':True,'stderr_empty':True}}
+                'guardian':{'pid':2002,'signature':'original guardian','signature_tz':'UTC'}}
 
     def fixture(self,case,inputs,identity,environment,owner,*,ufs2_driver_sha256=None):
         uid,gid=os.getuid(),os.getgid();source={'uid':uid,'gid':gid,'mode':0o100600,'links':1,'bytes':536870912,'device':2049,'inode':73}
@@ -161,16 +148,15 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                                      'usr/lib/lurker/bin/lurker-helper':{'executable':True,'sha256':'d'*64}}}}
         return linux_storage_smoke(case,self.inputs,self.identity,state,self.root/'archive',self.owner)
 
-    def test_both_frontends_execute_the_full_frozen_order_and_all_individual_assertions(self):
-        for identifier in ('S03','S04'):
-            self.frontend_calls.clear();self.native_calls.clear();self.payload_calls.clear();case=self.make_case(identifier)
-            self.run_case(case)
-            self.assertEqual(self.frontend_calls,['create','open-write','close-write','open-append','close-append','open-verify','close-verify'])
-            self.assertEqual(self.native_calls,['prepare','bind-source','observe-open-write','observe-close-write',
-                 'observe-open-append','observe-close-append','observe-open-verify','observe-close-verify','verify-closed','retire'])
-            self.assertEqual(self.payload_calls,['write','namespace','append','verify'])
-            self.assertEqual([step['id'] for step in case.steps],[step['id'] for step in case.recipe['assertions']])
-            self.assertEqual((case.status,case.cleanup),('PASS','clean'));self.assertEqual(case.retained,[])
+    def test_cli_executes_the_full_frozen_order_and_all_individual_assertions(self):
+        self.frontend_calls.clear();self.native_calls.clear();self.payload_calls.clear();case=self.make_case('S03')
+        self.run_case(case)
+        self.assertEqual(self.frontend_calls,['create','open-write','close-write','open-append','close-append','open-verify','close-verify'])
+        self.assertEqual(self.native_calls,['prepare','bind-source','observe-open-write','observe-close-write',
+             'observe-open-append','observe-close-append','observe-open-verify','observe-close-verify','verify-closed','retire'])
+        self.assertEqual(self.payload_calls,['write','namespace','append','verify'])
+        self.assertEqual([step['id'] for step in case.steps],[step['id'] for step in case.recipe['assertions']])
+        self.assertEqual((case.status,case.cleanup),('PASS','clean'));self.assertEqual(case.retained,[])
 
     def test_read_only_package_configuration_blocks_before_fixture_creation(self):
         namespace = "lurker_lab.suites.linux.linux_ufs_module."
@@ -380,23 +366,6 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(self.native_calls,[])
         self.assertEqual(self.frontend_calls,[])
 
-    def test_debian_blocks_without_the_ufs2_formatter_before_creating_storage(self):
-        case = self.make_case("D02")
-        module = "lurker_lab.suites.storage.storage_smoke."
-
-        def admit(current, inputs, identity, state):
-            current.check("installed-deb-match", True)
-            current.check("corrected-ufs2-driver-match", True)
-            return "a" * 64
-
-        with (patch(module + "admit_debian_ufs2", side_effect=admit),
-              patch(module + "read_ufs_formatter", return_value={"ready": False, "problem": "makefs not installed"})):
-            with self.assertRaises(CaseBlocked):
-                self.run_case(case)
-        self.assertEqual([step["id"] for step in case.steps],
-                         ["installed-artifact-match", "installed-deb-match", "corrected-ufs2-driver-match"])
-        self.assertEqual(self.native_calls, [])
-        self.assertEqual(self.frontend_calls, [])
     def test_fedora_distribution_runs_namespace_and_releases_the_same_ufs2_fixture(self):
         self.owner['host_id']=self.identity.host_id='fedora'
         case=self.make_case('D04')
@@ -439,14 +408,8 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(self.frontend_calls,['create','open-write','cleanup-close-write'])
         self.assertEqual(self.native_calls[-2:],['observe-close-write','retire']);self.assertEqual(case.cleanup,'clean')
 
-    def test_a_different_published_inode_cannot_replace_the_original_observed_helper_stage(self):
-        case=self.make_case('S04');self.bad_created_source=True
-        with self.assertRaises(CaseFailed):self.run_case(case)
-        self.assertEqual(case.steps[-1]['id'],'created-source-owned');self.assertEqual(self.frontend_calls,['create'])
-        self.assertEqual(self.payload_calls,[])
-
     def test_failed_normal_close_is_not_replayed_and_keeps_fixture_ownership(self):
-        case=self.make_case('S04');self.bad_command='close-write'
+        case=self.make_case('S03');self.bad_command='close-write'
         with self.assertRaises(CaseFailed):self.run_case(case)
         self.assertEqual(case.steps[-1]['id'],'close-write-exit');self.assertEqual(case.cleanup,'retained')
         self.assertEqual(self.frontend_calls,['create','open-write','close-write'])
@@ -469,17 +432,10 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         with self.assertRaises(CaseBlocked):self.run_case(case)
         self.assertEqual(self.fixtures,[]);self.assertEqual(self.frontend_calls,[])
 
-    def test_a_different_helper_lease_loop_cannot_satisfy_the_mounted_source_chain(self):
-        case=self.make_case('S04');self.bad_open_loop=True
-        with self.assertRaises(CaseFailed):self.run_case(case)
-        self.assertEqual(case.steps[-1]['id'],'open-write-source-chain-match');self.assertEqual(self.payload_calls,[])
-        self.assertEqual(self.frontend_calls,['create','open-write','cleanup-close-write'])
-
-    def test_both_linux_frontends_keep_their_frozen_full_qualification_recipes(self):
-        self.assertIn('cli-storage',supported_operations('debian'));self.assertIn('helper-storage',supported_operations('debian'))
+    def test_linux_cli_keeps_its_frozen_full_qualification_recipes(self):
+        self.assertIn('cli-storage',supported_operations('debian'))
         self.assertEqual(len(pilot_recipes('debian','1'*64)),8)
         catalog, rows = qualification_catalog()
-        for identifier in ('S03', 'S04'):
-            recipe = storage_case_recipe('debian', identifier)
-            [row] = [row for row in rows if row['key'] == recipe['key']]
-            self.assertEqual(catalog['recipes'][row['recipe_sha256']], recipe)
+        recipe = storage_case_recipe('debian', 'S03')
+        [row] = [row for row in rows if row['key'] == recipe['key']]
+        self.assertEqual(catalog['recipes'][row['recipe_sha256']], recipe)

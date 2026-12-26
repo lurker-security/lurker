@@ -23,7 +23,7 @@ SIDECAR_FIELDS = {
 
 def netbsd_cgd_metadata_recipe():
     checks = [assertion(name) for name in ("installed-artifact-match", "storage-inventory-readable", "source-parent-admitted")]
-    checks.extend(storage_command_assertions("cli", "create"))
+    checks.extend(storage_command_assertions("create"))
     checks.extend((assertion("created-source-owned"), assertion("cgd-sidecar-bound")))
     checks.extend(assertion("cgd-" + name.replace("_", "-"), expected) for name, expected in SIDECAR_FIELDS.items())
     checks.extend(assertion(name) for name in ("closed-source-release", "cgd-metadata-dump", "cgd-metadata-backup",

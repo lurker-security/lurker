@@ -31,11 +31,6 @@ class FreeBSDStorageSmokeControls(unittest.TestCase):
         case.check('installed-artifact-match', True)
         return '/usr/local/libexec/lurker/lurker'
 
-    def admit_helper(self, case, state):
-        self.admit_cli(case, state)
-        case.check('installed-helper-admitted', True)
-        return '/usr/local/libexec/lurker/lurker-helper'
-
     def prepare_inputs(self, *args): return self.base('prepare_inputs', *args)
     def payload(self, *args, **kwargs): return self.base('payload', *args, **kwargs)
     def command(self, *args): return self.base('command', *args)
@@ -72,16 +67,15 @@ class FreeBSDStorageSmokeControls(unittest.TestCase):
     def run_case(self, case):
         return freebsd_storage_smoke(case, self.inputs, self.identity, {}, self.root / 'archive', self.owner)
 
-    def test_cli_and_helper_run_all_three_cycles_and_every_payload_assertion(self):
-        for identifier in ('S03', 'S04'):
-            self.frontend_calls.clear()
-            self.payload_calls.clear()
-            case = self.make_case(identifier)
-            self.run_case(case)
-            self.assertEqual(self.frontend_calls, ['create', 'open-write', 'close-write', 'open-append', 'close-append', 'open-verify', 'close-verify'])
-            self.assertEqual(self.payload_calls, ['write', 'namespace', 'append', 'verify'])
-            self.assertEqual([step['id'] for step in case.steps], [step['id'] for step in case.recipe['assertions']])
-            self.assertEqual((case.status, case.cleanup), ('PASS', 'clean'))
+    def test_cli_runs_all_three_cycles_and_every_payload_assertion(self):
+        self.frontend_calls.clear()
+        self.payload_calls.clear()
+        case = self.make_case('S03')
+        self.run_case(case)
+        self.assertEqual(self.frontend_calls, ['create', 'open-write', 'close-write', 'open-append', 'close-append', 'open-verify', 'close-verify'])
+        self.assertEqual(self.payload_calls, ['write', 'namespace', 'append', 'verify'])
+        self.assertEqual([step['id'] for step in case.steps], [step['id'] for step in case.recipe['assertions']])
+        self.assertEqual((case.status, case.cleanup), ('PASS', 'clean'))
 
     def test_wrong_md_source_stops_payload_and_uses_one_original_normal_close(self):
         case = self.make_case('S03')
@@ -92,7 +86,7 @@ class FreeBSDStorageSmokeControls(unittest.TestCase):
         self.assertEqual(self.frontend_calls, ['create', 'open-write', 'cleanup-close-write'])
 
     def test_payload_failure_is_preserved_after_normal_close_and_retirement(self):
-        case = self.make_case('S04')
+        case = self.make_case('S03')
         self.bad_payload = True
         with self.assertRaises(CaseFailed): self.run_case(case)
         self.assertEqual(case.steps[-1]['id'], 'payload-write-write-transformer-pdf')
@@ -100,7 +94,7 @@ class FreeBSDStorageSmokeControls(unittest.TestCase):
         self.assertEqual(self.frontend_calls, ['create', 'open-write', 'cleanup-close-write'])
 
     def test_failed_original_close_is_not_replayed_or_retired(self):
-        case = self.make_case('S04')
+        case = self.make_case('S03')
         self.bad_command = 'close-write'
         with self.assertRaises(CaseFailed): self.run_case(case)
         self.assertEqual(case.steps[-1]['id'], 'close-write-exit')
