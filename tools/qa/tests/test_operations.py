@@ -23,10 +23,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(required_capabilities(debian), {'build.prerequisites'})
 
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        debian = supported_operations("debian")
-        linux_common = debian - {"debian-ufs2-helper"}
-        self.assertIn("cli-contract", debian)
-        self.assertIn("debian-ufs2-helper", debian)
+        linux_common = supported_operations("debian")
+        self.assertIn("cli-contract", linux_common)
         self.assertIn("linux-luks-device", linux_common)
         self.assertIn("credential-smoke", linux_common)
         self.assertEqual(supported_operations("ubuntu"), linux_common)
@@ -35,7 +33,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("freebsd"),
                          (linux_common - {"linux-create-policy", "linux-device-policy",
                                           "linux-keyslots", "linux-keyslot-payload", "linux-cross-mode",
-                                          "linux-ufs1-file", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", "linux-create-refusal",
+                                          "linux-ufs1-file", "linux-ufs2-namespace", "linux-tagged-mount", "linux-create-refusal",
                                           "linux-luks-device", "linux-luks-metadata", "linux-veracrypt-metadata",
                                           "linux-folder-recovery", "linux-preferences",
                                           "linux-directory-lifecycle", "linux-directory-refusal", "linux-directory-wrong-credential",
@@ -45,13 +43,13 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                             "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
                             "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "bsd-file-destination-refusal"}
                          | freebsd_storage)
-        bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile",
+        bsd_base = supported_operations("freebsd") - {"cli-storage", "sqlite-profile",
                                                        "freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2",
                                                        "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device",
                                                        "storage-option-refusal", "freebsd-preferences", "bsd-veracrypt-keyfile",
                                                        "bsd-veracrypt-refusal", "bsd-veracrypt-profile"} - freebsd_storage
         self.assertEqual(supported_operations("dragonflybsd"),
-                         bsd_base | {"cli-storage", "helper-storage", "sqlite-profile",
+                         bsd_base | {"cli-storage", "sqlite-profile",
                                      "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "storage-option-refusal",
                                      "dragonfly-luks1-profile", "dragonfly-luks1-partition", "dragonfly-fat32-exchange"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
@@ -59,24 +57,24 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("archlinux"), linux_common)
         self.assertEqual(supported_operations("gentoo"), linux_common | {"gentoo-ufs1-device"})
         self.assertEqual(supported_operations("netbsd"),
-                         bsd_base | {"cli-storage", "helper-storage", "sqlite-profile", "netbsd-cgd-metadata", "netbsd-cryfs-mapping",
+                         bsd_base | {"cli-storage", "sqlite-profile", "netbsd-cgd-metadata", "netbsd-cryfs-mapping",
                                      "netbsd-cgd-partition", "netbsd-preferences",
                                      "storage-option-refusal"})
         self.assertEqual(supported_operations("openbsd"),
-                         bsd_base | {"openbsd-cryfs-authorization", "openbsd-reader-import", "cli-storage",
-                                     "helper-storage", "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile",
+                         bsd_base | {"openbsd-reader-import", "cli-storage",
+                                     "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile",
                                      "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "openbsd-softraid-metadata",
                                      "openbsd-crypto-device",
                                      "storage-option-refusal"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
-                         (bsd_base - {"desktop-smoke", "desktop-controls", "desktop-mismatch", "bsd-file-destination-refusal"}) | {"macos-desktop-controls", "macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
+                         (bsd_base - {"bsd-file-destination-refusal"}) | {"macos-native-image", "macos-image-storage", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
                                                         "macos-preferences", "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage",
                                                         "macos-partition-storage",
                                                         "macos-veracrypt-keyfile", "macos-veracrypt-profile", "cli-storage",
-                                                            "helper-storage", "sqlite-profile", "macos-desktop-mismatch"})
+                                                            "sqlite-profile"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
@@ -137,11 +135,11 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
 
-        for host, identifier in (("debian", "D02"), ("fedora", "D04"), ("ubuntu", "D03"), ("archlinux", "D01")):
+        for host, identifier in (("fedora", "D04"), ("ubuntu", "D03"), ("archlinux", "D01")):
             case = SimpleNamespace(recipe=storage_case_recipe(host, identifier))
             context = {"inputs": object(), "identity": SimpleNamespace(host_id=host),
                        "state": {}, "archive": object(), "lock": object()}
-            capabilities = ({"host.linux-ufs2", "kernel.module.fuse"} if identifier in {"D02", "D04"}
+            capabilities = ({"host.linux-ufs2", "kernel.module.fuse"} if identifier == "D04"
                             else {"kernel.module.ufs"})
             self.assertEqual(required_capabilities(case.recipe), capabilities | {"kernel.module.dm_crypt"})
             self.assertEqual(required_tools(case.recipe), {"python", "cc"})
@@ -152,36 +150,6 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 context["identity"].host_id = "macos"
                 with self.assertRaisesRegex(ValueError, "not implemented"):
                     execute_case(case, context)
-
-    def test_desktop_mismatch_keeps_original_lock_and_requires_native_build_tools(self):
-        from lurker_lab.suites.planning.catalog import LINUX
-        from lurker_lab.suites.desktop.desktop_mismatch_recipe import desktop_mismatch_recipe
-        from lurker_lab.suites.worker import required_tools
-        for host in LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
-            case = SimpleNamespace(recipe=desktop_mismatch_recipe(host))
-            context = {'inputs': object(), 'identity': SimpleNamespace(host_id=host), 'state': {}, 'lock': object()}
-            with patch('lurker_lab.suites.operations.desktop_mismatch', return_value='fixed-flow') as native:
-                self.assertEqual(execute_case(case, context), 'fixed-flow')
-                native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'], context['lock'])
-            self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
-        self.assertNotIn('desktop-mismatch', supported_operations('macos'))
-
-    def test_mac_s07_uses_installed_desktop_and_original_lock(self):
-        from lurker_lab.suites.desktop.desktop_mismatch_recipe import macos_desktop_mismatch_recipe
-        from lurker_lab.suites.worker import required_tools
-
-        recipe = macos_desktop_mismatch_recipe()
-        case = SimpleNamespace(recipe=recipe)
-        identity = SimpleNamespace(host_id='macos', system='Darwin')
-        context = {'inputs': object(), 'identity': identity, 'state': {}, 'lock': object()}
-        self.assertEqual(required_tools(recipe), {'python'})
-        self.assertEqual(recipe['requires'][0].split('/')[:2], ['macos', 'B05'])
-        with patch('lurker_lab.suites.operations.macos_desktop_mismatch') as execute:
-            execute_case(case, context)
-            execute.assert_called_once_with(case, context['inputs'], identity, context['state'], context['lock'])
-            identity.host_id = 'freebsd'
-            with self.assertRaisesRegex(ValueError, 'not implemented'):
-                execute_case(case, context)
 
     def test_l05_uses_the_bound_luks2_storage_adapter_and_fuse_capabilities(self):
         from lurker_lab.suites.planning.catalog import LINUX
@@ -205,7 +173,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities
         for host in LINUX:
-            for identifier in ("S03","S04","R01"):
+            for identifier in ("S03","R01"):
                 case = SimpleNamespace(recipe=storage_case_recipe(host, identifier))
                 context = {"inputs": object(), "identity": SimpleNamespace(host_id=host), "state": {},
                            "archive": "/private/frozen-inputs", "lock": object()}
@@ -219,7 +187,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
         for host in ('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'):
-            for identifier in ('S03', 'S04', 'R01', 'R04'):
+            for identifier in ('S03', 'R01', 'R04'):
                 case = SimpleNamespace(recipe=storage_case_recipe(host, identifier))
                 context = {'inputs': object(), 'identity': SimpleNamespace(host_id=host), 'state': {},
                            'archive': '/frozen/inputs', 'lock': object()}
@@ -232,7 +200,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                context['archive'], context['lock'])
                 self.assertEqual(required_capabilities(case.recipe), {'setting.openbsd.memory-maps'} if host == 'openbsd' else set())
                 self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
-        for identifier in ('S03', 'S04', 'R01'):
+        for identifier in ('S03', 'R01'):
             case = SimpleNamespace(recipe=storage_case_recipe('macos', identifier))
             context = {'inputs': object(), 'identity': SimpleNamespace(host_id='macos'), 'state': {},
                        'archive': '/frozen/inputs', 'lock': object()}
@@ -242,46 +210,6 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                            context['archive'], context['lock'])
             self.assertEqual(required_capabilities(case.recipe), set())
             self.assertEqual(required_tools(case.recipe), {'python'})
-
-    def test_desktop_storage_requires_its_native_tools_capability_inputs_and_original_lock(self):
-        from lurker_lab.suites.planning.catalog import LINUX
-        from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
-        from lurker_lab.suites.worker import required_capabilities, required_tools
-        for host in LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
-            case = SimpleNamespace(recipe=desktop_storage_recipe(host))
-            context = {'inputs': object(), 'identity': SimpleNamespace(host_id=host), 'state': {},
-                       'archive': '/frozen/inputs', 'lock': object()}
-            with patch('lurker_lab.suites.operations.desktop_storage', return_value='desktop') as native:
-                self.assertEqual(execute_case(case, context), 'desktop')
-                native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
-                                               context['archive'], context['lock'])
-            self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
-            capabilities = {'kernel.module.dm_crypt'} if host in LINUX else set()
-            if host == 'openbsd':
-                capabilities = {'setting.openbsd.memory-maps'}
-            self.assertEqual(required_capabilities(case.recipe), capabilities)
-
-    def test_mac_desktop_storage_uses_only_its_native_adapter(self):
-        from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
-        from lurker_lab.suites.worker import required_capabilities, required_tools
-        self.assertIn('desktop-storage', supported_operations('macos'))
-        context = {'inputs': object(), 'identity': SimpleNamespace(host_id='macos'), 'state': {},
-                   'archive': '/frozen/inputs', 'lock': object()}
-        for factory in (desktop_storage_recipe, desktop_handoff_recipe):
-            case = SimpleNamespace(recipe=factory('macos'))
-            with patch('lurker_lab.suites.operations.macos_desktop_storage') as native:
-                execute_case(case, context)
-                native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
-                                               context['archive'], context['lock'])
-            self.assertEqual(required_tools(case.recipe), {'python'})
-            self.assertEqual(required_capabilities(case.recipe), set())
-
-    def test_helper_storage_requires_the_same_native_crypto_capability_as_cli_storage(self):
-        from lurker_lab.suites.worker import required_capabilities
-        from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
-        from lurker_lab.suites.planning.catalog import LINUX
-        for host in LINUX:
-            self.assertEqual(required_capabilities(storage_smoke_recipe(host,'S04')),{'kernel.module.dm_crypt'})
 
     def test_linux_filesystem_refusals_dispatch_only_with_the_host_filesystem_prerequisite(self):
         from lurker_lab.suites.planning.catalog import LINUX
@@ -309,42 +237,6 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             native.assert_called_once_with(case,context['inputs'],context['identity'],context['state'],context['lock'])
             self.assertEqual(required_capabilities(case.recipe),set())
             self.assertEqual(required_tools(case.recipe),{'python'})
-
-    def test_helper_smoke_dispatches_without_unrelated_file_crypto_tools_on_all_hosts(self):
-        from lurker_lab.common.inventory import HOST_IDS
-        from lurker_lab.suites.interfaces.helper_recipe import helper_smoke_recipe
-        from lurker_lab.suites.worker import required_capabilities, required_tools
-        for host in HOST_IDS:
-            recipe = helper_smoke_recipe(host)
-            case = SimpleNamespace(recipe=recipe)
-            context = {'inputs':object(), 'identity':SimpleNamespace(host_id=host), 'state':{}}
-            with patch('lurker_lab.suites.operations.helper_smoke',return_value='native-helper') as native:
-                self.assertEqual(execute_case(case,context),'native-helper')
-            native.assert_called_once_with(case,context['inputs'],context['identity'],context['state'])
-            self.assertEqual(required_tools(recipe),{'python'})
-            self.assertEqual(required_capabilities(recipe),set())
-
-    def test_desktop_case_dispatches_on_unix_without_borrowing_a_mac_display_adapter(self):
-        from lurker_lab.common.inventory import HOST_IDS
-        from lurker_lab.suites.desktop.desktop_recipe import desktop_smoke_recipe
-        from lurker_lab.suites.worker import required_capabilities, required_tools
-        for host in set(HOST_IDS) - {"macos"}:
-            recipe = desktop_smoke_recipe(host)
-            case = SimpleNamespace(recipe=recipe)
-            context = {"inputs": object(), "identity": SimpleNamespace(host_id=host), "state": {}}
-            with patch("lurker_lab.suites.operations.desktop_smoke", return_value="native-desktop") as native:
-                self.assertEqual(execute_case(case, context), "native-desktop")
-            native.assert_called_once_with(case, context["inputs"], context["identity"], context["state"])
-            self.assertEqual(required_tools(recipe), {"python", "cc"})
-            self.assertEqual(required_capabilities(recipe), set())
-        self.assertNotIn("desktop-smoke", supported_operations("macos"))
-        recipe = desktop_smoke_recipe("macos")
-        case = SimpleNamespace(recipe=recipe)
-        context = {"inputs": object(), "identity": SimpleNamespace(host_id="macos"), "state": {}}
-        with patch("lurker_lab.suites.operations.macos_desktop_smoke", return_value="native-desktop") as native:
-            self.assertEqual(execute_case(case, context), "native-desktop")
-        native.assert_called_once_with(case, context["inputs"], context["identity"], context["state"])
-        self.assertEqual(required_tools(recipe), {"python"})
 
     def test_output_backend_variants_do_not_require_unrelated_crypto_capabilities(self):
         from pathlib import Path

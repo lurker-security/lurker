@@ -207,42 +207,17 @@ class CaseCapacityTests(unittest.TestCase):
             self.assertEqual(result['paths']['work']['additional_bytes'], 768 * MIB)
             self.assertEqual(result['filesystems']['1']['required_bytes'], 896 * MIB + RESERVE)
 
-    def test_x11_accounts_for_native_keyboard_temporary_files_without_blocking_other_cases(self):
-        def native(path):
-            return observed(path, 0, 2) if str(path) == "/tmp" else observed(path)
-        with patch("lurker_lab.common.capacity.volume", side_effect=native):
-            result = case_capacity(self.roots, "/lab/job", self.environment, "dragonflybsd",
-                                   {"operation": "desktop-smoke", "phase": "exercise"})
-            independent = case_capacity(self.roots, "/lab/job", self.environment, "dragonflybsd",
-                                        {"operation": "script-tests", "phase": "source"})
-        self.assertFalse(result["ready"])
-        self.assertEqual(result["filesystems"]["2"]["paths"], ["x11-temporary"])
-        self.assertTrue(independent["ready"])
-
-    def test_desktop_storage_budgets_both_the_private_display_and_encrypted_fixture(self):
-        result = self.measure('desktop-storage', phase='exercise')
-        self.assertTrue(result['ready'])
-        self.assertEqual(result['paths']['encrypted-fixture']['additional_bytes'], GIB)
-        self.assertEqual(result['paths']['x11-temporary']['additional_bytes'], 64 * 1024**2)
-
-    def test_mac_desktop_storage_budgets_its_private_work_image(self):
-        result = self.measure('desktop-storage', phase='exercise', host='macos')
-        self.assertEqual(result['paths']['work']['additional_bytes'], GIB)
-        self.assertNotIn('x11-temporary', result['paths'])
-        self.assertNotIn('encrypted-fixture', result['paths'])
-
     def test_storage_measures_the_protected_fixture_filesystem_before_product_create(self):
         def native(path):
             return observed(path, RESERVE, 2) if str(path).startswith("/srv/build/lurker/protected/lab/") else observed(path)
         for host,directory in (('debian','storage-fixtures'),('freebsd','freebsd-storage-fixtures')):
-            for operation in ('cli-storage','helper-storage'):
-                with patch("lurker_lab.common.capacity.volume", side_effect=native) as probe:
-                    result = case_capacity(self.roots, "/lab/job", self.environment, host,
-                                           {"operation": operation, "phase": "exercise"})
-                probe.assert_any_call('/srv/build/lurker/protected/lab/'+directory)
-                self.assertFalse(result["ready"])
-                self.assertEqual(result["paths"]["encrypted-fixture"]["additional_bytes"], GIB)
-                self.assertFalse(result["filesystems"]["2"]["ready"])
+            with patch("lurker_lab.common.capacity.volume", side_effect=native) as probe:
+                result = case_capacity(self.roots, "/lab/job", self.environment, host,
+                                       {"operation": "cli-storage", "phase": "exercise"})
+            probe.assert_any_call('/srv/build/lurker/protected/lab/'+directory)
+            self.assertFalse(result["ready"])
+            self.assertEqual(result["paths"]["encrypted-fixture"]["additional_bytes"], GIB)
+            self.assertFalse(result["filesystems"]["2"]["ready"])
 
     def test_file_policy_refusal_has_its_own_space_without_a_protected_storage_fixture(self):
         def native(path):

@@ -10,9 +10,7 @@ from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from lurker_lab.suites.file_crypto.isolation_devfs import ROOT_BASE as FILE_ROOT_BASE
 from lurker_lab.suites.freebsd.freebsd_geli_profile import freebsd_geli_image_bytes
 from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTURE_ROOT
-from lurker_lab.suites.freebsd.freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
 from lurker_lab.suites.macos.macos_partition_evidence import PARTITION_IMAGE_BYTES
-from lurker_lab.suites.netbsd.netbsd_storage_fixture import NETBSD_FIXTURE_BASE
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from lurker_lab.suites.openbsd.openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
 
@@ -101,10 +99,6 @@ def case_capacity(roots, job, environment, host_id, recipe):
             work = 2 * GIB
         else:
             allocations["isolated-runtime"] = (FILE_ROOT_BASE, 2 * GIB - work)
-    elif operation in {"desktop-smoke", "desktop-mismatch"}:
-        allocations["x11-temporary"] = ("/tmp", 64 * MIB)
-    elif operation == "openbsd-cryfs-authorization":
-        allocations["cryfs-fixture"] = (str(job), 64 * MIB)
     elif operation in {"openbsd-reader-import", "freebsd-reader-import"}:
         allocations["reader-fixture"] = ("/srv/build/lurker/protected/lab", 2 * GIB)
         allocations["reader-auxiliary"] = ("/tmp", GIB)
@@ -124,19 +118,14 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work, temporary = 512 * MIB, 256 * MIB
     elif (operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal'}
           or operation == 'bsd-veracrypt-profile' and not recipe.get('parameters', {}).get('assigned_partition')
-          or host_id == 'macos' and operation in {'cli-storage', 'helper-storage', 'desktop-storage', 'storage-option-refusal'}):
+          or host_id == 'macos' and operation in {'cli-storage', 'storage-option-refusal'}):
         work = GIB
-    elif operation == "desktop-storage":
-        allocations["x11-temporary"] = ("/tmp", 64 * MIB)
-        fixture = {"freebsd": FREEBSD_STORAGE_FIXTURE_BASE, "netbsd": NETBSD_FIXTURE_BASE,
-                   "openbsd": OPENBSD_FIXTURE_BASE, "dragonflybsd": DRAGONFLY_FIXTURE_BASE}
-        allocations["encrypted-fixture"] = (fixture.get(host_id, "/srv/build/lurker/protected/lab/storage-fixtures"), GIB)
     elif operation == DRAGONFLY_LUKS1_PROFILE:
         allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
     elif operation == OPENBSD_SOFTRAID_METADATA:
         allocations["encrypted-fixture"] = (OPENBSD_FIXTURE_BASE, GIB)
-    elif operation in {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile", "netbsd-cgd-metadata",
-                      "linux-ufs1-file", "fedora-ufs2-namespace", "debian-ufs2-helper", "linux-ufs2-namespace",
+    elif operation in {"cli-storage", "sqlite-profile", "freebsd-geli-profile", "netbsd-cgd-metadata",
+                      "linux-ufs1-file", "fedora-ufs2-namespace", "linux-ufs2-namespace",
                       "linux-luks-metadata", "linux-veracrypt-metadata"} or (operation == 'storage-option-refusal' and host_id != 'macos'):
         fixture = {"freebsd": "freebsd-storage-fixtures", "netbsd": "netbsd-storage-fixtures"}.get(host_id, "storage-fixtures")
         profile_bytes = recipe.get('parameters', {}).get('profile', {}).get('source_bytes') or GIB

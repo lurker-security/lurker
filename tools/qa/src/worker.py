@@ -177,14 +177,14 @@ def required_capabilities(recipe):
         return {'fuse.device-access', 'kernel.module.fuse'}
     if (recipe['operation'] in {'linux-luks-metadata', 'linux-veracrypt-metadata'}
             or recipe['operation'] == 'storage-option-refusal' and recipe['host'] in LINUX
-            or recipe.get('id') in {'L03', 'R04', 'R06', 'R08', 'V01', 'V04', 'V05', 'V06'} and recipe.get('host') in LINUX
+            or recipe.get('id') in {'L03', 'R04', 'R08', 'V01', 'V04', 'V05', 'V06'} and recipe.get('host') in LINUX
             and recipe['parameters']['profile']['native_filesystem'] == 'btrfs'):
         return {'kernel.module.dm_crypt', 'kernel.module.btrfs'}
     if recipe['operation'] == 'linux-ufs1-file':
         return {'kernel.module.dm_crypt', 'kernel.module.ufs'}
-    if recipe['operation'] in {'debian-ufs2-helper', 'fedora-ufs2-namespace', 'linux-ufs2-namespace'}:
+    if recipe['operation'] in {'fedora-ufs2-namespace', 'linux-ufs2-namespace'}:
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'host.linux-ufs2'}
-    if recipe['operation'] in {'cli-storage','helper-storage','desktop-storage','sqlite-profile'}:
+    if recipe['operation'] in {'cli-storage','sqlite-profile'}:
         if recipe['host'] == 'openbsd':
             return {'setting.openbsd.memory-maps'}
         if recipe['host'] == 'freebsd' and recipe['parameters'].get('filesystem_option') in FREEBSD_FUSE_FILESYSTEMS:
@@ -250,12 +250,12 @@ def required_tools(recipe):
         return {'python'}
     if operation == 'storage-option-refusal' and recipe['host'] in {'openbsd', 'dragonflybsd'}:
         return {'python', 'cc'}
-    if operation in {'cli-storage', 'helper-storage', 'desktop-storage', 'sqlite-profile', 'macos-desktop-mismatch'} and recipe['host'] == 'macos':
+    if operation in {'cli-storage', 'sqlite-profile'} and recipe['host'] == 'macos':
         return {'python'}
-    if operation in {"desktop-smoke", "desktop-controls", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing",
+    if operation in {"cli-storage", "macos-directory-backing",
                      "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage", "macos-partition-storage",
                      "macos-preferences",
-                     "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
+                     "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "fedora-ufs2-namespace",
                      "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "netbsd-cgd-partition", "openbsd-preferences",
                      DRAGONFLY_LUKS1_PROFILE,
                      DRAGONFLY_LUKS1_PARTITION, OPENBSD_SOFTRAID_METADATA}:
@@ -541,7 +541,7 @@ def execute(request, job, *, archive_inputs=None):
                 current.block("setup", {"capability": "native-case-tools", "missing": missing})
             required = required_capabilities(recipe)
             mapper = identity.system == "DragonFly" and ("setting.dragonfly.device-mapper" in required
-                        or recipe["operation"] in {"cli-storage", "helper-storage", "desktop-storage", "sqlite-profile"})
+                        or recipe["operation"] in {"cli-storage", "sqlite-profile"})
             if mapper:
                 # Preflight is read-only. Check the current boot during case preparation.
                 required = required - {"setting.dragonfly.device-mapper"}

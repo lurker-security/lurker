@@ -18,13 +18,7 @@ from lurker_lab.suites.file_crypto.cms_mixed import cms_mixed
 from lurker_lab.suites.file_crypto.file_output import file_output
 from lurker_lab.suites.file_crypto.file_truncated import file_truncated
 from lurker_lab.suites.file_crypto.file_dependencies import file_dependencies
-from lurker_lab.suites.interfaces.helper_smoke import helper_smoke
 from lurker_lab.suites.interfaces.credential_smoke import credential_smoke
-from lurker_lab.suites.desktop.desktop_smoke import desktop_smoke
-from lurker_lab.suites.desktop.desktop_mismatch import desktop_mismatch
-from lurker_lab.suites.macos.macos_desktop_mismatch import macos_desktop_mismatch
-from lurker_lab.suites.desktop.desktop_storage import desktop_storage
-from lurker_lab.suites.desktop.wayland_desktop import run_wayland_desktop
 from lurker_lab.suites.packages.deb_install import cycle_deb, install_deb
 from lurker_lab.suites.packages.arch_install import cycle_arch, install_arch
 from lurker_lab.suites.packages.gentoo_install import cycle_gentoo, install_gentoo
@@ -48,12 +42,10 @@ from lurker_lab.suites.interfaces.cli_contract import cli_contract
 from lurker_lab.suites.interfaces.cli_actions import cli_actions
 from lurker_lab.suites.macos.macos_install import cycle_macos, install_macos
 from lurker_lab.suites.macos.macos_smoke import cli_smoke as macos_cli_smoke
-from lurker_lab.suites.macos.macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
 from lurker_lab.suites.macos.macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_case
 from lurker_lab.suites.macos.macos_keyfile_case import OPERATION as MACOS_KEYFILE, macos_keyfile_case
 from lurker_lab.suites.macos.macos_veracrypt_profile import OPERATION as MACOS_VERACRYPT_PROFILE, macos_veracrypt_profile_case
 from lurker_lab.suites.macos.macos_image_case import macos_image_case
-from lurker_lab.suites.macos.macos_desktop_storage import macos_desktop_storage
 from lurker_lab.suites.macos.macos_storage_smoke import macos_storage_smoke
 from lurker_lab.suites.macos.macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
 from lurker_lab.suites.macos.macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_guardian_case
@@ -85,8 +77,6 @@ from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import OPERATION as NET
 from lurker_lab.suites.netbsd.netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION, netbsd_partition_case
 from lurker_lab.suites.netbsd.netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from lurker_lab.suites.openbsd.openbsd_install import cycle_openbsd, install_openbsd
-from lurker_lab.suites.openbsd.openbsd_cryfs_case import openbsd_cryfs_case
-from lurker_lab.suites.openbsd.openbsd_cryfs_recipe import OPERATION as OPENBSD_CRYFS_AUTHORIZATION
 from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, openbsd_crypto_disk_case
 from lurker_lab.suites.openbsd.openbsd_preferences import OPERATION as OPENBSD_PREFERENCES, openbsd_preferences_case
 from lurker_lab.suites.openbsd.openbsd_softraid_case import openbsd_softraid_metadata_case
@@ -154,10 +144,8 @@ def supported_operations(host_id):
     if host_id == "dragonflybsd":
         result.update({DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE,
                        DRAGONFLY_LUKS1_PARTITION,
-                       'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
-    result.update({"admit-product", "restore-product", "package-install", "package-cycle", "cli-actions", "cli-contract", "cli-smoke", "helper-smoke", "credential-smoke"})
-    result.update({"macos-desktop-smoke", "macos-desktop-controls"} if host_id == "macos"
-                  else {"desktop-smoke", "desktop-controls"})
+                       'cli-storage', 'sqlite-profile'})
+    result.update({"admit-product", "restore-product", "package-install", "package-cycle", "cli-actions", "cli-contract", "cli-smoke", "credential-smoke"})
     if host_id in STORAGE_OPTION_HOSTS:
         result.add(STORAGE_OPTION_REFUSAL)
     if host_id in BSD_DESTINATION_ROUTES:
@@ -167,25 +155,23 @@ def supported_operations(host_id):
                        MACOS_PARTITION_STORAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
                        MACOS_DIRECTORY_BACKING, MACOS_DIRECTORY_STORAGE, MACOS_PREFERENCES, MACOS_KEYFILE,
                        MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
-                       'cli-storage', 'helper-storage', 'desktop-storage', 'sqlite-profile', 'macos-desktop-mismatch'})
-    else:
-        result.add("desktop-storage")
+                       'cli-storage', 'sqlite-profile'})
     if host_id == 'freebsd':
-        result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
+        result.update({'cli-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
                        FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
                        FREEBSD_PREFERENCES})
     if host_id == 'netbsd':
-        result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
+        result.update({'cli-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
                        NETBSD_PREFERENCES, NETBSD_CGD_PARTITION})
     if host_id == "openbsd":
-        result.update({"cli-storage", "helper-storage", "desktop-mismatch", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
+        result.update({"cli-storage", "sqlite-profile", OPENBSD_READER_IMPORT,
                        OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA,
                        OPENBSD_CRYPTO_DEVICE})
     if host_id in LINUX:
-        result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
+        result.update({"cli-storage", "linux-create-policy", "linux-device-policy",
                        "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
-                       "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", LINUX_CREATE_REFUSAL,
+                       "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", LINUX_CREATE_REFUSAL,
                        LINUX_LUKS_METADATA, VERACRYPT_OPERATION, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
                        LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
                        LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE, USERSPACE_VERACRYPT_REFUSAL, USERSPACE_VERACRYPT_FILE,
@@ -194,8 +180,6 @@ def supported_operations(host_id):
         result.add("fedora-ufs2-namespace")
     if host_id == "gentoo":
         result.add("gentoo-ufs1-device")
-    if host_id == "debian":
-        result.add("debian-ufs2-helper")
     return result
 
 
@@ -236,8 +220,6 @@ def execute_case(case, context):
     if operation in {FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION}:
         return freebsd_guardian_storage_case(case, inputs, identity, state, context['archive'], context['lock'],
                                               context.get('assigned_devices', ()))
-    if operation == OPENBSD_CRYFS_AUTHORIZATION:
-        return openbsd_cryfs_case(case, inputs, identity, state)
     if operation == OPENBSD_PREFERENCES:
         return openbsd_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation == OPENBSD_SOFTRAID_METADATA:
@@ -278,8 +260,8 @@ def execute_case(case, context):
         return linux_userspace_file_case(case, inputs, identity, state, context.get('archive'))
     if operation == FREEBSD_PREFERENCES:
         return freebsd_preferences_case(case, inputs, identity, state, context['lock'], context.get('archive'))
-    if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",
-                     "debian-ufs2-helper", "fedora-ufs2-namespace", "linux-ufs2-namespace"}:
+    if operation in {"cli-storage", "sqlite-profile", "linux-ufs1-file",
+                     "fedora-ufs2-namespace", "linux-ufs2-namespace"}:
         if identity.host_id == 'freebsd':
             return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
         if identity.host_id == 'netbsd':
@@ -309,17 +291,8 @@ def execute_case(case, context):
         return cross_mode(case, inputs, identity, state)
     if operation == "linux-tagged-mount":
         return tagged_mount(case, inputs, identity, state)
-    if operation == 'helper-smoke':
-        return helper_smoke(case, inputs, identity, state)
     if operation == 'credential-smoke':
         return credential_smoke(case, inputs, identity, state)
-    if operation == "macos-desktop-controls":
-        from .macos.macos_desktop_controls import macos_controls
-        return macos_controls(case, inputs, identity, state)
-    if operation in {"desktop-smoke", "desktop-controls"}:
-        return desktop_smoke(case, inputs, identity, state)
-    if operation == "macos-desktop-smoke":
-        return macos_desktop_smoke(case, inputs, identity, state)
     if operation == MACOS_NATIVE_IMAGE:
         return macos_image_case(case, inputs, identity, state)
     if operation == MACOS_IMAGE_STORAGE:
@@ -361,15 +334,6 @@ def execute_case(case, context):
         return macos_preferences_case(case, inputs, identity, state)
     if operation == 'macos-device-policy':
         return macos_device_policy(case, inputs, identity, state, context['lock'])
-    if operation == 'desktop-mismatch':
-        return desktop_mismatch(case, inputs, identity, state, context['lock'])
-    if operation == 'macos-desktop-mismatch':
-        return macos_desktop_mismatch(case, inputs, identity, state, context['lock'])
-    if operation == 'desktop-storage':
-        adapter = macos_desktop_storage if identity.host_id == 'macos' else desktop_storage
-        return adapter(case, inputs, identity, state, context['archive'], context['lock'])
-    if operation == 'wayland-desktop':
-        return run_wayland_desktop(case, inputs, identity, state, context['lock'])
     if operation == "package-install":
         transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
         if identity.host_id == "macos":
