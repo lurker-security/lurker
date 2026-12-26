@@ -8,7 +8,7 @@ from unittest.mock import call, patch
 from uuid import UUID
 
 from lurker_lab.suites.dragonfly import dragonfly_luks1_partition as observer
-from linux.test_linux_luks1_profile import header
+from dragonfly.test_dragonfly_luks1_profile import header
 
 
 class DragonFlyLuks1PartitionControls(unittest.TestCase):
@@ -18,9 +18,7 @@ class DragonFlyLuks1PartitionControls(unittest.TestCase):
         self.info = SimpleNamespace(st_mode=stat.S_IFCHR | 0o600, st_uid=0, st_dev=2, st_ino=3, st_rdev=4)
 
     def test_aligned_reads_expose_only_public_metadata_and_its_digest(self):
-        packet = header('aes')
-        packet[72:78] = b'sha256'
-        prefix = bytes(packet).ljust(2097152, b'\0')
+        prefix = bytes(header('aes')).ljust(2097152, b'\0')
         with (patch.object(observer.os, 'open', return_value=101), patch.object(observer.os, 'close') as close,
               patch.object(observer.os, 'fstat', return_value=self.info),
               patch.object(observer, 'dragonfly_device_node', return_value=self.node),

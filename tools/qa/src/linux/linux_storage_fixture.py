@@ -14,7 +14,6 @@ from .linux_storage_identity import (administrator_storage_source, linux_mapper_
 from .linux_process_identity import linux_process_stat
 from lurker_lab.common.mount_paths import mount_root_metadata,open_mount_directory
 from lurker_lab.suites.storage.mounted_identity import linux_mount_identity
-from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .linux_luks2_profile import read_luks2_profile
 from lurker_lab.suites.storage.storage_commands import luks_create_cipher, linux_veracrypt_create_cipher
 
@@ -84,11 +83,8 @@ def storage_fixture_source(claim):
         if claim.get('luks_format') == 'tcrypt':
             profile = read_tcrypt_geometry(descriptor)
         else:
-            backend, cipher = luks_create_cipher(claim.get('metadata_profile'))
-            if claim.get('luks_format') == 'luks1':
-                backend = 'luks1'
-            reader = read_luks1_profile if backend == 'luks1' else read_luks2_profile
-            profile = reader(descriptor, cipher=cipher)
+            _, cipher = luks_create_cipher(claim.get('metadata_profile'))
+            profile = read_luks2_profile(descriptor, cipher=cipher)
         if claim['profile'] is not None and profile!=claim['profile']:
             raise ValueError('installed storage metadata differs from its original created profile')
         if storage_source_record(os.lstat(claim['image']))!=record:
@@ -226,7 +222,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     kind=route['type']
     route_field={'filesystem':route} if kind!='btrfs' else {}
     require_storage_format(luks_format, native_filesystem, allow_ufs)
-    if allow_metadata and (luks_format == 'luks1' or kind != 'btrfs'):
+    if allow_metadata and kind != 'btrfs':
         raise ValueError('installed storage format is outside its frozen fixture route')
     if configured_close and (kind != 'btrfs' or luks_format != 'luks2' or allow_metadata):
         raise ValueError('configured close requires the default native LUKS2 fixture')
@@ -326,7 +322,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
                 elif luks_format == 'tcrypt':
                     mapper=linux_tcrypt_mount_mapper(mounted,kind)
                 else:
-                    mapper=linux_profile_mapper(profile,luks_format=luks_format)
+                    mapper=linux_profile_mapper(profile)
             finally:os.close(mount_descriptor)
             chain_request={'schema':1,'lock':owner,'image':claim['image'],'expected_image':source,
                            'loop':mapper['loop'],'mountpoint':claim['mountpoint'],'expected_mount':mounted,**route_field}
@@ -395,8 +391,6 @@ def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=Fals
                  storage_fixture_reboot, storage_fixture_operation]
     if allow_metadata and luks_format == 'tcrypt':
         functions.append(linux_veracrypt_create_cipher)
-    elif allow_metadata:
-        functions.extend((decode_luks1_profile, read_luks1_profile))
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
 try:

@@ -99,27 +99,6 @@ class NativeStorageChainControls(unittest.TestCase):
         self.profile_probe.side_effect=ValueError('invalid metadata checksum')
         with self.assertRaises(ValueError):observe_linux_storage(self.request)
 
-    def test_luks1_requires_explicit_admission_and_matching_mapper_format(self):
-        prefix = 'lurker_lab.suites.linux.linux_storage_identity.'
-        luks1_uuid = self.mapper['uuid'].replace('LUKS2', 'LUKS1')
-        profile = self.profile | {'format': 'luks1'}
-        self.dm.return_value = self.mapper | {'uuid': luks1_uuid}
-        with patch(prefix+'read_luks1_profile', return_value=profile) as read_luks1:
-            value = observe_linux_storage(self.request, luks_format='luks1')
-            self.assertEqual(value['header'], self.header | {'format': 'luks1'})
-            self.assertEqual(value['profile'], profile)
-            self.assertEqual(read_luks1.call_count, 2)
-            self.dm.assert_called_with('/dev/mapper/owned', luks_format='luks1')
-            with self.assertRaisesRegex(ValueError, 'image UUID and format'):
-                observe_linux_storage(self.request)
-            self.dm.return_value = self.mapper
-            with self.assertRaisesRegex(ValueError, 'image UUID and format'):
-                observe_linux_storage(self.request, luks_format='luks1')
-            self.dm.return_value = self.mapper | {'uuid': luks1_uuid}
-            read_luks1.side_effect = [profile, profile | {'payload_offset': 4096}]
-            with self.assertRaisesRegex(ValueError, 'changed during admission'):
-                observe_linux_storage(self.request, luks_format='luks1')
-
     def test_tcrypt_joins_its_own_fixed_payload_extent_without_a_luks_header(self):
         size = 512 * 1024**2
         payload = size - 256 * 1024
@@ -137,10 +116,8 @@ class NativeStorageChainControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'independently checked encrypted payload'):
             observe_linux_storage(self.request, luks_format='tcrypt')
 
-    def test_luks1_block_filesystem_chain_rechecks_the_matched_mapper(self):
+    def test_block_filesystem_chain_rechecks_the_matched_mapper(self):
         prefix = 'lurker_lab.suites.linux.linux_storage_identity.'
-        mapper = self.mapper | {'uuid': self.mapper['uuid'].replace('LUKS2', 'LUKS1')}
-        profile = self.profile | {'format': 'luks1'}
         lock = self.request['lock'] | {'host_id': 'debian'}
         self.guard.return_value = lock
         for filesystem in ('ext4', 'xfs'):
@@ -149,14 +126,13 @@ class NativeStorageChainControls(unittest.TestCase):
                 self.mount.return_value = mount
                 request = self.request | {'lock': lock, 'filesystem': {'type': filesystem}, 'expected_mount': mount}
                 filesystem_identity = {'filesystem_id': 'original-fixture'}
-                with (patch(prefix+'linux_profile_mapper', return_value=mapper) as locate,
-                      patch(prefix+'read_luks1_profile', return_value=profile),
+                with (patch(prefix+'linux_profile_mapper', return_value=self.mapper) as locate,
                       patch(prefix+f'linux_{filesystem}_identity', return_value=filesystem_identity) as inspect):
-                    value = observe_linux_storage(request, native_filesystem=filesystem, luks_format='luks1')
+                    value = observe_linux_storage(request, native_filesystem=filesystem)
                     self.assertEqual(value[filesystem], filesystem_identity)
                     self.assertEqual(locate.call_count, 2)
-                    locate.assert_called_with(profile, luks_format='luks1')
-                    inspect.assert_called_with(mount, mapper)
+                    locate.assert_called_with(self.profile)
+                    inspect.assert_called_with(mount, self.mapper)
 
     def test_wrong_schema_or_original_lock_refuses_before_mount_open(self):
         prefix='lurker_lab.suites.linux.linux_storage_identity.'
@@ -195,23 +171,9 @@ class FrozenNativeStorageSourceControls(unittest.TestCase):
         self.assertIn('def observe_linux_ufs2(', source)
         self.assertNotIn('def observe_linux_ufs2(', administrator_storage_source())
 
-    def test_luks1_program_includes_its_reader_and_the_selected_ufs2_observer(self):
-        source = administrator_storage_source(luks_format='luks1')
-        compile(source, '<native-luks1-storage>', 'exec')
-        self.assertIn('def read_luks1_profile(', source)
-        self.assertNotIn('def read_luks1_profile(', administrator_storage_source())
-        for filesystem in ('ext4', 'xfs'):
-            program = administrator_storage_source(luks_format='luks1', native_filesystem=filesystem)
-            compile(program, '<native-luks1-block-storage>', 'exec')
-            self.assertIn(f'def linux_{filesystem}_identity(', program)
-        ufs2 = administrator_storage_source(luks_format='luks1', allow_ufs=True)
-        compile(ufs2, '<native-luks1-ufs2-storage>', 'exec')
-        self.assertIn('def read_luks1_profile(', ufs2)
-        self.assertIn('def observe_linux_ufs2(', ufs2)
+    def test_tcrypt_ufs_program_requires_its_explicit_filesystem(self):
         with self.assertRaises(ValueError):
             administrator_storage_source(luks_format='tcrypt', allow_ufs=True)
-
-    def test_tcrypt_ufs_program_requires_its_explicit_filesystem(self):
         for filesystem, observer in [('ufs1', 'linux_ufs1_identity'), ('ufs2', 'observe_linux_ufs2')]:
             with self.subTest(filesystem=filesystem):
                 source = administrator_storage_source(luks_format='tcrypt', native_filesystem=filesystem, allow_ufs=True)

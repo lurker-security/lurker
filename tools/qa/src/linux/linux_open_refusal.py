@@ -61,7 +61,7 @@ def reopen_inputs(case, evidence, prepared, job):
         cli.extend(["--method", "veracrypt", "--mode", "privileged"])
     if (case["cleanup"] != "retained" or any(step["status"] != "PASS" for step in case["steps"][:-1])
             or claim != prepared["claim"] | dict(source=claim["source"], profile=claim["profile"])
-            or fmt not in {"luks1", "luks2", "tcrypt"} or not private_image_record(claim["source"], claim["lock"]["uid"])
+            or fmt not in {"luks2", "tcrypt"} or not private_image_record(claim["source"], claim["lock"]["uid"])
             or state["next_phase"] != index or state["status"] != "closed" or state["current_chain"] is not None
             or state["release"]["kernel_loops"] or state["release"]["process_references"]
             or evidence("V01", "retained-resources")["resources"] != resources

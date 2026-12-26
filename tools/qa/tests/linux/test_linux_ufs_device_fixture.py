@@ -107,7 +107,7 @@ class UfsDeviceFixtureControls(unittest.TestCase):
     def test_native_fixture_rejects_caller_supplied_devices_before_native_work(self):
         request = {'schema': 1, 'transaction': 'a'*32, 'lock': {}, 'action': 'prepare', 'device': '/dev/vda'}
         routes = [(filesystem, luks_format) for filesystem in ('ufs1', 'btrfs', 'ext4', 'xfs', 'exfat', 'ntfs', 'hammer2', 'zfs', 'apfs')
-                  for luks_format in ('luks1', 'luks2', 'tcrypt')]
+                  for luks_format in ('luks2', 'tcrypt')]
         for filesystem, luks_format in routes:
             with self.subTest(filesystem=filesystem, luks_format=luks_format):
                 program = administrator_ufs_device_source(filesystem=filesystem, luks_format=luks_format)
@@ -124,7 +124,7 @@ class UfsDeviceFixtureControls(unittest.TestCase):
 
     def test_ufs2_fixture_freezes_driver_digest_before_accepting_a_request(self):
         digest = 'a' * 64
-        for luks_format in ('luks1', 'luks2', 'tcrypt'):
+        for luks_format in ('luks2', 'tcrypt'):
             with self.subTest(luks_format=luks_format):
                 program = administrator_ufs_device_source(filesystem='ufs2', luks_format=luks_format,
                                                           ufs2_driver_sha256=digest)

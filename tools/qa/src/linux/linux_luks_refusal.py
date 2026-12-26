@@ -16,7 +16,7 @@ def observe_wrong_luks_passphrase(case, frontend, fixture, passphrase):
     case.guard()
     offset = len(case.steps)
     claim = fixture.claim
-    backend = {'luks1': 'luks1', 'tcrypt': 'veracrypt'}.get(claim.get('luks_format'), 'luks')
+    backend = 'veracrypt' if claim.get('luks_format') == 'tcrypt' else 'luks'
     if (not matches_recipe(case, linux_luks_refusal_recipe(fixture.identity.host_id, backend=backend))
             or case.status != "PASS" or case.retained or fixture.case is not case or fixture.uncertain
             or [step["id"] for step in case.recipe["assertions"][offset:offset + len(WRONG_OPEN_ASSERTIONS)]]

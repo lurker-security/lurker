@@ -20,7 +20,6 @@ from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import administrator_python, root_path
 from .linux_loop_identity import storage_source_record
-from .linux_luks1_profile import read_luks1_profile
 from .linux_luks2_profile import read_luks2_profile
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_plain_btrfs import FORMATTERS, plain_tool
@@ -155,12 +154,11 @@ class UserspaceFile(UserspaceVault):
         return {'schema': 1, 'phase': phase, 'work': str(self.case.work), 'mount': mount}
 
     def luks_profile(self):
-        read = {'luks1': read_luks1_profile, 'luks2': read_luks2_profile}[self.provider.method]
         descriptor = os.open(self.source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
         try:
             if storage_source_record(os.fstat(descriptor)) != self.original:
                 raise ValueError('The LUKS file changed before the header check')
-            profile = read(descriptor, cipher='aes')
+            profile = read_luks2_profile(descriptor)
             if self.source_record() != self.original:
                 raise ValueError('The LUKS file changed during the header check')
         finally:

@@ -16,6 +16,7 @@ from lurker_lab.suites.bundles import load_json
 from .dragonfly_luks1_chain import (dragonfly_encrypted_fuse_identity, dragonfly_hammer2_luks1_identity, dragonfly_live_mount,
                                    dragonfly_luks1_mount_source, dragonfly_luks1_session, dragonfly_mapper_node,
                                    dragonfly_owned_sessions, dragonfly_storage_read, observe_dragonfly_luks1)
+from .dragonfly_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .dragonfly_mapper_identity import dragonfly_luks1_mappers, dragonfly_mapper_dependencies, parse_dragonfly_mapper_dependencies
 from .dragonfly_mount import (DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_FIXTURE_BASE, DRAGONFLY_FUSE_LABEL_PREFIX,
                               DRAGONFLY_LUKS1_MOUNTS)
@@ -30,7 +31,6 @@ from lurker_lab.suites.linux.linux_ext4_identity import decode_ext4_superblock
 from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.suites.linux.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector
-from lurker_lab.suites.linux.linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.storage.mounted_identity import mount_unescape
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout, native_query
@@ -69,7 +69,7 @@ def dragonfly_fixture_source(claim):
             if (image['uid'], image['gid'], image['mode'], image['links'], image['bytes']) != (
                     claim['lock']['uid'], claim['gid'], 0o100600, 1, 536870912):
                 raise ValueError('DragonFly fixture differs from the original private login-owned image')
-            profile = read_luks1_profile(descriptor, cipher=claim.get('profile_cipher', 'aes'), system='DragonFly')
+            profile = read_luks1_profile(descriptor, cipher=claim.get('profile_cipher', 'aes'))
             if (image != storage_source_record(os.stat('image', dir_fd=parent, follow_symlinks=False))
                     or claim['source'] is not None and (image != claim['source'] or profile != claim['profile'])):
                 raise ValueError('DragonFly fixture image or LUKS1 profile changed')

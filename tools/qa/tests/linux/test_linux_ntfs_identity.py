@@ -131,7 +131,6 @@ class LinuxNtfsIdentityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             linux_storage_route(request, owner, native_filesystem='ext4')
         compile(administrator_storage_source(native_filesystem='ntfs', luks_format='tcrypt'), 'ntfs-tcrypt-observer', 'exec')
-        compile(administrator_storage_source(native_filesystem='ntfs', luks_format='luks1'), 'ntfs-luks1-observer', 'exec')
         source = administrator_storage_source(native_filesystem='ntfs')
         compile(source, 'ntfs-mapper-observer', 'exec')
         self.assertIn('def linux_ntfs_identity(', source)

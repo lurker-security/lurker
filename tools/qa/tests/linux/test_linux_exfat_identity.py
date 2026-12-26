@@ -39,7 +39,6 @@ class LinuxExfatIdentityTests(unittest.TestCase):
         self.assertEqual(linux_storage_route(request, owner, native_filesystem='exfat'), request['filesystem'])
         with self.assertRaisesRegex(ValueError, 'frozen observer'):
             linux_storage_route(request, owner, native_filesystem='ntfs')
-        for luks_format in ('luks1', 'luks2'):
-            source = administrator_storage_source(native_filesystem='exfat', luks_format=luks_format)
-            self.assertIn('def decode_exfat_boot_sector', source)
-            compile(source, '<exfat observer>', 'exec')
+        source = administrator_storage_source(native_filesystem='exfat')
+        self.assertIn('def decode_exfat_boot_sector', source)
+        compile(source, '<exfat observer>', 'exec')

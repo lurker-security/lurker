@@ -12,6 +12,7 @@ from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from .dragonfly_luks1_chain import (dragonfly_encrypted_fuse_identity, dragonfly_hammer2_luks1_identity, dragonfly_live_mount,
                                    dragonfly_luks1_mount_source, dragonfly_mapper_node, dragonfly_owned_sessions,
                                    dragonfly_storage_read)
+from .dragonfly_luks1_profile import decode_luks1_profile
 from .dragonfly_mapper_identity import dragonfly_luks1_mappers
 from .dragonfly_mount import (DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_FUSE_LABEL_PREFIX, DRAGONFLY_LUKS1_MOUNTS,
                               read_dragonfly_mount)
@@ -22,7 +23,6 @@ from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from .dragonfly_vnode_identity import decode_dragonfly_vnode, dragonfly_vnode_identity, read_dragonfly_vnode
 from lurker_lab.suites.linux.linux_exfat_identity import decode_exfat_boot_sector
 from lurker_lab.suites.linux.linux_ext4_identity import decode_ext4_superblock
-from lurker_lab.suites.linux.linux_luks1_profile import decode_luks1_profile
 from lurker_lab.suites.linux.linux_ntfs_identity import decode_ntfs_boot_sector
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.suites.packages.pkg_guard import guard_owner, root_path
@@ -43,7 +43,7 @@ def dragonfly_luks1_partition_profile(partition):
             raise ValueError('DragonFly LUKS1 requires the original raw partition node')
         # Raw devices require sector-aligned reads. Only the public profile and digest leave the authority.
         header = os.pread(descriptor, 1024, 0)
-        profile = decode_luks1_profile(header[:592], partition['length_bytes'], 'aes', system='DragonFly', source_kind='partition')
+        profile = decode_luks1_profile(header[:592], partition['length_bytes'], 'aes', source_kind='partition')
         prefix = os.pread(descriptor, profile['payload_offset'], 0)
         if (len(header) != 1024 or len(prefix) != profile['payload_offset'] or prefix[:1024] != header
                 or os.pread(descriptor, len(prefix), 0) != prefix or not matches(descriptor)):

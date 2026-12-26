@@ -17,7 +17,6 @@ from .linux_ext4_identity import linux_ext4_identity
 from .linux_hammer2_identity import linux_hammer2_identity
 from .linux_guard import guard_owner, root_directory, root_path, save_record
 from .linux_loop_identity import observe_linux_loop, storage_source_record
-from .linux_luks1_profile import read_luks1_profile
 from .linux_luks2_profile import read_luks2_profile
 from .linux_ntfs_identity import linux_ntfs_identity
 from .linux_policy_device import policy_device_node, policy_loop_units, remove_new_policy_loop
@@ -64,8 +63,6 @@ def ufs_device_profile(claim, *, luks_format='luks2'):
     try:
         if storage_source_record(os.fstat(descriptor)) != claim['source']:
             raise ValueError('The device changed its original source before metadata verification')
-        if luks_format == 'luks1':
-            return read_luks1_profile(descriptor, cipher='aes')
         if luks_format == 'tcrypt':
             geometry = read_tcrypt_geometry(descriptor)
             headers = [os.pread(descriptor, 512, offset) for offset in (0, claim['source']['bytes'] - 128 * 1024)]
@@ -144,7 +141,7 @@ def ufs_device_operation(request, *, filesystem='ufs1', luks_format='luks2', ufs
             or request['action'] not in actions):
         raise ValueError('Device fixture request does not match its fixed operation')
     owner = guard_owner(request['lock'])
-    if (filesystem not in DEVICE_BASES or owner['host_id'] not in LINUX or luks_format not in {'luks1', 'luks2', 'tcrypt'}
+    if (filesystem not in DEVICE_BASES or owner['host_id'] not in LINUX or luks_format not in {'luks2', 'tcrypt'}
             or not valid_device_driver(filesystem, ufs2_driver_sha256)):
         raise ValueError('Device fixture requires its assigned native Linux host and filesystem')
     uses_ufs2 = filesystem == 'ufs2'
@@ -245,7 +242,7 @@ def valid_device_driver(filesystem, digest):
 
 
 def administrator_ufs_device_source(*, filesystem='ufs1', luks_format='luks2', ufs2_driver_sha256=None):
-    if (filesystem not in DEVICE_BASES or luks_format not in {'luks1', 'luks2', 'tcrypt'}
+    if (filesystem not in DEVICE_BASES or luks_format not in {'luks2', 'tcrypt'}
             or not valid_device_driver(filesystem, ufs2_driver_sha256)):
         raise ValueError('Unknown owned device fixture filesystem')
     observer = DEVICE_SUPERBLOCKS.get(filesystem)

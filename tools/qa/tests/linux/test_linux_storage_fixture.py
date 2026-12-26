@@ -110,15 +110,12 @@ class StorageFixtureControls(unittest.TestCase):
         self.release.assert_not_called()
 
     def test_nondefault_format_cannot_be_reopened_with_the_default_observer(self):
-        for storage_format in ('luks1', 'tcrypt'):
-            with self.subTest(storage_format=storage_format):
-                self.request['transaction'] = uuid.uuid4().hex
-                prepared = storage_fixture_operation(self.request, luks_format=storage_format)
-                self.assertEqual(prepared['claim']['luks_format'], storage_format)
-                with self.assertRaisesRegex(ValueError, 'original encrypted format'):
-                    self.action('inspect')
-                retired = storage_fixture_operation(self.request | {'action': 'retire'}, luks_format=storage_format)
-                self.assertEqual(retired['state']['status'], 'retired')
+        prepared = storage_fixture_operation(self.request, luks_format='tcrypt')
+        self.assertEqual(prepared['claim']['luks_format'], 'tcrypt')
+        with self.assertRaisesRegex(ValueError, 'original encrypted format'):
+            self.action('inspect')
+        retired = storage_fixture_operation(self.request | {'action': 'retire'}, luks_format='tcrypt')
+        self.assertEqual(retired['state']['status'], 'retired')
 
     def test_existing_preparation_and_unbound_files_cannot_be_overwritten_or_removed(self):
         claim=self.action('prepare')['claim'];image=Path(claim['image']);image.write_bytes(b'preserve')
@@ -269,12 +266,12 @@ class StorageFixtureControls(unittest.TestCase):
                          'retired')
 
     def test_metadata_fixture_cannot_rebind_its_profile_or_observe_a_mount(self):
-        request = self.request | {'metadata_profile': {'backend': 'luks1', 'cipher': 'serpent'}}
+        request = self.request | {'metadata_profile': {'backend': 'luks', 'cipher': 'serpent'}}
         with self.assertRaises(ValueError):
             storage_fixture_operation(request)
         prepared = storage_fixture_operation(request, allow_metadata=True)
         self.assertEqual(prepared['claim']['metadata_profile'], request['metadata_profile'])
-        for change in ({'action': 'observe-open-write'}, {'action': 'inspect', 'metadata_profile': {'backend': 'luks1', 'cipher': 'aes'}}):
+        for change in ({'action': 'observe-open-write'}, {'action': 'inspect', 'metadata_profile': {'backend': 'luks', 'cipher': 'aes'}}):
             with self.assertRaises(ValueError):
                 storage_fixture_operation(request | change, allow_metadata=True)
         self.assertEqual(storage_fixture_operation(request | {'action': 'retire'}, allow_metadata=True)['state']['status'], 'retired')
@@ -294,12 +291,12 @@ class StorageFixtureControls(unittest.TestCase):
                 storage_fixture_operation(request | change, **options)
         self.assertEqual(storage_fixture_operation(request | {'action': 'retire'}, **options)['state']['status'], 'retired')
 
-    def test_luks1_ufs2_close_proves_the_original_driver_is_terminal_before_release(self):
+    def test_ufs2_close_proves_the_original_driver_is_terminal_before_release(self):
         self.owner['host_id'] = 'fedora'
         request = self.request | {'filesystem': {'type': 'ufs2', 'driver_sha256': 'a' * 64}}
 
         def action(name):
-            return storage_fixture_operation(request | {'action': name}, allow_ufs=True, luks_format='luks1')
+            return storage_fixture_operation(request | {'action': name}, allow_ufs=True)
 
         claim = action('prepare')['claim']
         Path(claim['image']).write_bytes(b'inert')
@@ -319,7 +316,7 @@ class StorageFixtureControls(unittest.TestCase):
               patch(prefix+'linux_process_stat', return_value=process | {'state': 'S'}) as driver):
             action('observe-open-write')
             self.assertEqual(observe.call_args.kwargs, {'allow_ufs': True, 'native_filesystem': None,
-                                                       'luks_format': 'luks1', 'allow_confirmed_reboot': False})
+                                                       'luks_format': 'luks2', 'allow_confirmed_reboot': False})
             with self.assertRaisesRegex(ValueError, 'driver remains'):
                 action('observe-close-write')
             self.assertEqual(action('inspect')['state']['status'], 'open')
@@ -330,12 +327,6 @@ class StorageFixtureControls(unittest.TestCase):
 
 
 class FrozenStorageFixtureControls(unittest.TestCase):
-    def test_luks1_program_includes_one_header_reader(self):
-        for allow_ufs in (False, True):
-            program = administrator_storage_fixture_source(luks_format='luks1', allow_ufs=allow_ufs)
-            compile(program, '<installed-luks1-fixture>', 'exec')
-            self.assertEqual(program.count('def read_luks1_profile('), 1)
-
     def test_tcrypt_program_includes_the_fixed_geometry_reader(self):
         program = administrator_storage_fixture_source(luks_format='tcrypt')
         compile(program, '<installed-tcrypt-fixture>', 'exec')

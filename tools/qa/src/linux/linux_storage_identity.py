@@ -13,7 +13,6 @@ from .linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_cr
 from .linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
 from .linux_guard import confirmed_linux_handoff, guard_owner, root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
-from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
 from .linux_mapper_superblock import observe_mapper_superblock
 from .linux_ntfs_identity import NTFS_MOUNTS, decode_ntfs_boot_sector, linux_ntfs_identity
@@ -53,7 +52,7 @@ def linux_mapper_identity(path, *, luks_format='luks2'):
     from pathlib import Path
     import re
     import stat
-    if luks_format not in {'luks1','luks2','tcrypt'}:
+    if luks_format not in {'luks2', 'tcrypt'}:
         raise ValueError('unknown native encrypted mapper format')
     canonical=Path(path).resolve(strict=True)
     if re.fullmatch(r'/dev/dm-(?:0|[1-9][0-9]{0,6})',str(canonical)) is None:
@@ -121,15 +120,15 @@ def linux_storage_route(request, owner, *, allow_ufs=False, native_filesystem=No
     raise ValueError("native storage route is not assigned to this host")
 
 
-def linux_profile_mapper(profile, *, luks_format='luks2'):
+def linux_profile_mapper(profile):
     """Resolve a unique dm-crypt mapping by the protected fixture's LUKS UUID."""
     from pathlib import Path
     import re
     import uuid
 
-    if luks_format not in {'luks1', 'luks2'} or profile.get('format') != luks_format:
+    if profile.get('format') != 'luks2':
         raise ValueError('native mapper lookup differs from its admitted LUKS format')
-    prefix = "CRYPT-" + luks_format.upper() + "-" + uuid.UUID(profile["uuid"]).hex + "-"
+    prefix = "CRYPT-LUKS2-" + uuid.UUID(profile["uuid"]).hex + "-"
     matches = []
     for index, path in enumerate(Path("/sys/class/block").iterdir(), 1):
         if index > 4096:
@@ -144,7 +143,7 @@ def linux_profile_mapper(profile, *, luks_format='luks2'):
         if len(value) > 4096:
             raise ValueError("native mapper UUID exceeds its size bound")
         if value.startswith(prefix.encode("ascii")):
-            mapper = linux_mapper_identity("/dev/" + path.name, luks_format=luks_format)
+            mapper = linux_mapper_identity("/dev/" + path.name)
             if mapper["uuid"] != prefix + mapper["name"]:
                 raise ValueError("native mapper UUID changed during lookup")
             matches.append(mapper)
@@ -177,7 +176,7 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
         if luks_format == 'tcrypt':
             mapper = linux_tcrypt_mount_mapper(mount, kind)
         else:
-            mapper = linux_profile_mapper(profile, luks_format=luks_format)
+            mapper = linux_profile_mapper(profile)
         if kind == "ufs1":
             if luks_format != 'tcrypt' and profile["sector_bytes"] != 512:
                 raise ValueError("native UFS1 requires the observed LUKS sector size of 512 bytes")
@@ -229,9 +228,6 @@ def read_tcrypt_geometry(source):
 def read_storage_luks_profile(source, luks_format):
     if luks_format == 'tcrypt':
         return {'format': 'tcrypt'}, read_tcrypt_geometry(source)
-    if luks_format == 'luks1':
-        profile = read_luks1_profile(source, cipher='aes', live_payload=True)
-        return {'format': 'luks1', 'uuid': profile['uuid']}, profile
     return luks2_header_identity(source), read_luks2_profile(source)
 
 
@@ -300,7 +296,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
 def require_storage_format(luks_format, native_filesystem, allow_ufs):
     if luks_format == 'tcrypt' and native_filesystem in {'ufs1', 'ufs2'} and allow_ufs:
         return
-    if (luks_format not in {'luks1', 'luks2', 'tcrypt'}
+    if (luks_format not in {'luks2', 'tcrypt'}
             or luks_format == 'tcrypt' and (allow_ufs or native_filesystem not in (None, *TCRYPT_BLOCK_FILESYSTEMS))):
         raise ValueError('native storage format is outside its frozen filesystem route')
 
@@ -317,9 +313,7 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
                decode_crypt_status,linux_crypt_target,linux_mapper_identity,
                linux_storage_route,linux_storage_mount_chain,stable_linux_filesystem,read_storage_luks_profile,
                require_storage_format,observe_linux_storage]
-    if luks_format == 'luks1':
-        functions += [decode_luks1_profile, read_luks1_profile]
-    elif luks_format == 'tcrypt':
+    if luks_format == 'tcrypt':
         functions.extend((read_tcrypt_geometry, linux_tcrypt_mount_mapper))
     if allow_ufs or native_filesystem:
         functions.append(linux_profile_mapper)
