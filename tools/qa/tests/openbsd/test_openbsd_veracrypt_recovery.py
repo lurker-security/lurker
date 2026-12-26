@@ -16,7 +16,7 @@ class ExchangeRecoveryTests(unittest.TestCase):
         self.target = Mock(identity=SimpleNamespace(sudo="/usr/local/bin/sudo"), owner={"uid": 23})
         self.target.lock.inspect.return_value = self.target.owner
         self.before, self.mounted = {"mounts": []}, {"mounts": ["test", "aux"]}
-        self.session = dict(mapper_path="/dev/vnd1a", mountpoint="/tmp/aux")
+        self.session = dict(mapper_path="/dev/vnd1a", mountpoint="/tmp/aux", source_path="/job/image", state="Mounted")
         self.claim = dict(session=self.session, source="/job/image", point="/tmp/test", filesystem="exfat",
                           mounted=self.mounted)
         self.rows = [self.session]
@@ -26,7 +26,10 @@ class ExchangeRecoveryTests(unittest.TestCase):
         def query(argv, **kw):
             self.commands.append(argv)
             if "session" in argv:
-                return SimpleNamespace(stdout=json_bytes(self.rows))
+                self.assertEqual(argv, [recovery.CLI, "session", "status", "/job/image", "--json", "--color=never"])
+                if not self.rows:
+                    return SimpleNamespace(stdout=b'', stderr=b'lurker: Target is untracked.\n', returncode=1)
+                return SimpleNamespace(stdout=json_bytes(self.rows[0]), stderr=b'', returncode=0)
             if "--list" in argv:
                 return SimpleNamespace(stdout=self.engine.encode())
             if "close" in argv:

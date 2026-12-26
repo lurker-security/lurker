@@ -14,7 +14,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from lurker_lab.suites.bsd.bsd_file_lifecycle import BSD_FILE_ASSERTIONS
 from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
-from lurker_lab.suites.bsd.bsd_veracrypt_evidence import native_session_listing, owned_native_session
+from lurker_lab.suites.bsd.bsd_veracrypt_evidence import case_sessions, owned_native_session
 from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
 from lurker_lab.suites.bsd.bsd_veracrypt_profile import ENGINE
 from lurker_lab.suites.bsd.bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
@@ -228,7 +228,7 @@ class FreeBSDVaultStorage:
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
 
     def sessions(self, label, *, cleanup=False):
-        return native_session_listing(self.operation(label, [CLI, 'session', '--json', '--color=never'], cleanup=cleanup))
+        return case_sessions(self.case, label, CLI, self.source, self.environment, cleanup=cleanup)
 
     def released(self, label, *, cleanup=False):
         current = self.inventory(label + '-inventory', cleanup=cleanup)

@@ -2,6 +2,7 @@
 
 import re
 
+from lurker_lab.common.records import bounded_regular_file
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_VERACRYPT_MOUNTS, dragonfly_veracrypt_mount_pattern
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from lurker_lab.suites.freebsd.freebsd_zfs_identity import FREEBSD_VAULT_ZFS_POOL
@@ -11,6 +12,32 @@ from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHAN
 
 
 VERACRYPT_AUXILIARY = r'/tmp/\.veracrypt_aux_mnt-[a-f0-9]{32}'
+UNTRACKED = b'lurker: Target is untracked.'
+
+
+def session_query(binary, source):
+    return [binary, 'session', 'status', str(source), '--json', '--color=never']
+
+
+def session_result(source, code, output):
+    if code == 1 and output.strip() == UNTRACKED:
+        return []
+    if code != 0:
+        raise ValueError('The CLI could not check the assigned session')
+    row, = session_rows(b'[' + output + b']')
+    if row['source_path'] != str(source):
+        raise ValueError('The CLI selected another source')
+    return [row]
+
+
+def case_sessions(case, label, binary, source, environment, *, cleanup):
+    """Ask the CLI about one source. Keep all other sessions out of evidence."""
+    operation = case.cleanup_operation if cleanup else case.operation
+    result = operation(label, session_query(binary, source), case.work, environment, timeout_seconds=60)
+    if result['status'] != 'completed' or case.retained:
+        raise ValueError('The assigned session check did not complete')
+    rows = session_result(source, result['exit'], bounded_regular_file(result['log'], 1024**2))
+    return [(row['source_path'], row.get('mountpoint') or '') for row in rows]
 
 
 def native_session_listing(output):

@@ -5,7 +5,8 @@ from pathlib import Path
 import re
 
 from lurker_lab.common.records import atomic_json, load_json
-from ..bsd.bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing
+from ..bsd.bsd_veracrypt_evidence import (UNTRACKED, bsd_veracrypt_mount, native_session_listing,
+                                         session_query, session_result)
 from ..bsd.bsd_veracrypt_filesystem import administrator_openbsd_veracrypt_provider_source, administrator_openbsd_veracrypt_source
 from ..bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
 from ..bsd.bsd_veracrypt_profile import ENGINE
@@ -57,7 +58,11 @@ def exchange_inputs(target, case, work, evidence):
         raise ValueError("The failed VeraCrypt file mount differs from the assigned case.")
 
     def listing(label):
-        return target.bundle.read(f"logs/{work.name}-{label}.txt")
+        # Existing reports hold a JSON array. New reports hold a single status response.
+        output = target.bundle.read(f"logs/{work.name}-{label}.txt").strip()
+        if output == UNTRACKED:
+            return b'[]'
+        return b'[' + output + b']' if output.startswith(b'{') else output
 
     before = evidence(code, "storage-before")
     mounted = evidence(code, "write-mounted-inventory")
@@ -146,7 +151,8 @@ def close_exchange(target, python, claim, observe, before):
     info = run(target, python, program, claim)
 
     def sessions():
-        return load_json(target.transport.run([CLI, "session", "--json", "--color=never"]).stdout)
+        result = target.transport.run(session_query(CLI, claim["source"]), check=False)
+        return session_result(claim["source"], result.returncode, result.stdout + result.stderr)
 
     current = observe()
     if current == before and sessions() == []:

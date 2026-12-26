@@ -8,13 +8,35 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.bsd import bsd_veracrypt_filesystem as filesystem
-from lurker_lab.suites.bsd.bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
+from lurker_lab.suites.bsd.bsd_veracrypt_evidence import (bsd_veracrypt_mount, case_sessions, native_session_listing,
+                                                         owned_native_session, session_result)
 from lurker_lab.suites.bsd.bsd_veracrypt_filesystem import administrator_openbsd_veracrypt_source
 from lurker_lab.suites.openbsd.openbsd_mount import create_openbsd_reboot_mountpoint
 from lurker_lab.suites.storage.veracrypt_listing import veracrypt_listing
 
 
 class BSDVeraCryptEvidenceTests(unittest.TestCase):
+    def test_the_case_and_cleanup_query_only_the_assigned_source(self):
+        case = Mock(retained=[])
+        with tempfile.NamedTemporaryFile() as log:
+            log.write(b'lurker: Target is untracked.\n')
+            log.flush()
+            for cleanup, operation in ((False, case.operation), (True, case.cleanup_operation)):
+                operation.return_value = dict(exit=1, status='completed', log=log.name)
+                self.assertEqual(case_sessions(case, 'before', '/cli', '/image', {}, cleanup=cleanup), [])
+                self.assertEqual(operation.call_args.args[1],
+                                 ['/cli', 'session', 'status', '/image', '--json', '--color=never'])
+
+    def test_only_a_status_for_the_exact_source_can_prove_the_session(self):
+        row = b'{"state":"Mounted","source_path":"/our image","mountpoint":"/our mount"}'
+        self.assertEqual(session_result('/our image', 0, row)[0]['mountpoint'], '/our mount')
+        refusal = b'lurker: Target is untracked.\n'
+        self.assertEqual(session_result('/our image', 1, refusal), [])
+        for code, data in [(0, row.replace(b'/our image', b'/other')), (0, b'[' + row + b']'),
+                           (0, refusal), (1, b'Other error'), (2, refusal)]:
+            with self.subTest(code=code, output=data), self.assertRaises(ValueError):
+                session_result('/our image', code, data)
+
     def test_wrong_openbsd_session_path_fails_but_can_prove_the_original_close(self):
         from pathlib import Path
         from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import BSDVeraCryptLifecycle, bsd_veracrypt_lifecycle_recipe

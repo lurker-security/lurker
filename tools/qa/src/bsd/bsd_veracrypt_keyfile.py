@@ -7,7 +7,7 @@ import platform
 import stat
 
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from .bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
+from .bsd_veracrypt_evidence import bsd_veracrypt_mount, case_sessions, owned_native_session
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.interfaces.credential_smoke import keyfile_snapshot
@@ -92,7 +92,7 @@ class BSDVeraCryptKeyfile(PrivateVault):
         return data
 
     def sessions(self, label, *, cleanup=False):
-        return native_session_listing(self.native(label, [self.binary, 'session', '--json', '--color=never'], cleanup=cleanup))
+        return case_sessions(self.case, label, self.binary, self.source, self.environment, cleanup=cleanup)
 
     def inventory(self, label, *, cleanup=False):
         _, value = capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)
