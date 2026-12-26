@@ -73,6 +73,20 @@ class PrivateMountTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.observe()
 
+    def test_only_the_case_source_inode_or_mount_point_can_conflict(self):
+        self.fixture()
+        other = self.vault.runtime / 'volume-other'
+        other.mkdir(mode=0o700)
+        path = other / 'session.json'
+        path.touch(mode=0o600)
+        foreign = dict(self.session, source='/other/image', source_inode=97, mountpoint='/other/point')
+        path.write_text(json.dumps(foreign))
+        self.assertEqual(self.observe()['mount_id'], 45)
+        for key in ('source', 'source_inode', 'mountpoint'):
+            path.write_text(json.dumps(foreign | {key: self.session[key]}))
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.observe()
+
     def test_mismatched_luks_receipt_or_untrusted_mount_fails(self):
         for name, value in (('crypto-ready', b'error\n'), ('crypto-mount', b'42\n')):
             self.fixture()
@@ -90,7 +104,8 @@ class PrivateMountTests(unittest.TestCase):
 
     def test_release_requires_original_workers_to_exit(self):
         self.fixture()
-        state = Mock(before={'valid': True}, session=self.observe(), runtime_base=self.vault.runtime)
+        state = Mock(before={'valid': True}, session=self.observe(), runtime_base=self.vault.runtime,
+                     original=self.vault.original, source=self.vault.source, target=self.vault.target)
         state.inventory.return_value = state.before
         with patch.object(vault, 'no_private_sessions', return_value=True):
             self.assertFalse(vault.UserspaceVault.read_release(state, 'open'))

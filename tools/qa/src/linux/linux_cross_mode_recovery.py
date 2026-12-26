@@ -116,7 +116,7 @@ def close_login(request):
         raise ValueError('The private session file changed.')
     target = case.mounts['unprivileged']
     raw = sessions[0].parent / 'raw/.veracrypt_aux_mnt1'
-    roots = (job, sessions[0].parent.parent, target)
+    roots = (job, sessions[0].parent, target)
 
     def owned_mounts():
         return [(path, row) for path, row in mounts() if any(path.is_relative_to(root) for root in roots)]
@@ -137,7 +137,11 @@ def close_login(request):
 
 
 def recovery_program():
-    return '\n'.join(['import hashlib, pwd', inspect.getsource(control).split('\ndef main():')[0],
-                      private_cleanup_source(), inspect.getsource(private_bytes), inspect.getsource(home_parent),
-                      inspect.getsource(parent_identity), inspect.getsource(assigned_parent), inspect.getsource(close_login),
+    from lurker_lab.common.records import bounded_regular_file, load_json, reject_constant, unique_object
+
+    functions = (bounded_regular_file, unique_object, reject_constant, load_json, control.runtime_root,
+                 control.userspace_directory, control.volume_sessions, mounts, mount_at, prove_login_backing,
+                 CrossMode, private_bytes, home_parent, parent_identity, assigned_parent, close_login)
+    return '\n'.join(['import hashlib, json, pwd, re, subprocess, sys', f'PAYLOAD = {control.PAYLOAD!r}', private_cleanup_source(),
+                      *map(inspect.getsource, functions),
                       'print(json.dumps(close_login(json.load(sys.stdin))))'])

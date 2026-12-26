@@ -26,7 +26,8 @@ def observe_closed_refusal(case, fixture, result, original, devices, label):
             release = observed['state']['release']
             closed = (observed['state']['status'] == 'closed' and observed['state']['next_phase'] == 1
                       and all(release.get(name) == 0 for name in (*devices, 'process_references'))
-                      and (fixture.identity.system != 'Linux' or no_private_sessions()))
+                      and (fixture.identity.system != 'Linux'
+                           or no_private_sessions(fixture.claim['image'], fixture.claim['mountpoint'])))
             after = closed_ciphertext_digest(fixture)
     except (OSError, ValueError) as error:
         case.add_evidence(label + '-observation-error', {'error_type': type(error).__name__})

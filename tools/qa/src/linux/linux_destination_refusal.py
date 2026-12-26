@@ -54,13 +54,13 @@ def linux_destination_refusal(case, inputs, identity, state):
         _, after = capture_storage(case, inputs, identity, environment, "storage-after")
         case.check("native-inventory-restored", before == after)
         case.check("no-active-create-lease",
-                   original_lease_released(target, original) and no_private_sessions())
+                   original_lease_released(target, original) and no_private_sessions(target))
         installed = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", installed)
         case.check("installed-source-unchanged", installed.get("bytes_match") is True and installed.get("admin_owned") is True)
 
     def released():
         _, final = capture_storage(case, inputs, identity, environment, "storage-at-cleanup", cleanup=True)
-        return before == final and original_lease_released(target, original) and no_private_sessions()
+        return before == final and original_lease_released(target, original) and no_private_sessions(target)
 
     run_destination(case, 'linux', target, original, actions, released)

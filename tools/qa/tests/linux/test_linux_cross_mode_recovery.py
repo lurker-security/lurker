@@ -29,7 +29,8 @@ class CrossModeRecovery(unittest.TestCase):
         self.key.write_bytes(b'-' * 32)
         self.key.chmod(0o600)
         self.session = root / 'userspace/volume-original/session.json'
-        self.session.parent.mkdir(parents=True)
+        self.session.parent.parent.mkdir(mode=0o700)
+        self.session.parent.mkdir(mode=0o700)
         self.session.touch(mode=0o600)
         self.fields = dict(source=str(self.source), source_device=self.source.stat().st_dev,
                            source_inode=self.source.stat().st_ino, owner_uid=os.getuid(), provider='veracrypt4',
@@ -54,13 +55,24 @@ class CrossModeRecovery(unittest.TestCase):
 
     def release(self, argv):
         self.assertEqual(argv, [self.request['binary'], 'close', '--method', 'veracrypt', str(self.target)])
-        self.active.clear()
+        self.active[:] = [item for item in self.active if item[0] != self.target
+                          and not item[0].is_relative_to(self.session.parent)]
         self.session.unlink()
+        self.session.parent.rmdir()
         return Mock(returncode=0)
 
     def test_close_only_the_login_session(self):
+        other = self.session.parent.with_name("volume-unrelated")
+        other.mkdir(mode=0o700)
+        record = other / "session.json"
+        record.touch(mode=0o600)
+        record.write_text(json.dumps(dict(self.fields, source="/foreign", source_inode=12345, mountpoint="/other")))
+        mount = (other / "raw", (31, "0:9", "fuse.veracrypt", "veracrypt", ["rw"]))
+        self.active.append(mount)
         self.assertTrue(self.close(self.request)['clean'])
         self.command.assert_called_once()
+        self.assertTrue(record.is_file())
+        self.assertEqual(self.active, [mount])
         self.assertFalse(self.payload.exists())
 
     def test_first_login_failure_accepts_only_the_login_command_observation(self):

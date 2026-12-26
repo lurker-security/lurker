@@ -87,7 +87,9 @@ class UserspaceVault(PrivateVault):
         return capture_storage(self.case, self.inputs, self.identity, self.environment, label, cleanup=cleanup)[1]
 
     def read_release(self, label, *, cleanup=False):
-        if not storage_restored(self.before, self.inventory(label, cleanup=cleanup)) or not no_private_sessions():
+        identity = (self.original['device'], self.original['inode']) if self.original else None
+        if (not storage_restored(self.before, self.inventory(label, cleanup=cleanup))
+                or not no_private_sessions(self.source, self.target, identity=identity)):
             return False
         if self.session and any(worker_alive(worker) for worker in self.session['workers']):
             return False
@@ -288,8 +290,8 @@ def run_user_vault(lifecycle):
     lifecycle.before = lifecycle.inventory('before')
     if lifecycle.before.get('valid') is not True:
         case.block('setup', {'capability': 'native-storage-inventory'})
-    if not no_private_sessions():
-        case.block('setup', {'capability': 'idle-login-user-runtime'})
+    if not no_private_sessions(lifecycle.source, lifecycle.target):
+        case.block('setup', {'capability': 'available-case-source-and-mount'})
     case.check('native-inventory-readable', True)
     available, required = shutil.disk_usage(lifecycle.source.parent).free, IMAGE_BYTES + 64 * 1024**2
     if available < required:

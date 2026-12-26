@@ -9,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 
+from .linux_userspace_mount import volume_sessions
+from ..storage.storage_inventory import runtime_root
+
 
 STEPS = (
     "fresh-veracrypt-file",
@@ -24,8 +27,6 @@ PAYLOAD = b"Lurker cross-mode regular-file fixture\n"
 
 
 def userspace_directory():
-    from lurker_lab.suites.storage.storage_inventory import runtime_root
-
     return runtime_root("run") / "userspace"
 
 
@@ -139,7 +140,7 @@ class CrossMode:
         return json.loads(result.stdout)["loopdevices"]
 
     def login_sessions(self):
-        return list(userspace_directory().glob("volume-*/session.json"))
+        return volume_sessions(userspace_directory(), self.source, self.mounts.get("unprivileged"), identity=self.claim)
 
     def identify(self, mode):
         mount = self.mounts[mode]
@@ -151,7 +152,7 @@ class CrossMode:
         return prove_login_backing(self.source, self.claim, mount, row, self.login_sessions(), self.loop_records())
 
     def closed(self):
-        roots = (self.runtime, self.directory, userspace_directory(), *self.mounts.values())
+        roots = (self.runtime, self.directory, *self.mounts.values())
         return (not any(path.is_relative_to(root) for path, _ in mounts() for root in roots)
                 and not self.login_sessions() and not self.loop_records())
 
@@ -218,7 +219,7 @@ class CrossMode:
 
         def remaining():
             return [(p, r) for p, r in mounts() if p.is_relative_to(self.directory.parent)
-                    or p.is_relative_to(path.parent.parent) or p.is_relative_to(target)]
+                    or p.is_relative_to(path.parent) or p.is_relative_to(target)]
 
         active = remaining()
         if (any(session[name] != value for name, value in expected.items()) or session["readonly"] is not False

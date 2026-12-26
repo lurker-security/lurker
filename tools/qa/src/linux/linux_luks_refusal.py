@@ -62,7 +62,7 @@ def wrong_luks_passphrase_on_image(case, frontend, fixture, claim, directory, pa
             release = state["release"]
             closed = (state["status"] == "closed" and state["next_phase"] == 1
                       and release["kernel_loops"] == release["process_references"] == 0
-                      and no_private_sessions())
+                      and no_private_sessions(image, mountpoint))
             after = storage_fixture_image_hash(directory, claim["source"])
     except (OSError, ValueError) as error:
         case.add_evidence("wrong-open-observation-error", {"error_type": type(error).__name__})

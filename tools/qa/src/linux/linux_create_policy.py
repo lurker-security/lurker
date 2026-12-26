@@ -11,6 +11,7 @@ from lurker_lab.suites.file_crypto.file_objects import object_snapshot
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_cross_mode_control import userspace_directory
+from .linux_userspace_mount import volume_sessions
 from .linux_state import storage_restored
 from .linux_create_policy_recipe import linux_create_policy_recipe
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees
@@ -20,8 +21,8 @@ from lurker_lab.suites.storage.storage_inventory import capture_storage
 SENTINEL = b"Preserve this unrelated policy-test file.\n"
 
 
-def no_private_sessions():
-    """Permit only the ordinary empty operation lock, never a session or socket."""
+def no_private_sessions(source=None, point=None, *, identity=None):
+    """Keep the runtime checks. Ignore identified volumes outside the grant."""
     runtime = None
     try:
         path = userspace_directory()
@@ -33,6 +34,10 @@ def no_private_sessions():
         if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
             return False
         entries = os.listdir(runtime)
+        if source is not None:
+            if volume_sessions(path, source, point, identity=identity):
+                return False
+            entries = [entry for entry in entries if not entry.startswith("volume-")]
         if not entries:
             return True
         if entries != ["operation.lock"]:
@@ -74,7 +79,7 @@ def linux_create_policy(case, inputs, identity, state):
         try:
             return (not os.path.lexists(target) and set(os.listdir(payload)) == {"key.bin", "sentinel.bin"}
                     and object_snapshot(key) == original_key and object_snapshot(sentinel) == original_sentinel
-                    and no_private_sessions())
+                    and no_private_sessions(target))
         except (OSError, ValueError):
             return False
 
@@ -91,7 +96,7 @@ def linux_create_policy(case, inputs, identity, state):
         case.check("target-absent", not os.path.lexists(target))
         case.check("sentinel-unchanged", object_snapshot(sentinel) == original_sentinel)
         case.check("keyfile-unchanged", object_snapshot(key) == original_key)
-        case.check("sessions-absent", no_private_sessions())
+        case.check("sessions-absent", no_private_sessions(target))
         try:
             observed = installed_package_unchanged(state)
         except (OSError, ValueError, KeyError, TypeError):

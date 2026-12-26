@@ -141,6 +141,20 @@ class LinuxCreatePolicyControls(unittest.TestCase):
                 patch("os.open", side_effect=PermissionError()):
             self.assertFalse(no_private_sessions())
 
+    def test_only_an_identified_unrelated_volume_can_remain(self):
+        self.enterContext(patch("lurker_lab.suites.linux.linux_create_policy.userspace_directory",
+                                return_value=self.root))
+        volume = self.root / "volume-user"
+        volume.mkdir(mode=0o700)
+        record = volume / "session.json"
+        self.assertFalse(no_private_sessions("/case"))
+        record.touch(mode=0o600)
+        record.write_bytes(json_bytes(dict(source="/user", mountpoint="/view", source_device=5, source_inode=7)))
+        self.assertTrue(no_private_sessions("/case", "/target", identity=(5, 9)))
+        self.assertFalse(no_private_sessions("/user"))
+        self.assertFalse(no_private_sessions("/case", "/view"))
+        self.assertFalse(no_private_sessions("/case", identity=(5, 7)))
+
     def test_session_probe_rejects_a_socket_or_symlink_instead_of_an_empty_operation_lock(self):
         runtime = self.root / "lurker-run/userspace"
         runtime.mkdir(mode=0o700, parents=True)

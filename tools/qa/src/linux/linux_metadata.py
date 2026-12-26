@@ -145,7 +145,7 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
         case.add_evidence('metadata-ciphertext', {'before': original_hash, 'after': after_hash})
     userspace_released = True
     if login_user:
-        userspace_released = no_private_sessions()
+        userspace_released = no_private_sessions(image)
         if not userspace_released:
             fixture.uncertain = True
         case.add_evidence('metadata-userspace-released', {'clean': userspace_released})

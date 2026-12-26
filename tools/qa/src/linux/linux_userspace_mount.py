@@ -1,5 +1,6 @@
 """Match an installed login-user vault to its two private Linux FUSE mounts."""
 
+import os
 from typing import NamedTuple
 
 from lurker_lab.common.linux_process_birth import linux_process_stat
@@ -51,16 +52,38 @@ def worker_alive(worker):
     return process['start_ticks'] == worker['start_time'] and process['state'] not in {'Z', 'X', 'x'}
 
 
+def volume_sessions(runtime, source, point=None, *, identity=None):
+    """Select conflicts by source, original inode or assigned mount point."""
+    try:
+        info = runtime.lstat()
+    except FileNotFoundError:
+        return []
+    if info.st_uid != os.getuid() or info.st_mode != 0o40700:
+        raise ValueError('The userspace runtime is unsafe')
+    matches = []
+    for directory in runtime.iterdir():
+        if not directory.name.startswith('volume-'):
+            continue
+        info = directory.lstat()
+        if info.st_uid != os.getuid() or info.st_mode != 0o40700:
+            raise ValueError('The userspace session is unsafe')
+        path = directory / 'session.json'
+        row = load_json(bounded_regular_file(path, 65536))
+        if not isinstance(row, dict) or not isinstance(row.get('source'), str):
+            raise ValueError('The userspace session has no source')
+        if (row['source'] == str(source) or (point is not None and row.get('mountpoint') == str(point))
+                or identity == (row.get('source_device'), row.get('source_inode'))):
+            matches.append(path)
+    return matches
+
+
 def login_session(vault, mounts):
     uid, provider = vault.identity.uid, vault.provider
-    directories = list(vault.runtime.glob('volume-*'))
-    if len(directories) != 1:
+    records = volume_sessions(vault.runtime, vault.source, vault.target,
+                              identity=(vault.original['device'], vault.original['inode']))
+    if len(records) != 1:
         raise ValueError('The case requires one private vault session')
-    directory = directories[0]
-    for path in (vault.runtime, directory):
-        info = path.lstat()
-        if info.st_uid != uid or info.st_mode != 0o40700:
-            raise ValueError('The vault session is outside the private runtime')
+    directory = records[0].parent
 
     def record(name, limit):
         path = directory / name

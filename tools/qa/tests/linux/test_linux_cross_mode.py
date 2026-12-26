@@ -88,7 +88,8 @@ class CrossModeTests(unittest.TestCase):
             source = case.source.stat()
             case.claim = (source.st_dev, source.st_ino)
             session = runtime / "lurker-run/userspace" / "volume-control"
-            session.mkdir(parents=True)
+            session.parent.mkdir(mode=0o700, parents=True)
+            session.mkdir(mode=0o700)
             mount = case.mounts["unprivileged"]
             (session / "session.json").write_text(json.dumps({
                 "source": str(case.source), "source_device": source.st_dev, "source_inode": source.st_ino,
