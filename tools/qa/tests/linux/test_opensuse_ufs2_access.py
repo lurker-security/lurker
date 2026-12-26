@@ -80,7 +80,7 @@ class OpenSuseUfs2AccessTests(unittest.TestCase):
                 "argv": [], "exit": 0, "duration_ms": 1, "log": str(log),
                 "published_log": "logs/foreign.txt", "status": "completed",
             }
-            case = Mock(work=root, retained=[], recipe={'operation': 'linux-luks-device'})
+            case = Mock(work=root, retained=[], recipe={'operation': 'linux-ufs2-namespace'})
             case.operation.return_value = operation
             fixture = SimpleNamespace(
                 identity=SimpleNamespace(host_id="debian", uid=os.getuid(), sudo="/usr/bin/sudo"),

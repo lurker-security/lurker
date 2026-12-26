@@ -91,7 +91,6 @@ class LinuxCreatePolicyControls(unittest.TestCase):
             self.assertEqual((case.status, case.cleanup, case.retained), ("PASS", "clean", []))
             self.assertFalse((case.work / "payload").exists())
             self.assertEqual(case.recipe["parameters"]["private_diagnostics"], {"refuse": {"policy": REFUSAL.format(filesystem)}})
-            self.assertFalse(case.recipe["parameters"]["device_case_included"])
 
     def test_nonzero_exit_without_the_policy_diagnostic_fails_and_preserves_its_first_assertion(self):
         case = self.make_case("apfs")

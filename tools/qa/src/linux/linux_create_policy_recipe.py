@@ -1,4 +1,4 @@
-"""L08 file variants; device refusal remains a separate required case."""
+"""L08 file creation policy checks."""
 
 from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX, assertion, key_for
 from lurker_lab.suites.schema import case_key
@@ -30,5 +30,5 @@ def linux_create_policy_recipe(host, filesystem):
             "phase": "exercise", "cleanup": "private-files-removed",
             "parameters": {"filesystem": filesystem, "source": "file", "size_gb": "0.5",
                            "credential": "private-random-keyfile", "scope": "file-filesystem-refusal",
-                           "device_case_included": False, "private_diagnostics": {"refuse": {"policy": REFUSAL.format(filesystem)}}},
+                           "private_diagnostics": {"refuse": {"policy": REFUSAL.format(filesystem)}}},
             "assertions": assertions}

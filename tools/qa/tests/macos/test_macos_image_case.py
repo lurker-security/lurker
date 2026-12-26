@@ -15,7 +15,6 @@ from lurker_lab.suites.macos.macos_image_case import MacImageLifecycle, payload_
 from lurker_lab.suites.macos.macos_image_recipe import macos_image_recipe
 from lurker_lab.suites.macos.macos_image_storage import MacImageStorage, macos_image_storage_recipe
 from lurker_lab.suites.macos.macos_keyfile_case import ENGINE
-from lurker_lab.suites.macos.macos_partition_storage import macos_partition_storage_recipe
 from lurker_lab.suites.macos.macos_veracrypt_storage import (
     MacNTFSVeraCryptStorage, MacZFSVeraCryptStorage, macos_veracrypt_storage_recipe,
 )
@@ -213,12 +212,6 @@ class MacImageCaseControls(unittest.TestCase):
         self.assertEqual(result['cleanup'], 'retained')
         self.assertTrue(lifecycle.source.exists())
         self.assertNotIn('closed-volume', actions)
-
-    def test_device_uses_apple_method_with_volume_encryption(self):
-        recipe = macos_partition_storage_recipe('apple')
-        self.assertEqual(recipe['parameters']['filesystem'], 'apfs')
-        self.assertTrue(recipe['parameters']['volume_encrypted'])
-        self.assertIn('/apple/apfs/inner/device/', recipe['key'])
 
     def test_payload_rejects_a_directory_on_a_different_device_before_writing(self):
         with patch('lurker_lab.suites.macos.macos_image_case.os.stat',

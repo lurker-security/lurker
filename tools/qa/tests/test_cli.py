@@ -1,7 +1,6 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 from pathlib import Path
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -132,7 +131,7 @@ class ReportCommandTests(unittest.TestCase):
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
         site = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example", package_qa=True)
-        absent = "macos/V01/apple/apfs/inner/device/mixed/cli/passphrase/aes/default"
+        absent = "macos/V01/apple/apfs/inner/file/login-user/cli/passphrase/aes/default"
 
         def incomplete_candidates(lockfile, registered):
             catalog, rows = qualification_candidates(lockfile, registered)
@@ -151,8 +150,7 @@ class ReportCommandTests(unittest.TestCase):
     def test_disabled_suites_and_signature_checks_stop_before_dispatch(self):
         pilot = ["pilot", "--build", BUILD, "--host", "debian", "--suite"]
         with patch("lurker_lab.suites.cli.load_site") as site, redirect_stderr(io.StringIO()):
-            for args in (["signatures"], [*pilot, "policy"], [*pilot, "linux-ufs2-namespace"],
-                         [*pilot, "freebsd-device-storage"], [*pilot, "desktop"]):
+            for args in (["signatures"], [*pilot, "policy"], [*pilot, "linux-ufs2-namespace"]):
                 with self.assertRaises(SystemExit) as stop:
                     main(args)
                 self.assertEqual(stop.exception.code, 64)
