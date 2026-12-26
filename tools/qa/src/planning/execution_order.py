@@ -3,15 +3,13 @@
 from collections import defaultdict
 from heapq import heapify, heappop, heappush
 
-from lurker_lab.suites.schema import case_key
-
 
 PHASES = {name: index for index, name in enumerate((
     "source", "build", "install", "exercise", "negative", "recovery", "finalize",
 ))}
 NEGATIVE_CASES = {
     "E09", "E10", "E11", "V04", "V05", "V06", "V07", "V08",
-    "R04", "R07", "R08", "L08", "F05", "N03", "N05", "O05", "M06",
+    "R04", "R07", "R08", "L08", "F05", "N03", "N05", "O05",
 }
 
 
@@ -30,27 +28,6 @@ def _execution_phase(row, recipe):
     return PHASES["exercise"]
 
 
-def with_file_prerequisite(row, *, legacy_keys=None):
-    """Resolve paired storage dependencies before selection and execution."""
-    if row.get("id") not in {"V01", "V02", "F02", "Y02"}:
-        return row
-    parts = case_key(row["key"])
-    if parts[5] not in {"device", "device-backed-dir"}:
-        return row
-    parts[5] = "file" if parts[5] == "device" else "file-backed-dir"
-    # The Mac uses login-user images but mixed privilege for virtual GPT.
-    if parts[0] == "macos":
-        parts[6] = "login-user"
-    file_key = "/".join(parts)
-    # Historical combined pilots sometimes selected only the device.
-    # Never infer a case outside such a frozen selection.
-    if legacy_keys is not None and file_key not in legacy_keys:
-        return row
-    if file_key in row["requires"]:
-        return row
-    return row | {"requires": [*row["requires"], file_key]}
-
-
 def execution_order(rows, recipes):
     """Place each prerequisite before its dependent on the same native host."""
     cases = {}
@@ -63,10 +40,7 @@ def execution_order(rows, recipes):
         phases[key] = _execution_phase(row, recipes[row["recipe_sha256"]])
     remaining = {}
     dependents = defaultdict(list)
-    legacy_keys = cases.keys() if PHASES["build"] in phases.values() else None
-    for key, original in cases.items():
-        row = with_file_prerequisite(original, legacy_keys=legacy_keys)
-        cases[key] = row
+    for key, row in cases.items():
         remaining[key] = len(row["requires"])
         for required in row["requires"]:
             if required not in phases or phases[required] > phases[key]:

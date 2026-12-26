@@ -2,36 +2,10 @@
 
 import unittest
 
-from lurker_lab.suites.planning.execution_order import execution_order, with_file_prerequisite
+from lurker_lab.suites.planning.execution_order import execution_order
 
 
 class NativeExecutionOrderTests(unittest.TestCase):
-    def test_file_precedes_device_and_install_precedes_both(self):
-        rows = [
-            {"key": "B05", "recipe_sha256": "install", "requires": []},
-            {"key": "B06", "recipe_sha256": "restore", "requires": ["B05"]},
-            {"key": "V01/device", "recipe_sha256": "storage", "requires": ["V01/file", "B05"]},
-            {"key": "V01/file", "recipe_sha256": "storage", "requires": ["B05"]},
-            {"key": "V02/file", "recipe_sha256": "storage", "requires": ["B05"]},
-        ]
-        recipes = {"install": {"phase": "install"}, "restore": {"phase": "finalize"}, "storage": {"phase": "exercise"}}
-        expected = ["B05", "V01/file", "V01/device", "V02/file", "B06"]
-        for order in (rows, list(reversed(rows))):
-            self.assertEqual([row["key"] for row in execution_order(order, recipes)], expected)
-
-    def test_unpaired_device_is_not_executable_and_original_rows_stay_intact(self):
-        device = {"id": "V01", "recipe_sha256": "product", "requires": [],
-                  "key": "freebsd/V01/geli/ufs2/inner/device/mixed/cli/passphrase/aes/default"}
-        file = device | {"key": device["key"].replace("/device/", "/file/")}
-        recipes = {"product": {"phase": "exercise"}}
-        with self.assertRaisesRegex(ValueError, "missing"):
-            execution_order([device], recipes)
-        resolved = with_file_prerequisite(device)
-        self.assertEqual(resolved["requires"], [file["key"]])
-        self.assertEqual(execution_order([device, file], recipes), [file, resolved])
-        self.assertEqual(execution_order([resolved, file], recipes), [file, resolved])
-        self.assertEqual(device["requires"], [])
-
     def test_mac_refusals_follow_positive_checks_even_if_their_keys_sort_first(self):
         for name in ("M02", "M04"):
             rows = [{"key": name + "/" + key, "id": name, "recipe_sha256": key, "requires": []}
@@ -79,11 +53,6 @@ class NativeExecutionOrderTests(unittest.TestCase):
                 seen = set()
                 for row in ordered:
                     self.assertTrue(seen.issuperset(row["requires"]), row["key"])
-                    parts = row["key"].split("/")
-                    if row["id"] in {"V01", "V02", "F02", "Y02"} and parts[5].startswith("device"):
-                        paired = [key for key in row["requires"] if key.split("/")[:5] == parts[:5]]
-                        self.assertEqual(len(paired), 1, row["key"])
-                        self.assertEqual(paired[0].split("/")[5], parts[5].replace("device", "file"))
                     seen.add(row["key"])
                 ids = [row["id"] for row in ordered]
                 self.assertLess(ids.index("B03"), ids.index("B04"))
