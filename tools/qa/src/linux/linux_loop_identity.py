@@ -28,7 +28,7 @@ def decode_loop_status(packet):
             'readonly':bool(flags&1),'autoclear':bool(flags&4),'direct_io':bool(flags&16)}
 
 
-def observe_linux_loop(request, *, live_payload=False, allow_confirmed_reboot=False, helper_stage=False):
+def observe_linux_loop(request, *, live_payload=False, helper_stage=False):
     import fcntl
     import os
     from pathlib import Path
@@ -41,9 +41,8 @@ def observe_linux_loop(request, *, live_payload=False, allow_confirmed_reboot=Fa
             or set(request)!={'schema','lock','image','expected_image','loop'}
             or type(request['schema']) is not int or request['schema']!=1):
         raise ValueError('native loop observation requires its fixed administrator request')
-    owner=guard_owner(request['lock'], allow_confirmed_reboot=allow_confirmed_reboot)
-    boot=(Path('/proc/sys/kernel/random/boot_id').read_text().strip()
-          if allow_confirmed_reboot else owner['boot'])
+    owner=guard_owner(request['lock'])
+    boot=owner['boot']
     expected=request['expected_image']
     if (not isinstance(expected,dict) or set(expected)!={'device','inode','mode','uid','gid','links','bytes'}
             or any(type(value) is not int or value<0 for value in expected.values())
@@ -89,7 +88,7 @@ def observe_linux_loop(request, *, live_payload=False, allow_confirmed_reboot=Fa
             return status|{'bytes':size,'block_device':block.st_rdev}
 
         observed=inspect_loop()
-        guard_owner(request['lock'], allow_confirmed_reboot=allow_confirmed_reboot)
+        guard_owner(request['lock'])
         current=os.stat(Path(image).name,dir_fd=parent,follow_symlinks=False)
         node=os.lstat(loop)
         # A mounted filesystem can update its backing file timestamps. Only
@@ -114,16 +113,16 @@ def observe_linux_loop(request, *, live_payload=False, allow_confirmed_reboot=Fa
         os.close(parent)
 
 
-def administrator_loop_source(*, allow_confirmed_reboot=False):
+def administrator_loop_source():
     functions=[unique_object,reject_constant,load_json,root_path,confirmed_linux_handoff,guard_owner,open_mount_directory,
                storage_source_record,decode_loop_status,observe_linux_loop]
-    source=(f'import json,sys\nALLOW_CONFIRMED_REBOOT={allow_confirmed_reboot!r}\n'
+    source=('import json,sys\n'
             +'\n'.join(inspect.getsource(function) for function in functions))
     source+='''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('loop observation request exceeds its bound')
- print(json.dumps(observe_linux_loop(load_json(raw),allow_confirmed_reboot=ALLOW_CONFIRMED_REBOOT),sort_keys=True,allow_nan=False))
+ print(json.dumps(observe_linux_loop(load_json(raw)),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native loop observation refused'},sort_keys=True))
  raise SystemExit(1)

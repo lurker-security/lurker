@@ -109,7 +109,7 @@ class InstalledCreateSelectionControls(unittest.TestCase):
         self.assertTrue(value['invocation_policy_proven'])
         self.assertEqual(value['client_executable']['path'],'/usr/lib/lurker/bin/lurker')
         self.invocation.assert_called_once_with(self.client,self.crypto,self.request['stage'],self.request['source'],'format',
-                                                owner=self.owner,prompt=None,allow_confirmed_reboot=False)
+                                                owner=self.owner,prompt=None)
 
     def test_different_ancestry_or_options_cannot_supply_native_policy(self):
         self.ancestry.side_effect=ValueError('foreign original parent')

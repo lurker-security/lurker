@@ -86,15 +86,11 @@ def openbsd_fixture_queries(directory):
     return query
 
 
-def openbsd_fixture_operation(request, *, configured_close=False, filesystem='ufs2', allow_reboot=False):
+def openbsd_fixture_operation(request, *, configured_close=False, filesystem='ufs2'):
     fields = {'schema', 'lock', 'transaction', 'action'}
     opens = {'observe-open-' + phase for phase in OPENBSD_FIXTURE_PHASES}
     closes = {'observe-close-' + phase for phase in OPENBSD_FIXTURE_PHASES}
     actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire', 'observe-payload'} | opens | closes
-    if allow_reboot:
-        if configured_close or filesystem != 'ufs2':
-            raise ValueError('OpenBSD CRYPTO reboot requires the default FFSv2 fixture')
-        actions.update({'reboot-ready', 'observe-reboot'})
     if (filesystem not in ('ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS) or filesystem != 'ufs2' and configured_close
             or not isinstance(request, dict) or type(request.get('schema')) is not int or request['schema'] != 1
             or not isinstance(request.get('action'), str) or request['action'] not in actions
@@ -105,10 +101,7 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
         fields.add('expected_mount')
     if set(request) != fields:
         raise ValueError('OpenBSD fixture request has unexpected fields')
-    guard_options = {'allow_confirmed_reboot': True} if allow_reboot else {}
-    owner = guard_owner(request['lock'], **guard_options)
-    boot = boot_identity() if allow_reboot else None
-    chain_options = {'boot': boot} if allow_reboot else {}
+    owner = guard_owner(request['lock'])
     transaction = request['transaction']
     prefix = Path(OPENBSD_FIXTURE_BASE) / transaction
     source, mountpoint = prefix / 'source', prefix / 'mnt'
@@ -134,9 +127,6 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             claim['filesystem'] = filesystem
         state = {'schema': 1, 'status': 'prepared', 'next_phase': 0, 'sequence': 0, 'pending_action': None,
                  'original_filesystem': None, 'current_chain': None}
-        if allow_reboot:
-            claim['reboot'] = True
-            state['boot'] = boot
         save_record(journal / 'claim.json', claim)
         save_record(journal / 'state.json', state)
     else:
@@ -151,7 +141,6 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
         if (claim['scope'] != OPENBSD_FIXTURE_SCOPE or claim['lock'] != owner or claim['transaction'] != transaction
                 or claim['configured_close'] is not configured_close or claim['image'] != str(source / 'image')
                 or claim.get('filesystem', 'ufs2') != filesystem
-                or claim.get('reboot', False) is not allow_reboot
                 or claim['source_parent'] != str(source) or claim['mountpoint'] != str(mountpoint)
                 or state['status'] not in {'prepared', 'closed', 'open', 'retired'}
                 or type(state['sequence']) is not int or not 0 <= state['sequence'] < 1000000
@@ -159,9 +148,6 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             raise ValueError('OpenBSD fixture has an unexpected original owner, path, or state')
         if action == 'inspect':
             return {'schema': 1, 'claim': claim, 'state': state}
-        if allow_reboot and action != 'observe-reboot':
-            if state['boot'] != boot or ('reboot_from' in state and 'reboot_after' not in state):
-                raise ValueError('OpenBSD CRYPTO fixture is waiting for its original reboot')
         if state['pending_action'] is not None:
             raise ValueError('OpenBSD fixture cannot repeat an uncertain operation')
         if action == 'observe-payload':
@@ -170,8 +156,7 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             openbsd_fixture_directories(claim, mounted=True)
             openbsd_fixture_image(claim)
             directory = Path(tempfile.mkdtemp(prefix='payload-observe-', dir=journal))
-            chain = observe_openbsd_crypto_chain(claim, request['expected_mount'], openbsd_fixture_queries(directory),
-                                                 **chain_options)
+            chain = observe_openbsd_crypto_chain(claim, request['expected_mount'], openbsd_fixture_queries(directory))
             if chain != state['current_chain']:
                 raise ValueError('OpenBSD original source chain changed during the payload')
             return chain
@@ -183,15 +168,13 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             allowed.add('observe-open-' + phase)
         if state['status'] == 'open' and phase:
             allowed.add('observe-close-' + phase)
-            if allow_reboot and phase == 'append':
-                allowed.update({'reboot-ready', 'observe-reboot'})
         if action not in allowed or (action == 'prepare' and state['sequence'] != 0):
             raise ValueError('OpenBSD fixture action changed the original phase order')
         state.update(sequence=state['sequence'] + 1, pending_action=action)
         save_record(journal / 'state.json', state)
         directory = root_directory(journal / f'action-{state["sequence"]}')
         query = openbsd_fixture_queries(directory)
-        openbsd_fixture_directories(claim, mounted=action in opens or action == 'reboot-ready')
+        openbsd_fixture_directories(claim, mounted=action in opens)
         if action == 'prepare':
             if os.listdir(source):
                 raise ValueError('OpenBSD new fixture source directory is not empty')
@@ -201,26 +184,11 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             save_record(journal / 'claim.json', claim)
         elif action in opens:
             openbsd_fixture_image(claim)
-            chain = observe_openbsd_crypto_chain(claim, request['expected_mount'], query, **chain_options)
+            chain = observe_openbsd_crypto_chain(claim, request['expected_mount'], query)
             original = chain[filesystem if filesystem in OPENBSD_EXCHANGE_TOOLS else 'ffs']
             if state['original_filesystem'] is not None and state['original_filesystem'] != original:
                 raise ValueError('OpenBSD reopen mounted a different original filesystem')
             state.update(status='open', original_filesystem=original, current_chain=chain)
-        elif action == 'reboot-ready':
-            openbsd_fixture_image(claim)
-            if state['current_chain']['boot'] != boot or 'reboot_from' in state:
-                raise ValueError('OpenBSD reboot requires the original open append fixture')
-            state['reboot_from'] = boot
-        elif action == 'observe-reboot':
-            marker = root_path('/srv/build/lurker/protected/lab/active/reboot-handoff/from', single=True)
-            previous = marker.read_text().strip()
-            if (state.get('reboot_from') != previous or state['current_chain']['boot'] != previous
-                    or state['boot'] != previous or previous == boot or 'reboot_after' in state):
-                raise ValueError('OpenBSD confirmed reboot does not match the original open fixture')
-            openbsd_fixture_image(claim)
-            release = openbsd_crypto_released(claim, state['current_chain'], query)
-            state.update(status='closed', current_chain=None, next_phase=index + 1, release=release,
-                         boot=boot, reboot_after=boot)
         elif action in closes:
             openbsd_fixture_image(claim)
             release = openbsd_crypto_released(claim, state['current_chain'], query)
@@ -238,7 +206,7 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
                 os.rmdir(source)
                 os.rmdir(mountpoint)
                 state['status'] = 'retired'
-        guard_owner(owner, **guard_options)
+        guard_owner(owner)
         state['pending_action'] = None
         save_record(journal / 'state.json', state)
         return {'schema': 1, 'claim': claim, 'state': state}
@@ -246,14 +214,14 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
         os.close(descriptor)
 
 
-def fixture_library(*, configured_close=False, filesystem='ufs2', allow_reboot=False):
+def fixture_library(*, configured_close=False, filesystem='ufs2'):
     if filesystem not in ('ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS) or filesystem != 'ufs2' and configured_close:
         raise ValueError('OpenBSD fixture requires its assigned native filesystem')
     source = ('import fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
               'from contextlib import contextmanager\nfrom pathlib import Path\n_probe_children=[]\n')
     constants = {'OPENBSD_FIXTURE_BASE': OPENBSD_FIXTURE_BASE, 'OPENBSD_FIXTURE_SCOPE': OPENBSD_FIXTURE_SCOPE,
                  'OPENBSD_FIXTURE_PHASES': OPENBSD_FIXTURE_PHASES, 'CONFIGURED_CLOSE': configured_close,
-                 'OPENBSD_FILESYSTEM': filesystem, 'ALLOW_REBOOT': allow_reboot, 'FFS1_OFFSET': FFS1_OFFSET,
+                 'OPENBSD_FILESYSTEM': filesystem, 'FFS1_OFFSET': FFS1_OFFSET,
                  'FFS2_OFFSET': FFS2_OFFSET,
                  'SUPERBLOCK_SIZE': SUPERBLOCK_SIZE, 'OPENBSD_EXCHANGE_TOOLS': OPENBSD_EXCHANGE_TOOLS}
     source += ''.join(f'{name}={value!r}\n' for name, value in constants.items())
@@ -270,15 +238,15 @@ def fixture_library(*, configured_close=False, filesystem='ufs2', allow_reboot=F
     return source + '\n'.join(inspect.getsource(function) for function in functions)
 
 
-def administrator_openbsd_fixture_source(*, configured_close=False, filesystem='ufs2', allow_reboot=False):
-    source = fixture_library(configured_close=configured_close, filesystem=filesystem, allow_reboot=allow_reboot)
+def administrator_openbsd_fixture_source(*, configured_close=False, filesystem='ufs2'):
+    source = fixture_library(configured_close=configured_close, filesystem=filesystem)
     source += '\n' + inspect.getsource(openbsd_fixture_operation)
     source += '''
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('OpenBSD fixture request exceeds its bound')
  print(json.dumps(openbsd_fixture_operation(load_json(raw),configured_close=CONFIGURED_CLOSE,
-                                           filesystem=OPENBSD_FILESYSTEM,allow_reboot=ALLOW_REBOOT),sort_keys=True,allow_nan=False),flush=True)
+                                           filesystem=OPENBSD_FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__}),flush=True)
  raise SystemExit(1)

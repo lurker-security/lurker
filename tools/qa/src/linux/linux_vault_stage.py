@@ -57,8 +57,7 @@ def vault_stage(image, uid, *, descriptor=None, pid=None, stage=None):
         os.close(directory)
 
 
-def vault_target(arguments, process, stage, source, phase, owner, *, prompt=None,
-                 allow_confirmed_reboot=False, helper=False):
+def vault_target(arguments, process, stage, source, phase, owner, *, prompt=None, helper=False):
     """Check the file descriptor for format and its kernel loop for initial open."""
     import os
     from pathlib import Path
@@ -85,7 +84,7 @@ def vault_target(arguments, process, stage, source, phase, owner, *, prompt=None
         raise ValueError('The original private file changed.')
     if phase == 'initialize':
         request = dict(schema=1, lock=owner, image=stage, loop=target, expected_image=source)
-        observed = observe_linux_loop(request, allow_confirmed_reboot=allow_confirmed_reboot,
+        observed = observe_linux_loop(request,
                                       helper_stage=helper)
         if observed['readonly'] or not observed['autoclear']:
             raise ValueError('The initialization loop has different access or ownership.')

@@ -5,7 +5,6 @@ import platform
 import subprocess
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import uuid
@@ -35,60 +34,6 @@ class StorageFixtureControls(unittest.TestCase):
         self.release=self.enterContext(patch(module+'encrypted_control_unreferenced',return_value={'kernel_loops':0,'process_references':0}))
 
     def action(self,action):return storage_fixture_operation(self.request|{'action':action})
-
-    def test_reboot_retires_only_the_original_open_append_phase(self):
-        module = 'lurker_lab.suites.linux.linux_storage_fixture.'
-        boot_file = Path('/proc/sys/kernel/random/boot_id')
-        current = 'original-boot'
-        read_text = Path.read_text
-
-        def read(path, *args, **kwargs):
-            if path == boot_file:
-                return current + '\n'
-            if path == Path('/srv/build/lurker/protected/lab/active/reboot-handoff/from'):
-                return 'original-boot\n'
-            return read_text(path, *args, **kwargs)
-
-        request = self.request
-        with patch.object(Path, 'read_text', read), patch(module+'storage_fixture_source'):
-            prepared = storage_fixture_operation(request, allow_reboot=True)
-            root = self.base / request['transaction'] / 'journal'
-            claim = prepared['claim']
-            image = Path(claim['image'])
-            image.write_bytes(b'inert')
-            source = storage_source_record(image.lstat())
-            old_device = source['device'] + 1
-            expected_binding = {'source': source, 'source_parent_identity': claim['source_parent_identity'],
-                                'mountpoint_identity': claim['mountpoint_identity']}
-            for name, record in expected_binding.items():
-                claim[name] = record | {'device': old_device}
-            (root/'claim.json').write_text(json.dumps(claim))
-            state = json.loads((root/'state.json').read_text())
-            state.update(status='open', next_phase=1, current_chain={'boot': current, 'mapper': {'name': 'fixture-test'}})
-            (root/'state.json').write_text(json.dumps(state))
-            with self.assertRaisesRegex(ValueError, 'changed its reboot policy'):
-                storage_fixture_operation(request | {'action':'inspect'})
-            ready = storage_fixture_operation(request | {'action':'reboot-ready'}, allow_reboot=True)
-            self.assertEqual(ready['state']['reboot_from'], current)
-            self.assertTrue(ready['state']['reboot_filesystems'])
-            with self.assertRaisesRegex(ValueError, 'waiting for its original reboot'):
-                storage_fixture_operation(request | {'action':'observe-close-append'}, allow_reboot=True)
-            with self.assertRaisesRegex(ValueError, 'differs from the original'):
-                storage_fixture_operation(request | {'action':'observe-reboot'}, allow_reboot=True)
-            current = 'confirmed-new-boot'
-            foreign_filesystem = ready['state']['reboot_filesystems']['source'] + 1
-            with patch('os.statvfs', return_value=SimpleNamespace(f_fsid=foreign_filesystem)):
-                with self.assertRaisesRegex(ValueError, 'original fixture filesystems'):
-                    storage_fixture_operation(request | {'action':'observe-reboot'}, allow_reboot=True)
-            self.assertEqual(json.loads((root/'claim.json').read_text()), claim)
-            result = storage_fixture_operation(request | {'action':'observe-reboot'}, allow_reboot=True)
-            self.assertEqual(result['state']['reboot_after'], current)
-            self.assertEqual((result['state']['status'],result['state']['next_phase']), ('closed',2))
-            self.assertEqual({name: result['claim'][name] for name in expected_binding}, expected_binding)
-            self.assertEqual(json.loads((root/'claim.json').read_text()), result['claim'])
-            self.release.assert_called_once()
-            with self.assertRaisesRegex(ValueError, 'original open append phase'):
-                storage_fixture_operation(request | {'action':'observe-reboot'}, allow_reboot=True)
 
     def bind(self):
         prepared=self.action('prepare');claim=prepared['claim'];image=Path(claim['image']);image.write_bytes(b'inert')
@@ -316,7 +261,7 @@ class StorageFixtureControls(unittest.TestCase):
               patch(prefix+'linux_process_stat', return_value=process | {'state': 'S'}) as driver):
             action('observe-open-write')
             self.assertEqual(observe.call_args.kwargs, {'allow_ufs': True, 'native_filesystem': None,
-                                                       'luks_format': 'luks2', 'allow_confirmed_reboot': False})
+                                                       'luks_format': 'luks2'})
             with self.assertRaisesRegex(ValueError, 'driver remains'):
                 action('observe-close-write')
             self.assertEqual(action('inspect')['state']['status'], 'open')

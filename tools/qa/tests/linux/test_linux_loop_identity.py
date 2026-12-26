@@ -139,8 +139,7 @@ class LinuxLoopDescriptorControls(unittest.TestCase):
             with self.assertRaises(ValueError):observe_linux_loop(self.request|{'loop':loop})
 
     def test_source_replacement_between_kernel_observations_is_rejected(self):
-        def changed(_, *, allow_confirmed_reboot):
-            self.assertFalse(allow_confirmed_reboot)
+        def changed(_):
             if self.guard.call_count==2:
                 self.image.rename(self.root/'original');self.image.write_bytes(b'replaced')
             return self.owner
@@ -148,8 +147,7 @@ class LinuxLoopDescriptorControls(unittest.TestCase):
         with self.assertRaises(ValueError):observe_linux_loop(self.request)
 
     def test_only_the_explicit_mounted_policy_permits_payload_timestamp_updates(self):
-        def payload_write(_, *, allow_confirmed_reboot):
-            self.assertFalse(allow_confirmed_reboot)
+        def payload_write(_):
             if self.guard.call_count%2==0:
                 descriptor=os.open(self.image,os.O_WRONLY)
                 try:os.pwrite(descriptor,b'payload',32*1024*1024)

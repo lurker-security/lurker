@@ -122,7 +122,7 @@ def detached_cgd_source(claim, chain, query):
     return {"cgd": chain["cgd"], "source": image, "profile": profile, "mount": None}
 
 
-def observe_netbsd_fixture_payload(journal, claim, state, expected_mount, *, boot=None, detached=False):
+def observe_netbsd_fixture_payload(journal, claim, state, expected_mount, *, detached=False):
     if (state["status"] != "open" or state["pending_action"] is not None
             or state["current_chain"]["mount"] != expected_mount):
         raise ValueError("NetBSD payload observation requires the original open fixture")
@@ -138,19 +138,17 @@ def observe_netbsd_fixture_payload(journal, claim, state, expected_mount, *, boo
         return detached_cgd_source(claim, state["current_chain"], query)
     netbsd_fixture_mounts(claim, query, mounted=True)
     netbsd_fixture_source(claim)
-    chain = observe_mounted_cgd(claim, expected_mount, query, filesystem=claim.get("filesystem", "ffs"), boot=boot)
+    chain = observe_mounted_cgd(claim, expected_mount, query, filesystem=claim.get("filesystem", "ffs"))
     if chain != state["current_chain"] or any(kind in chain and chain[kind]['within_slice'] is not True
                                                for kind in CGD_EXTENT_CHECK_FILESYSTEMS):
         raise ValueError("NetBSD reopened a different source during the mounted payload")
-    guard_owner(claim["lock"], allow_confirmed_reboot=boot is not None)
+    guard_owner(claim["lock"])
     return chain
 
 
-def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, allow_reboot=False, recheck=None):
+def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, recheck=None):
     actions = {"prepare", "inspect", "bind-source", "verify-closed", "retire", "observe-payload", "observe-detached"}
     actions.update(prefix + phase for prefix in ("observe-open-", "observe-close-") for phase in NETBSD_FIXTURE_PHASES)
-    if allow_reboot:
-        actions.update({"reboot-ready", "observe-reboot"})
     if (not isinstance(request, dict) or type(request.get("schema")) is not int or request["schema"] != 1
             or not isinstance(request.get("action"), str) or request["action"] not in actions
             or not isinstance(request.get("transaction"), str) or not re.fullmatch("[a-f0-9]{32}", request["transaction"])):
@@ -158,8 +156,6 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
     action, transaction = request["action"], request["transaction"]
     expected_fields = {"schema", "action", "transaction", "lock"}
     filesystem = request.get("filesystem", "ffs")
-    if allow_reboot and (filesystem != 'ffs' or configured_close):
-        raise ValueError('NetBSD reboot requires its assigned CGD file fixture')
     if ffs1 != (filesystem == "ufs1") or ffs1 and configured_close:
         raise ValueError("NetBSD fixture requires its planned filesystem")
     if "filesystem" in request:
@@ -170,8 +166,7 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
         expected_fields.add("expected_mount")
     if set(request) != expected_fields:
         raise ValueError("NetBSD fixture request has unexpected fields")
-    owner = guard_owner(request["lock"], allow_confirmed_reboot=allow_reboot)
-    boot = boot_identity() if allow_reboot else None
+    owner = guard_owner(request["lock"])
     prefix = Path(NETBSD_FIXTURE_BASE) / transaction
     if action == "prepare":
         root_directory(prefix.parent, 0o755)
@@ -197,9 +192,6 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
             claim["configured_close"] = True
         state = {"schema": 1, "status": "prepared", "next_phase": 0, "sequence": 0, "pending_action": None,
                  "ffs_id": None, "current_chain": None}
-        if allow_reboot:
-            claim["reboot"] = True
-            state["boot"] = boot
         save_record(journal / "claim.json", claim)
         save_record(journal / "state.json", state)
     else:
@@ -213,7 +205,6 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
         if (claim["lock"] != owner or claim["transaction"] != transaction or claim["scope"] != NETBSD_FIXTURE_SCOPE
                 or claim.get("filesystem", "ffs") != filesystem
                 or claim.get("configured_close", False) is not configured_close
-                or claim.get("reboot", False) is not allow_reboot
                 or claim["image"] != str(prefix / "source/image") or claim["source_parent"] != str(prefix / "source")
                 or claim["mountpoint"] != str(prefix / "mnt") or state["status"] not in {"prepared", "closed", "open", "retired"}
                 or type(state["next_phase"]) is not int or not 0 <= state["next_phase"] <= 3
@@ -221,11 +212,8 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
             raise ValueError("NetBSD fixture has an unexpected owner, path, or state")
         if action == "inspect":
             return {"schema": 1, "claim": claim, "state": state}
-        if allow_reboot and action != "observe-reboot":
-            if state["boot"] != boot or ("reboot_from" in state and "reboot_after" not in state):
-                raise ValueError("NetBSD fixture is waiting for its original reboot")
         if action in {"observe-payload", "observe-detached"}:
-            return observe_netbsd_fixture_payload(journal, claim, state, request["expected_mount"], boot=boot,
+            return observe_netbsd_fixture_payload(journal, claim, state, request["expected_mount"],
                                                   detached=action == "observe-detached")
         index = state["next_phase"]
         phase = NETBSD_FIXTURE_PHASES[index] if index < len(NETBSD_FIXTURE_PHASES) else None
@@ -235,8 +223,6 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
             allowed = {"verify-closed", "retire"} | ({"observe-open-" + phase} if phase else set())
         elif state["status"] == "open" and phase:
             allowed = {"observe-close-" + phase}
-            if allow_reboot and phase == "append":
-                allowed.update({"reboot-ready", "observe-reboot"})
         else:
             allowed = set()
         if recheck is not None:
@@ -258,7 +244,7 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
             return netbsd_fixture_query(journal, label, argv)
 
         opening = action.startswith("observe-open-")
-        netbsd_fixture_mounts(claim, query, mounted=opening or action == "reboot-ready")
+        netbsd_fixture_mounts(claim, query, mounted=opening)
         if action == "prepare":
             if os.listdir(claim["source_parent"]):
                 raise ValueError("NetBSD fixture source directory is not empty")
@@ -268,7 +254,7 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
             save_record(journal / "claim.json", claim)
         elif opening:
             netbsd_fixture_source(claim)
-            chain = observe_mounted_cgd(claim, request["expected_mount"], query, filesystem=filesystem, boot=boot)
+            chain = observe_mounted_cgd(claim, request["expected_mount"], query, filesystem=filesystem)
             if filesystem not in CGD_DISKLABEL_MOUNTS:
                 fs_id = chain["ffs"]["filesystem_id"]
                 if state["ffs_id"] is not None and state["ffs_id"] != fs_id:
@@ -282,21 +268,6 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
                     raise ValueError(f'NetBSD reopened a different {filesystem.upper()} volume')
                 state[field] = fs_id
             state.update(status="open", current_chain=chain)
-        elif action == "reboot-ready":
-            netbsd_fixture_source(claim)
-            if state["current_chain"]["boot"] != boot or "reboot_from" in state:
-                raise ValueError("NetBSD reboot requires the original open append fixture")
-            state["reboot_from"] = boot
-        elif action == "observe-reboot":
-            marker = root_path("/srv/build/lurker/protected/lab/active/reboot-handoff/from", single=True)
-            previous = marker.read_text().strip()
-            if (state.get("reboot_from") != previous or state["current_chain"]["boot"] != previous
-                    or state["boot"] != previous or previous == boot or "reboot_after" in state):
-                raise ValueError("NetBSD confirmed reboot does not match the original open fixture")
-            netbsd_fixture_source(claim)
-            release = netbsd_storage_released(claim, state["current_chain"], query)
-            state.update(status="closed", current_chain=None, next_phase=index + 1, release=release,
-                         boot=boot, reboot_after=boot)
         elif action.startswith("observe-close-"):
             netbsd_fixture_source(claim)
             release = netbsd_storage_released(claim, state["current_chain"], query)
@@ -317,7 +288,7 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
             os.rmdir(claim["source_parent"])
             os.rmdir(claim["mountpoint"])
             state["status"] = "retired"
-        guard_owner(owner, allow_confirmed_reboot=allow_reboot)
+        guard_owner(owner)
         state["pending_action"] = None
         save_record(journal / "state.json", state)
         return {"schema": 1, "claim": claim, "state": state}
@@ -325,12 +296,12 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
         os.close(descriptor)
 
 
-def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False, allow_reboot=False, recheck=None):
+def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False, recheck=None):
     source = ("import base64,fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n"
               "from pathlib import Path\n_probe_children = []\n")
     for name, value in (("NETBSD_FIXTURE_BASE", NETBSD_FIXTURE_BASE), ("NETBSD_FIXTURE_SCOPE", NETBSD_FIXTURE_SCOPE),
                         ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES), ("CONFIGURED_CLOSE", configured_close),
-                        ("FFS1", ffs1), ("ALLOW_REBOOT", allow_reboot), ("RECHECK", recheck)):
+                        ("FFS1", ffs1), ("RECHECK", recheck)):
         source += name + " = " + repr(value) + "\n"
     source += f'CGD_PARAMETERS = re.compile({CGD_PARAMETERS.pattern!r})\nCGD_DISKLABEL_MOUNTS = {CGD_DISKLABEL_MOUNTS!r}\n'
     source += f'CGD_HAMMER2_FILE_MIB = {CGD_HAMMER2_FILE_MIB}\nHAMMER2_UUID = {HAMMER2_UUID!r}\n'
@@ -356,7 +327,7 @@ try:
     raw = sys.stdin.buffer.read(32769)
     if len(raw) > 32768:
         raise ValueError("NetBSD fixture request exceeds its bound")
-    result = netbsd_fixture_operation(load_json(raw), configured_close=CONFIGURED_CLOSE, ffs1=FFS1, allow_reboot=ALLOW_REBOOT, recheck=RECHECK)
+    result = netbsd_fixture_operation(load_json(raw), configured_close=CONFIGURED_CLOSE, ffs1=FFS1, recheck=RECHECK)
     print(json.dumps(result, sort_keys=True, allow_nan=False), flush=True)
 except Exception as error:
     print(json.dumps({"schema": 1, "state": "refused", "error_type": type(error).__name__}), flush=True)

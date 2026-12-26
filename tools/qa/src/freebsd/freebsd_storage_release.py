@@ -33,15 +33,14 @@ def require_released_native_sessions(*targets):
                 raise ValueError('A FreeBSD native session still refers to the original fixture')
 
 
-def freebsd_storage_unreferenced(claim, query, *, image_bytes=None, allow_confirmed_reboot=False):
+def freebsd_storage_unreferenced(claim, query, *, image_bytes=None):
     import os
     from pathlib import Path
     import platform
     import stat
     if os.geteuid() != 0 or platform.system() != 'FreeBSD' or not isinstance(claim, dict):
         raise ValueError('FreeBSD source retirement requires its original administrator claim')
-    boot_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
-    owner = guard_owner(claim['lock'], **boot_options)
+    owner = guard_owner(claim['lock'])
     source = claim['source']
     if image_bytes is None:
         image_bytes = freebsd_geli_image_bytes(claim.get('profile_filesystem'))
@@ -96,6 +95,6 @@ def freebsd_storage_unreferenced(claim, query, *, image_bytes=None, allow_confir
     if claim.get('profile_credential') == 'keyfile' and 'profile_filesystem' not in claim:
         require_released_native_sessions(claim['source_parent'], claim['mountpoint'])
         session_release = {'native_sessions': 0}
-    guard_owner(owner, **boot_options)
+    guard_owner(owner)
     return {'kernel_mds': 0, 'process_references': 0, 'observed_md_units': len(before),
             'native_fstat_probes': probes, **session_release}

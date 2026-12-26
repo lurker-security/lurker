@@ -178,22 +178,17 @@ def plain_module_ready(filesystem, listing):
     return any(row['name'] == filesystem and row['class'] == 'vfs' for row in parse_modules(listing))
 
 
-def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False):
+def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
     actions = {'prepare', 'observe', 'retire'}
     if filesystem in {'hammer2', 'zfs'}:
         actions.add('enable-module')
-    if allow_reboot:
-        if filesystem != 'ufs2':
-            raise ValueError('NetBSD directory reboot requires its FFSv2 backing')
-        actions.add('reopen')
     if (filesystem not in NETBSD_PLAIN_BACKINGS or platform.system() != 'NetBSD' or platform.machine() not in {'amd64', 'x86_64'}
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or request['action'] not in actions):
         raise ValueError('NetBSD plain backing requires its fixed native fixture action')
-    owner = guard_owner(request['lock'], allow_confirmed_reboot=allow_reboot)
-    boot = boot_identity() if allow_reboot else None
+    owner = guard_owner(request['lock'])
     action, transaction = request['action'], request['transaction']
     ntfs = filesystem == 'ntfs'
     fuse = filesystem in {'ext4', 'ntfs'}
@@ -297,8 +292,6 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False
                      'gid': pwd.getpwuid(owner['uid']).pw_gid, 'unit': unit}
             if filesystem != 'ufs2':
                 claim['filesystem'] = filesystem
-            if allow_reboot:
-                claim['reboot'] = True
             save_record(claim_path, claim)
             if ntfs:
                 tool = str(root_path('/usr/pkg/sbin/mkntfs'))
@@ -356,29 +349,10 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False
             if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
                     or claim['source_parent'] != str(journal) or claim['mountpoint'] != str(backing)
                     or claim.get('filesystem', 'ufs2') != filesystem
-                    or claim.get('reboot', False) is not allow_reboot
                     or re.fullmatch(r'vnd(?:0|[1-9][0-9]{0,4})', claim['unit']) is None):
                 raise ValueError('NetBSD plain FFS differs from its original transaction')
             if retired_path.exists():
                 raise ValueError('NetBSD plain FFS transaction is already retired')
-        previous = None
-        release = None
-        if allow_reboot and action != 'prepare':
-            previous = load_json(root_path(mounted_path, single=True).read_bytes())
-            if action == 'reopen':
-                marker = root_path('/srv/build/lurker/protected/lab/active/reboot-handoff/from', single=True)
-                unit = claim['unit']
-                if (previous['boot'] == boot or previous['boot'] != marker.read_text().strip()
-                        or plain_ffs_mount(claim, output(['/sbin/mount'])) is not None
-                        or mount_root_metadata(backing.lstat()) != claim['underlay'] or any(backing.iterdir())
-                        or storage_source_record(image.lstat()) != claim['source'] or not idle(unit)):
-                    raise ValueError('NetBSD reboot does not identify the original released backing')
-                release = netbsd_storage_released(claim, None, query)
-                output(['/usr/sbin/vndconfig', '-c', unit, str(image)])
-                plain_ffs_vnode(claim)
-                output(['/sbin/mount', '-t', 'ffs', '/dev/' + unit + 'd', str(backing)])
-            elif previous['boot'] != boot:
-                raise ValueError('NetBSD plain FFS requires its original backing after reboot')
         observed = plain_ffs_mount(claim, output(['/sbin/mount']))
         directory = backing / 'data'
         if action == 'retire':
@@ -422,24 +396,17 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2', allow_reboot=False
                 raise ValueError('NetBSD plain FFS data directory has a different owner or filesystem')
             result = {'schema': 1, 'transaction': transaction, 'status': 'ready',
                       'backing': current, 'directory': {'path': str(directory), **data}}
-            if allow_reboot:
-                result['boot'] = boot
             if action == 'prepare':
                 save_record(mounted_path, result)
-            elif action == 'reopen':
-                if result != previous | {'boot': boot}:
-                    raise ValueError('NetBSD remounted a different FFSv2 backing')
-                save_record(mounted_path, result)
-                result = result | {'previous_release': release}
             elif result != load_json(root_path(mounted_path, single=True).read_bytes()):
                 raise ValueError('NetBSD plain FFS differs from its original mounted identity')
-        guard_owner(owner, allow_confirmed_reboot=allow_reboot)
+        guard_owner(owner)
         return result
     finally:
         os.close(descriptor)
 
 
-def administrator_netbsd_plain_ffs_source(filesystem='ufs2', *, allow_reboot=False):
+def administrator_netbsd_plain_ffs_source(filesystem='ufs2'):
     if filesystem not in NETBSD_PLAIN_BACKINGS:
         raise ValueError('Plain NetBSD backing requires an assigned native filesystem')
     source = ('import fcntl,json,os,platform,pwd,re,stat,struct,subprocess,sys,tempfile,time\n'
@@ -464,7 +431,7 @@ def administrator_netbsd_plain_ffs_source(filesystem='ufs2', *, allow_reboot=Fal
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('NetBSD plain FFS request exceeds its bound')
- print(json.dumps(netbsd_plain_ffs_operation(load_json(raw),filesystem={filesystem!r},allow_reboot={allow_reboot!r}),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(netbsd_plain_ffs_operation(load_json(raw),filesystem={filesystem!r}),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({{'schema':1,'status':'refused','problem':str(error)}},sort_keys=True),flush=True)
  raise SystemExit(1)

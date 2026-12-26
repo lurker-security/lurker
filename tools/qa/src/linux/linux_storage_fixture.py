@@ -93,58 +93,6 @@ def storage_fixture_source(claim):
     finally:os.close(descriptor)
 
 
-def storage_fixture_reboot_filesystems(claim):
-    import os
-    from pathlib import Path
-
-    # The append mount covers its leaf. Read the persistent filesystem from its parent.
-    return {'source': os.statvfs(claim['image']).f_fsid,
-            'source_parent': os.statvfs(claim['source_parent']).f_fsid,
-            'mount_underlay': os.statvfs(Path(claim['mountpoint']).parent).f_fsid}
-
-
-def storage_fixture_reboot(action, claim, state, boot):
-    import os
-    from pathlib import Path
-
-    if state['status'] != 'open' or state['next_phase'] != 1:
-        raise ValueError('the reboot requires the original open append phase')
-    chain = state['current_chain']
-    if action == 'reboot-ready':
-        if 'reboot_from' in state or chain['boot'] != boot:
-            raise ValueError('the reboot requires a new request on the current mounted boot')
-        storage_fixture_directories(claim, mounted=True)
-        storage_fixture_source(claim)
-        filesystems = storage_fixture_reboot_filesystems(claim)
-        if not all(filesystems.values()):
-            raise ValueError('installed storage could not verify its original fixture filesystems')
-        state['reboot_from'] = boot
-        state['reboot_filesystems'] = filesystems
-        return claim
-
-    previous = root_path('/srv/build/lurker/protected/lab/active/reboot-handoff/from').read_text().strip()
-    if state.get('reboot_from') != previous or chain['boot'] != previous or previous == boot:
-        raise ValueError('the confirmed reboot differs from the original open append phase')
-    filesystems = state.get('reboot_filesystems')
-    if filesystems is not None:
-        if storage_fixture_reboot_filesystems(claim) != filesystems:
-            raise ValueError('installed storage reboot changed its original fixture filesystems')
-        claim = claim | {
-            'source': claim['source'] | {'device': os.lstat(claim['image']).st_dev},
-            'source_parent_identity': claim['source_parent_identity'] | {'device': os.lstat(claim['source_parent']).st_dev},
-            'mountpoint_identity': claim['mountpoint_identity'] | {'device': os.lstat(claim['mountpoint']).st_dev},
-        }
-    storage_fixture_directories(claim)
-    storage_fixture_source(claim)
-    if filesystems is not None and storage_fixture_reboot_filesystems(claim) != filesystems:
-        raise ValueError('installed storage reboot changed its original fixture filesystems during observation')
-    if os.path.lexists(Path('/dev/mapper') / chain['mapper']['name']):
-        raise ValueError('the original encrypted mapper remains after reboot')
-    released = encrypted_control_unreferenced(claim)
-    state.update(status='closed', next_phase=2, current_chain=None, release=released, reboot_after=boot, boot=boot)
-    return claim
-
-
 def preserve_failed_stage(claim, journal, expected=None):
     """Keep an unused helper stage in the original private journal. Never publish or delete it."""
     import os
@@ -185,7 +133,7 @@ def preserve_failed_stage(claim, journal, expected=None):
 
 
 def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False, native_filesystem=None,
-                              luks_format='luks2', configured_close=False, allow_reboot=False):
+                              luks_format='luks2', configured_close=False):
     import fcntl
     import os
     from pathlib import Path
@@ -195,15 +143,12 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     optional = {'metadata_profile'} if allow_metadata else {'filesystem'}
     actions = {'prepare','inspect','bind-source','verify-closed','observe-open-write','observe-close-write',
                'observe-open-append','observe-close-append','observe-open-verify','observe-close-verify','retire'}
-    if not (allow_ufs or allow_metadata or native_filesystem or configured_close or allow_reboot) and luks_format == 'luks2':
+    if not (allow_ufs or allow_metadata or native_filesystem or configured_close) and luks_format == 'luks2':
         actions.add('preserve-stage')
         if isinstance(request, dict) and request.get('action') == 'preserve-stage':
             optional = {'failed_source'}
             if 'failed_source' in request and not isinstance(request['failed_source'], dict):
                 raise ValueError('Invalid failed source record.')
-    reboot_actions = {'reboot-ready', 'observe-reboot'}
-    if allow_reboot:
-        actions.update(reboot_actions)
     if (not isinstance(request,dict) or set(request) not in (fields, fields | optional)
             or type(request['schema']) is not int or request['schema']!=1
             or not isinstance(request['transaction'],str) or re.fullmatch('[a-f0-9]{32}',request['transaction']) is None
@@ -215,9 +160,8 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             raise ValueError('metadata fixture requires its original closed-file profile and action')
         validator = linux_veracrypt_create_cipher if luks_format == 'tcrypt' else luks_create_cipher
         validator(metadata)
-    owner=guard_owner(request['lock'], allow_confirmed_reboot=allow_reboot)
+    owner=guard_owner(request['lock'])
     action=request['action'];transaction=request['transaction']
-    boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip() if allow_reboot else None
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
     route_field={'filesystem':route} if kind!='btrfs' else {}
@@ -226,11 +170,8 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
         raise ValueError('installed storage format is outside its frozen fixture route')
     if configured_close and (kind != 'btrfs' or luks_format != 'luks2' or allow_metadata):
         raise ValueError('configured close requires the default native LUKS2 fixture')
-    if allow_reboot and (kind != 'btrfs' or configured_close or allow_metadata):
-        raise ValueError('reboot requires an assigned native Btrfs fixture')
     format_field={'luks_format':luks_format} if luks_format != 'luks2' else {}
     close_field = {'configured_close': True} if configured_close else {}
-    reboot_field = {'reboot': True} if allow_reboot else {}
     base=Path(STORAGE_FIXTURE_BASE);prefix=base/transaction
     if action=='prepare':
         root_directory(base,0o755)
@@ -244,11 +185,9 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
                'source_parent':leaves['source'],'image':str(prefix/'source/image'),'mountpoint':leaves['mnt'],
                'source_parent_identity':mount_root_metadata(os.lstat(leaves['source'])),
                'mountpoint_identity':mount_root_metadata(os.lstat(leaves['mnt'])),'source':None,'profile':None,
-               **route_field, **format_field, **close_field, **reboot_field,
+               **route_field, **format_field, **close_field,
                **({'metadata_profile': metadata} if metadata is not None else {})}
         state={'schema':1,'status':'prepared','next_phase':0,'original_chain':None,'current_chain':None}
-        if allow_reboot:
-            state['boot'] = boot
         save_record(journal/'claim.json',claim);save_record(journal/'state.json',state)
     else:
         root_path(prefix,True);journal=root_path(prefix/'journal',True)
@@ -261,8 +200,6 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             raise ValueError('installed storage fixture changed its original encrypted format')
         if claim.get('configured_close', False) is not configured_close:
             raise ValueError('installed storage fixture changed its configured close policy')
-        if claim.get('reboot', False) is not allow_reboot:
-            raise ValueError('installed storage fixture changed its reboot policy')
         if (claim['scope']!='installed-storage-fixture' or claim['lock']!=owner or claim['transaction']!=transaction
                 or claim['image']!=str(prefix/'source/image') or claim['source_parent']!=str(prefix/'source')
                 or claim['mountpoint']!=str(prefix/'mnt')):
@@ -275,12 +212,8 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
         claim=load_json(root_path(journal/'claim.json').read_bytes())
         state=load_json(root_path(journal/'state.json').read_bytes())
         if action=='inspect':
-            guard_owner(owner, allow_confirmed_reboot=allow_reboot)
+            guard_owner(owner)
             return {'schema':1,'claim':claim,'state':state}
-        if 'reboot_from' in state and 'reboot_after' not in state and action != 'observe-reboot':
-            raise ValueError('installed storage fixture is waiting for its original reboot')
-        if allow_reboot and action != 'observe-reboot' and state['boot'] != boot:
-            raise ValueError('installed storage fixture belongs to a different boot')
         if action=='prepare':
             storage_fixture_directories(claim)
             if os.listdir(claim['source_parent']):raise ValueError('new installed storage source directory is not empty')
@@ -301,10 +234,6 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
                 raise ValueError('closed storage verification requires its original bound source')
             storage_fixture_directories(claim);storage_fixture_source(claim)
             state['release']=encrypted_control_unreferenced(claim)
-        elif action in reboot_actions:
-            claim = storage_fixture_reboot(action, claim, state, boot)
-            if action == 'observe-reboot':
-                save_record(journal/'claim.json',claim)
         elif action.startswith('observe-open-'):
             phases=('write','append','verify');index=state['next_phase']
             if state['status']!='closed' or not 0<=index<3 or action!='observe-open-'+phases[index]:
@@ -327,8 +256,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             chain_request={'schema':1,'lock':owner,'image':claim['image'],'expected_image':source,
                            'loop':mapper['loop'],'mountpoint':claim['mountpoint'],'expected_mount':mounted,**route_field}
             chain = observe_linux_storage(chain_request, allow_ufs=kind in ('ufs1', 'ufs2'),
-                                          native_filesystem=native_filesystem, luks_format=luks_format,
-                                          allow_confirmed_reboot=allow_reboot)
+                                          native_filesystem=native_filesystem, luks_format=luks_format)
             if (profile!=chain['profile'] or mounted['root']['uid']!=owner['uid'] or mounted['root']['gid']!=claim['gid']
                     or mounted['root']['mode']!=0o40700):
                 raise ValueError('installed storage mounted profile or private caller root differs from policy')
@@ -373,13 +301,13 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
                 os.unlink(claim['image'])
             os.rmdir(claim['source_parent']);os.rmdir(claim['mountpoint']);state['status']='retired'
         save_record(journal/'state.json',state)
-        guard_owner(owner, allow_confirmed_reboot=allow_reboot)
+        guard_owner(owner)
         return {'schema':1,'claim':claim,'state':state}
     finally:os.close(descriptor)
 
 
 def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=False, native_filesystem=None,
-                                         luks_format='luks2', configured_close=False, allow_reboot=False):
+                                         luks_format='luks2', configured_close=False):
     if allow_metadata and luks_format not in {'luks2', 'tcrypt'}:
         raise ValueError('unknown closed metadata fixture format')
     source=administrator_storage_source(allow_ufs=allow_ufs,native_filesystem=native_filesystem,
@@ -387,8 +315,7 @@ def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=Fals
     source+='\nSTORAGE_FIXTURE_BASE='+repr(STORAGE_FIXTURE_BASE)+'\n'
     functions = [root_directory, save_record, encrypted_control_unreferenced, storage_fixture_directories,
                  vault_stage, preserve_failed_stage, protect_configured_close_directory,
-                 luks_create_cipher, storage_fixture_source, storage_fixture_reboot_filesystems,
-                 storage_fixture_reboot, storage_fixture_operation]
+                 luks_create_cipher, storage_fixture_source, storage_fixture_operation]
     if allow_metadata and luks_format == 'tcrypt':
         functions.append(linux_veracrypt_create_cipher)
     source += '\n'.join(inspect.getsource(function) for function in functions)
@@ -396,7 +323,7 @@ def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=Fals
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('installed storage fixture request exceeds its bound')
- print(json.dumps(storage_fixture_operation(load_json(raw),allow_ufs={allow_ufs!r},allow_metadata={allow_metadata!r},native_filesystem={native_filesystem!r},luks_format={luks_format!r},configured_close={configured_close!r},allow_reboot={allow_reboot!r}),sort_keys=True,allow_nan=False))
+ print(json.dumps(storage_fixture_operation(load_json(raw),allow_ufs={allow_ufs!r},allow_metadata={allow_metadata!r},native_filesystem={native_filesystem!r},luks_format={luks_format!r},configured_close={configured_close!r}),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__,'error':'installed storage fixture refused'}}))
  raise SystemExit(1)

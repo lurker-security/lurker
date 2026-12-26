@@ -62,7 +62,7 @@ def read_dragonfly_mount(path):
         os.close(descriptor)
 
 
-def observe_dragonfly_mount(request, *, filesystem='ufs1', allow_confirmed_reboot=False):
+def observe_dragonfly_mount(request, *, filesystem='ufs1'):
     import re
 
     if (filesystem not in DRAGONFLY_LUKS1_MOUNTS
@@ -71,8 +71,7 @@ def observe_dragonfly_mount(request, *, filesystem='ufs1', allow_confirmed_reboo
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or request['path'] != f'{DRAGONFLY_FIXTURE_BASE}/{request["transaction"]}/mnt'):
         raise ValueError('DragonFly mount observation requires its assigned native fixture')
-    guard_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
-    owner = guard_owner(request['lock'], **guard_options)
+    owner = guard_owner(request['lock'])
     current = read_dragonfly_mount(request['path'])
     native_type, suffix = DRAGONFLY_LUKS1_MOUNTS[filesystem]
     prefix = DRAGONFLY_FUSE_LABEL_PREFIX if filesystem in DRAGONFLY_ENCRYPTED_FUSE else '/dev/mapper/'
@@ -80,23 +79,21 @@ def observe_dragonfly_mount(request, *, filesystem='ufs1', allow_confirmed_reboo
     if (current['filesystem'] != native_type or current['readonly'] or current['root']['uid'] != owner['uid']
             or re.fullmatch(provider, current['source']) is None):
         raise ValueError('DragonFly administrator statfs does not identify the original writable LUKS1 mount')
-    guard_owner(owner, **guard_options)
+    guard_owner(owner)
     return current
 
 
-def observe_dragonfly_veracrypt_mount(request, *, case_id='V01', filesystem=None, allow_confirmed_reboot=False):
+def observe_dragonfly_veracrypt_mount(request, *, case_id='V01', filesystem=None):
     import re
 
     parent = '/srv/build/lurker/workspace/test'
-    if (case_id not in {'V01', 'V10', 'Y02'} or filesystem not in DRAGONFLY_VERACRYPT_MOUNTS
+    if (case_id not in {'V01', 'Y02'} or filesystem not in DRAGONFLY_VERACRYPT_MOUNTS
             or (filesystem is not None and case_id != 'V01')
-            or (allow_confirmed_reboot and case_id != 'V10')
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'path'}
             or type(request['schema']) is not int or request['schema'] != 1 or not isinstance(request['path'], str)
             or re.fullmatch(rf'{parent}/lurker-{case_id.lower()}-[a-z0-9_]{{8}}/mnt', request['path']) is None):
         raise ValueError('The VeraCrypt mount observation requires its assigned native fixture')
-    options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
-    owner = guard_owner(request['lock'], **options)
+    owner = guard_owner(request['lock'])
     if owner['host_id'] != 'dragonflybsd':
         raise ValueError('The VeraCrypt mount observation requires the original DragonFly lock')
     current = read_dragonfly_mount(request['path'])
@@ -105,7 +102,7 @@ def observe_dragonfly_veracrypt_mount(request, *, case_id='V01', filesystem=None
     if (current['filesystem'] != native_type or current['readonly'] or current['root']['uid'] != owner['uid']
             or re.fullmatch(provider, current['source']) is None):
         raise ValueError('Native statfs does not identify the original login-user VeraCrypt mount')
-    guard_owner(owner, **options)
+    guard_owner(owner)
     return current
 
 
@@ -127,9 +124,8 @@ def dragonfly_veracrypt_mapper(source, filesystem):
     return source.removesuffix('@DATA')
 
 
-def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='V01', filesystem=None,
-                                        allow_confirmed_reboot=False):
-    if case_id not in ({'V01', 'V10', 'Y02'} if veracrypt else {'V01', 'Y02'}):
+def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='V01', filesystem=None):
+    if case_id not in {'V01', 'Y02'}:
         raise ValueError('DragonFly mount observation requires an assigned native case')
     observer = observe_dragonfly_veracrypt_mount if veracrypt else observe_dragonfly_mount
     if veracrypt:
@@ -141,10 +137,6 @@ def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='V01', file
         if filesystem not in DRAGONFLY_LUKS1_MOUNTS:
             raise ValueError('DragonFly LUKS1 requires an assigned native filesystem')
         options = f', filesystem={filesystem!r}'
-    if allow_confirmed_reboot:
-        if (veracrypt and case_id != 'V10') or (not veracrypt and filesystem != 'ufs1'):
-            raise ValueError('DragonFly reboot observation requires its assigned native filesystem')
-        options += ', allow_confirmed_reboot=True'
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches,
                  confirmed_pkg_handoff, guard_owner,
                  open_mount_directory, mount_root_metadata, read_dragonfly_mount, dragonfly_veracrypt_mount_pattern, observer)

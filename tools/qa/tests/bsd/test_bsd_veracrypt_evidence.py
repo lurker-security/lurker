@@ -1,4 +1,3 @@
-import os
 import stat
 import subprocess
 import sys
@@ -11,7 +10,6 @@ from lurker_lab.suites.bsd import bsd_veracrypt_filesystem as filesystem
 from lurker_lab.suites.bsd.bsd_veracrypt_evidence import (bsd_veracrypt_mount, case_sessions, native_session_listing,
                                                          owned_native_session, session_result)
 from lurker_lab.suites.bsd.bsd_veracrypt_filesystem import administrator_openbsd_veracrypt_source
-from lurker_lab.suites.openbsd.openbsd_mount import create_openbsd_reboot_mountpoint
 from lurker_lab.suites.storage.veracrypt_listing import veracrypt_listing
 
 
@@ -67,21 +65,6 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
         life.mounted_session.return_value = dict(auxiliary="/tmp/aux"), [("/other", "/tmp/aux")]
         with self.assertRaisesRegex(ValueError, "different VeraCrypt"):
             life.observe("cleanup-owned", cleanup=True)
-
-    def test_openbsd_reboot_superblock_probe_requires_the_private_persistent_mountpoint(self):
-        home = self.enterContext(tempfile.TemporaryDirectory())
-        uid = os.getuid()
-        with (patch('lurker_lab.suites.openbsd.openbsd_mount.TEST_ROOT', home),
-              patch.object(filesystem, 'observe_openbsd_mount', side_effect=RuntimeError('mount observer reached'))):
-            point = create_openbsd_reboot_mountpoint(uid)
-            request = {'schema': 1, 'lock': {'uid': uid}, 'path': str(point), 'source': '/dev/vnd12a'}
-            with self.assertRaisesRegex(RuntimeError, 'mount observer reached'):
-                filesystem.observe_openbsd_veracrypt(request, allow_confirmed_reboot=True)
-            for changes in ({'path': '/var/tmp/lurker-v10-12345678/mnt'}, {'lock': {}}):
-                with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, 'original VeraCrypt'):
-                    filesystem.observe_openbsd_veracrypt(request | changes, allow_confirmed_reboot=True)
-        compile(administrator_openbsd_veracrypt_source(allow_confirmed_reboot=True),
-                '<openbsd-veracrypt-reboot-superblock>', 'exec')
 
     def test_openbsd_superblock_probe_is_a_standalone_read_only_program(self):
         source = administrator_openbsd_veracrypt_source()

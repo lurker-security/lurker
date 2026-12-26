@@ -137,7 +137,7 @@ def plain_zfs_observation(claim, row):
 
 
 def plain_backing_observation(claim, row, kind='btrfs', *, native_filesystem=None, require_private_root=True,
-                             allow_readonly=False, allow_reboot=False):
+                             allow_readonly=False):
     native_filesystem = native_filesystem or kind
     if kind == 'ntfs':
         native_filesystem = NTFS_MOUNTS[native_filesystem]
@@ -165,7 +165,7 @@ def plain_backing_observation(claim, row, kind='btrfs', *, native_filesystem=Non
             return {'mount': mount, 'filesystem': filesystem}
         request = {'schema': 1, 'lock': claim['lock'], 'image': claim['image'],
                    'expected_image': claim['source'], 'loop': source}
-        loop = observe_linux_loop(request, live_payload=True, allow_confirmed_reboot=allow_reboot)
+        loop = observe_linux_loop(request, live_payload=True)
         if kind == 'btrfs':
             filesystem = linux_btrfs_identity(descriptor, expected_loop=loop['loop'])
             extent_matches = filesystem['device_bytes'] == loop['bytes']
@@ -200,67 +200,19 @@ def plain_ufs1_formatter(record):
     return path
 
 
-def same_plain_btrfs(original, current):
-    # The kernel assigns fresh mount and loop numbers after a reboot.
-    previous_fs, current_fs = (record['backing']['filesystem'] for record in (original, current))
-    previous_dir, current_dir = original['directory'], current['directory']
-    return ({name: value for name, value in previous_fs.items() if name != 'device_path'}
-            == {name: value for name, value in current_fs.items() if name != 'device_path'}
-            and {name: value for name, value in previous_dir.items() if name != 'device'}
-            == {name: value for name, value in current_dir.items() if name != 'device'})
-
-
-def confirmed_plain_backing(claim, original, boot):
-    marker = Path('/srv/build/lurker/protected/lab/active/reboot-handoff')
-    previous = root_path(marker / 'from').read_text().strip()
-    if (root_path(marker / 'boot').read_text().strip() != boot or original['boot'] != previous or previous == boot):
-        raise ValueError('Plain Btrfs reopen requires the confirmed reboot from its original mount')
-    target = Path(claim['mountpoint'])
-    source = Path(claim['image'])
-    if plain_mount_row(str(target)) is not None or any(target.iterdir()):
-        raise ValueError('Plain Btrfs still has its old mount or a changed underlay')
-    underlay = mount_root_metadata(target.lstat())
-    source_identity = storage_source_record(source.lstat())
-    volumes = {'source': os.statvfs(source).f_fsid, 'underlay': os.statvfs(target).f_fsid}
-    if (volumes != claim['reboot_volumes']
-            or underlay != claim['underlay'] | {'device': underlay['device']}
-            or source_identity != claim['source'] | {'device': source_identity['device']}):
-        raise ValueError('Plain Btrfs reopen found a different backing file or underlay filesystem')
-    # Device numbers can change at boot even when the filesystem and inodes persist.
-    return claim | {'underlay': underlay, 'source': source_identity}
-
-
-def reopen_plain_btrfs(claim, original, boot, journal):
-    claim = confirmed_plain_backing(claim, original, boot)
-    target = Path(claim['mountpoint'])
-    release = encrypted_control_unreferenced(claim)
-    storage_native_command(journal, 'mount-after-reboot', [plain_tool('mount'), '-t', 'btrfs', '-o',
-                           'loop,nodev,nosuid,noexec', claim['image'], str(target)])
-    return claim, release
-
-
-def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None, ufs1_formatter=None,
-                          allow_reboot=False):
+def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None, ufs1_formatter=None):
     import fcntl
 
     native_filesystem = plain_native_filesystem(filesystem, native_filesystem)
     kernel_ntfs = native_filesystem in {'ntfs', 'ntfs3'}
     actions = {'prepare', 'observe', 'retire'}
-    if allow_reboot:
-        if filesystem != 'btrfs':
-            raise ValueError('Only the plain Btrfs fixture supports reboot reopen')
-        actions.update(('reopen', 'retire-after-reboot'))
     if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or request['action'] not in actions):
         raise ValueError('Plain Linux backing requires its fixed machine lock and transaction')
-    owner = guard_owner(request['lock'], allow_confirmed_reboot=allow_reboot)
-    boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip() if allow_reboot else None
+    owner = guard_owner(request['lock'])
     action, transaction = request['action'], request['transaction']
-    previous = action == 'retire-after-reboot'
-    if previous:
-        action = 'retire'
     if filesystem == 'ufs1' and owner['host_id'] not in LINUX:
         raise ValueError('Plain UFS1 backing requires an assigned host')
     base = PLAIN_BASE if filesystem == 'btrfs' else PLAIN_BASE.with_name('plain-' + filesystem)
@@ -308,9 +260,6 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                 os.close(source)
             claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': identity,
                      'mountpoint': str(mountpoint), 'underlay': mount_root_metadata(mountpoint.lstat()), 'gid': gid}
-            if allow_reboot:
-                claim['reboot'] = True
-                claim['reboot_volumes'] = {'source': os.statvfs(image).f_fsid, 'underlay': os.statvfs(mountpoint).f_fsid}
             save_record(claim_path, claim)
             if filesystem == 'ufs1':
                 seed = root_directory(journal / 'seed')
@@ -341,7 +290,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                 mountpoint.chmod(0o700)
         else:
             claim = load_json(root_path(claim_path).read_bytes())
-            if (claim['lock'] != owner or claim['transaction'] != transaction or claim.get('reboot', False) != allow_reboot
+            if (claim['lock'] != owner or claim['transaction'] != transaction
                     or claim['image'] != str(image) or claim['mountpoint'] != str(mountpoint)):
                 raise ValueError('Plain Btrfs directory differs from its original transaction')
             if action == 'retire' and retired_path.exists():
@@ -349,30 +298,17 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                 if (os.path.lexists(image) or os.path.lexists(mountpoint)
                         or receipt['transaction'] != transaction or receipt['status'] != 'retired'):
                     raise ValueError('Retired Btrfs backing reappeared')
-                guard_owner(owner, allow_confirmed_reboot=allow_reboot)
+                guard_owner(owner)
                 return receipt
         original = load_json(root_path(opened_path).read_bytes()) if action != 'prepare' and opened_path.exists() else None
-        if previous:
-            if original is None:
-                raise ValueError('Missing original Btrfs mount for reboot cleanup')
-            claim = confirmed_plain_backing(claim, original, boot)
-        elif action == 'reopen':
-            if original is None:
-                raise ValueError('Plain Btrfs reopen requires its recorded mount')
-            claim, release = reopen_plain_btrfs(claim, original, boot, journal)
-        elif storage_source_record(image.lstat()) != claim['source']:
+        if storage_source_record(image.lstat()) != claim['source']:
             raise ValueError('Plain Btrfs backing file changed its original identity')
-        elif allow_reboot and original is not None and original['boot'] != boot:
-            raise ValueError('Plain Btrfs requires verification of its mount on the current boot')
         row = plain_mount_row(claim['mountpoint'])
         if action == 'retire':
-            if previous and row is not None:
-                raise ValueError('The old Btrfs mount returned before reboot cleanup')
             if row is not None:
                 unpublished = filesystem == 'ntfs' and not opened_path.exists() and prefix.lstat().st_mode == 0o40700
                 observation = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem,
-                                                       require_private_root=not unpublished, allow_readonly=original is None,
-                                                       allow_reboot=allow_reboot)
+                                                       require_private_root=not unpublished, allow_readonly=original is None)
                 if original is not None and original['backing'] != observation:
                     raise ValueError('Plain Btrfs backing changed before its ordinary unmount')
                 if filesystem != 'zfs':
@@ -398,8 +334,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
         else:
             if row is None:
                 raise ValueError('Plain Btrfs backing has no native mount')
-            backing = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem,
-                                                allow_reboot=allow_reboot)
+            backing = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem)
             if action == 'prepare':
                 if filesystem in {'ufs1', 'hammer2', 'apfs'}:
                     mountpoint.chmod(0o711)
@@ -412,21 +347,13 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                     directory.chmod(0o700)
             receipt = {'schema': 1, 'transaction': transaction, 'status': 'ready',
                        'backing': backing, 'directory': plain_login_directory(claim, backing)}
-            if allow_reboot:
-                receipt['boot'] = boot
             if action == 'prepare':
                 save_record(opened_path, receipt)
                 if filesystem == 'ntfs':
                     prefix.chmod(0o711)
-            elif action == 'reopen':
-                if not same_plain_btrfs(original, receipt):
-                    raise ValueError('Plain Btrfs reopen found a different filesystem or data directory')
-                save_record(claim_path, claim)
-                save_record(opened_path, receipt)
-                receipt = receipt | {'previous_release': release}
             elif receipt != original:
                 raise ValueError('Plain Btrfs backing differs from its original mounted identity')
-        guard_owner(owner, allow_confirmed_reboot=allow_reboot)
+        guard_owner(owner)
         return receipt
     finally:
         os.close(descriptor)
@@ -440,15 +367,13 @@ def plain_native_filesystem(filesystem, native_filesystem):
     return native_filesystem
 
 
-def administrator_plain_btrfs_source(filesystem='btrfs', *, native_filesystem=None, ufs1_formatter=None, allow_reboot=False):
+def administrator_plain_btrfs_source(filesystem='btrfs', *, native_filesystem=None, ufs1_formatter=None):
     native_filesystem = plain_native_filesystem(filesystem, native_filesystem)
     if filesystem == 'ufs1':
         plain_ufs1_formatter(ufs1_formatter)
     elif ufs1_formatter is not None:
         raise ValueError('Only the UFS1 route accepts a verified UFS formatter')
-    if allow_reboot and filesystem != 'btrfs':
-        raise ValueError('Only the plain Btrfs fixture supports reboot reopen')
-    source = administrator_loop_source(allow_confirmed_reboot=allow_reboot).split('\ntry:\n raw=', 1)[0]
+    source = administrator_loop_source().split('\ntry:\n raw=', 1)[0]
     source += '\nimport hashlib,os,pwd,re,shutil\nfrom pathlib import Path\n_storage_children=[]\n'
     source += f'PLAIN_BASE=Path({str(PLAIN_BASE)!r})\nIMAGE_BYTES={IMAGE_BYTES}\nFORMATTERS={FORMATTERS!r}\n'
     source += f'NTFS_MOUNTS={NTFS_MOUNTS!r}\n'
@@ -457,7 +382,7 @@ def administrator_plain_btrfs_source(filesystem='btrfs', *, native_filesystem=No
         root_directory, save_record, mount_root_metadata, mount_inventory, mount_unescape, linux_mount_identity,
         decode_btrfs_identity, linux_btrfs_identity, storage_native_command, encrypted_control_unreferenced,
         plain_tool, plain_mount_row, plain_backing_observation, plain_login_directory, plain_native_filesystem,
-        plain_ufs1_formatter, same_plain_btrfs, confirmed_plain_backing, reopen_plain_btrfs, plain_btrfs_operation)
+        plain_ufs1_formatter, plain_btrfs_operation)
     if filesystem != 'btrfs':
         functions += (decode_ext4_superblock, decode_xfs_superblock, decode_exfat_boot_sector, decode_ntfs_boot_sector,
                       hammer2_header_crc, decode_hammer2_superblock, apfs_object_checksum, decode_apfs_superblock,
@@ -472,7 +397,7 @@ try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('Plain Linux backing request exceeds its size bound')
  print(json.dumps(plain_btrfs_operation(load_json(raw), filesystem={filesystem!r}, native_filesystem={native_filesystem!r},
-                                      ufs1_formatter={ufs1_formatter!r}, allow_reboot={allow_reboot!r}),
+                                      ufs1_formatter={ufs1_formatter!r}),
                   sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({{'schema':1,'status':'refused','problem':str(error)}}),flush=True)

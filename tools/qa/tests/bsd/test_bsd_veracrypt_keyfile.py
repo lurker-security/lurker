@@ -50,7 +50,7 @@ class BSDVeraCryptKeyfileTests(unittest.TestCase):
             point = Path(grant['path'])
             vault = Mock(case=case, identity=Mock(system='DragonFly'),
                          mountpoint=str(point), leaf=grant['leaf'],
-                         source=Path(directory) / 'image', after_reboot=False)
+                         source=Path(directory) / 'image')
             vault.released.return_value = True
             vault.release_files.return_value = dict(clean=True)
             for result in (dict(valid=False), dict(valid=True, processes=[42]), dict(valid=True)):

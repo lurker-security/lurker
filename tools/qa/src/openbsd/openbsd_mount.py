@@ -10,57 +10,7 @@ from lurker_lab.common.openbsd_guard import boot_identity, guard_owner, root_pat
 
 
 OPENBSD_FIXTURE_BASE = '/srv/build/lurker/protected/lab/ob'
-TEST_ROOT = '/srv/build/lurker/workspace/test'
-
-
-def is_openbsd_reboot_mountpoint(value, uid):
-    import os
-    from pathlib import Path
-    import re
-    import stat
-
-    # OpenBSD statfs stores the mount name in a 90-byte field.
-    if type(uid) is not int or uid <= 0 or not isinstance(value, str) or len(os.fsencode(value)) >= 90:
-        return False
-    path = Path(value)
-    if not path.is_absolute() or str(path) != value or path.name != 'mnt' or not re.fullmatch(
-            r'lurker-v10-[a-z0-9_]{8}', path.parent.name):
-        return False
-    try:
-        if path.parent.parent != Path(TEST_ROOT):
-            return False
-        root = path.parent.parent.lstat()
-        parent = path.parent.lstat()
-        return (root.st_mode == 0o40700 and root.st_uid == uid and path.resolve(strict=True) == path and path.is_dir()
-                and stat.S_ISDIR(parent.st_mode) and parent.st_uid == uid and stat.S_IMODE(parent.st_mode) == 0o700)
-    except (OSError, ValueError, KeyError):
-        return False
-
-
-def create_openbsd_reboot_mountpoint(uid):
-    import os
-    from pathlib import Path
-    import tempfile
-    from lurker_lab.common.source import private_directory
-
-    root = Path(TEST_ROOT)
-    if not 0 < uid == os.getuid() == os.geteuid() or root.resolve(strict=True) != root:
-        raise ValueError('OpenBSD reboot tests require the original test workspace and login')
-    parent = Path(tempfile.mkdtemp(prefix='lurker-v10-', dir=private_directory(root)))
-    point = parent / 'mnt'
-    try:
-        point.mkdir(mode=0o700)
-        if not is_openbsd_reboot_mountpoint(str(point), uid):
-            raise ValueError('OpenBSD reboot mountpoint requires a short private path in the test workspace')
-    except (OSError, ValueError):
-        if point.is_dir():
-            point.rmdir()
-        parent.rmdir()
-        raise
-    return point
-
-
-def observe_openbsd_mount(request, *, allow_confirmed_reboot=False):
+def observe_openbsd_mount(request):
     import ctypes
     import os
     import platform
@@ -68,8 +18,7 @@ def observe_openbsd_mount(request, *, allow_confirmed_reboot=False):
             or ctypes.sizeof(ctypes.c_long) != 8 or not isinstance(request, dict)
             or set(request) != {'schema','lock','path'} or type(request['schema']) is not int or request['schema'] != 1):
         raise ValueError('native OpenBSD mount observation requires its administrator request')
-    guard_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
-    guard_owner(request['lock'], **guard_options)
+    guard_owner(request['lock'])
 
     class StatfsPrefix(ctypes.Structure):
         # OpenBSD sys/mount.h: flags/block dimensions, ten 64-bit counters,
@@ -100,20 +49,20 @@ def observe_openbsd_mount(request, *, allow_confirmed_reboot=False):
             if mount_root_metadata(os.fstat(current)) != before or mount_root_metadata(os.fstat(descriptor)) != before:
                 raise ValueError('native OpenBSD mount path changed during observation')
         finally:os.close(current)
-        guard_owner(request['lock'], **guard_options)
+        guard_owner(request['lock'])
         return {'schema':1,'system':'OpenBSD','fsid':fsid,'readonly':bool(value.flags & 1),'root':before,**names}
     finally:os.close(descriptor)
 
 
-def administrator_mount_source(*, allow_confirmed_reboot=False):
+def administrator_mount_source():
     functions = [unique_object,reject_constant,load_json,root_path,boot_identity,confirmed_bsd_handoff,guard_owner,
-                 open_mount_directory,mount_root_metadata,is_openbsd_reboot_mountpoint,observe_openbsd_mount]
+                 open_mount_directory,mount_root_metadata,observe_openbsd_mount]
     source = '\n'.join(inspect.getsource(function) for function in functions)
-    return 'import json,sys\n' + f'TEST_ROOT={TEST_ROOT!r}\nALLOW_CONFIRMED_REBOOT={allow_confirmed_reboot!r}\n' + source + '''
+    return 'import json,sys\n' + source + '''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('mount observation request exceeds its bound')
- print(json.dumps(observe_openbsd_mount(load_json(raw),allow_confirmed_reboot=ALLOW_CONFIRMED_REBOOT),sort_keys=True,allow_nan=False))
+ print(json.dumps(observe_openbsd_mount(load_json(raw)),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native mount observation refused'},sort_keys=True))
  raise SystemExit(1)

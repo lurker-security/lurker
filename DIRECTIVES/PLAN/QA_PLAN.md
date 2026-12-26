@@ -9,7 +9,7 @@ See revision `8db0ad243` for the earlier checks.
 ## CLI scope reduction
 
 - [x] Remove the power loss and Firefox cases. Keep SQLite checks.
-- [ ] Remove reboot cases and their execution steps.
+- [x] Remove reboot cases and their execution steps.
 - [ ] Remove desktop and helper cases.
 - [ ] Remove the device cases, including loops and virtual disks.
 - [ ] Remove tests that only support the deleted cases. Check the

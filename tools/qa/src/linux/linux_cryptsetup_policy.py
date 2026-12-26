@@ -115,7 +115,7 @@ def native_cryptsetup_tool():
 
 
 def linux_cryptsetup_invocation(client,crypto,stage,source,phase,*,owner,prompt=None,
-                                sector_bytes=None,profile=None,allow_confirmed_reboot=False):
+                                sector_bytes=None,profile=None):
     import os
     from pathlib import Path
     if (os.geteuid()!=0 or not isinstance(source,dict) or set(source)!={'device','inode','mode','uid','gid','links','bytes'}
@@ -140,8 +140,7 @@ def linux_cryptsetup_invocation(client,crypto,stage,source,phase,*,owner,prompt=
             return raw[:-1].split(b'\0')
         def observe_policy():
             argv = arguments()
-            target = vault_target(argv, client, stage, source, phase, owner, prompt=prompt,
-                                  allow_confirmed_reboot=allow_confirmed_reboot)
+            target = vault_target(argv, client, stage, source, phase, owner, prompt=prompt)
             return target, cryptsetup_create_policy(argv,target,phase,sector_bytes=sector_bytes,profile=profile)
         target, policy = observe_policy()
         descriptors=linux_process_descriptors(crypto['pid'])
@@ -163,7 +162,7 @@ def linux_cryptsetup_invocation(client,crypto,stage,source,phase,*,owner,prompt=
         os.close(parent)
 
 
-def observe_cli_create_invocation(request, *, allow_confirmed_reboot=False):
+def observe_cli_create_invocation(request):
     import os
     from pathlib import Path
     import re
@@ -174,7 +173,7 @@ def observe_cli_create_invocation(request, *, allow_confirmed_reboot=False):
         raise ValueError('CLI create invocation differs from its fixed request')
     options = {key: request[key] for key in ('sector_bytes', 'profile') if key in request}
     expected_cryptsetup_create(request['phase'], **options)
-    owner=guard_owner(request['lock'], allow_confirmed_reboot=allow_confirmed_reboot)
+    owner=guard_owner(request['lock'])
     client=request['client'];image=Path(request['image']);stage=Path(request['stage'])
     if (client.get('uids')!=[owner['uid']]*4 or client.get('boot')!=owner['boot']
             or stage.parent.parent != image.parent or stage.name != 'container'
@@ -200,8 +199,7 @@ def observe_cli_create_invocation(request, *, allow_confirmed_reboot=False):
             try:linux_original_ancestry(crypto,client,owner['uid'])
             except ValueError:continue
             try:value=linux_cryptsetup_invocation(client,crypto,str(stage),request['source'],request['phase'],
-                                                  owner=owner, prompt=request.get('prompt'),
-                                                  allow_confirmed_reboot=allow_confirmed_reboot, **options)
+                                                  owner=owner, prompt=request.get('prompt'), **options)
             except ValueError:continue
             matches.append((value,crypto))
         except (FileNotFoundError,ProcessLookupError):continue
@@ -212,14 +210,14 @@ def observe_cli_create_invocation(request, *, allow_confirmed_reboot=False):
                 or watcher['process'].get('uids')!=[owner['uid']]*4 or watcher['process'].get('pid')!=client.get('ppid')):
             raise ValueError('create process watcher is not the original CLI guardian')
         witness=linux_process_pidfd_witness(watcher['process'],watcher['fd'],crypto,crypto['uids'][0])
-    guard_owner(owner, allow_confirmed_reboot=allow_confirmed_reboot)
+    guard_owner(owner)
     if trusted_process_executable(client['pid'],cli['path'],cli['sha256'])!=cli:
         raise ValueError('original installed CLI changed during invocation admission')
     return proof|{'client_executable':cli,'watcher':witness,'previous_format_absence':absence}
 
 
-def cryptsetup_policy_primitives_source(*, allow_confirmed_reboot=False):
-    source=lease_primitives_source(allow_confirmed_reboot=allow_confirmed_reboot)+'\n'+'\n'.join(inspect.getsource(function) for function in
+def cryptsetup_policy_primitives_source():
+    source=lease_primitives_source()+'\n'+'\n'.join(inspect.getsource(function) for function in
               (trusted_process_executable,linux_original_ancestry,linux_process_pidfd_witness,luks_create_cipher,
                vault_stage, vault_target, expected_cryptsetup_create,cryptsetup_create_policy,native_cryptsetup_tool,
                linux_cryptsetup_invocation,observe_cli_create_invocation))
@@ -227,12 +225,12 @@ def cryptsetup_policy_primitives_source(*, allow_confirmed_reboot=False):
     return source
 
 
-def administrator_create_policy_source(*, allow_confirmed_reboot=False):
-    return cryptsetup_policy_primitives_source(allow_confirmed_reboot=allow_confirmed_reboot)+'''
+def administrator_create_policy_source():
+    return cryptsetup_policy_primitives_source()+'''
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('native create request exceeds its bound')
- print(json.dumps(observe_cli_create_invocation(load_json(raw),allow_confirmed_reboot=ALLOW_CONFIRMED_REBOOT),sort_keys=True,allow_nan=False))
+ print(json.dumps(observe_cli_create_invocation(load_json(raw)),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native create policy refused'},sort_keys=True))
  raise SystemExit(1)

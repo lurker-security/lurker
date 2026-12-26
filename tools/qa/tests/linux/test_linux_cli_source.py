@@ -35,7 +35,7 @@ class CliSourceDiscoveryControls(unittest.TestCase):
     def test_discovered_descriptor_requires_the_complete_installed_source_and_control_peer_proof(self):
         self.assertEqual(observe_cli_source_lease(self.request)['loop'],'/dev/loop73')
         self.candidates.assert_called_once_with(self.helper,self.source)
-        self.full.assert_called_once_with(self.request|{'loop':'/dev/loop73'}, allow_confirmed_reboot=False)
+        self.full.assert_called_once_with(self.request|{'loop':'/dev/loop73'})
         self.endpoint_probe.assert_called_once_with(self.helper['pid'],1000)
 
     def test_loop_selector_malformed_digest_or_foreign_caller_is_rejected_before_discovery(self):
