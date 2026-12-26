@@ -1,4 +1,4 @@
-"""Run the installed CLI through the existing profile script."""
+"""Run the installed CLI through the SQLite campaign."""
 
 import os
 import re
@@ -17,7 +17,7 @@ def campaign_args(case, inputs, identity, cli):
     extra = ["--backend", case.recipe["parameters"]["backend"]]
     prefix = [] if case.recipe["privilege"] == "login-user" else [identity.sudo, "-n", "--"]
     scratch = "/srv/build/lurker/protected/lab" if prefix else str(case.work)
-    return [*prefix, inputs.tools["python"], "-ISB", str(script), "--worker-report", "--binary", cli,
+    return [*prefix, inputs.tools["python"], "-ISB", str(script), "--binary", cli,
             "--commit", inputs.product["commit"], "--root", scratch, *extra]
 
 

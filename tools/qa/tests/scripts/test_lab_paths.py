@@ -1,6 +1,5 @@
 import importlib.util
 import os
-import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -20,7 +19,7 @@ class LabPathTests(unittest.TestCase):
         self.work.mkdir(mode=0o700)
 
     def test_login_cases_and_reports_are_separate(self):
-        self.assertEqual(PATHS.fixture_parent(), self.work / 'test')
+        self.assertEqual(PATHS.workspace(), self.work / 'test')
         self.assertEqual(PATHS.workspace('results'), self.work / 'results')
         with self.assertRaises(ValueError):
             PATHS.protected()
@@ -30,21 +29,8 @@ class LabPathTests(unittest.TestCase):
     def test_reject_shared_parents_and_symlinks(self):
         (self.work / 'test').symlink_to(self.work)
         with self.assertRaises(ValueError):
-            PATHS.fixture_parent()
+            PATHS.workspace()
         self.work.chmod(0o755)
         with self.assertRaises(ValueError):
             PATHS.workspace('results')
         self.assertFalse((self.work / 'results').exists())
-
-    def test_standalone_receipt_is_private_and_cannot_replace_existing_evidence(self):
-        name = 'run-1/gentoo/features/control.json'
-        report = PATHS.publish_json(name, dict(status='PASS'))
-        self.assertEqual(report, self.work / 'results' / name)
-        self.assertEqual(report.stat().st_mode, 0o100600)
-        with self.assertRaises(FileExistsError):
-            PATHS.publish_json(name, dict(status='FAIL'))
-        self.assertEqual(json.loads(report.read_text()), {'status': 'PASS'})
-        self.assertFalse(report.with_suffix('.tmp').exists())
-        for bad in ('/outside.json', 'other/../outside.json'):
-            with self.assertRaises(ValueError):
-                PATHS.publish_json(bad, {})

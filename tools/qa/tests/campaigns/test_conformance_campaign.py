@@ -40,7 +40,6 @@ class ConformanceProofTests(unittest.TestCase):
                 argv = campaign_args(case, inputs, identity, "/installed/lurker")
                 self.assertEqual(argv[0], "/usr/bin/python3" if host == "debian" else identity.sudo)
                 self.assertEqual(argv[argv.index("--root") + 1], str(case.work) if host == "debian" else "/srv/build/lurker/protected/lab")
-                self.assertIn("--worker-report", argv)
                 self.assertIn("/installed/lurker", argv)
                 self.assertEqual(argv[-2:], ["--backend", case.recipe["parameters"]["backend"]])
                 self.assertTrue((case.work / "sqlite_campaign.py").is_file())

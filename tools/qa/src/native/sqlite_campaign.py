@@ -4,46 +4,28 @@
 No storage operation runs until --binary and --backend are explicitly supplied.
 The runner never force-unmounts, detaches devices itself, or repairs storage.
 """
-import runpy
 import argparse
-from contextlib import closing
-from decimal import Decimal, InvalidOperation
 import errno
-import faulthandler
 import hashlib
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import platform
 import pty
-import pwd
 import re
 import select
-import shutil
 import signal
 import sqlite3
 import stat
-import struct
 import subprocess
 import sys
 import tempfile
 import termios
-import threading
 import time
 
 SCHEMA = 1
-HAMMER2_APPEND_FILE = "hammer2-reopen.bin"
-HAMMER2_APPEND_BYTES = b"DragonFly HAMMER2 second write\n"
-DIRECTORIES = {"gocryptfs", "cryfs", "cryptomator", "pefs"}
-BACKENDS = {"luks", "veracrypt", "apple", "geli", "cgd", "softraid", *DIRECTORIES}
-PRIVILEGED_FIREFOX_BACKENDS = {
-    "Linux": {"luks", "veracrypt"},
-    "FreeBSD": {"geli", "pefs", "veracrypt"},
-    "NetBSD": {"cgd"},
-    "OpenBSD": {"softraid", "veracrypt"},
-    "DragonFly": {"luks1"},
-}
+DIRECTORIES = {"gocryptfs"}
+BACKENDS = {"geli", "cgd", "softraid", *DIRECTORIES}
 PROMPT = re.compile(
     rb"(?im)(?:^|(?<=\r))[ \t]*(?:(?P<authorization>\[sudo\] |sudo )password"
     rb"|(?:(?:enter|re-enter|confirm|verify|existing|new|confirm new) )?(?:passphrase|password))"
@@ -52,24 +34,6 @@ PROMPT = re.compile(
 MAX_TRANSCRIPT = 2 * 1024 * 1024
 ECHO_WAIT_TIMEOUT = 5.0
 ECHO_STABLE_SECONDS = 0.02
-MIB = 1024 * 1024
-MAX_FULL_STORAGE_BYTES = 512 * MIB
-SQLITE_CAPACITY_WRITE = """\
-from contextlib import closing
-import json
-import sqlite3
-import sys
-
-with closing(sqlite3.connect(sys.argv[1])) as db:
-    db.execute("PRAGMA synchronous=FULL")
-    db.execute("PRAGMA wal_autocheckpoint=0")
-    try:
-        db.execute("INSERT INTO profile VALUES (?, randomblob(?))", ("aborted", 16 * 1024 * 1024))
-        db.commit()
-    except sqlite3.Error as error:
-        print(json.dumps({"sqlite_error": error.sqlite_errorname}))
-        sys.exit(0 if error.sqlite_errorcode == sqlite3.SQLITE_FULL else 1)
-"""
 
 
 def stop_owned_child(pid):
@@ -107,280 +71,6 @@ def file_hash(path):
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
-
-
-def fat32_geometry(sector, mapper_sectors, *, include_serial=False):
-    if len(sector) != 512 or sector[-2:] != b"\x55\xaa":
-        raise AssertionError("FAT32 mapper lacks its complete boot sector")
-    sector_size, cluster_sectors, reserved, tables, fixed_root_entries, short_total = struct.unpack_from(
-        "<HBHBHH", sector, 11)
-    short_fat = struct.unpack_from("<H", sector, 22)[0]
-    total, table_sectors = struct.unpack_from("<II", sector, 32)
-    version = struct.unpack_from("<H", sector, 42)[0]
-    root_cluster = struct.unpack_from("<I", sector, 44)[0]
-    data_sector = reserved + tables * table_sectors
-    if (sector_size != 512 or cluster_sectors not in {8, 16, 32, 64, 128} or not reserved
-            or tables not in {1, 2} or not table_sectors or fixed_root_entries or short_total or short_fat or version
-            or not data_sector < total <= mapper_sectors or data_sector % 8):
-        raise AssertionError("FAT32 capacity, cluster size or data alignment differs")
-    clusters = (total - data_sector) // cluster_sectors
-    table_entries = table_sectors * sector_size // 4
-    if not 65525 <= clusters <= 0x0FFFFFF5 or table_entries < clusters + 2 or not 2 <= root_cluster <= clusters + 1:
-        raise AssertionError("FAT32 table cannot address its full data region")
-    result = {"total_bytes": total * sector_size, "data_offset_bytes": data_sector * sector_size,
-              "cluster_bytes": cluster_sectors * sector_size, "clusters": clusters, "table_entries": table_entries}
-    if include_serial:
-        serial = struct.unpack_from("<I", sector, 67)[0]
-        if sector[66] not in {0x28, 0x29} or serial == 0:
-            raise AssertionError("FAT32 boot sector lacks its extended volume serial")
-        result["volume_serial"] = f"{serial:08x}"
-    return result
-
-
-def owned_dragonfly_veracrypt_mapper(source, target, filesystem):
-    if platform.system() != "DragonFly" or os.geteuid() != 0 or not os.path.ismount(target):
-        raise AssertionError("VeraCrypt observation requires the live native test mount")
-    native_type, label = {"fat32": ("msdos", ""), "hammer2": ("hammer2", "@DATA")}[filesystem]
-    registry = Path("/var/run/lurker-run/0/bsd")
-    folder = registry.lstat()
-    if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != 0 or stat.S_IMODE(folder.st_mode) != 0o700:
-        raise AssertionError("Native BSD session directory is not administrator-owned")
-    image = source.lstat()
-    if not stat.S_ISREG(image.st_mode) or image.st_nlink != 1 or image.st_size < 260 * 1024**2:
-        raise AssertionError("VeraCrypt observation requires the fresh image of at least 260 MiB")
-    identity = {"dev": image.st_dev, "ino": image.st_ino}
-    matches = []
-    for path in registry.glob("*.json"):
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
-        with os.fdopen(fd, "rb") as stream:
-            info = os.fstat(fd)
-            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077
-                    or info.st_nlink != 1 or not 0 < info.st_size <= 65536):
-                raise AssertionError("Native session record is outside the private registry")
-            record = json.loads(stream.read(65537))
-        if record.get("source") == str(source):
-            matches.append((path, record))
-    if len(matches) != 1:
-        raise AssertionError("VeraCrypt observation requires one original image session")
-    path, record = matches[0]
-    identifier = record.get("id", "")
-    mounted, mapping = record.get("mounted") or {}, record.get("dragonfly_veracrypt") or {}
-    name = "lurker_vc_" + identifier.replace("-", "_")
-    mapped = "/dev/mapper/" + name
-    mount_source = mapped + label
-    sectors = mapping.get("sectors")
-    if (not re.fullmatch(r"[0-9]{1,24}-[0-9]{1,24}-[0-9]{1,24}", identifier) or path.stem != identifier
-            or record.get("version") != 1 or record.get("backend") != "veracrypt" or record.get("identity") != identity
-            or record.get("physical") is not None or record.get("readonly") is not False or record.get("mapped") != mapped
-            or mounted.get("target") != str(target) or mounted.get("source") != mount_source or mounted.get("filesystem") != native_type
-            or mounted.get("readonly") is not False or mapping.get("filesystem") != filesystem or mapping.get("removing") is not False
-            or type(sectors) is not int or not 0 < sectors < image.st_size // 512):
-        raise AssertionError("VeraCrypt session differs from its owned file and writable mount")
-    output = subprocess.check_output(["/sbin/mount"], timeout=15, text=True).splitlines()
-    expected = f"{mount_source} on {target} ({native_type}"
-    matching = [line for line in output if line.startswith((expected + ",", expected + ")"))]
-    if len(matching) != 1 or "read-only" in matching[0][len(expected):]:
-        raise AssertionError("The live writable native mount no longer matches the VeraCrypt session")
-    status = subprocess.check_output(["/sbin/dmsetup", "status", name], timeout=15, text=True).splitlines()
-    if len(status) != 1 or status[0].split()[:3] != ["0", str(sectors), "crypt"]:
-        raise AssertionError("Native encrypted mapper extent differs from the VeraCrypt session")
-    return mapped, sectors
-
-
-def owned_dragonfly_fat32_mapper(source, target, *, include_serial=False):
-    mapped, sectors = owned_dragonfly_veracrypt_mapper(source, target, "fat32")
-    descriptor = os.open(mapped, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
-    try:
-        node = os.fstat(descriptor)
-        if (not (stat.S_ISCHR(node.st_mode) or stat.S_ISBLK(node.st_mode)) or node.st_uid != 0
-                or node.st_mode & 0o022 or not node.st_rdev):
-            raise AssertionError("FAT32 exchange mapper is not an administrator-owned device")
-        result = fat32_geometry(os.pread(descriptor, 512, 0), sectors, include_serial=include_serial)
-        current = Path(mapped).lstat()
-        if (current.st_dev, current.st_ino, current.st_rdev) != (node.st_dev, node.st_ino, node.st_rdev):
-            raise AssertionError("The native FAT32 device changed during observation")
-    finally:
-        os.close(descriptor)
-    return result
-
-
-def administrator_executable(path):
-    path = Path(path).resolve(strict=True)
-    if not path.is_file() or not os.access(path, os.X_OK):
-        raise ValueError("Native authorization requires an executable: " + str(path))
-    for entry in [path, *path.parents]:
-        metadata = entry.stat()
-        if metadata.st_uid != 0 or metadata.st_mode & 0o022:
-            raise ValueError("Native authorization requires administrator-owned paths: " + str(entry))
-    return path
-
-
-PROTECTED_LAB = Path('/srv/build/lurker/protected/lab')
-
-
-def check_protected_root(parser, options):
-    if options.root is None:
-        return
-    root = options.root.resolve(strict=True)
-    if not root.is_relative_to(PROTECTED_LAB) or not root.is_dir():
-        parser.error("--root must name a protected lab directory")
-    directory = root
-    while directory != PROTECTED_LAB:
-        info = directory.lstat()
-        if info.st_uid != 0 or info.st_mode & 0o022:
-            parser.error("--root must be under administrator control")
-        directory = directory.parent
-    options.root = root
-
-
-def validate_full_storage(parser, options):
-    if not options.full_storage:
-        return
-    if platform.system() == "Darwin" or options.backend in DIRECTORIES:
-        parser.error("--full-storage requires a file container on Linux or BSD")
-    if getattr(options, "owner_user", None) or options.firefox or getattr(options, "payload", None):
-        parser.error("--full-storage runs a separate workload without Firefox, --payload, or --owner-user")
-    try:
-        size = Decimal(options.size_gb)
-    except InvalidOperation:
-        size = Decimal(0)
-    if not size.is_finite() or not Decimal(0) < size <= Decimal("0.5"):
-        parser.error("--full-storage requires --size-gb greater than zero and at most 0.5")
-
-
-def space_bytes(path):
-    stats = os.statvfs(path)
-    return {"total": stats.f_blocks * stats.f_frsize,
-            "free": stats.f_bfree * stats.f_frsize,
-            "available": stats.f_bavail * stats.f_frsize}
-
-
-def fill_to_enospc(stream, limit, attempts):
-    for chunk_size in (MIB, 16 * 1024, 4096):
-        stage = "write"
-        try:
-            while stream.tell() < limit:
-                stage = "write"
-                chunk = min(chunk_size, limit - stream.tell())
-                # A repeated block can be deduplicated by HAMMER2.
-                if not stream.write(os.urandom(chunk)):
-                    raise RuntimeError("Zero-byte write before ENOSPC")
-                stage = "fsync"
-                os.fsync(stream.fileno())
-        except OSError as error:
-            attempts.append({"bytes": stream.tell(), "chunk_size": chunk_size,
-                             "stage": stage, "errno": error.errno})
-            if error.errno != errno.ENOSPC:
-                raise
-        else:
-            raise AssertionError("Bounded writes did not reach ENOSPC")
-
-
-class BrowserProfile:
-    """Exercise a new Firefox profile against a local-only test origin."""
-
-    def __init__(self, suite):
-        self.suite = suite
-        self.credentials = {}
-        self.uid = os.geteuid()
-        if account := getattr(suite.options, "firefox_account", None):
-            self.uid = account.pw_uid
-            self.credentials = dict(user=account.pw_uid, group=account.pw_gid, extra_groups=[])
-            # Allow traversal to the mount while enclosing all CLI fixture logs.
-            suite.root.chmod(0o711)
-        self.scratch = suite.root / "firefox-process"
-        self.scratch.mkdir(mode=0o700)
-        if self.credentials:
-            os.chown(self.scratch, self.uid, self.credentials["group"])
-        self.environment = {"PATH": os.environ.get("PATH", os.defpath),
-                            "LANG": os.environ.get("LANG", "C"), "HOME": str(self.scratch),
-                            "XDG_CONFIG_HOME": str(self.scratch / "config"),
-                            "XDG_CACHE_HOME": str(self.scratch / "cache"),
-                            "XDG_DATA_HOME": str(self.scratch / "data"),
-                            "XDG_RUNTIME_DIR": str(self.scratch)}
-        self.token = os.urandom(16).hex()
-        received = self.received = []
-        token = self.token
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                if self.path in {"/write", "/read"}:
-                    initialize = f"localStorage.setItem('lurker-fixture', '{token}');" if self.path == "/write" else ""
-                    body = f"""<!doctype html><title>Lurker profile test</title><script>
-{initialize}
-const request = new XMLHttpRequest();
-request.open('GET', '/observed/' + localStorage.getItem('lurker-fixture'), false);
-request.send();
-</script>""".encode()
-                else:
-                    if self.path.startswith("/observed/"):
-                        received.append(self.path.removeprefix("/observed/"))
-                    body = b""
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, *args):
-                pass
-
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-
-    def exercise(self, phase):
-        suite = self.suite
-        profile = suite.mountpoint / "firefox-profile"
-        if not os.path.ismount(suite.mountpoint):
-            raise AssertionError("Firefox profile requires the owned encrypted mount")
-        if phase == "write":
-            profile.mkdir(mode=0o700)
-            if self.credentials:
-                if suite.mountpoint.stat().st_uid != self.uid:
-                    raise AssertionError("Encrypted filesystem belongs to a different user")
-                os.chown(profile, self.uid, self.credentials["group"], follow_symlinks=False)
-        if profile.stat().st_uid != self.uid:
-            raise AssertionError("Firefox profile belongs to a different user")
-        before = len(self.received)
-        url = f"http://127.0.0.1:{self.server.server_port}/{phase}"
-        log = suite.logs / f"firefox-{phase}.log"
-        with log.open("wb") as stream:
-            subprocess.run(
-                [str(suite.options.firefox), "--headless", "--no-remote", "--profile", str(profile),
-                 "--screenshot", str(self.scratch / f"firefox-{phase}.png"), url],
-                stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
-                cwd=self.scratch, env=self.environment, **self.credentials,
-                timeout=suite.options.timeout, check=True,
-            )
-        if self.received[before:] != [self.token]:
-            raise AssertionError(f"Firefox did not return the expected profile data during {phase}; {log}")
-
-        suite.result["firefox"][phase + "_sha256"] = hashlib.sha256(self.received[before].encode()).hexdigest()
-
-    def close(self):
-        self.server.shutdown()
-        self.thread.join()
-        self.server.server_close()
-
-
-def firefox_login_account():
-    sudo_uid = os.environ.get("SUDO_UID")
-    doas_user = os.environ.get("DOAS_USER")
-    try:
-        if sudo_uid is not None:
-            if not re.fullmatch(r"[0-9]+", sudo_uid):
-                return None
-            uid = int(sudo_uid)
-            account = pwd.getpwuid(uid) if uid > 0 else None
-        elif doas_user:
-            account = pwd.getpwnam(doas_user)
-        else:
-            return None
-    except (ValueError, OverflowError, KeyError):
-        return None
-    return account if account and account.pw_uid > 0 else None
 
 
 def snapshot(path):
@@ -523,24 +213,15 @@ def terminal(args, password, timeout, log):
 class Suite:
     def __init__(self, options):
         self.options = options
-        self.standalone = None
-        if options.root is None:
-            self.standalone = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))
-            parent = self.standalone["fixture_parent"]()
-        else:
-            parent = Path(options.root).resolve(strict=True)
+        parent = Path(options.root).resolve(strict=True)
         if not parent.is_dir():
             raise ValueError("--root must name an existing parent directory")
         self.root = Path(tempfile.mkdtemp(prefix="lurker-conformance-", dir=parent))
         self.report_root = self.root
-        if getattr(options, "report_root", None):
-            self.report_root = Path(tempfile.mkdtemp(prefix="lurker-reports-", dir=options.report_root))
         self.logs = self.report_root / "logs"
         self.logs.mkdir(mode=0o700)
         self.source = self.root / ("vault 密碼 with spaces" if options.backend in DIRECTORIES else "vault 密碼 with spaces.img")
         self.mount_root = self.root
-        if options.mount_root:
-            self.mount_root = Path(tempfile.mkdtemp(prefix="lurker-mounts-", dir=options.mount_root))
         self.mountpoint = self.mount_root / "mount with spaces"
         self.mountpoint.mkdir(mode=0o700)
         self.other_mount = self.mount_root / "duplicate mount"
@@ -550,15 +231,14 @@ class Suite:
         self.payload = os.urandom(65536)
         self.mounted = False
         self.result = {"schema": SCHEMA, "suite": "native-cli-conformance", "status": "running",
-                       "backend": options.backend, "cipher": options.cipher,
-                       "create_filesystem": getattr(options, "filesystem", None),
-                       "detection_mode": "auto" if options.auto_detect else "explicit",
+                       "backend": options.backend, "cipher": None,
+                       "create_filesystem": None, "detection_mode": "explicit",
                        "host": platform.node(), "os": platform.system(), "release": platform.release(),
                        "architecture": platform.machine(), "binary": str(options.binary),
                        "binary_sha256": file_hash(options.binary), "source_commit": options.commit,
-                       "root": str(self.root), "privilege_route": "unprivileged" if options.unprivileged else "native",
+                       "root": str(self.root), "privilege_route": "native",
                        "mount_root": str(self.mount_root), "report_root": str(self.report_root),
-                       "native_folder_authorization": options.native_folder_authorization,
+                       "native_folder_authorization": False,
                        "started": time.time(), "cases": [],
                        "limitations": ["No VM shutdown/fault injection, dependency audit, keyfile, full-home or desktop qualification in this suite"]}
         atomic_json(self.report_root / "owner.json", {"schema": SCHEMA, "pid": os.getpid(), "uid": os.geteuid(), "created": time.time()})
@@ -568,16 +248,7 @@ class Suite:
         atomic_json(self.report_root / "result.json", self.result)
 
     def args(self, action, *operands):
-        detect = self.options.auto_detect and action in {"mount", "unmount", "close"} and "--timeout" not in operands
-        kind = "auto" if detect else self.options.backend
-        args = [str(self.options.binary), "--color=never", action]
-        if kind == "auto" and action == "mount" and self.options.backend in {"veracrypt", "cgd"}:
-            kind = self.options.backend
-        if kind != "auto":
-            args.extend(["--method", "luks2" if kind == "luks" else kind])
-        if self.options.native_folder_authorization and (action != "create" or self.options.backend == "cryfs"):
-            args = [str(self.options.native_folder_sudo), "-n", "--", *args]
-        return args + list(map(str, operands))
+        return [str(self.options.binary), "--color=never", action, "--method", self.options.backend, *map(str, operands)]
 
     def cli(self, args, expected=True, password=None):
         name = self.result["cases"][-1]["name"]
@@ -591,17 +262,14 @@ class Suite:
             raise AssertionError(f"Expected {'success' if expected else 'failure'}, got exit {outcome['exit_code']}; {log}")
         return outcome
 
-    def case(self, name, function=None, skip=None):
+    def case(self, name, function):
         started = time.monotonic()
         record = {"name": name, "status": "running", "started": time.time()}
         self.result["cases"].append(record)
         self.save()
         try:
-            if skip:
-                record.update(status="skipped", reason=skip)
-            else:
-                function()
-                record["status"] = "passed"
+            function()
+            record["status"] = "passed"
         except Exception as error:
             record.update(status="failed", diagnostic=str(error))
             raise
@@ -612,11 +280,7 @@ class Suite:
     def create_args(self):
         args = self.args("create", self.source)
         if self.options.backend not in DIRECTORIES:
-            args.extend(["--size", self.options.size_gb + "GiB"])
-            if self.options.cipher:
-                args.extend(["--cipher", self.options.cipher])
-            if filesystem := getattr(self.options, "filesystem", None):
-                args.extend(["--filesystem", filesystem])
+            args.extend(["--size", "0.25GiB"])
         return args
 
     def mount(self, password=None, target=None, expected=True):
@@ -632,67 +296,14 @@ class Suite:
     def close_action(self):
         return "unmount" if self.options.backend in DIRECTORIES else "close"
 
-    def close(self, *, by_source=False):
-        self.cli(self.args(self.close_action, self.source) if by_source else self.close_args())
+    def close(self):
+        self.cli(self.close_args())
         if os.path.ismount(self.mountpoint):
             raise AssertionError("CLI reported success but owned mount remains attached")
         self.mounted = False
 
-    def native_inventory(self):
-        commands = [["/sbin/mount", "-p"], ["/usr/sbin/vnconfig", "-l"],
-                    ["/sbin/dmsetup", "ls"], [self.options.binary, "--color=never", "session"]]
-        return [sorted(subprocess.run(command, check=True, capture_output=True, text=True,
-                                      timeout=self.options.timeout).stdout.splitlines())
-                for command in commands]
-
-    def native_dismount(self):
-        if not os.path.ismount(self.mountpoint):
-            raise AssertionError("Native dismount requires the owned encrypted mount")
-        self.write_lifecycle_file("dismount.bin")
-        subprocess.run(["/sbin/umount", self.mountpoint], check=True, timeout=self.options.timeout)
-        if os.path.ismount(self.mountpoint):
-            raise AssertionError("Native dismount left the owned filesystem attached")
-
-    def verify_native_dismount(self):
-        self.verify()
-        if (self.mountpoint / "dismount.bin").read_bytes() != self.payload:
-            raise AssertionError("The last synced file changed after native dismount")
-
-    def payload_phase(self, phase):
-        record = self.result["cases"][-1]
-        log = self.logs / (record["name"] + ".log")
-        harness = Path(__file__).with_name("test-mounted-payload.py")
-        command = [sys.executable, str(harness), phase, str(self.mountpoint), str(self.options.payload)]
-        result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                timeout=self.options.timeout)
-        log.write_text(result.stdout + result.stderr)
-        record["log"] = str(log)
-        if result.returncode:
-            raise AssertionError(f"Mounted payload phase {phase} failed; {log}")
-        record["sha256"] = json.loads(result.stdout)["sha256"]
-
     def close_args(self):
-        if getattr(self.options, "session_close", False):
-            return self.args(self.close_action, "--timeout", "30", self.source)
         return self.args(self.close_action, self.mountpoint)
-
-    def reject_mountpoint_as_source(self):
-        outcome = self.cli(self.args(self.close_action, "--timeout", "30", self.mountpoint), expected=False)
-        assert outcome["exit_code"] != 124, "Mountpoint rejection did not complete"
-        assert os.path.ismount(self.mountpoint), "Hook detached a vault addressed by mountpoint"
-        self.verify()
-
-    def replaced_source(self):
-        original = self.source.with_suffix(".retained")
-        self.source.rename(original)
-        try:
-            self.source.write_bytes(b"Different backing file")
-            outcome = self.cli(self.close_args(), expected=False)
-            assert outcome["exit_code"] != 124, "Replacement check did not complete"
-            assert os.path.ismount(self.mountpoint), "Hook detached a vault after source replacement"
-            self.verify()
-        finally:
-            original.rename(self.source)
 
     def create(self):
         self.cli(self.create_args(), password=self.password)
@@ -729,12 +340,6 @@ class Suite:
             results.append(record)
         if failures:
             raise AssertionError("Application I/O checks failed for " + ", ".join(failures))
-
-    def write_lifecycle_file(self, filename="lifecycle.bin"):
-        with (self.mountpoint / filename).open("xb") as stream:
-            stream.write(self.payload)
-            stream.flush()
-            os.fsync(stream.fileno())
 
     def write_profile_file(self):
         payload = self.mountpoint / "profile 密碼.bin"
@@ -796,9 +401,7 @@ class Suite:
         self.verify()
 
     def aliased_duplicate(self):
-        # Directory backing filesystems such as exFAT need not support symlinks.
-        # The alias control belongs on the ordinary plaintext fixture filesystem.
-        alias = (self.mount_root if self.source.is_dir() else self.root) / "source alias"
+        alias = self.root / "source alias"
         if self.source.is_dir():
             alias.symlink_to(self.source, target_is_directory=True)
         else:
@@ -828,10 +431,6 @@ class Suite:
             child.wait(timeout=10)
 
     def verify(self):
-        if getattr(self.options, "filesystem", None) == "fat32":
-            if (self.mountpoint / "lifecycle.bin").read_bytes() != self.payload:
-                raise AssertionError("Synced FAT32 lifecycle file did not survive")
-            return
         if (self.mountpoint / "profile 密碼.bin").read_bytes() != self.payload:
             raise AssertionError("Durably written profile bytes did not survive")
         db = sqlite3.connect(self.mountpoint / "browser-profile.sqlite")
@@ -847,176 +446,10 @@ class Suite:
         if (self.mountpoint / "atomic.data").read_bytes() != b"initial":
             raise AssertionError("Renamed/truncated file did not survive")
 
-    def verify_dragonfly_veracrypt_owner(self):
-        account = firefox_login_account()
-        owner = (account.pw_uid, account.pw_gid) if account else (os.geteuid(), os.getegid())
-        mounted, image = self.mountpoint.stat(), self.source.lstat()
-        if any((info.st_uid, info.st_gid) != owner for info in (mounted, image)):
-            raise AssertionError("The mounted volume and image must belong to the invoking account")
-        return {"uid": owner[0], "gid": owner[1]}
-
-    def verify_fat32_exchange(self):
-        owner = self.verify_dragonfly_veracrypt_owner()
-        geometry = owned_dragonfly_fat32_mapper(self.source, self.mountpoint)
-        self.result["fat32_exchange"] = geometry | owner
-
-    def verify_hammer2_volume(self):
-        owner = self.verify_dragonfly_veracrypt_owner()
-        if stat.S_IMODE(self.mountpoint.stat().st_mode) != 0o700:
-            raise AssertionError("The mounted HAMMER2 root is not private")
-        mapper, sectors = owned_dragonfly_veracrypt_mapper(self.source, self.mountpoint, "hammer2")
-        self.result["hammer2_volume"] = {"native_filesystem": "hammer2", "label": "DATA",
-                                         "mapper": mapper, "mapper_bytes": sectors * 512, **owner}
-
-    def write_hammer2_fixture(self):
-        self.write_lifecycle_file(HAMMER2_APPEND_FILE)
-        self.sync_dir(self.mountpoint)
-
-    def append_hammer2_fixture(self):
-        path = self.mountpoint / HAMMER2_APPEND_FILE
-        if path.read_bytes() != self.payload:
-            raise AssertionError("HAMMER2 changed the synced file across the first reopen")
-        with path.open("ab") as stream:
-            stream.write(HAMMER2_APPEND_BYTES)
-            stream.flush()
-            os.fsync(stream.fileno())
-        self.sync_dir(self.mountpoint)
-
-    def verify_hammer2_append(self):
-        path = self.mountpoint / HAMMER2_APPEND_FILE
-        if path.read_bytes() != self.payload + HAMMER2_APPEND_BYTES:
-            raise AssertionError("The appended HAMMER2 bytes did not survive a normal reopen")
-        self.result["hammer2_volume"]["reopened_sha256"] = file_hash(path)
-
     def incorrect(self):
-        original_mode = self.mountpoint.stat().st_mode & 0o7777
         self.mount(password=self.wrong, expected=False)
         if os.path.ismount(self.mountpoint):
             raise AssertionError("Incorrect credential left an attached mount")
-        if platform.system() == "Darwin" and self.options.backend == "cryptomator":
-            if self.mountpoint.stat().st_mode & 0o7777:
-                raise AssertionError("Failed Cryptomator startup exposed a writable underlay")
-            try:
-                (self.mountpoint / "forbidden plaintext").write_bytes(b"owned test")
-            except PermissionError:
-                pass
-            else:
-                raise AssertionError("Failed Cryptomator startup allowed plaintext fallthrough")
-            # Recovery restores the held inode, but still reports the original
-            # failed backend exit. A following authenticated mount must work.
-            self.cli(self.args("unmount", self.source), expected=False)
-            if self.mountpoint.stat().st_mode & 0o7777 != original_mode:
-                raise AssertionError("Explicit failed-startup recovery did not restore mountpoint mode")
-
-    def exhaust_storage(self):
-        capacity = space_bytes(self.mountpoint)
-        if (not os.path.ismount(self.mountpoint)
-                or self.mountpoint.stat().st_dev == self.root.stat().st_dev
-                or not 0 < capacity["total"] <= MAX_FULL_STORAGE_BYTES):
-            raise AssertionError("Full-storage writes require a separate, bounded owned mount")
-        evidence = self.result["full_storage"] = {"before": capacity, "attempts": []}
-        filler = self.mountpoint / "owned-enospc-filler"
-        database = self.mountpoint / "browser-profile.sqlite"
-        with closing(sqlite3.connect(database)) as db:
-            assert db.execute("PRAGMA journal_mode").fetchone() == ("wal",)
-            db.execute("PRAGMA synchronous=FULL")
-            db.execute("PRAGMA wal_autocheckpoint=0")
-            # Establish the active WAL reader before the filesystem is full.
-            self.check_storage_rows(db, recovered=False)
-            with filler.open("xb", buffering=0) as stream:
-                try:
-                    fill_to_enospc(stream, capacity["total"] + 16 * MIB, evidence["attempts"])
-                    evidence["at_enospc"] = space_bytes(self.mountpoint)
-                    self.save()
-                    self.check_storage_rows(db, recovered=False)
-                    if (self.mountpoint / "profile 密碼.bin").read_bytes() != self.payload:
-                        raise AssertionError("Previously synced file changed at ENOSPC")
-                    evidence["committed_data_read_at_enospc"] = True
-                    self.save()
-                    # Run the normal writer in its own process so a failure
-                    # cannot prevent the harness from freeing the filler.
-                    writer = subprocess.run(
-                        [sys.executable, "-c", SQLITE_CAPACITY_WRITE, str(database)],
-                        stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                        timeout=self.options.timeout,
-                    )
-                    evidence["sqlite_writer_exit"] = writer.returncode
-                    if writer.stdout:
-                        evidence.update(json.loads(writer.stdout))
-                    if writer.stderr:
-                        evidence["sqlite_diagnostic"] = writer.stderr[-4096:]
-                    self.save()
-                finally:
-                    filler.unlink()
-            self.sync_dir(self.mountpoint)
-            if (platform.system() == "DragonFly" and self.options.backend == "veracrypt"
-                    and self.options.filesystem in (None, "hammer2")):
-                evidence["after_unlink"] = space_bytes(self.mountpoint)
-                evidence["hammer2_bulkfree"] = []
-                # HAMMER2 makes deleted blocks reusable after two bulkfree passes.
-                for _ in range(2):
-                    reclaimed = subprocess.run(
-                        ["/sbin/hammer2", "bulkfree", str(self.mountpoint)],
-                        capture_output=True, text=True, timeout=self.options.timeout,
-                    )
-                    evidence["hammer2_bulkfree"].append({
-                        "exit": reclaimed.returncode, "space": space_bytes(self.mountpoint),
-                        "output": (reclaimed.stdout + reclaimed.stderr)[-4096:],
-                    })
-                    self.save()
-                    reclaimed.check_returncode()
-            evidence["after_freeing"] = space_bytes(self.mountpoint)
-            with (self.mountpoint / "written-after-freeing.bin").open("xb") as stream:
-                stream.write(self.payload)
-                stream.flush()
-                os.fsync(stream.fileno())
-            db.execute("INSERT INTO profile VALUES (?, ?)", ("recovered", self.payload))
-            db.commit()
-            self.check_storage_rows(db, recovered=True)
-        self.sync_dir(self.mountpoint)
-
-    def check_storage_rows(self, db, recovered):
-        rows = dict(db.execute("SELECT key, value FROM profile WHERE key IN (?, ?, ?)",
-                               ("密碼", "aborted", "recovered")))
-        expected = {"密碼": self.payload}
-        if recovered:
-            expected["recovered"] = self.payload
-        if rows != expected:
-            raise AssertionError("SQLite contents differ after storage exhaustion")
-
-    def verify_storage_recovery(self):
-        self.verify()
-        if (self.mountpoint / "written-after-freeing.bin").read_bytes() != self.payload:
-            raise AssertionError("File written after freeing space differs after reopen")
-        with closing(sqlite3.connect(self.mountpoint / "browser-profile.sqlite")) as db:
-            self.check_storage_rows(db, recovered=True)
-        if (self.mountpoint / "owned-enospc-filler").exists():
-            raise AssertionError("The removed filler reappeared after reopen")
-
-    def verify_sqlite_full(self):
-        evidence = self.result["full_storage"]
-        if evidence["sqlite_writer_exit"] != 0 or evidence.get("sqlite_error") != "SQLITE_FULL":
-            raise AssertionError("SQLite writer did not report SQLITE_FULL; see full_storage evidence")
-
-    def run_full_storage(self):
-        self.result["suite"] = "file-container-full-storage"
-        faulthandler.enable()
-        try:
-            for name, function in [
-                ("create", self.create), ("unlock", self.mount),
-                ("baseline-file-and-wal", self.write_workload),
-                ("enospc-and-resumed-writes", self.exhaust_storage),
-                ("close", self.close), ("reopen", self.mount),
-                ("persisted-files-and-sqlite", self.verify_storage_recovery), ("reclose", self.close),
-                ("sqlite-full", self.verify_sqlite_full),
-            ]:
-                self.case(name, function)
-            self.result["status"] = "passed"
-        except Exception as error:
-            self.result.update(status="failed", diagnostic=str(error))
-        finally:
-            self.finish()
-        return self.result
 
     def finish(self):
         self.result["finished"] = time.time()
@@ -1028,78 +461,20 @@ class Suite:
         self.save()
 
     def run(self):
-        browser = None
         try:
-            if getattr(self.options, "firefox", None):
-                browser = BrowserProfile(self)
-                self.result["firefox"] = {"path": str(self.options.firefox),
-                                          "sha256": file_hash(self.options.firefox),
-                                          "uid": browser.uid}
-            hook = getattr(self.options, "session_close", False)
-            payload = getattr(self.options, "payload", None)
-            fat32 = getattr(self.options, "filesystem", None) == "fat32"
-            hammer2 = self.result["os"] == "DragonFly" and self.options.backend == "veracrypt" and not fat32
-            dismount = getattr(self.options, "native_dismount", False)
-            baseline = self.native_inventory() if dismount else None
             self.result["close_command"] = self.close_action
-            for name, function in [("create", self.create), ("no-overwrite", self.no_overwrite),
-                                   ("unlock", self.mount)]:
-                self.case(name, function)
-            if fat32:
-                self.case("application-io", skip="FAT32 exchange profile uses the synced ASCII file workload")
-                self.case("file-io", self.write_lifecycle_file)
-            else:
-                self.case("application-io", self.write_workload)
-                if hammer2:
-                    self.case("hammer2-first-write", self.write_hammer2_fixture)
-                if browser:
-                    self.case("firefox-profile-write", lambda: browser.exercise("write"))
-                if payload:
-                    self.case("payload-write", lambda: self.payload_phase("write"))
             for name, function in [
+                ("create", self.create), ("no-overwrite", self.no_overwrite), ("unlock", self.mount),
+                ("application-io", self.write_workload),
                 ("duplicate", self.duplicate), ("aliased-duplicate", self.aliased_duplicate), ("busy", self.busy),
                 ("close", self.close), ("wrong-password", self.incorrect),
                 ("reopen", self.mount), ("persistence", self.verify), ("reclose", self.close),
             ]:
                 self.case(name, function)
-                if fat32 and name == "reopen":
-                    self.case("fat32-geometry", self.verify_fat32_exchange)
-                if hammer2 and name == "reopen":
-                    self.case("hammer2-volume", self.verify_hammer2_volume)
-                    self.case("hammer2-append", self.append_hammer2_fixture)
-                if hook and name == "busy" and self.options.backend in DIRECTORIES:
-                    self.case("mountpoint-is-not-source", self.reject_mountpoint_as_source)
-                if (hook and name == "busy" and platform.system() == "Linux"
-                        and self.options.backend not in DIRECTORIES and not self.options.unprivileged):
-                    self.case("replaced-source", self.replaced_source)
-                if browser and name == "persistence":
-                    self.case("firefox-profile-read", lambda: browser.exercise("read"))
-                if payload and name == "persistence":
-                    self.case("payload-append", lambda: self.payload_phase("append"))
-            if hammer2:
-                self.case("hammer2-final-reopen", self.mount)
-                self.case("hammer2-appended-bytes", self.verify_hammer2_append)
-                self.case("hammer2-final-close", self.close)
-            if payload:
-                for label in ("payload", "payload-repeat"):
-                    self.case(f"{label}-reopen", self.mount)
-                    self.case(f"{label}-verify", lambda: self.payload_phase("verify"))
-                    self.case(f"{label}-close", self.close)
-            if dismount:
-                self.case("dismount-open", self.mount)
-                self.case("native-dismount", self.native_dismount)
-                self.case("close-after-native-dismount", self.close)
-                self.case("reopen-after-native-dismount", self.mount)
-                self.case("persistence-after-native-dismount", self.verify_native_dismount)
-                self.case("close-reopened-by-source", lambda: self.close(by_source=True))
-                if self.native_inventory() != baseline:
-                    raise AssertionError("Native storage inventory changed after dismount recovery")
             self.result["status"] = "passed"
         except Exception as error:
             self.result.update(status="failed", diagnostic=str(error))
         finally:
-            if browser:
-                browser.close()
             self.finish()
         return self.result
 
@@ -1107,107 +482,22 @@ class Suite:
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True, help="Exact CLI artifact; never search PATH")
-    parser.add_argument("--worker-report", action="store_true", help="Return the result and private logs as JSON")
     backends = BACKENDS | {"luks1"} if platform.system() == "DragonFly" else BACKENDS
     parser.add_argument("--backend", choices=sorted(backends), required=True)
-    parser.add_argument("--cipher", choices=["aes", "serpent", "twofish"])
-    parser.add_argument("--filesystem", choices=["hammer2", "fat32"],
-                        help="Select the DragonFly VeraCrypt create profile. FAT32 tests synced ASCII files.")
-    parser.add_argument("--native-dismount", action="store_true",
-                        help="Exercise recovery after a native unmount of the owned DragonFly VeraCrypt fixture")
-    parser.add_argument("--native-folder-authorization", action="store_true",
-                        help="Authorize native DragonFly directory operations with sudo -n; Go/Cryptomator create and all payload I/O stay in the login session")
-    parser.add_argument("--root", help="Existing parent for a new private fixture")
-    parser.add_argument("--report-root", type=Path,
-                        help="Separate existing parent for reports/logs, outside the filesystem being exhausted")
-    parser.add_argument("--mount-root", type=Path,
-                        help="Separate existing parent for owned directory mountpoints/aliases when testing a backing filesystem")
-    parser.add_argument("--size-gb")
+    parser.add_argument("--root", required=True, help="Existing parent for a new private fixture")
     parser.add_argument("--timeout", type=float, default=240)
     parser.add_argument("--commit", help="Source SHA supplied by the verified build coordinator")
-    parser.add_argument("--firefox", type=Path, help="Run a fresh headless Firefox profile on the encrypted mount as the login user")
-    parser.add_argument("--payload", type=Path,
-                        help="Directory containing bitcoin.pdf, ethereum.pdf, transformer.pdf (or legacy lamport.pdf), and page.txt")
-    parser.add_argument("--unprivileged", action="store_true", help="Use Linux's explicit VeraCrypt user route")
-    parser.add_argument("--auto-detect", action="store_true",
-                        help="Omit the method on reopen where detection is supported")
-    parser.add_argument("--session-close", action="store_true",
-                        help="Use the opt-in bounded close hook for this owned fixture")
-    parser.add_argument("--full-storage", action="store_true",
-                        help="Run the bounded ENOSPC and recovery workload on a new file container")
     options = parser.parse_args(argv)
-    if options.report_root:
-        options.report_root = options.report_root.resolve()
-        if not options.report_root.is_dir():
-            parser.error("--report-root requires an existing report parent")
-    if options.mount_root:
-        options.mount_root = options.mount_root.resolve()
-        if options.backend not in DIRECTORIES or not options.mount_root.is_dir():
-            parser.error("--mount-root requires a directory backend and an existing mountpoint parent")
-    if (options.filesystem or options.native_dismount) and not (
-            platform.system() == "DragonFly" and options.backend == "veracrypt" and not options.unprivileged):
-        parser.error("--filesystem and --native-dismount require native DragonFly VeraCrypt")
-    if options.filesystem == "fat32" and (options.firefox or options.payload or options.full_storage):
-        parser.error("The FAT32 exchange suite uses its own file workload")
-    dragonfly_veracrypt = platform.system() == "DragonFly" and options.backend == "veracrypt"
-    if options.size_gb is None:
-        options.size_gb = "0.25390625" if dragonfly_veracrypt else "0.25"
-    if dragonfly_veracrypt:
-        try:
-            size = Decimal(options.size_gb)
-            if not size.is_finite() or size < Decimal("0.25390625"):
-                raise InvalidOperation
-        except InvalidOperation:
-            parser.error("DragonFly VeraCrypt requires an image of at least 260 MiB")
-    if options.native_dismount and (options.full_storage or options.session_close):
-        parser.error("Native dismount recovery requires the ordinary lifecycle suite")
-    validate_full_storage(parser, options)
-    if options.session_close and platform.system() == "Darwin":
-        parser.error("--session-close is available on Linux and BSD")
     options.binary = options.binary.resolve()
     if not options.binary.is_file() or not os.access(options.binary, os.X_OK):
         parser.error("--binary must name an existing executable artifact")
-    if options.native_folder_authorization:
-        if platform.system() != "DragonFly" or options.backend not in {"gocryptfs", "cryfs", "cryptomator"} or os.geteuid() == 0:
-            parser.error("--native-folder-authorization requires DragonFly directory tests as the login user")
-        try:
-            options.binary = administrator_executable(options.binary)
-            sudo = shutil.which("sudo", path="/usr/local/bin:/usr/bin:/bin")
-            if not sudo:
-                raise ValueError("sudo is required for the selected native folder test route")
-            options.native_folder_sudo = administrator_executable(sudo)
-        except (OSError, ValueError) as error:
-            parser.error(str(error))
-    if options.payload:
-        options.payload = options.payload.resolve()
-        if not options.payload.is_dir():
-            parser.error("--payload requires an existing directory")
-    if options.firefox:
-        options.firefox = options.firefox.resolve()
-        if not options.firefox.is_file() or not os.access(options.firefox, os.X_OK):
-            parser.error("--firefox requires an executable Firefox")
-        if os.geteuid() == 0:
-            options.firefox_account = firefox_login_account()
-            supported = PRIVILEGED_FIREFOX_BACKENDS.get(platform.system(), ())
-            if options.backend not in supported or options.unprivileged or not options.firefox_account:
-                parser.error("Privileged --firefox tests require sudo or doas from a login user and a supported native backend")
-    if options.backend in DIRECTORIES and options.cipher:
-        parser.error("Directory backend profiles do not accept --cipher")
     if options.timeout <= 0:
         parser.error("--timeout must be positive")
-    if options.unprivileged and options.backend != "veracrypt":
-        parser.error("--unprivileged is only for the Linux VeraCrypt user route")
-    if platform.system() != "Darwin" and options.backend not in DIRECTORIES and not options.unprivileged and os.geteuid() != 0:
+    if options.backend not in DIRECTORIES and os.geteuid() != 0:
         parser.error("Native container tests require running this script as root; it never supplies sudo credentials")
-    if options.backend in {"gocryptfs", "cryfs", "cryptomator"} and os.geteuid() == 0:
+    if options.backend in DIRECTORIES and os.geteuid() == 0:
         parser.error("Userspace directory tests must run as the login user")
     return options
-
-
-def result_path(suite):
-    if suite.standalone and not getattr(suite.options, 'report_root', None):
-        return suite.standalone["publish_json"](Path(suite.root.name) / "result.json", worker_report(suite))
-    return suite.report_root / "result.json"
 
 
 def worker_report(suite):
@@ -1230,13 +520,8 @@ def main(argv=None):
     try:
         suite = Suite(parse_args(argv))
         started = True
-        result = suite.run_full_storage() if suite.options.full_storage else suite.run()
-        if suite.options.worker_report:
-            print(json.dumps(worker_report(suite)))
-            return 0 if result["status"] == "passed" else 1
-        print(json.dumps({"schema": SCHEMA, "status": result["status"], "backend": result["backend"],
-                          "counts": result["counts"], "duration_seconds": result["duration_seconds"],
-                          "result": str(result_path(suite)), "diagnostic": result.get("diagnostic")}))
+        result = suite.run()
+        print(json.dumps(worker_report(suite)))
         return 0 if result["status"] == "passed" else 1
     except (OSError, ValueError) as error:
         print(json.dumps({"schema": SCHEMA, "status": "error" if started else "blocked", "diagnostic": str(error)}))
