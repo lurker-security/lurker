@@ -11,7 +11,7 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Remove the independent DragonFly pilots.
 - [x] Move shared code, host builders and package builders into source
   directories. Keep independent Build and Environment checks separate.
-- [ ] Use one QA launcher. Move the inventory command and test data.
+- [x] Use one QA launcher. Move the inventory command and test data.
 - [ ] Keep the native components that the executor needs. Remove the
   standalone QA scripts and their private unit tests.
 - [ ] Verify the commands, worker archives, case selections and references.

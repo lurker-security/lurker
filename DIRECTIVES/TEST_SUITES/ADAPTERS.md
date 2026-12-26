@@ -1,22 +1,11 @@
 # OS test scripts
 
-The checkout provides a native worker script for local runs.
-The coordinator starts the worker from the verified tool ZIP on each host.
+The coordinator starts the [host worker](../../tools/qa/src/worker.py)
+from the verified tool ZIP. Each host uses the plan and inventory for
+the round. The worker writes its facts and report bundle under
+`result_root/ROUND_ID/HOST_ID`. Use the [collection command](ROUND.md)
+to check a job after an SSH disconnection. Keep its launch claim.
 
-```text
-./tools/qa/lurker_test_worker.py --plan ROUND_JSON --host HOST_ID --result-dir RESULT_DIR
-```
-
-Set ROUND_JSON to `round.json` in the complete frozen input archive on that host.
-Set RESULT_DIR to `result_root/ROUND_ID/HOST_ID` from the frozen site inventory.
-The worker writes its facts and verified report bundle below this directory.
-Use `--no-wait` to observe or start the job without waiting for completion.
-Repeat the command to observe the same job. Do not remove a launch claim to retry it.
-An expired plan cannot start a new job. An existing job can still be observed.
-
-The worker accepts a plan stored on that host. It writes the launch token and worker identity before starting a phase.
-Return 0 for a terminal passing host, 1 for failure and 2 for incomplete execution.
-SSH disconnection has no worker exit status. Read the host receipt after reconnect.
 Use the verified worker interpreter (Python 3.11 or later). Check the native tools required by each selected case.
 
 | OS family | Host IDs | Required native observations |

@@ -164,4 +164,3 @@ compare the selected file without writing it.
 ## Other files in tools/
 
 - [common/](common/) supplies shared SSH, configuration and file handling. [conf/](conf/) holds operator configuration.
-- `./tools/qa/lurker_test_worker.py` runs a [prepared QA plan](../DIRECTIVES/TEST_SUITES/ADAPTERS.md) locally on a target. Normal QA runs handle worker startup automatically.

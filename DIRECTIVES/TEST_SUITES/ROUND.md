@@ -310,13 +310,9 @@ Pilots and campaigns are separate. Copy a report before its round expires.
 
 ## Run the native acceptance sequence
 
-Use `./tools/qa/lurker_test.py all` for ordinary runs. The optional [acceptance script](../../tools/qa/tests/run_native_acceptance.py)
-checks a single full run in a fresh test root. Keep the package roots unchanged.
-Run `./tools/qa/tests/run_native_acceptance.py --build BUILD_ID` from the
-repository root. It uses the QA launcher from the same checkout.
-The script checks the assignment digests, runs the command once, replays
-the snapshot, checks the case command records and verifies the portable
-report. It preserves the verdict. See [acceptance](ACCEPTANCE.md).
+Run `./tools/qa/lurker_test.py all --build BUILD_ID` from the repository
+root. Use `./tools/qa/lurker_test.py verify-report REPORT_DIRECTORY` to
+check the published report. See [acceptance](ACCEPTANCE.md).
 
 ## Compare three complete rounds
 
