@@ -14,7 +14,7 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from lurker_lab.suites.storage.destination import original_lease_released, run_destination
 from lurker_lab.suites.packages.pkg_guard import root_path
 from lurker_lab.suites.interfaces.private_cleanup import grant_directories
-from lurker_lab.suites.storage.storage_inventory import capture_storage, idle_session_tracking
+from lurker_lab.suites.storage.storage_inventory import capture_storage, untracked_source
 
 
 OPERATION = 'bsd-file-destination-refusal'
@@ -70,11 +70,13 @@ def bsd_destination_refusal(case, inputs, identity, state):
     except (OSError, ValueError) as error:
         case.block('setup', {'capability': 'protected-bsd-sudo', 'problem': str(error)})
 
+    target = case.work / 'payload' / 'existing-container'
+
     def observe(case, label, *, cleanup=False):
         _, inventory = capture_storage(case, inputs, identity, environment, label + '-storage', cleanup=cleanup)
         if inventory.get('valid') is not True or case.retained:
             raise ValueError('BSD native storage inventory is unavailable')
-        return inventory, idle_session_tracking(case, identity, label + '-sessions', required=label == 'before')
+        return inventory, untracked_source(case, target, label + '-sessions', required=label == 'before')
 
     try:
         before = observe(case, 'before')
@@ -82,7 +84,6 @@ def bsd_destination_refusal(case, inputs, identity, state):
         case.block('setup', {'capability': 'native-bsd-storage-state', 'problem': str(error)})
     case.check('native-state-readable', True)
     [payload] = grant_directories(case, 'payload')
-    target = payload / 'existing-container'
     atomic_bytes(target, SENTINEL)
     original = object_snapshot(target)
 

@@ -76,6 +76,41 @@ def directory_runtime():
     return runtime_root('run') / 'folders'
 
 
+def source_tracking(source):
+    """Read only the login user's optional records for the exact granted source."""
+    source = Path(source)
+    try:
+        root = runtime_root('session')
+        if not root.exists():
+            return {'state': 'absent'}
+        found = None
+        for entry in root.iterdir():
+            # Lurker adds a numeric suffix when two sources have the same name.
+            base, _, suffix = entry.name.rpartition('-')
+            if entry.name != source.name and not (base == source.name and suffix.isdigit()):
+                continue
+            try:
+                info = entry.lstat()
+                if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                    continue
+                path = entry / 'record'
+                info = path.lstat()
+                if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                    continue
+                row = load_json(bounded_regular_file(path, 65536))
+            except (FileNotFoundError, ValueError, RecursionError):
+                continue  # The product ignores incomplete records.
+            if not isinstance(row, dict) or row.get('source') != str(source):
+                continue
+            if (found is not None or not isinstance(row.get('mapping'), str)
+                    or not isinstance(row.get('name'), str) or row.get('owner') not in ('privileged', 'unprivileged')):
+                return {'state': 'ambiguous'}
+            found = {key: row[key] for key in ('mapping', 'name', 'owner')}
+        return {'state': 'tracked', **found} if found else {'state': 'absent'}
+    except (OSError, ValueError):
+        return {'state': 'unavailable'}
+
+
 def case_sessions(vault, point):
     root = directory_runtime()
     try:
@@ -128,7 +163,7 @@ class PlatformAdapter:
     observer: object
 
     def session_tracking(self):
-        """Listing can change stale entries. Check for an idle tracking directory first."""
+        """Observe the tracking directory after a reboot without creating it."""
         try:
             root = runtime_root('session')
             try:
@@ -222,14 +257,13 @@ def adapter_for(identity):
     return ADAPTERS[identity.system]
 
 
-def idle_session_tracking(case, identity, label, *, required=False):
-    """Check for records without listing, pruning or publishing another session."""
-    state = adapter_for(identity).session_tracking()
+def untracked_source(case, source, label, *, required=False):
+    """A refused operation must leave its own source untracked."""
+    state = source_tracking(source)['state']
     case.add_evidence(label, {'state': state})
-    idle = state in ('absent', 'empty')
-    if required and not idle:
-        case.block('setup', {'capability': 'idle-session-tracking', 'available': False, 'state': state})
-    return idle
+    if required and state != 'absent':
+        case.block('setup', {'capability': 'untracked-case-source', 'available': False, 'state': state})
+    return state == 'absent'
 
 
 def restored(system, before, after, *, key=None):

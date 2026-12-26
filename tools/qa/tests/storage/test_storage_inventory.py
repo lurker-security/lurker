@@ -5,30 +5,58 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.storage.storage_inventory import ADAPTERS, CleanupInventory, capture_storage, directory_runtime, idle_session_tracking, runtime_root
+from lurker_lab.common.records import atomic_json
+from lurker_lab.suites.storage.storage_inventory import (ADAPTERS, CleanupInventory, capture_storage,
+    directory_runtime, runtime_root, source_tracking, untracked_source)
 
 
 class StorageInventoryControls(unittest.TestCase):
-    def test_idle_check_keeps_foreign_records_private_and_blocks_only_before_use(self):
+    def test_only_the_granted_source_can_block_a_refusal_check(self):
         case = Mock()
-        identity = SimpleNamespace(system="NetBSD", host_id="netbsd")
-        with (tempfile.TemporaryDirectory() as name, patch("platform.system", return_value="NetBSD"),
-              patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=name))):
-            self.assertTrue(idle_session_tracking(case, identity, "empty", required=True))
+        source = "/case/image"
+        with (tempfile.TemporaryDirectory() as name, patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=name))):
+            self.assertTrue(untracked_source(case, source, "empty", required=True))
             root = Path(name).resolve() / ".lurker"
             root.mkdir(mode=0o700)
             session = root / "session"
             session.mkdir(mode=0o700)
-            foreign = session / "other-user-data"
-            foreign.touch()
-            self.assertFalse(idle_session_tracking(case, identity, "after"))
+            foreign = session / "image"
+            foreign.mkdir(mode=0o700)
+            record = dict(name="volume", mapping="/native/mapping", owner="privileged")
+            atomic_json(foreign / "record", dict(record, source="/other-user-data/image"))
+            original = (foreign / "record").read_bytes()
+            self.assertTrue(untracked_source(case, source, "unrelated", required=True))
+            own = session / "image-1"
+            own.mkdir(mode=0o700)
+            atomic_json(own / "record", dict(record, source=source))
+            self.assertEqual(source_tracking(source), dict(record, state="tracked"))
+            self.assertFalse(untracked_source(case, source, "after"))
             case.block.assert_not_called()
-            self.assertFalse(idle_session_tracking(case, identity, "before", required=True))
+            self.assertFalse(untracked_source(case, source, "before", required=True))
             case.block.assert_called_once()
-            case.add_evidence.assert_called_with("before", {"state": "occupied"})
-            self.assertNotIn(foreign.name, str(case.mock_calls))
-            self.assertTrue(foreign.exists())
+            case.add_evidence.assert_called_with("before", {"state": "tracked"})
+            self.assertNotIn("other-user-data", str(case.mock_calls))
+            self.assertEqual((foreign / "record").read_bytes(), original)
             case.operation.assert_not_called()
+
+    def test_tracking_ignores_links_and_rejects_ambiguous_mappings(self):
+        with (tempfile.TemporaryDirectory() as name, patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=name))):
+            root = Path(name) / ".lurker"
+            root.mkdir(mode=0o700)
+            session = root / "session"
+            session.mkdir(mode=0o700)
+            source = "/case/vault"
+            record = dict(source=source, name="volume", mapping="/mapping", owner="unprivileged")
+            atomic_json(root / "record", record)
+            (session / "vault").symlink_to(root)
+            self.assertEqual(source_tracking(source), {"state": "absent"})
+            for suffix in ("1", "2"):
+                entry = session / ("vault-" + suffix)
+                entry.mkdir(mode=0o700)
+                atomic_json(entry / "record", record)
+            self.assertEqual(source_tracking(source), {"state": "ambiguous"})
+            session.chmod(0o755)
+            self.assertEqual(source_tracking(source), {"state": "unavailable"})
 
     def test_account_state_is_shared_across_cli_environments_and_never_created(self):
         for system, adapter in ADAPTERS.items():

@@ -388,6 +388,8 @@ Run A02 with empty or populated session lists. Check the text table and
 JSON rows in memory. Only the check results enter the report. Use a
 missing target in the private case directory for the status check.
 The CLI can remove stale entries during normal session listing.
+For V04 and V07 on BSD, check only the exact test source before and
+after refusal. An unrelated record with the same file name is harmless.
 Use the login account's
 `~/.lurker/run/` and `~/.lurker/session/` on every system. Cases keep a
 private process `HOME` for their other inputs. The executor only observes

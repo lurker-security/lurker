@@ -2,7 +2,7 @@
 
 from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
-from lurker_lab.suites.storage.storage_inventory import idle_session_tracking
+from lurker_lab.suites.storage.storage_inventory import untracked_source
 from lurker_lab.suites.planning.catalog import assertion
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from lurker_lab.suites.schema import case_key
@@ -45,7 +45,7 @@ def observe_bsd_passphrase_refusal(case, frontend, fixture, secret):
     installed = installed_package_unchanged(frontend.state)
     case.add_evidence('wrong-passphrase-installed', installed)
     case.check('wrong-passphrase-installed-source', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
-    idle_session_tracking(case, identity, 'wrong-passphrase-sessions-before', required=True)
+    untracked_source(case, claim['image'], 'wrong-passphrase-sessions-before', required=True)
     original = closed_ciphertext_digest(fixture)
     case.check('wrong-passphrase-source-admitted', original is not None)
     wrong = (b'X' if secret[:1] != b'X' else b'Y') + secret[1:]
@@ -53,7 +53,7 @@ def observe_bsd_passphrase_refusal(case, frontend, fixture, secret):
     result = case.private_terminal_operation('wrong-passphrase', argv, case.work, fixture.environment, fixture.inputs,
                                              ['Passphrase: '], [wrong], timeout_seconds=300)
     closed, unchanged = observe_closed_refusal(case, fixture, result, original, ROUTES[identity.host_id][2], 'wrong-passphrase')
-    closed = closed and idle_session_tracking(case, identity, 'wrong-passphrase-sessions-after')
+    closed = closed and untracked_source(case, claim['image'], 'wrong-passphrase-sessions-after')
     if not closed:
         fixture.uncertain = True
     terminal_check(case, 'wrong-passphrase-terminal-protocol', result)
