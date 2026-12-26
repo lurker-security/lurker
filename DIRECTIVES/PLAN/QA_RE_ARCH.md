@@ -101,7 +101,7 @@ Apply each exclusion before resource allocation. Mark the case
 ## 6. Reports and evidence
 
 Generate each host report from a fixed template. Keep the report, case
-data, logs and applicable screenshots together on that host. Keep
+data, logs and observations together on that host. Keep
 temporary files, caches and other output outside the report package.
 
 The coordinator verifies each package. It keeps each host's report and

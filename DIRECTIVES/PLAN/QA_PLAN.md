@@ -12,10 +12,13 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Remove reboot cases and their execution steps.
 - [x] Remove desktop and helper cases.
 - [x] Remove the device cases, including loops and virtual disks.
-- [ ] Remove tests that only support the deleted cases. Check the
+- [x] Remove tests that only support the deleted cases. Check the
   remaining CLI and SQLite cases. Verify the unchanged standalone scripts.
-- [ ] Update the specifications, catalog and selections. Check all hosts
+- [x] Update the specifications, catalog and selections. Check all hosts
   with the coordinator planner.
+
+The planner keeps 29 SQLite checks in the CLI suite and 65 in separate
+campaigns. All 40 standalone scripts match the starting revision.
 
 ## Linux vault scope
 
@@ -29,7 +32,7 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Record the case sessions, executor identity, times and release
   state in the host resource record.
 - [x] Check for abandoned work at startup. Reuse the release procedure.
-  Protect live work, planned reboots and uncertain ownership.
+  Keep resources if work is active or ownership is uncertain.
 - [x] Verify the changes with focused tests on the coordinator.
 
 ## Previous failure review
@@ -70,7 +73,7 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Review and integrate the pending CLI work. Check the Gentoo worker
   and Mac recovery controls on the coordinator.
 - [x] Check final Build and QA command environments before use. Cover all
-  11 host profiles and the restart path.
+  11 host profiles.
 - [x] Align protected path checks. Verify Mac group inheritance during
   preparation, installation, use, restoration and recovery.
 - [x] Limit system changes to required host capabilities. Check native
@@ -82,25 +85,25 @@ See revision `8db0ad243` for the earlier checks.
 
 ## Development
 
-- [x] Check the module settings. Desktop, physical disk and experimental
-  filesystem tests are disabled in `tools/conf/test-modules.toml`.
+- [x] Check that `tools/conf/test-modules.toml` disables experimental
+  filesystems.
 - [x] Check CLI help, passphrase generation, Linux FAT32 in each mode,
   BSD mount path lengths and independent macOS M05 selection.
 - [x] Compare the CLI cases with the current actions, options, storage
   lifecycle, authority, runtime paths and support catalog. Check the
-  case matrix and host exclusions. Keep the original operator CSV.
+  case matrix and host exclusions. Keep unrelated operator selections.
 - [x] Move shared directory grants, native observations and release checks
   to the Test Executor and platform adapters. Check file grants, process
   exit, cleanup and first failure with local controls.
-- [x] Check short BSD mount grants and the reboot credential with local
-  controls. Check Linux prompt ownership and release with local controls.
+- [x] Check short BSD mount grants, Linux prompt ownership and release
+  with local controls.
 - [ ] Check the executor on all hosts. Review any remaining case-specific
   release work against the platform evidence. Check restoration and reports.
 - [x] Select unexecuted host and case keys from verified reports. Keep
   completed results and exclusions. Check the selection with local controls.
 - [x] Verify the CLI plan, inventory and local controls before dispatch.
-  The plan has 1,537 eligible host and case pairs, 26 exclusions and 22
-  installation operations. Each eligible case requires only B05.
+  The plan has 1,495 eligible host and case pairs, 26 exclusions and 22
+  installation and restoration operations. Each eligible case requires only B05.
 
 ## Validation
 

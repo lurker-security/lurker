@@ -20,7 +20,7 @@ Executor owns only the resources it grants. Let other users and other
 applications use Lurker sessions during a test. Keep their paths private.
 Use the same release procedure after an abort, a crash or a timeout.
 Check the executor and its resources before recovery. Keep unresolved
-records and planned reboot checkpoints. Work on the Test Suites only.
+records and old restart checkpoints intact. Work on the Test Suites only.
 Run focused checks on the coordinator. Leave hosts and reports intact.
 
 ## Previous failure review
