@@ -13,7 +13,7 @@ See revision `8db0ad243` for the earlier checks.
   state in the host resource record.
 - [x] Check for abandoned work at startup. Reuse the release procedure.
   Protect live work, planned reboots and uncertain ownership.
-- [ ] Verify the changes with focused tests on the coordinator.
+- [x] Verify the changes with focused tests on the coordinator.
 
 ## Previous failure review
 
