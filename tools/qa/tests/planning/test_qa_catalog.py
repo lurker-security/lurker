@@ -17,26 +17,10 @@ class PermissionSelection(unittest.TestCase):
         self.assertEqual(rows, assigned_catalog(hosts, {"suites": ["cli"]})[1])
         self.assertEqual({r["key"].split("/")[7] for r in rows}, {"cli", "none"})
         for r in catalog["recipes"].values():
-            require_product_scope(r, dispatch=True)
+            require_product_scope(r)
         for suite in ("smoke", "frontend", "regression"):
             _, pilot = assigned_catalog({"debian": {}}, {"suites": [suite]})
             self.assertEqual({r["key"].split("/")[7] for r in pilot}, {"cli", "none"})
-
-    def test_desktop_recipes_remain_readable_but_cannot_run(self):
-        from lurker_lab.suites.planning.product_scope import require_product_scope
-
-        hosts = {"debian": {}}
-        catalog, rows = assigned_catalog(hosts, {"suites": ["desktop"]}, dispatch=False)
-        for suite in ("desktop", "desktop-ui", "desktop-helper", "desktop-features", "linux-wayland"):
-            with self.assertRaisesRegex(ValueError, "disabled"):
-                assigned_catalog(hosts, {"suites": ["cli", suite]})
-        for frontend in ("desktop", "cli-desktop-cli", "helper"):
-            row = next(row for row in rows if row["key"].split("/")[7] == frontend)
-            with self.assertRaisesRegex(ValueError, "disabled"):
-                require_product_scope(catalog["recipes"][row["recipe_sha256"]], dispatch=True)
-            for selection in (row["key"], row["id"]):
-                with self.assertRaisesRegex(ValueError, "disabled"):
-                    assigned_catalog(hosts, {"cases": ["A01", selection]})
 
     def test_package_qa_never_constructs_source_or_build_cases(self):
         with patch("lurker_lab.suites.planning.catalog.archive_definitions", side_effect=AssertionError):
@@ -93,11 +77,10 @@ class PermissionSelection(unittest.TestCase):
 
     def test_mac_refusals_and_recovery_use_stable_installed_fixtures(self):
         from collections import Counter
-        # Check the complete definitions, including the inactive S07 recipe.
-        catalog, rows = assigned_catalog({"macos": {"devices": []}}, {}, dispatch=False)
+        catalog, rows = assigned_catalog({"macos": {"devices": []}}, {})
         negative = {"R07": "credential-refusals", "R08": "changed-keyfile",
                     "M02": "apple-refusal"}
-        expected = {"E10": 3, "E11": 2, "R03": 3, "R07": 1, "R08": 1, "S07": 1,
+        expected = {"E10": 3, "E11": 2, "R03": 3, "R07": 1, "R08": 1,
                     "M02": 2, "V04": 5, "V05": 5, "V06": 5, "V07": 5, "V08": 1}
         seen = Counter()
         for row in rows:
@@ -160,7 +143,7 @@ class PackageOnlyCatalog(unittest.TestCase):
         by_key = {row["key"]: row for row in rows}
         expected = {row["key"]: row for row in self.original[1]}
         self.assertEqual(len(by_key), len(rows))
-        self.assertTrue({"E01", "E11", "V01", "V02", "V03", "S03", "S05", "S06", "S07", "R06"}
+        self.assertTrue({"E01", "E11", "V01", "V02", "V03", "S03"}
                         <= {row["id"] for row in rows})
         for identifier in ("B05", "B06"):
             self.assertEqual({row["host"] for row in rows if row["id"] == identifier}, set(HOST_IDS))
@@ -263,13 +246,12 @@ class PackageOnlyCatalog(unittest.TestCase):
             actions = [catalog["recipes"][r["recipe_sha256"]]["parameters"]["action"] for r in rows
                        if r["host"] == host and r["id"] == "A01"]
             self.assertCountEqual(actions, CLI_ACTIONS)
-        for suite, expected in (("cli-vault", {"S03", "V01"}), ("cli-options", {"A01", "S01"}),
-                                ("desktop", {"S05", "S06", "S07", "R06"})):
+        for suite, expected in (("cli-vault", {"S03", "V01"}), ("cli-options", {"A01", "S01"})):
             _, pilot = qa_catalog(hosts=["debian"], suites=[suite])
             self.assertTrue((expected | OPERATIONS) <= {row["id"] for row in pilot})
             self.assertTrue(all(row["id"] in OPERATIONS or case_group(row["key"]).startswith(suite) for row in pilot))
         with self.assertRaisesRegex(ValueError, "unavailable QA"):
-            qa_catalog(hosts=["debian"], suites=["desktop"], cases=["A01"])
+            qa_catalog(hosts=["debian"], suites=["cli-vault"], cases=["A01"])
 
     def test_missing_encryption_routes_stop_the_planner(self):
         from lurker_lab.suites.planning.product_scope import verify_coverage

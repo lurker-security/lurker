@@ -22,7 +22,6 @@ from lurker_lab.common.records import atomic_bytes, json_bytes, load_json
 from lurker_lab.suites.planning.catalog import DIMENSIONS
 from lurker_lab.suites.planning.exclusions import load_exclusions
 from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group
-from lurker_lab.suites.planning.product_scope import DISABLED_GROUPS
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
 from lurker_lab.suites.planning.selection_csv import HEADER
@@ -33,16 +32,13 @@ SECTIONS = {"common": "All hosts", "shared": "Some hosts", "unique": "One host"}
 
 
 def selected_cases(config):
-    # Keep disabled groups for reference only in the public catalog.
     site = load_site(config or ROOT.parent / "conf/site.toml.example", package_qa=True)
     hosts = {h.id: asdict(h) | {"devices": h.test_devices} for h in site.selected()}
-    catalog, rows = assigned_catalog(hosts, {}, load_exclusions(site), dispatch=config is not None)
+    catalog, rows = assigned_catalog(hosts, {}, load_exclusions(site))
     return {row["key"]: catalog["recipes"][row["recipe_sha256"]] for row in rows if row["id"] not in OPERATIONS}
 
 
-def assignment_status(group, recipe):
-    if group in DISABLED_GROUPS:
-        return "disabled"
+def assignment_status(recipe):
     return "excluded" if recipe["parameters"].get("not_applicable") else "eligible"
 
 
@@ -59,7 +55,7 @@ def inventory(cases):
         index = checks.setdefault(encoded, len(checks))
         group = case_group(key)
         reason = recipe["parameters"].get("not_applicable", "")
-        status = assignment_status(group, recipe)
+        status = assignment_status(recipe)
         routes[variant][group, index, status, reason].append(host)
         counts[status] += 1
         totals[host] += 1
@@ -160,7 +156,7 @@ def selection_csv(config=None, failed_from=None, remaining_from=None):
     variants = defaultdict(dict)
     for key, recipe in cases.items():
         host, code, variant = key.split("/", 2)
-        mark = assignment_status(case_group(key), recipe)
+        mark = assignment_status(recipe)
         if mark == "eligible":
             mark = "X" if selected is None or key in selected else ""
             if selected is not None:

@@ -29,9 +29,6 @@ from lurker_lab.suites.directories.directory_credential_recipe import directory_
 from lurker_lab.suites.directories.directory_duplicate import directory_duplicate_recipe
 from lurker_lab.suites.directories.directory_preferences import directory_destination_recipe, directory_wrong_credential_recipe
 from lurker_lab.suites.interfaces.credential_recipe import credential_smoke_recipe
-from lurker_lab.suites.desktop.desktop_recipe import desktop_smoke_recipe, macos_desktop_recipe
-from lurker_lab.suites.desktop.desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
-from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import dragonfly_fat32_recipe
 from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
 from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
@@ -43,7 +40,6 @@ from lurker_lab.suites.file_crypto.file_catalog import (age_recipient_recipe, cm
 from lurker_lab.suites.file_crypto.file_dependencies_recipe import file_dependencies_recipe
 from lurker_lab.suites.file_crypto.file_output_recipe import file_output_recipe
 from lurker_lab.suites.file_crypto.file_truncated_recipe import file_truncated_recipe
-from lurker_lab.suites.interfaces.helper_recipe import helper_smoke_recipe
 from lurker_lab.suites.linux.linux_block_file_recipe import linux_block_file_recipe
 from lurker_lab.suites.linux.linux_btrfs_recipe import linux_btrfs_recipe
 from lurker_lab.suites.linux.linux_luks_device import luks_device_recipe
@@ -91,7 +87,6 @@ from lurker_lab.suites.netbsd.netbsd_preferences import (netbsd_cryfs_profile_re
                                  netbsd_worker_loss_recipe)
 from lurker_lab.suites.netbsd.netbsd_plain_ffs import NETBSD_PLAIN_BACKINGS
 from lurker_lab.suites.netbsd.netbsd_ntfs_recipe import netbsd_ntfs_recipe
-from lurker_lab.suites.openbsd.openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from lurker_lab.suites.openbsd.openbsd_crypto_disk import OPENBSD_CRYPTO_DISK_FILESYSTEMS
 from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import openbsd_crypto_disk_recipe
 from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
@@ -114,16 +109,15 @@ from lurker_lab.suites.linux.linux_cross_mode import cross_mode_recipe
 from lurker_lab.suites.linux.linux_userspace_file import FILESYSTEM_READERS as USERSPACE_FILESYSTEMS, linux_userspace_file_recipe
 from lurker_lab.suites.linux.linux_userspace_veracrypt import linux_userspace_veracrypt_recipe
 from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount_recipe
-from lurker_lab.suites.desktop.wayland_recipe import wayland_recipe
 
 
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-fat32", "linux-hammer2", "linux-zfs", "linux-apfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
                       "freebsd-profile", "freebsd-device-storage", "linux-keyslots", "linux-cross-mode", "linux-force",
-                      "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
+                      "linux-ufs2-namespace", "linux-tagged-mount",
                       "distribution", "openbsd", "openbsd-device-storage", "netbsd", "netbsd-wedge",
                       "dragonfly-platform", "dragonfly-device",
-                      "macos-images", "macos-reopen", "macos-platform", "macos-storage", "macos-startup",
+                      "macos-images", "macos-reopen", "macos-platform", "macos-storage",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "linux-veracrypt-metadata", "linux-userspace-veracrypt", "linux-userspace-luks", "directory-metadata", "storage-options", "bsd-file-refusals",
                       "bsd-file-storage", "bsd-directory-storage", "bsd-veracrypt-metadata", "dragonfly-luks1-metadata",
@@ -139,12 +133,11 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "openbsd-device-storage-pilot": "openbsd-device-storage",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
                   "cross-mode-pilot": "linux-cross-mode", "force-pilot": "linux-force", "ufs2-namespace-pilot": "linux-ufs2-namespace",
-                  "tagged-mount-pilot": "linux-tagged-mount", "wayland-pilot": "linux-wayland", "netbsd-pilot": "netbsd",
+                  "tagged-mount-pilot": "linux-tagged-mount", "netbsd-pilot": "netbsd",
                   "netbsd-wedge-pilot": "netbsd-wedge",
                   "macos-images-pilot": "macos-images",
                   "dragonfly-platform-pilot": "dragonfly-platform", "dragonfly-device-pilot": "dragonfly-device",
                   "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform", "macos-storage-pilot": "macos-storage",
-                  "macos-startup-pilot": "macos-startup",
                   "macos-directory-pilot": "macos-directory", "macos-preferences-pilot": "macos-preferences",
                   "linux-preferences-pilot": "linux-preferences",
                   "linux-directory-pilot": "linux-directory",
@@ -158,7 +151,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "dragonfly-disk-metadata-pilot": "dragonfly-disk-metadata",
                   "openbsd-softraid-metadata-pilot": "openbsd-softraid-metadata",
                   "bsd-file-storage-pilot": "bsd-file-storage", "bsd-directory-storage-pilot": "bsd-directory-storage"}
-DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
+DISTRIBUTION_CASES = {"archlinux": "D01", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 STORAGE_HOSTS = LINUX | BSD_STORAGE_HOSTS
 DIRECTORY_METADATA_HOSTS = LINUX | {'freebsd', 'netbsd', 'openbsd', 'macos'}
@@ -219,9 +212,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError(f"The {suite} development selection requires Linux hosts")
     if suite == "linux-tagged-mount" and not set(hosts) <= LINUX:
         raise ValueError("tagged mount development selection requires Linux hosts")
-    if suite == "linux-wayland" and not set(hosts) <= LINUX:
-        raise ValueError("Wayland development selection requires Linux hosts")
-    if suite == "distribution" and not set(hosts) <= DISTRIBUTION_CASES.keys():
+    if suite == "distribution" and not set(hosts) <= LINUX:
         raise ValueError("distribution development requires an implemented native distribution case for every selected host")
     if suite in {"openbsd", "openbsd-device-storage"} and set(hosts) != {"openbsd"}:
         raise ValueError("OpenBSD development selection requires the OpenBSD host")
@@ -230,7 +221,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite in {'dragonfly-platform', 'dragonfly-device'} and set(hosts) != {'dragonflybsd'}:
         raise ValueError('DragonFly platform development requires the DragonFly BSD host')
     if (suite in {"macos-images", "macos-reopen", "macos-platform", "macos-storage",
-                  "macos-directory", "macos-preferences", "macos-startup"} and set(hosts) != {"macos"}):
+                  "macos-directory", "macos-preferences"} and set(hosts) != {"macos"}):
         raise ValueError("Mac development selection requires the macOS host")
     catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
     selected = sorted({row["host"] for row in rows})
@@ -248,7 +239,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(linux_busy_recipe(host, identifier='R04'))
                 additions.append(directory_credential_recipe(linux_preferences_recipe(host, 'cryfs')))
                 additions.extend(linux_keyfile_regression_recipe(host, backend) for backend in LINUX_VAULTS)
-            additions.append(desktop_handoff_recipe(host))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(bsd_busy_recipe(host, identifier='R04'))
             if host in BSD_VERACRYPT_ROUTES:
@@ -296,7 +286,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(freebsd_guardian_storage_recipe(backend, filesystem, 'device')
                              for backend in FREEBSD_GUARDIAN_BACKENDS for filesystem in FREEBSD_NATIVE_PARTITIONS)
         if suite == "openbsd":
-            additions.append(openbsd_cryfs_recipe())
             additions.extend(openbsd_reader_recipe(filesystem, identifier)
                              for filesystem in READER_TOOLS for identifier in ("V03", "O05"))
         if suite == "netbsd":
@@ -352,7 +341,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_directory_busy_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_profile_recipe(host, backend) for backend in DIRECTORY_PROFILE_READERS)
         if suite in {"storage", "implemented"}:
-            additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
+            additions.append(storage_smoke_recipe(host, "S03"))
             if host == "netbsd":
                 additions.append(netbsd_recovery_recipe(host))
         if suite in {'bsd-file-storage', 'freebsd-device-storage'}:
@@ -494,24 +483,16 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend((linux_block_file_recipe(host, filesystem, backend=backend),
                                   luks_device_recipe(host, filesystem, backend=backend)))
             additions.extend(linux_directory_lifecycle_recipe(host, backend, filesystem) for backend in DIRECTORY_ENGINES)
-        if suite == "linux-wayland":
-            additions.append(wayland_recipe(host))
         if suite == "distribution":
-            additions.append(gentoo_device_recipe() if host == "gentoo" else storage_case_recipe(host, DISTRIBUTION_CASES[host]))
+            if host in DISTRIBUTION_CASES:
+                additions.append(gentoo_device_recipe() if host == "gentoo" else storage_case_recipe(host, DISTRIBUTION_CASES[host]))
             if host in UFS1_FILE_PACKAGES:
                 additions.extend(storage_case_recipe(host, 'V01', filesystem='ufs1', backend=backend)
                                  for backend in LINUX_VAULTS)
                 additions.extend(luks_device_recipe(host, 'ufs1', backend=backend) for backend in LINUX_VAULTS)
             additions.extend(linux_directory_lifecycle_recipe(host, backend, 'ufs1') for backend in DIRECTORY_ENGINES)
         if suite in {"frontend", "implemented"}:
-            additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
-            additions.append(desktop_storage_recipe(host))
-            if host == 'macos':
-                additions.append(macos_desktop_mismatch_recipe())
-            else:
-                additions.append(desktop_mismatch_recipe(host))
-        if suite == "macos-startup":
-            additions.append(macos_desktop_recipe(host))
+            additions.append(credential_smoke_recipe(host))
         if suite in {"file", "implemented"}:
             additions.extend(factory(host) for factory in (
                 age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe,

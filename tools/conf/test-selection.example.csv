@@ -66,7 +66,6 @@ L02,veracrypt/ext4/container/file/mixed/cli/keyfile/aes/cross-mode,X,X,X,X,X,X,-
 L03,luks/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Forced file replacement
 L03,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Forced file replacement
 L06,luks/ext4/container/file/privileged/cli/keyfile/aes/tagged-source-close,X,X,X,X,X,X,-,-,-,-,-,Tagged LUKS mapping
-L07,none/none/none/none/login-user/desktop/none/none/wayland-headless,disabled,disabled,disabled,disabled,disabled,disabled,-,-,-,-,-,Desktop on Wayland
 M01,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,Apple disk image unlock
 M02,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/apple-refusal,-,-,-,-,-,-,-,-,-,-,X,VeraCrypt Btrfs and XFS
 M02,veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,VeraCrypt Btrfs and XFS
@@ -79,7 +78,6 @@ M05,cryptomator/exfat/backing/file-backed-dir/login-user/cli/passphrase/none/def
 N01,cgd/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,CGD parameter file
 N03,cgd/ntfs/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,NTFS access and ACL policy
 N05,cryfs/none/none/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,X,-,-,-,CryFS shared writable mapping
-O04,cryfs/none/none/file-backed-dir/mixed/helper/passphrase/none/default,-,-,-,-,-,-,-,-,disabled,-,-,CryFS confinement and access
 O05,veracrypt/ext4/inner/file/mixed/cli/passphrase/none/reader,-,-,-,-,-,-,-,-,X,-,-,Reader import and create refusal
 R01,apple/apfs/container/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,SQLite WAL persistence
 R01,cgd/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,SQLite WAL persistence
@@ -111,12 +109,6 @@ R04,geli/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,
 R04,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Configured session close
 R04,luks1/ufs1/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Configured session close
 R04,softraid/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Configured session close
-R06,apple/apfs/container/file/login-user/cli-desktop-cli/passphrase/aes/macos-default,-,-,-,-,-,-,-,-,-,-,disabled,CLI and desktop handoff
-R06,cgd/ufs2/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default,-,-,-,-,-,-,-,disabled,-,-,-,CLI and desktop handoff
-R06,geli/ufs2/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default,-,-,-,-,-,-,disabled,-,-,-,-,CLI and desktop handoff
-R06,luks/btrfs/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default,disabled,disabled,disabled,disabled,disabled,disabled,-,-,-,-,-,CLI and desktop handoff
-R06,luks1/ufs1/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default,-,-,-,-,-,-,-,-,-,disabled,-,CLI and desktop handoff
-R06,softraid/ufs2/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default,-,-,-,-,-,-,-,-,disabled,-,-,CLI and desktop handoff
 R07,cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/credential-refusals,-,-,-,-,-,-,-,-,-,-,X,Password entry and cancellation
 R07,cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/happy-only,-,-,-,-,-,-,-,-,-,-,X,Password entry and cancellation
 R07,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Password entry and cancellation
@@ -131,37 +123,13 @@ R08,veracrypt/exfat/inner/file/login-user/cli/keyfile/aes/happy-only,-,-,-,-,-,-
 R08,veracrypt/hammer2/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,-,-,-,X,-,Binary keyfile identity
 R08,veracrypt/ufs2/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,X,-,X,-,-,Binary keyfile identity
 S01,none/none/none/none/login-user/cli/none/none/default,X,X,X,X,X,X,X,X,X,X,X,CLI help and invalid command
-S02,none/none/none/none/login-user/helper/none/none/default,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,Helper capabilities and invalid request
 S03,apple/apfs/container/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,CLI vault lifecycle
 S03,cgd/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,CLI vault lifecycle
 S03,geli/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,CLI vault lifecycle
 S03,luks/btrfs/container/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,CLI vault lifecycle
 S03,luks1/ufs1/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,CLI vault lifecycle
 S03,softraid/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,CLI vault lifecycle
-S04,apple/apfs/container/file/login-user/helper/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,disabled,Helper vault lifecycle
-S04,cgd/ufs2/container/file/mixed/helper/passphrase/aes/default,-,-,-,-,-,-,-,disabled,-,-,-,Helper vault lifecycle
-S04,geli/ufs2/container/file/mixed/helper/passphrase/aes/default,-,-,-,-,-,-,disabled,-,-,-,-,Helper vault lifecycle
-S04,luks/btrfs/container/file/mixed/helper/passphrase/aes/default,disabled,disabled,disabled,disabled,disabled,disabled,-,-,-,-,-,Helper vault lifecycle
-S04,luks1/ufs1/container/file/mixed/helper/passphrase/aes/default,-,-,-,-,-,-,-,-,-,disabled,-,Helper vault lifecycle
-S04,softraid/ufs2/container/file/mixed/helper/passphrase/aes/default,-,-,-,-,-,-,-,-,disabled,-,-,Helper vault lifecycle
-S05,none/none/none/none/login-user/desktop/none/none/macos-accessible-window,-,-,-,-,-,-,-,-,-,-,disabled,Desktop startup
-S05,none/none/none/none/login-user/desktop/none/none/x11-window-lifecycle,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop startup
-S06,apple/apfs/container/file/login-user/desktop/passphrase/aes/macos-default,-,-,-,-,-,-,-,-,-,-,disabled,Desktop vault lifecycle
-S06,cgd/ufs2/container/file/mixed/desktop/passphrase/aes/x11-default,-,-,-,-,-,-,-,disabled,-,-,-,Desktop vault lifecycle
-S06,geli/ufs2/container/file/mixed/desktop/passphrase/aes/x11-default,-,-,-,-,-,-,disabled,-,-,-,-,Desktop vault lifecycle
-S06,luks/btrfs/container/file/mixed/desktop/passphrase/aes/x11-default,disabled,disabled,disabled,disabled,disabled,disabled,-,-,-,-,-,Desktop vault lifecycle
-S06,luks1/ufs1/container/file/mixed/desktop/passphrase/aes/x11-default,-,-,-,-,-,-,-,-,-,disabled,-,Desktop vault lifecycle
-S06,softraid/ufs2/container/file/mixed/desktop/passphrase/aes/x11-default,-,-,-,-,-,-,-,-,disabled,-,-,Desktop vault lifecycle
-S07,none/none/none/none/mixed/desktop/unequal-confirmation/none/macos-create-mismatch,-,-,-,-,-,-,-,-,-,-,disabled,Password confirmation mismatch
-S07,none/none/none/none/mixed/desktop/unequal-confirmation/none/x11-create-mismatch,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Password confirmation mismatch
 S08,none/none/none/none/login-user/cli/none/none/default,X,X,X,X,X,X,X,X,X,X,X,Credential generation
-S09,none/none/none/none/login-user/desktop/none/none/macos-controls,-,-,-,-,-,-,-,-,-,-,disabled,Desktop controls and rendering
-S09,none/none/none/none/login-user/desktop/none/none/x11-appearance,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop controls and rendering
-S09,none/none/none/none/login-user/desktop/none/none/x11-controls,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop controls and rendering
-S09,none/none/none/none/login-user/desktop/none/none/x11-recipient,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop controls and rendering
-S10,age/none/none/file/login-user/desktop/passphrase/none/file-round-trip,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,Desktop file actions
-S10,none/none/none/file/login-user/desktop/none/none/file-credentials,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,Desktop file actions
-S10,none/none/none/file/login-user/desktop/none/none/shredder-file,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,disabled,-,Desktop file actions
 V01,apple/apfs/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
 V01,apple/exfat/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle
 V01,apple/fat32/inner/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,File vault lifecycle

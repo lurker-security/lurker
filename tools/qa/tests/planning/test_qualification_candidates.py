@@ -998,15 +998,6 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertIsInstance(required_capabilities(recipe), set)
                 self.assertIsInstance(required_tools(recipe), set)
 
-    def test_mac_startup_can_run_alone_with_a_saved_package(self):
-        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
-
-        _, rows = candidate_catalog(['macos'], '1' * 64, self.registered, suites=['macos-startup'], cases=['S05'])
-        [row] = rows
-        self.assertTrue(row['key'].endswith('/macos-accessible-window'))
-        self.assertEqual(row['requires'], [])
-        self.assertIn('focused-window-confirmed', row['assertions'])
-
     def test_uncovered_procedures_and_distinct_file_recipes_are_reported(self):
         catalog, rows = qualification_candidates("1" * 64, self.registered)
         keys = {row["key"] for row in rows}
@@ -1015,24 +1006,9 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual(len(expected_file), 16)
             self.assertTrue(expected_file <= keys)
         gaps = "; ".join(other_qualification_gaps(rows))
-        self.assertNotIn('B05–B06, S01–S04, S08 or E01–E11 recipes', gaps)
-        self.assertNotIn("full S05 procedures", gaps)
-        [mac_window] = [row for row in rows if row['host'] == 'macos' and row['id'] == 'S05']
-        self.assertTrue(mac_window['key'].endswith('/macos-accessible-window'))
-        self.assertIn('focused-window-confirmed', mac_window['assertions'])
-        missing_focus = mac_window | {"assertions": [item for item in mac_window['assertions']
-                                                       if item != 'focused-window-confirmed']}
-        self.assertIn('1 full S05 procedures, starting with macos/S05',
-                      other_qualification_gaps([missing_focus if row == mac_window else row for row in rows]))
-        for identifier, label in (('S06', 'S06–S07 procedures'), ('S07', 'S06–S07 procedures'),
-                                  ('R06', 'product regression procedures')):
-            self.assertNotIn(label, gaps)
-            [mac] = [row for row in rows if row['host'] == 'macos' and row['id'] == identifier]
-            self.assertIn('1 ' + label + ', starting with macos/' + identifier,
-                          other_qualification_gaps([row for row in rows if row != mac]))
+        self.assertNotIn('B05–B06, S01, S03, S08 or E01–E11 recipes', gaps)
         self.assertNotIn('BSD and macOS R03 worker-loss routes', gaps)
         self.assertTrue(set(bsd_macos_worker_loss_keys('openbsd')) <= keys)
-        self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, set(HOST_IDS))
         self.assertNotIn('L04', {row['id'] for row in rows})
         for host in LINUX:
             key = f'{host}/V01/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default'
@@ -1083,7 +1059,6 @@ class QualificationCandidateTests(unittest.TestCase):
                 if filesystem == 'exfat':
                     recipe = catalog['recipes'][case['recipe_sha256']]
                     self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.exfat'})
-        self.assertEqual({row['host'] for row in rows if row['id'] == 'L07'}, LINUX)
         self.assertNotIn("R02 default directory routes", gaps)
         netbsd_default = "netbsd/R02/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
         wrong_hammer2 = [row | {"key": netbsd_default.replace("/ufs2/", "/hammer2/")} if row["key"] == netbsd_default else row

@@ -60,10 +60,6 @@
       "Close the configured vault with the specified timeout.",
       "Verify that close releases the selected session and preserves the data."
     ],
-    "R06": [
-      "Create a vault with the CLI. Open it in the desktop app and add data. Open it again with the CLI.",
-      "The CLI must read the original and added data. Verify each close."
-    ],
     "R07": [
       "Use a password with spaces and Unicode characters. Test empty input and cancellation.",
       "Check exact password handling. A cancelled request must leave no new vault or mount."
@@ -76,41 +72,13 @@
       "Request CLI help. Supply an unknown command.",
       "Compare the action list, diagnostic and exit codes with the specified values."
     ],
-    "S02": [
-      "Request helper capabilities. Send an invalid request.",
-      "Check both replies. The helper must reject the invalid request."
-    ],
     "S03": [
       "Use the installed CLI to create, mount, write, close and open a reference vault.",
       "Check access to the original data and verify release."
     ],
-    "S04": [
-      "Send create, mount and close requests to the desktop helper.",
-      "Verify the replies and stored data. Check the native mount state after close."
-    ],
-    "S05": [
-      "Open the desktop app as the login user. Use the native window controls.",
-      "Check window display, input and normal close."
-    ],
-    "S06": [
-      "Use the desktop vault form to create a vault. Mount it, close it and open it again.",
-      "Check the helper requests, mounted data and final release."
-    ],
-    "S07": [
-      "Enter two different passwords in the desktop creation form. Cancel the request.",
-      "The form must prevent creation. No vault or helper request can remain."
-    ],
     "S08": [
       "Generate a key file and passphrases with default and custom options. Try the same key file again.",
       "Check length, character sets, encoding, access mode and the refusal. Preserve the first file. Keep secrets out of the report."
-    ],
-    "S09": [
-      "Use the specified desktop controls and capture the visible window at each required step.",
-      "Check the window, control changes and image content. Save only the approved frames."
-    ],
-    "S10": [
-      "Use File to encrypt, decrypt or generate credentials. On X11, use Shredder on a private sample.",
-      "Check the restored bytes, private credentials or the effects of Cancel, Scramble and Shred. Remove the test data."
     ],
     "E01": [
       "Encrypt a file with an age passphrase and decrypt it.",
@@ -172,10 +140,6 @@
       "Open two tagged LUKS files. Close one by source name.",
       "The other mount must stay open and readable until its own close."
     ],
-    "L07": [
-      "Open the desktop app on a private Wayland display. Send native input and close the window.",
-      "Check the window, the login user and normal exit."
-    ],
     "F01": [
       "Inspect a GELI file for Btrfs or XFS.",
       "Check 512-byte sectors, AES-XTS and the password iteration count."
@@ -199,10 +163,6 @@
     "N05": [
       "Write to a CryFS file. Request a shared writable mapping.",
       "Verify normal file access and the specified mapping limit."
-    ],
-    "O04": [
-      "Use the authorized helper to initialize CryFS. Check access as the caller and another user.",
-      "Verify native confinement, ownership and access controls."
     ],
     "O05": [
       "Read a reference image. Request a write. Try to create a new vault with the same filesystem.",

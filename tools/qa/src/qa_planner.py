@@ -21,7 +21,6 @@ from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
 from lurker_lab.suites.planning.experimental_filesystems import report_matrix
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
-from .planning.product_scope import MODULES
 from .openbsd.relink import release_inputs
 from .planning.exclusions import load_exclusions
 from .planning.selection_csv import read_selection
@@ -61,7 +60,7 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
     kind = "pilot" if pilot is not None else "qualification"
     if pilot is not None:
         inventory["selection"] = {"suites": list(suites), "cases": list(cases)}
-    elif tuple(suites) == ("cli",) or not MODULES["desktop"]:
+    else:
         inventory["selection"] = {"suites": ["cli"]}
     if campaign is not None:
         if cases or tuple(suites) != ("all",):

@@ -63,11 +63,11 @@ class FrozenPilotPlannerTests(unittest.TestCase):
 
         def missing_handoff(lockfile, registered):
             catalog, rows = qualification_candidates(lockfile, registered)
-            return catalog, [row for row in rows if not row["key"].startswith("macos/R06/")]
+            return catalog, [row for row in rows if not row["key"].startswith("macos/R01/")]
 
         with (patch("lurker_lab.suites.planning.qualification_candidates.qualification_candidates", side_effect=missing_handoff),
               patch("archive_plans.bundle_source", side_effect=AssertionError("must reject before source transfer"))):
-            with self.assertRaisesRegex(ValueError, "1 product regression procedures, starting with macos/R06"):
+            with self.assertRaisesRegex(ValueError, "1 product regression procedures, starting with macos/R01"):
                 prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
         self.assertFalse(self.site.output_root.exists())
 
@@ -164,44 +164,14 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         root = self.prepare(suite="frontend")
         frozen = verify_archive(root)
         self.assertEqual(frozen["catalog"]["kind"], "frontend-pilot")
-        self.assertEqual(len(frozen["plan"]["plan"]), 13)
-        self.assertIn("S01, S02, S08", frozen["presentation"]["limits"][0])
-        self.assertIn("S06", frozen["presentation"]["limits"][0])
-        self.assertTrue(any("S06 uses the installed desktop" in item for item in frozen["presentation"]["limits"]))
-        self.assertTrue(any("Mac S06 requires Accessibility" in item
-                            for item in frozen["presentation"]["limits"]))
-        from lurker_lab.suites.storage.payload_spec import storage_sources
-        fixtures = read_json(root / "fixtures.json")
-        self.assertEqual(fixtures['kind'], 'qualification')
-        self.assertEqual(set(fixtures['payloads']), set(storage_sources()))
-        self.assertTrue(fixtures['payloads']['page.txt']['available'])
+        self.assertEqual(len(frozen["plan"]["plan"]), 9)
+        self.assertIn("S01 and S08", frozen["presentation"]["limits"][0])
 
-    def test_mac_desktop_selections_freeze_native_apple_storage_inputs(self):
-        for suite, identifier in (('frontend', 'S06'), ('regression', 'R06')):
-            root = self.prepare(host='macos', suite=suite, identifier='pilot-mac-' + suite)
-            frozen = verify_archive(root)
-            [case] = [row for row in frozen['plan']['plan'] if row['id'] == identifier]
-            self.assertEqual(case['key'].split('/')[:4], ['macos', identifier, 'apple', 'apfs'])
-            self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
-
-    def test_freebsd_frontend_freezes_the_desktop_storage_fixture(self):
-        root = self.prepare(host='freebsd', suite='frontend')
-        frozen = verify_archive(root)
-        [case] = [row for row in frozen['plan']['plan'] if row['id'] == 'S06']
-        self.assertEqual(case['key'].split('/')[:4], ['freebsd', 'S06', 'geli', 'ufs2'])
-        self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
-
-    def test_openbsd_selection_freezes_o04_after_installation(self):
+    def test_openbsd_selection_freezes_readers_after_installation(self):
         root = self.prepare(host="openbsd", suite="openbsd")
         frozen = verify_archive(root)
         self.assertEqual(frozen["catalog"]["kind"], "openbsd-pilot")
-        [row] = [row for row in frozen["plan"]["plan"] if row["id"] == "O04"]
         [install] = [row for row in frozen["plan"]["plan"] if row["id"] == "B05"]
-        self.assertEqual(row["requires"], [install["key"]])
-        recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
-        self.assertEqual(recipe["operation"], "openbsd-cryfs-authorization")
-        self.assertEqual(recipe["phase"], "exercise")
-        self.assertIn("installed OpenBSD O04 CryFS authorization", frozen["presentation"]["limits"][0])
         readers = [row for row in frozen["plan"]["plan"] if row["id"] in {"V03", "O05"}]
         self.assertEqual({(row["id"], row["key"].split("/")[3]) for row in readers},
                          {(identifier, filesystem) for identifier in ("V03", "O05")
@@ -320,7 +290,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 361)
+        self.assertEqual(len(frozen["plan"]["plan"]), 306)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.roots["test_root"] / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -330,9 +300,6 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             self.assertNotIn("setup/" + host + ".json", frozen["files"])
             self.assertEqual(frozen["presentation"]["matrix"][host], ["not selected"] * 10)
         self.assertEqual(frozen["presentation"]["kind"], "pilot")
-        self.assertEqual({row["host"] for row in frozen["plan"]["plan"] if row["id"] == "S05"}, set(HOST_IDS))
-        self.assertTrue(any("Mac S05" in item for item in frozen["presentation"]["limits"]))
-        self.assertTrue(any("X11 S05 requires a reply from the original window" in item for item in frozen["presentation"]["limits"]))
 
     def test_one_missing_host_adapter_rejects_the_entire_plan_before_source_or_ssh(self):
         def registry(host):
@@ -354,38 +321,37 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.roots["setup_root"] / "001/hosts/openbsd/receipt.json", {"action": "apply", "invalid": True})
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 361)
+        self.assertEqual(len(frozen["plan"]["plan"]), 306)
         self.assertFalse((root / "setup").exists())
         self.assertFalse(any("setup" in item.lower() for item in frozen["presentation"]["limits"]))
 
     def test_storage_selection_freezes_every_payload_before_ssh_and_keeps_missing_inputs_explicit(self):
         from lurker_lab.suites.storage.payload_spec import storage_sources
         frozen = verify_archive(self.prepare(suite="storage"))
-        self.assertEqual((frozen["catalog"]["kind"], len(frozen["plan"]["plan"])), ("storage-pilot", 10))
+        self.assertEqual((frozen["catalog"]["kind"], len(frozen["plan"]["plan"])), ("storage-pilot", 9))
         import json
         lock = json.loads(frozen["files"]["fixtures.json"])
         self.assertEqual(lock["kind"], "qualification")
         self.assertEqual(set(lock["payloads"]), set(storage_sources()))
         self.assertTrue(lock["payloads"]["page.txt"]["available"])
         self.assertFalse(lock["payloads"]["ethereum.pdf"]["available"])
-        self.assertTrue({"S03","S04"}<={row["id"] for row in frozen["plan"]["plan"]})
+        self.assertTrue("S03" in {row["id"] for row in frozen["plan"]["plan"]})
 
     def test_freebsd_storage_freezes_native_recipes_and_payloads_without_linux_policy_cases(self):
         from lurker_lab.suites.storage.payload_spec import storage_sources
         frozen = verify_archive(self.prepare(host='freebsd', suite='storage'))
-        self.assertEqual(len(frozen['plan']['plan']), 10)
+        self.assertEqual(len(frozen['plan']['plan']), 9)
         self.assertEqual({row['host'] for row in frozen['plan']['plan']}, {'freebsd'})
         self.assertEqual({row['id'] for row in frozen['plan']['plan']},
-                         {'B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'S01', 'S03', 'S04', 'E01'})
+                         {'B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'S01', 'S03', 'E01'})
         import json
         lock = json.loads(frozen['files']['fixtures.json'])
         self.assertEqual((lock['kind'], set(lock['payloads'])), ('qualification', set(storage_sources())))
         for row in frozen['plan']['plan']:
-            if row['id'] in {'S03', 'S04'}:
+            if row['id'] == 'S03':
                 recipe = frozen['catalog']['recipes'][row['recipe_sha256']]
                 self.assertEqual(recipe['parameters']['profile']['filesystem'], 'ufs2')
                 self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
-        self.assertTrue(any('Linux, FreeBSD and NetBSD' in limit for limit in frozen['presentation']['limits']))
 
     def test_ufs2_freezes_input_lock_for_file_device_and_directory_cases(self):
         from lurker_lab.suites.storage.payload_spec import storage_sources
@@ -420,8 +386,8 @@ class FrozenPilotPlannerTests(unittest.TestCase):
 
     def test_netbsd_storage_freezes_the_installed_cgd_ffs_lifecycle(self):
         frozen = verify_archive(self.prepare(host='netbsd', suite='storage'))
-        rows = [row for row in frozen['plan']['plan'] if row['id'] in {'S03', 'S04', 'N01'}]
-        self.assertEqual(len(rows), 3)
+        rows = [row for row in frozen['plan']['plan'] if row['id'] in {'S03', 'N01'}]
+        self.assertEqual(len(rows), 2)
         for row in rows:
             recipe = frozen['catalog']['recipes'][row['recipe_sha256']]
             profile = recipe['parameters']['profile']

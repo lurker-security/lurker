@@ -13,21 +13,14 @@ GROUPS = {
     "cli-platform": "CLI · Platform features",
     "cli-options": "CLI · Actions, options and arguments",
     "cli-recovery": "CLI · Recovery, credentials and persistence",
-    "desktop-ui": "Desktop · Windows, controls and rendering",
-    "desktop-features": "Desktop · Features and interoperability",
-    "desktop-helper": "Desktop · Helper integration",
 }
-SELECTIONS = set(GROUPS) | {"cli", "desktop"}
+SELECTIONS = set(GROUPS) | {"cli"}
 
 
 def case_group(key):
-    host, identifier, backend, filesystem, role, _, _, frontend, *_ = key.split("/")
+    host, identifier, backend, filesystem, role, *_ = key.split("/")
     if identifier in OPERATIONS:
         return "operations"
-    if frontend in {"desktop", "cli-desktop-cli"}:
-        return "desktop-ui" if identifier in {"S05", "S09", "L07"} else "desktop-features"
-    if frontend == "helper":
-        return "desktop-helper"
     if identifier.startswith("E"):
         return "cli-file"
     if identifier in {"A01", "A02", "S01", "S08", "V08"}:

@@ -70,7 +70,7 @@ class FullReportScopeTests(unittest.TestCase):
             expected = [[s["id"], s["comparison"], s["expected"]] for s in catalog[key]["assertions"]]
             self.assertEqual(page.checks[index], expected, key)
 
-    def test_inventory_distinguishes_exclusions_from_disabled_modules(self):
+    def test_inventory_and_csv_match_the_planned_cases_and_exclusions(self):
         from lurker_lab.common.inventory import load_site
         from lurker_lab.suites.planning.exclusions import load_exclusions
         from lurker_lab.suites.planning.qa_catalog import qa_catalog
@@ -78,8 +78,7 @@ class FullReportScopeTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[4]
         site = load_site(root / "tools/conf/site.toml.example", package_qa=True)
-        catalog, rows = qa_catalog(dispatch=True,
-                                   exclusions=load_exclusions(site))
+        catalog, rows = qa_catalog(exclusions=load_exclusions(site))
         page = InventoryPage()
         page.feed((root / "docs/qa/TEST_CASES.html").read_text(encoding="utf-8"))
         planned = {}
@@ -88,7 +87,7 @@ class FullReportScopeTests(unittest.TestCase):
             if recipe["phase"] == "exercise":
                 reason = recipe["parameters"].get("not_applicable")
                 planned[row["key"]] = ("excluded", "NOT APPLICABLE · " + reason) if reason else ("eligible", "")
-        self.assertEqual({key: value for key, value in page.statuses.items() if value[0] != "disabled"}, planned)
+        self.assertEqual(page.statuses, planned)
         selected = read_selection(root / "tools/conf/test-selection.example.csv")
         self.assertCountEqual(selected, [k for k, (status, _) in planned.items() if status == "eligible"])
 
@@ -108,7 +107,7 @@ class FullReportScopeTests(unittest.TestCase):
             self.assertNotIn(recipe["id"], OPERATIONS)
         labels = report_labels()
         self.assertEqual({key.split("/")[1] for key in scope}, set(labels["procedures"]) - OPERATIONS)
-        self.assertTrue({"A01", "A02", "S09"} <= set(labels["procedures"]))
+        self.assertTrue({"A01", "A02", "S03"} <= set(labels["procedures"]))
         self.assertFalse({"B01", "F03", "Y03"} & set(labels["procedures"]))
         self.assertEqual(set(labels["Coordinator controls"]), {f"T{i:02d}" for i in range(1, 20) if i != 4} | {"T04-preflight"})
         self.assertIn("prepared-host", labels["Saved package controls"])

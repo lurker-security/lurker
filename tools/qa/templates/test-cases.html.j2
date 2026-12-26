@@ -47,7 +47,6 @@ summary small{text-align:right}
 summary em{display:block;font:600 12px/1.5 system-ui,sans-serif}
 summary em,[data-status="excluded"] p{color:#864007}
 article[data-status="excluded"]{border-color:#b35b13;background:#fff8ef}
-article[data-status="disabled"]{border-color:var(--sub)}
 article p{margin-bottom:6px}
 .body{padding:18px 24px 24px 86px;max-width:100%}
 .body p+p{margin-top:6px}
@@ -83,8 +82,7 @@ article{padding:12px 8px}
 <h1>Test case inventory</h1>
 {% set planned = counts.eligible + counts.excluded %}
 <p class="intro">The plan has <strong>{{ "{:,}".format(planned) }} host assignments</strong>.
-{{ "{:,}".format(counts.eligible) }} are eligible and {{ counts.excluded }} are not applicable.
-{% if counts.disabled %}The catalog also lists {{ counts.disabled }} disabled assignments for reference.{% endif %}</p>
+{{ "{:,}".format(counts.eligible) }} are eligible and {{ counts.excluded }} are not applicable.</p>
 <p class="intro">Open a variant to see its case keys, exclusion reasons and checks in execution order.</p>
 <nav aria-label="Host coverage">
 {% for name, rows in sections.items() %}
@@ -101,10 +99,8 @@ article{padding:12px 8px}
 </select></label>
 <label>Assignment status<select id="status">
 <option value="">All assignments</option>
-<option value="planned">Planned ({{ "{:,}".format(planned) }})</option>
 <option value="eligible">Eligible ({{ "{:,}".format(counts.eligible) }})</option>
 <option value="excluded">Not applicable ({{ counts.excluded }})</option>
-{% if counts.disabled %}<option value="disabled">Disabled ({{ counts.disabled }})</option>{% endif %}
 </select></label>
 <button type="button" id="reset">Reset</button>
 </div>
@@ -127,7 +123,6 @@ article{padding:12px 8px}
 <strong>{{ groups[route.group] }}</strong>
 <small><span>{% for host in route.hosts %}{{ hosts[host] }}{% if not loop.last %}, {% endif %}{% endfor %}</span> · {{ checks[route.check]|length }} checks</small>
 {% if route.reason %}<p><strong>NOT APPLICABLE</strong> · {{ route.reason }}</p>
-{% elif route.status == "disabled" %}<p><strong>Disabled</strong> · This module is outside the current plan.</p>
 {% endif %}
 {% for host in route.hosts %}<code data-host="{{ host }}">{{ host }}/{{ row.key }}</code>{% endfor %}
 </article>
@@ -173,11 +168,11 @@ function filter() {
     for (const row of section.querySelectorAll("details")) {
       const summary = row.dataset.key + " " + row.querySelector("summary strong").textContent.toLowerCase();
       const targets = [];
-      let excluded = 0, disabled = 0;
+      let excluded = 0;
       for (const route of row.querySelectorAll("article")) {
         const status = route.dataset.status;
         const ok = (!group.value || route.dataset.group === group.value) &&
-          (!scope.value || status === scope.value || (scope.value === "planned" && status !== "disabled"));
+          (!scope.value || status === scope.value);
         const reason = route.querySelector("p")?.textContent || "";
         const description = summary + " " + (route.querySelector("strong").textContent + " " + reason).toLowerCase();
         const keys = [];
@@ -190,16 +185,15 @@ function filter() {
         route.hidden = keys.length === 0;
         route.querySelector("small span").textContent = keys.join(", ");
         if (status === "excluded") excluded += keys.length;
-        if (status === "disabled") disabled += keys.length;
         targets.push(...keys);
       }
       const matches = targets.length;
       row.hidden = matches === 0;
       const coverage = row.querySelector("summary small");
       coverage.textContent = matches === 1 ? targets[0] : matches + " hosts";
-      if (excluded || disabled) {
+      if (excluded) {
         const note = document.createElement("em");
-        note.textContent = disabled ? "Disabled" : excluded + " not applicable";
+        note.textContent = excluded + " not applicable";
         coverage.append(note);
       }
       if (matches) visible++;

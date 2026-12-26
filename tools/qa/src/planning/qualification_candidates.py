@@ -3,7 +3,7 @@
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.bsd.bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS
 from .catalog import LINUX
-from .development_catalog import (BSD_STORAGE_HOSTS, DEVELOPMENT_SUITES, DIRECTORY_METADATA_HOSTS, DISTRIBUTION_CASES,
+from .development_catalog import (BSD_STORAGE_HOSTS, DEVELOPMENT_SUITES, DIRECTORY_METADATA_HOSTS,
                                   development_catalog)
 from lurker_lab.suites.schema import plan_row
 from lurker_lab.suites.storage.storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
@@ -34,8 +34,7 @@ SELECTION_HOSTS = {
     "linux-force": LINUX,
     "linux-ufs2-namespace": LINUX,
     "linux-tagged-mount": LINUX,
-    "linux-wayland": LINUX,
-    "distribution": DISTRIBUTION_CASES.keys(),
+    "distribution": LINUX,
     "openbsd": {"openbsd"},
     "openbsd-device-storage": {"openbsd"},
     "openbsd-softraid-metadata": {"openbsd"},
@@ -49,7 +48,6 @@ SELECTION_HOSTS = {
     "macos-storage": {"macos"},
     "macos-reopen": {"macos"},
     "macos-platform": {"macos"},
-    "macos-startup": {"macos"},
     "macos-directory": {"macos"},
     "macos-preferences": {"macos"},
     "linux-luks-metadata": LINUX,

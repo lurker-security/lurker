@@ -11,7 +11,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import add_site_argument, load_site
 from lurker_lab.suites.packages.candidates import publish_candidates
 from lurker_lab.suites.planning.development_catalog import DEVELOPMENT_SUITES
-from lurker_lab.suites.planning.product_scope import DISABLED_GROUPS, DISABLED_SUITES
+from lurker_lab.suites.planning.product_scope import DISABLED_SUITES
 from lurker_lab.suites.planning.groups import SELECTIONS
 from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa
@@ -98,7 +98,7 @@ def main(argv=None):
     add_site_argument(pilot)
     pilot.add_argument("--build", metavar="BUILD_ID", required=True)
     pilot.add_argument("--host", required=True, help="one configured host ID or all")
-    enabled = (set(DEVELOPMENT_SUITES) | SELECTIONS | {"all"}) - DISABLED_SUITES - DISABLED_GROUPS
+    enabled = (set(DEVELOPMENT_SUITES) | SELECTIONS | {"all"}) - DISABLED_SUITES
     pilot.add_argument("--suite", action="append", choices=sorted(enabled))
     pilot.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
     abort = commands.add_parser("abort", help="stop this round after each active case and publish a partial report")

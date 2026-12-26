@@ -2,19 +2,15 @@
 
 from lurker_lab.common.assets import read_test_modules
 from . import experimental_filesystems, physical_disk
-from .groups import SELECTIONS, case_group
 
 
 MODULES = read_test_modules()
 DISABLED_SUITES = physical_disk.SUITES | experimental_filesystems.SUITES | {"dragonfly-abi"}
-DISABLED_GROUPS = set() if MODULES["desktop"] else {g for g in SELECTIONS if g.startswith("desktop")} | {"linux-wayland"}
 RETIRED = {"B01", "B02", "B03", "B04", "R05", "Y03", "Y05", "L04", "N04", "Y01"}
 
 
-def exclusion(recipe, *, dispatch=False):
+def exclusion(recipe):
     host, identifier, backend, filesystem, *_ = recipe["key"].split("/")
-    if dispatch and case_group(recipe["key"]) in DISABLED_GROUPS:
-        return "desktop tests are disabled"
     if not MODULES["physical_disk"] and physical_disk.contains(recipe):
         return "physical disk tests are disabled"
     if not MODULES["experimental_filesystems"] and experimental_filesystems.contains(recipe):
@@ -26,8 +22,8 @@ def exclusion(recipe, *, dispatch=False):
     return None
 
 
-def require_product_scope(recipe, *, dispatch=False):
-    reason = exclusion(recipe, dispatch=dispatch)
+def require_product_scope(recipe):
+    reason = exclusion(recipe)
     if reason:
         raise ValueError(f"{recipe['key']} is unavailable. {reason}")
 

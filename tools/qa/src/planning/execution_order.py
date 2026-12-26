@@ -10,7 +10,7 @@ PHASES = {name: index for index, name in enumerate((
     "source", "build", "install", "exercise", "negative", "recovery", "finalize",
 ))}
 NEGATIVE_CASES = {
-    "S07", "E09", "E10", "E11", "V04", "V05", "V06", "V07", "V08",
+    "E09", "E10", "E11", "V04", "V05", "V06", "V07", "V08",
     "R04", "R07", "R08", "L08", "F05", "N03", "N05", "O05", "M06",
 }
 

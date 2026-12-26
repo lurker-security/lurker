@@ -40,8 +40,6 @@ def key_for(host, identifier, *, backend=None):
         values["privilege"] = "mixed"
     if identifier in {"S01", "S08", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08"}:
         values["frontend"] = "cli"
-    if identifier == 'S02':
-        values['frontend'] = 'helper'
     if identifier == "E01":
         values.update(backend="age", source="file", credential="passphrase")
     if identifier == "E02":

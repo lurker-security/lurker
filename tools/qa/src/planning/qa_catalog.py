@@ -9,7 +9,7 @@ from .permissions import missing_permission
 from .exclusions import exclusions_by_case, match_exclusion
 from .groups import SELECTIONS, matches_group
 from .execution_order import execution_order
-from .product_scope import DISABLED_GROUPS, DISABLED_SUITES, exclusion, verify_coverage
+from .product_scope import DISABLED_SUITES, exclusion, verify_coverage
 from lurker_lab.suites.schema import plan_row
 
 
@@ -40,7 +40,7 @@ def pilot_catalog(hosts, suites):
     return {"schema": 1, "kind": "qa", "recipes": recipes}, list(rows.values())
 
 
-def assigned_catalog(assignments, selection, exclusions=None, *, dispatch=True):
+def assigned_catalog(assignments, selection, exclusions=None):
     """Apply the same frozen host permissions at planning and worker validation."""
     hosts = sorted(assignments)
     if "campaign" in selection:
@@ -48,39 +48,24 @@ def assigned_catalog(assignments, selection, exclusions=None, *, dispatch=True):
         return campaign_catalog(hosts, selection["campaign"])
     if any((key.split("/")[1] if "/" in key else key) in {"B05", "B06"} for key in selection.get("cases", ())):
         raise ValueError("Installation and restoration are automatic. Select a product case.")
-    return qa_catalog(hosts=hosts, permissions=assignments, exclusions=exclusions,
-                      dispatch=dispatch, **selection)
+    return qa_catalog(hosts=hosts, permissions=assignments, exclusions=exclusions, **selection)
 
 
 def additional_recipes(host):
     from lurker_lab.suites.interfaces.cli_contract import cli_contract_recipes
     from lurker_lab.suites.interfaces.cli_actions import cli_action_recipes
 
-    from ..desktop.desktop_recipe import desktop_controls_recipe
-
-    if host == "macos":
-        yield desktop_controls_recipe(host)
-    else:
-        from ..desktop.desktop_controls import WORKFLOWS
-        from ..desktop.desktop_shredder import WORKFLOW as shredder
-        for workflow in (*WORKFLOWS, shredder):
-            yield desktop_controls_recipe(host, workflow=workflow)
-    from ..desktop.desktop_files import WORKFLOWS as files
-    for workflow in files:
-        yield desktop_controls_recipe(host, workflow=workflow)
     yield from cli_contract_recipes(host)
     yield from cli_action_recipes(host)
 
 
 def qa_catalog(*, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
-               historical=False, exclusions=None, dispatch=False):
+               historical=False, exclusions=None):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
     hosts = set(hosts)
     if not hosts or not hosts.issubset(HOST_IDS):
         raise ValueError("invalid QA host selection")
     groups = set(suites) & SELECTIONS
-    if dispatch and set(suites) & DISABLED_GROUPS:
-        raise ValueError("Desktop tests are disabled.")
     if groups and groups != set(suites):
         raise ValueError("Select product groups or a named pilot suite.")
     if tuple(suites) == ("all",) or groups:
@@ -97,7 +82,7 @@ def qa_catalog(*, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
     excluded = {}
     for original in originals:
         row = {field: original[field] for field in ("host", "key", "id")}
-        if reason := exclusion(original, dispatch=dispatch):
+        if reason := exclusion(original):
             excluded[row["key"]] = excluded[row["id"]] = reason
             continue
         recipe = qa_recipe(original)

@@ -49,11 +49,11 @@ class PilotCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not implemented"):
             pilot_catalog(["debian"], "1" * 64, OPERATIONS - {"age-passphrase"})
         catalog, rows = qualification_catalog()
-        incomplete = [row for row in rows if (row["host"], row["id"]) != ("macos", "R06")]
+        incomplete = [row for row in rows if (row["host"], row["id"]) != ("macos", "R01")]
         self.assertEqual(len(incomplete), len(rows) - 1)
         with patch("lurker_lab.suites.planning.qualification_candidates.qualification_candidates",
                    return_value=(catalog, incomplete)):
-            with self.assertRaisesRegex(ValueError, "not complete.*macos/R06"):
+            with self.assertRaisesRegex(ValueError, "not complete.*macos/R01"):
                 qualification_catalog()
         for hosts in ([], ["debian", "debian"], ["unknown"]):
             with self.subTest(hosts=hosts), self.assertRaises(ValueError):

@@ -32,7 +32,7 @@ def campaign_catalog(hosts, campaign):
     else:
         raise ValueError("campaign unavailable on selected host")
     for recipe in recipes:
-        require_product_scope(recipe, dispatch=True)
+        require_product_scope(recipe)
         stamp = hashlib.sha256(json_bytes(recipe)).hexdigest()
         catalog["recipes"][stamp] = recipe
         row = {name: recipe[name] for name in ("key", "id", "host", "suite", "requires")}

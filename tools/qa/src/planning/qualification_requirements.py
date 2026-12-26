@@ -20,8 +20,8 @@ PLATFORM_RANGES = {
 
 def required_fixed_keys(host):
     """Exact package, base frontend and file-encryption case keys."""
-    keys = {key_for(host, identifier) for identifier in ("B05", "B06", "S01", "S02", "S08")}
-    keys.update(storage_smoke_key(host, identifier) for identifier in ("S03", "S04"))
+    keys = {key_for(host, identifier) for identifier in ("B05", "B06", "S01", "S08")}
+    keys.add(storage_smoke_key(host, "S03"))
     keys.update(key_for(host, f"E{i:02d}") for i in range(1, 9))
     keys.update(key_for(host, identifier, backend=backend) for identifier in ("E09", "E10")
                 for backend in ("age", "gnupg", "openssl"))
@@ -34,12 +34,7 @@ def other_qualification_gaps(rows):
     admitted = {row["key"] for row in rows}
     procedures = {f'{row["host"]}/{row["id"]}' for row in rows}
     fixed = {key for host in HOST_IDS for key in required_fixed_keys(host)}
-    lifecycle = {"owned-window-visible", "software-backend-selected", "normal-close-sent", "desktop-exit",
-                 "desktop-run-passed", "installed-source-unchanged", "storage-unchanged"}
-    full_windows = {row["host"] for row in rows if row["id"] == "S05" and lifecycle.issubset(row["assertions"])
-                    and ("focused-window-confirmed" if row["host"] == "macos" else "owned-window-responsive") in row["assertions"]}
-    frontend = {f"{host}/{identifier}" for host in HOST_IDS for identifier in ("S06", "S07")}
-    regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in (1, 4, 6)
+    regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in (1, 4)
                   if host != "macos" or i != 4}
     preferences = {key for host in HOST_IDS for key in preferences_scope_keys(host)}
     credentials = {key for host in HOST_IDS for key in credential_scope_keys(host)}
@@ -52,12 +47,12 @@ def other_qualification_gaps(rows):
                              "openbsd/R04/softraid/ufs2/container/file/mixed/cli/passphrase/aes/default",
                              "dragonflybsd/R04/luks1/ufs1/container/file/mixed/cli/passphrase/aes/default"})
     regression.difference_update("/".join(key.split("/")[:2]) for key in configured_close)
-    platforms = {f"{host}/{DISTRIBUTION_CASES[host]}" for host in LINUX}
-    platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9) if i != 4)
+    platforms = {f"{host}/{case}" for host, case in DISTRIBUTION_CASES.items()}
+    platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in (1, 2, 3, 5, 6, 8))
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
                      for i in range(1, count + 1))
     platforms.difference_update({"netbsd/N04", "freebsd/F02", "freebsd/F03", "freebsd/F04"})
-    platforms.update({"dragonflybsd/Y08", "openbsd/O04", "openbsd/O05"})
+    platforms.update({"dragonflybsd/Y08", "openbsd/O05"})
     guardian = {guardian_case_key(backend, filesystem, source) for backend in GUARDIAN_BACKENDS
                 for filesystem in GUARDIAN_FILESYSTEMS for source in ("file", "device")}
     dragonfly_hammer2_file = bsd_veracrypt_lifecycle_recipe('dragonflybsd', 'Y02')['key']
@@ -71,9 +66,7 @@ def other_qualification_gaps(rows):
     platforms.difference_update(f"{host}/L03" for host in LINUX)
     gaps = []
     for label, missing in (
-        ("B05–B06, S01–S04, S08 or E01–E11 recipes", fixed - admitted),
-        ("full S05 procedures", {f"{host}/S05" for host in HOST_IDS if host not in full_windows}),
-        ("S06–S07 procedures", frontend - procedures),
+        ("B05–B06, S01, S03, S08 or E01–E11 recipes", fixed - admitted),
         ("product regression procedures", regression - procedures),
         ("R02 default directory routes", preferences - admitted),
         ("R07 credential entry routes", credentials - admitted),

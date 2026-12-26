@@ -48,7 +48,7 @@ class NativeExecutionOrderTests(unittest.TestCase):
             execution_order(rows, recipes)
 
     def test_later_product_dependencies_are_invalid_even_when_acyclic(self):
-        for first, later in (("S03", "S07"), ("V04", "R03")):
+        for first, later in (("S03", "V04"), ("V04", "R03")):
             with self.subTest(first=first, later=later):
                 rows = [{"key": first, "id": first, "recipe_sha256": "product", "requires": [later]},
                         {"key": later, "id": later, "recipe_sha256": "product", "requires": []}]

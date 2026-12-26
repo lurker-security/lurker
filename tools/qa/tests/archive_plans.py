@@ -132,8 +132,8 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "dragonfly-luks1-metadata": "build, DragonFly LUKS1 V09 create profiles and UFS1 authentication",
                      "dragonfly-disk-metadata": "one build, DragonFly LUKS1 and VeraCrypt V09, S01 and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
-                     "frontend": "build, S01, S02, S08, S05, S06 and S07, and age passphrase cases",
-                     "storage": "build, installed native S03/S04, S01 and age passphrase cases",
+                     "frontend": "build, S01 and S08, and age passphrase cases",
+                     "storage": "build, installed native S03, S01 and age passphrase cases",
                      "linux-btrfs": "build, LUKS2 and kernel VeraCrypt Btrfs file and owned-device V01, V04–V06, LUKS2 V08, S01 and age passphrase cases",
                      "linux-userspace-veracrypt": "build, login-user VeraCrypt V01 on Btrfs, ext4, XFS, exFAT, NTFS and FAT32, Btrfs V04–V06, S01 and age passphrase cases",
                      "linux-ext4": "build, installed LUKS2 and kernel VeraCrypt ext4 V01 on files and owned devices, S01 and age passphrase cases",
@@ -146,7 +146,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-create-refusal": "build, Linux V07 disk-file and directory create refusals, S01 and age passphrase cases",
                      "freebsd-profile": "build, installed FreeBSD F01, F02 and F05 with assigned F02 partitions, R02, V03, GELI V09, S01 and age passphrase cases",
                      "freebsd-device-storage": "one build, all FreeBSD V01 GELI and VeraCrypt files and assigned partitions, S01 and age passphrase cases",
-                     "openbsd": "build, installed OpenBSD O04 CryFS authorization, V03 and O05 reader imports, S01 and age passphrase cases",
+                     "openbsd": "build, V03 and O05 reader imports, S01 and age passphrase cases",
                      "openbsd-device-storage": "build and installed OpenBSD V01 CRYPTO whole disks and VeraCrypt data partitions",
                      "netbsd": "build, NetBSD N02 and V01 on the assigned CGD wedge, N03 NTFS access, N05 CryFS mapping, V09 CGD metadata, S01 and age passphrase cases",
                      "netbsd-wedge": "build, NetBSD N02 and V01 on the assigned CGD wedge, V01 file cases, S01 and age passphrase cases",
@@ -159,7 +159,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-preferences": "build, Linux R02 preferences on three installed directory engines, S01 and age passphrase cases",
                      "linux-directory": "build, Linux V02 lifecycle on Btrfs, ext4, XFS, exFAT, NTFS, HAMMER2, OpenZFS, APFS, UFS1 and UFS2, V04–V06 directory refusals, V09 metadata for all three directory engines, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
-                     "regression": "build, Linux and BSD R01, R02, R04, R07 and R08 routes, Linux, FreeBSD, NetBSD and OpenBSD R03, R06 on all hosts, S01 and age passphrase cases",
+                     "regression": "build, Linux and BSD R01, R02, R04, R07 and R08 routes, Linux, FreeBSD, NetBSD and OpenBSD R03, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS2 header and mounted payload checks, S01 and age passphrase cases",
                      "linux-luks-metadata": "build, Linux V09 LUKS2 profiles, S01 and age passphrase cases",
                      "linux-veracrypt-metadata": "build, Linux V09 VeraCrypt kernel-backed and login-user profiles, S01 and age passphrase cases",
@@ -176,7 +176,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-tagged-mount": "build, Linux L06 tagged LUKS2 source close, S01 and age passphrase cases",
                      "linux-wayland": "build, installed Linux L07 private Wayland input and normal close, S01 and age passphrase cases",
                      "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",
-                     "implemented": "B01 through B06, S01, S02, Linux, FreeBSD and NetBSD S03/S04, S08, S05, S06 and S07, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
+                     "implemented": "B01 through B06, S01, S03 and S08, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
         if suite == "candidate":
             matrix = {host: ["not selected"] * 10 for host in hosts}
             limits = ["Product tests use an existing candidate. Build and package-cycle cases are outside this plan."]
@@ -188,16 +188,11 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         else:
             matrix = {host: ["not selected"] * 10 for host in hosts}
             limits = ["Development pilot: " + selection + " only.",
-                      "Complete filesystem, device, desktop and recovery qualification remains outside this pilot scope."]
+                      "Complete filesystem, device and recovery qualification remains outside this pilot scope."]
         presentation = {"schema": 1, "kind": "qualification" if qualification else "pilot",
                         "platforms": {host: PLATFORMS[host] for host in hosts}, "matrix": matrix, "limits": limits}
-        if suite in {"frontend", "implemented"}:
-            presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. Mac S07 also requires posted input, Input Monitoring and the two helper controls.")
-            presentation["limits"].append("S06 uses the installed desktop for create, three unlock/use/lock cycles, mounted payloads, helper execution checks, and native release. Mac S06 requires Accessibility, posted input, Input Monitoring and native helper observation.")
-            presentation["limits"].append("Linux and BSD S07 use the installed create form, normal cancellation, and native helper execution observation with two controls.")
-            presentation["limits"].append("X11 S05 requires a reply from the original window and a normal close with exit zero.")
         if not qualification and any(row["id"] == "S03" for row in rows):
-            presentation["limits"].append("S03 and S04 exercise the installed CLI and helper on Linux, FreeBSD and NetBSD.")
+            presentation["limits"].append("S03 exercises the installed CLI.")
         if any(row["id"] == "N01" for row in rows):
             presentation["limits"].append("NetBSD N01 checks that CGD requires the original sidecar and verifies the reopened files after restoration.")
         if not qualification and any(row["id"] == "L08" for row in rows):
