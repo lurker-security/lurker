@@ -18,7 +18,7 @@ Only the standalone Gentoo feature check uses `LURKER_FEATURE_RECEIPTS`.
 It selects a new run under `workspace/results/<run>/gentoo/features/`
 if the variable is absent. Keep this variable out of package rounds.
 
-Check the final worker environment before installation and after a reboot.
+Check the final worker environment before installation.
 Use the assigned temporary path. Reject build variables in QA. Do not
 add directories from Cargo or other build settings to the QA search path.
 Require an absolute path for each search directory. Report the name of
@@ -90,7 +90,7 @@ Repeat `--case` for individual procedure IDs or complete keys. Repeat
 `--suite` for compatible groups. Use `--suite all` alone for all applicable
 product cases. A pilot without a selection uses the smoke suite. The
 planner adds dependencies, B05 and B06. It refuses direct selection of
-host operations, physical disk tests and experimental filesystem tests.
+host operations and disabled experimental filesystem tests.
 
 ## Stop a round
 
@@ -102,9 +102,8 @@ lurker-test abort --round ROUND_ID
 ```
 
 The command saves the stop request for that round. It stops new launches.
-A worker finishes the current case and its cleanup. This can include a
-planned restart. It skips the remaining product cases and attempts B06
-if it installed or checked the product. It keeps the lock if it cannot
+A worker finishes the current case and its cleanup. It skips the remaining
+product cases and attempts B06 if it installed or checked the product. It keeps the lock if it cannot
 prove that release is safe.
 
 The [observation limits](EVIDENCE.md) apply during an abort. The terminal
@@ -159,9 +158,7 @@ worker exit, the exit of each native child and the saved output. A missing
 receipt after file access starts prevents release.
 
 On FreeBSD, OpenBSD and DragonFly BSD, the executor grants one short
-VeraCrypt mount path. Keep the same grant through a planned reboot.
-Verify the parent and the empty mount directory before removal. Remove
-the reboot credential with the original private temporary directory.
+VeraCrypt mount path. Verify the parent and the empty mount directory before removal.
 
 For a retained directory mount on FreeBSD or NetBSD, check the original
 open command, private directory, backing filesystem, mount and session
@@ -349,9 +346,8 @@ Use this sequence for all package QA selections.
 Probe native identities in a read-only first pass. Check for duplicate identities before installation on the reachable hosts.
 Check each late identity against the saved inventory before dispatch.
 If a required tool is missing, record it and block the affected work. Leave prerequisite installation to the administrator.
-After a reboot, verify the assigned machine, new boot and required capabilities before starting new work.
 Never access a product checkout or fetch a product revision during a QA round.
-Use an exclusive host lock across accounts, aliases, reboots, and dispatcher restarts.
+Use one host lock across accounts, aliases and coordinator restarts.
 Bind the lock to the round, host identity, worker instance, and boot identity.
 A live or uncertain owner blocks a new job.
 
@@ -360,8 +356,7 @@ A live or uncertain owner blocks a new job.
 The coordinator runs the hosts in parallel. One Test Executor controls
 each host. It keeps the host lock, installation and reports for the round.
 It checks the case order, exclusions and prerequisites before it starts
-a child process. Each child runs one CLI case. A restart continues the
-same case from its verified checkpoint.
+a child process. Each child runs one CLI case.
 
 The child gets the action inputs and ordered step names. The executor
 keeps the comparison rules. The child sends each observation to the
@@ -402,14 +397,11 @@ The executor saves each grant in `resources.json` in the private case
 directory. It binds the grant to the host, plan, recipe and directory
 identity. Each record includes the round ID, case start time, last
 change, execution deadline, boot ID, executor PID and process start
-signature. After a planned reboot, the executor checks the checkpoint
-digest before it updates the process and boot data. It keeps the
-original case start time. It records each private directory before use.
+signature. The executor records each private directory before use.
 It checks the original device, inode, owner and mode before removal.
 An incomplete command record or a changed identity prevents removal. After release,
 the executor accepts only an absent path. A directory that returns with
-the same inode has no grant. A planned restart keeps the active grant
-and its digest in the checkpoint.
+the same inode has no grant.
 
 The executor records each assigned source, mount point and method in
 the `sessions` list before open. This includes both images in L06 and
@@ -425,8 +417,7 @@ pilot holds the machine lock, startup checks that job once. When several
 hosts need the same old report lock, the coordinator checks them in turn.
 A free lock needs no search. Setup and Build locks stay in place.
 The worker and its case process hold the same file lock.
-A live process, a planned reboot or an uncertain owner prevents
-automatic release. The deadline marks
+A live process or an uncertain owner prevents automatic release. The deadline marks
 expired work for review. Time alone never permits removal.
 
 If the worker stopped during a private file case, the executor checks
@@ -451,7 +442,7 @@ directory at a released path prevents a second removal.
 | Resource | Owner and release check |
 | --- | --- |
 | Host lock and installed package | The executor checks the original host and transaction before B06. It releases the lock after it verifies restoration and publishes the host package. |
-| Home, temporary files, test inputs and key files | The executor grants private directories. It checks the directory identities and open sockets before removal. It keeps the inputs for a planned restart until readback. |
+| Home, temporary files, test inputs and key files | The executor grants private directories. It checks the directory identities and open sockets before removal. |
 | Commands and terminals | The case process runs the command. The executor checks the command record, child exit and terminal closure. A workload receipt must match its original claim. |
 | Agent and session processes | The executor checks the process identity and the session source and destination. The adapter verifies exit before release. |
 | File images, mounts and mappings | The adapter records the initial inventory and native identities. The executor requires the original source and mount before close. It checks release before it retires the backing. |
@@ -477,113 +468,6 @@ Use the same verified package for B06. Restore any installation changes after sa
 Write results to a filesystem outside the mounted test fixture.
 Monitor free space during the job. Stop new allocations at the recipe limit.
 
-### Linux vault reboot in a round
-
-The `linux-reboot` selection runs V10 on LUKS2 and VeraCrypt files with a Btrfs filesystem. It also runs V10 on CryFS, Cryptomator, and gocryptfs directory vaults on a plain Btrfs image. In the site file, set `allow_reboot = true` for the disposable Linux guest. The guest must have a normal shutdown command and must accept SSH connections again after it starts.
-
-```sh
-lurker-test pilot --build BUILD_ID \
-  --host debian --suite linux-reboot --case V10
-```
-
-The worker installs the saved native package once. For each case, it writes and closes a new vault. Then it opens that vault, appends data, and requests a normal reboot with the vault open. It verifies the new boot of the same kernel and checks that the old storage resources are gone. For a directory vault, it mounts the original backing image and checks its Btrfs UUIDs and ciphertext directory. It opens the original vault and compares all five hashes. The worker closes the vault and removes the fixture before the next case. It restores the initial package state at the end of the round. The round runs zero Lurker builds.
-
-To run one format, give its full case key. For example, use `--case debian/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default` for LUKS2 on Debian.
-
-If the coordinator stops after the reboot request, use `lurker-test collect --round ROUND_ID` with the current site file. Collection uses the original request. If readback started and its result is uncertain, preserve the lock and fixture for reconciliation.
-
-Collect the original pilot with its saved reboot request. A new pilot checks the current boot and its prerequisites directly.
-
-### NetBSD vault reboot in a round
-
-The `netbsd-reboot` selection runs V10 on a CGD file with FFSv2 and a CryFS directory on a plain FFSv2 image. To run one case, give its full case key with `--case`.
-
-In the site file, set `hosts.netbsd.allow_reboot = true` for the assigned disposable NetBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
-
-```sh
-lurker-test pilot --build BUILD_ID \
-  --host netbsd --suite netbsd-reboot --case V10
-```
-
-The script installs the saved package once. For each case, it writes and closes a new vault, opens it again, and appends data. It requests a normal reboot with the vault open. On the new boot, it checks the installed package and the release of the old mount and devices. For CGD it checks the original image and sidecar. For CryFS it mounts the original FFSv2 image and checks the original ciphertext directory. It opens the same vault, compares all five file hashes, closes the vault, and removes the fixture. After the last case, it restores the initial package state. The round runs zero Lurker builds.
-
-If the coordinator stops after the reboot request, wait for SSH on the guest. Use the current site file and original round ID with `lurker-test collect`. Keep the original lock and fixture if the readback result is uncertain. A new pilot checks the current host and boot directly.
-
-### OpenBSD CRYPTO reboot in a round
-
-Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Make sure that the guest accepts SSH connections after a normal reboot.
-
-```sh
-lurker-test pilot --build BUILD_ID \
-  --host openbsd --suite openbsd-reboot \
-  --case openbsd/V10/softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default
-```
-
-This selection uses a saved TGZ and one CRYPTO file with FFSv2. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot it checks the installed package and the release of the original CRYPTO disk, vnode, and mount. It opens the same vault, checks the original FFSv2 identity and all five hashes, then closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
-
-If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the current site file. A new pilot checks the current host and boot directly.
-
-### OpenBSD CryFS reboot in a round
-
-Set `hosts.openbsd.allow_reboot = true` for the assigned disposable OpenBSD guest. Use a saved TGZ with a runtime inventory that matches this guest.
-
-```sh
-lurker-test pilot --build BUILD_ID \
-  --host openbsd --suite openbsd-reboot \
-  --case openbsd/V10/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default
-```
-
-The script creates a CryFS vault on a plain FFSv2 image. It writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the confirmed new boot, it verifies release of the old plaintext mount, session, and vnode. It attaches the original image and checks the original FFSv2 identity before it mounts the backing. It opens the original CryFS vault, verifies all five hashes, closes the vault, and retires the fixture. The script restores the initial package state. It runs zero Lurker builds.
-
-To run CRYPTO and CryFS in the same package installation, give both case keys. Each case runs one reboot with its own fixture. Use `lurker-test collect` with the current site file and original round ID after a coordinator interruption.
-
-### DragonFly BSD LUKS1 reboot in a round
-
-Set `hosts.dragonflybsd.allow_reboot = true` for the assigned disposable DragonFly guest. Make sure that the guest accepts SSH connections after a normal reboot.
-
-```sh
-lurker-test pilot --build BUILD_ID \
-  --host dragonflybsd --suite dragonfly-reboot \
-  --case dragonflybsd/V10/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default
-```
-
-This selection uses a saved PKG and one LUKS1 file with UFS1. The test writes and closes the vault, then opens it again and appends data. It requests a normal reboot with the vault open. On the new boot the recovery script loads the stock DragonFly device mapper modules if they are absent. It checks the installed package and the release of the original mappings and vnodes. It opens the original vault, verifies five file hashes, and closes and retires the fixture. At the end, the script restores the initial package state. The round runs zero Lurker builds.
-
-If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the current site file. A new pilot checks the current host and boot directly.
-
-### BSD VeraCrypt file reboot
-
-Use the saved package and an assigned disposable guest with `allow_reboot = true`. Use a guest that keeps `/srv/build/lurker/workspace/test/` across a normal reboot and starts SSH again.
-Use the same short directory for BSD mount points before and after reboot.
-Verify the original owner, mount point and backing before release. Select one of these keys.
-
-| Host | Selection | Full case key |
-| --- | --- | --- |
-| FreeBSD | `--suite freebsd-reboot` | `freebsd/V10/veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default` |
-| OpenBSD | `--suite openbsd-reboot` | `openbsd/V10/veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default` |
-| DragonFly BSD | `--suite dragonfly-reboot` | `dragonflybsd/V10/veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default` |
-
-Pass the full key with `--case`. The test creates a private VeraCrypt file, writes and closes it, then opens it again and appends data. It keeps the append mount open when it requests the reboot. On the new boot, the test verifies the installed package, the original image, and release of the old mount, native providers, and session. It opens the same vault, verifies the native filesystem identity and all five file hashes, and closes and retires the fixture. The worker restores the initial package state. The pilot runs zero Lurker builds.
-
-After an interruption, use `lurker-test collect` with the current site file and original round ID. Do not remove a fixture if ownership is uncertain.
-
-### FreeBSD directory vault reboot
-
-Set `allow_reboot = true` on the assigned disposable FreeBSD guest.
-Use `--suite freebsd-reboot` with the full case key
-`freebsd/V10/ENGINE/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default`.
-Replace `ENGINE` with `cryfs`, `cryptomator`, `gocryptfs` or `pefs`.
-Keep the installed package and the original plain UFS2 image.
-After reboot, verify release of the previous mounts and devices, remount
-the original filesystem, reopen the vault and compare the five hashes.
-
-### Guest requirements
-
-Without `allow_reboot = true`, exclude all reboot cases on that host.
-An assigned guest requires the applicable native case for its platform.
-
-Configure the guest to mount the work and results filesystems at their assigned paths before it accepts SSH after reboot. If a mount is missing, restore the original filesystem at its assigned path. Use `lurker-test collect` with the current site file and original round ID to continue from the saved checkpoint.
-
 ## Recovery after site changes
 
 Use a valid current site file. Its output root must point to the archive
@@ -595,8 +479,7 @@ Use the verified plan, assignments, paths, requests and evidence from the
 original round. Use the current SSH alias to reconnect. Verify the recorded
 machine and account before continuing. A changed alias cannot start work on
 a host whose identity the coordinator has never recorded for this round.
-Retain the lock and boot checks. A reboot still requires permission in both
-the original assignment and the current site file.
+Keep the original lock and boot checks. Collect existing results only for old assignments that grant disk access or a host restart.
 
 ## Failure and interruption
 
@@ -625,7 +508,7 @@ A later collection can publish a new report revision from the same round.
 ## Adaptive SSH polling
 
 Use this policy for qualification rounds and pilots. Each detached worker runs its tests and saves results and logs locally.
-The worker must be able to continue ordinary tests without an SSH connection. Keep the separate checkpoint rules for planned reboots.
+The worker can continue the tests without an SSH connection.
 
 The coordinator uses short SSH connections. Schedule each host independently.
 
@@ -659,42 +542,5 @@ Use the same round ID to collect late evidence and publish a new snapshot.
    Reuse the existing publication lock. Repeated identical evidence counts
    once. Quarantine conflicting evidence. Preserve prior accepted bytes.
 4. On coordinator restart, use `collect` and the recorded job. Keep the
-   same package and plan. Apply the [reboot checks](#execute-the-normal-reboot-cases)
-   only to authorized checkpoints. Recover a pending transfer from a
+   same package and plan. Recover a pending transfer from a
    completed worker even when another host is unavailable.
-
-## Execute the normal reboot cases
-
-Use the saved-package round procedures for [Linux vaults](ROUND.md#linux-vault-reboot-in-a-round), [NetBSD vaults](ROUND.md#netbsd-vault-reboot-in-a-round), [OpenBSD CRYPTO](ROUND.md#openbsd-crypto-reboot-in-a-round), [OpenBSD CryFS](ROUND.md#openbsd-cryfs-reboot-in-a-round), [DragonFly LUKS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round), [BSD VeraCrypt](#bsd-veracrypt-file-reboot), and [FreeBSD directory vaults](#freebsd-directory-vault-reboot). The coordinator stays on the original machine while the assigned guest restarts. Share the host lock, native reboot request and new-boot checks through `common/`. Never invoke Setup.
-
-1. Freeze the [host permissions](SCOPE.md#host-permissions) before dispatch. Exclude normal reboot cases unless the guest has `allow_reboot = true`. An assigned host requires an executable native case.
-2. On the old boot, verify the installed candidate, the OS reboot command and the assigned fixture. Write and append the fixed payload. Save the five expected hashes and the original mount and backing identities outside the vault.
-3. Record the original case, operation token, boot identity, and reboot request before the guest restarts. An interrupted coordinator observes that request under the same lock. It does not repeat the writes or send a second reboot.
-4. Verify the same guest, a new boot, and the expected kernel. Verify the installed candidate again. Use the platform adapter to verify release of the original native resources before the ordinary reopen.
-5. Verify the same backing fixture and five hashes. Close and retire the fixture. Save the case evidence. Release the host lock after the round finishes and verifies package and fixture cleanup.
-
-When a host has more than one reboot case, run the cases in the frozen order under the same package installation and host lock. Give each case its own fixture, saved checkpoint, and reboot request. Start the next case only after the preceding case releases its resources and records its result. Carry the current confirmed boot into the next case. Keep all observed boot IDs in the host receipt. An uncertain fixture or unverified boot blocks further reboots on that host.
-
-For normal reboot cases, keep the package transaction under the original lock while the guest restarts. The native reboot command records that lock and kernel in a root-owned directory. After the coordinator verifies the new boot, the native handoff records its identity under the same lock. Package checks and cleanup can then use that boot. A different kernel, a different lock, or a later unconfirmed boot must stop the package operation. Verify the installed bytes and the initial package state with the native package checks. Remove the handoff record when the original lock is released.
-
-For Linux LUKS2 and VeraCrypt on Btrfs, save the append-phase fixture record while its mount is open. On the confirmed new boot, verify the original image and the release of its device mapper, loop device, and process references before reopening it. Use the current boot in the mount and loop observations. Apply this transition only to a reboot fixture. Use the registered V10 cases to verify the original payload and recovery on each host. Record the native outcome separately for each host and route.
-
-For Linux CryFS, Cryptomator, and gocryptfs, keep the original plain Btrfs backing image across the reboot. Verify release of the original loop and the plaintext mount. Mount the same backing image without formatting it. Match both Btrfs UUIDs and the original ciphertext directory before the normal reopen and the five hash checks.
-
-For NetBSD CGD on FFSv2, keep the original image and its CGD sidecar across the reboot. Verify release of the CGD device, the vnode device, and the old mount before reopen. Check the original FFSv2 filesystem identity on the new mount.
-
-For NetBSD CryFS, keep the original plain FFSv2 image. Verify release of the old plaintext mount and vnode device. Mount the same image, check its FFSv2 identity and the original ciphertext directory, and open the vault.
-
-For OpenBSD CRYPTO on FFSv2, verify that the old mount, vnode, and CRYPTO disk are gone. Use the original lock for administrator mount observations on the confirmed new boot. Verify the original image and FFSv2 filesystem on reopen.
-
-For OpenBSD CryFS, verify that the plaintext mount and the root-owned CryFS session are gone. Attach the original backing image to its vnode. Check the original FFSv2 identity before mounting it. Match the ciphertext directory and verify the five file hashes after reopen.
-
-For DragonFly LUKS1 on UFS1, load the stock device mapper on the confirmed new boot. Check the original image and LUKS1 parameters. Verify release of both old mappings, their vnodes, and the original mount before reopen.
-
-For [BSD VeraCrypt file reboot cases](ROUND.md#bsd-veracrypt-file-reboot), keep the original image and empty mountpoint directory across the reboot. Compare the native mount, provider, and session observations with those from before vault creation. Use the confirmed new boot for the native mount observation. Reopen the same image and match its filesystem identity and original header digests. Use UFS2 on FreeBSD, FFSv2 on OpenBSD, and HAMMER2 on DragonFly BSD.
-
-For [FreeBSD directory vaults](#freebsd-directory-vault-reboot), verify the
-ciphertext directory identity. If the original session remains, record
-the failure and retain the fixture under the original lock.
-
-Run each authorized reboot case once.

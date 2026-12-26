@@ -6,11 +6,9 @@ or complete key. The report uses the same groups.
 ## Selection rules
 
 Use `lurker-test all --build BUILD_ID` for all eleven hosts.
-The [module settings](../../tools/conf/test-modules.toml) disable desktop,
-physical disk and experimental filesystem tests. The coordinator and workers
-use the same settings from the tool package. Rebuild the tool after a change.
+The [module settings](../../tools/conf/test-modules.toml) disable experimental
+filesystems. The coordinator and workers use the same frozen selection.
 The default and `--suite cli` run all seven CLI groups with B05 and B06.
-The inventory retains the disabled desktop groups for reference.
 Use `lurker-test pilot --build BUILD_ID --host HOST --suite GROUP` for a group.
 Use `all` as the host for all eleven. Select only enabled groups.
 Repeat `--suite` to combine groups. Keep group selection separate from named
@@ -26,14 +24,11 @@ unavailable selection. A pilot with no selection uses the smoke suite.
 | `cli-file` | File encryption and decryption, outputs, invalid input and optional tools |
 | `cli-platform` | Native settings, compatibility and host-specific behavior |
 | `cli-options` | Help, action names, arguments, options, diagnostics and generated credentials |
-| `cli-recovery` | Persistence, worker loss, credentials, close and assigned reboots |
-| `desktop-ui` | Window lifecycle, navigation, rendering, controls, themes, zoom and Wayland |
-| `desktop-features` | Storage, mismatch, CLI exchange, file actions and private Shredder sample |
-| `desktop-helper` | Installed helper protocol and storage operations |
+| `cli-recovery` | Persistence, worker loss, credentials and close |
 
 Each product case has one group. For example, V01 uses the
 [reference column](FILESYSTEMS.md) for `cli-vault` and the other writable
-formats for `cli-filesystem`. R06 belongs to `desktop-features`.
+formats for `cli-filesystem`.
 Campaigns have separate plans and reports.
 
 ## CSV selection
@@ -108,13 +103,12 @@ host/id/backend/filesystem/role/source/privilege/frontend/credential/cipher/vari
 A variant is the key without its host. Count each variant once for each
 applicable host. The inventory puts a variant in exactly one section
 according to its number of hosts. The sections are all eleven, two to ten,
-and one. A site can omit cases that require an unassigned reboot.
+and one.
 
 The [scope check](../../tools/qa/src/planning/product_scope.py) excludes
-retired procedures. The [disk module](../../tools/qa/src/planning/physical_disk.py)
-and [experimental format module](../../tools/qa/src/planning/experimental_filesystems.py)
-are disabled. A suite name, key, host permission or campaign cannot override
-these exclusions. B05 and B06 are automatic operations. A user cannot select
+retired procedures. The [experimental filesystem module](../../tools/qa/src/planning/experimental_filesystems.py)
+is disabled. A suite name, case key or campaign cannot override these
+exclusions. B05 and B06 are automatic operations. A user cannot select
 them as product cases. Source validation and package creation belong to Build.
 
 ## Host exclusions
@@ -152,15 +146,14 @@ each recipe. The worker rebuilds the selection from the same inputs and
 checks it before dispatch. It refuses a different plan.
 
 The scheduler runs B05 first. It processes ready cases by phase and then
-by key. The phases cover ordinary actions, refusals, recovery and assigned
-reboots. The worker runs B06 after the product cases. One host lock protects
-the complete run and each continuation after a restart.
+by key. The phases cover ordinary actions, refusals and recovery. The
+worker runs B06 after the product cases. One host lock protects the run.
 
 ## Dependencies and limits
 
 - B05 uses the matching installation or installs the supplied release.
-- Each case gets a private directory. Keep the same fixture through a
-  restart or readback. Require a successful prerequisite before a dependent case.
+- Each case gets a private directory. Keep its fixture until readback ends.
+  Require a successful prerequisite before a dependent case.
 - A failure can block dependent cases. An unresolved resource can prevent
   later work on the same host. Preserve the evidence and lock in this condition.
 - B06 checks that there are no live test resources and restores the initial

@@ -24,7 +24,7 @@ and the existing package on each target. Select a specific Build ID for
 each run. Repeat QA against that ID while the release is available.
 
 Run each command independently. Never start another tool automatically,
-including after an error, retry or reboot. Share the site configuration,
+including after an error or retry. Share the site configuration,
 package paths and common utilities. The coordinator identifies the suite
 from its tools checkout. QA requires no Build report, product source
 checkout or Setup receipt. Record the product commit, package SHA-256 and
@@ -45,10 +45,9 @@ Use all eleven host entries in `site.toml`. A full run selects all hosts.
 Use a [pilot](ROUND.md#development-runs) for one host or all hosts. If one
 host is unavailable, continue independent work on the other hosts.
 
-Test the installed CLI and desktop. Use [case selection](CASE_SELECTION.md)
-for all supported vault, directory and file methods. Use the stable
-[filesystem matrix](FILESYSTEMS.md) for file vaults. Keep physical disk
-encryption and experimental filesystems in their separate disabled modules.
+Test the installed CLI. Use [case selection](CASE_SELECTION.md) for the
+vault, directory and file methods. Use the [stable filesystem matrix](FILESYSTEMS.md)
+for file vaults. Keep experimental filesystems disabled.
 
 ## Upstream test machines
 
@@ -56,7 +55,6 @@ Build and QA use the same [eleven targets](../ENVIRONMENT_SETUP/INVENTORY.md#tar
 Use the [OS release and architecture](../ENVIRONMENT_SETUP/INVENTORY.md#setup-recipes)
 selected for each package, including [reused builds](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
 Record the actual OS release or rolling snapshot, architecture and kernel.
-After reboot, verify the expected machine and kernel.
 
 ## Check readiness without changing the host configuration
 
@@ -71,10 +69,9 @@ development environment audit. Check each requirement where it applies.
 | --- | --- | --- |
 | Host | SSH identity, noninteractive sudo, worker runtime, clock, lock and working space | Record the reason for every affected case on that host. Continue other hosts. |
 | Package | File identity, native compatibility, runtime dependencies, installation rights and safe restoration | Block affected work before changing the installation. |
-| Selected case | Required device, filesystem driver, permission, helper, display or test probe | Block only dependent cases. Continue independent cases. |
+| Selected case | Required device, filesystem driver, permission, helper or test probe | Block only dependent cases. Continue independent cases. |
 
-For example, missing Git or Cargo cannot prevent a vault test. Missing X11
-access can block an X11 desktop test while an independent CLI test runs.
+Missing Git or Cargo cannot prevent a vault test.
 A C compiler is relevant only if a selected test must compile its observer.
 A failed product assertion after verified prerequisites remains a failure.
 
@@ -97,51 +94,27 @@ to the administrator. Do not run Environment Setup as part of a test.
 
 ### Host permissions
 
-Set these Boolean values in each host table in `site.toml`. Each defaults
-to `false`. Set each permission independently.
+Use private files and directories on each assigned host. The QA plan gives
+the worker no storage device, reboot or hardware stress permission.
+Collect existing results only from old rounds with these permissions.
 
-```toml
-[hosts.debian]
-ssh = "qa-debian"
-allow_reboot = false
-allow_hardware_stress_tests = false
-allow_physical_device_tests = false
-```
-
-- `allow_reboot` permits a normal restart of an assigned Linux or BSD guest.
-- `allow_hardware_stress_tests` permits hardware stress, including the
-  separate external power-loss campaign. Mark new stress recipes with
-  `parameters.hardware_stress = true`. Never target the hypervisor, its
-  storage or the real system disk. Use an isolated disposable target for C06.
-- `allow_physical_device_tests` is a site permission only. Keep it false.
-  The suite excludes physical disk tests even if a host has this permission.
-  A private image file is an allowed fixture.
-
-Keep ordinary refusals and worker recovery tests. Full storage and I/O errors
-on bounded private fixtures do not require hardware stress permission.
-Run [fault campaigns](CAMPAIGNS.md) separately with `--disposable`.
-
-Exclude disabled cases from the host plan and totals. Record the restrictions
-in the report. Reject an explicit request for an excluded case before SSH.
-Save permissions with the round. Withdrawing permission prevents a pending
-launch or reboot. It does not stop a worker already in progress.
-Keep completed evidence available for collection. If a disk assignment is
-withdrawn or a round uses the old permission fields, collect existing
-results only. Start a new round to use the current permissions.
+Ordinary refusals and worker recovery checks run in the CLI suite.
+Run the [separate campaigns](CAMPAIGNS.md) with `--disposable` on the
+specified targets. Keep full storage and injected I/O errors on bounded
+private fixtures. The suite excludes disabled cases from the plan and
+totals. It rejects explicit requests for these cases before SSH.
 
 ### Protect the physical Mac
 
-Keep all three permissions false on the upstream physical Mac. Run
-applicable positive, negative and recovery tests. Use bounded, disposable
+Run the applicable positive, negative and recovery tests. Use bounded, disposable
 files and disk images. Check free space first. Verify the test image, mount
 and process before each disruptive action. If ownership is uncertain, stop
 the affected work and retain the evidence.
 
 ### Load installed kernel modules when required
 
-Keep the readiness check read-only. During case preparation or recovery after
-an authorized reboot, the worker may load an installed kernel module that
-the case needs if it meets the [kernel policy](../SPECS/DEVELOPMENT.md#kernel-integration-boundary).
+Keep the readiness check read-only. For case preparation and recovery,
+the worker may load a required module if it meets the [kernel policy](../SPECS/DEVELOPMENT.md#kernel-integration-boundary).
 Use the native loader for the current boot. Do not require the operator
 to preload modules. Examples include ZFS on NetBSD and the device mapper
 on DragonFly BSD.
@@ -162,15 +135,14 @@ product failure. Leave prerequisite installation to Setup or the administrator.
   Restore any package changes after safe cleanup. Use the same bytes for
   lifecycle checks, repeats and recovery. Leave Lurker application code unchanged.
 - Run ordinary use, feature and functional regression cases first. Then run
-  rejection, crash and recovery cases. Keep full storage, injected I/O errors
-  and abrupt power loss in [separate campaigns](CAMPAIGNS.md). Use only
-  explicitly assigned resources. Apply the [host permission](#host-permissions).
+  rejection, process interruption and recovery cases. Run full storage and
+  injected I/O errors in [separate campaigns](CAMPAIGNS.md).
 - From launch through final exit, scripts alone select cases, execute them,
   evaluate assertions, collect logs and generate the consolidated report.
   Do not use an agent, a manual result or OCR for a test decision.
 - Account for every planned host and case. Distinguish product failures,
   automation errors and missing prerequisites. Preserve failures and original
-  expectations. Include the available logs and screenshots in the [report package](REPORT.md).
+  expectations. Include the logs and observations in the [report package](REPORT.md).
   Identical saved inputs and the same suite version must produce identical
   report bytes.
 

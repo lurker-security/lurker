@@ -68,18 +68,10 @@ Use native mount flags for reader access. Some OpenBSD readers return ENOSYS for
 A failed writable mount on another filesystem cannot supply reader evidence.
 A missing seed blocks only its dependent imports. Never use a previous operator's vault as an input.
 
-## Device identity
+## Storage identity
 
-Use a new regular file per case. For device cases, create a disposable virtual disk.
-Use a loop device on Linux or an image attachment on the Mac.
-On BSD, use a disposable test disk with the topology required by the OS profile.
-Give the test disk a unique serial or storage UUID.
-Record the backing file, disk identity, partition identifiers, size, geometry and mount inventory.
-Recheck the complete identity immediately before each destructive operation. Refuse a changed, busy, shared or system target.
-Never select a disk by its device name alone. Never treat an existing host disk as a default fixture.
-
-Record the medium as file, virtual disk, assigned guest disk or physical sample.
-Use a physical sample only with an explicit site assignment by stable identity.
-If no safe device exists, block the device case. Continue file cases.
-Keep the virtual and physical results distinct. File results cannot fill an empty device row.
+Use a new regular file for each vault case. Use a plain scratch filesystem
+for directory encryption. Record the original file, size, mount and any
+attachment that the OS creates for the image. Verify each identity before
+use and release. Stop if the identity changes or ownership is uncertain.
 Close directory vaults before their backing mounts. Detach only a verified resource owned by this case.
