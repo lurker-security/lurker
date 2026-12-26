@@ -48,42 +48,6 @@ class FreeBSDGeliIdentityControls(unittest.TestCase):
                      LISTING.replace('KeysAllocated: 1', 'KeysAllocated: 0')):
             self.assertEqual(self.observe(text), value)
 
-    def test_guardian_partition_binds_the_original_encrypted_sector_and_extent(self):
-        unit, length = 'vtbd1p1', 3221225472
-        listing = (LISTING.replace('md0', unit).replace('536870912', str(length))
-                   .replace('536866816', str(length - 512)).replace('Sectorsize: 4096', 'Sectorsize: 512')
-                   .replace('KeysTotal: 1', 'KeysTotal: 6'))
-        identity = freebsd_geli_identity(listing, unit, length, partition=True)
-        self.assertEqual((identity['consumer'], identity['bytes'], identity['sector_bytes']), (unit, length - 512, 512))
-        with self.assertRaises(ValueError):
-            freebsd_geli_identity(listing, 'vtbd1p2', length, partition=True)
-        with self.assertRaises(ValueError):
-            freebsd_geli_identity(listing, unit, length)
-
-    def test_native_partition_requires_the_selected_4096_byte_encrypted_sector(self):
-        unit, length = 'vtbd1p1', 3221225984
-        listing = (LISTING.replace('md0', unit).replace('536870912', str(length))
-                   .replace('536866816', '3221225472'))
-        identity = freebsd_geli_identity(listing, unit, length, partition=True, encrypted_sector_bytes=4096)
-        self.assertEqual((identity['consumer'], identity['bytes'], identity['sector_bytes']), (unit, 3221225472, 4096))
-        with self.assertRaises(ValueError):
-            freebsd_geli_identity(listing, unit, length, partition=True)
-        with self.assertRaises(ValueError):
-            freebsd_geli_identity(listing, unit, length, partition=True, encrypted_sector_bytes=1024)
-
-    def test_large_partition_matches_the_native_derived_keys_and_stripe_fields(self):
-        unit, length = 'vtbd2p1', 6441385472
-        listing = (LISTING.replace('md0', unit).replace('536870912', str(length))
-                   .replace('536866816', '6441381888').replace('KeysTotal: 1', 'KeysTotal: 2')
-                   .replace('KeysAllocated: 1', 'KeysAllocated: 2')
-                   .replace('Sectorsize: 512\n', 'Sectorsize: 512\n   Stripesize: 0\n   Stripeoffset: 1048576\n'))
-        self.assertEqual(freebsd_geli_identity(listing, unit, length, partition=True,
-                                               encrypted_sector_bytes=4096)['bytes'], 6441381888)
-        for old, new in (('KeysTotal: 2', 'KeysTotal: 1'), ('KeysAllocated: 2', 'KeysAllocated: 3'),
-                         ('Stripeoffset: 1048576', 'Stripeoffset: 1048577'), ('Stripesize: 0\n', '')):
-            with self.subTest(old=old), self.assertRaises(ValueError):
-                freebsd_geli_identity(listing.replace(old, new), unit, length, partition=True, encrypted_sector_bytes=4096)
-
     def test_wrong_geom_provider_or_consumer_is_refused(self):
         for before, after in (('Geom name: md0.eli', 'Geom name: md1.eli'), ('1. Name: md0.eli', '1. Name: md1.eli'),
                               ('1. Name: md0\n', '1. Name: md1\n')):

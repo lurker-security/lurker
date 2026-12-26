@@ -259,7 +259,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_directory_refusal_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == 'freebsd-profile':
             additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
-            additions.extend(freebsd_guardian_file_recipe(backend, filesystem, "file") for backend in FREEBSD_GUARDIAN_BACKENDS
+            additions.extend(freebsd_guardian_file_recipe(backend, filesystem) for backend in FREEBSD_GUARDIAN_BACKENDS
                              for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS)
             additions.append(freebsd_reader_recipe())
             additions.extend(freebsd_geli_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))

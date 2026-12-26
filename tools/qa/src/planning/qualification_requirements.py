@@ -53,7 +53,7 @@ def other_qualification_gaps(rows):
                      for i in range(1, count + 1))
     platforms.difference_update({"netbsd/N02", "netbsd/N04", "freebsd/F02", "freebsd/F03", "freebsd/F04"})
     platforms.update({"dragonflybsd/Y08", "openbsd/O05"})
-    guardian = {guardian_case_key(backend, filesystem, "file") for backend in GUARDIAN_BACKENDS
+    guardian = {guardian_case_key(backend, filesystem) for backend in GUARDIAN_BACKENDS
                 for filesystem in GUARDIAN_FILESYSTEMS}
     dragonfly_hammer2 = {bsd_veracrypt_lifecycle_recipe('dragonflybsd', 'Y02')['key']}
     linux_ufs2 = {f"{host}/L05/luks/ufs2/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}

@@ -104,7 +104,7 @@ def recovery_inputs(target):
     python = evidence("F02", "guardian-run-command")["argv"][3]
     resources = evidence("F02", "retained-resources")["resources"]
     if (not re.fullmatch(r"/usr/local/bin/python3\.[0-9]+", python)
-            or cases["F02"]["key"] != guardian_case_key(backend, filesystem, "file")
+            or cases["F02"]["key"] != guardian_case_key(backend, filesystem)
             or cases["F02"]["status"] != "FAIL" or result["status"] != "observed"
             or result["resources_restored"] is not False or facts["mount_remaining"] is not True
             or resources != [dict(kind="freebsd-guardian-fixture", transaction=fixture, reason="protocol")]
