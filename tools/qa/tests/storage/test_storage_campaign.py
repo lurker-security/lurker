@@ -16,8 +16,7 @@ class StorageCampaignTests(unittest.TestCase):
             self.assertEqual(len(set(row["key"] for row in rows)), count + 2)
 
     def test_forbid_mixed_targets_and_unassigned_faults(self):
-        for hosts, name in ((["debian", "gentoo"], "io-error"), (["macos"], "full-storage"),
-                            (["debian"], "power-loss")):
+        for hosts, name in ((["debian", "gentoo"], "io-error"), (["macos"], "full-storage")):
             with self.assertRaises(ValueError):
                 campaign_catalog(hosts, name)
 

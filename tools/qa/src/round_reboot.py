@@ -13,11 +13,9 @@ from lurker_lab.common.transport.ssh import Identity, RemoteError, identify
 from lurker_lab.common.transport.guest_reboot import (
     capture, require_reboot_assignment, launch_locked_reboot, observe_new_boot, owner_record, same_machine,
 )
-from lurker_lab.suites.planning.permissions import require_power_target
 from .bundles import load_json
 from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.common.commands import utc_now
-from lurker_lab.suites.campaigns.power_campaign import power_key, power_recipe
 from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
 from .abort import notify, stopping
 from .progress import record_progress
@@ -76,11 +74,7 @@ def run_reboot_case(root, transport, host, request, job, checkpoint):
     result_path = local / 'result.json'
     if result_path.exists():
         return read_json(result_path)
-    if power_key(host.id, checkpoint['case_key']):
-        from lurker_lab.suites.campaigns.power_observer import observe_power_cut
-        result = observe_power_cut(transport, host, request, checkpoint, local)
-    else:
-        result = execute_worker_reboot(transport, host, request, job, checkpoint, local)
+    result = execute_worker_reboot(transport, host, request, job, checkpoint, local)
     atomic_json(result_path, result)
     return result
 
@@ -88,16 +82,10 @@ def run_reboot_case(root, transport, host, request, job, checkpoint):
 def continue_reboot_case(root, transport, host, envelope, request, state, plan, *, wait):
     terminal = state['result']
     key = terminal['case_key']
-    if power_key(host.id, key):
-        require_power_target(host)
-    else:
-        require_reboot_assignment(host)
+    require_reboot_assignment(host)
     if terminal.get('checkpoint_schema') != 2 or host.id not in WORKER_REBOOT_HOSTS:
         raise ValueError('native worker offered an unplanned reboot')
-    if plan.get('schema') == 3 and plan['round'].startswith('campaign-'):
-        supported = (power_recipe(host.id)['key'],)
-    else:
-        supported = reboot_scope_keys(host.id)
+    supported = reboot_scope_keys(host.id)
     if (terminal['host'] != host.id or terminal['round'] != plan['round'] or key not in supported
             or not any(row['key'] == key for row in plan['plan'])):
         raise ValueError('native worker offered an unplanned reboot')

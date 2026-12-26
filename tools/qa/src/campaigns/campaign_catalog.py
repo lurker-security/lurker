@@ -5,17 +5,16 @@ import hashlib
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.planning.catalog import LINUX
 from .conformance_campaign import conformance_recipe
-from .power_campaign import power_recipe
 from lurker_lab.suites.planning.qa_catalog import qa_catalog
 from lurker_lab.suites.planning.product_scope import require_product_scope
 from lurker_lab.suites.schema import plan_row
 from lurker_lab.suites.storage.storage_campaign import BACKENDS, FAULTS, campaign_recipe
 
 
-CAMPAIGNS = (*FAULTS, "sqlite", "power-loss", "cryptomator-fence")
+CAMPAIGNS = (*FAULTS, "sqlite", "cryptomator-fence")
 
 
-def campaign_catalog(hosts, campaign, *, stress_hosts=()):
+def campaign_catalog(hosts, campaign):
     if len(hosts) != 1:
         raise ValueError("select one campaign host")
     host = hosts[0]
@@ -23,11 +22,6 @@ def campaign_catalog(hosts, campaign, *, stress_hosts=()):
         from lurker_lab.suites.macos.macos_fence_campaign import fence_recipe
         catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
         recipes = [fence_recipe()]
-    elif campaign == "power-loss":
-        if host not in stress_hosts or host == "macos":
-            raise ValueError("power loss requires allow_hardware_stress_tests on a disposable Linux or BSD target")
-        recipes = [power_recipe(host)]
-        catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
     elif campaign == "sqlite":
         recipes = [conformance_recipe(host, campaign)]
         catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])

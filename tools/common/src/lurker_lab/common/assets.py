@@ -22,8 +22,6 @@ ASSETS = {"_assets/icon-manifest.json": "assets/branding/generated/manifest.json
           "_assets/linux-recovery/test-folder-io-error.py": "tools/qa/cases/test-folder-io-error.py",
           "_assets/linux-recovery/test-linux-package.py": "tools/qa/cases/test-linux-package.py",
           "_assets/linux-recovery/test-folder-backends.py": "tools/qa/cases/test-folder-backends.py",
-          "_assets/power/powerloss_case.py": "tools/qa/cases/powerloss_case.py",
-          "_assets/power/powerloss_workload.py": "tools/qa/cases/powerloss_workload.py",
           "_assets/dragonfly-platform/test-backends.py": "tools/qa/cases/test-backends.py",
           "_assets/dragonfly-platform/gocryptfs/recovery.py": "tools/qa/cases/dragonfly/recovery.py",
           "_assets/dragonfly-platform/gocryptfs/installed_product.py": "tools/qa/cases/dragonfly/installed_product.py",

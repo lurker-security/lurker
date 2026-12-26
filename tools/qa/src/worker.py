@@ -28,7 +28,6 @@ from .cases import Case, RebootCasePending
 from .linux.linux_state import linux_mount_type
 from .executor import execute_child
 from .resources import resource_conflict
-from lurker_lab.suites.campaigns.power_campaign import power_key
 from lurker_lab.common.packages import release_path, verify_package
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.planning.product_scope import require_product_scope
@@ -402,16 +401,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         if "boot" in resume["result"]:
             if resume["result"]["boot"]["after"] != identity.record() or identity.boot in boot_ids:
                 raise ValueError("native reboot result differs from the resumed boot")
-            if power_key(host.id, checkpoint["case_key"]):
-                from lurker_lab.suites.campaigns.power_event import verify_cut
-                if (host.allow_hardware_stress_tests is not True or not request["round"].startswith("campaign-")
-                        or not same_machine(before, identity) or identity.release != before.release
-                        or lock.inspect() != owner):
-                    raise ValueError("power-loss continuation lost its original target")
-                if resume["result"]["status"] != "BLOCKED":
-                    verify_cut(checkpoint, resume["result"]["event"], phase_before, identity)
-            else:
-                confirm_locked_handoff(transport, host, phase_before, lock, owner, identity)
+            confirm_locked_handoff(transport, host, phase_before, lock, owner, identity)
             boot_ids.append(identity.boot)
         elif identity != phase_before or lock.inspect() != owner:
             raise ValueError("the failed reboot case has uncertain native ownership")
@@ -561,7 +551,6 @@ def execute(request, job, *, resume=None, archive_inputs=None):
     context = {"inputs": inputs, "identity": identity, "test_in_home": host.test_in_home, "state": state, "roots": roots, "lock": owner,
                "confirmed_boot_history": tuple(boot_ids),
                "assigned_devices": (), "allow_reboot": host.allow_reboot,
-               "allow_hardware_stress_tests": host.allow_hardware_stress_tests,
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(case_root / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     if qa:
@@ -619,11 +608,6 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 if getattr(host, flag) is not True:
                     current.block("setup", {"capability": flag})
             if continuing:
-                if qa and selection.get("campaign") == "power-loss":
-                    from lurker_lab.suites.campaigns.power_worker import run_power
-                    if "boot" not in resume["result"] and resume["result"]["status"] != "BLOCKED":
-                        raise ValueError("power-loss continuation lacks a new boot")
-                    return run_power(current, context, checkpoint=checkpoint, result=resume["result"])
                 dispatch(current, context | {"reboot_result": resume["result"],
                                              "reboot_checkpoint": checkpoint["request"]})
                 return
@@ -685,9 +669,6 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             if qa and recipe["operation"] == "restore-product":
                 return restore_assignment(current, context)
             if qa and "campaign" in selection and recipe["operation"] == selection["campaign"]:
-                if selection["campaign"] == "power-loss":
-                    from lurker_lab.suites.campaigns.power_worker import run_power
-                    return run_power(current, context)
                 if selection["campaign"] == "sqlite":
                     from lurker_lab.suites.campaigns.conformance_worker import run_conformance
                     return run_conformance(current, context)

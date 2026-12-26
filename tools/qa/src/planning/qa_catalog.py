@@ -51,8 +51,7 @@ def assigned_catalog(assignments, selection, exclusions=None, *, dispatch=True):
     reboot = {name for name, host in assignments.items() if host.get("allow_reboot") is True and name != "macos"}
     if "campaign" in selection:
         from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
-        stress = {name for name, host in assignments.items() if host.get("allow_hardware_stress_tests") is True}
-        return campaign_catalog(hosts, selection["campaign"], stress_hosts=stress)
+        return campaign_catalog(hosts, selection["campaign"])
     if any((key.split("/")[1] if "/" in key else key) in {"B05", "B06"} for key in selection.get("cases", ())):
         raise ValueError("Installation and restoration are automatic. Select a product case.")
     return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, exclusions=exclusions,

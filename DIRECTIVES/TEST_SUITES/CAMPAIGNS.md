@@ -1,19 +1,17 @@
 # Separate qualification campaigns
 
 Use `--disposable` for each campaign. Confine full storage (C01) and
-I/O errors (C02) to bounded private fixtures. Abrupt power loss (C06)
-also requires [hardware stress permission](SCOPE.md#host-permissions).
+I/O errors (C02) to bounded private fixtures.
 
 Select these independently of the ordinary eleven-host round. Use the installed candidate and a disposable fixture for each method. Record the original committed bytes, requested operation, observed status, recovery method and final bytes.
 
-Use the same verified release package for ordinary storage tests and subsequent full-storage, I/O fault and crash tests on that target. Identify its digest in each campaign result. An administrator-supplied disposable copy must contain that release. Verify the installed files after restart before checking the recovered data. Keep the separate campaign result and its own fixture and cleanup records. See [candidate reuse across runs](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
+Use the same verified release package for ordinary storage tests and subsequent full-storage, I/O fault and crash tests on that target. Identify its digest in each campaign result. An administrator-supplied disposable copy must contain that release. Keep the separate campaign result and its own fixture and cleanup records. See [candidate reuse across runs](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
 
 Require explicit checks for the fault target, the observed error or exit, and the recovered committed bytes. These checks must execute under the supported interpreter settings. If a script cannot enforce them, it must stop before injecting a fault.
 
 | Campaign | Procedure and acceptance |
 | --- | --- |
 | Full backing store and I/O faults | Run `tools/qa/cases/test-folder-fault.py` for a full backing store. Run `tools/qa/cases/test-folder-io-error.py` for a native Linux I/O error. Record the operation that failed and verify the committed data after reopen. Record failed worker exits and final cleanup. Exclude DragonFly full-storage workloads. |
-| Abrupt power loss | The administrator supplies an isolated disposable host and the external power cut. The suite writes and commits test data on that host, then verifies the data after restart. Record ordinary reopen and any copied-image repair separately. |
 | Release signature | Use a disposable signing identity. Verify the signed full inventory and a single downloaded artifact. Alter a copy of the inventory and a copy of an artifact independently and require rejection. On OpenBSD verify that an unenrolled signer is rejected, the enrolled intact package is accepted, and a modified copy fails native verification. |
 | macOS Cryptomator mountpoint | On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use C07. |
 
@@ -111,50 +109,6 @@ C05 uses the following routes.
 | NetBSD | CGD |
 | OpenBSD | softraid CRYPTO |
 | DragonFly BSD | LUKS1 |
-
-## Abrupt power loss
-
-Use C06 only on an isolated disposable target with persistent work, result,
-and lock directories. Arrange the external controller first. Set
-`allow_hardware_stress_tests = true` for that target in the campaign configuration.
-Use a separate configuration for ordinary rounds. The example assumes that
-the FreeBSD entry refers to the disposable target.
-
-```sh
-lurker-test campaign --build BUILD_ID --host freebsd --campaign power-loss --disposable
-```
-
-C06 uses GELI on FreeBSD, CGD on NetBSD, softraid on OpenBSD, LUKS1 on
-DragonFly BSD and gocryptfs on Linux. It excludes macOS. It does not issue
-a shutdown, operate hardware, manage guests or invoke an external command
-to cut power. The administrator owns the controller and the assignment.
-
-1. The worker creates a vault and mounts it. It commits a file and a SQLite
-   row. It leaves a second row uncommitted and the writer active.
-2. The coordinator publishes one private
-   `campaigns/<round>/launch/<host>/reboot-<case-key-sha256>/power-ready.json`
-   under the output root. The ticket identifies the campaign, machine, boot,
-   case, writer PID, payload digest, checkpoint digest and expiry.
-3. The controller must independently verify the intended disposable machine,
-   boot, campaign, live writer command and PID. It must reject expired or
-   repeated tickets. The ticket expires 15 minutes after acknowledgement.
-   The writer has a 20-minute time limit. Times use Unix nanoseconds.
-4. After a confirmed abrupt cut, the controller must atomically publish
-   `power-event.json` beside the ticket before it restarts the target.
-   Supply exactly four fields. Set `ticket_sha256` to the lowercase SHA-256
-   digest of the original ticket bytes, `event` to `abrupt-power-off`,
-   `workload_alive` to true and `cut_ns` to the measured integer cut time.
-   The controller is a trusted source of event evidence. The digest binds
-   the event to a ticket. It does not authenticate the controller.
-5. The coordinator checks the original lock, machine, kernel and new boot.
-   No event or a new boot without evidence blocks readback. Keep the
-   fixture and lock for review if ownership or cleanup is uncertain.
-   Never supply a hand-written event or infer a power cut from an SSH error.
-6. The worker verifies the installed files. It opens the vault normally,
-   copies the database and available WAL and SHM files before SQLite opens
-   them, checks both committed hashes and database integrity, checks that
-   the second row is absent and closes the vault. Report the sizes and hashes of the copied files.
-   Keep any repair attempt separate.
 
 ## Release signature console procedure
 

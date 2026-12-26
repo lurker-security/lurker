@@ -151,10 +151,10 @@ class NativeWorkerControlTests(unittest.TestCase):
         release(self.fixture.site.roots["package_root"])
         linux = self.identity
         self.fixture.site.hosts["debian"] = replace(self.fixture.site.hosts["debian"],
-                                                    allow_reboot=False, allow_hardware_stress_tests=True)
+                                                    allow_reboot=False)
         for identity, campaign, expected in ((linux, "sqlite", 3),
                                              (linux, "io-error", 5),
-                                             (linux, "power-loss", 3), (linux, "full-storage", 8)):
+                                             (linux, "full-storage", 8)):
             with self.subTest(campaign=campaign):
                 self.identity = identity
                 self.job = self.root / campaign

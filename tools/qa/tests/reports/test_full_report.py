@@ -58,7 +58,7 @@ class PortableReportTests(unittest.TestCase):
             left, right = root / "a", root / "b"
             path = left / "supplemental/T01/coordinator/example.json"
             atomic_json(path, {"status": "FAIL", "report_note": "<script> & ø"})
-            atomic_json(right / "supplemental/power-loss/freebsd/probe.json", {"status": "PARTIAL"})
+            atomic_json(right / "supplemental/sqlite/freebsd/probe.json", {"status": "PARTIAL"})
             with patch("lurker_lab.suites.reports.full_report.report_scope", return_value={}):
                 page = publish_full_report([left, right], root / "combined")
                 data = page.read_bytes()

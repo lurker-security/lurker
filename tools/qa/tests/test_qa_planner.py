@@ -183,9 +183,6 @@ class PackagePlannerTests(unittest.TestCase):
             root = Path(directory)
             site = load_site(Path(__file__).resolve().parents[2] / "common/tests/fixtures/local-site.toml")
             site = replace(site, output_root=root / "output")
-            with self.assertRaisesRegex(ValueError, "allow_hardware_stress_tests"):
-                prepare_qa(site, BUILD, pilot="debian", campaign="power-loss")
-            self.assertFalse(site.output_root.exists())
             package = release(site.roots["package_root"], ["debian"]) / "debian/fixture.deb"
             archive = prepare_qa(site, BUILD, version=tool_identity(), pilot="debian", campaign="full-storage")
             self.assertEqual(archive.parent, site.output_root / "test/campaigns")

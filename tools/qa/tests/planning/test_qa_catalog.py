@@ -163,16 +163,6 @@ class PermissionSelection(unittest.TestCase):
         self.assertEqual(list(required_permissions(dict(recipe, fixture="physical-sample"))),
                          ["allow_hardware_stress_tests", "allow_physical_device_tests"])
 
-    def test_normal_reboot_and_storage_faults_do_not_authorize_power_loss(self):
-        hosts = {"debian": {"allow_reboot": True}}
-        for name in ("full-storage", "io-error"):
-            _, rows = assigned_catalog(hosts, {"campaign": name})
-            self.assertTrue(rows)
-        with self.assertRaisesRegex(ValueError, "allow_hardware_stress_tests"):
-            assigned_catalog(hosts, {"campaign": "power-loss"})
-        _, rows = assigned_catalog({"debian": {"allow_hardware_stress_tests": True}}, {"campaign": "power-loss"})
-        self.assertIn("C06", {row["id"] for row in rows})
-
     def test_explicit_disabled_case_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "allow_reboot"):
             assigned_catalog({"debian": {"allow_hardware_stress_tests": True}}, {"cases": ["V10"]})
