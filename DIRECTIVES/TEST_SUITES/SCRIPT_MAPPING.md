@@ -22,7 +22,7 @@ The destination identifies the required evidence class. Review each assertion be
 | dragonfly-filesystem-imports | Y01–Y08. Use admitted native routes and the active patches. Research imports give no writable credit. |
 | folder-fault | Separate bounded fault campaign. Run only on an assigned disposable target. |
 
-Build owns the Linux Cargo launchers and the optional DragonFly CryFS and macOS FUSE-T checks in `tools/build/checks/`.
+Build owns the Linux Cargo launchers and the optional DragonFly CryFS and macOS FUSE-T checks in `tools/build/standalone/`.
 Environment owns the macOS and NetBSD driver controls in `tools/environment/tests/`.
 Run these separately from installed package QA.
 

@@ -10,9 +10,9 @@ cargo test --manifest-path lurker/Cargo.toml -p lurker-core --test keyslots_nati
 cargo build --manifest-path lurker/Cargo.toml -p lurker-cli -p lurker-helper
 python tools/qa/cases/test-credentials.py lurker/target/debug
 # Linux: keyfile create/mount/persistence matrix using disposable loops and files
-./tools/build/checks/test-linux-core.sh keyfile_round_trips
+./tools/build/standalone/test-linux-core.sh keyfile_round_trips
 # Linux: run as your normal user after building the userspace helpers
-./tools/build/checks/test-linux-userspace.sh
+./tools/build/standalone/test-linux-userspace.sh
 # macOS: native create/mount/remount/error tests using disposable files
 cargo test --manifest-path lurker/Cargo.toml -p lurker-core --test macos_native -- --ignored --test-threads=1
 cargo test --manifest-path lurker/Cargo.toml -p lurker-helper --test macos_native -- --include-ignored --test-threads=1

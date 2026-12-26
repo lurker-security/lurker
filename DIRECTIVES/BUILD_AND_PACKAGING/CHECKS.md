@@ -61,7 +61,7 @@ The inactive DragonFly Y03 recipe uses `freeze.py` and `build.py` in
 `tools/build/backends/dragonfly/`. The native adapter, patches,
 ABI probe and Go tests stay in `lurker/native/folder/gocryptfs/dragonfly/`.
 
-The separate OpenBSD checks in `tools/environment/scripts/openbsd/`
+The separate OpenBSD checks in `tools/environment/standalone/openbsd/`
 use an unprivileged login. Give `run-controls.py` and `build-flush-host.py`
 the adapted LKL source directory with `--baseline`, the expected SHA-256 of
 `tools/lkl/liblkl.a` with `--library-sha256`, and a new `--output` directory.
