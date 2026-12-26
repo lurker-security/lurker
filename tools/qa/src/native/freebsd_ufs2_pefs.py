@@ -93,7 +93,7 @@ def main():
     login = pwd.getpwnam(args.login)
     if login.pw_uid == 0:
         parser.error("Use a non-root test login")
-    script = Path(__file__).with_name("test-filesystem-cli.py").absolute()
+    script = Path(__file__).with_name("filesystem_cli.py").absolute()
     binary = Path("/usr/local/bin/lurker")
     root = args.root.absolute()
     for path in (script, binary, root):

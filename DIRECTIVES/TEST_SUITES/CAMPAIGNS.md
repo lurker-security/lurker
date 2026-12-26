@@ -11,7 +11,7 @@ Require explicit checks for the fault target, the observed error or exit, and th
 
 | Campaign | Procedure and acceptance |
 | --- | --- |
-| Full backing store and I/O faults | Run `tools/qa/cases/test-folder-fault.py` for a full backing store. Run `tools/qa/cases/test-folder-io-error.py` for a native Linux I/O error. Record the operation that failed and verify the committed data after reopen. Record failed worker exits and final cleanup. Exclude DragonFly full-storage workloads. |
+| Full backing store and I/O faults | Use `full-storage` for C01 and `io-error` for C02 on Linux. Record the operation that failed and verify the committed data after reopen. Record failed worker exits and final cleanup. Exclude DragonFly full-storage workloads. |
 | Release signature | Use a disposable signing identity. Verify the signed full inventory and a single downloaded artifact. Alter a copy of the inventory and a copy of an artifact independently and require rejection. On OpenBSD verify that an unenrolled signer is rejected, the enrolled intact package is accepted, and a modified copy fails native verification. |
 | macOS Cryptomator mountpoint | On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use C07. |
 

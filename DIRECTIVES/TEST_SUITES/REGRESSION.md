@@ -24,9 +24,9 @@ Do not treat a missing mount row as proof of a successful backend exit.
 For R07, cancel during a fresh create prompt. Test invalid unlock against an existing closed fixture.
 For R08, include zero and newline bytes in the keyfile. Use a private file with restrictive permissions.
 
-Use `tools/qa/cases/test-backends.py` for the application and terminal workloads.
+The [SQLite campaign](../../tools/qa/src/native/sqlite_campaign.py) checks persistence on the installed CLI.
 Use the [Linux R03 recipe](../../tools/qa/src/linux/linux_folder_recovery.py)
-for the expected results. The [SQLite writer](../../tools/qa/cases/test-folder-crash.py)
+for the expected results. The [SQLite writer](../../tools/qa/src/native/sqlite_writer.py)
 reports the sizes of the files after the commit.
 Run real mount and process controls in the assigned host environment.
 Use only generated profiles and credentials. Never open the operator's browser profile, keyring or application database.

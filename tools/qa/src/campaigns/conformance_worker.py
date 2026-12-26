@@ -13,7 +13,7 @@ from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 def campaign_args(case, inputs, identity, cli):
-    script = stage_scripts(inputs, case.work, "dragonfly-platform", ("test-backends.py",))
+    script = stage_scripts(inputs, case.work, ("sqlite_campaign.py",))
     extra = ["--backend", case.recipe["parameters"]["backend"]]
     prefix = [] if case.recipe["privilege"] == "login-user" else [identity.sudo, "-n", "--"]
     scratch = "/srv/build/lurker/protected/lab" if prefix else str(case.work)

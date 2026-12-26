@@ -7,9 +7,9 @@ import time
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cases"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/native"))
 
-spec = importlib.util.spec_from_file_location("filesystem_cli", Path(__file__).resolve().parents[2] / "cases/test-filesystem-cli.py")
+spec = importlib.util.spec_from_file_location("filesystem_cli", Path(__file__).resolve().parents[2] / "src/native/filesystem_cli.py")
 suite = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(suite)
 

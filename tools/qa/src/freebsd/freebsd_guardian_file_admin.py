@@ -21,8 +21,8 @@ from lurker_lab.suites.linux.linux_guard import save_record
 from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
 
 
-OBSERVER = "freebsd-platform/test-freebsd-guardian-close.py"
-SCRIPTS = (OBSERVER, "bsd-readers/test-filesystem-cli.py", "bsd-readers/native_mount_snapshot.py")
+OBSERVER = "freebsd_guardian_close.py"
+SCRIPTS = (OBSERVER, "filesystem_cli.py", "native_mount_snapshot.py")
 FIXTURE_ROOT = "/srv/build/lurker/protected/lab/freebsd-guardian-fixtures"
 GUARDIAN = "/usr/local/libexec/lurker/filesystems/lklfuse-host-guardian"
 FILE_SIZES = {"xfs": "0.5", "btrfs": "4"}
@@ -168,7 +168,7 @@ def administer_guardian_file(request):
         login = ["/usr/local/bin/sudo", "-n", "-u", account.pw_name, "--", "/usr/bin/env",
                  "HOME=" + str(scratch / "home"), "TMPDIR=" + str(scratch / "tmp"), sys.executable]
         filesystem = request["filesystem"]
-        argv = [*login, "-E", "-s", "-B", str(directory / "test-filesystem-cli.py"),
+        argv = [*login, "-E", "-s", "-B", str(directory / "filesystem_cli.py"),
                 "--root", str(scratch / "work"), "--mountpoint", str(target), "--binary", CLI, "--sudo-cli",
                 "--commit", request["product_commit"], "--pdf", str(directory / "bitcoin.pdf"),
                 "--backend", request["backend"], "--filesystem", filesystem, "--size-gb", FILE_SIZES[filesystem],

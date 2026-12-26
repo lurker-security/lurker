@@ -91,51 +91,11 @@ F05 uses a writable UFS2 work root and FUSE access for the assigned login. It ho
 
 For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
 On uncertain close, preserve the mount, guardian and provider evidence.
-Verify the [guardian prerequisites](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for the XFS and Btrfs file cases. Use `tools/qa/cases/test-freebsd-filesystem-imports.py` for readers and `tools/qa/cases/test-filesystem-cli.py` for directory cases on prepared plain mounts.
-
-For the F02 file cases, put `tools/qa/cases/test-freebsd-guardian-close.py` in an administrator-owned directory with a protected `scratch` subdirectory. Give the test login separate private work and mount directories below `scratch`. Use the verified native package and the fixed PDF. Run this command as the assigned login.
-
-```sh
-python3 /absolute/path/to/test-filesystem-cli.py \
-  --binary /usr/local/bin/lurker --commit "$product_commit" --sudo-cli \
-  --backend "$backend" --filesystem "$filesystem" --size-gb "$size_gb" \
-  --root "$work" --mountpoint "$mountpoint" --pdf "$bitcoin_pdf" \
-  --freebsd-guardian-close /absolute/path/to/test-freebsd-guardian-close.py
-```
+Verify the [guardian prerequisites](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for XFS and Btrfs. The executor stages the [guardian observer](../../../tools/qa/src/native/freebsd_guardian_close.py) and the filesystem worker in a protected directory.
 
 Run GELI and VeraCrypt separately for each filesystem. Use `0.5` for XFS and `4` for Btrfs. For each close, the observer checks the live marker-5 guardian and its mapped provider. It holds the original status file open while the installed CLI closes the vault. It checks terminal state, worker exit zero, provider release, and session removal.
 
-For the independent V03 reader, use an assigned FreeBSD guest with the verified native package and FUSE access. Put an administrator-owned copy of the import script beside its support scripts. Supply the raw APFS image and its receipt from the native formatter. Use a private scratch directory on the assigned host.
-
-```sh
-sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-filesystem-imports.py \
-  --binary /usr/local/bin/lurker --root /absolute/path/to/scratch --commit "$product_commit" \
-  --backends veracrypt --filesystems apfs --apfs-seed "$apfs_image" --apfs-receipt "$apfs_receipt"
-```
-
-The script checks the image extent and hash before it writes the seed to the test container. It checks the hashes of `bitcoin.pdf` and `page.txt` through the installed reader. It requires a read-only mount and a refused file creation. It compares the native mounts and memory disks after close.
-
-For F04, use the verified native package and an administrator-owned copy of `tools/qa/cases/test-freebsd-ufs2-pefs.py` beside `test-filesystem-cli.py` and its support scripts. Use a protected scratch directory that the assigned SSH login can traverse.
-
-```sh
-sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-ufs2-pefs.py \
-  --root /absolute/path/to/scratch --login "$login" --commit "$product_commit" --pdf "$bitcoin_pdf"
-```
-
-For F03, put `tools/qa/cases/test-freebsd-cryfs-backing.py` beside the F04 script and its support scripts. Use the same scratch directory, test login, product revision, and fixed PDF. Install the native NTFS and exFAT tools before you start.
-
-```sh
-sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-cryfs-backing.py \
-  --root /absolute/path/to/scratch --login "$login" --commit "$product_commit" --pdf "$bitcoin_pdf"
-```
-
-The script checks that the installed FreeBSD CryFS patch list is empty. It formats and mounts each plain backing in a separate memory disk. It runs installed CryFS as the test login. It retires the first native backing before it starts the second one.
-
-For F05, run `tools/qa/cases/test-freebsd-cryptomator-busy.py` as the assigned login with the verified native package. Put `mount-probe.c` from `tools/qa/cases/` beside the script and its support scripts. Use a private scratch directory and the fixed PDF.
-
-```sh
-python3 /absolute/path/to/test-freebsd-cryptomator-busy.py \
-  --root /absolute/path/to/scratch --commit "$product_commit" --pdf "$bitcoin_pdf"
-```
-
-The script holds an open PDF in the mounted vault. It verifies the busy refusal, the native FSID, both process identities, and the payload digest. It closes the file, then requires a successful managed close, the original unmounted directory, and natural exit of the JVM and supervisor.
+The executor supplies the test login, scratch directory and verified input
+files for the [PEFS](../../../tools/qa/src/native/freebsd_ufs2_pefs.py)
+and [Cryptomator](../../../tools/qa/src/native/freebsd_cryptomator_busy.py)
+checks. The experimental APFS reader stays disabled.

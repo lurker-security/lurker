@@ -154,5 +154,5 @@ def linux_folder_recovery_case(case, inputs, identity, state, owner):
     if runtime["status"] == "completed" and runtime["exit"] != 0 and not case.retained:
         case.block("setup", {"capability": "linux.sqlite3-pidfd"})
     case.check("linux-recovery-runtime-ready", runtime["status"] == "completed" and runtime["exit"] == 0 and not case.retained)
-    fixture.script = stage_scripts(inputs, case.work, "linux-recovery", ("test-folder-crash.py",))
+    fixture.script = stage_scripts(inputs, case.work, ("sqlite_writer.py",))
     fixture.run()

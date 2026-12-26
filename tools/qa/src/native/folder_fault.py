@@ -21,10 +21,10 @@ import shlex
 import sqlite3
 import subprocess
 
-SPEC = importlib.util.spec_from_file_location("folder_cli_test", Path(__file__).with_name("test-folder-backends.py"))
+SPEC = importlib.util.spec_from_file_location("folder_cli_test", Path(__file__).with_name("folder_terminal.py"))
 CLI_TEST = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CLI_TEST)
-SPEC = importlib.util.spec_from_file_location("linux_package", Path(__file__).with_name("test-linux-package.py"))
+SPEC = importlib.util.spec_from_file_location("linux_package", Path(__file__).with_name("linux_package.py"))
 PACKAGE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PACKAGE)
 

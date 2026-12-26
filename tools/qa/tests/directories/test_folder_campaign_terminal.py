@@ -8,7 +8,7 @@ import unittest
 
 class FolderCampaignTerminalTests(unittest.TestCase):
     def test_optimized_terminal_still_checks_exit_and_prompts(self):
-        script = Path(__file__).resolve().parents[3] / "qa/cases/test-folder-backends.py"
+        script = Path(__file__).resolve().parents[3] / "qa/src/native/folder_terminal.py"
         code = """
 import runpy
 import sys

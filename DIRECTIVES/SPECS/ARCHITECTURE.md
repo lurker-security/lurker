@@ -156,7 +156,7 @@ check out or rebuild Lurker.
 
 - `tools/build/src/packaging/build-macos-backends.py` builds VeraCrypt and wxWidgets, audits private dependencies and uses the installed FUSE runtime.
 - `tools/build/src/backends/build-folder-backends.py` and `tools/build/src/backends/build-cryptomator.py` build private directory engines and the Cryptomator Java runtime.
-- `tools/qa/cases/test-backends.py`: CLI conformance using private `/tmp` fixtures, PTY passwords and retained JSON evidence
+- `tools/qa/src/native/` contains the programs that the Test Executor stages on the host.
 - `tools/build/src/packaging/build-macos-dmg.py`: native release app bundle and drag-to-Applications DMG packaging; helper stays beside the desktop executable inside `Contents/MacOS`
 - Linux builds the [VeraCrypt backend and filesystem helper](../BUILD_AND_PACKAGING/packaging/unix-packaging.md#filesystem-components)
   separately and delivers both for unprivileged access.

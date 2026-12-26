@@ -24,7 +24,7 @@ from lurker_lab.suites.storage.reader_seeds import BUNDLE_BYTES, BUNDLE_SHA256
 
 CLI = "/usr/local/bin/lurker"
 BACKEND = "/usr/local/libexec/lurker/backends/lurker-veracrypt-bsd"
-SUPPORT_SCRIPTS = ("test-filesystem-cli.py", "native_mount_snapshot.py")
+SUPPORT_SCRIPTS = ("filesystem_cli.py", "native_mount_snapshot.py")
 HOST = "openbsd"
 
 
@@ -41,14 +41,14 @@ def installed_inputs(request):
 
 def create_reader_input(directory, request):
     host = request.get("host", HOST)
-    script = "test-" + host + "-filesystem-imports.py"
+    script = host + "_filesystem_imports.py"
     tools = bounded_regular_file(request["tools"], 16 * 1024**2)
     if hashlib.sha256(tools).hexdigest() != request["tools_sha256"]:
         raise ValueError("reader program archive differs from the frozen suite")
     with zipfile.ZipFile(io.BytesIO(tools)) as archive:
         lock = archive.read("lurker_lab/_assets/reader-seeds.json")
         for name in (script, *SUPPORT_SCRIPTS):
-            content = archive.read("lurker_lab/_assets/bsd-readers/" + name)
+            content = archive.read("lurker_lab/suites/native/" + name)
             (directory / name).write_bytes(content)
 
     bundle = bounded_regular_file(request["bundle"], BUNDLE_BYTES)
@@ -81,7 +81,7 @@ def create_reader_input(directory, request):
 def run_reader(directory, request):
     seed_path, seed = create_reader_input(directory, request)
     filesystem = request["filesystem"]
-    script = directory / ("test-" + HOST + "-filesystem-imports.py")
+    script = directory / (HOST + "_filesystem_imports.py")
     argv = [sys.executable, "-E", "-s", "-B", str(script), "--binary", CLI,
             "--root", str(directory), "--commit", request["product_commit"]]
     if HOST == "freebsd":

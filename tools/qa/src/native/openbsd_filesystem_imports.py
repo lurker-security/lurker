@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check read-only ext4 imports on OpenBSD with VeraCrypt.
 
-Run an administrator-owned copy beside test-filesystem-cli.py. All fixture
+Run an administrator-owned copy beside filesystem_cli.py. All fixture
 passwords stay in memory. Receipts contain command names and content hashes.
 """
 import argparse
@@ -19,7 +19,7 @@ import stat
 import subprocess
 import tempfile
 
-spec = importlib.util.spec_from_file_location("payload", Path(__file__).with_name("test-filesystem-cli.py"))
+spec = importlib.util.spec_from_file_location("payload", Path(__file__).with_name("filesystem_cli.py"))
 payload = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(payload)
 

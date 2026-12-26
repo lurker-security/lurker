@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cases"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/native"))
 import native_mount_snapshot as native
 
 

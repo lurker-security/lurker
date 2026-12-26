@@ -16,7 +16,7 @@ import tempfile
 from contextlib import suppress
 from pathlib import Path
 
-suite = runpy.run_path(str(Path(__file__).with_name("test-filesystem-cli.py")))
+suite = runpy.run_path(str(Path(__file__).with_name("filesystem_cli.py")))
 terminal = suite["terminal"]
 write = suite["atomic_json"]
 BINARY = "/usr/local/bin/lurker"

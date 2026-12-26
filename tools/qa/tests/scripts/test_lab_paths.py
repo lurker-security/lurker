@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 
-SPEC = importlib.util.spec_from_file_location('lab_paths', Path(__file__).parents[2] / 'cases/lab_paths.py')
+SPEC = importlib.util.spec_from_file_location('lab_paths', Path(__file__).parents[2] / 'src/native/lab_paths.py')
 PATHS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PATHS)
 

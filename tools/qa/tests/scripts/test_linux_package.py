@@ -7,7 +7,7 @@ from lurker_lab.common.scratch import scratch_root
 import unittest
 from unittest import mock
 
-spec = importlib.util.spec_from_file_location("package_runner", Path(__file__).resolve().parents[2] / "cases/test-linux-package.py")
+spec = importlib.util.spec_from_file_location("package_runner", Path(__file__).resolve().parents[2] / "src/native/linux_package.py")
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 

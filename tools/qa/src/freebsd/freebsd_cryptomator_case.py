@@ -23,8 +23,8 @@ from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
 OPERATION = "freebsd-cryptomator-busy"
-SCRIPT = "freebsd-platform/test-freebsd-cryptomator-busy.py"
-ASSETS = (SCRIPT, "bsd-readers/test-filesystem-cli.py", "bsd-readers/native_mount_snapshot.py", "mount-probe.c")
+SCRIPT = "freebsd_cryptomator_busy.py"
+ASSETS = (SCRIPT, "filesystem_cli.py", "native_mount_snapshot.py", "mount-probe.c")
 KEY = "freebsd/F05/cryptomator/ufs2/backing/file-backed-dir/login-user/cli/passphrase/none/default"
 CHECKS = ("managed-busy-retains-session", "managed-busy-mount-payload", "managed-normal-close")
 
@@ -48,7 +48,7 @@ def stage_inputs(payload, inputs, fixture):
         raise ValueError("FreeBSD Cryptomator PDF differs from the frozen input")
     with zipfile.ZipFile(io.BytesIO(tools)) as archive:
         for name in ASSETS:
-            entry = archive.getinfo("lurker_lab/_assets/" + name)
+            entry = archive.getinfo("lurker_lab/suites/native/" + name)
             if not 0 < entry.file_size <= 256 * 1024:
                 raise ValueError("FreeBSD Cryptomator asset exceeds its bound")
             atomic_bytes(payload / Path(name).name, archive.read(entry))

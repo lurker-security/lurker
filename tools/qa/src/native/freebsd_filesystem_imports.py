@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """FreeBSD RO import checks using independently formatted APFS/Btrfs images.
 
-Run an administrator-owned copy beside test-filesystem-cli.py. Normal native
+Run an administrator-owned copy beside filesystem_cli.py. Normal native
 crypto close precedes the tested CLI reopen; credentials remain on stdin.
 """
 import argparse
@@ -18,7 +18,7 @@ import struct
 import subprocess
 import tempfile
 
-spec = importlib.util.spec_from_file_location("payload", Path(__file__).with_name("test-filesystem-cli.py"))
+spec = importlib.util.spec_from_file_location("payload", Path(__file__).with_name("filesystem_cli.py"))
 payload = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(payload)
 

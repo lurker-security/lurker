@@ -79,7 +79,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prefix", type=Path, required=True)
     parser.add_argument("--commit", required=True)
-    parser.add_argument("--suite", type=Path, default=Path(__file__).with_name("test-backends.py"))
+    parser.add_argument("--suite", type=Path, default=Path(__file__).with_name("sqlite_campaign.py"))
     parser.add_argument("--route", choices=["kernel", "user"], required=True)
     parser.add_argument("--result", type=Path, required=True)
     parser.add_argument("--timeout", type=float, default=240)

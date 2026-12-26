@@ -51,7 +51,7 @@ class LinuxWorkerTests(unittest.TestCase):
     def test_committed_writer_remains_live_until_the_verified_interruption(self):
         payload = bytes(range(256)) * 32
         (self.work / 'durable data').write_bytes(payload)
-        source = Path(__file__).resolve().parents[2] / 'cases/test-folder-crash.py'
+        source = Path(__file__).resolve().parents[2] / 'src/native/sqlite_writer.py'
         self.fixture.script.write_text("import runpy,sys,pathlib\n"
                                        f"runpy.run_path({str(source)!r})['sqlite_worker'](pathlib.Path(sys.argv[2]))\n")
 

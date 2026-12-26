@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, call, patch
 
 
-SCRIPT = Path(__file__).resolve().parents[2] / 'cases/test-folder-io-error.py'
+SCRIPT = Path(__file__).resolve().parents[2] / 'src/native/folder_io_error.py'
 SPEC = importlib.util.spec_from_file_location('folder_io_error', SCRIPT)
 FAULT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(FAULT)

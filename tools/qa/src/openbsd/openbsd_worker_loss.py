@@ -128,7 +128,7 @@ def openbsd_worker_loss_action(request, probe_source):
 
 
 def administrator_worker_loss_source():
-    program = asset_bytes('_assets/mount-probe.c').decode('ascii')
+    program = asset_bytes('suites/native/mount-probe.c').decode('ascii')
     functions = (unique_object, reject_constant, load_json, root_path, boot_identity, guard_owner,
                  bounded_regular_file, private_session_directory, private_session_record, bound_worker_session,
                  mount_root_metadata, open_mount_directory, bsd_preferences_paths, openbsd_preferences_paths,

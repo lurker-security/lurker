@@ -145,7 +145,7 @@ def worker(phase, binary, backend, source, target):
             path.mkdir(mode=0o700)
     secret = sys.stdin.read(100)
     require(16 <= len(secret) < 100, 'Missing private test credential')
-    terminal = load_sibling('test-folder-backends').terminal
+    terminal = load_sibling('folder_terminal').terminal
     if phase in {'create', 'open', 'close'}:
         command = {'create': 'create', 'open': 'mount', 'close': 'unmount'}[phase]
         operands = [source, target] if phase == 'open' else [source]
@@ -195,7 +195,7 @@ def worker(phase, binary, backend, source, target):
 
 
 def campaign(binary, backend, commit, account, *, json_output=False):
-    package = load_sibling('test-linux-package')
+    package = load_sibling('linux_package')
     manifest = package.verified_package(Path(binary).parent.parent, commit)
     require(backend in manifest['selected_backends'], 'Installed package does not contain the requested backend')
     paths = load_sibling('lab_paths')

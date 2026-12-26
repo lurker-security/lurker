@@ -78,7 +78,7 @@ class OpenBSDReaderCaseTests(unittest.TestCase):
                 code = administrator_source(host)
                 compile(code, host + "-reader-admin", "exec")
                 self.assertIn("guard_owner(request", code)
-                self.assertIn("lurker_lab/_assets/bsd-readers/", code)
+                self.assertIn("lurker_lab/suites/native/", code)
 
     def test_freebsd_requires_the_bound_md_provider_and_restored_native_resources(self):
         request = REQUEST | {"host": "freebsd", "filesystem": "apfs"}

@@ -23,8 +23,8 @@ from lurker_lab.suites.packages.pkg_guard import boot_fields, boot_matches, guar
 CLI = "/usr/local/bin/lurker"
 ENVIRONMENT = {"HOME": "/root", "PATH": "/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin",
                "LC_ALL": "C", "TZ": "UTC"}
-SCRIPTS = ("freebsd-platform/test-freebsd-ufs2-pefs.py", "bsd-readers/test-filesystem-cli.py",
-           "bsd-readers/native_mount_snapshot.py")
+SCRIPTS = ("freebsd_ufs2_pefs.py", "filesystem_cli.py",
+           "native_mount_snapshot.py")
 PDF_BYTES, PDF_SHA256 = BITCOIN["bytes"], BITCOIN["sha256"]
 
 
@@ -50,7 +50,7 @@ def stage_backing_inputs(directory, request, scripts):
         raise ValueError("FreeBSD backing PDF differs from its fixed payload")
     with zipfile.ZipFile(io.BytesIO(program)) as archive:
         for name in scripts:
-            member = archive.getinfo("lurker_lab/_assets/" + name)
+            member = archive.getinfo("lurker_lab/suites/native/" + name)
             if not 0 < member.file_size <= 256 * 1024:
                 raise ValueError("FreeBSD backing script exceeds its bound")
             path = directory / Path(name).name

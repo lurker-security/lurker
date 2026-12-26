@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 
 spec = importlib.util.spec_from_file_location(
-    "ufs2_pefs", Path(__file__).resolve().parents[2] / "cases/test-freebsd-ufs2-pefs.py")
+    "ufs2_pefs", Path(__file__).resolve().parents[2] / "src/native/freebsd_ufs2_pefs.py")
 pefs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pefs)
 

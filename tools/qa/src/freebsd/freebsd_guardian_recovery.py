@@ -5,7 +5,7 @@ import inspect
 from pathlib import Path
 import re
 
-from lurker_lab.common.assets import asset_path
+from lurker_lab.common.assets import asset_bytes
 from lurker_lab.common.records import atomic_json
 from ..bundles import load_json
 from ..classification import case_path
@@ -161,7 +161,7 @@ def reconcile(request):
 
 
 def recovery_program():
-    observer = asset_path("_assets/" + OBSERVER).read_text(encoding="utf-8")
+    observer = asset_bytes("suites/native/" + OBSERVER).decode("utf-8")
     return (guardian_file_program() + "\nobserver = {'__name__': 'guardian'}\n"
             + f"exec({observer!r}, observer)\n" + inspect.getsource(reconcile)
             + "\nprint(json.dumps(reconcile(load_json(packet))))\n")

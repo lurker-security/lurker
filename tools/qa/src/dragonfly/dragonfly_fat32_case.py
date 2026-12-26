@@ -19,7 +19,7 @@ from lurker_lab.suites.storage.storage_source_digest import VERACRYPT_FILE_BYTES
 
 
 OPERATION = 'dragonfly-fat32-exchange'
-ASSET = 'lurker_lab/_assets/dragonfly-platform/test-backends.py'
+ASSET = 'lurker_lab/suites/native/sqlite_campaign.py'
 IMAGE_BYTES = 260 * 1024**2
 
 

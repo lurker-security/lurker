@@ -43,7 +43,7 @@ class ConformanceProofTests(unittest.TestCase):
                 self.assertIn("--worker-report", argv)
                 self.assertIn("/installed/lurker", argv)
                 self.assertEqual(argv[-2:], ["--backend", case.recipe["parameters"]["backend"]])
-                self.assertTrue((case.work / "test-backends.py").is_file())
+                self.assertTrue((case.work / "sqlite_campaign.py").is_file())
 
     def test_missing_or_reordered_steps_cannot_pass(self):
         from unittest.mock import Mock

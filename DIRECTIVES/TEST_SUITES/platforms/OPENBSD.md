@@ -24,7 +24,7 @@ Btrfs, HAMMER2 and ZFS have no qualified product route.
 | O05 | Mount each V03 fixture through the ordinary CLI. Try creation with that inner filesystem on a new file. | Read and hash the imported bytes without an access-mode prompt. Creation fails. No new formatted target remains. |
 
 The suite supplies the [sealed reader bundle](../FIXTURES.md#reader-fixtures). Run V03 and O05 with the `--suite openbsd` pilot.
-The worker runs `tools/qa/cases/test-openbsd-filesystem-imports.py` with the installed CLI and private VeraCrypt backend. It records the mapped extent, read-only flags, payload hashes, refused write and normal unmount for each of the three readers.
+The worker runs the [reader](../../../tools/qa/src/native/openbsd_filesystem_imports.py) with the installed CLI and private VeraCrypt backend. It records the mapped extent, read-only flags, payload hashes, refused write and normal unmount for each of the three readers.
 O05 also tries creation on a fresh path. Each case uses its own fixture and verifies the native inventory before retirement.
 
 ## V01 CRYPTO on NTFS and exFAT

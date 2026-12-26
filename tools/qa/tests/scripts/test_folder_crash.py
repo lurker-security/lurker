@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 
-SOURCE = Path(__file__).resolve().parents[2] / "cases/test-folder-crash.py"
+SOURCE = Path(__file__).resolve().parents[2] / "src/native/sqlite_writer.py"
 SPEC = importlib.util.spec_from_file_location("folder_crash", SOURCE)
 CRASH = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CRASH)

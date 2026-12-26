@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 
-SCRIPT = Path(__file__).resolve().parents[2] / "cases/test-folder-fault.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "src/native/folder_fault.py"
 SPEC = importlib.util.spec_from_file_location("folder_fault", SCRIPT)
 FAULT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(FAULT)

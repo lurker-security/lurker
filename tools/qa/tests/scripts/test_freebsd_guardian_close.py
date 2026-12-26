@@ -11,7 +11,7 @@ from unittest.mock import Mock, call, patch
 from uuid import UUID
 
 
-SCRIPT = Path(__file__).resolve().parents[2] / "cases/test-freebsd-guardian-close.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "src/native/freebsd_guardian_close.py"
 OBSERVE = runpy.run_path(str(SCRIPT))
 FRAME = OBSERVE["guardian_frame"]
 QUERY = OBSERVE["live_query"]

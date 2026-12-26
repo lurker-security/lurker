@@ -10,27 +10,12 @@ ASSETS = {"_assets/icon-manifest.json": "assets/branding/generated/manifest.json
           "_assets/lurker.desktop": "assets/desktop/io.lurker.desktop.desktop",
           "_assets/report.html.j2": "tools/qa/templates/report.html.j2",
           "_assets/product-report.html.j2": "tools/qa/templates/product-report.html.j2",
-          "_assets/mount-probe.c": "tools/qa/cases/mount-probe.c",
           "_assets/full-report.html.j2": "tools/qa/templates/full-report.html.j2",
           "_assets/report-labels.json": "tools/qa/templates/report-labels.json",
           "_assets/test-modules.toml": "tools/conf/test-modules.toml",
           "_assets/reader-seeds.json": "tools/qa/fixtures/reader-seeds.json",
           **{"suites/payloads/" + name: "tools/qa/fixtures/" + name for name in
-             ("bitcoin.pdf", "bitcoin.LICENSE", "ethereum.pdf", "transformer.pdf", "reader-seeds-v1.tar.gz")},
-          "_assets/linux-recovery/lab_paths.py": "tools/qa/cases/lab_paths.py",
-          "_assets/linux-recovery/test-folder-crash.py": "tools/qa/cases/test-folder-crash.py",
-          "_assets/linux-recovery/test-folder-fault.py": "tools/qa/cases/test-folder-fault.py",
-          "_assets/linux-recovery/test-folder-io-error.py": "tools/qa/cases/test-folder-io-error.py",
-          "_assets/linux-recovery/test-linux-package.py": "tools/qa/cases/test-linux-package.py",
-          "_assets/linux-recovery/test-folder-backends.py": "tools/qa/cases/test-folder-backends.py",
-          "_assets/dragonfly-platform/test-backends.py": "tools/qa/cases/test-backends.py",
-          "_assets/bsd-readers/test-openbsd-filesystem-imports.py": "tools/qa/cases/test-openbsd-filesystem-imports.py",
-          "_assets/bsd-readers/test-freebsd-filesystem-imports.py": "tools/qa/cases/test-freebsd-filesystem-imports.py",
-          "_assets/bsd-readers/test-filesystem-cli.py": "tools/qa/cases/test-filesystem-cli.py",
-          "_assets/bsd-readers/native_mount_snapshot.py": "tools/qa/cases/native_mount_snapshot.py",
-          "_assets/freebsd-platform/test-freebsd-ufs2-pefs.py": "tools/qa/cases/test-freebsd-ufs2-pefs.py",
-          "_assets/freebsd-platform/test-freebsd-cryptomator-busy.py": "tools/qa/cases/test-freebsd-cryptomator-busy.py",
-          "_assets/freebsd-platform/test-freebsd-guardian-close.py": "tools/qa/cases/test-freebsd-guardian-close.py"}
+             ("bitcoin.pdf", "bitcoin.LICENSE", "ethereum.pdf", "transformer.pdf", "reader-seeds-v1.tar.gz")}}
 
 
 def source_path(package, name):
