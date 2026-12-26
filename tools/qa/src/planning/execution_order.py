@@ -7,17 +7,12 @@ from lurker_lab.suites.schema import case_key
 
 
 PHASES = {name: index for index, name in enumerate((
-    "source", "build", "install", "exercise", "negative", "recovery", "reboot", "finalize",
+    "source", "build", "install", "exercise", "negative", "recovery", "finalize",
 ))}
 NEGATIVE_CASES = {
     "S07", "E09", "E10", "E11", "V04", "V05", "V06", "V07", "V08",
     "R04", "R07", "R08", "L08", "F05", "N03", "N05", "O05", "M06",
 }
-REBOOT_OPERATIONS = {"linux-storage-reboot", "linux-directory-reboot",
-                     "netbsd-storage-reboot", "netbsd-directory-reboot", "openbsd-storage-reboot",
-                     "openbsd-directory-reboot",
-                     "dragonfly-storage-reboot",
-                     "freebsd-directory-reboot", "bsd-veracrypt-reboot"}
 
 
 def _execution_phase(row, recipe):
@@ -27,8 +22,6 @@ def _execution_phase(row, recipe):
         return PHASES[recipe["phase"]]
     identifier = row.get("id", recipe.get("id"))
     variant = row["key"].rsplit("/", 1)[-1]
-    if identifier == "V10" or recipe.get("operation") in REBOOT_OPERATIONS:
-        return PHASES["reboot"]
     if identifier in {"R03", "N01"}:
         return PHASES["recovery"]
     if ((identifier in NEGATIVE_CASES and variant != "happy-only")

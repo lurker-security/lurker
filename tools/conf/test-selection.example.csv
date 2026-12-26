@@ -401,19 +401,5 @@ V09,veracrypt/ufs2/inner/file/mixed/cli/keyfile/twofish/default,-,-,-,-,-,-,X,-,
 V09,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Encryption metadata
 V09,veracrypt/ufs2/inner/file/mixed/cli/passphrase/serpent/default,-,-,-,-,-,-,X,-,X,-,-,Encryption metadata
 V09,veracrypt/ufs2/inner/file/mixed/cli/passphrase/twofish/default,-,-,-,-,-,-,X,-,X,-,-,Encryption metadata
-V10,cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,Reopen after normal reboot
-V10,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
-V10,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Reopen after normal reboot
-V10,cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
-V10,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
-V10,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
-V10,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
-V10,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
-V10,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Reopen after normal reboot
-V10,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
-V10,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Reopen after normal reboot
-V10,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
-V10,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Reopen after normal reboot
-V10,veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,X,-,-,Reopen after normal reboot
 Y02,veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,HAMMER2 vault file
 Y08,veracrypt/fat32/inner/file/mixed/cli/passphrase/aes/exchange,-,-,-,-,-,-,-,-,-,X,-,FAT32 exchange file

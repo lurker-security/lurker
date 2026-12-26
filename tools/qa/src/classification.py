@@ -141,12 +141,6 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff, *, a
     expected_files = {case_path(row["key"]): row for row in rows}
     try:
         inventory = host_record(bundle.json("host.json"), round_record, host, plan_sha256)
-        change = None
-        if "evidence/kernel-change.json" in bundle.files:
-            change = bundle.json("evidence/kernel-change.json")
-            if (change["before"] != inventory["release"] or change["after"] == change["before"]
-                    or change["key"] != bundle.json("evidence/interruption.json")["current"]["key"]):
-                raise ValueError("The kernel change differs from the interrupted case.")
         if round_record["schema"] == 3:
             check_assignment(inventory, assignment)
             revision = package_revision(bundle, assignment, host, rows)
@@ -171,10 +165,6 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff, *, a
     cases = []
     for name, row in expected_files.items():
         if name not in loaded:
-            if change and change["key"] == row["key"]:
-                cases.append(CaseResult(row["key"], "ERROR", "KERNEL_CHANGED",
-                                        detail=f"Kernel changed from {change['before']} to {change['after']}."))
-                continue
             cases.append(CaseResult(row["key"], "MISSING", "no-receipt"))
             continue
         value = loaded[name]

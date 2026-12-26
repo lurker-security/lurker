@@ -32,51 +32,45 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("ubuntu"), linux_common)
         freebsd_storage = {"freebsd-geli-partition-storage", "freebsd-guardian-storage",
                            "freebsd-veracrypt-partition-storage"}
-        veracrypt_reboot = {"bsd-veracrypt-reboot"}
         self.assertEqual(supported_operations("freebsd"),
                          (linux_common - {"linux-create-policy", "linux-device-policy",
                                           "linux-keyslots", "linux-keyslot-payload", "linux-cross-mode",
                                           "linux-ufs1-file", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", "linux-create-refusal",
-                                          "linux-luks-device", "linux-luks-metadata", "linux-veracrypt-metadata", "linux-storage-reboot",
-                                          "linux-directory-reboot",
+                                          "linux-luks-device", "linux-luks-metadata", "linux-veracrypt-metadata",
                                           "linux-folder-recovery", "linux-preferences",
                                           "linux-directory-lifecycle", "linux-directory-refusal", "linux-directory-wrong-credential",
                                           "linux-directory-duplicate", "linux-directory-busy-close", "linux-directory-create-profile",
                                           "linux-userspace-veracrypt-file", "linux-userspace-veracrypt-refusal"})
                          | {"freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2",
                             "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
-                            "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "bsd-file-destination-refusal",
-                            "freebsd-directory-reboot"}
-                         | freebsd_storage | veracrypt_reboot)
+                            "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "bsd-file-destination-refusal"}
+                         | freebsd_storage)
         bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile",
                                                        "freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2",
                                                        "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device",
                                                        "storage-option-refusal", "freebsd-preferences", "bsd-veracrypt-keyfile",
-                                                       "bsd-veracrypt-refusal", "bsd-veracrypt-profile",
-                                                       "freebsd-directory-reboot"} - freebsd_storage - veracrypt_reboot
+                                                       "bsd-veracrypt-refusal", "bsd-veracrypt-profile"} - freebsd_storage
         self.assertEqual(supported_operations("dragonflybsd"),
                          bsd_base | {"cli-storage", "helper-storage", "sqlite-profile",
                                      "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "storage-option-refusal",
-                                     "dragonfly-luks1-profile", "dragonfly-luks1-partition", "dragonfly-fat32-exchange",
-                                     "dragonfly-storage-reboot"} | veracrypt_reboot)
+                                     "dragonfly-luks1-profile", "dragonfly-luks1-partition", "dragonfly-fat32-exchange"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common)
         self.assertEqual(supported_operations("gentoo"), linux_common | {"gentoo-ufs1-device"})
         self.assertEqual(supported_operations("netbsd"),
                          bsd_base | {"cli-storage", "helper-storage", "sqlite-profile", "netbsd-cgd-metadata", "netbsd-cryfs-mapping",
-                                     "netbsd-cgd-partition", "netbsd-preferences", "netbsd-storage-reboot", "netbsd-directory-reboot",
+                                     "netbsd-cgd-partition", "netbsd-preferences",
                                      "storage-option-refusal"})
         self.assertEqual(supported_operations("openbsd"),
                          bsd_base | {"openbsd-cryfs-authorization", "openbsd-reader-import", "cli-storage",
                                      "helper-storage", "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile",
                                      "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "openbsd-softraid-metadata",
                                      "openbsd-crypto-device",
-                                     "openbsd-storage-reboot", "openbsd-directory-reboot",
-                                     "storage-option-refusal"} | veracrypt_reboot)
+                                     "storage-option-refusal"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
-                         (bsd_base - {"desktop-smoke", "desktop-controls", "desktop-mismatch", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-controls", "macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
+                         (bsd_base - {"desktop-smoke", "desktop-controls", "desktop-mismatch", "bsd-file-destination-refusal"}) | {"macos-desktop-controls", "macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
                                                         "macos-preferences", "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage",

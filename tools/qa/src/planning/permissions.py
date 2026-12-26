@@ -1,12 +1,7 @@
 """Match an operation to its independent host permissions."""
 
-from .execution_order import REBOOT_OPERATIONS
-
 
 def required_permissions(recipe):
-    operation = recipe["operation"]
-    if operation in REBOOT_OPERATIONS or operation == "guest-reboot-policy":
-        yield "allow_reboot"
     if recipe.get("parameters", {}).get("hardware_stress"):
         yield "allow_hardware_stress_tests"
     if recipe.get("fixture") == "physical-sample":

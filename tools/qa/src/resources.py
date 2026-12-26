@@ -148,7 +148,7 @@ def release_recorded_trees(*, sha256, after_boot=False, **grant):
 
 @cache
 def executor_started(pid):
-    """Read the executor start time once per worker, including a reboot continuation."""
+    """Read the executor start time once per worker."""
     return birth_signature(pid, 'UTC')
 
 
@@ -192,14 +192,7 @@ class CaseResources:
                             plan_sha256=case.plan_sha256, recipe_sha256=case.planned['recipe_sha256'],
                             work=directory_id(case.work), started=case.started, cleanup=case.recipe.get('cleanup', 'none'))
         self.record = dict(owner=self.binding, trees={}, pending=[], phase='granted')
-        if case.resuming:
-            data = bounded_regular_file(self.path, 65536)
-            if hashlib.sha256(data).hexdigest() != case.resources_sha256:
-                raise ValueError('The checkpoint resource record changed')
-            self.record = load_json(data)
-            if self.record['owner'] != self.binding or self.record['phase'] != 'reboot':
-                raise ValueError('Reboot grant differs from the original case')
-        elif os.path.lexists(self.path):
+        if os.path.lexists(self.path):
             raise ValueError('Case resources already have a grant')
         identity = (context or {}).get('identity')
         self.record.update(round=case.plan['round'], deadline=case.plan['deadline'],
@@ -305,12 +298,9 @@ class CaseResources:
     def home_mount(self):
         from .linux.fuse_mounts import assigned_parent, grant_parent
 
-        if not self.case.resuming:
-            self.save('preparing')
-            self.record['home_mount'] = grant_parent(self.case.work)
-            self.save('active')
-        elif 'home_mount' not in self.record:
-            raise ValueError('The original FUSE grant is missing')
+        self.save('preparing')
+        self.record['home_mount'] = grant_parent(self.case.work)
+        self.save('active')
         self.case.fuse_parent = assigned_parent(self.case.work, self.record)
 
     def adopt_payload(self):
@@ -372,10 +362,9 @@ class CaseResources:
                 self.case.retained.append({'kind': 'case-work', 'operation': str(self.case.work), 'reason': 'protocol'})
 
     def bsd_mount(self, action):
-        """Keep one short native mount path across the case and any assigned reboot."""
+        """Keep one short native mount path for the case."""
         from tempfile import mkdtemp
         from lurker_lab.common.scratch import qa_workspace
-        from .openbsd.openbsd_mount import create_openbsd_reboot_mountpoint
 
         host, code, method = self.binding['key'].split('/')[:3]
         if (host not in {'freebsd', 'openbsd', 'dragonflybsd'} or method != 'veracrypt'
@@ -383,16 +372,13 @@ class CaseResources:
             raise ValueError('A quiet BSD file vault grant is required')
         saved = self.record.get('bsd_mount')
         if action == 'grant' and saved is None:
-            if host == 'openbsd' and code == 'V10':
-                point = create_openbsd_reboot_mountpoint(os.getuid())
-            else:
-                parent = Path(mkdtemp(prefix='lurker-' + code.lower() + '-', dir=qa_workspace()))
-                point = parent / 'mnt'
-                try:
-                    point.mkdir(mode=0o700)
-                except OSError:
-                    parent.rmdir()
-                    raise
+            parent = Path(mkdtemp(prefix='lurker-' + code.lower() + '-', dir=qa_workspace()))
+            point = parent / 'mnt'
+            try:
+                point.mkdir(mode=0o700)
+            except OSError:
+                parent.rmdir()
+                raise
             grant = dict(path=str(point), parent=directory_id(point.parent), leaf=mount_root_metadata(point.lstat()))
             self.record['bsd_mount'] = grant
             self.save('active')
@@ -691,11 +677,7 @@ class CaseResources:
                     trees[name] = None
         return result
 
-    def finish(self, *, complete, reboot=False):
-        if reboot:
-            self.save('reboot')
-            self.case.resources_sha256 = hashlib.sha256(json_bytes(self.record)).hexdigest()
-            return
+    def finish(self, *, complete):
         case = self.case
         files = self.record.get('files')
         try:

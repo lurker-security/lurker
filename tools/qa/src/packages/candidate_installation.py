@@ -77,7 +77,7 @@ def existing_installation(case, context, layout, package):
     return installed, files
 
 
-def installation_check(plan, plan_sha, facts, job, host, version, *, checkpoint=None):
+def installation_check(plan, plan_sha, facts, job, host, version):
     """Use the native install observations without issuing a build case receipt."""
     recipe = next(item for item in pilot_recipes(host, "0" * 64) if item["id"] == "B05")
     recipe["parameters"]["version"] = version
@@ -85,7 +85,7 @@ def installation_check(plan, plan_sha, facts, job, host, version, *, checkpoint=
     recipe["assertions"] = [step for step in recipe["assertions"] if step["id"] not in creation]
     row = {"key": recipe["key"], "recipe_sha256": hashlib.sha256(json_bytes(recipe)).hexdigest(),
            "assertions": [step["id"] for step in recipe["assertions"]]}
-    return Case(plan, row, recipe, plan_sha, facts, job / "candidate-lifecycle", checkpoint=checkpoint)
+    return Case(plan, row, recipe, plan_sha, facts, job / "candidate-lifecycle")
 
 
 def compatible_target(identity, package):

@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.records import json_bytes, read_json
-from lurker_lab.suites.cases import Case, RebootCasePending, matches_recipe
+from lurker_lab.suites.cases import Case, matches_recipe
 from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.storage.storage_inventory import ADAPTERS
@@ -23,7 +23,7 @@ class ExecutorTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
 
-    def case(self, *, operation="cli-smoke", deadline=60, checkpoint=None, aborted=False, detached=True, cleanup=None):
+    def case(self, *, operation="cli-smoke", deadline=60, aborted=False, detached=True, cleanup=None):
         key = key_for("debian", "S01")
         recipe = dict(operation=operation, key=key, timeout_seconds=10, artifact_kind="installed",
                       assertions=[assertion("exit", 0), assertion("detached", detached)])
@@ -33,7 +33,7 @@ class ExecutorTests(unittest.TestCase):
                    assertions=["exit", "detached"])
         plan = dict(schema=3, round="control", deadline=utc_text(utc_now() + timedelta(seconds=deadline)))
         return Case(plan, row, recipe, "f"*64, self.root/"facts", self.root/"work",
-                    "c"*64, checkpoint=checkpoint, aborted=aborted)
+                    "c"*64, aborted=aborted)
 
     def execute(self, procedure, **kwargs):
         case = self.case(**kwargs)
@@ -303,28 +303,3 @@ class ExecutorTests(unittest.TestCase):
             result = self.execute(adapter, cleanup="release-owned-storage")
         self.assertEqual((result["status"], result["cleanup"]), ("FAIL", "unknown"))
         self.assertTrue(any(name.endswith("-retained-resources.json") for name in result["evidence"]))
-
-    def test_reboot_continues_the_same_case_without_repeating_the_prefix(self):
-        from lurker_lab.suites.interfaces.private_cleanup import grant_directories
-
-        def stage(case):
-            [inputs] = grant_directories(case, "storage-inputs")
-            (inputs / "pinned").touch()
-            case.check("exit", 0)
-            case.cleanup = "unknown"
-            raise RebootCasePending({"target": "control"})
-        case = self.case(operation="linux-storage-reboot", cleanup="release-owned-storage")
-        with self.assertRaises(RebootCasePending) as pending:
-            execute_child(case, stage)
-        self.assertEqual(pending.exception.request, {"target": "control"})
-        checkpoint = case.checkpoint()
-        self.assertEqual(checkpoint["cleanup"], "unknown")
-
-        def readback(case):
-            self.assertTrue((case.work / "storage-inputs/pinned").exists())
-            case.check("detached", True)
-            case.cleanup = "clean"
-        result = self.execute(readback, operation="linux-storage-reboot", cleanup="release-owned-storage", checkpoint=checkpoint)
-        self.assertEqual(result["status"], "PASS")
-        self.assertEqual(len(result["steps"]), 2)
-        self.assertFalse((case.work / "storage-inputs").exists())

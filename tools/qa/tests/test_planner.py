@@ -94,9 +94,8 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_admitted_round_freezes_all_hosts_scope_and_exact_source_revision(self):
         registered = {host: supported_operations(host) for host in HOST_IDS}
 
-        def control_catalog(lockfile_sha256, *, mac_usb_assigned, reboot_hosts):
+        def control_catalog(lockfile_sha256, *, mac_usb_assigned):
             self.assertFalse(mac_usb_assigned)
-            self.assertEqual(reboot_hosts, set())
             catalog, rows = pilot_catalog(HOST_IDS, lockfile_sha256, registered)
             return catalog | {"kind": "qualification"}, rows
 
@@ -151,14 +150,6 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             self.assertEqual(record, absent | {"available": True, "path": "fixtures/" + digest, "problem": None})
             self.assertEqual(native["files"][record["path"]], data)
             self.assertEqual(read_json(first / "fixtures.json")["reader_seeds"], absent)
-
-    def test_dragonfly_reboot_freezes_both_file_vaults(self):
-        frozen = verify_archive(self.prepare(host='dragonflybsd', suite='dragonfly-reboot'))
-        self.assertEqual(frozen['catalog']['kind'], 'dragonfly-reboot-pilot')
-        rows = frozen['plan']['plan']
-        for identifier, count in (('B04', 1), ('B05', 1), ('V10', 2)):
-            self.assertEqual(sum(row['id'] == identifier for row in rows), count)
-        self.assertIn('V10', frozen['presentation']['limits'][0])
 
     def test_dragonfly_platform_freezes_the_hammer2_file(self):
         frozen = verify_archive(self.prepare(host='dragonflybsd', suite='dragonfly-platform'))

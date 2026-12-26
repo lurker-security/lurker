@@ -48,7 +48,7 @@ class NativeExecutionOrderTests(unittest.TestCase):
             execution_order(rows, recipes)
 
     def test_later_product_dependencies_are_invalid_even_when_acyclic(self):
-        for first, later in (("S03", "S07"), ("V04", "R03"), ("R03", "V10")):
+        for first, later in (("S03", "S07"), ("V04", "R03")):
             with self.subTest(first=first, later=later):
                 rows = [{"key": first, "id": first, "recipe_sha256": "product", "requires": [later]},
                         {"key": later, "id": later, "recipe_sha256": "product", "requires": []}]
@@ -66,43 +66,38 @@ class NativeExecutionOrderTests(unittest.TestCase):
         from lurker_lab.common.inventory import HOST_IDS
         from lurker_lab.suites.operations import supported_operations
         from lurker_lab.suites.planning.qualification_candidates import qualification_candidates
-        from lurker_lab.suites.planning.reboot_policy import apply_reboot_assignments
 
         registered = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = qualification_candidates("1" * 64, registered)
-        for assigned in (set(), set(HOST_IDS) - {"macos"}):
-            selected, plan = apply_reboot_assignments(catalog, rows, assigned)
-            for host in HOST_IDS:
-                with self.subTest(host=host, reboot=host in assigned):
-                    native = [row for row in plan if row["host"] == host]
-                    ordered = execution_order(native, selected["recipes"])
-                    self.assertEqual(ordered, execution_order(reversed(native), selected["recipes"]))
-                    self.assertCountEqual([row["key"] for row in ordered], [row["key"] for row in native])
-                    self.assertEqual(ordered[-1]["id"], "B06")
-                    seen = set()
-                    for row in ordered:
-                        self.assertTrue(seen.issuperset(row["requires"]), row["key"])
-                        parts = row["key"].split("/")
-                        if row["id"] in {"V01", "V02", "F02", "Y02"} and parts[5].startswith("device"):
-                            paired = [key for key in row["requires"] if key.split("/")[:5] == parts[:5]]
-                            self.assertEqual(len(paired), 1, row["key"])
-                            self.assertEqual(paired[0].split("/")[5], parts[5].replace("device", "file"))
-                        seen.add(row["key"])
-                    ids = [row["id"] for row in ordered]
-                    self.assertLess(ids.index("B03"), ids.index("B04"))
-                    self.assertLess(ids.index("B04"), ids.index("B05"))
-                    self.assertLess(ids.index("B05"), ids.index("S03"))
-                    self.assertLess(ids.index("V09"), ids.index("E10"))
-                    if host == "dragonflybsd":
-                        self.assertNotIn("R03", ids)
-                    else:
-                        self.assertLess(ids.index("S03"), ids.index("R03"))
-                        self.assertLess(ids.index("V08"), ids.index("R03"))
-                    tail = [row["key"] for row in native if row["id"] == "V10"]
-                    self.assertEqual([row["key"] for row in ordered[-len(tail)-1:-1]], sorted(tail))
-                    if host == "macos":
-                        variants = [row["key"].split("/")[-1] for row in ordered if row["id"] == "M04"]
-                        self.assertEqual(variants, ["same-parent", "cross-parent-refusal"])
+        for host in HOST_IDS:
+            with self.subTest(host=host):
+                native = [row for row in rows if row["host"] == host]
+                ordered = execution_order(native, catalog["recipes"])
+                self.assertEqual(ordered, execution_order(reversed(native), catalog["recipes"]))
+                self.assertCountEqual([row["key"] for row in ordered], [row["key"] for row in native])
+                self.assertEqual(ordered[-1]["id"], "B06")
+                seen = set()
+                for row in ordered:
+                    self.assertTrue(seen.issuperset(row["requires"]), row["key"])
+                    parts = row["key"].split("/")
+                    if row["id"] in {"V01", "V02", "F02", "Y02"} and parts[5].startswith("device"):
+                        paired = [key for key in row["requires"] if key.split("/")[:5] == parts[:5]]
+                        self.assertEqual(len(paired), 1, row["key"])
+                        self.assertEqual(paired[0].split("/")[5], parts[5].replace("device", "file"))
+                    seen.add(row["key"])
+                ids = [row["id"] for row in ordered]
+                self.assertLess(ids.index("B03"), ids.index("B04"))
+                self.assertLess(ids.index("B04"), ids.index("B05"))
+                self.assertLess(ids.index("B05"), ids.index("S03"))
+                self.assertLess(ids.index("V09"), ids.index("E10"))
+                if host == "dragonflybsd":
+                    self.assertNotIn("R03", ids)
+                else:
+                    self.assertLess(ids.index("S03"), ids.index("R03"))
+                    self.assertLess(ids.index("V08"), ids.index("R03"))
+                if host == "macos":
+                    variants = [row["key"].split("/")[-1] for row in ordered if row["id"] == "M04"]
+                    self.assertEqual(variants, ["same-parent", "cross-parent-refusal"])
 
     def test_historical_combined_selections_remain_schedulable(self):
         from lurker_lab.common.inventory import HOST_IDS

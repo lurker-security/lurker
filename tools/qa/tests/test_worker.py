@@ -150,8 +150,6 @@ class NativeWorkerControlTests(unittest.TestCase):
 
         release(self.fixture.site.roots["package_root"])
         linux = self.identity
-        self.fixture.site.hosts["debian"] = replace(self.fixture.site.hosts["debian"],
-                                                    allow_reboot=False)
         for identity, campaign, expected in ((linux, "sqlite", 3),
                                              (linux, "io-error", 5),
                                              (linux, "full-storage", 8)):
@@ -188,9 +186,8 @@ class NativeWorkerControlTests(unittest.TestCase):
     def test_worker_revalidates_an_admitted_full_round_before_native_phases(self):
         registered = {host: supported_operations(host) for host in HOST_IDS}
 
-        def control_catalog(lockfile_sha256, *, mac_usb_assigned, reboot_hosts):
+        def control_catalog(lockfile_sha256, *, mac_usb_assigned):
             self.assertFalse(mac_usb_assigned)
-            self.assertEqual(reboot_hosts, set())
             catalog, rows = pilot_catalog(HOST_IDS, lockfile_sha256, registered)
             return catalog | {"kind": "qualification"}, rows
 
@@ -200,8 +197,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         request = self.packet(archive)
         with patch("lurker_lab.suites.worker.qualification_catalog", side_effect=control_catalog) as admission:
             self.check_blocked_preflight(request, 8)
-            admission.assert_called_once_with(sha256_file(self.fixture.source / "lurker/Cargo.lock"), mac_usb_assigned=False,
-                                              reboot_hosts=set())
+            admission.assert_called_once_with(sha256_file(self.fixture.source / "lurker/Cargo.lock"), mac_usb_assigned=False)
 
     def test_storage_selection_reports_every_linux_case_when_preflight_blocks(self):
         archive = self.fixture.prepare(identifier="pilot-storage-control", suite="storage")

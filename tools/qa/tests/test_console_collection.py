@@ -82,7 +82,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertEqual(packages, BUILD)
             options = dict(version=fixtures.tool_identity(), identifier=round_id)
             if qualification:
-                self.assertEqual(selection, {"suites": ("all",)})
+                self.assertEqual(selection, {"suites": ("all",), "selection": None})
                 actual = prepare_qualification(selected_site, planner.source, "HEAD", **options)
             else:
                 self.assertEqual(selection, {"pilot": "all", "suites": ["smoke"], "cases": []})
@@ -338,9 +338,8 @@ class ConsoleCollectionControls(unittest.TestCase):
         guard = Lock()
         popen = subprocess.Popen
 
-        def catalog(lockfile_sha256, *, mac_usb_assigned, reboot_hosts):
+        def catalog(lockfile_sha256, *, mac_usb_assigned):
             self.assertFalse(mac_usb_assigned)
-            self.assertEqual(reboot_hosts, set())
             registered = {host: supported_operations(host) for host in HOST_IDS}
             base, rows = self.reduced_catalog(HOST_IDS, lockfile_sha256, registered)
             recipes, selected = {}, []
@@ -456,7 +455,7 @@ class ConsoleCollectionControls(unittest.TestCase):
         popen = subprocess.Popen
 
         from lurker_lab.suites.planning.qa_catalog import qa_catalog
-        base, rows = qa_catalog(reboot_hosts=set(), cases=["S01"])
+        base, rows = qa_catalog(cases=["S01"])
         recipes, selected = {}, []
         for row in rows:
             if row['id'] != 'S01':

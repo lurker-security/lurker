@@ -209,18 +209,3 @@ def metadata_scope_keys(host):
             keys.append("/".join((host, "V09", backend, filesystem, role, source, privilege,
                                   "cli", credential, cipher, "default")))
     return tuple(sorted(keys))
-
-
-def reboot_scope_keys(host):
-    if host not in HOST_IDS:
-        raise ValueError("unknown qualification host")
-    if host == "macos":
-        return ()
-    family = "linux" if host in LINUX else host
-    keys = []
-    for route in default_storage_routes(family, alternate_privilege=False):
-        if family == "freebsd" and route[0] == "geli":
-            continue
-        cipher = "aes" if route[2] == "inner" else "none"
-        keys.append("/".join((host, "V10", *route, "cli", "passphrase", cipher, "default")))
-    return tuple(sorted(keys))

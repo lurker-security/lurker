@@ -33,7 +33,7 @@ def runtime_inputs(host, preflight, assignment):
     settings = {"test_in_home": assignment.get("test_in_home", False),
                 "allow_hardware_stress_tests": assignment.get("allow_hardware_stress_tests", False),
                 "allow_physical_device_tests": assignment.get("allow_physical_device_tests", False),
-                "devices": assignment["devices"], "allow_reboot": assignment.get("allow_reboot", assignment.get("reboot_guest", False)),
+                "devices": assignment["devices"],
                 "tool_ready": preflight["tool_ready"], "capabilities": {}}
     for record in preflight["capabilities"]:
         name = record["id"]
@@ -98,11 +98,8 @@ def read_repeat(root):
         catalog, rows = assigned_catalog(hosts, selection, rules, dispatch=False)
     else:
         # Offline comparison only. Old site keys never grant permission to launch.
-        reboot = {name for name, row in hosts.items() if row.get("allow_reboot", row.get("reboot_guest"))}
         legacy = any("allow_disruptive_tests" in row for row in hosts.values())
-        permissions = {name: {"allow_reboot": row.get("allow_disruptive_tests", False)}
-                       for name, row in hosts.items()} if legacy else None
-        catalog, rows = qa_catalog(reboot_hosts=reboot, permissions=permissions, historical=not legacy)
+        catalog, rows = qa_catalog(historical=not legacy)
     if (set(inventory["hosts"]) != set(HOST_IDS)
             or catalog != frozen["catalog"] or rows != plan["plan"]):
         raise ValueError("repeat selection differs from the complete QA catalog")

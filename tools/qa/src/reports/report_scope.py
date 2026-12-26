@@ -1,6 +1,5 @@
 """Use the same installed product cases for the command and offline reports."""
 
-from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.bundles import load_json
 from ..planning.groups import OPERATIONS
 from ..planning.qa_catalog import qa_catalog
@@ -12,7 +11,7 @@ def report_labels():
 
 
 def product_catalog():
-    catalog, rows = qa_catalog(reboot_hosts=set(HOST_IDS) - {"macos"})
+    catalog, rows = qa_catalog()
     return {row["key"]: catalog["recipes"][row["recipe_sha256"]] for row in rows if row["id"] not in OPERATIONS}
 
 

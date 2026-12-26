@@ -22,24 +22,6 @@ BSD_FILE_ASSERTIONS = ('bsd-owner-access', 'bsd-unrelated-access-denied', 'bsd-f
 BSD_FILE_HOSTS = frozenset(('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'))
 
 
-def bsd_file_reboot_recipe(recipe, operation):
-    """Keep the write and readback checks, replacing the append close with a normal reboot."""
-    recipe.update(id='V10', key=recipe['key'].replace('/V01/', '/V10/'), operation=operation)
-    checks = []
-    for step in recipe['assertions']:
-        name = step['id']
-        if name.startswith('namespace-') or name in (*BSD_FILE_ASSERTIONS, 'append-close-exit', 'append-released',
-                                                    'append-resources-released'):
-            continue
-        if name == 'append-volume-before-close':
-            checks.extend(assertion(label) for label in ('append-volume-before-reboot', 'normal-reboot-confirmed',
-                          'reboot-installed-artifact-match', 'original-reboot-resources-released'))
-        else:
-            checks.append(step)
-    recipe['assertions'] = checks
-    return recipe
-
-
 def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
     if host not in BSD_FILE_HOSTS:
         raise ValueError('V01 requires one of the default BSD encrypted files')

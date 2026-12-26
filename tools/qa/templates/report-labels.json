@@ -11,7 +11,6 @@
     "V07": "Protected destination",
     "V08": "Invalid mount or filesystem option",
     "V09": "Encryption metadata",
-    "V10": "Reopen after normal reboot",
     "R01": "SQLite WAL persistence",
     "R02": "Atomic preferences update",
     "R03": "Directory worker loss",

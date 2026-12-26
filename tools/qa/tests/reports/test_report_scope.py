@@ -78,7 +78,7 @@ class FullReportScopeTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[4]
         site = load_site(root / "tools/conf/site.toml.example", package_qa=True)
-        catalog, rows = qa_catalog(reboot_hosts=set(HOST_IDS) - {"macos"}, dispatch=True,
+        catalog, rows = qa_catalog(dispatch=True,
                                    exclusions=load_exclusions(site))
         page = InventoryPage()
         page.feed((root / "docs/qa/TEST_CASES.html").read_text(encoding="utf-8"))

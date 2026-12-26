@@ -12,7 +12,7 @@ from lurker_lab.suites.planning.host_capabilities import native_capabilities
 
 
 def worker_environment(environment, temporary, job, *, build=False):
-    """Use the same inputs for preflight, execution and reboot."""
+    """Use the same inputs for preflight and execution."""
     if not isinstance(environment, dict):
         raise ValueError("Expected a worker environment")
     result = environment | {"TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}

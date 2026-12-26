@@ -135,20 +135,9 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
     elif operation == OPENBSD_SOFTRAID_METADATA:
         allocations["encrypted-fixture"] = (OPENBSD_FIXTURE_BASE, GIB)
-    elif operation == "openbsd-storage-reboot":
-        allocations["encrypted-fixture"] = (OPENBSD_FIXTURE_BASE, GIB)
-    elif operation == "dragonfly-storage-reboot":
-        allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
-    elif operation == "linux-directory-reboot":
-        allocations["directory-backing"] = ("/srv/build/lurker/protected/lab/plain-btrfs", 512 * MIB)
-    elif operation == "netbsd-directory-reboot":
-        allocations["directory-backing"] = ("/srv/build/lurker/protected/lab/netbsd-plain-ffs", 512 * MIB)
-    elif operation == "freebsd-directory-reboot":
-        allocations["directory-backing"] = ("/srv/build/lurker/protected/lab/plain-ufs2", 512 * MIB)
     elif operation in {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile", "netbsd-cgd-metadata",
                       "linux-ufs1-file", "fedora-ufs2-namespace", "debian-ufs2-helper", "linux-ufs2-namespace",
-                      "linux-luks-metadata", "linux-veracrypt-metadata", "linux-storage-reboot",
-                      "netbsd-storage-reboot"} or (operation == 'storage-option-refusal' and host_id != 'macos'):
+                      "linux-luks-metadata", "linux-veracrypt-metadata"} or (operation == 'storage-option-refusal' and host_id != 'macos'):
         fixture = {"freebsd": "freebsd-storage-fixtures", "netbsd": "netbsd-storage-fixtures"}.get(host_id, "storage-fixtures")
         profile_bytes = recipe.get('parameters', {}).get('profile', {}).get('source_bytes') or GIB
         needed = freebsd_geli_image_bytes(recipe['parameters']['filesystem']) if operation == 'freebsd-geli-profile' else profile_bytes

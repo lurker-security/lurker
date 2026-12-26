@@ -27,7 +27,7 @@ class OpenBSDDeviceAdmissionTests(unittest.TestCase):
 
     def test_planner_and_worker_refuse_disk_cases(self):
         with self.assertRaisesRegex(ValueError, 'unavailable QA suite'):
-            qa_catalog(hosts=['openbsd'], reboot_hosts=set(), suites=['openbsd-device-storage'])
+            qa_catalog(hosts=['openbsd'], suites=['openbsd-device-storage'])
         for recipe in self.devices.values():
             with self.assertRaisesRegex(ValueError, 'physical disk tests are disabled'):
                 require_product_scope(recipe)

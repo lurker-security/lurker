@@ -5,7 +5,7 @@ from pathlib import Path
 from subprocess import SubprocessError
 import time
 
-from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json
+from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.assertions import compare
 from .classification import case_path
@@ -45,14 +45,8 @@ class CaseBlocked(Exception):
     """A measured prerequisite prevented execution."""
 
 
-class RebootCasePending(Exception):
-    def __init__(self, request):
-        self.request = request
-        super().__init__('waiting for coordinator guest reboot')
-
-
 class Case:
-    def __init__(self, plan, planned, recipe, plan_sha256, result_root, work_root, artifact_sha256=None, *, checkpoint=None, aborted=False):
+    def __init__(self, plan, planned, recipe, plan_sha256, result_root, work_root, artifact_sha256=None, *, aborted=False):
         if hashlib.sha256(json_bytes(recipe)).hexdigest() != planned["recipe_sha256"]:
             raise ValueError("native case recipe differs from its planned digest")
         if [item["id"] for item in recipe["assertions"]] != planned["assertions"]:
@@ -69,47 +63,22 @@ class Case:
         self.prefix = hashlib.sha256(planned["key"].encode()).hexdigest()
         self.work = private_directory(work_root) / self.prefix
         self.started, self.beginning = utc_text(utc_now()), time.monotonic()
-        self.elapsed_ms = 0
         self.steps, self.evidence, self.retained = [], [], []
         self.status, self.reason, self.cleanup = "PASS", "ok", "not-needed"
-        self.resuming = checkpoint is not None
-        self.resources_sha256 = checkpoint.get("resources_sha256") if checkpoint else None
         self.artifact_sha256 = digest(artifact_sha256) if artifact_sha256 is not None else None
         claim = {"key": planned["key"], "plan_sha256": plan_sha256, "recipe_sha256": planned["recipe_sha256"]}
         if aborted or "not_applicable" in recipe.get("parameters", {}):
-            if checkpoint is not None:
-                raise ValueError("An unstarted case cannot have a checkpoint.")
             self.artifact_sha256 = None
             if "not_applicable" in recipe.get("parameters", {}):
                 self.status, self.reason = "NOT APPLICABLE", "configured"
             else:
                 self.status, self.reason = "NOT RUN", "round-aborted"
-        elif checkpoint is None:
+        else:
             self.work.mkdir(mode=0o700)
             atomic_json(self.work / "claim.json", claim | {"started": self.started})
-        else:
-            private_directory(self.work)
-            self.started = checkpoint["started"]
-            if read_json(self.work / "claim.json") != claim | {"started": self.started}:
-                raise ValueError("native case checkpoint does not belong to its original claim")
-            self.steps, self.evidence = checkpoint["steps"], checkpoint["evidence"]
-            if ([item["id"] for item in self.steps] != planned["assertions"][:len(self.steps)]
-                    or any(item["status"] != "PASS" for item in self.steps)):
-                raise ValueError("case checkpoint assertions differ from its frozen prefix")
-            self.elapsed_ms = checkpoint["elapsed_ms"]
-            self.cleanup = checkpoint["cleanup"]
-            self.artifact_sha256 = checkpoint["artifact_sha256"]
 
     def elapsed(self):
-        return self.elapsed_ms + max(0, int((time.monotonic() - self.beginning) * 1000))
-
-    def checkpoint(self):
-        self.guard()
-        if self.status != "PASS" or self.retained:
-            raise ValueError("only an owned active case can checkpoint")
-        return {"started": self.started, "steps": self.steps, "evidence": self.evidence,
-                "elapsed_ms": self.elapsed(), "cleanup": self.cleanup, "artifact_sha256": self.artifact_sha256,
-                "resources_sha256": self.resources_sha256}
+        return max(0, int((time.monotonic() - self.beginning) * 1000))
 
     def add_evidence(self, label, value):
         name = "evidence/" + self.prefix + "-" + slug(label) + ".json"
@@ -230,8 +199,7 @@ class Case:
         from pathlib import PurePosixPath
         self.guard()
         storage_case = (self.recipe.get('operation') in {'cli-storage', 'sqlite-profile', 'linux-ufs1-file',
-                                                         'fedora-ufs2-namespace', 'linux-ufs2-namespace', 'linux-storage-reboot',
-                                                         'netbsd-storage-reboot', 'openbsd-storage-reboot', 'dragonfly-storage-reboot',
+                                                         'fedora-ufs2-namespace', 'linux-ufs2-namespace',
                                                          'openbsd-softraid-metadata', 'dragonfly-luks1-profile'}
                         and self.recipe.get('cleanup') == 'release-owned-storage')
         cli_handoff = (self.recipe.get('id') == 'R06' and self.recipe.get('operation') == 'desktop-storage'

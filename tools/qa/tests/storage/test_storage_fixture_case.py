@@ -8,10 +8,8 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.linux import linux_reboot_case as reboot
 from lurker_lab.suites.storage.storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
-from lurker_lab.suites.linux.linux_reboot_recipe import linux_reboot_recipe
 from lurker_lab.suites.storage.sqlite_recipe import sqlite_profile_recipe
 
 
@@ -73,55 +71,6 @@ class StorageFixtureCaseControls(unittest.TestCase):
         self.claim['source']={'inode':73};self.fixture.call('inspect')
         self.assertTrue(self.fixture.uncertain)
         with self.assertRaises(ValueError):self.fixture.call('retire')
-
-    def test_confirmed_linux_reboot_accepts_only_device_numbers_on_the_original_filesystems(self):
-        recipe = linux_reboot_recipe('debian')
-        self.case.recipe = recipe
-        self.case.planned = {'key': recipe['key']}
-        self.identity.boot = 'next'
-        fixture = LinuxStorageFixture(self.case, SimpleNamespace(), self.identity, {}, self.owner, after_reboot=True)
-        root = fixture.base + '/' + fixture.transaction
-        self.claim.update(transaction=fixture.transaction, image=root+'/source/image', source_parent=root+'/source',
-                          mountpoint=root+'/mnt', reboot=True, profile={'uuid': 'original'})
-        binding = {'source': {'inode': 42, 'device': 10}, 'source_parent_identity': {'inode': 43, 'device': 10},
-                   'mountpoint_identity': {'inode': 44, 'device': 10}}
-        self.claim.update(binding)
-        filesystems = {'source': 123, 'source_parent': 123, 'mount_underlay': 123}
-        self.state.update(status='open', next_phase=1, reboot_from='original', reboot_filesystems=filesystems)
-        fixture.sequence = 1
-        fixture.call('inspect')
-        self.state.update(status='closed', next_phase=2, reboot_after='next')
-        self.claim.update({key: record | {'device': 11} for key, record in binding.items()})
-        result = fixture.call('observe-reboot')
-        self.assertEqual(result['claim']['source'], {'inode': 42, 'device': 11})
-        self.claim['source'] = {'inode': 43, 'device': 11}
-        with self.assertRaises(StorageFixtureFailure):
-            fixture.call('verify-closed')
-
-    def test_final_reboot_check_uses_the_verified_source_on_the_current_boot(self):
-        original = {'device': 51, 'inode': 200101}
-        rebound = original | {'device': 54}
-        password = b'fixture credential'
-        context = {'identity': self.identity, 'inputs': Mock(), 'state': {}, 'lock': self.owner,
-                   'reboot_checkpoint': {'source': original, 'sequence': 6,
-                                         'credential_sha256': hashlib.sha256(password).hexdigest()}}
-        for source, expected in ((rebound, True), (rebound | {'inode': 200102}, False)):
-            with self.subTest(source=source):
-                case = Mock(work=self.root, recipe={'id': 'V10'}, retained=[])
-                observations = [
-                    {'claim': {'source': original}},
-                    {'claim': {'source': rebound}, 'state': {'reboot_after': self.identity.boot}},
-                    {'claim': {'source': source}, 'state': {'next_phase': 3}},
-                ]
-                with patch.multiple(
-                        reboot, begin_storage_reboot_case=Mock(return_value=True), private_environment=Mock(),
-                        CliStorageFrontend=Mock(), capture_storage=Mock(return_value=(None, {'valid': True})),
-                        regular_bytes=Mock(return_value=password), observe=Mock(side_effect=observations),
-                        storage_resources_released=Mock(return_value=True), mounted_phase=Mock(),
-                        installed_package_unchanged=Mock(return_value={'bytes_match': True, 'admin_owned': True}),
-                        cleanup_storage_smoke=Mock(return_value={'clean': True, 'inventory_restored': True})):
-                    reboot.run_file_reboot_case(case, context, Mock())
-                case.check.assert_any_call('source-identity-stable', expected)
 
     def test_cleanup_is_restricted_to_observation_and_retirement_without_any_create(self):
         self.fixture.call('prepare');self.case.status='FAIL'

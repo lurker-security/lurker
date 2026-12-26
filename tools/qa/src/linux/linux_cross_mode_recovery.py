@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 
 from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, private_cleanup_source
 from lurker_lab.suites.interfaces.product_errors import valid_terms
@@ -13,8 +14,18 @@ from . import linux_cross_mode_control as control
 from .linux_cross_mode_control import CrossMode, mounts, mount_at, prove_login_backing
 from .linux_cross_mode import cross_mode_recipe
 from .fuse_mounts import assigned_parent, home_parent, parent_identity
-from .linux_reboot_recovery import private_bytes
 from lurker_lab.suites.schema import digest
+
+
+def private_bytes(path, limit):
+    if path.resolve(strict=True) != path:
+        raise ValueError('A private run path changed.')
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid()
+                or info.st_mode & 0o077 or info.st_size > limit):
+            raise ValueError('The private run file changed.')
+        return stream.read(limit + 1)
 
 
 def login_failure(steps, record):

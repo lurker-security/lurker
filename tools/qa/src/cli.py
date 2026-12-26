@@ -19,7 +19,6 @@ from lurker_lab.suites.bsd.bsd_case_recovery import HOSTS as BSD_HOSTS, recover_
 from lurker_lab.suites.freebsd.freebsd_guardian_recovery import recover_freebsd
 from lurker_lab.suites.reports.full_report import publish_full_report
 from lurker_lab.suites.linux.linux_prompt_recovery import HOSTS as PROMPT_HOSTS, recover_linux
-from lurker_lab.suites.linux.linux_reboot_recovery import interrupted_reboot, recover_reboot
 from lurker_lab.suites.macos.macos_recovery import recover_macos
 from lurker_lab.suites.packages.gentoo_recovery import recover_gentoo
 from lurker_lab.suites.reports.publication import replay_snapshot
@@ -45,8 +44,6 @@ def recover_host(root, site, host):
 
     if needs_boot_recovery(root, host):
         result = recover_interrupted(root, site, host)
-    elif interrupted_reboot(root, host):
-        result = recover_reboot(root, site, host)
     elif host in PROMPT_HOSTS:
         result = recover_linux(root, site, host)
     elif host in BSD_HOSTS:

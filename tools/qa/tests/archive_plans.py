@@ -65,9 +65,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         return prepare_round(site, repo, revision, hosts, select, version=version, identifier=identifier, suite=suite)
     suites = (suite,) if isinstance(suite, str) else tuple(suite)
     registered = {host: supported_operations(host) for host in HOST_IDS}
-    reboot_hosts = {host.id for host in site.hosts.values() if host.allow_reboot}
-    select = partial(candidate_catalog, hosts, registered=registered, suites=suites, cases=case_keys,
-                     reboot_hosts=reboot_hosts)
+    select = partial(candidate_catalog, hosts, registered=registered, suites=suites, cases=case_keys)
     manifests = ([Path(candidate_manifest)] if isinstance(candidate_manifest, (str, Path))
                  else [Path(path) for path in candidate_manifest])
     candidate = (manifests, suites, case_keys)
@@ -79,9 +77,8 @@ def prepare_qualification(site, repo, revision, *, version=None, identifier=None
     if set(site.hosts) != set(HOST_IDS):
         raise ValueError("full qualification requires all eleven configured host IDs")
     usb = any(device["kind"] == "physical-sample" for device in site.hosts["macos"].test_devices)
-    reboot_hosts = {host.id for host in site.hosts.values() if host.allow_reboot}
     return prepare_round(site, repo, revision, sorted(HOST_IDS),
-                         partial(qualification_catalog, mac_usb_assigned=usb, reboot_hosts=reboot_hosts),
+                         partial(qualification_catalog, mac_usb_assigned=usb),
                          version=version, identifier=identifier, mac_usb_assigned=usb)
 
 
@@ -132,7 +129,6 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         selection = {"smoke": "build, installed CLI and age passphrase cases",
                      "dragonfly-platform": "Y02 HAMMER2 file and Y08 FAT32 exchange",
                      "dragonfly-device": "one build, V01 LUKS1 and VeraCrypt on DragonFly files and assigned partitions, Y02 VeraCrypt on the file and assigned partition",
-                     "dragonfly-reboot": "one build, two DragonFly V10 file routes",
                      "dragonfly-luks1-metadata": "build, DragonFly LUKS1 V09 create profiles and UFS1 authentication",
                      "dragonfly-disk-metadata": "one build, DragonFly LUKS1 and VeraCrypt V09, S01 and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",

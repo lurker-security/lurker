@@ -13,7 +13,6 @@ from lurker_lab.suites.linux.linux_preferences import linux_preferences_recipe
 from lurker_lab.suites.directories.directory_profile import DIRECTORY_PROFILE_READERS
 from lurker_lab.suites.linux.linux_directory_profile import linux_directory_profile_recipe
 from lurker_lab.suites.linux.linux_directory_lifecycle import linux_directory_lifecycle_recipe
-from lurker_lab.suites.linux.linux_directory_reboot import linux_directory_reboot_recipe
 from lurker_lab.suites.linux.linux_directory_busy import linux_directory_busy_recipe
 from lurker_lab.suites.linux.linux_directory_duplicate import linux_directory_duplicate_recipe
 from lurker_lab.suites.linux.linux_directory_refusal import linux_directory_refusal_recipe
@@ -21,13 +20,6 @@ from lurker_lab.suites.linux.linux_directory_wrong_credential import linux_direc
 from lurker_lab.suites.linux.linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from lurker_lab.suites.freebsd.freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
-from lurker_lab.suites.freebsd.freebsd_directory_reboot import freebsd_directory_reboot_recipe
-from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import dragonfly_reboot_recipe
-from lurker_lab.suites.linux.linux_reboot_recipe import linux_reboot_recipe
-from lurker_lab.suites.netbsd.netbsd_directory_reboot import netbsd_directory_reboot_recipe
-from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
-from lurker_lab.suites.openbsd.openbsd_directory_reboot import openbsd_directory_reboot_recipe
-from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
 from lurker_lab.suites.freebsd.freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe, freebsd_worker_loss_recipe)
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
@@ -43,7 +35,6 @@ from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_handoff_rec
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import dragonfly_fat32_recipe
 from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
 from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
-from lurker_lab.suites.bsd.bsd_veracrypt_reboot import bsd_veracrypt_reboot_recipe
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
 from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import DRAGONFLY_LUKS1_CIPHERS
 from lurker_lab.suites.file_crypto.file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
@@ -127,34 +118,31 @@ from lurker_lab.suites.desktop.wayland_recipe import wayland_recipe
 
 
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-fat32", "linux-hammer2", "linux-zfs", "linux-apfs", "linux-create-refusal",
-                      "policy", "regression", "implemented", "linux-reboot",
-                      "freebsd-profile", "freebsd-device-storage", "freebsd-reboot", "linux-keyslots", "linux-cross-mode", "linux-force",
+                      "policy", "regression", "implemented",
+                      "freebsd-profile", "freebsd-device-storage", "linux-keyslots", "linux-cross-mode", "linux-force",
                       "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
-                      "distribution", "openbsd", "openbsd-device-storage", "openbsd-reboot", "netbsd", "netbsd-wedge",
-                      "netbsd-reboot", "dragonfly-platform", "dragonfly-device", "dragonfly-reboot",
+                      "distribution", "openbsd", "openbsd-device-storage", "netbsd", "netbsd-wedge",
+                      "dragonfly-platform", "dragonfly-device",
                       "macos-images", "macos-reopen", "macos-platform", "macos-storage", "macos-startup",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "linux-veracrypt-metadata", "linux-userspace-veracrypt", "linux-userspace-luks", "directory-metadata", "storage-options", "bsd-file-refusals",
                       "bsd-file-storage", "bsd-directory-storage", "bsd-veracrypt-metadata", "dragonfly-luks1-metadata",
                       "dragonfly-disk-metadata", "openbsd-softraid-metadata")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
-                  "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs", "linux-reboot-pilot": "linux-reboot",
+                  "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs", "ntfs-pilot": "linux-ntfs", "exfat-pilot": "linux-exfat", "fat32-pilot": "linux-fat32",
                   "linux-hammer2-pilot": "linux-hammer2", "linux-zfs-pilot": "linux-zfs", "linux-apfs-pilot": "linux-apfs",
                   "create-refusal-pilot": "linux-create-refusal",
                   "policy-pilot": "policy", "regression-pilot": "regression",
-                  "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile", "freebsd-reboot-pilot": "freebsd-reboot",
+                  "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
                   "freebsd-device-storage-pilot": "freebsd-device-storage",
                   "openbsd-device-storage-pilot": "openbsd-device-storage",
-                  "openbsd-reboot-pilot": "openbsd-reboot",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
                   "cross-mode-pilot": "linux-cross-mode", "force-pilot": "linux-force", "ufs2-namespace-pilot": "linux-ufs2-namespace",
                   "tagged-mount-pilot": "linux-tagged-mount", "wayland-pilot": "linux-wayland", "netbsd-pilot": "netbsd",
                   "netbsd-wedge-pilot": "netbsd-wedge",
-                  "netbsd-reboot-pilot": "netbsd-reboot",
                   "macos-images-pilot": "macos-images",
                   "dragonfly-platform-pilot": "dragonfly-platform", "dragonfly-device-pilot": "dragonfly-device",
-                  "dragonfly-reboot-pilot": "dragonfly-reboot",
                   "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform", "macos-storage-pilot": "macos-storage",
                   "macos-startup-pilot": "macos-startup",
                   "macos-directory-pilot": "macos-directory", "macos-preferences-pilot": "macos-preferences",
@@ -185,7 +173,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('BSD file selection requires native BSD hosts')
     if suite == 'bsd-directory-storage' and not set(hosts) <= BSD_STORAGE_HOSTS - {'dragonflybsd'}:
         raise ValueError('BSD directory selection requires native BSD hosts')
-    if suite in {"linux-btrfs", "linux-reboot"} and not set(hosts) <= LINUX:
+    if suite == "linux-btrfs" and not set(hosts) <= LINUX:
         raise ValueError("Btrfs development selection requires Linux hosts")
     if suite == "linux-preferences" and not set(hosts) <= LINUX:
         raise ValueError("Linux preferences selection requires Linux hosts")
@@ -203,7 +191,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("Destination refusal development selection requires Linux hosts")
     if suite == 'policy' and not set(hosts) <= LINUX:
         raise ValueError('policy development selection currently requires Linux hosts')
-    if suite in {'freebsd-profile', 'freebsd-device-storage', 'freebsd-reboot'} and set(hosts) != {'freebsd'}:
+    if suite in {'freebsd-profile', 'freebsd-device-storage'} and set(hosts) != {'freebsd'}:
         raise ValueError('FreeBSD platform development requires the FreeBSD host')
     if suite == "linux-keyslots" and not set(hosts) <= LINUX:
         raise ValueError("keyslot development selection requires Linux hosts")
@@ -235,11 +223,11 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("Wayland development selection requires Linux hosts")
     if suite == "distribution" and not set(hosts) <= DISTRIBUTION_CASES.keys():
         raise ValueError("distribution development requires an implemented native distribution case for every selected host")
-    if suite in {"openbsd", "openbsd-device-storage", "openbsd-reboot"} and set(hosts) != {"openbsd"}:
+    if suite in {"openbsd", "openbsd-device-storage"} and set(hosts) != {"openbsd"}:
         raise ValueError("OpenBSD development selection requires the OpenBSD host")
-    if suite in {"netbsd", "netbsd-wedge", "netbsd-reboot"} and set(hosts) != {"netbsd"}:
+    if suite in {"netbsd", "netbsd-wedge"} and set(hosts) != {"netbsd"}:
         raise ValueError("NetBSD development selection requires the NetBSD host")
-    if suite in {'dragonfly-platform', 'dragonfly-device', 'dragonfly-reboot'} and set(hosts) != {'dragonflybsd'}:
+    if suite in {'dragonfly-platform', 'dragonfly-device'} and set(hosts) != {'dragonflybsd'}:
         raise ValueError('DragonFly platform development requires the DragonFly BSD host')
     if (suite in {"macos-images", "macos-reopen", "macos-platform", "macos-storage",
                   "macos-directory", "macos-preferences", "macos-startup"} and set(hosts) != {"macos"}):
@@ -252,19 +240,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     for host in selected:
         available = registered.get(host, set()) if isinstance(registered, dict) else registered
         additions = []
-        if suite in {'freebsd-reboot', 'openbsd-reboot', 'dragonfly-reboot'}:
-            additions.append(bsd_veracrypt_reboot_recipe(host))
-        if suite == 'freebsd-reboot':
-            additions.extend(freebsd_directory_reboot_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
-        if suite == 'linux-reboot':
-            additions.extend(linux_reboot_recipe(host, backend=backend) for backend in LINUX_VAULTS)
-            additions.extend(linux_directory_reboot_recipe(host, backend) for backend in DIRECTORY_ENGINES)
-        if suite == 'netbsd-reboot':
-            additions.extend((netbsd_reboot_recipe(), netbsd_directory_reboot_recipe()))
-        if suite == 'openbsd-reboot':
-            additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe()))
-        if suite == 'dragonfly-reboot':
-            additions.append(dragonfly_reboot_recipe())
         if suite == "regression":
             if host in STORAGE_HOSTS:
                 additions.append(sqlite_profile_recipe(host))

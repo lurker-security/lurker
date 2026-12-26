@@ -23,26 +23,6 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     if cipher is not None:
         raise ValueError('This CLI storage recipe has no selectable cipher')
     linux_backend = 'luks' if backend is None else backend
-    if identifier == 'V10':
-        if host == 'netbsd':
-            from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
-            if filesystem is not None or backend not in (None, 'cgd') or credential not in (None, 'passphrase'):
-                raise ValueError('NetBSD V10 requires a CGD passphrase vault with default FFSv2')
-            return netbsd_reboot_recipe()
-        if host == 'openbsd':
-            from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
-            if filesystem is not None or backend not in (None, 'softraid') or credential not in (None, 'passphrase'):
-                raise ValueError('OpenBSD V10 requires a CRYPTO passphrase vault with default FFSv2')
-            return openbsd_reboot_recipe()
-        if host == 'dragonflybsd':
-            from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import dragonfly_reboot_recipe
-            if filesystem is not None or backend not in (None, 'luks1') or credential not in (None, 'passphrase'):
-                raise ValueError('DragonFly V10 requires a LUKS1 passphrase vault with its default UFS1')
-            return dragonfly_reboot_recipe()
-        from lurker_lab.suites.linux.linux_reboot_recipe import linux_reboot_recipe
-        if filesystem is not None or linux_backend not in LINUX_VAULTS or credential not in (None, 'passphrase'):
-            raise ValueError('Linux V10 requires an assigned passphrase vault with Btrfs')
-        return linux_reboot_recipe(host, backend=linux_backend)
     if identifier == 'L03':
         from lurker_lab.suites.linux.linux_force_recipe import linux_force_recipe
         if filesystem is not None or linux_backend != 'luks':

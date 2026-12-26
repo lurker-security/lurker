@@ -10,10 +10,9 @@ import time
 
 from lurker_lab.common.commands import execute, utc_now
 from lurker_lab.common.records import json_bytes, load_json
-from .cases import Case, CaseBlocked, CaseFailed, RebootCasePending, action_steps
+from .cases import Case, CaseBlocked, CaseFailed, action_steps
 from .interfaces.terminal import execute_terminal
 from .interfaces.terminal_credentials import decode_terminal_credentials, encode_terminal_credentials
-from .planning.execution_order import REBOOT_OPERATIONS
 from .resources import CaseResources
 from .schema import CLEANUP, digest, slug, timestamp
 
@@ -87,9 +86,6 @@ def run_child(case, channel, operation):
             actions.guard()
         except (CaseBlocked, CaseFailed):
             pass
-        except RebootCasePending as pending:
-            actions.request("reboot", pending.request)
-            return
         except BaseException as error:
             actions.request("error", case.error_location(error))
             return
@@ -170,7 +166,7 @@ def collect(case, channel, resources):
                     case.block(*values)
                 except CaseBlocked:
                     pass
-            elif kind in {"done", "error", "reboot"}:
+            elif kind in {"done", "error"}:
                 send(channel, None)
                 return kind, values
             else:
@@ -241,8 +237,6 @@ def drive_commands(case, channel, operation):
             operation(case)
         except (CaseBlocked, CaseFailed):
             pass
-        except RebootCasePending as pending:
-            return "reboot", [pending.request]
         except Exception as error:
             return "error", [case.error_location(error)]
         finally:
@@ -285,28 +279,23 @@ def supervise(case, operation, resources, *, commands=False):
 
 
 def execute_child(case, operation, *, context=None):
-    from .operations import DIRECTORY_CASES, PRIVATE_VAULT_CASES, NATIVE_CASES, LINUX_DIRECTORY_REBOOT
+    from .operations import DIRECTORY_CASES, PRIVATE_VAULT_CASES, NATIVE_CASES
 
     if context is not None and case.recipe["artifact_kind"] == "installed":
         installed = digest(context["state"]["installed"]["sha256"])
         if case.artifact_sha256 not in {None, installed}:
-            raise ValueError("Installed product differs from the original checkpoint")
+            raise ValueError("Installed product differs from the case assignment")
         case.artifact_sha256 = installed
     resources = CaseResources(case, context)
     kind, values = None, None
-    reboot = False
 
     def run_actions(actions, *, commands=False):
-        nonlocal kind, values, reboot
+        nonlocal kind, values
         if kind is not None:
-            raise ValueError("A case can start only one child per boot")
+            raise ValueError("A case can start only one child")
         kind, values = supervise(case, actions, resources, commands=commands)
         if kind == "error":
             raise CaseFailed("script-error")
-        if kind == "reboot":
-            if case.recipe["operation"] not in REBOOT_OPERATIONS or case.status != "PASS" or case.retained:
-                raise ValueError("Unexpected reboot request")
-            reboot = True
         if case.status == "FAIL":
             raise CaseFailed(case.reason)
         if case.status == "BLOCKED":
@@ -315,7 +304,7 @@ def execute_child(case, operation, *, context=None):
     try:
         operation_id = case.recipe["operation"]
         if (context and context.get("test_in_home") is True and operation_id.startswith("linux-")
-                and operation_id in DIRECTORY_CASES | PRIVATE_VAULT_CASES | {LINUX_DIRECTORY_REBOOT, "linux-cross-mode"}):
+                and operation_id in DIRECTORY_CASES | PRIVATE_VAULT_CASES | {"linux-cross-mode"}):
             resources.home_mount()
         if (operation_id in DIRECTORY_CASES or operation_id in PRIVATE_VAULT_CASES
                 or operation_id in NATIVE_CASES and case.planned["host"] != "macos"):
@@ -332,9 +321,7 @@ def execute_child(case, operation, *, context=None):
         if kind != "error":
             raise
     finally:
-        resources.finish(complete=kind == "done", reboot=reboot)
-    if reboot:
-        raise RebootCasePending(values[0])
+        resources.finish(complete=kind == "done")
     if kind == "error":
         case.script_error(values[0])
     elif case.status == "PASS" and len(case.steps) != len(case.recipe["assertions"]):

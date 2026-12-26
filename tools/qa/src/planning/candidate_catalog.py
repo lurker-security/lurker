@@ -2,16 +2,14 @@
 
 from .development_catalog import development_catalog
 from .qualification_candidates import qualification_candidates
-from .reboot_policy import apply_reboot_assignments
 
 
-def candidate_catalog(hosts, lockfile_sha256, registered, *, suites, cases, reboot_hosts):
+def candidate_catalog(hosts, lockfile_sha256, registered, *, suites, cases):
     recipes, rows = {}, {}
     if "all" in suites:
         if tuple(suites) != ("all",):
             raise ValueError("select all product cases or named suites")
         catalog, selected = qualification_candidates(lockfile_sha256, registered)
-        catalog, selected = apply_reboot_assignments(catalog, selected, reboot_hosts)
         selections = [(catalog, [row for row in selected if row["host"] in hosts])]
     else:
         selections = [development_catalog(hosts, lockfile_sha256, registered, suite=suite) for suite in suites]

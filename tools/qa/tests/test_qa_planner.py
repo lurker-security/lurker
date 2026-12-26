@@ -122,7 +122,7 @@ class PackagePlannerTests(unittest.TestCase):
                        "from lurker_lab.common.version import tools_identity;"
                        "from lurker_lab.suites.planning.qa_catalog import qa_catalog;"
                        "import jinja2;assert tools_identity()['commit']==sys.argv[2];"
-                       "rows=qa_catalog(reboot_hosts=set())[1];assert rows and not any('/device/' in r['key'] for r in rows)")
+                       "rows=qa_catalog()[1];assert rows and not any('/device/' in r['key'] for r in rows)")
             subprocess.run([sys.executable, "-ISB", "-c", command, str(archive / "tools.zip"), version["commit"]],
                            cwd=root, check=True)
             assignments = read_json(archive / "packages.json")
@@ -155,7 +155,6 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertFalse(any(r["phase"] in {"source", "build"} for r in frozen["catalog"]["recipes"].values()))
             self.assertTrue(read_json(archive / "fixtures.json")["reader_seeds"]["available"])
             self.assertEqual({row["host"] for row in frozen["plan"]["plan"]}, set(HOST_IDS))
-            self.assertFalse(any(row["id"] == "V10" for row in frozen["plan"]["plan"]))
             presentation = frozen["presentation"]
             self.assertEqual(presentation["schema"], 3)
             self.assertEqual(set(presentation["labels"]), {r["id"] for r in frozen["plan"]["plan"]})

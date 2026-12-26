@@ -16,17 +16,14 @@ from lurker_lab.suites.schema import plan_row
 def qa_recipe(recipe):
     if recipe["phase"] in {"source", "build"} or recipe["operation"] in {"package-install", "package-cycle"}:
         raise ValueError("source or build operation in package QA")
-    if recipe["operation"] == "guest-reboot-policy":
-        recipe = recipe | {"artifact_kind": "none"}
     if recipe["artifact_kind"] not in {"none", "package", "installed"}:
         raise ValueError("QA requires an installed product, package or policy case")
     return recipe
 
 
-def pilot_catalog(hosts, suites, reboot_hosts):
+def pilot_catalog(hosts, suites):
     from .development_catalog import development_catalog
     from lurker_lab.suites.operations import supported_operations
-    from .reboot_policy import apply_reboot_assignments
 
     if "all" in suites:
         raise ValueError("select all cases or named suites")
@@ -40,21 +37,18 @@ def pilot_catalog(hosts, suites, reboot_hosts):
             if rows.setdefault(row["key"], row) != row:
                 raise ValueError("conflicting pilot recipes for " + row["key"])
         recipes.update(catalog["recipes"])
-    catalog, assigned = apply_reboot_assignments({"schema": 1, "kind": "qa", "recipes": recipes},
-                                    list(rows.values()), reboot_hosts)
-    return catalog, [row for row in assigned if row["key"] in rows]
+    return {"schema": 1, "kind": "qa", "recipes": recipes}, list(rows.values())
 
 
 def assigned_catalog(assignments, selection, exclusions=None, *, dispatch=True):
     """Apply the same frozen host permissions at planning and worker validation."""
     hosts = sorted(assignments)
-    reboot = {name for name, host in assignments.items() if host.get("allow_reboot") is True and name != "macos"}
     if "campaign" in selection:
         from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
         return campaign_catalog(hosts, selection["campaign"])
     if any((key.split("/")[1] if "/" in key else key) in {"B05", "B06"} for key in selection.get("cases", ())):
         raise ValueError("Installation and restoration are automatic. Select a product case.")
-    return qa_catalog(reboot_hosts=reboot, hosts=hosts, permissions=assignments, exclusions=exclusions,
+    return qa_catalog(hosts=hosts, permissions=assignments, exclusions=exclusions,
                       dispatch=dispatch, **selection)
 
 
@@ -78,7 +72,7 @@ def additional_recipes(host):
     yield from cli_action_recipes(host)
 
 
-def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
+def qa_catalog(*, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
                historical=False, exclusions=None, dispatch=False):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
     hosts = set(hosts)
@@ -90,9 +84,9 @@ def qa_catalog(*, reboot_hosts, hosts=HOST_IDS, cases=(), suites=("all",), permi
     if groups and groups != set(suites):
         raise ValueError("Select product groups or a named pilot suite.")
     if tuple(suites) == ("all",) or groups:
-        catalog, rows = qualification_catalog(reboot_hosts=reboot_hosts)
+        catalog, rows = qualification_catalog()
     else:
-        catalog, rows = pilot_catalog(hosts, suites, reboot_hosts)
+        catalog, rows = pilot_catalog(hosts, suites)
     originals = [catalog["recipes"][row["recipe_sha256"]] for row in rows
                  if row["host"] in hosts]
     if tuple(suites) == ("all",) or groups:

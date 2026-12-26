@@ -1,40 +1,13 @@
 import ctypes
-from pathlib import Path
-from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.dragonfly import dragonfly_mount
-from lurker_lab.suites.linux import linux_reboot_case
 from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import DRAGONFLY_FIXTURE_BASE, administrator_dragonfly_fixture_source
 from lurker_lab.suites.dragonfly.dragonfly_storage_fixture import dragonfly_fixture_operation
 
 
 class DragonFlyStorageFixtureTests(unittest.TestCase):
-    def test_luks1_reloads_mapper_before_the_fixture_on_a_confirmed_later_boot(self):
-        identity = SimpleNamespace(system='DragonFly', host_id='dragonflybsd', boot='second',
-                                   sudo='/usr/local/bin/sudo')
-        context = {'identity': identity, 'inputs': Mock(), 'state': {}, 'lock': {'boot': 'first'}, 'archive': 'inputs'}
-        case = Mock(recipe=linux_reboot_case.dragonfly_reboot_recipe(), work=Path('/work'))
-        case.operation.return_value = {'status': 'completed', 'exit': 0}
-        case.retained = []
-        environment = {}
-        with (patch.object(linux_reboot_case, 'begin_storage_reboot_case', return_value=False),
-              patch.object(linux_reboot_case, 'private_environment', return_value=environment),
-              patch.object(linux_reboot_case, 'CliStorageFrontend'),
-              patch.object(linux_reboot_case, 'prepare_storage_case_inputs', side_effect=RuntimeError('prepare reached'))):
-            for history in (('first', 'unconfirmed'), ('first', 'second')):
-                with self.subTest(history=history), self.assertRaisesRegex(RuntimeError, 'prepare reached'):
-                    linux_reboot_case.dragonfly_reboot_case(case, context | {'confirmed_boot_history': history})
-                if history[-1] != identity.boot:
-                    case.operation.assert_not_called()
-        case.operation.assert_called_once_with(
-            'enable-dragonfly-mapper',
-            [identity.sudo, '-n', '--', '/bin/sh', '-c', linux_reboot_case.LOAD_DRAGONFLY_MAPPER,
-             'lurker-lab-dragonfly-mapper'],
-            case.work, environment, timeout_seconds=60,
-        )
-
     def test_held_mount_observer_rejects_a_replaced_directory(self):
         def native(_descriptor, buffer):
             offset = ctypes.addressof(buffer)

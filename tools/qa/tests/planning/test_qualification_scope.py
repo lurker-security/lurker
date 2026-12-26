@@ -4,7 +4,7 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.planning.catalog import BACKENDS, LINUX
 from lurker_lab.suites.planning.qualification_scope import (
-    FILESYSTEMS, filesystem_scope, keyfile_regression_keys, metadata_scope_keys, preferences_scope_keys, reboot_scope_keys, refusal_scope_keys,
+    FILESYSTEMS, filesystem_scope, keyfile_regression_keys, metadata_scope_keys, preferences_scope_keys, refusal_scope_keys,
     storage_scope_keys,
 )
 from lurker_lab.suites.schema import case_key
@@ -97,19 +97,6 @@ class QualificationStorageScopeTests(unittest.TestCase):
                                      {("passphrase", "aes"), ("keyfile", "aes")})
                     self.assertEqual({(p[8], p[9]) for p in cases if p[2] == "pefs"},
                                      {("passphrase", "none"), ("keyfile", "none")})
-
-    def test_reboot_uses_one_default_fixture_per_backend_and_excludes_mac(self):
-        for host in HOST_IDS:
-            with self.subTest(host=host):
-                keys = reboot_scope_keys(host)
-                self.assertEqual(keys, tuple(sorted(set(keys))))
-                if host == "macos":
-                    self.assertEqual(keys, ())
-                    continue
-                family = "linux" if host in LINUX else host
-                cases = [case_key(key) for key in keys]
-                self.assertEqual(Counter(p[2] for p in cases), dict.fromkeys(TEST_BACKENDS[family] - {'geli'}, 1))
-                self.assertTrue(all(p[5] in {"file", "file-backed-dir"} and p[8] == "passphrase" for p in cases))
 
     def test_preferences_require_each_directory_engine_on_its_default_backing(self):
         folder_engines = {"gocryptfs", "cryfs", "cryptomator"}

@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 import hashlib
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -15,16 +14,15 @@ from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.common.transport.jobs import start_worker
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from lurker_lab.common.source import checkout_source, observe_checkout, private_directory
+from lurker_lab.common.source import checkout_source, private_directory
 from lurker_lab.common.transport.ssh import IDENTITY_PROBE, Identity, parse_identity
 from lurker_lab.common.version import tools_identity
-from lurker_lab.common.transport.guest_reboot import confirm_locked_handoff, owner_record, same_machine
 from lurker_lab.common.transport.local import LocalTransport
 from .bundles import load_json, publish_manifest
 from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
-from lurker_lab.suites.packages.candidate_installation import RESTORERS, admit_candidate, installation_check
+from lurker_lab.suites.packages.candidate_installation import admit_candidate
 from lurker_lab.suites.packages.candidates import record_installed_package
-from .cases import Case, RebootCasePending
+from .cases import Case
 from .linux.linux_state import linux_mount_type
 from .executor import execute_child
 from .resources import resource_conflict
@@ -44,10 +42,7 @@ from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
-from lurker_lab.suites.linux.linux_reboot_recipe import OPERATION as LINUX_REBOOT
-from lurker_lab.suites.linux.linux_directory_reboot import OPERATION as LINUX_DIRECTORY_REBOOT
 from .abort import stop_requested
-from .frozen import verify_archive
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from lurker_lab.suites.freebsd.freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
 from lurker_lab.suites.freebsd.freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
@@ -56,9 +51,7 @@ from lurker_lab.common.recipes.linux_assets import ASSETS as LINUX_ASSETS
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
 from lurker_lab.suites.macos.macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.planning.execution_order import REBOOT_OPERATIONS, execution_order
-from lurker_lab.suites.bsd.bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT
-from lurker_lab.suites.netbsd.netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT
+from lurker_lab.suites.planning.execution_order import execution_order
 from .inputs_transfer import unpack_inputs
 from lurker_lab.common.checks.physical_mac import hardware_problem
 from .preflight import observe_inputs, worker_environment
@@ -67,18 +60,12 @@ from lurker_lab.suites.dragonfly.dragonfly_modules import prepare_mapper
 from lurker_lab.suites.reports.native_report import publish_host_report
 from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
 from lurker_lab.suites.netbsd.netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
-from lurker_lab.suites.netbsd.netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
-from lurker_lab.suites.openbsd.openbsd_directory_reboot import OPERATION as OPENBSD_DIRECTORY_REBOOT
-from lurker_lab.suites.openbsd.openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
-from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
-from lurker_lab.suites.freebsd.freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT
 from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
 from lurker_lab.suites.planning.experimental_filesystems import report_matrix
 from lurker_lab.suites.planning.qualification_scope import DIRECTORY_ENGINES, filesystem_scope
 from .receipts import host_record
-from .round_reboot import reboot_stage_name
 from .schema import PRODUCT_PRESENTATIONS, digest, fields, schema
 from .snapshots import exit_code
 from lurker_lab.common.recipes.native_inputs import NativeInputs
@@ -100,7 +87,7 @@ def required_capabilities(recipe):
         if recipe['host'] == 'gentoo' and 'cryptomator' in backends:
             required.add('sdk.java-runtime-image')
         return required
-    if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences', NETBSD_DIRECTORY_REBOOT} or recipe.get('id') == 'N03':
+    if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences'} or recipe.get('id') == 'N03':
         return {'host.netbsd-fuse'}
     if recipe['operation'] == NETBSD_CGD_PARTITION:
         return {'host.netbsd-fuse'} if recipe['parameters'].get('filesystem') in ('ntfs', *CGD_REFUSE_FILESYSTEMS) else set()
@@ -117,7 +104,7 @@ def required_capabilities(recipe):
             if backend == 'veracrypt':
                 return {'macos.macfuse-installation'}
         return set()
-    if recipe['operation'] in {'openbsd-preferences', OPENBSD_DIRECTORY_REBOOT, OPENBSD_SOFTRAID_METADATA}:
+    if recipe['operation'] in {'openbsd-preferences', OPENBSD_SOFTRAID_METADATA}:
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'freebsd-pefs-ufs2':
         return set()
@@ -152,18 +139,17 @@ def required_capabilities(recipe):
         if recipe['parameters']['filesystem'] in MACOS_DIRECTORY_BACKING_DRIVERS:
             needed.add('macos.macfuse-installation')
         return needed
-    if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile', BSD_VERACRYPT_REBOOT}:
+    if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile'}:
         if recipe['host'] == 'dragonflybsd' and recipe['parameters'].get('filesystem_option') in DRAGONFLY_ENCRYPTED_FUSE:
             return {'setting.dragonfly.device-mapper', 'fuse.device-access', 'setting.dragonfly.stock-fuse'}
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
     if recipe['operation'] == DRAGONFLY_LUKS1_PARTITION and recipe['parameters']['filesystem'] in DRAGONFLY_ENCRYPTED_FUSE:
         return {'setting.dragonfly.device-mapper', 'fuse.device-access', 'setting.dragonfly.stock-fuse'}
-    if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_REBOOT}:
+    if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_LUKS1_PARTITION}:
         return {'setting.dragonfly.device-mapper'}
     if recipe['operation'] in {'linux-preferences', 'linux-directory-refusal', 'linux-directory-wrong-credential',
-                               'linux-directory-duplicate', 'linux-directory-busy-close', 'linux-directory-create-profile',
-                               LINUX_DIRECTORY_REBOOT}:
+                               'linux-directory-duplicate', 'linux-directory-busy-close', 'linux-directory-create-profile'}:
         return {'fuse.device-access', 'kernel.module.btrfs'}
     if recipe['operation'] == 'linux-directory-lifecycle':
         filesystem = recipe['parameters'].get('filesystem', 'btrfs')
@@ -173,7 +159,7 @@ def required_capabilities(recipe):
             return {'fuse.device-access', 'kernel.module.ufs'}
         # The native NTFS probe chooses a kernel writer or the distribution's NTFS-3G.
         return {'fuse.device-access'} if filesystem == 'ntfs' else {'fuse.device-access', 'kernel.module.' + filesystem}
-    if recipe['operation'] in {'freebsd-preferences', FREEBSD_DIRECTORY_REBOOT}:
+    if recipe['operation'] == 'freebsd-preferences':
         return set() if recipe['parameters']['backend'] == 'pefs' else {'fuse.device-access'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
@@ -235,11 +221,6 @@ def required_tools(recipe):
         tool = {"gnupg": "gpg", "openssl": "openssl"}.get(recipe["parameters"]["backend"])
         return {"python", tool} if tool else {"python"}
     operation = recipe["operation"]
-    if operation in {NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT,
-                     DRAGONFLY_REBOOT, FREEBSD_DIRECTORY_REBOOT, BSD_VERACRYPT_REBOOT}:
-        return {"python", "cc"}
-    if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:
-        return {"python"}
     if operation == 'file-dependencies':
         return {'python', 'gpg' if recipe['parameters']['retained_backend'] == 'gnupg' else 'openssl'}
     if operation == "workspace-tests" and recipe["host"] == "dragonflybsd":
@@ -350,18 +331,7 @@ def prepare_workspace(host, profile, identity, roots, facts, job, checkout, sour
     return observed, temporary
 
 
-def checkpoint_outcomes(rows, checkpoint):
-    """Recover execution order after JSON sorted the keys of the outcome map."""
-    saved = checkpoint["outcomes"]
-    keys = [row["key"] for row in rows[:len(saved)]]
-    if keys != checkpoint["completed_keys"] or set(keys) != set(saved):
-        raise ValueError("the native reboot checkpoint skipped or reordered cases")
-    if len(rows) <= len(saved) or rows[len(saved)]["key"] != checkpoint["case_key"]:
-        raise ValueError("the next case differs from the original reboot checkpoint")
-    return {key: saved[key] for key in keys}
-
-
-def execute(request, job, *, resume=None, archive_inputs=None):
+def execute(request, job, *, archive_inputs=None):
     fields(request, "schema round host identity token plan_sha256 archive archive_sha256 tools_path tools_sha256 python")
     schema(request["schema"])
     digest(request["plan_sha256"])
@@ -374,38 +344,12 @@ def execute(request, job, *, resume=None, archive_inputs=None):
     if problem:
         raise ValueError(problem)
     lock = HostLock(transport, before, request["token"], request["round"])
-    checkpoint = None
     boot_ids = [before.boot]
-    if resume is None:
-        if identity != before:
-            raise ValueError("native host identity changed after qualification dispatch")
-        owner = lock.acquire()
-        started = utc_text(utc_now())
-        frozen = unpack_inputs(request["archive"], request["archive_sha256"], job / "inputs")
-    else:
-        record = job / (reboot_stage_name(resume["case_key"]) + ".json")
-        if sha256_file(record) != resume["checkpoint_sha256"]:
-            raise ValueError("native reboot checkpoint changed")
-        checkpoint = read_json(record)
-        if (checkpoint["plan_sha256"] != request["plan_sha256"] or checkpoint["token"] != request["token"]
-                or checkpoint["case_key"] != resume["case_key"]):
-            raise ValueError("native reboot checkpoint belongs to a different round")
-        owner = owner_record(before, request["token"], request["round"])
-        phase_before = Identity(**checkpoint["before"])
-        boot_ids = checkpoint["boot_ids"]
-        if (not boot_ids or boot_ids[0] != before.boot or boot_ids[-1] != phase_before.boot
-                or len(set(boot_ids)) != len(boot_ids) or not same_machine(before, phase_before)
-                or phase_before.release != before.release):
-            raise ValueError("native reboot checkpoint has a different host or boot history")
-        started = checkpoint["started"]
-        if "boot" in resume["result"]:
-            if resume["result"]["boot"]["after"] != identity.record() or identity.boot in boot_ids:
-                raise ValueError("native reboot result differs from the resumed boot")
-            confirm_locked_handoff(transport, host, phase_before, lock, owner, identity)
-            boot_ids.append(identity.boot)
-        elif identity != phase_before or lock.inspect() != owner:
-            raise ValueError("the failed reboot case has uncertain native ownership")
-        frozen = verify_archive(job / "inputs")
+    if identity != before:
+        raise ValueError("native host identity changed after qualification dispatch")
+    owner = lock.acquire()
+    started = utc_text(utc_now())
+    frozen = unpack_inputs(request["archive"], request["archive_sha256"], job / "inputs")
     plan, plan_sha = frozen["plan"], frozen["plan_sha256"]
     if plan["round"] != request["round"] or plan_sha != request["plan_sha256"] or host.id not in plan["hosts"]:
         raise ValueError("native worker received a different frozen round")
@@ -429,7 +373,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             or not Path(request["python"]).is_absolute()
             or Path(request["python"]).resolve() != Path(sys.executable).resolve()):
         raise ValueError("native Python differs from the selected test interpreter")
-    # Case probes also run after installation and after a reboot.
+    # Case probes also run after installation.
     host = replace(host, tools=host.tools | {"python": request["python"]})
     kind = frozen["catalog"]["kind"]
     candidate = (load_json(frozen["files"]["candidate-inputs.json"])
@@ -474,16 +418,14 @@ def execute(request, job, *, resume=None, archive_inputs=None):
             if plan["hosts"] != sorted(HOST_IDS) or set(inventory["hosts"]) != set(HOST_IDS):
                 raise ValueError("native qualification requires the complete eleven-host assignment")
             usb = any(device["kind"] == "physical-sample" for device in inventory["hosts"]["macos"]["devices"])
-            reboot_hosts = {name for name, entry in inventory['hosts'].items() if entry['allow_reboot']}
-            expected_catalog, expected_rows = qualification_catalog(lockfile_sha256, mac_usb_assigned=usb, reboot_hosts=reboot_hosts)
+            expected_catalog, expected_rows = qualification_catalog(lockfile_sha256, mac_usb_assigned=usb)
             matrix = {name: filesystem_scope(name, mac_usb_assigned=usb and name == "macos") for name in plan["hosts"]}
             if frozen["presentation"]["kind"] != "qualification" or frozen["presentation"]["matrix"] != matrix:
                 raise ValueError("native qualification filesystem scope differs from the fixed profile")
         elif candidate is not None:
             expected_catalog, expected_rows = candidate_catalog(
                 plan["hosts"], lockfile_sha256, {name: supported_operations(name) for name in HOST_IDS},
-                suites=candidate["suites"], cases=candidate["cases"],
-                reboot_hosts={name for name, entry in inventory["hosts"].items() if entry["allow_reboot"]})
+                suites=candidate["suites"], cases=candidate["cases"])
         else:
             expected_catalog, expected_rows = development_catalog(
                 plan["hosts"], lockfile_sha256,
@@ -504,28 +446,15 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 package_dir = release_path(roots["package_root"], inventory["origins"][host.id])
                 verify_package(package_dir, host.id, assignment)
             except (OSError, ValueError) as error:
-                if checkpoint is not None:
-                    raise
                 assignment = {"problem": str(error)}
         source = {"commit": assignment.get("product_commit")}
         checkout = private_directory(job / "runtime")
     else:
         source = load_json(frozen["files"]["source.json"])
         checkout = Path(roots["source_root"]) / plan["round"]
-    if checkpoint is None:
-        recipes = [frozen["catalog"]["recipes"][row["recipe_sha256"]] for row in rows]
-        observed, temporary = prepare_workspace(host, profile, identity, roots, facts, job, checkout,
-                                                source, lockfile_sha256, owner, request["python"], recipes)
-    else:
-        observed = read_json(facts / "evidence/preflight.json")
-        temporary = read_json(job / "temporary.json")
-        observed["environment"] = worker_environment(observed["environment"], temporary, job, build=not qa)
-        if qa:
-            source["commit"] = checkpoint["state"].get("product_commit")
-        else:
-            check = observe_checkout(checkout, requested_commit=source["commit"], git_path=observed["selected"]["git"])
-            if check["commit"] != source["commit"] or check["tree"] != source["tree"] or check["dirty"]:
-                raise ValueError("native reboot checkout changed")
+    recipes = [frozen["catalog"]["recipes"][row["recipe_sha256"]] for row in rows]
+    observed, temporary = prepare_workspace(host, profile, identity, roots, facts, job, checkout,
+                                            source, lockfile_sha256, owner, request["python"], recipes)
     environment = observed["environment"]
     inputs_type = NativeInputs if qa else archive_inputs
     inputs = inputs_type(checkout, source, observed["selected"], environment, host.build_jobs,
@@ -549,30 +478,21 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         from .macos.macos_guard import case_directory
         case_root = case_directory(job)
     context = {"inputs": inputs, "identity": identity, "test_in_home": host.test_in_home, "state": state, "roots": roots, "lock": owner,
-               "confirmed_boot_history": tuple(boot_ids),
-               "assigned_devices": (), "allow_reboot": host.allow_reboot,
+               "assigned_devices": (),
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(case_root / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     if qa:
         context.update(assignment=assignment, packages=package_dir, openbsd_relink=inventory.get("openbsd_relink"))
     admission, restoration = None, None
     outcomes = {}
-    if checkpoint is not None:
-        state.update(checkpoint["state"])
-        outcomes = checkpoint_outcomes(rows, checkpoint)
-        rows = rows[len(outcomes):]
-        if checkpoint["restoration"] is not None:
-            restoration = (installation_check(plan, plan_sha, facts, job, host.id, state["candidate"]["version"],
-                                              checkpoint=checkpoint["restoration"]), RESTORERS[host.id])
-    elif candidate is not None:
+    if candidate is not None:
         admission, restoration = admit_candidate(
             candidate["hosts"][host.id], plan, plan_sha, facts, job, context, observed,
             lambda recipe: case_capacity(roots, job, environment, host.id, recipe))
         atomic_json(facts / "evidence/candidate-admission.json", admission)
-    progress_root = job if resume is None else job / reboot_stage_name(resume["case_key"])
 
     def progress(current):
-        atomic_json(progress_root / "progress.json", {
+        atomic_json(job / "progress.json", {
             "schema": 1, "round": plan["round"], "host": host.id, "updated": utc_text(utc_now()),
             "completed": len(outcomes), "planned": planned_count, "current_key": current,
             "last_key": next(reversed(outcomes), None)})
@@ -597,20 +517,14 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         artifact = source["sha256"] if recipe["artifact_kind"] == "source" else None
         if qa and recipe["artifact_kind"] == "package":
             artifact = assignment.get("sha256")
-        continuing = checkpoint is not None and row["key"] == checkpoint["case_key"]
         restoring = recipe["operation"] == "restore-product" and "candidate" in state
         case = Case(plan, row, recipe, plan_sha, facts, case_root / "cases", artifact,
-                    checkpoint=checkpoint["case"] if continuing else None,
-                    aborted=stopped and not continuing and not restoring)
+                    aborted=stopped and not restoring)
 
         def run(current):
             for flag in required_permissions(recipe):
                 if getattr(host, flag) is not True:
                     current.block("setup", {"capability": flag})
-            if continuing:
-                dispatch(current, context | {"reboot_result": resume["result"],
-                                             "reboot_checkpoint": checkpoint["request"]})
-                return
             if qa and "problem" in assignment:
                 current.block("setup", {"capability": "assigned-package", **assignment})
             if admission is not None:
@@ -622,8 +536,6 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 current.block("setup", {"issues": observed["issues"]})
             if conflict := resource_conflict(recipe, state, isolated):
                 current.block("setup", conflict)
-            if recipe["operation"] in REBOOT_OPERATIONS and state["pending_cleanup"]:
-                current.block("setup", {"capability": "reboot-without-pending-cleanup"})
             missing = sorted(name for name in required_tools(recipe) if not observed["tool_ready"].get(name))
             if missing:
                 current.block("setup", {"capability": "native-case-tools", "missing": missing})
@@ -680,23 +592,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
 
         if case.status == "PASS":
             progress(row["key"])
-        try:
-            outcome = case.run(run, report_script_errors=True)
-        except RebootCasePending as pending:
-            record = job / (reboot_stage_name(row["key"]) + ".json")
-            if record.exists():
-                raise ValueError("native reboot case already has an original checkpoint")
-            packet = {"schema": 1, "started": started, "plan_sha256": plan_sha, "token": request["token"],
-                      "case_key": row["key"], "case": case.checkpoint(), "request": pending.request,
-                      "outcomes": outcomes, "completed_keys": list(outcomes),
-                      "before": identity.record(), "boot_ids": boot_ids,
-                      "restoration": restoration[0].checkpoint() if restoration is not None else None,
-                      "state": json.loads(json.dumps(state, default=os.fspath))}
-            atomic_json(record, packet)
-            return {"schema": 1, "status": "reboot-pending", "round": plan["round"], "host": host.id,
-                    "case_key": row["key"], "checkpoint_schema": 2,
-                    "checkpoint_sha256": sha256_file(record), "lock_retained": True}
-        outcomes[row["key"]] = outcome
+        outcomes[row["key"]] = case.run(run, report_script_errors=True)
         state["retained"].extend(case.retained)
         if case.cleanup in {"unknown", "retained"}:
             state["pending_cleanup"].append(case.prefix)
@@ -724,7 +620,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
         atomic_json(facts / "evidence/build-target-retirement.json", retirement)
         if not retirement["clean"] and not retained:
             retained.append("build-target")
-    temporary_retirement = retire_temporary(temporary, eligible=not retained, confirmed_reboot=len(boot_ids) > 1,
+    temporary_retirement = retire_temporary(temporary, eligible=not retained,
                                             temp_root=roots.get("temp_root"))
     atomic_json(facts / "evidence/build-temporary-retirement.json", temporary_retirement)
     if not temporary_retirement["clean"] and not retained:
@@ -760,12 +656,8 @@ def run_worker(request_path, job):
     start_worker(job)
     try:
         request = read_json(request_path)
-        resume = request.pop("resume", None)
-        if resume is not None and (job.name != reboot_stage_name(resume["case_key"])
-                                   or read_json(job.parent / "request.json") != request):
-            raise ValueError("native continuation differs from the original dispatch")
-        result = execute(request, job.parent if resume is not None else job, resume=resume)
-        code = 0 if result["status"] == "reboot-pending" else exit_code(result["status"])
+        result = execute(request, job)
+        code = exit_code(result["status"])
     except Exception as error:
         traceback.print_exc()
         result = {"schema": 1, "status": "failed", "reason": str(error), "lock_retained": True}

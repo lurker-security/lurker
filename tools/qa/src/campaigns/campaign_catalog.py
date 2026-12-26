@@ -20,13 +20,13 @@ def campaign_catalog(hosts, campaign):
     host = hosts[0]
     if host == "macos" and campaign == "cryptomator-fence":
         from lurker_lab.suites.macos.macos_fence_campaign import fence_recipe
-        catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
+        catalog, rows = qa_catalog(hosts=hosts, cases=["B06"])
         recipes = [fence_recipe()]
     elif campaign == "sqlite":
         recipes = [conformance_recipe(host, campaign)]
-        catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
+        catalog, rows = qa_catalog(hosts=hosts, cases=["B06"])
     elif host in LINUX and campaign in FAULTS:
-        catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
+        catalog, rows = qa_catalog(hosts=hosts, cases=["B06"])
         recipes = [campaign_recipe(host, campaign, backend, fault)
                    for backend in BACKENDS for fault in FAULTS[campaign]]
     else:

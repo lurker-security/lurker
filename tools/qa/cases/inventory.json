@@ -44,10 +44,6 @@
       "Inspect the encryption settings of a new vault file or directory.",
       "Compare the stored settings with the required encryption profile."
     ],
-    "V10": [
-      "Restart the assigned guest with the test vault or directory open. Open it after restart.",
-      "Check for a new boot and verify the saved file hashes."
-    ],
     "R01": [
       "Use a vault for a SQLite database with a write-ahead log. Close the vault and open it again.",
       "Verify the committed records and check database integrity."

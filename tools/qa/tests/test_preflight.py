@@ -43,7 +43,7 @@ class PreparedHostTests(unittest.TestCase):
         self.assertEqual(result["tool_ready"], {"python": True})
         self.assertNotIn("CARGO_HOME", result["environment"])
 
-    def test_final_inputs_before_installation_and_after_reboot_on_each_host(self):
+    def test_final_inputs_before_installation_on_each_host(self):
         for name in HOST_IDS:
             with self.subTest(host=name), patch.dict(os.environ, {"RUSTFLAGS": "unused", "CARGO_HOME": "/unused"}):
                 job = self.root / name

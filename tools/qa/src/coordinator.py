@@ -42,7 +42,6 @@ from lurker_lab.common.checks.physical_mac import hardware_problem
 from .qa_planner import prepare_qa
 from lurker_lab.suites.reports.publication import publish_snapshot
 from .progress import observed_progress, record_progress
-from .round_reboot import continue_reboot_case
 from .startup import acquire_for_test
 from .schema import digest, integer, timestamp
 
@@ -324,7 +323,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False, site
         if observe_only:
             atomic_json(local / "state.json", state)
             return state
-        if observation_only and state.get("result", {}).get("status") != "reboot-pending":
+        if observation_only:
             if state["status"] != "terminal":
                 state = {"status": "stopped", "reason": "new boot with no original terminal receipt",
                          "lock_retained": True}
@@ -348,24 +347,12 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False, site
                 raise
             except RemoteError as error:
                 state = {"status": "ssh-observation-pending", "reason": str(error), "lock_retained": True}
-        if stopping(local.parent, plan) and (state["status"] in WAITING
-                                             or state.get("result", {}).get("status") == "reboot-pending"):
+        if stopping(local.parent, plan) and state["status"] in WAITING:
             notify(transport, request, envelope, local)
         if not wait:
             record_progress(state, plan, host.id, local)
         if wait and state["status"] in WAITING:
             state = wait_worker(transport, request, envelope, local, plan, state)
-        resumed = set()
-        while state.get("result", {}).get("status") == "reboot-pending":
-            key = state["result"]["case_key"]
-            if key in resumed:
-                raise ValueError("native reboot continuation returned to a completed phase")
-            resumed.add(key)
-            check_launch_permission()
-            next_phase = continue_reboot_case(root, transport, host, envelope, request, state, plan, wait=wait)
-            if next_phase == state:
-                break
-            state = next_phase
         atomic_json(local / "state.json", state)
         return state
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
@@ -457,10 +444,6 @@ def collect_host(root, frozen, host, identity, state, *, publication_lock=None, 
                         pending.update(current_key=progress["current_key"], updated=progress["updated"])
                     return pending
                 cause = "COLLECTION_TIMEOUT"
-            elif status == "kernel-changed":
-                from .interrupted import collect_interrupted
-                return collect_interrupted(root, frozen, host, Identity(**state["after"]), publication_lock,
-                                           reboot=state)
             elif status == "stopped":
                 if stopping(root / "launch", plan):
                     from .interrupted import collect_interrupted

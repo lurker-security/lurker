@@ -9,7 +9,6 @@ from lurker_lab.suites.file_crypto.age_recipients import age_recipients
 from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import OPERATION as BSD_VERACRYPT_KEYFILE, ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_case
 from lurker_lab.suites.bsd.bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS, OPERATION as BSD_VERACRYPT_PROFILE, bsd_veracrypt_profile_case
 from lurker_lab.suites.bsd.bsd_veracrypt_refusal import OPERATION as BSD_VERACRYPT_REFUSAL, bsd_veracrypt_refusal_case
-from lurker_lab.suites.bsd.bsd_veracrypt_reboot import OPERATION as BSD_VERACRYPT_REBOOT, bsd_veracrypt_reboot_case
 from lurker_lab.suites.file_crypto.gpg_passphrase import gpg_passphrase
 from lurker_lab.suites.file_crypto.gpg_recipients import gpg_recipients
 from lurker_lab.suites.file_crypto.gpg_mixed import gpg_mixed
@@ -63,7 +62,6 @@ from lurker_lab.suites.macos.macos_directory_case import OPERATION as MACOS_DIRE
 from lurker_lab.suites.macos.macos_directory_storage import OPERATION as MACOS_DIRECTORY_STORAGE, macos_directory_storage_case
 from lurker_lab.suites.macos.macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
 from lurker_lab.suites.linux.linux_directory_lifecycle import OPERATION as LINUX_DIRECTORY_LIFECYCLE, linux_directory_lifecycle_case
-from lurker_lab.suites.linux.linux_directory_reboot import OPERATION as LINUX_DIRECTORY_REBOOT, linux_directory_reboot_case
 from lurker_lab.suites.linux.linux_directory_busy import OPERATION as LINUX_DIRECTORY_BUSY, linux_directory_busy_case
 from lurker_lab.suites.linux.linux_directory_duplicate import OPERATION as LINUX_DIRECTORY_DUPLICATE, linux_directory_duplicate_case
 from lurker_lab.suites.linux.linux_directory_refusal import OPERATION as LINUX_DIRECTORY_REFUSAL, linux_directory_refusal_case
@@ -75,10 +73,6 @@ from lurker_lab.suites.linux.linux_directory_profile import OPERATION as LINUX_D
 from lurker_lab.suites.linux.linux_userspace_file import OPERATION as USERSPACE_VERACRYPT_FILE, linux_userspace_file_case
 from lurker_lab.suites.linux.linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL, linux_userspace_veracrypt_case
 from lurker_lab.suites.freebsd.freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
-from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
-from lurker_lab.suites.freebsd.freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT, freebsd_directory_reboot_case
-from lurker_lab.suites.linux.linux_reboot_case import dragonfly_reboot_case, linux_reboot_case, netbsd_reboot_case, openbsd_reboot_case
-from lurker_lab.suites.linux.linux_reboot_recipe import OPERATION as LINUX_REBOOT
 from lurker_lab.suites.macos.macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from lurker_lab.suites.macos.macos_image_storage import OPERATION as MACOS_IMAGE_STORAGE, macos_image_storage_case
 from lurker_lab.suites.macos.macos_ext4_storage import OPERATION as MACOS_EXT4_STORAGE, macos_ext4_storage_case
@@ -88,10 +82,6 @@ from lurker_lab.suites.macos.macos_ufs_rename import OPERATION as MACOS_UFS_RENA
 from lurker_lab.suites.netbsd.netbsd_install import cycle_netbsd, install_netbsd
 from lurker_lab.suites.netbsd.netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
 from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
-from lurker_lab.suites.netbsd.netbsd_directory_reboot import OPERATION as NETBSD_DIRECTORY_REBOOT, netbsd_directory_reboot_case
-from lurker_lab.suites.netbsd.netbsd_reboot_recipe import OPERATION as NETBSD_REBOOT
-from lurker_lab.suites.openbsd.openbsd_directory_reboot import OPERATION as OPENBSD_DIRECTORY_REBOOT, openbsd_directory_reboot_case
-from lurker_lab.suites.openbsd.openbsd_reboot_recipe import OPERATION as OPENBSD_REBOOT
 from lurker_lab.suites.netbsd.netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION, netbsd_partition_case
 from lurker_lab.suites.netbsd.netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from lurker_lab.suites.openbsd.openbsd_install import cycle_openbsd, install_openbsd
@@ -106,7 +96,6 @@ from lurker_lab.suites.bsd.bsd_reader_case import bsd_reader_case
 from lurker_lab.suites.bsd.bsd_reader_recipe import FREEBSD as FREEBSD_READER_IMPORT, OPENBSD as OPENBSD_READER_IMPORT
 from lurker_lab.suites.openbsd.openbsd_smoke import cli_smoke as openbsd_cli_smoke
 from lurker_lab.suites.packages.pkg_install import cycle_pkg, install_pkg
-from lurker_lab.suites.planning.reboot_policy import OPERATION as GUEST_REBOOT_POLICY, guest_reboot_policy
 from lurker_lab.suites.packages.rpm_install import cycle_rpm, install_rpm
 from lurker_lab.suites.planning.catalog import LINUX
 from lurker_lab.suites.storage.storage_smoke import installed_storage_smoke, linux_storage_smoke
@@ -159,12 +148,12 @@ def supported_operations(host_id):
         raise ValueError("unknown native case host")
     result = SOURCE | set(FILE)
     if host_id in BSD_VERACRYPT_ROUTES:
-        result.update({BSD_VERACRYPT_KEYFILE, BSD_VERACRYPT_REFUSAL, BSD_VERACRYPT_REBOOT})
+        result.update({BSD_VERACRYPT_KEYFILE, BSD_VERACRYPT_REFUSAL})
     if host_id in BSD_VERACRYPT_PROFILE_HOSTS:
         result.add(BSD_VERACRYPT_PROFILE)
     if host_id == "dragonflybsd":
         result.update({DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE,
-                       DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_REBOOT,
+                       DRAGONFLY_LUKS1_PARTITION,
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
     result.update({"admit-product", "restore-product", "package-install", "package-cycle", "cli-actions", "cli-contract", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.update({"macos-desktop-smoke", "macos-desktop-controls"} if host_id == "macos"
@@ -180,19 +169,19 @@ def supported_operations(host_id):
                        MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
                        'cli-storage', 'helper-storage', 'desktop-storage', 'sqlite-profile', 'macos-desktop-mismatch'})
     else:
-        result.update({GUEST_REBOOT_POLICY, "desktop-storage"})
+        result.add("desktop-storage")
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
                        FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
-                       FREEBSD_PREFERENCES, FREEBSD_DIRECTORY_REBOOT})
+                       FREEBSD_PREFERENCES})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
-                       NETBSD_PREFERENCES, NETBSD_CGD_PARTITION, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT})
+                       NETBSD_PREFERENCES, NETBSD_CGD_PARTITION})
     if host_id == "openbsd":
         result.update({"cli-storage", "helper-storage", "desktop-mismatch", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
                        OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA,
-                       OPENBSD_CRYPTO_DEVICE, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT})
+                       OPENBSD_CRYPTO_DEVICE})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
@@ -200,7 +189,7 @@ def supported_operations(host_id):
                        LINUX_LUKS_METADATA, VERACRYPT_OPERATION, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
                        LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
                        LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE, USERSPACE_VERACRYPT_REFUSAL, USERSPACE_VERACRYPT_FILE,
-                       LINUX_LUKS_DEVICE, LINUX_REBOOT, LINUX_DIRECTORY_REBOOT, "linux-ufs1-file"})
+                       LINUX_LUKS_DEVICE, "linux-ufs1-file"})
     if host_id == "fedora":
         result.add("fedora-ufs2-namespace")
     if host_id == "gentoo":
@@ -219,26 +208,6 @@ def execute_case(case, context):
         raise ValueError("package QA cannot dispatch a source or package creation operation")
     if operation in SOURCE:
         return inputs.run_source(case, context)
-    if operation == GUEST_REBOOT_POLICY:
-        return guest_reboot_policy(case, identity, context['allow_reboot'])
-    if operation == BSD_VERACRYPT_REBOOT:
-        return bsd_veracrypt_reboot_case(case, context)
-    if operation == LINUX_REBOOT:
-        return linux_reboot_case(case, context)
-    if operation == NETBSD_REBOOT:
-        return netbsd_reboot_case(case, context)
-    if operation == NETBSD_DIRECTORY_REBOOT:
-        return netbsd_directory_reboot_case(case, context)
-    if operation == OPENBSD_REBOOT:
-        return openbsd_reboot_case(case, context)
-    if operation == OPENBSD_DIRECTORY_REBOOT:
-        return openbsd_directory_reboot_case(case, context)
-    if operation == DRAGONFLY_REBOOT:
-        return dragonfly_reboot_case(case, context)
-    if operation == FREEBSD_DIRECTORY_REBOOT:
-        return freebsd_directory_reboot_case(case, context)
-    if operation == LINUX_DIRECTORY_REBOOT:
-        return linux_directory_reboot_case(case, context)
     if operation == DRAGONFLY_FAT32:
         return dragonfly_fat32_case(case, inputs, identity, state, context['lock'])
     if operation == DRAGONFLY_LUKS1_PROFILE:
