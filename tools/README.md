@@ -161,6 +161,17 @@ compare the selected file without writing it.
 
 [Test inventory](../docs/qa/TEST_CASES.html) · [QA guide](../DIRECTIVES/TEST_SUITES/README.md) · [Report format](../DIRECTIVES/TEST_SUITES/REPORT.md)
 
-## Other files in tools/
+## Tool layout
 
-- [common/](common/) supplies shared SSH, configuration and file handling. [conf/](conf/) holds operator configuration.
+Each command has one launcher. Its implementation is in `src/` and its
+unit tests are in `tests/`. [Common](common/) supplies shared code.
+
+- [Build](build/src/) includes backend builders and packaging scripts.
+- [Environment](environment/src/) includes host prerequisite builders.
+- [QA](qa/src/) includes the planner, Test Executor and native helpers.
+  [Fixtures](qa/fixtures/) hold test inputs. [Templates](qa/templates/)
+  define the reports and case catalog.
+
+Independent checks are in [Build](build/standalone/) and
+[Environment](environment/standalone/). Keep operator settings in
+[conf/](conf/).

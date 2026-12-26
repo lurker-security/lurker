@@ -12,7 +12,7 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Move shared code, host builders and package builders into source
   directories. Keep independent Build and Environment checks separate.
 - [x] Use one QA launcher. Move the inventory command and test data.
-- [ ] Keep the native components that the executor needs. Remove the
+- [x] Keep the native components that the executor needs. Remove the
   standalone QA scripts and their private unit tests.
 - [ ] Verify the commands, worker archives, case selections and references.
 
@@ -23,12 +23,12 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Remove desktop and helper cases.
 - [x] Remove the device cases, including loops and virtual disks.
 - [x] Remove tests that only support the deleted cases. Check the
-  remaining CLI and SQLite cases. Verify the unchanged standalone scripts.
+  remaining CLI and SQLite cases.
 - [x] Update the specifications, catalog and selections. Check all hosts
   with the coordinator planner.
 
 The planner keeps 29 SQLite checks in the CLI suite and 65 in separate
-campaigns. All 40 standalone scripts match the starting revision.
+campaigns.
 
 ## Linux vault scope
 

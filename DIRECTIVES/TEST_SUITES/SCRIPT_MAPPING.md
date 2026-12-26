@@ -2,7 +2,8 @@
 
 The [Test Executor](../../tools/qa/src/executor.py) runs the selected
 cases. The [planner](../../tools/qa/src/planning/) defines the case keys
-and expected results. Use [the QA launcher](README.md) to run the cases.
+and expected results. The executor starts the [native helpers](../../tools/qa/src/native/)
+from the worker archive. Use [the QA launcher](README.md) to run the cases.
 
 Build owns the Linux Cargo launchers and the optional DragonFly CryFS and macOS FUSE-T checks in `tools/build/standalone/`.
 Environment owns the macOS and NetBSD driver controls in `tools/environment/tests/`.
@@ -12,6 +13,7 @@ Use Rust workspace tests for parser, profile, recovery and Slint checks.
 Bind each applicable ignored native Rust test to a named recipe, its environment and its privilege.
 Record an excluded test name and scope when the recipe cannot use it.
 Run script unit tests from each tool’s `tests/scripts/` directory. See [B03](../BUILD_AND_PACKAGING/CHECKS.md). Use the native adapter tests in the selected backend build.
+
 ## Admission to the new catalog
 
 1. Identify the original test's subject, entry point, artifact and expected result.
@@ -24,6 +26,5 @@ Run script unit tests from each tool’s `tests/scripts/` directory. See [B03](.
 
 A future code change that adds a supported action or fixes a defect needs a corresponding case.
 Add the expectation and regression vector before accepting its qualification round.
-
 
 See the [guardian component checks](GUARDIAN.md) for the portable wire-format and supervised worker tests.
