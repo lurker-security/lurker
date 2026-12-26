@@ -151,8 +151,7 @@ general PQ requirement.
 [Environment Setup](../../ENVIRONMENT_SETUP/FILE_TOOLS.md) checks the
 installed tools and matching libraries with disposable credentials.
 Missing GnuPG or CMS PQ support does not block setup or trigger a private
-provider build. The [CLI smoke test](../../../tools/qa/cases/test-file-encryption-cli.py)
-uses classical OpenPGP keys and RSA and EC certificates.
+provider build.
 
 The [installed CLI cases](../../TEST_SUITES/FILE_CRYPTO.md) check each
 recipient type separately.

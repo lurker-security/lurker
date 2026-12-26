@@ -48,7 +48,6 @@ Use a password and the fixed profile for each directory engine.
 | L06 | Open a tagged LUKS mapping. Inspect its native identity. Close it by its supported identifier. | The tag selects only the test mapping. A separate control mapping remains available. |
 | L08 | Request VeraCrypt creation on each disabled filesystem. | The CLI refuses the request and leaves the file path empty. |
 
-Use `tools/qa/cases/test-linux-cross-mode.py`, `tools/qa/cases/test-linux-loop-lease.py`, `tools/qa/cases/test-credentials.py` and `tools/qa/cases/test-linux-force-package.py` for controls.
 See the [file creation rules](../LINUX_CREATE_POLICY.md) for L08.
 Check privileged and login-user support separately.
 

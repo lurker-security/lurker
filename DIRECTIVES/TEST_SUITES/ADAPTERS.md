@@ -26,24 +26,8 @@ Each adapter emits the same evidence records. A host can render its report from 
 
 ## Reference CLI sequence
 
-Run this example on Linux with the installed privileged CLI and its approved sudo route.
-Use an owned empty directory, private mountpoint and enough space for a 1 GiB file.
-The worker supplies each password prompt through its private terminal adapter.
-
-```text
-lurker create --method luks2 --filesystem ext4 CASE/vault.img --size 1GiB
-lurker mount --method luks2 CASE/vault.img CASE/mnt
-python tools/qa/cases/test-mounted-payload.py write CASE/mnt FIXTURES --third-paper transformer.pdf
-lurker close CASE/vault.img
-lurker mount CASE/vault.img CASE/mnt
-python tools/qa/cases/test-mounted-payload.py append CASE/mnt FIXTURES --third-paper transformer.pdf
-lurker close CASE/vault.img
-lurker mount CASE/vault.img CASE/mnt
-python tools/qa/cases/test-mounted-payload.py verify CASE/mnt FIXTURES --third-paper transformer.pdf
-lurker close CASE/vault.img
-```
-
-Replace CASE and FIXTURES with verified absolute paths as individual arguments.
-Run each payload command as the login user. Insert the mount, namespace and cleanup assertions from STORAGE.md.
-Use the OS profile to select supported CLI types, device topology and filesystem sizes.
-Write redacted logs and a case receipt on the host before returning its status.
+For a Linux LUKS2 case, create the file and open it on the private
+mountpoint. Run the [payload phases](MOUNTED_PAYLOAD.md) as the login
+user. Close and reopen the vault between write, append and verification.
+Check the [mount, namespace and release results](STORAGE.md) and save
+the case receipt and redacted logs on the host.

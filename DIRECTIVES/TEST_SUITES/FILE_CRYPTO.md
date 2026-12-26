@@ -23,9 +23,6 @@ Use structured metadata or an independent decoder for these assertions. Never co
 Verify private output permissions. Verify absence of new output and temporary plaintext after each expected rejection.
 Never use an operator keyring, network key lookup, private key dump or recorded terminal password.
 
-`tools/qa/cases/test-file-encryption-cli.py` exercises the baseline with a PDF,
-hybrid age recipients, classical OpenPGP keys and RSA and EC certificates.
-Pass the installed binary explicitly. The script needs all three backends.
 The separate PQ interoperability cases require specific providers.
 Missing GnuPG post-quantum support blocks E04 and E05.
 Missing CMS ML-KEM support blocks E07 and E08. Neither blocks vault tests,
@@ -559,5 +556,4 @@ All controls retain an inert installed-CLI boundary and map native refusals to t
 They do not qualify an installed Lurker artifact or prove its native diagnostic mapping.
 VM controls supply no native Mac acceptance.
 
-For a development check, run `python tools/qa/cases/test-file-encryption-cli.py --binary <path-to-lurker>` with an existing CLI build.
 The installed-package cases use the candidate binary.

@@ -27,9 +27,7 @@ Only the private APFS fixture is disposable.
 
 The installed CLI selects `Contents/Helpers` before `LURKER_BACKEND_DIR`.
 See `private_program` in [folder.rs](../../lurker/crates/lurker-core/src/folder.rs).
-The wrapper in `tools/qa/cases/test-cryptomator-fence.py` cannot own that JVM.
-It still returns exit 2 for the installed app. C07 uses the installed
-helper unchanged. Do not substitute a development CLI or a VM.
+C07 uses the installed helper unchanged. Do not substitute a development CLI or a VM.
 
 1. Create a vault on a private APFS image. Mount it through FSKit.
    Commit and sync an 8192-byte file and the same bytes in SQLite WAL mode.

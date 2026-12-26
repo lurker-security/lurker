@@ -48,18 +48,3 @@ class LabPathTests(unittest.TestCase):
         for bad in ('/outside.json', 'other/../outside.json'):
             with self.assertRaises(ValueError):
                 PATHS.publish_json(bad, {})
-
-    def test_gentoo_receipts_cannot_escape_the_host_results(self):
-        spec = importlib.util.spec_from_file_location('features', Path(PATHS.__file__).with_name('test-gentoo-native-fresh.py'))
-        features = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(features)
-        base = self.work / 'results'
-        with patch.dict(os.environ, clear=True):
-            path = features.feature_directory(base)
-            self.assertEqual(path.parts[1:], ('gentoo', 'features'))
-            self.assertEqual(Path(os.environ['LURKER_FEATURE_RECEIPTS']), base / path)
-            self.assertEqual(features.feature_directory(base), path)
-            for bad in (base / '../gentoo/features', base / 'round/archlinux/features', self.work):
-                os.environ['LURKER_FEATURE_RECEIPTS'] = str(bad)
-                with self.assertRaises(ValueError):
-                    features.feature_directory(base)

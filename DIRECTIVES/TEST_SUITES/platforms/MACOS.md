@@ -30,7 +30,7 @@ UFS1 and HAMMER2 have no qualified product route.
 | M05 | Repeat the final normal close and reopen for each admitted backend. | Verify all five hashes and the same boot identity. Record the extra reopen as its own case. |
 
 For M02, allocate at least 2049 MiB for Btrfs and 513 MiB for XFS.
-Use `tools/qa/cases/test-macos-package.py`, `tools/build/standalone/test-macos-gocryptfs-fuse-t.py` and the native guardian controls in `tools/build/standalone/macos-guardian-controls.py`.
+Use `tools/build/standalone/test-macos-gocryptfs-fuse-t.py` and the native guardian controls in `tools/build/standalone/macos-guardian-controls.py`.
 
 ## M01 console pilot
 

@@ -13,7 +13,7 @@ Use case **V01** for each vault file and filesystem combination. Use **V02** for
 3. Open the vault through the CLI with its explicit type.
 4. Match the native mount source, filesystem type, mount ID and access to the expected tuple.
 5. As the login user, run the payload write phase. Record all four digests.
-6. Run the mounted namespace test from `tools/qa/cases/test-mounted-namespace.py`.
+6. Run the [mounted namespace checks](MOUNTED_NAMESPACE.md).
 7. Verify file creation, rename, cross-parent file move, removal and parent directory sync.
 8. Verify that protected files and the held mount identity survived the namespace test.
 9. Close the vault normally. Keep the plain fixture mounted between directory vault opens.

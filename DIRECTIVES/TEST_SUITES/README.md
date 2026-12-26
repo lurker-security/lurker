@@ -88,5 +88,5 @@ Use the third command for a separate list with private site permissions.
 - Use the [evidence rules](EVIDENCE.md), [report format](REPORT.md)
   and [product template](../../tools/qa/templates/product-report.html.j2) to check a package.
 - See [acceptance](ACCEPTANCE.md), [controls](CONTROL_TESTS.md),
-  [script mapping](SCRIPT_MAPPING.md) and [support criteria](SUPPORT.md) for verification.
+  [test implementation](SCRIPT_MAPPING.md) and [support criteria](SUPPORT.md) for verification.
 - [Campaigns](CAMPAIGNS.md) and [component checks](WORKSPACE.md) are separate.

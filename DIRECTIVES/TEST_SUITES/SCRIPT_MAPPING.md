@@ -1,32 +1,14 @@
-# Existing test scripts
+# Test implementation
 
-Use this map when you select assertions for a recipe. Use `tools/qa/cases/` for the table below.
-Add the prefix `test-` to each name. Add `.py` unless the name ends in `.sh`.
-The destination identifies the required evidence class. Review each assertion before reuse.
-
-| Existing script names | Destination |
-| --- | --- |
-| backends, filesystem-cli, mounted-payload, mounted-namespace | V01–V09. Import the measured phase, mount identity and hashes for the planned tuple. |
-| credentials, bsd-keyfiles, veracrypt-keyfiles | S08, L01, R07 and R08. Preserve the terminal and binary credential checks. |
-| file-encryption-cli | E01–E10. Select each backend independently. Extend the vectors for E07, E09 and E10. |
-| desktop-window, desktop-wayland, linux-desktop, linux-frontends | Standalone checks only. The CLI suite does not run them. |
-| folder-backends, cryptomator | V02 and R02. Select only the declared engines and backing types. |
-| folder-crash | R03 SQLite writer. The executor controls the worker and checks the close and readback. |
-| cryptomator-child-crash, cryptomator-fence | Platform close checks. Observe the actual worker and protected mountpoint. |
-| linux-bundled, linux-creator, linux-package, macos-package | B04–B06. Match packaged engines and installed bytes. Use the installed path for runtime checks. |
-| linux-block-package, linux-cross-mode, linux-force-package, linux-loop-lease | Linux V01, V09 and L01–L03. Prove loop ownership before any device change. |
-| linux-userspace-extra | Login-user VeraCrypt and filesystem compatibility. Development overrides give component evidence only. |
-| linux-filesystem-round, linux-filesystem-imports, gentoo-native-fresh | Linux V01, V02, D01, D03, D04 and D05. Use the selected distribution and current driver cohort. |
-| macos-filesystems | M01–M05. Keep driver build, native controls and installed workflows distinct. |
-| bsd-veracrypt, freebsd-filesystem-imports, openbsd-filesystem-imports | BSD V01, V03 and O05. Use ordinary mount for current reader cases. |
-| dragonfly-filesystem-imports | Y01–Y08. Use admitted native routes and the active patches. Research imports give no writable credit. |
-| folder-fault | Separate bounded fault campaign. Run only on an assigned disposable target. |
+The [Test Executor](../../tools/qa/src/executor.py) runs the selected
+cases. The [planner](../../tools/qa/src/planning/) defines the case keys
+and expected results. Use [the QA launcher](README.md) to run the cases.
 
 Build owns the Linux Cargo launchers and the optional DragonFly CryFS and macOS FUSE-T checks in `tools/build/standalone/`.
 Environment owns the macOS and NetBSD driver controls in `tools/environment/tests/`.
 Run these separately from installed package QA.
 
-Use `tools/qa/cases/macos_cli.py` for native terminal controls. Use Rust workspace tests for parser, profile, recovery and Slint checks.
+Use Rust workspace tests for parser, profile, recovery and Slint checks.
 Bind each applicable ignored native Rust test to a named recipe, its environment and its privilege.
 Record an excluded test name and scope when the recipe cannot use it.
 Run script unit tests from each tool’s `tests/scripts/` directory. See [B03](../BUILD_AND_PACKAGING/CHECKS.md). Use the native adapter tests in the selected backend build.

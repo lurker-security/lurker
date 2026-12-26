@@ -244,24 +244,11 @@ line. Filenames use ASCII letters, digits, dots, underscores, plus signs
 and hyphens. Use the complete fingerprint of the publisher's actual signing
 key or subkey.
 
-```sh
-python3 tools/qa/cases/release-signatures.py sign /path/to/release \
-    --signer "$RELEASE_SIGNING_SUBKEY_FINGERPRINT"
-```
+Check each artifact against the approved inventory before signing
+`SHA256SUMS`. Publish the detached signature as `SHA256SUMS.sig`.
+Prepare replacements in a fresh release directory.
 
-The signing command checks each artifact against the approved inventory
-before publishing `SHA256SUMS.sig`. Prepare replacements in a fresh release
-directory. `gpg` uses the signing host's existing key store and agent.
-
-Verify using a current publisher keyring and signing fingerprint acquired
-through an independent trusted channel. The verifier authenticates the exact
-inventory before checking the downloaded contents. With no `--artifact`
-arguments it checks every listed file. Native package-manager verification
-also follows each distribution's trust rules. Keep the verification keyring
-current because GnuPG's `gpgv` trusts the keyring for key status.
-
-```sh
-python3 tools/qa/cases/release-signatures.py verify /path/to/downloads \
-    --signer "$RELEASE_SIGNING_SUBKEY_FINGERPRINT" \
-    --keyring /path/to/trusted-publisher.gpg --artifact lurker_0.1.0_amd64.deb
-```
+Obtain the publisher keyring and signing fingerprint through an independent
+trusted channel. Verify the signature and signer before checking each
+download against the signed inventory. Follow the distribution's rules
+for native package verification.

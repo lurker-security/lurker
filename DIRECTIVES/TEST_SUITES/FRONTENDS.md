@@ -20,8 +20,6 @@ Use the default privileged LUKS2 route on Linux, Apple image on macOS, GELI on F
 Use softraid CRYPTO on OpenBSD and LUKS1 on DragonFly BSD.
 For S03, verify the native mount identity before the first write.
 
-The [standalone scripts](SCRIPT_MAPPING.md) run separately.
-
 ## DragonFly CLI inventory
 
 Use the native DragonFly storage observer for S01.
