@@ -101,33 +101,10 @@ reason = "Installed GnuPG lacks --add-recipients."
             with self.assertRaises(ValueError):
                 self.parse(text.replace("[hosts.debian]", "[hosts.debian]\n" + value))
 
-    def test_physical_media_need_explicit_consent_even_with_a_serial(self):
-        text = EXAMPLE.read_text()
-        for name in ("freebsd", "netbsd"):
-            devices = f"""
-[[hosts.{name}.devices]]
-kind = "physical-sample"
-transport = "ata"
-serial = "physical"
-bytes = 123456
-partition_uuid = "60e634a2-9acd-4c08-99fa-dd84c0e50836"
-[[hosts.{name}.devices]]
-kind = "guest-disk"
-transport = "ata"
-serial = "guest"
-bytes = 123456
-"""
-            header = f"[hosts.{name}]"
-            for flag, expected in (("", ["guest"]), ("false", ["guest"]), ("true", ["physical", "guest"])):
-                option = "\nallow_physical_device_tests = " + flag if flag else ""
-                host = self.parse(text.replace(header, header + option) + devices).hosts[name]
-                self.assertEqual([v["serial"] for v in host.test_devices], expected)
-            with self.assertRaisesRegex(ValueError, "allow_physical_device_tests"):
-                self.parse(text.replace(header, header + "\nallow_physical_device_tests = 1"))
-
     def test_invalid_inputs(self):
         text = EXAMPLE.read_text()
         changes = (
+            ('[hosts.debian]', '[hosts.debian]\nallow_physical_device_tests = 1'),
             ('[hosts.debian]\nssh = "qa-debian"', ''),
             ('qa-debian', 'qa-arch'),
             ('output_root = "~/lurker-lab"', 'cache_root = "~/lurker-lab/source/cache"'),

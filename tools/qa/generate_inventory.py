@@ -33,7 +33,7 @@ SECTIONS = {"common": "All hosts", "shared": "Some hosts", "unique": "One host"}
 
 def selected_cases(config):
     site = load_site(config or ROOT.parent / "conf/site.toml.example", package_qa=True)
-    hosts = {h.id: asdict(h) | {"devices": h.test_devices} for h in site.selected()}
+    hosts = {h.id: asdict(h) for h in site.selected()}
     catalog, rows = assigned_catalog(hosts, {}, load_exclusions(site))
     return {row["key"]: catalog["recipes"][row["recipe_sha256"]] for row in rows if row["id"] not in OPERATIONS}
 

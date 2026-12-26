@@ -37,12 +37,6 @@ class Host:
     allow_physical_device_tests: bool = False
     test_in_home: bool = False
 
-    @property
-    def test_devices(self):
-        """Only pass explicitly permitted storage to native case adapters."""
-        return tuple(device for device in self.devices if device["kind"] == "guest-disk"
-                     or (device["kind"] == "physical-sample" and self.allow_physical_device_tests is True))
-
     def resolved_roots(self, home: str) -> dict[str, str]:
         resolved = {
             name: home + value[1:] if value.startswith("~/") else value

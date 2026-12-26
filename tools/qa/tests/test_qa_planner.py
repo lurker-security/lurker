@@ -99,7 +99,10 @@ class PackagePlannerTests(unittest.TestCase):
             # Development tools may be configured. QA must not invoke them to rebuild a package.
             debian = site.hosts["debian"]
             self.assertIn("source_root", debian.roots)
-            site.hosts["debian"] = replace(debian, tools={"git": "/usr/bin/git", "cargo": "/usr/bin/cargo"})
+            site.hosts["debian"] = replace(
+                debian, tools={"git": "/usr/bin/git", "cargo": "/usr/bin/cargo"},
+                devices=({"kind": "guest-disk"},), allow_reboot=True, allow_physical_device_tests=True,
+            )
             package = release(site.roots["package_root"], ["debian"]) / "debian/fixture.deb"
             version = tool_identity()
             with patch("subprocess.Popen", side_effect=AssertionError("unexpected subprocess")), \
@@ -109,6 +112,9 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertEqual(set(site.output_root.iterdir()), {site.roots["test_root"], site.roots["package_root"]})
             for entry in read_json(archive / "inventory.json")["hosts"].values():
                 self.assertNotIn("source_root", entry["roots"])
+                self.assertEqual(entry["devices"], [])
+                self.assertFalse(entry["allow_reboot"])
+                self.assertFalse(entry["allow_physical_device_tests"])
             self.assertFalse((archive / "packages").exists())
             self.assertEqual(read_json(archive / "inventory.json")["build"], BUILD)
             digest = sha256_file(package)

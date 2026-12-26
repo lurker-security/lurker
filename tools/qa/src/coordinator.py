@@ -231,8 +231,6 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False, site
     transfer_root = Path(roots["work_root"]) / plan["round"]
 
     def check_launch_permission():
-        if len(host.test_devices) != len(host.devices):
-            raise ValueError(f"hosts.{host.id}.allow_physical_device_tests does not permit this frozen assignment")
         if plan["schema"] != 3:
             return
         for row in plan["plan"]:
@@ -538,12 +536,11 @@ def _collect_round(root, site, *, wait, resume_only=False):
             identity = identities[host.id]
         original = round_host(frozen, host.id)
         # Use the current transport, but keep the original paths and worker inputs.
-        target = replace(original, ssh=host.ssh, allow_reboot=original.allow_reboot and host.allow_reboot,
-                         allow_physical_device_tests=original.allow_physical_device_tests and host.allow_physical_device_tests,
+        target = replace(original, ssh=host.ssh,
                          allow_hardware_stress_tests=original.allow_hardware_stress_tests and host.allow_hardware_stress_tests)
-        legacy = "allow_hardware_stress_tests" not in saved[host.id]
-        withdrawn = any(device not in host.devices for device in original.devices)
-        mode = {"observe_only": True} if legacy or withdrawn or (resume_only and not package_round) else {}
+        legacy = ("allow_hardware_stress_tests" not in saved[host.id] or original.devices
+                  or original.allow_physical_device_tests or original.allow_reboot)
+        mode = {"observe_only": True} if legacy or (resume_only and not package_round) else {}
         state = observe_host(root, frozen, target, identity, wait=wait, site=site, **mode)
         options = {"wait": wait} if package_round else {}
         return collect_host(root, frozen, target, identity, state, publication_lock=publication_lock, **options)

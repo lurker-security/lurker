@@ -52,9 +52,9 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
         if pilot not in hosts:
             raise ValueError("unknown pilot host")
         hosts = [pilot]
-    host_records = {name: asdict(site.hosts[name]) | {"devices": site.hosts[name].test_devices}
-                    for name in hosts}
+    host_records = {name: asdict(site.hosts[name]) for name in hosts}
     for record in host_records.values():
+        record.update(devices=[], allow_reboot=False, allow_physical_device_tests=False)
         record["roots"].pop("source_root", None)
     inventory = {"schema": 1, "site_sha256": site.sha256, "hosts": host_records}
     kind = "pilot" if pilot is not None else "qualification"

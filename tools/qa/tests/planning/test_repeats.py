@@ -29,7 +29,7 @@ class RepeatTests(unittest.TestCase):
                                   uid=501, boot="first"), "tool_ready": {"python": True},
                  "capabilities": [dict(id="setting.openbsd.memory-maps", status="ready",
                                        expected={"allowkmem": "1"}, observed={"allowkmem": "1"})]}
-        site = {"devices": [], "ssh": "alias-one"}
+        site = {"ssh": "alias-one"}
         initial = runtime_inputs(host, probe, site)
         for run in self.runs:
             run["hosts"]["openbsd"]["runtime"] = initial

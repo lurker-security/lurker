@@ -252,7 +252,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertTrue(record["connected"])
         self.assertEqual(record["attempts"], 2)
 
-    def test_old_permissions_and_withdrawn_devices_only_allow_observation(self):
+    def test_observe_only_for_archived_host_grants(self):
         from json import loads
         self.start()
         prefix = "lurker_lab.suites.coordinator."
@@ -274,15 +274,6 @@ class DurableCoordinatorTests(unittest.TestCase):
                   patch("lurker_lab.suites.packages.candidates.publish_candidates", return_value=None)):
                 collect_round(self.root, self.site, wait=False)
             self.assertEqual([call.args[4] for call in job.call_args_list], ["observe"])
-
-    def test_revoked_physical_permission_stops_a_pending_launch(self):
-        self.start()
-        host = replace(self.host, devices=({"kind": "physical-sample"},), allow_physical_device_tests=False)
-        frozen = self.frozen | {"plan": self.frozen["plan"] | {"schema": 3}}
-        with patch("lurker_lab.suites.coordinator.remote_job", return_value={"status": "absent"}) as job:
-            refused = observe_host(self.root, frozen, host, self.identity, wait=False)
-        self.assertIn("allow_physical_device_tests", refused["reason"])
-        self.assertEqual([call.args[4] for call in job.call_args_list], ["observe-claim"])
 
     def test_package_worker_missing_after_lost_reply_is_never_launched_twice(self):
         from lurker_lab.common.transport.ssh import RemoteError
@@ -515,16 +506,19 @@ class DurableCoordinatorTests(unittest.TestCase):
         with patch("lurker_lab.suites.coordinator.inspect_hosts", return_value=({}, dict.fromkeys(HOST_IDS, "offline control"))), \
              patch("lurker_lab.suites.coordinator.observe_host", side_effect=AssertionError("unreachable hosts must not dispatch")):
             result = collect_round(root, self.site, wait=False)
+        planned = read_json(root / "round.json")["plan"]
         self.assertEqual((result["verdict"], result["counts"]["MISSING"], result["counts"]["planned"]),
-                         ("INCOMPLETE", 361, 361))
+                         ("INCOMPLETE", len(planned), len(planned)))
         self.assertEqual({host["host"] for host in result["hosts"]}, set(HOST_IDS))
         for host in HOST_IDS:
             report = root / "reports/1/hosts" / host
             self.assertTrue((report / "index.html").is_file())
             self.assertTrue((report / "detail.html").is_file())
-            from lurker_lab.suites.planning.catalog import LINUX
-            self.assertEqual(read_json(report / "results.json")["counts"]["planned"],
-                             {'netbsd': 31}.get(host, 35 if host in LINUX else 30))
+            expected = [row["key"] for row in planned if row["host"] == host]
+            self.assertTrue(expected)
+            observed = read_json(report / "results.json")
+            self.assertEqual(observed["counts"]["planned"], len(expected))
+            self.assertCountEqual([row["key"] for row in observed["cases"]], expected)
 
     def test_source_archive_collection_cannot_launch_or_relaunch(self):
         with patch("lurker_lab.suites.coordinator.HostLock", side_effect=AssertionError("no lock")):
