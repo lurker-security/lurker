@@ -55,7 +55,7 @@ Use X11 sets for the target NetBSD release and architecture. Install `xbase`
 for X11 clients. Apply fills in missing headers and Fontconfig configuration
 from `xcomp` and `xetc`. It preserves existing files.
 
-Only desktop tests require xauth, xdotool, Xvfb and the display socket.
+Use xauth, xdotool, Xvfb and the display socket for standalone window checks.
 When enabled, Apply adds a missing Xvfb from `xserver` and prepares the
 root-owned `/tmp/.X11-unix` directory with mode `1777`.
 Run Apply again after a reboot that clears `/tmp`. Doctor checks both the

@@ -29,7 +29,6 @@ from .resources import resource_conflict
 from lurker_lab.common.packages import release_path, verify_package
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.planning.product_scope import require_product_scope
-from lurker_lab.suites.planning.permissions import required_permissions
 from lurker_lab.suites.packages.qa_install import install_assignment, restore_assignment
 from lurker_lab.common.build_cleanup import retire_build_target
 from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
@@ -498,9 +497,6 @@ def execute(request, job, *, archive_inputs=None):
                     aborted=stopped and not restoring)
 
         def run(current):
-            for flag in required_permissions(recipe):
-                if getattr(host, flag) is not True:
-                    current.block("setup", {"capability": flag})
             if qa and "problem" in assignment:
                 current.block("setup", {"capability": "assigned-package", **assignment})
             if admission is not None:

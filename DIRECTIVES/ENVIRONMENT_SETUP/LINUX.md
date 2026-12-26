@@ -5,8 +5,8 @@ Setup checks `xkbcommon`, `xkbcommon-x11`, and `wayland-client` separately throu
 the selected `pkg-config`. A base xkbcommon library does not prove that its X11
 development interface or the Wayland client interface is available.
 On Fedora, Arch Linux, and openSUSE Leap, install `ntfsprogs` for `mkntfs` and `ntfs-3g` for the userspace driver. Kernel-specific NTFS cases require the writable kernel driver.
-When desktop tests are enabled, Setup adds the private X11 display tools
-and the L07 Wayland tools `sway`, `swaymsg` and `wtype`. On openSUSE Leap,
+For standalone window checks, the optional `desktop` setting adds private X11
+display tools and the Wayland tools `sway`, `swaymsg` and `wtype`. On openSUSE Leap,
 Setup uses `sway-branding-upstream` for the private compositor.
 
 On Debian and Gentoo, Ansible installs verified upstream direnv in

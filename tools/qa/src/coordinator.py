@@ -33,7 +33,6 @@ from .abort import notify, release_idle, stopping
 from .bundles import load_json
 from .collection import collection_lock, ingest
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.suites.planning.permissions import required_permissions
 from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
 from lurker_lab.suites.reports.full_report import publish_full_report
@@ -230,16 +229,6 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False, site
     roots = host.resolved_roots(identity.home)
     transfer_root = Path(roots["work_root"]) / plan["round"]
 
-    def check_launch_permission():
-        if plan["schema"] != 3:
-            return
-        for row in plan["plan"]:
-            if row["host"] == host.id:
-                recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
-                for flag in required_permissions(recipe):
-                    if getattr(host, flag) is not True:
-                        raise ValueError(f"hosts.{host.id}.{flag} does not permit this frozen plan")
-
     def prepare(action, *args):
         return prepare_call(transport, identity, plan, wait, action, *args, cancelled=lambda: stopping(local.parent, plan))
 
@@ -267,7 +256,6 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False, site
                     raise ValueError("qualification dispatch identity or request changed")
                 observation_only = True
         else:
-            check_launch_permission()
             if request_path.exists():
                 request = read_json(request_path)
                 if request["identity"] != identity.record():
@@ -328,7 +316,6 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False, site
             atomic_json(local / "state.json", state)
             return state
         if state["status"] == "absent":
-            check_launch_permission()
             if plan["schema"] == 3:
                 with collection_lock(local.parent / ".dispatch", wait=True):
                     if intent.exists():
@@ -536,10 +523,9 @@ def _collect_round(root, site, *, wait, resume_only=False):
             identity = identities[host.id]
         original = round_host(frozen, host.id)
         # Use the current transport, but keep the original paths and worker inputs.
-        target = replace(original, ssh=host.ssh,
-                         allow_hardware_stress_tests=original.allow_hardware_stress_tests and host.allow_hardware_stress_tests)
+        target = replace(original, ssh=host.ssh)
         legacy = ("allow_hardware_stress_tests" not in saved[host.id] or original.devices
-                  or original.allow_physical_device_tests or original.allow_reboot)
+                  or original.allow_physical_device_tests or original.allow_reboot or original.allow_hardware_stress_tests)
         mode = {"observe_only": True} if legacy or (resume_only and not package_round) else {}
         state = observe_host(root, frozen, target, identity, wait=wait, site=site, **mode)
         options = {"wait": wait} if package_round else {}

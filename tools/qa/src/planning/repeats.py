@@ -31,7 +31,6 @@ def runtime_inputs(host, preflight, assignment):
     platform["kernel"] = host["kernel"]
     tools = sorted((tool["name"], tool["version"], tool["sha256"]) for tool in host["tools"])
     settings = {"test_in_home": assignment.get("test_in_home", False),
-                "allow_hardware_stress_tests": assignment.get("allow_hardware_stress_tests", False),
                 "tool_ready": preflight["tool_ready"], "capabilities": {}}
     for record in preflight["capabilities"]:
         name = record["id"]

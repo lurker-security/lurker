@@ -256,15 +256,16 @@ class DurableCoordinatorTests(unittest.TestCase):
         from json import loads
         self.start()
         prefix = "lurker_lab.suites.coordinator."
-        for legacy in (True, False):
+        for grant in ({"allow_reboot": True}, {"allow_hardware_stress_tests": True},
+                      {"allow_physical_device_tests": True}, {"devices": [{"kind": "guest-disk"}]}, None):
             inventory = loads(self.frozen["files"]["inventory.json"])
             record = inventory["hosts"]["debian"]
-            if legacy:
+            if grant is None:
                 for flag in ("allow_reboot", "allow_hardware_stress_tests", "allow_physical_device_tests"):
                     del record[flag]
                 record.update(reboot_guest=True, allow_disruptive_tests=True)
             else:
-                record["devices"] = [{"kind": "guest-disk", "serial": "withdrawn"}]
+                record.update(grant)
             files = self.frozen["files"] | {"inventory.json": json_bytes(inventory)}
             frozen = self.frozen | {"files": files}
             with (patch(prefix + "verify_archive", return_value=frozen),

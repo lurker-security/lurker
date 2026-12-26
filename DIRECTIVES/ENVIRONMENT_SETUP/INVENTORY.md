@@ -124,10 +124,7 @@ inspection can use a private system temporary directory.
 | `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, `gpg` and `openssl`. Verify each configured path. |
 | `paths` | Use the names above or override individual names. Reject traversal, nested names and case-insensitive collisions. |
 | `baseline_snapshot` | Optional path to `reports/REVISION/snapshot.json` in a previous verified round. Resolve from the site file. Keep that round available when planning. The new round saves the comparison inputs for offline replay. |
-| `hosts.ID.devices` | Optional array of assigned disposable devices. Omit to use only new image-backed devices. Use the identity fields below. |
-| `allow_hardware_stress_tests` | Optional Boolean for each host. Default to false. See [Test Suites scope](../TEST_SUITES/SCOPE.md). This setting grants no Setup or Build permission. |
-| `allow_physical_device_tests` | Optional Boolean. Default to false. Require true and an explicit `physical-sample` assignment for physical media. |
-| `allow_reboot` | Optional Boolean. Default to false. Permit true only for an assigned disposable Linux or BSD guest. |
+| `allow_reboot` | Optional Boolean. Default to false. Environment Setup can restart an assigned disposable Linux or BSD guest. |
 
 For [Build](../BUILD_AND_PACKAGING/BUILD.md#outcome), keep all eleven host
 entries. Use `parallel_hosts` for concurrent hosts and `build_jobs` for
@@ -147,33 +144,11 @@ Never accept commands, credentials, test expectations, or case exclusions from t
 ## Assigned resources
 
 Put `baseline_snapshot` at the top level and `fixture_cache` under `[paths]`.
-Put `allow_reboot` in the host table. Use the assignment below only for an expendable test device.
-
-```toml
-[[hosts.macos.devices]]
-kind = "physical-sample"
-serial = "QA-USB-EXAMPLE"
-bytes = 128000000000
-transport = "usb"
-partition_uuid = "60e634a2-9acd-4c08-99fa-dd84c0e50836"
-```
-
-Use `kind = "guest-disk"` for an assigned disposable guest disk.
-Require `serial`, positive `bytes` and `transport` for each assigned disk.
-Require `partition_uuid` for an assigned physical partition.
-Require an exact single match in the native device tree. Bind the resolved geometry to the case receipt.
-For a whole-disk test, use only an explicitly assigned guest disk or a new verified virtual disk.
-If the OS rejects a virtual provider, record the device case as blocked until an eligible device is assigned.
-A device assignment never authorizes use of a boot disk, system partition or unknown mount.
-
-For the OpenBSD whole-disk selection, put one or two disposable SCSI disks in the site file. Use `transport = "scsi"` and omit `partition_uuid`.
-CRYPTO uses the first disk.
-Use the serial from each disk's SCSI unit serial page and the exact capacity in bytes. Use 512-byte sectors for NTFS and exFAT.
-Confirm that the guest can read the serial before you start the suite. The suite stops if the guest cannot verify the disk.
-
-For OpenBSD VeraCrypt, supply a separate disposable SCSI disk with 512-byte sectors. Set `partition_uuid` to the UUID of a GPT Microsoft basic data partition.
-Use a native MSDOS disklabel partition with the same start and length. Put the disklabel outside that data partition.
-Use separate disk serials for the whole-disk and partition assignments when you run the whole-disk and partition cases together.
+Set `allow_reboot` in the host table for Environment Setup only.
+The site reader accepts `devices`, `allow_physical_device_tests` and
+`allow_hardware_stress_tests` in older site files. Omit these fields
+from new sites. Build and [QA](../TEST_SUITES/SCOPE.md#host-permissions)
+give workers no disk assignments or restart and stress permissions.
 
 ## Target profiles
 

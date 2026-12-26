@@ -5,7 +5,6 @@ import hashlib
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from .catalog import key_for, qualification_catalog
-from .permissions import missing_permission
 from .exclusions import exclusions_by_case, match_exclusion
 from .groups import SELECTIONS, matches_group
 from .execution_order import execution_order
@@ -41,14 +40,14 @@ def pilot_catalog(hosts, suites):
 
 
 def assigned_catalog(assignments, selection, exclusions=None):
-    """Apply the same frozen host permissions at planning and worker validation."""
+    """Use the same frozen hosts and exclusions for planning and worker validation."""
     hosts = sorted(assignments)
     if "campaign" in selection:
         from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
         return campaign_catalog(hosts, selection["campaign"])
     if any((key.split("/")[1] if "/" in key else key) in {"B05", "B06"} for key in selection.get("cases", ())):
         raise ValueError("Installation and restoration are automatic. Select a product case.")
-    return qa_catalog(hosts=hosts, permissions=assignments, exclusions=exclusions, **selection)
+    return qa_catalog(hosts=hosts, exclusions=exclusions, **selection)
 
 
 def additional_recipes(host):
@@ -59,7 +58,7 @@ def additional_recipes(host):
     yield from cli_action_recipes(host)
 
 
-def qa_catalog(*, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
+def qa_catalog(*, hosts=HOST_IDS, cases=(), suites=("all",),
                historical=False, exclusions=None):
     """Resolve prerequisites from the complete inventory before narrowing a selection."""
     hosts = set(hosts)
@@ -91,11 +90,6 @@ def qa_catalog(*, hosts=HOST_IDS, cases=(), suites=("all",), permissions=None,
             unmatched.discard((row["host"], row["id"], number))
             parameters = recipe["parameters"] | {"not_applicable": reason}
             recipe = recipe | {"parameters": parameters}
-        if permissions is not None:
-            missing = missing_permission(recipe, permissions[row["host"]])
-            if missing:
-                excluded[row["key"]] = excluded[row["id"]] = "requires " + missing + " on the selected host"
-                continue
         row = row | {"requires": recipe["requires"], "suite": recipe["suite"]}
         stamp = hashlib.sha256(json_bytes(recipe)).hexdigest()
         updated = row | {"recipe_sha256": stamp, "assertions": [item["id"] for item in recipe["assertions"]]}

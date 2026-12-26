@@ -12,7 +12,6 @@ from lurker_lab.suites.file_crypto.file_catalog import CMS_CERTIFICATE_LABELS, C
 
 class FileCatalogTests(unittest.TestCase):
     def test_all_hosts_select_all_installed_file_cases_and_backend_variants(self):
-        from lurker_lab.suites.planning.permissions import required_permissions
         from lurker_lab.suites.planning.qa_catalog import assigned_catalog
         from lurker_lab.suites.worker import required_capabilities
 
@@ -32,7 +31,6 @@ class FileCatalogTests(unittest.TestCase):
                 with self.subTest(suite=suite, key=key):
                     self.assertEqual(recipe['artifact_kind'], 'installed')
                     self.assertEqual(recipe['parameters']['input'], BITCOIN)
-                    self.assertFalse(list(required_permissions(recipe)))
                     self.assertNotIn('happy_only', recipe['parameters'])
                     if recipe['id'] != 'E11':
                         baseline = recipes['gentoo/' + key.split('/', 1)[1]]

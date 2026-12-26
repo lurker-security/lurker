@@ -109,8 +109,7 @@ For source checks alone, run `lurker-build validate --repo . --commit HEAD`.
 
 Use the operation ID from Build. Start one command on the coordinator.
 It runs the enabled CLI cases on all 11 hosts and waits for their reports.
-The [module settings](conf/test-modules.toml) disable the desktop, physical
-disk and experimental filesystem cases.
+The [module settings](conf/test-modules.toml) keep experimental filesystem tests disabled.
 
 ```bash
 lurker-test all --build BUILD_ID
@@ -127,7 +126,7 @@ current cases to finish and the coordinator to publish the partial report.
 
 The last `qualification_report` line gives the path to `report/index.html`.
 Open the file in a browser. Copy the complete `report/` directory to keep
-the host reports, screenshots, test logs, results and manifests together.
+the host reports, test logs, evidence, results and manifests together.
 The coordinator also keeps the private run records outside this directory.
 
 Use these commands for a selected run, to continue collection, or to check
@@ -148,9 +147,9 @@ run. A command error returns 64. The verification command returns 0 if the
 copy passes its integrity checks. Read the verdict separately.
 
 The suite uses the published release on each host and restores the initial
-installation. It does not run Setup or Build. Physical disk tests and experimental
-filesystem tests are disabled. [Host permissions](../DIRECTIVES/TEST_SUITES/SCOPE.md#host-permissions)
-control reboots and hardware stress. [Campaigns](../DIRECTIVES/TEST_SUITES/CAMPAIGNS.md) run separately.
+installation. It does not run Setup or Build. The [host plan](../DIRECTIVES/TEST_SUITES/SCOPE.md#host-permissions)
+uses private files and directories. Run [campaigns](../DIRECTIVES/TEST_SUITES/CAMPAIGNS.md)
+separately. Use `--campaign sqlite` for the SQLite WAL persistence check.
 
 The site settings `keep_builds` and `keep_test_rounds` control automatic
 cleanup. Each defaults to five. A repeated full run uses one test slot.

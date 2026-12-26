@@ -5,12 +5,10 @@ parallel_hosts = 2
 output_root = "~/lurker-lab"
 build_jobs = 2
 
-# Optional in each host table. Each permission defaults to false.
-# Enable only the operations assigned to this host.
+# Set allow_reboot only for Environment Setup on disposable guests.
 [hosts.archlinux]
 ssh = "qa-arch"
 # allow_reboot = false
-# allow_hardware_stress_tests = false
 [hosts.debian]
 ssh = "qa-debian"
 [hosts.ubuntu]

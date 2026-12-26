@@ -102,6 +102,7 @@ class PackagePlannerTests(unittest.TestCase):
             site.hosts["debian"] = replace(
                 debian, tools={"git": "/usr/bin/git", "cargo": "/usr/bin/cargo"},
                 devices=({"kind": "guest-disk"},), allow_reboot=True, allow_physical_device_tests=True,
+                allow_hardware_stress_tests=True,
             )
             package = release(site.roots["package_root"], ["debian"]) / "debian/fixture.deb"
             version = tool_identity()
@@ -115,6 +116,7 @@ class PackagePlannerTests(unittest.TestCase):
                 self.assertEqual(entry["devices"], [])
                 self.assertFalse(entry["allow_reboot"])
                 self.assertFalse(entry["allow_physical_device_tests"])
+                self.assertFalse(entry["allow_hardware_stress_tests"])
             self.assertFalse((archive / "packages").exists())
             self.assertEqual(read_json(archive / "inventory.json")["build"], BUILD)
             digest = sha256_file(package)

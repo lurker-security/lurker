@@ -54,7 +54,7 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
         hosts = [pilot]
     host_records = {name: asdict(site.hosts[name]) for name in hosts}
     for record in host_records.values():
-        record.update(devices=[], allow_reboot=False, allow_physical_device_tests=False)
+        record.update(devices=[], allow_reboot=False, allow_physical_device_tests=False, allow_hardware_stress_tests=False)
         record["roots"].pop("source_root", None)
     inventory = {"schema": 1, "site_sha256": site.sha256, "hosts": host_records}
     kind = "pilot" if pilot is not None else "qualification"

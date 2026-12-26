@@ -50,7 +50,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   access. Keep the securelevel. Reboot permission is separate. Use
   `allow_reboot=true` on the assigned guest, reboot it and verify setup.
   See https://man.openbsd.org/procmap and https://man.openbsd.org/sysctl.conf.
-  When desktop tests are enabled, Apply takes a missing `Xvfb` from the X server set for the target release and architecture. It prepares the display socket directory.
+  For standalone window checks, Apply uses the optional `desktop` setting to take a missing `Xvfb` from the X server set for the target release and architecture. It prepares the display socket directory.
   Install `pcsc-lite` for the VeraCrypt package build. The base system supplies FUSE and its pkg-config data.
   Install `gpatch`. Setup selects `/usr/local/bin/gpatch` as `patch` in the lab workspace for source tests.
   Install `gcc`, `binutils`, `gsed` and `coreutils` for the OpenBSD LKL tool check. It compiles one object with `egcc` and reads the object format with GNU `objdump`.

@@ -3,7 +3,6 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.planning.catalog import qualification_catalog
-from lurker_lab.suites.planning.permissions import required_permissions
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog, qa_catalog
 
 
@@ -78,7 +77,6 @@ class PermissionSelection(unittest.TestCase):
                 continue
             recipe = catalog["recipes"][row["recipe_sha256"]]
             self.assertEqual(recipe["artifact_kind"], "installed", row["key"])
-            self.assertEqual(list(required_permissions(recipe)), [], row["key"])
             self.assertNotIn("negative_policy", recipe["parameters"])
             self.assertIs(recipe["parameters"].get("negative_tests_permitted", True), True)
             self.assertIn("installed-artifact-match", row["assertions"])
@@ -94,11 +92,6 @@ class PermissionSelection(unittest.TestCase):
         self.assertNotIn("signatures", CAMPAIGNS)
         with self.assertRaisesRegex(ValueError, "unavailable"):
             assigned_catalog({"openbsd": {}}, {"campaign": "signatures"})
-
-    def test_future_stress_case_requires_opt_in(self):
-        recipe = {"operation": "stress", "fixture": "none", "parameters": {"hardware_stress": True}}
-        self.assertEqual(list(required_permissions(recipe)), ["allow_hardware_stress_tests"])
-
 
 class PackageOnlyCatalog(unittest.TestCase):
     @classmethod
