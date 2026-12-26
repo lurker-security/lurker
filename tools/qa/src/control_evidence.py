@@ -61,7 +61,7 @@ CONTROLS = V2 | {
     "T15": [PRODUCT + "a_new_top_manifest_cannot_hide_an_invalid_host_or_bad_summary",
             PRODUCT + "operations_cannot_add_a_product_failure_or_hide_incomplete_cleanup"],
     "T18": [PRODUCT + "missing_host_has_a_status_and_no_fabricated_log",
-            PRODUCT + "changed_extra_or_missing_report_cannot_contribute_passes_or_images"],
+            PRODUCT + "changed_extra_or_missing_report_cannot_contribute_passes_or_logs"],
 }
 SELECTIONS = {"coordinator-v1": ORIGINAL, "coordinator-v2": V2, FORMAT: CONTROLS}
 

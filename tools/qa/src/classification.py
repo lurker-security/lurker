@@ -4,7 +4,6 @@ from dataclasses import dataclass, replace
 import hashlib
 
 from .receipts import host_record, receipt
-from .desktop.screenshots import check_images
 from .schema import digest
 from .schema import QA_STATUSES, STATUSES, timestamp
 
@@ -179,7 +178,8 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff, *, a
             references = value["evidence"] + [step["log"] for step in value["steps"] if step["log"] is not None]
             if any(path not in bundle.files for path in references):
                 raise ValueError("receipt references unpublished evidence")
-            check_images(recipe, value, bundle)
+            if any(path.startswith("screenshots/") or path.endswith(".png") for path in value["evidence"]):
+                raise ValueError("Unexpected image in CLI evidence")
             for step in value["steps"]:
                 if step["log"] is not None:
                     bundle.read(step["log"]).decode("utf-8", errors="strict")

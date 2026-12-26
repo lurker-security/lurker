@@ -83,11 +83,12 @@ def host_package(frozen, item, bundle):
     host = item.host
     presentation = frozen["presentation"]
     platform = presentation["platforms"][host]
-    rows = {row["key"]: row for row in frozen["plan"]["plan"] if row["host"] == host}
+    planned = {row["key"] for row in frozen["plan"]["plan"] if row["host"] == host}
     cases, operations, files, product = [], [], {}, []
     for case in item.cases:
-        recipe = frozen["catalog"]["recipes"][rows[case.key]["recipe_sha256"]]
-        row = case_files(case, recipe, bundle, files, presentation_version=presentation["schema"])
+        if case.key not in planned:
+            raise ValueError("The result is outside the host plan.")
+        row = case_files(case, bundle, files, presentation_version=presentation["schema"])
         row.update(host=host, platform=platform, title=presentation["labels"][row["id"]], detail=case.detail)
         if row["group"] == "operations":
             operations.append(row)

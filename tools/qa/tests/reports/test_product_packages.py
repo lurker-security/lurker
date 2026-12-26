@@ -20,23 +20,22 @@ from reports.test_evidence import sample
 
 class ProductReportTests(unittest.TestCase):
     def setUp(self):
-        recipe, self.bundle, case = sample()
+        self.bundle, case = sample()
         self.case = case
-        operation = CaseResult(case.key.replace("/S09/", "/B06/"), "PASS", "ok")
+        operation = CaseResult(case.key.replace("/S01/", "/B06/"), "PASS", "ok")
         plan = [dict(host="debian", key=c.key, recipe_sha256=d * 64) for c, d in ((case, "a"), (operation, "b"))]
-        presentation = dict(schema=3, kind="pilot", limits=["Physical disk tests are disabled."], labels={"S09": "Forms", "B06": "Restore"},
+        presentation = dict(schema=3, kind="pilot", limits=[], labels={"S01": "CLI help", "B06": "Restore"},
                             matrix={"debian": {"luks": ["ext4"]}}, platforms={"debian": "Debian <control>"},
                             product_commit="1" * 40)
         self.frozen = dict(plan=dict(plan=plan, schema=3, hosts=["debian"], round="test", suite_commit="a" * 40,
                                      created="2026-01-01T00:00:00Z"), plan_sha256="c" * 64,
-                           presentation=presentation, catalog=dict(recipes={"a" * 64: recipe, "b" * 64: dict(id="B06")}),
+                           presentation=presentation,
                            files={"report.html.j2": asset_bytes("_assets/product-report.html.j2")})
         self.host = HostEvidence("debian", dict(cleanup="clean"), (case, operation), "c" * 64)
 
     def transport(self, files):
         payload = {"report/" + k: v for k, v in files.items()}
-        return SimpleNamespace(files=self.bundle.files | payload, json=self.bundle.json,
-                               read=lambda k: payload[k] if k in payload else self.bundle.read(k))
+        return SimpleNamespace(**(vars(self.bundle) | dict(files=self.bundle.files | payload, read=payload.__getitem__)))
 
     def save(self, files):
         root = Path(self.enterContext(TemporaryDirectory())) / "report"
@@ -91,7 +90,6 @@ class ProductReportTests(unittest.TestCase):
         skip = CaseResult(recipe["key"], "NOT APPLICABLE", "configured", "a" * 64,
                           observation=record, detail=reason)
         self.frozen["plan"]["plan"].append(dict(host="debian", key=skip.key, recipe_sha256="d" * 64))
-        self.frozen["catalog"]["recipes"]["d" * 64] = recipe
         self.frozen["presentation"]["labels"]["A02"] = "Actions"
         passed = CaseResult(self.case.key, "PASS", "ok")
         host = replace(self.host, cases=(passed, skip, self.host.cases[-1]))
@@ -171,13 +169,13 @@ class ProductReportTests(unittest.TestCase):
             data = final[member["path"]]
             self.assertEqual((member["bytes"], member["sha256"]), (len(data), sha256(data).hexdigest()))
 
-    def test_changed_extra_or_missing_report_cannot_contribute_passes_or_images(self):
+    def test_changed_extra_or_missing_report_cannot_contribute_passes_or_logs(self):
         _, files = host_package(self.frozen, self.host, self.bundle)
         for bad in (files | {"index.html": b"false pass"}, files | {"session": b"private"}, {}):
             items, results, final = consolidate(self.frozen, [self.host], {"debian": self.transport(bad)})
             self.assertEqual(results["round"]["counts"]["ERROR"], 1)
             self.assertEqual(items[0].manifest_sha256, self.host.manifest_sha256)
-            self.assertFalse(any(n.endswith(".png") for n in final))
+            self.assertFalse(any("/logs/" in n for n in final))
             self.assertEqual(results["round"]["verdict"], "INCOMPLETE")
 
     def test_missing_host_has_a_status_and_no_fabricated_log(self):

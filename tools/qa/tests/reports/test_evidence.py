@@ -1,53 +1,46 @@
 """Check the public report boundary with inert host receipts."""
 
-import hashlib
 import json
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.classification import CaseResult
-from lurker_lab.suites.desktop.desktop_recipe import desktop_controls_recipe
-from lurker_lab.suites.desktop.screenshots import encode_png, HEIGHT, WIDTH, image_names
+from lurker_lab.suites.planning.catalog import key_for
 from lurker_lab.suites.reports.evidence import case_files
 
 
 def sample():
-    recipe = desktop_controls_recipe("debian")
-    stem = hashlib.sha256(recipe["key"].encode()).hexdigest()
+    key = key_for("debian", "S01")
     log = "logs/private.txt"
-    first = next(iter(image_names(recipe).values()))
-    note = f"evidence/{stem}-desktop-observation.json"
-    png = encode_png(b"RGBBGR" * (WIDTH * HEIGHT // 2))
-    bundle = SimpleNamespace(files={log: {"sha256": "b" * 64}}, read={first: png}.__getitem__,
-                             json=lambda _: {"reason": "desktop-controls-advanced", "private": "do-not-copy"})
-    record = {"key": recipe["key"], "evidence": [note, first], "duration_ms": 17,
+    bundle = SimpleNamespace(files={log: {"sha256": "b" * 64}})
+    record = {"key": key, "evidence": [], "duration_ms": 17,
               "cleanup": "clean", "status": "FAIL", "started": "2026-01-01T00:00:00Z",
               "ended": "2026-01-01T00:00:01Z", "artifact_sha256": "c" * 64, "recipe_sha256": "d" * 64,
-              "steps": [{"id": "owned-window-visible", "status": "PASS", "exit": None, "duration_ms": 7,
+              "steps": [{"id": "installed-artifact-match", "status": "PASS", "exit": None, "duration_ms": 7,
                          "argv": ["do-not-copy"], "expected": True, "observed": True, "log": None},
-                        {"id": "control-vault-options", "status": "FAIL", "exit": 1, "duration_ms": 10,
+                        {"id": "help-exit", "status": "FAIL", "exit": 1, "duration_ms": 10,
                          "argv": ["do-not-copy"], "expected": {"sensitive": "do-not-copy"},
                          "observed": "do-not-copy", "log": log}]}
-    case = CaseResult(recipe["key"], "FAIL", "assertion", "e" * 64, "control-vault-options", record)
-    return recipe, bundle, case
+    case = CaseResult(key, "FAIL", "assertion", "e" * 64, "help-exit", record)
+    return bundle, case
 
 
 class PublicEvidenceTests(unittest.TestCase):
-    def test_log_and_checked_image_exclude_private_inputs(self):
-        recipe, bundle, case = sample()
+    def test_log_and_data_exclude_private_inputs(self):
+        bundle, case = sample()
         files = {}
-        row = case_files(case, recipe, bundle, files)
-        self.assertEqual(row["diagnosis"], "desktop-controls-advanced")
-        self.assertEqual(row["group"], "desktop-ui")
-        self.assertEqual(set(files), {row["data"], row["log"], row["images"][0]["path"]})
+        row = case_files(case, bundle, files)
+        self.assertIsNone(row["diagnosis"])
+        self.assertEqual(row["group"], "cli-options")
+        self.assertEqual(set(files), {row["data"], row["log"]})
         self.assertTrue(all(b"do-not-copy" not in data for data in files.values()))
-        self.assertIn(b"control-vault-options", files[row["log"]])
+        self.assertIn(b"help-exit", files[row["log"]])
         data = json.loads(files[row["data"]])
         self.assertEqual(data["steps"][1]["source_log_sha256"], "b" * 64)
         self.assertEqual(data["steps"][1]["exit"], 1)
         self.assertIs(data["steps"][0]["observed"], True)
-        self.assertEqual(data["images"][0]["label"], "vault")
+        self.assertEqual(data["images"], [])
 
     def test_private_command_errors_have_fixed_terms_and_match_the_failed_step(self):
         from lurker_lab.suites.reports.evidence import command_diagnosis
@@ -299,8 +292,8 @@ class PublicEvidenceTests(unittest.TestCase):
         self.assertIsNone(directory_diagnosis(case, bundle, "test"))
 
     def test_unavailable_case_has_no_manufactured_evidence(self):
-        recipe = desktop_controls_recipe("debian")
+        key = key_for("debian", "S01")
         files = {}
-        row = case_files(CaseResult(recipe["key"], "NOT RUN", "AWAITING_RECEIPT"), recipe, None, files)
+        row = case_files(CaseResult(key, "NOT RUN", "AWAITING_RECEIPT"), None, files)
         self.assertFalse(files)
         self.assertEqual((row["log"], row["data"], row["images"]), (None, None, []))

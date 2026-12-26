@@ -1,11 +1,10 @@
-"""Project verified receipts into shareable logs, assertion data and window images."""
+"""Project verified receipts into shareable logs and assertion data."""
 
 import hashlib
 import json
 import re
 
 from lurker_lab.common.records import json_bytes
-from ..desktop.screenshots import check_images, image_names
 from ..file_crypto.file_catalog import GPG_PACKET_TYPES
 from ..planning.groups import case_group
 from ..schema import case_key
@@ -244,19 +243,10 @@ def diagnosis(case, bundle, stem):
                   or directory_diagnosis(case, bundle, stem))
         if detail:
             return detail
-    if case_key(case.key)[1] in {"S09", "S10"}:
-        name = f"evidence/{stem}-desktop-observation.json"
-        if name in receipt["evidence"]:
-            record = bundle.json(name)
-            reason = record.get("reason") if isinstance(record, dict) else None
-            if isinstance(reason, str) and re.fullmatch("desktop-[a-z0-9-]{1,100}", reason):
-                observed = record.get("observations")
-                code = observed.get("desktop_exit") if isinstance(observed, dict) else None
-                return f"{reason}. Desktop exit {code}" if type(code) is int else reason
     return None
 
 
-def case_files(case, recipe, bundle, files, *, presentation_version=3):
+def case_files(case, bundle, files, *, presentation_version=3):
     """Build a log only when a case receipt exists. Never fabricate missing evidence."""
     key = case.key
     stem = hashlib.sha256(key.encode()).hexdigest()
@@ -267,16 +257,10 @@ def case_files(case, recipe, bundle, files, *, presentation_version=3):
     if receipt is None:
         return row
 
-    check_images(recipe, receipt, bundle)
     row.update(log=f"logs/{stem}.txt", data=f"evidence/{stem}.json", duration_ms=receipt["duration_ms"],
                cleanup=receipt["cleanup"], diagnosis=diagnosis(case, bundle, stem))
     if presentation_version >= 3 and case.status == "FAIL" and not row["diagnosis"]:
         row["diagnosis"] = storage_diagnosis(case, bundle, stem)
-    for label, path in image_names(recipe).items():
-        if path in receipt["evidence"]:
-            files[path] = bundle.read(path)
-            row["images"].append({"label": label, "path": path})
-
     steps = []
     lines = [key, f"{case.status}   {case.reason}", (receipt["started"] or "No start") + " to " + receipt["ended"],
              f"Duration   {receipt['duration_ms']} ms", "Cleanup   " + receipt["cleanup"]]
