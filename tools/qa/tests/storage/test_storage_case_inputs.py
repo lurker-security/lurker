@@ -15,7 +15,6 @@ from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.common.commands import utc_now,utc_text
 from lurker_lab.suites.freebsd.freebsd_preferences import freebsd_preferences_recipe
 from lurker_lab.suites.netbsd.netbsd_preferences import netbsd_preferences_recipe
-from lurker_lab.suites.netbsd.netbsd_partition_case import netbsd_partition_recipe
 from lurker_lab.suites.openbsd.openbsd_preferences import openbsd_preferences_recipe, openbsd_worker_loss_recipe
 from lurker_lab.suites.storage.storage_case_inputs import bounded_storage_input,prepare_storage_case_inputs
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
@@ -106,7 +105,7 @@ class StorageCaseInputControls(unittest.TestCase):
                 self.assertEqual(case.cleanup, 'not-needed')
 
     def test_bsd_storage_and_worker_loss_cases_admit_inputs_in_their_frozen_order(self):
-        recipes = (netbsd_partition_recipe(), netbsd_partition_recipe('V01'), openbsd_worker_loss_recipe(),
+        recipes = (openbsd_worker_loss_recipe(),
                    bsd_veracrypt_lifecycle_recipe('dragonflybsd', 'Y02'),
                    *(bsd_veracrypt_lifecycle_recipe(host) for host in ('freebsd', 'openbsd', 'dragonflybsd')))
         for recipe in recipes:

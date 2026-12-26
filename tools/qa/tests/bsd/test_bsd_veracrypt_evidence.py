@@ -235,10 +235,10 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
         with (patch.object(filesystem, 'guard_owner', return_value={'host_id': 'dragonflybsd'}),
               patch.object(filesystem, 'observe_dragonfly_veracrypt_mount', return_value={'source': source}),
               patch.object(filesystem, 'dragonfly_mapper_node', return_value={'rdev': 1}),
-              patch.object(filesystem, 'dragonfly_disk_output', return_value=f'0 {payload // 512} crypt\n') as status,
+              patch.object(filesystem, 'dragonfly_mapper_status', return_value=f'0 {payload // 512} crypt\n') as status,
               patch.object(filesystem, 'dragonfly_encrypted_fuse_identity', return_value=volume) as read):
             self.assertEqual(filesystem.observe_dragonfly_veracrypt_fuse(request, 'ext4'), volume)
-            status.assert_called_once_with('/sbin/dmsetup', 'status', 'lurker_vc_12_3_4')
+            status.assert_called_once_with(mapper)
             read.assert_called_once_with(mapper, 'ext4', payload)
             status.return_value = '0 100 crypt\n'
             with self.assertRaisesRegex(ValueError, 'mapper extent'):

@@ -13,7 +13,6 @@ from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.dragonfly.dragonfly_luks1_chain import dragonfly_encrypted_fuse_identity, dragonfly_mapper_node
 from lurker_lab.suites.dragonfly.dragonfly_mount import (DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_VERACRYPT_PROVIDER, administrator_dragonfly_mount_source,
                               dragonfly_veracrypt_mapper, observe_dragonfly_veracrypt_mount)
-from lurker_lab.suites.dragonfly.dragonfly_partition import dragonfly_disk_output
 from lurker_lab.suites.dragonfly.dragonfly_plain_fuse import dragonfly_fuse_volume_identity, verify_dragonfly_plain_fuse_label
 from lurker_lab.suites.dragonfly.dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from lurker_lab.suites.freebsd.freebsd_ufs2_identity import freebsd_ufs2_identity
@@ -161,6 +160,15 @@ except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
 '''
 
 
+def dragonfly_mapper_status(mapper):
+    tool = root_path('/sbin/dmsetup', single=True)
+    result = subprocess.run([str(tool), 'status', Path(mapper).name], stdin=subprocess.DEVNULL,
+                            capture_output=True, timeout=20, env={'LC_ALL': 'C', 'PATH': '/sbin:/bin:/usr/sbin:/usr/bin'})
+    if result.returncode != 0 or result.stderr or len(result.stdout) > 1024**2:
+        raise ValueError('DragonFly could not read the VeraCrypt mapper status')
+    return result.stdout.decode('utf-8')
+
+
 def observe_dragonfly_veracrypt_fuse(request, filesystem):
     if (filesystem not in DRAGONFLY_ENCRYPTED_FUSE or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'path', 'source', 'source_bytes', 'action'}
@@ -183,7 +191,7 @@ def observe_dragonfly_veracrypt_fuse(request, filesystem):
             raise ValueError('DragonFly VeraCrypt FUSE mount names a different mapper')
         payload_bytes = request['source_bytes'] - 2 * VERACRYPT_HEADER_REGION
         node = dragonfly_mapper_node(mapper)
-        status = dragonfly_disk_output('/sbin/dmsetup', 'status', Path(mapper).name).split()
+        status = dragonfly_mapper_status(mapper).split()
         if status != ['0', str(payload_bytes // 512), 'crypt']:
             raise ValueError('DragonFly VeraCrypt FUSE mapper extent differs from the original source')
         result = dragonfly_encrypted_fuse_identity(mapper, filesystem, payload_bytes)
@@ -200,7 +208,7 @@ def administrator_dragonfly_veracrypt_fuse_source(filesystem):
     source = administrator_dragonfly_mount_source(veracrypt=True, case_id='V01', filesystem=filesystem).rsplit('\ntry:\n', 1)[0]
     source += '\nimport os,re,stat,subprocess\nfrom pathlib import Path\n'
     source += f'VERACRYPT_HEADER_REGION={VERACRYPT_HEADER_REGION!r}\n'
-    functions = (dragonfly_veracrypt_mapper, dragonfly_mapper_node, dragonfly_disk_output, verify_dragonfly_plain_fuse_label,
+    functions = (dragonfly_veracrypt_mapper, dragonfly_mapper_node, dragonfly_mapper_status, verify_dragonfly_plain_fuse_label,
                  decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, dragonfly_fuse_volume_identity,
                  dragonfly_encrypted_fuse_identity, observe_dragonfly_veracrypt_fuse)
     source += '\n'.join(inspect.getsource(function) for function in functions)

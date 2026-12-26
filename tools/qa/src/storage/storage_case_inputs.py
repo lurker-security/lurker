@@ -71,18 +71,13 @@ def prepare_storage_case_inputs(case,archive):
     bsd_veracrypt = (operation == 'bsd-veracrypt-profile'
                     and (identifier == 'V01' and host in {'freebsd', 'openbsd', 'dragonflybsd'}
                          or host == 'dragonflybsd' and identifier == 'Y02'))
-    cgd_wedge = operation == 'netbsd-cgd-partition' and host == 'netbsd' and identifier in {'N02', 'V01'}
-    luks1_partition = operation == 'dragonfly-luks1-partition' and host == 'dragonflybsd' and identifier == 'V01'
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or case.status!='PASS' or case.retained
-            or (not (bsd_lifecycle or bsd_veracrypt or cgd_wedge or luks1_partition) and operation not in {'cli-storage','linux-ufs1-file',
-                                                        'fedora-ufs2-namespace',
-                                                        'linux-ufs2-namespace','linux-directory-lifecycle',
-                                                        'macos-native-reopen','macos-image-storage','macos-veracrypt-storage',
-                                                        'macos-ext4-storage','macos-directory-storage',
-                                                        'macos-directory-backing',
-                                                        'linux-userspace-veracrypt-file','freebsd-guardian-storage',
-                                                        'freebsd-geli-partition-storage','freebsd-veracrypt-partition-storage',
-                                                        'openbsd-crypto-device'})
+            or (not (bsd_lifecycle or bsd_veracrypt) and operation not in {
+                'cli-storage', 'linux-ufs1-file', 'fedora-ufs2-namespace', 'linux-ufs2-namespace',
+                'linux-directory-lifecycle', 'linux-userspace-veracrypt-file', 'macos-native-reopen',
+                'macos-image-storage', 'macos-veracrypt-storage', 'macos-ext4-storage',
+                'macos-directory-storage', 'macos-directory-backing', 'freebsd-guardian-storage',
+            })
             or json_bytes(case.recipe['parameters'].get('inputs'))!=json_bytes(pins)
             or case.recipe['assertions'][len(case.steps)]['id']!='pinned-inputs-match'):
         raise ValueError('storage inputs require the original installed case and its next frozen assertion')

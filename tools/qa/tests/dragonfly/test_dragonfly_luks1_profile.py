@@ -77,17 +77,3 @@ class DragonFlyLuks1ProfileControls(unittest.TestCase):
             with patch('os.pread', side_effect=(raw, raw[:-1] + b'X')):
                 with self.assertRaisesRegex(ValueError, 'metadata changed'):
                     read_luks1_profile(stream.fileno(), cipher='aes')
-
-    def test_dragonfly_partition_uses_its_exact_aligned_extent(self):
-        packet = header('aes')
-        size = 1071627776
-        with self.assertRaises(ValueError):
-            decode_luks1_profile(bytes(packet), size, 'aes')
-        for invalid in (size - 1, 1 << 63):
-            with self.assertRaises(ValueError):
-                decode_luks1_profile(bytes(packet), invalid, 'aes', source_kind='partition')
-        result = decode_luks1_profile(bytes(packet), size, 'aes', source_kind='partition')
-        self.assertEqual(result['payload_offset'] + result['payload_bytes'], size)
-        struct.pack_into('>I', packet, 104, 32769)
-        with self.assertRaisesRegex(ValueError, 'native partition limit'):
-            decode_luks1_profile(bytes(packet), size, 'aes', source_kind='partition')
