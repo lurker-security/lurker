@@ -75,7 +75,7 @@ empty product selection gives `INCOMPLETE`. All other completed runs give
 
 ## Check a copy
 
-Run `lurker-test verify-report DIRECTORY` on either a host report or a
+Run `./tools/qa/lurker_test.py verify-report DIRECTORY` on either a host report or a
 coordinator report. The command reads only the package. It checks the file
 list, digests, counts, host and case links and evidence paths.
 It also verifies any images in older report packages.
@@ -88,7 +88,7 @@ Use the original tool revision and the directory that contains the round.
 For example, run this command from the coordinator.
 
 ```bash
-lurker-test report --output-root OUTPUT_ROOT/test/rounds --round ROUND_ID --revision 1
+./tools/qa/lurker_test.py report --output-root OUTPUT_ROOT/test/rounds --round ROUND_ID --revision 1
 ```
 
 The command regenerates the snapshot offline and compares each file with

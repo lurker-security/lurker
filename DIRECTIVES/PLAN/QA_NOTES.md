@@ -200,7 +200,7 @@ The scope of Lurker Test Suites:
 
 ### Coordinator work
 
-Use the coordinator for development and checks. Start `lurker-test` there.
+Use the coordinator for development and checks. Start `./tools/qa/lurker_test.py` there.
 The command operates all build hosts. Avoid repeated host checks by agents.
 Use direct host access only when necessary. Keep routine work local.
 

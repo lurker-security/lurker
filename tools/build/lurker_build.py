@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run lurker-build directly from a source checkout."""
+"""Run native builds from a source checkout."""
 
 from pathlib import Path
 import sys

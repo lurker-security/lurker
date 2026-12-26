@@ -106,7 +106,7 @@ def local_job(plan_path, host_id, result_dir, *, allowed_hosts=None):
 
 def main(argv=None, *, allowed_hosts=None):
     from .cli import UsageParser
-    parser = UsageParser(prog="lurker-test-worker")
+    parser = UsageParser(prog=sys.argv[0])
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--host", required=True)
     parser.add_argument("--result-dir", type=Path, required=True)

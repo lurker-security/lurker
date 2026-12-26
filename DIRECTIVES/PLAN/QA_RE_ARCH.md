@@ -6,7 +6,7 @@ An operator starts a complete test round with one Bash command on the
 coordinator. Use the ID of a published Lurker build.
 
 ```bash
-lurker-test all --build BUILD_ID --suite cli
+./tools/qa/lurker_test.py all --build BUILD_ID --suite cli
 ```
 
 The coordinator fixes the cases, inputs, expected results, comparison

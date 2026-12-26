@@ -1,11 +1,10 @@
 # Development packages
 
-Run from the repository root. Use Ansible with `community.general` on the
+Run from the repository root in the [coordinator environment](../../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator). Use Ansible with `community.general` on the
 coordinator. The full Ansible distribution includes this collection.
 
 ```sh
-sh tools/install.sh
-. .venv/bin/activate
+uv pip install ansible
 workspace=/srv/build/lurker/workspace
 cp -n tools/conf/ansible.cfg.example tools/conf/ansible.cfg
 cp -n tools/conf/inventory.example.yml tools/conf/inventory.yml
@@ -13,13 +12,14 @@ cp -n tools/conf/inventory.example.yml tools/conf/inventory.yml
 
 On a macOS coordinator, set the workspace to `/opt/srv/build/lurker/workspace`.
 Edit the inventory. Use verified SSH aliases, non-root logins with passwordless
-sudo and the target's system Python path. For `lurker-env apply`, keep one
+sudo and the target's system Python path. For `./tools/environment/lurker_env.py apply`, keep one
 host per platform group, matching the machine and login in [site.toml](../conf/site.toml.example).
 Git ignores the private copies and `tools/conf/keys/`.
 
 ## Run directly
 
 ```sh
+mkdir -p -m 700 "$workspace/tmp"
 export TMPDIR="$workspace/tmp"
 export ANSIBLE_LOCAL_TEMP="$TMPDIR/ansible/local"
 export ANSIBLE_SSH_CONTROL_PATH_DIR="$TMPDIR/ssh"
@@ -36,7 +36,7 @@ The [module settings](../conf/test-modules.toml) control desktop test
 packages, display setup and login checks. Setup keeps the desktop build
 dependencies when these tests are disabled. It leaves installed tools in place.
 
-| Ansible | `lurker-env apply` | Behavior |
+| Ansible | `./tools/environment/lurker_env.py apply` | Behavior |
 | --- | --- | --- |
 | Default | Default | Install missing dependencies and upgrade those below their minimums. |
 | `-e upgrade=true` | `--upgrade` | Upgrade all native repository packages, then run the default installation. |
@@ -59,6 +59,6 @@ It leaves native packages and the shared Rust toolchain in place.
 
 ## Run through Setup
 
-[`lurker-env apply`](../README.md#1-lurker-env) runs the same playbook with
+[`./tools/environment/lurker_env.py apply`](../README.md#environment-setup) runs the same playbook with
 the selected host and workspace paths, then configures the host and checkout.
 Doctor and Verify only check readiness.

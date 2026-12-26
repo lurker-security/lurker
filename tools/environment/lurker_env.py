@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run lurker-env directly from a source checkout."""
+"""Run host setup from a source checkout."""
 
 from pathlib import Path
 import sys

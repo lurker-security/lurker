@@ -1,24 +1,24 @@
 # Lurker Test Suites
 
-Run this command in Bash on the coordinator. Use the ID of a published release.
+Run this command from the repository root on the coordinator. Use the ID of a published release.
 
 ```bash
-lurker-test all --build BUILD_ID
+./tools/qa/lurker_test.py all --build BUILD_ID
 ```
 
 The installed package tests cover only the CLI. To select the CLI explicitly on all 11 hosts, use this command.
 
 ```bash
-lurker-test all --build BUILD_ID --suite cli
+./tools/qa/lurker_test.py all --build BUILD_ID --suite cli
 ```
 
 Both commands use the [host exclusions](CASE_SELECTION.md#host-exclusions).
 The coordinator prints the round ID. It waits for the workers, collects
 their reports and prints `qualification_report`.
 Open that file. Copy its parent directory to keep the report and all its
-evidence together. Use `lurker-test verify-report DIRECTORY` to check the copy.
+evidence together. Use `./tools/qa/lurker_test.py verify-report DIRECTORY` to check the copy.
 
-Use the [tool guide](../../tools/README.md) for installation and
+Use the [tool guide](../../tools/README.md) for prerequisites and
 [site settings](../ENVIRONMENT_SETUP/INVENTORY.md). See the
 [round procedure](ROUND.md) to stop a round, run a pilot, recover a host or check a report.
 
@@ -52,9 +52,9 @@ After a change, run the first two commands from the repository root.
 Use the third command for a separate list with private site permissions.
 
 ```bash
-python tools/qa/generate_inventory.py
-python tools/qa/generate_inventory.py --check
-python tools/qa/generate_inventory.py --output /path/to/private/inventory.html
+./tools/qa/generate_inventory.py
+./tools/qa/generate_inventory.py --check
+./tools/qa/generate_inventory.py --output /path/to/private/inventory.html
 ```
 
 ## CLI and storage

@@ -8,7 +8,7 @@ Start with a [current stable system](../SPECS/DEVELOPMENT.md#release-targets).
 The administrator maintains the OS, kernel and package sources.
 [Ansible](../../tools/ansible/README.md) installs and upgrades development
 packages, creates directories and sets permissions. Run it directly or through
-`lurker-env apply`. Setup handles host-specific configuration, development
+`./tools/environment/lurker_env.py apply`. Setup handles host-specific configuration, development
 checkouts and readiness checks. The development packages include reference
 tools that end users do not need. See [what ships with Lurker](../SPECS/CATALOGS/PLATFORMS.md#stable-installation).
 
@@ -18,7 +18,7 @@ tools that end users do not need. See [what ships with Lurker](../SPECS/CATALOGS
 4. Run Setup only when you want to prepare or verify a host. A readiness report ends that operation.
 
 See [Setup acceptance](TOOL.md#setup-acceptance) for the checks on each host profile.
-Use the [setup tool procedure](TOOL.md) to install it, prepare the private site file, run setup, and recover an interrupted operation.
+Use the [setup tool procedure](TOOL.md) to prepare the private site file, run setup, and recover an interrupted operation.
 See [console output and logs](OUTPUT.md) for progress, final results and host logs.
 
 Install the [single-file encryption tools](FILE_TOOLS.md) for the file operations under test. Vault readiness is independent of post-quantum recipient support.

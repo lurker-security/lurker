@@ -13,9 +13,9 @@ See the [package console](ROUND.md#package-console) and [acceptance criteria](AC
 
 | Tool | Operator supplies | Tool does | Output |
 | --- | --- | --- | --- |
-| Environment Setup (`lurker-env`) | Site inventory and requested setup inputs | Prepare or verify hosts. Provide an editable clone when requested. | Readiness report |
-| Build (`lurker-build`) | Prepared hosts, product source and revision | Compile and package once per requested target. Run source checks only on request. | Native packages, manifest and build report |
-| Test Suites (`lurker-test`) | Prepared hosts and a published Build ID | Verify, install as necessary, exercise and restore | QA report, case results and raw logs |
+| Environment Setup (`./tools/environment/lurker_env.py`) | Site inventory and requested setup inputs | Prepare or verify hosts. Provide an editable clone when requested. | Readiness report |
+| Build (`./tools/build/lurker_build.py`) | Prepared hosts, product source and revision | Compile and package once per requested target. Run source checks only on request. | Native packages, manifest and build report |
+| Test Suites (`./tools/qa/lurker_test.py`) | Prepared hosts and a published Build ID | Verify, install as necessary, exercise and restore | QA report, case results and raw logs |
 
 Run Setup once and again when prerequisites change. An independently
 prepared host can go directly to Build. Build publishes one package per

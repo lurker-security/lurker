@@ -106,8 +106,8 @@ The application is in `lurker/`. It includes the Rust workspace and the
 native adapters, patches and headers that implement OS support.
 `tools/` contains the development tools.
 
-The coordinator links `lurker-env`, `lurker-build`, `lurker-test` and
-`lurker-test-worker` directly to the launchers in `tools/`.
+The coordinator runs the [Python launchers](../../tools/README.md) directly
+from the checkout. The QA coordinator dispatches a verified worker archive.
 Setup and Build use the prerequisite and packaging scripts from the selected
 source revision. The tool and product revisions can differ. Test Suites use
 the checks frozen for the round and the supplied packages. They do not

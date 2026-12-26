@@ -26,7 +26,7 @@ class Parser(argparse.ArgumentParser):
 
 
 def main(argv=None):
-    parser = Parser(prog="lurker-build", description=__doc__,
+    parser = Parser(prog=sys.argv[0], description=__doc__,
                     epilog="Each release has 45 minutes from dispatch. Exit codes are 0 for success, "
                            "1 for a failed build or check, 2 for incomplete work and 64 for invalid input.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -113,7 +113,7 @@ def main(argv=None):
             return code
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         if output is None:
-            print(f"lurker-build: {error}", file=sys.stderr)
+            print(f"{parser.prog}: {error}", file=sys.stderr)
         return code
     finally:
         if previous is not None:

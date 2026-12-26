@@ -4,7 +4,7 @@
 
 1. Check the [scripts](CONTROL_TESTS.md) with fixed inputs. Use disposable
    copies for missing files, mismatched digests and failure controls.
-2. Run the [linked command](ROUND.md#package-console) on the coordinator.
+2. Run the [QA script](ROUND.md#package-console) on the coordinator.
    Use one published release. Keep Setup, Build, source checks and separate
    fault campaigns outside the product run.
 3. Compare the planned product keys with the [case inventory](../../docs/qa/TEST_CASES.html).
@@ -36,7 +36,7 @@
 1. Compare all planned keys and counts with `results.json`. Check the two
    host operations separately. Check each host total and their sum.
 2. Verify a separate copy of each host package and of the coordinator
-   package with `lurker-test verify-report DIRECTORY`. Compare each accepted
+   package with `./tools/qa/lurker_test.py verify-report DIRECTORY`. Compare each accepted
    host directory with the original. Check the local links and case logs.
 3. Replay the snapshot from the archive with the original tool version.
    Require identical bytes. Check a missing log, a changed observation, an extra

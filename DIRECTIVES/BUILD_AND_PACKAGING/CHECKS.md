@@ -1,8 +1,8 @@
 # Source, release and package checks
 
 Use [Build](BUILD.md) for the checks below. Run source validation only
-with `lurker-build validate`. A release uses `lurker-build all` or
-`lurker-build retry` and ends with a verified
+with `./tools/build/lurker_build.py validate`. A release uses `./tools/build/lurker_build.py all` or
+`./tools/build/lurker_build.py retry` and ends with a verified
 [package](packaging/package-interface.md). Test Suites owns
 [installation and restoration](../TEST_SUITES/PACKAGE_INSTALLATION.md#what-needs-a-build).
 

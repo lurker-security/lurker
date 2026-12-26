@@ -2,13 +2,13 @@
 
 ## Outcome
 
-Install [lurker-lab](../../tools/) on the coordinator.
+[Prepare the coordinator](../ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator).
 Run these examples from the repository root. Build reads `tools/conf/site.toml`
 by default. Set `--repo` to the checkout that contains the product commit.
 With the [site configuration](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout), this command starts a fresh build on all eleven targets.
 
 ```sh
-lurker-build all --repo . --commit PRODUCT_COMMIT
+./tools/build/lurker_build.py all --repo . --commit PRODUCT_COMMIT
 ```
 
 Supply the inventory, prepared hosts, source repository and revision. Start one worker per target. Build one release
@@ -29,12 +29,12 @@ If the coordinator stops, collect the original operation by ID. To reproduce its
 HTML offline, use the saved results file.
 
 ```sh
-lurker-build collect --operation OPERATION_ID
-lurker-build report --results OUTPUT_ROOT/build/OPERATION_ID/results.json
+./tools/build/lurker_build.py collect --operation OPERATION_ID
+./tools/build/lurker_build.py report --results OUTPUT_ROOT/build/OPERATION_ID/results.json
 ```
 
 `all` and `retry` create `OUTPUT_ROOT/packages/OPERATION_ID/`.
-Use `lurker-test all --build OPERATION_ID` to test that release.
+Use `./tools/qa/lurker_test.py all --build OPERATION_ID` to test that release.
 Each worker publishes its own package there. The coordinator collects the set.
 Use the default destination for QA. An explicit `--output` creates a separate
 export directly under the coordinator package root. Automatic expiry excludes exports.
@@ -113,7 +113,7 @@ Reuse a verified completed stage when possible. Record the actual revision for e
 Fix the reported cause. Run this command with the latest operation ID. Retry assigns a fresh destination.
 
 ```sh
-lurker-build retry --operation OPERATION_ID --repo . --commit PRODUCT_COMMIT
+./tools/build/lurker_build.py retry --operation OPERATION_ID --repo . --commit PRODUCT_COMMIT
 ```
 
 Use the same package version. The command checks the earlier receipts,
@@ -151,7 +151,7 @@ with mode `0755` before signing. Keep its private source permissions unchanged.
 
 ### Target deadline
 
-For `lurker-build all`, start the target's clock at dispatch. Save its
+For `./tools/build/lurker_build.py all`, start the target's clock at dispatch. Save its
 absolute deadline. A queued host gets its own 45 minutes. The worker must
 enforce the same limit if the coordinator disconnects.
 
@@ -273,7 +273,7 @@ Use this optional command on the prepared hosts. Wait for other operations
 on the same hosts to finish first.
 
 ```sh
-lurker-build validate --repo . --commit PRODUCT_COMMIT
+./tools/build/lurker_build.py validate --repo . --commit PRODUCT_COMMIT
 ```
 
 The command checks out the selected commit. It runs B01, B02 and B03 on
@@ -282,7 +282,7 @@ omits Y03. See the [source check requirements](CHECKS.md#source-validation)
 for native tools and source inputs.
 
 The command prints the paths to the JSON and HTML
-reports. Use `lurker-build collect --operation OPERATION_ID`
+reports. Use `./tools/build/lurker_build.py collect --operation OPERATION_ID`
 to resume collection. These checks can compile test binaries. They do not
 create a release or a package manifest. Neither the release command nor
 Test Suites runs these source checks.
@@ -293,7 +293,7 @@ Before QA, verify the packages against the build operation directory.
 If you move the packages, include `manifest.json` and use the same relative paths.
 
 ```sh
-lurker-build verify --operation-dir OUTPUT_ROOT/build/OPERATION_ID --packages ./relocated-packages > verification.json
+./tools/build/lurker_build.py verify --operation-dir OUTPUT_ROOT/build/OPERATION_ID --packages ./relocated-packages > verification.json
 ```
 
 The verifier compares the saved HTML with a new render in memory. It checks
@@ -304,7 +304,7 @@ targets built successfully. The command does not rebuild or replace files.
 
 ## Acceptance
 
-Run the linked commands from a directory outside the checkout. Verify all
+Run the build script by absolute path from outside the checkout. Verify all
 commands and worker assets. Apply the [independent execution rules](../ENVIRONMENT_SETUP/COMMON.md#deterministic-execution).
 Require one verified native package per target across the original and retry
 operations. Verify that retries start no release commands on passing targets.

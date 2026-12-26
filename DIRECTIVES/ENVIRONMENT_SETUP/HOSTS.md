@@ -100,8 +100,8 @@ Test each optional tool's actual operation. A matching executable name or versio
 Use the native Apple silicon Homebrew installation at `/opt/homebrew`.
 
 ```sh
-lurker-env doctor --host macos
-lurker-env apply --host macos --repo /absolute/lurker
+./tools/environment/lurker_env.py doctor --host macos
+./tools/environment/lurker_env.py apply --host macos --repo /absolute/lurker
 ```
 
 Doctor checks Homebrew and the Xcode command line tools over SSH before it

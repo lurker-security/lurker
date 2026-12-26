@@ -175,7 +175,7 @@ def recover_previous(lock, owner, job, deadline, site):
         raise ValueError('The previous QA dispatch changed')
     if 'suites/startup.py' not in read_json(root / 'tools.json')['files']:
         raise ValueError(f'{host} retains {root.name}. That round predates automatic recovery. '
-                         f'Use lurker-test recover --round {root.name} --host {host}.')
+                         f'Use ./tools/qa/lurker_test.py recover --round {root.name} --host {host}.')
     script = GRANT_TOOLS + """
 from lurker_lab.suites.startup import settle_job
 print(json.dumps(settle_job(**request['job'])))

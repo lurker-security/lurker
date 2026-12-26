@@ -22,7 +22,7 @@ Keep all three [Mac permissions](SCOPE.md#protect-the-physical-mac) false.
 Only the private APFS fixture is disposable.
 
 ```sh
-lurker-test campaign --build BUILD_ID --host macos --campaign cryptomator-fence --disposable
+./tools/qa/lurker_test.py campaign --build BUILD_ID --host macos --campaign cryptomator-fence --disposable
 ```
 
 The installed CLI selects `Contents/Helpers` before `LURKER_BACKEND_DIR`.
@@ -55,8 +55,8 @@ Use the same Build ID as the ordinary round. Run each command separately.
 Give the `--disposable` option only for a host that you can use for fault tests.
 
 ```sh
-lurker-test campaign --build BUILD_ID --host debian --campaign full-storage --disposable
-lurker-test campaign --build BUILD_ID --host debian --campaign io-error --disposable
+./tools/qa/lurker_test.py campaign --build BUILD_ID --host debian --campaign full-storage --disposable
+./tools/qa/lurker_test.py campaign --build BUILD_ID --host debian --campaign io-error --disposable
 ```
 
 Each command checks the assigned package and uses one B05 and B06 cycle.
@@ -65,7 +65,7 @@ It uses a new fixture for each case. The worker archive supplies the scripts.
 The worker does not need a source checkout.
 
 The coordinator stores the plan and reports under `campaigns/<round-id>/` in the site output directory.
-Use `lurker-test collect --round <round-id>` to resume collection.
+Use `./tools/qa/lurker_test.py collect --round <round-id>` to resume collection.
 The full report shows each revision under **Campaigns and controls**.
 These cases do not change the ordinary QA totals.
 
@@ -97,7 +97,7 @@ with full synchronization. A second connection must read that row.
 After close and reopen, check database integrity and the original data.
 
 ```sh
-lurker-test campaign --build BUILD_ID --host debian --campaign sqlite --disposable
+./tools/qa/lurker_test.py campaign --build BUILD_ID --host debian --campaign sqlite --disposable
 ```
 
 C05 uses the following routes.
@@ -116,9 +116,7 @@ Install `gpg`, `gpgv` and `gpgconf` on the coordinator.
 Select at least two package hosts. The file names must be different.
 The first host supplies the file for the single download test.
 
-```sh
-lurker-test signatures --build BUILD_ID --host freebsd --host debian
-```
+The checkout QA script does not currently expose a `signatures` subcommand.
 
 The command needs space for two copies of each package and an extra copy of the first package.
 It uses a disposable signing key. It checks the complete inventory and the single download.
@@ -131,8 +129,6 @@ The OpenBSD native signature check is a separate procedure.
 
 Assign a disposable OpenBSD host with `signify`, `pkg_sign`, `pkg_add` and `pkg_info`. Run C03 from the coordinator. The worker inspects the supplied package before the native checks.
 
-```sh
-lurker-test campaign --build BUILD_ID --host openbsd --campaign signatures --disposable
-```
+The checkout QA script does not currently offer `signatures` as a campaign.
 
 The command runs the native package installer in dry-run mode. It verifies refusal before enrollment, acceptance after enrollment, and signature mismatch after one change to a copy. It checks the package database and removes the temporary public key.

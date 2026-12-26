@@ -1,4 +1,4 @@
-"""Coordinate native setup operations from an independent installation."""
+"""Coordinate native setup operations from the tools checkout."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -380,7 +380,7 @@ def execute(args, site, selected):
 
 
 def main(argv=None):
-    parser = UsageParser(prog="lurker-env")
+    parser = UsageParser(prog=sys.argv[0])
     commands = parser.add_subparsers(dest="action", required=True)
     for name in ("doctor", "inspect", "apply", "verify", "recover", "reboot"):
         command = commands.add_parser(name)

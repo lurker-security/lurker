@@ -5,11 +5,11 @@ or complete key. The report uses the same groups.
 
 ## Selection rules
 
-Use `lurker-test all --build BUILD_ID` for all eleven hosts.
+Use `./tools/qa/lurker_test.py all --build BUILD_ID` for all eleven hosts.
 The [module settings](../../tools/conf/test-modules.toml) disable experimental
 filesystems. The coordinator and workers use the same frozen selection.
 The default and `--suite cli` run all seven CLI groups with B05 and B06.
-Use `lurker-test pilot --build BUILD_ID --host HOST --suite GROUP` for a group.
+Use `./tools/qa/lurker_test.py pilot --build BUILD_ID --host HOST --suite GROUP` for a group.
 Use `all` as the host for all eleven. Select only enabled groups.
 Repeat `--suite` to combine groups. Keep group selection separate from named
 development suites. For an individual procedure, use `--case A02`. For one
@@ -38,7 +38,7 @@ eligible assignments. Edit `tools/conf/test-selection.csv` for a local
 selection. Git ignores this file. Run the command from the repository root.
 
 ```bash
-lurker-test all --build BUILD_ID --selection tools/conf/test-selection.csv
+./tools/qa/lurker_test.py all --build BUILD_ID --selection tools/conf/test-selection.csv
 ```
 
 Each row identifies one variant. The `case` column gives the procedure ID.
@@ -66,7 +66,7 @@ verifies the report and replaces the local selection. It skips blocked
 cases and host operations.
 
 ```bash
-python tools/qa/generate_inventory.py --csv --failed-from /path/to/report \
+./tools/qa/generate_inventory.py --csv --failed-from /path/to/report \
   --output tools/conf/test-selection.csv
 ```
 
@@ -77,7 +77,7 @@ cycle. If the suite revision changes, each pilot must show the same case
 recipe and package digests as the full report. Keep the reports separate.
 
 ```bash
-python tools/qa/generate_inventory.py --csv --config tools/conf/site.toml \
+./tools/qa/generate_inventory.py --csv --config tools/conf/site.toml \
   --remaining-from FULL_REPORT --remaining-from PILOT_REPORT \
   --output /srv/build/lurker/workspace/remaining.csv
 ```
@@ -89,7 +89,7 @@ host and case key for the cycle. If there are no marks, stop. Verify host
 release before dispatch. Keep the original reports for failure analysis.
 Use the full CLI plan again only after the suite changes.
 
-Run `python tools/qa/generate_inventory.py --csv` to update the example.
+Run `./tools/qa/generate_inventory.py --csv` to update the example.
 Add `--check` to compare the files without writing.
 
 ## Identity and exclusions

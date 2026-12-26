@@ -12,7 +12,7 @@ Otherwise use the login's private primary group. Check primary and
 supplementary members. Exclude group zero. If neither group is suitable,
 block PUFFS setup. Keep groups and account memberships unchanged.
 
-On the build host, `lurker-env apply` enables `vfs.generic.usermount=1`.
+On the build host, `./tools/environment/lurker_env.py apply` enables `vfs.generic.usermount=1`.
 It assigns the private group to `/dev/putter` (mode `0660`) if needed.
 Root owns the device and the `/dev/puffs` link. Keep the native link
 permissions if the login has read and write access. For a blocked link

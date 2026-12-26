@@ -68,7 +68,7 @@ Use `--suite bsd-directory-storage` for CryFS, gocryptfs, and Cryptomator on exF
 Run the F01–F05, R02, V03, and GELI V09 development selection with the private site file and supplied package. The suite verifies the bundled Bitcoin PDF against the [storage fixture table](../FIXTURES.md). The suite supplies the [sealed reader bundle](../FIXTURES.md#reader-fixtures).
 
 ```sh
-lurker-test pilot --build BUILD_ID --host freebsd --suite freebsd-profile
+./tools/qa/lurker_test.py pilot --build BUILD_ID --host freebsd --suite freebsd-profile
 ```
 
 The selection verifies the supplied package, installs it when needed, and runs the smoke cases. F01 checks three new GELI images. It reads each original image after the installed CLI creates it. It checks the encrypted sector size and AES-XTS password profile. It confirms native release before it removes the image. The selection restores the initial package state after the cases.

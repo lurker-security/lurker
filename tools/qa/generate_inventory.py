@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Render the case inventory from the installed product plan."""
 
 from argparse import ArgumentParser

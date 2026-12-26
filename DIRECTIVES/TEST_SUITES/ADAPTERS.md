@@ -1,10 +1,10 @@
 # OS test scripts
 
-The installed `lurker-test-worker` command supplies the native worker interface.
+The checkout provides a native worker script for local runs.
 The coordinator starts the worker from the verified tool ZIP on each host.
 
 ```text
-lurker-test-worker --plan ROUND_JSON --host HOST_ID --result-dir RESULT_DIR
+./tools/qa/lurker_test_worker.py --plan ROUND_JSON --host HOST_ID --result-dir RESULT_DIR
 ```
 
 Set ROUND_JSON to `round.json` in the complete frozen input archive on that host.

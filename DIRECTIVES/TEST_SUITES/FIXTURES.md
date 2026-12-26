@@ -33,7 +33,7 @@ Select `--third-paper transformer.pdf`. After append, require these two digests 
 
 ## Reader fixtures
 
-The installed suite includes `payloads/reader-seeds-v1.tar.gz`. No site
+The QA suite includes `payloads/reader-seeds-v1.tar.gz`. No site
 cache, network download or image creation is necessary. FreeBSD uses APFS
 for V03. OpenBSD uses APFS, XFS and ext4 for V03 and O05. The planner
 checks the sealed length and SHA-256 and adds the archive to the frozen
@@ -54,7 +54,7 @@ to end at the verified auxiliary image boundary on OpenBSD.
 To verify an existing separate copy and store it in the local cache, run
 
 ```sh
-lurker-test prepare-reader-seeds --bundle reader-seeds-v1.tar.gz
+./tools/qa/lurker_test.py prepare-reader-seeds --bundle reader-seeds-v1.tar.gz
 ```
 
 This optional command checks all three images. If a cached copy exists,

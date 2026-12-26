@@ -36,7 +36,7 @@ def required_settings(settings):
 
 def puffs_capability(settings):
     required = required_settings(settings)
-    action = "Run lurker-env apply --host netbsd --repo . from the Lurker checkout."
+    action = "Run ./tools/environment/lurker_env.py apply --host netbsd --repo . --commit HEAD from the Lurker checkout."
     if not settings["private_group"]:
         action = "Use a private primary group or an existing PUFFS group limited to the build login."
     return capability("setting.netbsd.puffs", required, settings, settings == required, action)

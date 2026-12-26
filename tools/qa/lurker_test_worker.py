@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run lurker-test-worker directly from a source checkout."""
+"""Run a prepared test plan from a source checkout."""
 
 from pathlib import Path
 import sys

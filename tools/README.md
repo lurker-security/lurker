@@ -4,38 +4,32 @@ Run **three independent tools** from the coordinator. Start with the command tha
 
 | Command | Use it to | Main output |
 | --- | --- | --- |
-| [`lurker-env`](#1-lurker-env) | Check or prepare the build hosts | Readiness checklist and development checkouts |
-| [`lurker-build`](#2-lurker-build) | Build a committed revision on each target | Native packages, manifest and build report |
-| [`lurker-test`](#3-lurker-test) | Test existing packages on their target systems | Per-case results, logs and an all-host HTML report |
+| [`./tools/environment/lurker_env.py`](#environment-setup) | Check or prepare the build hosts | Readiness checklist and development checkouts |
+| [`./tools/build/lurker_build.py`](#build) | Build a committed revision on each target | Native packages, manifest and build report |
+| [`./tools/qa/lurker_test.py`](#package-tests) | Test existing packages on their target systems | Per-case results, logs and an all-host HTML report |
 
 Each command runs on its own. If the hosts are ready, you can go straight to Build.
 Run Setup initially and when prerequisites change. Build once and test the same release as often as needed.
 
 ## First use
 
-Run the examples from the repository root on a Unix coordinator with Python 3.11 or later,
-uv, Git and OpenSSH. Link the commands and create the private site file once.
+Run the scripts directly from the repository root on a Unix coordinator with
+Git, OpenSSH and Python 3.11 or later. If your active Python environment
+already has the [dependencies](pyproject.toml), skip the dependency step.
 
 ```sh
-sh tools/install.sh
-. .venv/bin/activate
+uv pip install -r tools/pyproject.toml
 cp -n tools/conf/site.toml.example tools/conf/site.toml
 ```
 
-The script installs dependencies and Ansible in `.venv`. The four commands
-in `.venv/bin` link directly to the launchers in `tools/`. It removes old
-`lurker-lab` installations from this environment and the coordinator workspace.
-It uses sudo only to create a missing workspace.
-
-Activate the environment in each shell unless direnv does this for you.
-Source changes take effect on the next command. Repeat setup only if the
-dependencies change or you replace the environment.
+For a new environment, [prepare the coordinator](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator).
+Only Apply and standalone package provisioning need [Ansible](ansible/README.md).
 
 Edit `tools/conf/site.toml`. Git ignores this private copy of the [site template](conf/site.toml.example).
 
 - Set all 11 SSH aliases for Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD and the physical Mac.
 - Verify each host key. Use a non-root SSH account that can log in without a prompt and run `sudo -n` as root.
-- Choose an `output_root` outside the checkout on each machine. The coordinator login needs write access. On each target, `lurker-env apply` uses sudo to create the directory (default example `/srv/build/lurker/workspace`) with mode `0700`. Protected lab inputs and components live in the root-owned sibling `/srv/build/lurker/protected`, with root-owned ancestry. macOS uses its canonical `/opt/srv/build/lurker/protected` equivalent. Existing host installations are not moved by a source update.
+- Choose an `output_root` outside the checkout on each machine. The coordinator login needs write access. On each target, `./tools/environment/lurker_env.py apply` uses sudo to create the directory (default example `/srv/build/lurker/workspace`) with mode `0700`. Protected lab inputs and components live in the root-owned sibling `/srv/build/lurker/protected`, with root-owned ancestry. macOS uses its canonical `/opt/srv/build/lurker/protected` equivalent. Existing host installations are not moved by a source update.
 - The target directory belongs to the SSH login. To require the same login on all targets, set `setup_owner = "developer"` at the top of the site file. Setup leaves the group unchanged. Parent directories may be symbolic links.
 
 Keep the coordinator and target clocks within 60 seconds of each other.
@@ -44,7 +38,7 @@ To use another file, pass `--config /path/to/checkout/tools/conf/site.toml` afte
 See [coordinator requirements](../DIRECTIVES/ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements) and
 [site settings](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md).
 
-## 1. lurker-env
+## Environment setup
 
 Check readiness before changing a host. The first command checks all 11 hosts.
 The second checks only Debian and prints JSON.
@@ -55,8 +49,8 @@ Every run ends with a result for all selected hosts. See
 [console output and logs](../DIRECTIVES/ENVIRONMENT_SETUP/OUTPUT.md).
 
 ```sh
-lurker-env doctor
-lurker-env doctor --host debian --json
+./tools/environment/lurker_env.py doctor
+./tools/environment/lurker_env.py doctor --host debian --json
 ```
 
 Before the first Apply, [configure Ansible](ansible/README.md). Apply runs the package
@@ -64,7 +58,7 @@ playbook, applies host settings and prepares the development checkout. It preser
 existing development changes.
 
 ```sh
-lurker-env apply --repo . --commit HEAD
+./tools/environment/lurker_env.py apply --repo . --commit HEAD
 ```
 
 Add `--host debian` to select Debian or `--upgrade` to upgrade all native
@@ -73,20 +67,19 @@ For packages alone, [run Ansible directly](ansible/README.md#run-directly).
 
 [Setup guide](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md) · [Host requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md)
 
-## 2. lurker-build
+## Build
 
 Build and package the current Git commit once per target. Uncommitted edits are excluded.
-For development, you can also run `python tools/build/lurker_build.py` with the Python dependencies installed.
-For [Build acceptance](../DIRECTIVES/BUILD_AND_PACKAGING/BUILD.md#acceptance), activate the
-[coordinator environment](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator) and run outside the checkout
-with absolute `--config` and `--repo` paths where required. Close stdin and leave execution and recovery to the scripts.
+For [Build acceptance](../DIRECTIVES/BUILD_AND_PACKAGING/BUILD.md#acceptance), run
+from outside the checkout using absolute paths for the script, configuration
+and repository. Close stdin and leave execution and recovery to the scripts.
 
 Use a persistent console session such as tmux. Allow 45 minutes per batch of concurrent targets plus time for collection
 and cleanup. The operation saves detailed logs and a plain-text final summary.
 From the repository root, run
 
 ```sh
-lurker-build all --repo . --commit HEAD
+./tools/build/lurker_build.py all --repo . --commit HEAD
 ```
 
 Build prints the operation ID, report path and package directory. With the example settings,
@@ -97,31 +90,31 @@ To resume collection after an interruption, replace `OPERATION_ID` with the prin
 After correcting a build failure, use `retry` to reuse verified packages and rebuild only unfinished targets.
 
 ```sh
-lurker-build collect --operation OPERATION_ID
-lurker-build retry --operation OPERATION_ID --repo . --commit HEAD
+./tools/build/lurker_build.py collect --operation OPERATION_ID
+./tools/build/lurker_build.py retry --operation OPERATION_ID --repo . --commit HEAD
 ```
 
-For source checks alone, run `lurker-build validate --repo . --commit HEAD`.
+For source checks alone, run `./tools/build/lurker_build.py validate --repo . --commit HEAD`.
 
 [Build guide](../DIRECTIVES/BUILD_AND_PACKAGING/BUILD.md) · [Package directory layout](../DIRECTIVES/BUILD_AND_PACKAGING/packaging/package-interface.md)
 
-## 3. lurker-test
+## Package tests
 
 Use the operation ID from Build. Start one command on the coordinator.
 It runs the enabled CLI cases on all 11 hosts and waits for their reports.
 The [module settings](conf/test-modules.toml) keep experimental filesystem tests disabled.
 
 ```bash
-lurker-test all --build BUILD_ID
+./tools/qa/lurker_test.py all --build BUILD_ID
 ```
 
 For a CLI round on all 11 hosts, use
-`lurker-test all --build BUILD_ID --suite cli`. Check
+`./tools/qa/lurker_test.py all --build BUILD_ID --suite cli`. Check
 [the host exclusions](../DIRECTIVES/TEST_SUITES/CASE_SELECTION.md#host-exclusions)
 after package or kernel changes.
 
 To [stop a round](../DIRECTIVES/TEST_SUITES/ROUND.md#stop-a-round), run
-`lurker-test abort --round ROUND_ID` from a second shell. Wait for the
+`./tools/qa/lurker_test.py abort --round ROUND_ID` from a second shell. Wait for the
 current cases to finish and the coordinator to publish the partial report.
 
 The last `qualification_report` line gives the path to `report/index.html`.
@@ -133,10 +126,10 @@ Use these commands for a selected run, to continue collection, or to check
 a copy of a report. A pilot has its own report. It cannot complete an earlier run.
 
 ```bash
-lurker-test pilot --build BUILD_ID --host debian --suite cli-file
-lurker-test all --build BUILD_ID --selection tools/conf/test-selection.csv
-lurker-test collect --round ROUND_ID
-lurker-test verify-report /path/to/report
+./tools/qa/lurker_test.py pilot --build BUILD_ID --host debian --suite cli-file
+./tools/qa/lurker_test.py all --build BUILD_ID --selection tools/conf/test-selection.csv
+./tools/qa/lurker_test.py collect --round ROUND_ID
+./tools/qa/lurker_test.py verify-report /path/to/report
 ```
 
 Use the [CSV selection instructions](../DIRECTIVES/TEST_SUITES/CASE_SELECTION.md#csv-selection)
@@ -166,7 +159,6 @@ checkout on Linux. The check deletes nothing. A nonzero exit blocks cleanup.
 
 ## Other files in tools/
 
-- [environment/](environment/lurker_env.py), [build/](build/lurker_build.py) and [qa/](qa/lurker_test.py) contain the checkout launchers. With the [Python dependencies](pyproject.toml) installed, run a launcher directly, for example `python tools/environment/lurker_env.py doctor`.
 - [common/](common/) supplies shared SSH, configuration and file handling. [conf/](conf/) holds operator configuration.
-- `lurker-test-worker` runs a [prepared QA plan](../DIRECTIVES/TEST_SUITES/ADAPTERS.md) locally on a target. Normal QA runs handle worker startup automatically.
+- `./tools/qa/lurker_test_worker.py` runs a [prepared QA plan](../DIRECTIVES/TEST_SUITES/ADAPTERS.md) locally on a target. Normal QA runs handle worker startup automatically.
 - [standalone/dragonfly/](standalone/dragonfly/) contains optional DragonFly BSD development checks.

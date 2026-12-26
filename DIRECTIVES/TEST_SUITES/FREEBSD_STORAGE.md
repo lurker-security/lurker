@@ -128,7 +128,7 @@ Run `test_freebsd_fixture_case.py`, `test_freebsd_storage_payload_worker.py`, `t
 and `test_freebsd_storage_smoke.py` for the case protocol and lifecycle controls.
 Require a separate actual installed-product run before qualification.
 
-Use `lurker-test pilot --build BUILD_ID --host freebsd --suite storage`.
+Use `./tools/qa/lurker_test.py pilot --build BUILD_ID --host freebsd --suite storage`.
 Use the frozen GELI/UFS2 recipes and all four pinned storage inputs.
 Both cases use the installation verified by B05. After native fixture release, verify restoration under the [B06 rules](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs).
 

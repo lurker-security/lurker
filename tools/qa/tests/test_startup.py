@@ -181,7 +181,7 @@ class StartupTests(unittest.TestCase):
         del tools['files']['suites/startup.py']
         atomic_json(inventory, tools)
         with patch('lurker_lab.suites.packages.retained_host.run') as run:
-            command = f'lurker-test recover --round {self.job.name} --host debian'
+            command = f'./tools/qa/lurker_test.py recover --round {self.job.name} --host debian'
             with self.assertRaisesRegex(ValueError, command):
                 acquire_for_test(self.launcher, self.roots, self.next, site=self.site)
             run.assert_not_called()

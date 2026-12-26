@@ -1,22 +1,25 @@
 # Use the host setup tool
 
-Use `lurker-env` from the independent Python project at `tools/`.
+Use `./tools/environment/lurker_env.py` from the independent Python project at `tools/`.
 The tool does not import the Lurker Cargo workspace. The tool revision and the
 product revision can be different.
 
 ## Prepare the coordinator
 
-1. Have the site administrator prepare the operator account, tools, SSH access, and storage in the [coordinator requirements](COMMON.md#coordinator-requirements).
-2. Run these commands from the root of the tools checkout.
+Use the operator account, SSH access and private workspace in the
+[coordinator requirements](COMMON.md#coordinator-requirements).
+Run the Python scripts directly from the repository root. They use
+`python3` on `PATH`. For a fresh checkout without a Python environment, run
 
 ```sh
-sh tools/install.sh
+uv venv --python '>=3.11'
 . .venv/bin/activate
+uv pip install -r tools/pyproject.toml
 ```
 
-The script installs dependencies and Ansible in `.venv`. It replaces old
-coordinator installations of `lurker-lab` with links to the launchers in
-`tools/`. Activate this environment in each shell or use direnv.
+Activate the environment in each shell or use direnv. If you already have
+an environment, install only missing dependencies. For Apply, also
+[prepare Ansible](../../tools/ansible/README.md).
 
 Commit the tool sources before dispatch. The coordinator records the Git
 revision, tree ID and file digests. Source updates need no installation.
@@ -25,7 +28,7 @@ Each dispatched worker uses the files frozen for its operation.
 ## Prepare the site file
 
 Copy `tools/conf/site.toml.example` to `tools/conf/site.toml`. Git ignores the private copy.
-The linked commands use the site file in their checkout from any directory.
+The scripts use the site file in their checkout from any directory.
 To select a different file, pass `--config /path/to/checkout/tools/conf/site.toml`.
 Keep the [platform package lists](../../tools/conf/group_vars/) beside the site file.
 For Apply, [configure Ansible](../../tools/ansible/README.md) in the same tools checkout.
@@ -45,9 +48,9 @@ outside Git. Never assign a shared system disk as scratch storage.
 ## Run setup
 
 ```sh
-lurker-env doctor
-lurker-env doctor --host debian --json
-lurker-env apply --repo /absolute/lurker --commit HEAD
+./tools/environment/lurker_env.py doctor
+./tools/environment/lurker_env.py doctor --host debian --json
+./tools/environment/lurker_env.py apply --repo /absolute/lurker --commit HEAD
 ```
 
 Use `--host debian`, or another host ID, to select one host. Without this
@@ -91,7 +94,7 @@ file and respects a direnv denial. It checks SDKs, host settings, drivers and
 runtime capabilities and prints the final summary and blocked checks. Run Doctor again
 at any time to check the current state.
 
-Use `lurker-env verify` to compare the
+Use `./tools/environment/lurker_env.py verify` to compare the
 host with a previous Apply receipt. Report package and toolchain changes.
 Accept compatible updates. Verify installs nothing.
 
@@ -122,7 +125,7 @@ setup receipt does not give installed-product or filesystem qualification credit
 Use the original inventory, action, selected hosts, and operation ID.
 
 ```sh
-lurker-env apply --repo /absolute/lurker --commit HEAD --resume OPERATION_ID
+./tools/environment/lurker_env.py apply --repo /absolute/lurker --commit HEAD --resume OPERATION_ID
 ```
 
 On macOS, use the kernel boot session UUID for new setup records and locks. The UUID stays fixed during a clock adjustment. A retained lock with an older boot timestamp needs separate reconciliation before a new operation can use the host.
@@ -140,7 +143,7 @@ to collect its result.
 For a terminal worker failure that retains its lock, run
 
 ```sh
-lurker-env recover --host debian --operation OPERATION_ID
+./tools/environment/lurker_env.py recover --host debian --operation OPERATION_ID
 ```
 
 Recovery checks the saved owner, terminal records, live processes and managed
@@ -154,8 +157,8 @@ The command checks the expected boot, keeps the machine lock across the
 restart and requires a separate host selection. It does not install a kernel.
 
 ```sh
-lurker-env reboot --host archlinux --expected-release EXPECTED_RELEASE
-lurker-env reboot --host archlinux --resume OPERATION_ID
+./tools/environment/lurker_env.py reboot --host archlinux --expected-release EXPECTED_RELEASE
+./tools/environment/lurker_env.py reboot --host archlinux --resume OPERATION_ID
 ```
 
 The coordinator records `reboot_operation=OPERATION_ID`. It verifies the machine,
@@ -219,7 +222,7 @@ operations. A missing device or display blocks only dependent work.
 
 ## Setup acceptance
 
-Test the linked command on the eleven assigned hosts independently of Build and QA.
+Test the setup script on the eleven assigned hosts independently of Build and QA.
 
 - Reject invalid inventories and duplicate machines. Check alternate accounts,
   aliases, paths and roots. Test with Git and Python present and, where

@@ -6,7 +6,7 @@ new output directory. The command checks each host, builds once and
 publishes each [verified package](packaging/package-interface.md) as it
 arrives. It does not install Lurker, start Setup or invoke QA.
 
-Use `lurker-build collect` to recover an interrupted transfer. After you
+Use `./tools/build/lurker_build.py collect` to recover an interrupted transfer. After you
 correct a failure, [retry unfinished targets](BUILD.md#continue-an-incomplete-qualification).
 
 [QA](../TEST_SUITES/ROUND.md) selects packages by Build ID. Publish

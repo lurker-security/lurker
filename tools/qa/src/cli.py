@@ -55,7 +55,7 @@ def recover_host(root, site, host):
 
 
 def main(argv=None):
-    parser = UsageParser(prog="lurker-test")
+    parser = UsageParser(prog=sys.argv[0])
     commands = parser.add_subparsers(dest="action", required=True)
     comparison = commands.add_parser("compare", help="replay and compare three complete package rounds offline")
     comparison.add_argument("archives", nargs=3, type=Path, metavar="ROUND_DIRECTORY")
