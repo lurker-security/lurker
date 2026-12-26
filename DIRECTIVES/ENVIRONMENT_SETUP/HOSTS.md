@@ -73,9 +73,8 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Setup checks `/dev/mapper/control` and the `crypt` and `linear` device-mapper targets. Apply loads the stock `dm`, `dm_target_crypt`, and `dm_target_linear` modules if they are necessary. Verify checks the current boot. If the targets are missing after a reboot, apply setup again before the LUKS1 and VeraCrypt tests.
   For login-user Xvfb tests, provide a root-owned `/tmp/.X11-unix` directory with mode `01777`. Keep the native group.
   Setup creates this standard directory or corrects its ownership and mode. Preserve its contents. Reject a symlink or another file type.
-- **macOS.** Prepare the [build tools and FUSE runtimes](#macos-tools-and-fuse-runtimes). Provide a graphical login for desktop controls. Never reboot or shut down the shared Mac. Assign scratch images and only explicitly identified USB resources.
-  When desktop tests are enabled, Setup checks the graphical login and records the selected Python and its Accessibility approval. The [desktop case checks approval](../TEST_SUITES/DESKTOP_WINDOW.md#macos-window-lifecycle) again before application launch. Give the assigned Python approval from the graphical session to run that case.
-  For the [native helper observation control](../TEST_SUITES/DESKTOP_INPUT.md#macos-helper-execution-control), assign a Mac with `/usr/bin/eslogger` and support for `--select`. The site administrator manages Full Disk Access for the responsible SSH session in the macOS Remote Login settings. Setup leaves these settings under administrator control.
+- **macOS.** Prepare the [build tools and FUSE runtimes](#macos-tools-and-fuse-runtimes). Use private images. Keep the shared Mac running.
+  The optional desktop environment check records the graphical login, the selected Python and its Accessibility approval. The administrator controls these settings.
   Use the Homebrew `gpatch` formula for GNU patch. Setup selects `/opt/homebrew/bin/gpatch` for native builds and source tests.
   Set up the Homebrew `libomp` formula for the CryFS build. Its CMake configuration checks `/opt/homebrew/opt/libomp/lib/libomp.dylib` on arm64.
 

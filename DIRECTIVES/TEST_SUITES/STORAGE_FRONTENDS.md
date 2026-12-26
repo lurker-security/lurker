@@ -1,11 +1,11 @@
-# Installed storage frontend contract
+# Installed CLI storage contract
 
-Use this contract for S03 and S04 with FRONTENDS.md and STORAGE.md.
+Use this contract for S03 with [CLI checks](FRONTENDS.md) and [storage cases](STORAGE.md).
 Keep command construction, private transport, native admission, and mounted observations separate.
 
 ## Frozen cases
 
-Use `storage_smoke_recipe()` for both frontends on all eleven hosts.
+Use `storage_smoke_recipe()` on all eleven hosts.
 Each case requires its host's B05 package admission.
 The case key includes the native backend, default filesystem, file source, credential, cipher, and frontend.
 Apply the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac) on macOS.
@@ -15,14 +15,13 @@ Linux uses LUKS2 and Btrfs. FreeBSD uses GELI and UFS2. NetBSD uses CGD and FFSv
 OpenBSD uses CRYPTO and FFSv2. DragonFly uses LUKS1 and native UFS. macOS uses Apple image encryption and APFS.
 For Apple images, verify native logical image geometry. Do not require the encoded UDIF file length to equal its logical size.
 Use the fixed input identities from FIXTURES.md. Generate the test passphrase from 32 random bytes in URL-safe form.
-Keep the passphrase in memory. Do not put it, its digest, or a serialized helper request in evidence.
+Keep the passphrase in memory. Omit it and its digest from the evidence.
 
 CLI create must omit the type, cipher, and filesystem options to exercise the defaults.
-Helper create must select the frozen native backend and AES profile in its required API fields.
 Open the first mount with the explicit native type. Use Auto for both reopens and normal closes.
 Do not add force, a read-only selector, a keyfile or a tag to these cases.
 
-Use this fixed command order:
+Use this fixed command order.
 
 1. Create the encrypted file.
 2. Open for the write phase.
@@ -33,7 +32,7 @@ Use this fixed command order:
 Verify the original installed package again before every command.
 Require independent backend and source-chain admission after create and each open.
 Require the native mounted identity, assigned payload caller, and writable access before mounted I/O.
-Import every mounted action as its own assertion. A successful script exit or helper response is insufficient.
+Import each mounted action as a separate assertion.
 Require original process completion and release of owned native resources after each close.
 Restore the initial native inventory. Remove private files only after verified ordinary release.
 
@@ -158,7 +157,6 @@ Keep the first failure and pending original identities. Drain original handles n
 These guards are connected to the private terminal path.
 Use the Linux S03 development run to verify installed-product execution.
 Passing component controls give no installed-product qualification credit.
-Select Linux S04 only with the connected private-helper lifetime checks.
 
 Use `linux_crypt_target()` to prove that the original mapper has one complete active writable crypt target.
 Use only DM_TABLE_STATUS with zero input flags. Require the INFO status payload to be empty.
@@ -188,218 +186,6 @@ Do not retry the absence query or replace an earlier protocol failure.
 Do not signal, restart, or close a live process's terminal because its observation timed out.
 Keep the first result immutable. Publish eventual completion separately.
 
-## Private helper input
-
-Use `Case.private_json_operation()` for S04 create, mount, and unmount requests.
-Use `storage_helper_request()` to construct the body in memory.
-Do not send a credential through the general command `control_input` interface.
-Use `Case.cleanup_private_json_operation()` only for a declared, ordinary, credential-free unmount.
-Retained processes prohibit cleanup. A failed assertion does not authorize a different or forced close.
-
-The private JSON guardian receives the request through its private control pipe.
-It opens a separate anonymous stdin pipe for the helper. Helper stdin must not be a terminal.
-Save the original guardian and child PID, UTC native birth, and execution intent before opening the child gate.
-Keep stdout and stderr in bounded memory buffers. Never create a raw input, stdout, stderr, or transcript file.
-The public log contains only the fixed withholding notice.
-
-For Linux S04, pass `helper_admission` to both normal requests and ordinary cleanup closes.
-Bind that context to the original machine lock and installed helper digest.
-Require the fixed `/usr/lib/lurker/bin/lurker-helper run` command and the assigned login user.
-Save the guardian and child kernel births before opening the execution gate.
-Use `LinuxHelperInputAuthority` and `observe_helper_launch()` before writing any JSON input.
-Require the original direct child, boot, namespaces, installed inode, package digest, and exact helper run role.
-Allow a bounded wait for the original child to finish exec. That wait does not authorize input.
-
-On admission refusal, close the original stdin pipe without writing the request.
-Do not complete that denied input during final draining or exception handling.
-Retain any original native inspector until natural completion. Preserve the first failed observation.
-Require the fixed helper input proof to match the saved native births before accepting a successful private result.
-This gate admits the original input recipient. It does not prove the later root workflow or source lease.
-
-Decode one bounded `OperationResponse`. Reject duplicate keys, unknown fields, invalid types, and unknown log levels.
-Publish only response validity, `ok`, error absence, log entry count, empty-stderr status, and credential exposure status.
-Do not publish log messages or error text. Detect credentials in raw bytes and decoded JSON text.
-Reject a credential in a public argument, environment value, or operation path before dispatch.
-
-The launcher admits only the fixed observation schema and the original guardian and child identities.
-An extra response field cannot become published evidence.
-Reap the original child and confirm the guardian's successful exit before reporting an unretained completion.
-Keep draining original pipes after an observation deadline without writing late output.
-Complete only the original bounded input. Do not restart the helper or change the request.
-A late success cannot replace the first timeout or protocol failure.
-An exited helper can leave an output pipe open in a descendant. Keep the guardian until all original output pipes reach EOF.
-
-## Helper frontend admission
-
-Use `HelperStorageFrontend` for the S04 command interface.
-Require the exact frozen recipe, assigned login UID, native OS, admitted installed CLI, and admitted installed helper.
-Require the frozen capability response before credential submission.
-Keep the original package state and image/mountpoint paths bound through the whole case.
-Check package bytes and administrator ownership before each request.
-Refuse a command until all preceding native and payload assertions have completed.
-Keep cleanup unknown when a storage command starts. The lifecycle adapter must prove final release.
-
-## Linux private-helper lease roles
-
-Use `observe_helper_loop_lease()` for a live S04 open on the original caller-owned image.
-Require the fixed installed helper path and its admitted package digest for all three roles.
-The original caller process must execute `lurker-helper run` as the assigned login user.
-The root workflow must execute `lurker-helper --as-root run` in that caller's original ancestry.
-The distinct root lease process must be a direct child of that workflow.
-Require its private root-owned socket under `/run/lurker-run/0/loop-<nonce>/control.sock`.
-Do not apply the CLI socket's caller-ownership rule to this root workflow.
-
-Read bounded role arguments only after installed executable admission.
-Require one exact source descriptor, writable autoclear loop, and connected control peer through the native lease join.
-Reject ambiguous matches. Repeat the executable, ancestry, endpoint, source, and peer observations.
-After discovery, bind repeated requests to the same original root workflow.
-Require the fixed root observer to hold two distinct kernel process handles for the workflow and lease process.
-The original JSON guardian must retain that observer's original process and metadata pipes.
-Repeat live admission with both root handle witnesses. A discovered process alone is insufficient.
-Keep the existing login-guardian witness interface for its separate callers.
-
-Use `observe_helper_process_absence()` only for the already-admitted original workflow and its lease child.
-Check both original births independently with the existing root-only absence observer.
-An exited lease child can remain present while its parent is alive. An absent lease child does not prove workflow retirement.
-Require separate source and native-resource release before fixture deletion or lock release.
-
-The persistent source-lease observer is connected to the private JSON guardian through `helper_open`.
-The original caller's installed input admission is connected through `helper_admission`.
-Require live observation, original handle retention, and retirement for every open.
-Require an installed S04 receipt before registering another native OS adapter.
-Do not infer a lease from expected KDF duration or infer process absence from a missed observation.
-This open observer does not establish helper-create invocation policy or staged-file ownership.
-
-Use `cryptsetup_helper_create_policy()` for the native options of a provided helper credential.
-Require the fixed AES/LUKS2 profile, Argon2id settings, urandom option, and stdin credential option.
-Require batch format without interactive confirmation. Initialization must select a writable LUKS open and a Lurker mapper name.
-Publish fixed policy facts only. Do not publish native arguments, the stage path, or the mapper argument.
-An stdin option does not prove the bytes consumed or successful formatting.
-
-Use `observe_helper_create_invocation()` for one live create candidate.
-Admit the original installed login helper, its root workflow, and the root native crypto process.
-Require the crypto ancestry to include that exact root workflow and original caller.
-Read the protected fixture journal. Require its original unbound preparation and unpublished image.
-Bind the stage name to the root workflow PID and original private parent.
-Require a root-owned 0600 regular stage with one link and 512 MiB length.
-Repeat source identity, installed executable, ancestry, and native option checks.
-Permit formatting timestamp changes while device, inode, length, ownership, mode, and link count stay fixed.
-Before initialization, require the bound source and original formatter absence. An unreaped zombie remains present.
-Keep `format_completion_proven` false. This candidate observer does not prove unique selection, complete lifetime, or completed create.
-Run `test_linux_helper_crypto_policy.py` and `test_linux_helper_create_policy.py` for component controls.
-These controls give no installed-product credit. Require connected discovery, original handles, and final retirement for S04.
-
-Use `discover_helper_create_invocation()` to find a live create candidate.
-Require one original installed root workflow below the admitted login helper.
-Wait for a native crypto process in the original workflow ancestry before probing its stage.
-The product fills the stage with random bytes before it starts cryptsetup.
-A growing stage alone is not an invocation candidate. Find the stage only in the original protected source parent.
-Require one stage and one native crypto process with the complete invocation policy proof.
-Keep the selected workflow, source, and formatter birth for initialization.
-An empty scan returns pending. It does not prove absence or completed create.
-Reject ambiguous stages, workflows, and crypto processes. Do not hide a failed
-native policy proof as pending. Run `test_linux_helper_create_discovery.py` for
-these component controls. The persistent observer and private JSON connection
-are implemented. Require a complete installed-case receipt for native acceptance.
-
-Use `HelperCreateLifetime` for the persistent root observer's create sequence.
-Keep separate witnessed process handles for the original root workflow,
-formatter, and initializer. Repeat candidate admission after handle capture.
-Require the formatter's kernel terminal event before initialization discovery.
-Keep the original source and workflow. Keep an unwitnessed original handle if
-admission fails, and wait for its natural completion. Do not signal it.
-After the private JSON caller is reaped, check all three original roles for
-kernel termination and original absence. A zombie remains present. Make one
-retirement attempt. A later drain must not replace a failed observation.
-This component proves invocation and process retirement only. Keep create
-success unproven until the helper response, source publication, native format,
-and complete case assertions pass. Run `test_linux_helper_create_lifetime.py`
-for sequence controls. The create observer client is connected to private JSON.
-The persistent open-lease connection is implemented. Require an installed S04 receipt on each assigned host.
-
-Use `administrator_helper_create_observer_source()` for the fixed observer server.
-Send only bounded original metadata and an absolute deadline through its pipe.
-Require its ready frame before private helper input. Send the fixed finish frame
-only after the original helper caller is reaped and its output pipes reach EOF.
-Reject unknown fields, premature finish, early control EOF, and missed phases.
-Keep a timeout or refusal as the first result. Publish later natural handle
-completion as a separate eventual frame. Do not send credentials through this
-observer channel. Run `test_linux_helper_create_observer.py` for pipe controls.
-These controls use a scripted lifetime fixture and give no product acceptance
-credit. Require an installed S04 receipt before registering another native OS adapter.
-
-Use `HelperCreateObserverClient` for Linux S04 create. Keep the original
-observer process, bounded metadata pipes, and launch journal. Execute only the
-frozen observer with protected OS Python. Send no credential to this process.
-Bind `helper_create` to the exact protected case image and frozen create body.
-The private JSON guardian must admit the installed input recipient, then the
-observer's original ready frame, before it writes any request byte.
-Require the original helper caller to be reaped and both output pipes to reach
-EOF before sending finish. Require valid native role, source, option, handle,
-and absence records, observer exit zero, and observer pipe EOF.
-Reject unknown fields and changed identities before publication. Keep an
-unproven result and the original observer as retained resources. Drain original
-processes naturally. Keep the first result unchanged after eventual completion.
-For an observer refusal, retain only its bounded error class, function name, and line number in a separate diagnostic record.
-Keep native error text, arguments, local variables, and credentials out of that record.
-
-After create, match the published image's device and inode to the observed
-root-owned stage. Require its assigned caller ownership, mode, link count, and
-length. A different published inode cannot replace the observed stage.
-The native header, helper response, and full storage assertions remain required.
-Run `test_helper_create_facts.py`, `test_helper_create_client.py`, and
-`test_private_json_create.py` for metadata and real-pipe controls. These controls
-do not execute installed Lurker and give no S04 product acceptance credit.
-
-Use `HelperOpenLifetime` for each Linux S04 open. Bind its request to the
-protected fixture journal, original caller-owned image, and next closed phase.
-Use `find_helper_source_lease()` while discovery is pending. An empty scan
-proves neither completion nor absence. Capture the original root workflow and
-lease child handles. Repeat the complete source, loop, installed executable,
-ancestry, endpoint, and connected-peer checks after capture. A failed repeated
-observation is a refusal. Do not return it to the pending state.
-
-Use `administrator_helper_open_observer_source()` and `HelperOpenObserverClient`
-for the fixed metadata pipe. The guardian must admit input delivery and original
-observer readiness before sending the private mount request. Send finish only
-after the original caller is reaped and both output pipes reach EOF. Require
-both original root handles to be terminal and both original births to be absent.
-A zombie remains present. Preserve the first refusal and retain original
-processes until their natural completion. Do not signal those processes.
-
-Keep credentials outside this observer channel. Bind `helper_open` to the exact
-source, mountpoint, and write, append, or verify phase. Reject unknown evidence
-fields before publication. Require distinct original handle witnesses and a
-valid observer exit with pipe EOF. Keep `mounted_source_proven` false in the
-observer record. Match its observed loop to the independently inspected mounted
-source chain before payload access. Native payload, close, reopen, final release,
-and inventory assertions remain required.
-
-Run `test_linux_helper_open_lifetime.py`, `test_linux_helper_open_observer.py`,
-`test_helper_open_facts.py`, `test_helper_open_client.py`, and
-`test_private_json_open.py` for component and pipe controls. These controls do
-not execute installed Lurker. They give no S04 product acceptance credit.
-Require an installed S04 receipt on each host for native acceptance.
-
-Use `observe_helper_source_lease()` when the private request has no CLI loop prompt.
-Supply the original caller, image identity, package digest, and optional already-selected root workflow.
-Do not supply a loop pathname to that discovery interface.
-Admit the installed roles and ancestry before reading the root lease helper's descriptor metadata.
-Use `linux_source_loop_candidates()` to require the original live root birth and exact readable source descriptor.
-Consider only writable whole-loop block descriptors. Reject path-only descriptors, foreign source inodes, and excessive candidates.
-Repeat the original helper birth after descriptor observation.
-Descriptor candidates are supporting metadata. Require the complete installed source, backing-loop, and connected-peer proof for one unique match.
-An empty or failed discovery is not source absence or native release.
-
-Use `linux_root_observer_witness()` for a frozen root observer's own kernel process handles.
-Specify each target's credential role explicitly. Validate its original boot, birth, namespace, and repeated identity.
-Read only the observer's own pidfd metadata. Reject foreign targets, terminal handles, nested namespace targets, and repeated identity fields.
-The existing login-guardian witness interfaces retain their own admission rules.
-The short native control closes its root observer handles after live admission.
-Its original login guardian retains separate handles through ordinary release.
-Use the persistent open observer and its first-result rules for this noninteractive path.
-Require an installed S04 receipt before registering another native OS adapter.
-
 ## Installed Linux fixture authority
 
 Use `LinuxStorageFixture` for the case-owned authority channel.
@@ -422,7 +208,7 @@ Do not use a saved claim alone as proof of the current closed source.
 Use `cleanup_close()` only after the original admitted open completed.
 Recheck package identity. Permit one ordinary credential-free close through the original frontend and paths.
 Do not repeat an attempted normal close or race a retained process.
-Use `Case.cleanup_private_terminal_operation()` for CLI cleanup and the private JSON cleanup channel for the helper.
+Use `Case.cleanup_private_terminal_operation()` for CLI cleanup.
 Keep the first failed assertion and its original completed prefix. Require independent native release before retirement.
 
 ## Installed Linux orchestration
@@ -435,7 +221,7 @@ Fail changed bytes at the input assertion. Never replace a pin with observed byt
 Materialize private named copies on independent inodes for the payload workers.
 Refuse an existing or partial materialization. Do not overwrite it on a retry.
 
-`linux_storage_smoke()` connects both installed frontends to the ordered Linux fixture and payload interfaces.
+`linux_storage_smoke()` runs the installed CLI and checks the mounted data in order.
 It selects the exact frozen recipe, keeps B05 as its dependency, and checks the installed artifact first.
 It records the initial inventory, prepares private leaves, and uses the seven declared product commands.
 It checks native source and mount facts before each payload phase.
@@ -444,8 +230,8 @@ Its finalizer does not extend a failed assertion prefix.
 It permits one declared ordinary close after an admitted open. A previous close attempt cannot be replayed.
 Retire the source only after native release. Require the initial inventory before declaring cleanup complete.
 
-The [storage pilot](ROUND.md#development-runs) selects installed CLI S03 and helper S04 on all eleven hosts. On Linux, apply these additional controls.
-Freeze all four storage inputs before SSH. Block S03 and S04 before fixture preparation if an input is unavailable.
+The [storage pilot](ROUND.md#development-runs) selects installed CLI S03 on all eleven hosts. On Linux, apply these additional controls.
+Freeze all four storage inputs before SSH. Block S03 before fixture preparation if an input is unavailable.
 Reserve space on the protected fixture filesystem before the product can create its image.
 Require the observed `dm_crypt` cohort. Keep the installed package, prompt, and native identity checks active.
 Passing component controls mock package, product, and native boundaries. They give no installed-product qualification credit.
@@ -488,8 +274,7 @@ Prove its original release afterward. Do not require a live helper after a succe
 
 ## Controls and remaining integration
 
-Run `test_storage_commands.py`, `test_storage_recipe.py`, and `test_storage_helper_frontend.py` for frozen command and ordering controls.
-Run `test_helper_response.py`, `test_private_json.py`, and `test_case_private_json.py` for private transport and case ownership controls.
+Run `test_storage_commands.py` and `test_storage_recipe.py` for the frozen commands and their order.
 Run `test_storage_cli_frontend.py`, `test_storage_prompts.py`, and `test_storage_terminal.py` for CLI ordering and private native prompt controls.
 Run `test_storage_prompt_authority.py` and `test_linux_loop_identity.py` for proof transport and kernel identity controls.
 Run `test_linux_cli_source.py` for backing-image label discovery and ambiguous or foreign lease refusals.
@@ -516,7 +301,7 @@ These encrypted fixtures test the harness and native adapters. They do not invok
 Run `test_linux_luks2_profile.py` and `test_linux_crypt_target.py` for metadata and key-free target refusals.
 Run `test_linux_storage_fixture.py` and `test_storage_fixture_case.py` for fixture ownership and case-channel controls.
 Run `test_linux_storage_fixture_native.py` on each assigned Linux VM for real directory ownership and conservative retirement.
-Run `test_case_storage_cleanup.py` and both frontend controls for single-close cleanup after a payload failure.
+Run `test_case_storage_cleanup.py` to check the single cleanup close after a payload failure.
 Run `test_storage_case_inputs.py` and `test_storage_case_inputs_native.py` for frozen materialization and real pinned bytes.
 Run `test_storage_smoke.py` and `test_storage_smoke_cleanup.py` for ordered orchestration and first-failure cleanup controls.
 Run `test_linux_unix_peer.py` and `test_linux_process_identity.py` for bounded native metadata decoding.
@@ -568,40 +353,6 @@ Wait for stable hidden echo at each private prompt and again before input. A pro
 Settle terminal changes before ordinary EOF. During final draining, discard late bytes without repeating a prior exposure error.
 Keep the first failed or timed-out observation immutable. A fresh control does not replace its receipt.
 These controls verify native phase admission and retirement. They do not open the initializer's mapper or run installed Lurker.
-
-Run `test_linux_helper_lease.py` for private-helper role, ancestry, package, peer, and handle refusals.
-Its installed executable and native admission boundaries are synthetic.
-Run `test_linux_helper_retirement.py` for the fixed two-role retirement request and unavailable-metadata controls.
-Run `test_linux_helper_retirement_native.py` on each assigned Linux VM.
-Keep the root workflow alive while its original child exits through normal pipe EOF.
-Require a terminal child pidfd and a negative absence result while the child remains a zombie.
-Let the original parent reap that child. Require child absence while the workflow remains present.
-Complete the workflow normally. Then require both original births to be absent.
-Verify lock release after original process retirement.
-These controls use OS Python. They do not execute installed Lurker or prove a live product source lease.
-
-Run `test_linux_root_lease_native.py` on each assigned Linux VM.
-Create one new caller-owned 512 MiB source. Use a distinct root workflow and root lease child.
-Transfer the original readable source descriptor through their private root-owned socket.
-Require the real writable autoclear loop, source descriptors, bidirectional peer, original ancestry, and two witnessed process handles.
-Refuse changed births, a foreign source inode, and a duplicate handle selector.
-Close the original control connection normally. Require both original processes and all source references to be absent.
-Remove only the owned source and socket after verified release.
-Run the existing caller-client lease controls separately. Do not widen their caller UID rule.
-These controls do not format storage or execute installed Lurker. They do not prove installed helper role admission.
-Derive the native control's loop from the root child's descriptors. Reject an explicit loop selector at its observation boundary.
-Verify root-observer-owned witnesses for both root actors and the original caller.
-Refuse a different target, changed birth, and wrong credential role. Close only those observation handles after the query.
-Run `test_linux_helper_source.py` and `test_linux_observer_handles.py` for discovery and self-handle refusal controls.
-Run `test_native_probe.py` for original handle delivery, failed publication, immutable errors, and natural completion.
-Run `test_storage_prompt_authority.py` to reject ownership of an unrelated concurrent inspector.
-
-Run `test_linux_helper_launch.py` and `test_storage_helper_input.py` for the original installed input recipient and fixed proof schema.
-Run `test_private_json_admission.py` for actual private pipes with synthetic installed admission.
-Require admission before every request byte. Refusal and an unexpected exception must withhold input through final draining.
-Retain a live original inspector and keep its first failed result unchanged after natural completion.
-Run the real Linux process-metadata controls only on Linux. Keep synthetic proof checks available on BSD.
-These component controls do not qualify an installed helper.
 
 Require independent native source observations and an installed-product receipt per host. See [FreeBSD storage](FREEBSD_STORAGE.md) for the GELI/UFS2 source chain.
 

@@ -6,8 +6,7 @@ Run this command in Bash on the coordinator. Use the ID of a published release.
 lurker-test all --build BUILD_ID
 ```
 
-The [module settings](../../tools/conf/test-modules.toml) currently enable
-only the CLI. To select the CLI explicitly on all 11 hosts, use this command.
+The installed package tests cover only the CLI. To select the CLI explicitly on all 11 hosts, use this command.
 
 ```bash
 lurker-test all --build BUILD_ID --suite cli
@@ -25,9 +24,7 @@ Use the [tool guide](../../tools/README.md) for installation and
 
 ## Scope
 
-The suite tests the installed CLI. The desktop module is disabled.
-B05 checks the supplied release
-and uses or installs it. B06 restores the initial installation. These two
+B05 checks the supplied release and uses or installs it. B06 restores the initial installation. These two
 host operations do not increase product case counts. [Setup](../ENVIRONMENT_SETUP/README.md)
 and [Build](../BUILD_AND_PACKAGING/README.md) have their own commands.
 
@@ -36,8 +33,8 @@ report template before dispatch. Scripts control every action. A model
 or an operator cannot select a response during a case. The suite uses
 private credentials and compares results such as file identity and restored bytes.
 
-Physical disk encryption and experimental filesystems are disabled.
-A site permission cannot enable them. See [scope](SCOPE.md) and
+Use files and directories for all CLI cases. The [module settings](../../tools/conf/test-modules.toml)
+disable experimental filesystems. See [scope](SCOPE.md) and
 [case selection](CASE_SELECTION.md).
 
 ## Case inventory
@@ -65,29 +62,20 @@ python tools/qa/generate_inventory.py --output /path/to/private/inventory.html
 | Specification | Coverage |
 | --- | --- |
 | [Encryption](ENCRYPTION.md) and [filesystems](FILESYSTEMS.md) | Supported methods and stable formats |
-| [Storage](STORAGE.md) and [storage actions](STORAGE_FRONTENDS.md) | Vault and directory cases, refusals, metadata and restart |
+| [Storage](STORAGE.md) and [storage actions](STORAGE_FRONTENDS.md) | Vault and directory cases, refusals, metadata and reopen |
 | [Fixtures](FIXTURES.md), [file content](MOUNTED_PAYLOAD.md) and [namespace](MOUNTED_NAMESPACE.md) | Private input, writes, reads, names and access |
 | [File actions](FILE_CRYPTO.md) and [dependency isolation](FILE_ISOLATION.md) | E01 to E11 with age, GnuPG and OpenSSL |
 | [Interfaces](FRONTENDS.md) | CLI actions, options, help and credentials |
-| [Regression](REGRESSION.md) | Persistence, recovery, credentials and CLI and desktop exchange |
+| [Regression](REGRESSION.md) | Persistence, recovery and credentials |
 | [Guardian](GUARDIAN.md) and [FreeBSD storage](FREEBSD_STORAGE.md) | Native lifetime and close checks |
 | [Linux create policy](LINUX_CREATE_POLICY.md) | Excluded create profiles |
-
-## Desktop
-
-| Specification | Coverage |
-| --- | --- |
-| [Window](DESKTOP_WINDOW.md) and [input](DESKTOP_INPUT.md) | Window identity, controls, rendering, screenshots and file actions |
-| [Storage](DESKTOP_STORAGE.md) and [Manage controls](DESKTOP_MANAGE.md) | Create, open, write, close and read back |
-| [Password mismatch](DESKTOP_CREATE_MISMATCH.md) | Refusal before creation and normal cancellation |
-| [Helper](HELPER_SMOKE.md) | Capabilities, protocol and invalid requests |
 
 ## Native profiles
 
 | Profile | Hosts | Examples |
 | --- | ---: | --- |
-| [Linux](platforms/LINUX.md) | 6 | Arch Linux, Debian, Fedora, Gentoo, openSUSE Leap and Ubuntu. Check privilege modes, key slots, replacement and Wayland. |
-| [macOS](platforms/MACOS.md) | 1 | Apple Encryption on files and devices, plus normal reopen |
+| [Linux](platforms/LINUX.md) | 6 | Arch Linux, Debian, Fedora, Gentoo, openSUSE Leap and Ubuntu. Check privilege modes, key slots and replacement. |
+| [macOS](platforms/MACOS.md) | 1 | Apple Encryption on file images and normal reopen |
 | [FreeBSD](platforms/FREEBSD.md) | 1 | GELI geometry, guardian close and busy Cryptomator |
 | [NetBSD](platforms/NETBSD.md) | 1 | CGD, NTFS access and CryFS |
 | [OpenBSD](platforms/OPENBSD.md) | 1 | CRYPTO, CryFS and read-only import |
