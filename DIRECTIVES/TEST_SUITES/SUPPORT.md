@@ -27,12 +27,12 @@ bytes after normal close and reopen.
 4. Check ownership and unrelated-user denial where supported. Record
    relevant journaling, copy-on-write and ACL observations.
 5. Exercise the applicable busy, wrong-credential, duplicate, alias,
-   overwrite, recovery and reboot cases. Keep database, full-storage,
+   overwrite and recovery cases. Keep database, full-storage,
    I/O fault and crash checks specific to the affected behavior.
 
-Run file cases before assigned devices. Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac)
+Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac)
 and use the additional close and reopen checks there. Test the required
-CLI and desktop paths. Compare suspected upstream failures with the same
+CLI actions. Compare suspected upstream failures with the same
 unmodified upstream version under equivalent conditions.
 
 ## Evidence

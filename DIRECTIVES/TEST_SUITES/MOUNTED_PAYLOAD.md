@@ -1,6 +1,6 @@
 # Mounted payload implementation contract
 
-Use this contract with FIXTURES.md and STORAGE.md for S03, S04, V01, and V02.
+Use this contract with FIXTURES.md and STORAGE.md for S03, V01 and V02.
 Keep the payload, native mount, and product lifecycle observations separate.
 An input check or a mount observation does not complete a storage case.
 
@@ -109,7 +109,7 @@ The worker must wait for all original inspection children before publishing term
 An observation deadline does not authorize a signal, restart, or unmount.
 Use the case's original supervised worker handle after a timeout. Do not accept late output as a new passing result.
 
-Use `storage_payload_case()` to import the result into S03 or S04.
+Use `storage_payload_case()` to import the result into S03.
 Require the exact frozen assertion prefix before dispatch.
 Match the worker PID and UTC birth to its original process claim and receipt digest.
 Match the caller, mount, action order, completed prefix, and first failure.

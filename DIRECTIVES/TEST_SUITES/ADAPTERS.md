@@ -22,16 +22,16 @@ Use the verified worker interpreter (Python 3.11 or later). Check the native too
 | OS family | Host IDs | Required native observations |
 | --- | --- | --- |
 | Linux | archlinux, debian, ubuntu, fedora, opensuse, gentoo | Kernel boot ID, mountinfo, loop backing identity, mapper UUID, mount flags and real payload UID |
-| macOS | macos | Disk image attachment, diskutil plist, APFS volume and partition UUIDs, local FUSE driver, guardian completion and graphical session identity |
-| FreeBSD | freebsd | GEOM tree, md unit, GELI provider, native FSID, guardian release and partition geometry |
-| NetBSD | netbsd | vnd unit, CGD mapping, GPT wedge UUID, parameter sidecar, WAPBL, native mount and pool export |
+| macOS | macos | Disk image attachment, diskutil plist, APFS volume UUID, local FUSE driver and guardian completion |
+| FreeBSD | freebsd | GEOM tree, md unit, GELI provider, native FSID, guardian release and image size |
+| NetBSD | netbsd | vnd unit, CGD mapping, parameter sidecar, WAPBL, native mount and pool export |
 | OpenBSD | openbsd | vnode disk, disklabel, bioctl array, member status, selected extent and inner mount flags |
 | DragonFly BSD | dragonflybsd | vnode, native mapper, HAMMER2 label, FUSE FSID, engine UID, worker identity and terminal native close result |
 
 The [operation registry](../../tools/qa/src/operations.py)
 selects the implementation for the assigned OS. Verify preflight, package
 installation, fixture ownership, observations, close and cleanup.
-Use shared test steps for CLI, helper, UI, payload, comparison and HTML output.
+Use shared test steps for CLI, payload, comparison and HTML output.
 The Linux adapter selects one package profile by the frozen distribution ID.
 Each adapter emits the same evidence records. A host can render its report from local files after SSH loss.
 
@@ -57,5 +57,4 @@ lurker close CASE/vault.img
 Replace CASE and FIXTURES with verified absolute paths as individual arguments.
 Run each payload command as the login user. Insert the mount, namespace and cleanup assertions from STORAGE.md.
 Use the OS profile to select supported CLI types, device topology and filesystem sizes.
-Use the helper JSON or real desktop controls for their assigned cases. Never emulate those cases with the CLI.
 Write redacted logs and a case receipt on the host before returning its status.

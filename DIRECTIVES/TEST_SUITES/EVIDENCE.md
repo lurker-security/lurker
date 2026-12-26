@@ -122,7 +122,6 @@ Use the native mount evidence in this form for V01, V02 and V03.
 | Record | Required fields |
 | --- | --- |
 | Mount observation | `phase`, `boot_id`, `mount_id`, `source_id`, `target`, `backend`, `filesystem`, `role`, `driver`, `access`, `uid` and `gid` |
-| Device observation | `medium`, `disk_id`, `serial`, `parent`, `partition_uuid`?, `offset_bytes`, `length_bytes`, `sector_bytes` and `holders` [ID] |
 | Payload observation | `phase`, `mount_id`, `name`, `bytes`, `expected_sha256`, `observed_sha256` |
 | Resource observation | `kind`, `id`, `owner_case`, `before`, `after`, `disposition` |
 

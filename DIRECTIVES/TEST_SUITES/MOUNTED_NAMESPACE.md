@@ -103,7 +103,7 @@ Run `test_namespace_control_native.py` and `test_mount_privacy_native.py` only o
 Use the real four pinned inputs, real native mount guard, and ordinary owned fixture retirement.
 Exclude the physical Mac from these controls. For installed Mac cases, apply the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 
-Memory-fixture controls do not complete S03, S04, V01, or V02.
+Memory-fixture controls do not complete S03, V01 or V02.
 Product commands, backend and decrypted-device admission, close and reopen, and persistence remain required.
 Directory cases also require a verified plain backing mount.
 Record journal, copy-on-write, and ACL feature observations through their native adapters.

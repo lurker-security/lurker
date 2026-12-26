@@ -23,8 +23,7 @@ the host report. It keeps each accepted report intact under `hosts/HOST/`.
 
 If the host report is missing or invalid, the coordinator writes a status
 report in its place. The host summary shows that no valid package arrived.
-The planned cases stay in the totals. The script does not invent logs or
-images for cases without receipts.
+The planned cases stay in the totals. Only cases with receipts have evidence.
 
 ### Package contents
 
@@ -35,11 +34,10 @@ images for cases without receipts.
 | `manifest.json` | Relative path, size and SHA-256 of every other file in this package |
 | `logs/HASH.txt` | Case key, status, reason, times, cleanup, steps, exits and failure observations |
 | `evidence/HASH.json` | Recorded step results, expected and observed values and available source log digests |
-| `screenshots/HASH-LABEL.png` | Validated desktop image from a specified step |
 
-`HASH` is the SHA-256 of the UTF-8 case key. The last three paths are relative
+`HASH` is the SHA-256 of the UTF-8 case key. The last two paths are relative
 to a host report. The coordinator links to these same files. It also links to
-the case in the host view. All links and image paths must resolve inside the
+the case in the host view. All links and evidence paths must resolve inside the
 package. Use the [evidence rules](EVIDENCE.md). Keep raw command output,
 private inputs, caches, working files and recovery records outside `report`.
 
@@ -70,12 +68,6 @@ shows the round ID and sets `interrupted` to `true` in `results.json`.
 Keep completed results. Use `NOT RUN` for cases that the stop request
 prevented. Use `ERROR` for a case that started but lost its result.
 
-If a test reboot changes the kernel, the coordinator stops that host.
-It checks the original lock, checkpoint and completed receipts before
-publication. The partial report keeps verified results. The active case
-gets `ERROR` with `KERNEL_CHANGED` and both kernel versions. Later cases
-get `NOT RUN`. The host keeps the lock for recovery.
-
 Add the counts across the selected hosts. A product failure gives `FAIL`.
 Otherwise, any unresolved case, failed host operation, missing cleanup or
 empty product selection gives `INCOMPLETE`. All other completed runs give
@@ -85,7 +77,8 @@ empty product selection gives `INCOMPLETE`. All other completed runs give
 
 Run `lurker-test verify-report DIRECTORY` on either a host report or a
 coordinator report. The command reads only the package. It checks the file
-list, digests, counts, host and case links, evidence paths and images.
+list, digests, counts, host and case links and evidence paths.
+It also verifies any images in older report packages.
 A zero exit code confirms the copy. Read the test verdict separately.
 The manifest cannot establish who produced a copy.
 

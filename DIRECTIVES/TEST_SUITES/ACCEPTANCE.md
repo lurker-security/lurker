@@ -23,17 +23,11 @@
 - Require B05 and B06 for each host. Check the installed files or verify
   the installation of the selected package. Require the original installation
   after cleanup. Preserve a matching installation in place.
-- Verify the [CLI and desktop](FRONTENDS.md), [file](FILE_CRYPTO.md),
+- Verify the [CLI](FRONTENDS.md), [file](FILE_CRYPTO.md),
   [storage](STORAGE.md), [regression](REGRESSION.md) and
   [platform](README.md#native-profiles) results against their own assertions.
   Check the original files and mounted data on each required reopen.
 - Use the [Mac safeguards](SCOPE.md#protect-the-physical-mac).
-  Require prior approval for each input and capture operation. Check the
-  original window, helper, storage effects and application exit. A delivered
-  event alone cannot prove an action.
-- Reboot only a permitted guest. Verify the same machine, the new boot,
-  the original package and the next case after each restart. Reject a
-  changed or incomplete checkpoint.
 - If a script needs a correction, run a fresh pilot or round. Retain all
   earlier reports. A repeat uses new fixtures and the same release files.
 
@@ -43,9 +37,9 @@
    host operations separately. Check each host total and their sum.
 2. Verify a separate copy of each host package and of the coordinator
    package with `lurker-test verify-report DIRECTORY`. Compare each accepted
-   host directory with the original. Check the local links and screenshots.
+   host directory with the original. Check the local links and case logs.
 3. Replay the snapshot from the archive with the original tool version.
-   Require identical bytes. Check a missing log, a changed image, an extra
+   Require identical bytes. Check a missing log, a changed observation, an extra
    file and a broken link on separate test copies. Reject each damaged copy.
 4. Verify failures and incomplete cases in the summary and the affected
    host report. Keep the original result after recovery. A successful

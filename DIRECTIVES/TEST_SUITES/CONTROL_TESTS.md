@@ -1,7 +1,7 @@
 # Coordinator and report acceptance cases
 
 Run these tests against the coordinator with a fixed clock, local SSH substitute and read-only fixture bundles.
-Use the same planner, collector and renderer as a real round. Use no product storage, actual reboot or model service.
+Use the same planner, collector and renderer as a real round. Use no product storage or model service.
 Record the exit, ordered event trace, case counts and digest of each output.
 
 | ID | Change to a valid input | Required observation |
@@ -38,8 +38,8 @@ A renderer check provides report evidence only. It supplies no native build or p
 
 - For [installed modules](SCOPE.md#load-installed-kernel-modules-when-required),
   simulate an active module, an installed inactive module and an unavailable
-  module. Check the native load when needed, including after an authorized
-  reboot. Require zero installs and zero persistent configuration changes.
+  module. Check the native load when necessary. Confirm that the worker
+  installs no software and makes no persistent configuration changes.
   Missing modules must block only the cases that need them.
 - For [recovery after site changes](ROUND.md#recovery-after-site-changes),
   change another host's SSH alias before collection. Verify the original

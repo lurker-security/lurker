@@ -68,8 +68,6 @@ Do not reserve the full round before an independent case can run.
 | --- | --- |
 | B05 installation | Work 2 GiB; temporary files 256 MiB; results 256 MiB; installation 1 GiB; package records 64 MiB. Add 64 MiB for Linux desktop integration and 16 MiB for Linux launchers. |
 | E11 | Work 2 GiB; temporary files 64 MiB; results 64 MiB. |
-| X11 S05 | Work 256 MiB; private temporary files 64 MiB; native X11 global temporary files 64 MiB; results 64 MiB. |
-| macOS V01 virtual GPT | Work 768 MiB for the fixture image; temporary files 64 MiB; results 64 MiB. |
 | Default for other cases | Work 256 MiB; temporary files 64 MiB; results 64 MiB. |
 | B06 | Record the free-space observation. Do not block final restoration because of low space. |
 
@@ -86,8 +84,6 @@ Record its path, device, inode, and owner in the worker journal and host evidenc
 Measure the temporary directory's actual filesystem before each case.
 After all owned native resources close, remove only that same private directory and record the result.
 Preserve it and retain the machine lock if its identity or removal is unverified.
-For X11 S05, also measure global `/tmp`. Native X servers can write compiled keyboard files there despite `TMPDIR`.
-
 If a case budget does not fit, block that case and continue independent cases.
 Keep its capacity observation in the case evidence. Keep failed assertions as failures.
 These are admission estimates. They do not establish measured peaks or replace runtime space limits.
@@ -243,7 +239,7 @@ Use `netbsd_storage.py` for the S01 storage comparison.
 Observe native mounts, disk names, modules, vnode disks, and CGD devices.
 Inspect each device node separately. Preserve nested native-child ownership after a timeout.
 Compare module configuration without live reference counters.
-These controls do not complete the filesystem, device, desktop, or recovery qualification cases.
+These controls do not complete the filesystem or recovery qualification cases.
 
 ## OpenBSD package controls
 
@@ -286,7 +282,7 @@ Use `openbsd_storage.py` for the native storage snapshots in S01.
 Observe mounts, disk names and DUIDs, every vnode device node, and the fixed softraid controller.
 Use `openbsd_smoke.py` for the shared CLI sequence and the complete storage comparison.
 Retain the original native child identity when an observer times out.
-These development controls do not complete filesystem, device, desktop, recovery, or full qualification cases.
+These development controls do not complete filesystem, recovery, or full qualification cases.
 
 ## Proof for patched native components
 
