@@ -48,8 +48,7 @@ DAMAGED = CONSOLE + "package_integrity_worker_crash_and_script_error_are_distinc
 V2 = ORIGINAL | {key: [*ORIGINAL[key], DAMAGED] for key in ("T08", "T09")}
 PRODUCT = "reports.test_product_packages.ProductReportTests.test_"
 SCOPE = "planning.test_qa_catalog.PermissionSelection.test_"
-FORMAT = "coordinator-v3"
-CONTROLS = V2 | {
+V3 = V2 | {
     "T04-preflight": [MIXED, "test_qa_planner.PackagePlannerTests.test_build_assignment_without_ssh_or_package_copy",
                       SCOPE + "package_qa_never_constructs_source_or_build_cases",
                       SCOPE + "disk_permissions_do_not_enable_disabled_procedures"],
@@ -63,7 +62,11 @@ CONTROLS = V2 | {
     "T18": [PRODUCT + "missing_host_has_a_status_and_no_fabricated_log",
             PRODUCT + "changed_extra_or_missing_report_cannot_contribute_passes_or_logs"],
 }
-SELECTIONS = {"coordinator-v1": ORIGINAL, "coordinator-v2": V2, FORMAT: CONTROLS}
+FORMAT = "coordinator-v4"
+CONTROLS = V3 | {
+    "T04-preflight": [*V3["T04-preflight"][:-1], SCOPE + "disabled_modules_stay_out_of_live_plans_and_worker_dispatch"],
+}
+SELECTIONS = {"coordinator-v1": ORIGINAL, "coordinator-v2": V2, "coordinator-v3": V3, FORMAT: CONTROLS}
 
 
 def observation(output, check, run, packet):

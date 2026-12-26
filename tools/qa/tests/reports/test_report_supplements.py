@@ -17,7 +17,8 @@ class StandaloneResultsTests(unittest.TestCase):
     def test_active_coordinator_controls_identify_current_checks(self):
         from lurker_lab.suites.control_evidence import CONTROLS, FORMAT, SELECTIONS
         self.assertIs(SELECTIONS[FORMAT], CONTROLS)
-        self.assertNotEqual(SELECTIONS["coordinator-v2"]["T04-preflight"], CONTROLS["T04-preflight"])
+        for previous in ("coordinator-v2", "coordinator-v3"):
+            self.assertNotEqual(SELECTIONS[previous]["T04-preflight"], CONTROLS["T04-preflight"])
         for name in sorted({name for checks in CONTROLS.values() for name in checks}):
             with self.subTest(name=name):
                 suite = unittest.TestLoader().loadTestsFromName(name)
