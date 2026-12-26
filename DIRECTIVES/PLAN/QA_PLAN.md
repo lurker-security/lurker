@@ -9,7 +9,7 @@ See revision `8db0ad243` for the earlier checks.
 ## Linux vault scope
 
 - [x] Remove Linux LUKS1 cases from plans, the catalog and selections.
-- [ ] Remove their execution paths and standalone cases. Keep DragonFly BSD
+- [x] Remove their execution paths and standalone cases. Keep DragonFly BSD
   coverage and verify the remaining Linux cases on the coordinator.
 
 ## Case ownership and recovery
