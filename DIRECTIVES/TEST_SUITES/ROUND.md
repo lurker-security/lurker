@@ -198,10 +198,6 @@ For a retired CLI vault, verify the original grant, the closed state,
 the retirement record and the current inventory before restoration.
 Do not repeat a completed close or remove an unrelated mount.
 
-For Linux V01 with LUKS1 and XFS, a final helper check can finish late.
-Verify the original exit record, process IDs, file and mount. Use normal
-close only. Do not repeat the open or change the case result.
-
 For Linux R02, check the original Btrfs backing and the private session.
 Use the runtime directory that the CLI selected. Match both process IDs,
 the mount record and both directory identities before normal close.

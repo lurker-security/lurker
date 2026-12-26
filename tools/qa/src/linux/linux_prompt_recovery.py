@@ -142,10 +142,6 @@ def recovery_inputs(target):
             return python, installed, package, previous, request, before
         retired = retired_vault(cases[selected], job, expected, evidence, before)
         return python, installed, package, retired, None, before
-    if selected == 'V01' and step == 'open-verify-completed':
-        from .linux_lease_recovery import late_exit
-        previous, request = late_exit(cases[selected], evidence, expected, job, package)
-        return python, installed, package, previous, request, before
     if selected == 'L03' and step == 'open-write-completed':
         from .linux_open_refusal import open_inputs
         bound, request = open_inputs(cases[selected], evidence, expected, job, package)
@@ -322,9 +318,6 @@ def recover_linux(root, site, host):
                         observed = fixture('retire')
                     if observed['claim'] != claim or observed['state'] != expected['state'] | {'status': 'retired'}:
                         raise ValueError('The original empty fixture did not retire')
-                elif isinstance(result, dict) and 'late_exit' in result:
-                    from .linux_lease_recovery import release_late_exit
-                    release_late_exit(target, python, result, fixture, expected, observed)
                 elif isinstance(result, dict) and 'open_refusal' in result:
                     from .linux_open_refusal import release_open
                     release_open(target, python, result, fixture, expected, observed)
