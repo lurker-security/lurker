@@ -144,11 +144,11 @@ class StorageExecutorTests(unittest.TestCase):
         self.assertEqual(self.events, ['prepare', 'bind-source', 'observe-open-write', 'observe-close-write', 'retire'])
         record = read_json(self.case.work / 'resources.json')
         self.assertTrue(record['storage']['retired'])
-        self.assertEqual(record['session']['status'], 'released')
-        self.assertEqual(record['session']['source'], self.claim['image'])
-        self.assertEqual(record['session']['mountpoint'], self.claim['mountpoint'])
-        self.assertEqual(record['session']['mount_id'], 'original')
-        self.assertEqual(record['session']['tracking'], tracking)
+        self.assertEqual(record['sessions'][0]['status'], 'released')
+        self.assertEqual(record['sessions'][0]['source'], self.claim['image'])
+        self.assertEqual(record['sessions'][0]['mountpoint'], self.claim['mountpoint'])
+        self.assertEqual(record['sessions'][0]['mount_id'], 'original')
+        self.assertEqual(record['sessions'][0]['tracking'], tracking)
         self.assertEqual([call.args[0] for call in observed.call_args_list], [self.claim['image']] * 2)
 
     def check_administrator_probe(self, system, *, changed=False):

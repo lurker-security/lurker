@@ -30,6 +30,17 @@ def userspace_directory():
     return runtime_root("run") / "userspace"
 
 
+def control_sessions(work, operation):
+    from .fuse_mounts import payload_parent
+
+    payload = work / "payload"
+    if operation == "linux-cross-mode":
+        source = payload / "volume.hc"
+        return [(source, payload / "privileged"), (source, payload_parent(work) / "unprivileged")]
+    directories = [payload / role for role in ("target", "control")] if operation == "linux-tagged-mount" else [payload]
+    return [(directory / "volume.img", directory / "mnt") for directory in directories]
+
+
 def mounts():
     for line in Path("/proc/self/mountinfo").read_text().splitlines():
         fields = line.split()

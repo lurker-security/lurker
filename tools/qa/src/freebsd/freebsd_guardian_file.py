@@ -5,6 +5,7 @@ import os
 import platform
 import re
 from contextlib import contextmanager
+from pathlib import Path
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.file_crypto.age_passphrase import file_observation
@@ -12,7 +13,7 @@ from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.planning.catalog import BITCOIN, assertion, key_for
 from .freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FILE
-from .freebsd_guardian_file_admin import CLI, FILE_SIZES, GUARDIAN, administrator_guardian_file_source
+from .freebsd_guardian_file_admin import CLI, FILE_SIZES, FIXTURE_ROOT, GUARDIAN, administrator_guardian_file_source
 from .freebsd_state import assigned_partition_restored, storage_restored
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
@@ -27,6 +28,16 @@ BACKENDS = ("geli", "veracrypt")
 FILE_SYSTEMS = tuple(FILE_SIZES)
 CHECKS = ("guardian-file-lifecycle", "guardian-marker5-close-proof", "guardian-file-payload-restored")
 DEVICE_CHECKS = ("guardian-partition-lifecycle", "guardian-marker5-close-proof", "guardian-partition-payload-restored")
+
+
+def guardian_root(case):
+    transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
+    return Path(FIXTURE_ROOT) / transaction
+
+
+def guardian_session(case, operation):
+    scratch = guardian_root(case) / "scratch"
+    return scratch / "work/vault.img", scratch / ("mount" if operation == OPERATION else "plain/mount")
 
 
 def guardian_case_key(backend, filesystem, source):
@@ -210,7 +221,7 @@ def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner, as
     except (OSError, ValueError):
         case.block("setup", {"capability": "native-freebsd-guardian-tools"})
     environment = private_environment(case, inputs)
-    transaction = hashlib.sha256((case.plan_sha256 + "/" + expected["key"]).encode()).hexdigest()[:32]
+    transaction = guardian_root(case).name
     request = {"owner": owner, "transaction": transaction, "backend": backend, "filesystem": filesystem,
                "product_commit": inputs.product["commit"], "tools": str(inputs.tools_archive), "tools_sha256": inputs.tools_sha256,
                "pdf": str(fixture), "cli_sha256": state["installed"]["files"][CLI.lstrip("/")]["sha256"],

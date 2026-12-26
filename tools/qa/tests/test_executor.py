@@ -221,20 +221,20 @@ class ExecutorTests(unittest.TestCase):
         def adapter(current):
             journal = case.work / "resources.json"
             current.operation("foreign", [str(cli), "mount", "/other", "/unrelated"], case.work, {})
-            self.assertNotIn("session", read_json(journal))
+            self.assertNotIn("sessions", read_json(journal))
             current.operation("mount", [str(cli), "mount", source, point], case.work, {})
-            session = read_json(journal)["session"]
+            session = read_json(journal)["sessions"][0]
             self.assertEqual((session["source"], session["mountpoint"], session["status"]), (source, point, "open"))
             current.operation("other", [str(cli), "close", "/unrelated"], case.work, {})
-            self.assertEqual(read_json(journal)["session"], session)
+            self.assertEqual(read_json(journal)["sessions"][0], session)
             current.command("exit", [str(cli), "close", point], case.work, {})
-            current.check("detached", read_json(journal)["session"]["status"] == "closed")
+            current.check("detached", read_json(journal)["sessions"][0]["status"] == "closed")
             current.cleanup = "clean"
 
         with patch("lurker_lab.suites.storage.storage_inventory.source_tracking", return_value={"state": "absent"}):
             result = case.run(lambda parent: execute_child(parent, adapter, context=context))
         self.assertEqual(result["status"], "PASS")
-        self.assertEqual(read_json(case.work / "resources.json")["session"]["status"], "released")
+        self.assertEqual(read_json(case.work / "resources.json")["sessions"][0]["status"], "released")
 
     def test_adapter_cannot_remove_a_replacement_private_root(self):
         from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, grant_directories

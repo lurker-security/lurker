@@ -1,7 +1,6 @@
 """Exercise FreeBSD V01 on guardian mounts and native partition filesystems."""
 
 from lurker_lab.suites.storage.storage_commands import cli_size, method_options
-import hashlib
 import os
 from pathlib import Path
 import re
@@ -21,10 +20,11 @@ from lurker_lab.suites.bsd.bsd_vault_workload import verify_bsd_vault_access, ve
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.planning.execution_order import with_file_prerequisite
-from .freebsd_guardian_file import close_proven, guardian_case_key, partition_assignments, partition_fixture
+from .freebsd_guardian_file import (close_proven, guardian_case_key, guardian_root, guardian_session,
+                                   partition_assignments, partition_fixture)
 from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, decode_freebsd_ext4_filesystem,
                                       decode_freebsd_fuse_filesystem, decode_freebsd_hammer2_filesystem)
-from .freebsd_guardian_file_admin import (CLI, FILE_SIZES, FIXTURE_ROOT, GUARDIAN, NATIVE_PARTITIONS, OBSERVER,
+from .freebsd_guardian_file_admin import (CLI, FILE_SIZES, GUARDIAN, NATIVE_PARTITIONS, OBSERVER,
                                           administrator_guardian_file_source)
 from .freebsd_geli_identity import freebsd_geli_identity
 from .freebsd_geli_profile import read_geli_smoke_profile
@@ -162,11 +162,10 @@ class FreeBSDVaultStorage:
         if self.native_partition:
             require_freebsd_filesystem_tools(case, self.filesystem)
         self.environment = private_environment(case, inputs)
-        transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
-        root = Path(FIXTURE_ROOT) / transaction
-        self.point = root / 'scratch/plain/mount'
+        root = guardian_root(case)
+        transaction = root.name
+        self.source, self.point = guardian_session(case, OPERATION)
         self.mountpoint = str(self.point)
-        self.source = root / 'scratch/work/vault.img'
         self.observer = root / Path(OBSERVER).name
         self.partition_claim = root / 'partition-claim.json'
         self.request = {'owner': owner, 'transaction': transaction, 'backend': self.backend, 'filesystem': self.filesystem,

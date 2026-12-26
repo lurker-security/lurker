@@ -214,18 +214,25 @@ class CaseResources:
         atomic_json(self.path, self.record)
 
     def assign_session(self, source, point, method=None):
-        """A storage case has one granted source and mount point across reopen calls."""
+        """Grant each source and mount point once, including control volumes."""
         from .storage.storage_inventory import source_tracking
 
         method = method or self.binding['key'].split('/')[2]
-        self.record['session'] = dict(source=str(source), mountpoint=str(point), method=method,
-                                      status='assigned', before=source_tracking(source)['state'])
+        sessions = self.record.setdefault('sessions', [])
+        for session in sessions:
+            if (session['source'], session['mountpoint'], session['method']) == (str(source), str(point), method):
+                return session
+        session = dict(source=str(source), mountpoint=str(point), method=method,
+                       status='assigned', before=source_tracking(source)['state'])
+        sessions.append(session)
+        return session
 
-    def observe_session(self, status, mount=None):
+    def observe_session(self, status, mount=None, *, session=None):
         """The optional login record identifies a selection. Native checks authorize close."""
         from .storage.storage_inventory import source_tracking
 
-        session = self.record['session']
+        if session is None:
+            session, = self.record['sessions']
         session['status'] = status
         if status == 'open':
             session['tracking'] = source_tracking(session['source'])
@@ -234,12 +241,27 @@ class CaseResources:
 
     def storage_session(self, fixture):
         claim, state = fixture.claim, fixture.state
-        if 'session' not in self.record:
-            self.assign_session(claim['image'], claim['mountpoint'])
+        session = self.assign_session(claim['image'], claim['mountpoint'])
         if state['status'] == 'open':
-            self.observe_session('open', state['current_chain']['mount'])
+            self.observe_session('open', state['current_chain']['mount'], session=session)
         elif state['status'] in ('closed', 'retired'):
-            self.observe_session('closed')
+            self.observe_session('closed', session=session)
+
+    def helper_sessions(self):
+        """Record paths for native helpers that run several CLI calls in one command."""
+        operation = self.case.recipe['operation']
+        if operation in {'linux-keyslot-payload', 'linux-cross-mode', 'linux-tagged-mount'}:
+            from .linux.linux_cross_mode_control import control_sessions
+            pairs = control_sessions(self.case.work, operation)
+        elif (operation in {'freebsd-guardian-file', 'freebsd-guardian-storage'}
+              and self.binding['key'].split('/')[5] == 'file'):
+            from .freebsd.freebsd_guardian_file import guardian_session
+            pairs = [guardian_session(self.case, operation)]
+        else:
+            return
+        for source, point in pairs:
+            self.assign_session(source, point)
+        self.save('active')
 
     def session_command(self, argv):
         """Record CLI intent when the platform adapter keeps its handles in the executor."""
@@ -247,22 +269,24 @@ class CaseResources:
             argv = argv[3:]
         if not self.cli or len(argv) < 3 or argv[0] != self.cli or '--no-mount' in argv:
             return None
-        session = self.record.get('session')
+        sessions = self.record.get('sessions', [])
         if argv[1] in ('close', 'unmount'):
-            if session and argv[-1] in (session['source'], session['mountpoint']):
-                return 'closed'
+            matches = [s for s in sessions if argv[-1] in (s['source'], s['mountpoint'])]
+            if len(matches) == 1:
+                return 'closed', matches[0]
         elif argv[1] in ('open', 'mount') and len(argv) >= 4:
             source, point = argv[-2:]
-            if session is None:
+            if not sessions:
                 if not (Path(source).is_relative_to(self.case.work) and '..' not in Path(source).parts
                         and '..' not in Path(point).parts and (Path(point).is_relative_to(self.case.work)
                         or point == self.record.get('bsd_mount', {}).get('path'))):
                     return None
-                self.assign_session(source, point)
+                session = self.assign_session(source, point)
                 self.save('active')
-                session = self.record['session']
-            if (source, point) == (session['source'], session['mountpoint']):
-                return 'open'
+                return 'open', session
+            for session in sessions:
+                if (source, point) == (session['source'], session['mountpoint']):
+                    return 'open', session
         return None
 
     def grant(self, names):
@@ -703,8 +727,9 @@ class CaseResources:
                 except (OSError, ValueError):
                     case.cleanup = 'retained'
             retained = case.cleanup in {'retained', 'unknown'}
-            if not retained and 'session' in self.record:
-                self.observe_session('released')
+            if not retained:
+                for session in self.record.get('sessions', []):
+                    session['status'] = 'released'
             self.save('retained' if retained else 'closed')
             if retained:
                 case.add_evidence('resource-grant', {'sha256': hashlib.sha256(json_bytes(self.record)).hexdigest()})

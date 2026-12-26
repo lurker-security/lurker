@@ -92,6 +92,50 @@ class ResourceTests(unittest.TestCase):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 stopped_executor(record | changed, plan, 'other')
 
+    def helper_grant(self, recipe):
+        row = dict(host=recipe['host'], key=recipe['key'], assertions=[s['id'] for s in recipe['assertions']],
+                   recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest())
+        case = Case(self.case.plan, row, recipe, self.case.plan_sha256, self.case.result_root, self.work.parent)
+        resources = CaseResources(case, {'state': {'installed': {'path': '/cli'}}})
+        resources.helper_sessions()
+        return resources
+
+    def test_controller_sessions_include_both_sources_and_both_modes(self):
+        from lurker_lab.suites.linux.linux_cross_mode import cross_mode_recipe
+        from lurker_lab.suites.linux.linux_keyslot_payload import keyslot_payload_recipe
+        from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount_recipe
+
+        for recipe, expected in (
+                (keyslot_payload_recipe('debian', 'luks'), [('volume.img', 'mnt')]),
+                (cross_mode_recipe('debian'), [('volume.hc', 'privileged'), ('volume.hc', 'unprivileged')]),
+                (tagged_mount_recipe('debian'), [('target/volume.img', 'target/mnt'),
+                                                  ('control/volume.img', 'control/mnt')])):
+            with self.subTest(case=recipe['id']):
+                resources = self.helper_grant(recipe)
+                base = resources.case.work / 'payload'
+                sessions = read_json(resources.path)['sessions']
+                pairs = [(s['source'], s['mountpoint']) for s in sessions]
+                self.assertEqual(pairs, [(str(base / source), str(base / point)) for source, point in expected])
+                if len(pairs) == 2:
+                    self.assertIsNone(resources.session_command(['/cli', 'mount', '/user', '/other']))
+                    if pairs[0][0] == pairs[1][0]:
+                        self.assertIsNone(resources.session_command(['/cli', 'close', pairs[0][0]]))
+                    status, selected = resources.session_command(['/cli', 'mount', *pairs[1]])
+                    resources.observe_session(status, session=selected)
+                    self.assertEqual([s['status'] for s in resources.record['sessions']], ['assigned', 'open'])
+
+    def test_guardian_paths_belong_to_the_assigned_freebsd_transaction(self):
+        from lurker_lab.suites.freebsd.freebsd_guardian_file import freebsd_guardian_file_recipe
+        from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import FIXTURE_ROOT
+        from lurker_lab.suites.freebsd.freebsd_guardian_storage import freebsd_guardian_storage_recipe
+
+        for build, leaf in ((freebsd_guardian_file_recipe, 'mount'), (freebsd_guardian_storage_recipe, 'plain/mount')):
+            resources = self.helper_grant(build('geli', 'btrfs'))
+            session, = read_json(resources.path)['sessions']
+            name = self.case.plan_sha256 + '/' + resources.binding['key']
+            base = Path(FIXTURE_ROOT) / hashlib.sha256(name.encode()).hexdigest()[:32] / 'scratch'
+            self.assertEqual((session['source'], session['mountpoint']), (str(base / 'work/vault.img'), str(base / leaf)))
+
     def test_abandoned_files_use_normal_release_only_after_command_exit(self):
         case = self.case
         resources = CaseResources(case, {'identity': SimpleNamespace(boot='first')})
@@ -118,7 +162,7 @@ class ResourceTests(unittest.TestCase):
         case = self.case
         resources = CaseResources(case, {'identity': SimpleNamespace(boot='first')})
         resources.private_files('cli-cleanup')
-        resources.record['session'] = {'status': 'open'}
+        resources.record['sessions'] = [{'status': 'open'}]
         resources.save('active')
         with self.assertRaisesRegex(ValueError, 'native release'):
             release_recorded_trees(job=self.work.parent.parent, host='debian', plan_sha256=case.plan_sha256,

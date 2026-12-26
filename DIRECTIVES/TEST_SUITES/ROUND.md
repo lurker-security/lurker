@@ -414,9 +414,12 @@ the executor accepts only an absent path. A directory that returns with
 the same inode has no grant. A planned restart keeps the active grant
 and its digest in the checkpoint.
 
-The executor records the assigned source, mount point and method before
-open. It records the matching login session and native mount ID when
-available. It marks the session as released only after cleanup. An
+The executor records each assigned source, mount point and method in
+the `sessions` list before open. This includes both images in L06 and
+both mount points in L02. It records the matching login session and
+native mount ID when available. A helper that opens and closes a volume
+in one command can show only the grant and release. The executor marks
+each session as released only after cleanup. An
 entry in the login user's session list cannot authorize close or removal.
 Use the original grant and native observations for these operations.
 

@@ -232,7 +232,8 @@ def drive_commands(case, channel, operation):
                 raise ValueError("The product action did not return a result")
             result = reply["result"]
             if transition and result["status"] == "completed" and result["exit"] == 0 and not result["retained"]:
-                case.resources.observe_session(transition)
+                status, session = transition
+                case.resources.observe_session(status, session=session)
                 case.resources.save('active')
             return result
 
@@ -324,6 +325,7 @@ def execute_child(case, operation, *, context=None):
             operation(case)
         elif case.recipe.get("cleanup") in {"release-owned-storage", "inventory-unchanged"}:
             case.resources = resources
+            resources.helper_sessions()
             run_actions(operation, commands=True)
         else:
             run_actions(operation)
