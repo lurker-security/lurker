@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from lurker_lab.suites.operations import execute_case, supported_operations
 
@@ -25,54 +25,50 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
         linux_common = supported_operations("debian")
         self.assertIn("cli-contract", linux_common)
-        self.assertIn("linux-luks-device", linux_common)
         self.assertIn("credential-smoke", linux_common)
         self.assertEqual(supported_operations("ubuntu"), linux_common)
-        freebsd_storage = {"freebsd-geli-partition-storage", "freebsd-guardian-storage",
-                           "freebsd-veracrypt-partition-storage"}
+        freebsd_storage = {"freebsd-guardian-storage"}
         self.assertEqual(supported_operations("freebsd"),
-                         (linux_common - {"linux-create-policy", "linux-device-policy",
+                         (linux_common - {"linux-create-policy",
                                           "linux-keyslots", "linux-keyslot-payload", "linux-cross-mode",
                                           "linux-ufs1-file", "linux-ufs2-namespace", "linux-tagged-mount", "linux-create-refusal",
-                                          "linux-luks-device", "linux-luks-metadata", "linux-veracrypt-metadata",
+                                          "linux-luks-metadata", "linux-veracrypt-metadata",
                                           "linux-folder-recovery", "linux-preferences",
                                           "linux-directory-lifecycle", "linux-directory-refusal", "linux-directory-wrong-credential",
                                           "linux-directory-duplicate", "linux-directory-busy-close", "linux-directory-create-profile",
                                           "linux-userspace-veracrypt-file", "linux-userspace-veracrypt-refusal"})
                          | {"freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2",
-                            "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
+                            "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-preferences",
                             "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "bsd-file-destination-refusal"}
                          | freebsd_storage)
         bsd_base = supported_operations("freebsd") - {"cli-storage", "sqlite-profile",
                                                        "freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2",
-                                                       "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device",
+                                                       "freebsd-cryptomator-busy", "freebsd-guardian-file",
                                                        "storage-option-refusal", "freebsd-preferences", "bsd-veracrypt-keyfile",
                                                        "bsd-veracrypt-refusal", "bsd-veracrypt-profile"} - freebsd_storage
         self.assertEqual(supported_operations("dragonflybsd"),
                          bsd_base | {"cli-storage", "sqlite-profile",
                                      "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "storage-option-refusal",
-                                     "dragonfly-luks1-profile", "dragonfly-luks1-partition", "dragonfly-fat32-exchange"})
+                                     "dragonfly-luks1-profile", "dragonfly-fat32-exchange"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common)
-        self.assertEqual(supported_operations("gentoo"), linux_common | {"gentoo-ufs1-device"})
+        self.assertEqual(supported_operations("gentoo"), linux_common)
         self.assertEqual(supported_operations("netbsd"),
                          bsd_base | {"cli-storage", "sqlite-profile", "netbsd-cgd-metadata", "netbsd-cryfs-mapping",
-                                     "netbsd-cgd-partition", "netbsd-preferences",
+                                     "netbsd-preferences",
                                      "storage-option-refusal"})
         self.assertEqual(supported_operations("openbsd"),
                          bsd_base | {"openbsd-reader-import", "cli-storage",
                                      "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile",
                                      "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "openbsd-softraid-metadata",
-                                     "openbsd-crypto-device",
                                      "storage-option-refusal"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
                          (bsd_base - {"bsd-file-destination-refusal"}) | {"macos-native-image", "macos-image-storage", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
-                                                            "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
+                                                            "macos-ufs2-rename", "macos-directory-backing",
                                                         "macos-preferences", "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage",
-                                                        "macos-partition-storage",
                                                         "macos-veracrypt-keyfile", "macos-veracrypt-profile", "cli-storage",
                                                             "sqlite-profile"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
@@ -90,15 +86,6 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         with patch("lurker_lab.build.release.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
-
-    def test_macos_partition_storage_dispatches_with_its_archive_and_lock(self):
-        case = SimpleNamespace(recipe={"operation": "macos-partition-storage"})
-        context = {"inputs": Mock(), "identity": SimpleNamespace(host_id="macos"), "state": {},
-                   "archive": Mock(), "lock": Mock()}
-        with patch("lurker_lab.suites.operations.macos_partition_storage_case") as execute:
-            execute_case(case, context)
-        execute.assert_called_once_with(case, context["inputs"], context["identity"], context["state"],
-                                        context["archive"], context["lock"])
 
     def test_linux_directory_lifecycle_dispatches_with_the_original_lock_and_fixtures(self):
         from lurker_lab.suites.linux.linux_directory_lifecycle import linux_directory_lifecycle_recipe
@@ -224,19 +211,6 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 native.assert_called_once_with(case, context["inputs"], context["identity"], context["state"])
                 self.assertEqual(required_capabilities(case.recipe), {"host.linux-filesystem"})
                 self.assertEqual(required_tools(case.recipe), {"python"})
-
-    def test_linux_device_refusal_keeps_the_original_lock_without_an_unrelated_filesystem_prerequisite(self):
-        from lurker_lab.suites.planning.catalog import LINUX
-        from lurker_lab.suites.linux.linux_device_policy_recipe import linux_device_policy_recipe
-        from lurker_lab.suites.worker import required_capabilities,required_tools
-        for host in LINUX:
-            case=SimpleNamespace(recipe=linux_device_policy_recipe(host))
-            context={'inputs':object(),'identity':SimpleNamespace(host_id=host),'state':{},'lock':object()}
-            with patch('lurker_lab.suites.operations.linux_device_policy',return_value='refused') as native:
-                self.assertEqual(execute_case(case,context),'refused')
-            native.assert_called_once_with(case,context['inputs'],context['identity'],context['state'],context['lock'])
-            self.assertEqual(required_capabilities(case.recipe),set())
-            self.assertEqual(required_tools(case.recipe),{'python'})
 
     def test_output_backend_variants_do_not_require_unrelated_crypto_capabilities(self):
         from pathlib import Path

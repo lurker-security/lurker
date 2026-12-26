@@ -200,13 +200,6 @@ class CaseCapacityTests(unittest.TestCase):
                     if filesystem == 'exfat':
                         self.assertEqual(report['paths']['work']['additional_bytes'], GIB)
 
-    def test_mac_partition_refuses_insufficient_space_for_the_full_image(self):
-        for operation in ('macos-partition-storage', 'macos-device-policy'):
-            result = self.measure(operation, phase='exercise', free=GIB, host='macos')
-            self.assertFalse(result['ready'])
-            self.assertEqual(result['paths']['work']['additional_bytes'], 768 * MIB)
-            self.assertEqual(result['filesystems']['1']['required_bytes'], 896 * MIB + RESERVE)
-
     def test_storage_measures_the_protected_fixture_filesystem_before_product_create(self):
         def native(path):
             return observed(path, RESERVE, 2) if str(path).startswith("/srv/build/lurker/protected/lab/") else observed(path)
@@ -228,12 +221,3 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertTrue(result["ready"])
         self.assertEqual(result["paths"]["work"]["additional_bytes"], GIB)
         self.assertNotIn("encrypted-fixture", result["paths"])
-
-    def test_device_policy_reserves_the_protected_backing_filesystem_before_allocating_a_loop(self):
-        def native(path):
-            return observed(path,RESERVE,2) if str(path).startswith('/srv/build/lurker/protected/lab/') else observed(path)
-        with patch('lurker_lab.common.capacity.volume',side_effect=native):
-            result=case_capacity(self.roots,'/lab/job',self.environment,'debian',
-                                 {'operation':'linux-device-policy','phase':'exercise'})
-        self.assertFalse(result['ready']);self.assertEqual(result['paths']['policy-device']['additional_bytes'],GIB)
-        self.assertEqual(result['filesystems']['2']['paths'],['policy-device'])

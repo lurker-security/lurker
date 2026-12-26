@@ -38,15 +38,13 @@ from lurker_lab.suites.planning.capacity_settling import capacity_after_retireme
 from lurker_lab.suites.planning.catalog import LINUX, qualification_catalog
 from lurker_lab.suites.planning.development_catalog import CATALOG_SUITES, development_catalog
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32
-from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
 from .abort import stop_requested
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from lurker_lab.suites.freebsd.freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
-from lurker_lab.suites.freebsd.freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
-from lurker_lab.suites.freebsd.freebsd_guardian_storage import GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION
+from lurker_lab.suites.freebsd.freebsd_guardian_storage import OPERATION as FREEBSD_GUARDIAN_STORAGE
 from lurker_lab.common.recipes.linux_assets import ASSETS as LINUX_ASSETS
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
 from lurker_lab.suites.macos.macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
@@ -59,8 +57,6 @@ from .planning.host_capabilities import INSTALLED_CAPABILITIES, native_capabilit
 from lurker_lab.suites.dragonfly.dragonfly_modules import prepare_mapper
 from lurker_lab.suites.reports.native_report import publish_host_report
 from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
-from lurker_lab.suites.netbsd.netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
-from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
 from lurker_lab.suites.planning.experimental_filesystems import report_matrix
@@ -89,8 +85,6 @@ def required_capabilities(recipe):
         return required
     if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences'} or recipe.get('id') == 'N03':
         return {'host.netbsd-fuse'}
-    if recipe['operation'] == NETBSD_CGD_PARTITION:
-        return {'host.netbsd-fuse'} if recipe['parameters'].get('filesystem') in ('ntfs', *CGD_REFUSE_FILESYSTEMS) else set()
     if (recipe['operation'] == 'cli-storage' and recipe['host'] == 'netbsd'
             and recipe['parameters'].get('filesystem_option') in ('ntfs', *CGD_REFUSE_FILESYSTEMS)):
         return {'host.netbsd-fuse'}
@@ -112,12 +106,8 @@ def required_capabilities(recipe):
         return {"fuse.device-access"}
     if recipe['operation'] in {FREEBSD_CRYPTOMATOR, 'linux-folder-recovery', 'full-storage', 'io-error'}:
         return {'fuse.device-access'}
-    if recipe['operation'] in {FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE, FREEBSD_GUARDIAN_STORAGE}:
+    if recipe['operation'] in {FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_STORAGE}:
         return {'host.freebsd-guardian', 'fuse.device-access'}
-    if recipe['operation'] == GELI_PARTITION_OPERATION:
-        return {'fuse.device-access'} if recipe['parameters']['filesystem'] in FREEBSD_FUSE_FILESYSTEMS else set()
-    if recipe['operation'] == VERACRYPT_PARTITION_OPERATION:
-        return {'fuse.device-access'}
     if recipe['operation'] == 'macos-preferences':
         if recipe['id'] == 'V09' and recipe['parameters']['backend'] != 'cryfs':
             return set()
@@ -127,8 +117,6 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'macos-veracrypt-profile', 'macos-veracrypt-storage',
                                'macos-native-guardian', 'macos-ufs2-rename'}:
         return {'macos.macfuse-installation'}
-    if recipe['operation'] == 'macos-partition-storage':
-        return {'macos.macfuse-installation'} if recipe['parameters']['backend'] == 'veracrypt' else set()
     if recipe['operation'] == 'macos-ext4-storage':
         needed = {'macos.fuse-t-installation'}
         if recipe['parameters']['backend'] == 'veracrypt':
@@ -144,9 +132,7 @@ def required_capabilities(recipe):
             return {'setting.dragonfly.device-mapper', 'fuse.device-access', 'setting.dragonfly.stock-fuse'}
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
-    if recipe['operation'] == DRAGONFLY_LUKS1_PARTITION and recipe['parameters']['filesystem'] in DRAGONFLY_ENCRYPTED_FUSE:
-        return {'setting.dragonfly.device-mapper', 'fuse.device-access', 'setting.dragonfly.stock-fuse'}
-    if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_LUKS1_PARTITION}:
+    if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE}:
         return {'setting.dragonfly.device-mapper'}
     if recipe['operation'] in {'linux-preferences', 'linux-directory-refusal', 'linux-directory-wrong-credential',
                                'linux-directory-duplicate', 'linux-directory-busy-close', 'linux-directory-create-profile'}:
@@ -163,12 +149,6 @@ def required_capabilities(recipe):
         return set() if recipe['parameters']['backend'] == 'pefs' else {'fuse.device-access'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
-    if recipe['operation'] == 'linux-luks-device':
-        filesystem = recipe['parameters']['profile']['filesystem']
-        if filesystem == 'ufs2':
-            return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'host.linux-ufs2'}
-        driver = {'ufs1': 'ufs'}.get(filesystem, filesystem)
-        return {'kernel.module.dm_crypt'} if driver == 'ntfs' else {'kernel.module.dm_crypt', 'kernel.module.' + driver}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:
         filesystem = recipe['parameters']['filesystem_option']
         if filesystem in ('ext4', 'xfs', 'exfat', 'fat32', 'hammer2', 'zfs', 'apfs'):
@@ -237,11 +217,9 @@ def required_tools(recipe):
         return {'python'}
     if operation == 'storage-option-refusal' and recipe['host'] == 'macos':
         return {'python', 'cc'} if recipe['parameters'].get('backend') in DIRECTORY_ENGINES else {'python'}
-    if operation in {'macos-veracrypt-profile', 'macos-native-guardian', 'macos-ufs2-rename', 'macos-device-policy'}:
+    if operation in {'macos-veracrypt-profile', 'macos-native-guardian', 'macos-ufs2-rename'}:
         return {'python'}
-    if operation == OPENBSD_CRYPTO_DEVICE:
-        return {'python', 'cc'}
-    if (operation in {FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION}
+    if (operation == FREEBSD_GUARDIAN_STORAGE
             or operation == 'bsd-veracrypt-profile' and recipe['id'] != 'V09'):
         return {'python', 'cc'}
     if operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile', 'bsd-file-destination-refusal',
@@ -253,12 +231,12 @@ def required_tools(recipe):
     if operation in {'cli-storage', 'sqlite-profile'} and recipe['host'] == 'macos':
         return {'python'}
     if operation in {"cli-storage", "macos-directory-backing",
-                     "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage", "macos-partition-storage",
+                     "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage",
                      "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "fedora-ufs2-namespace",
-                     "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "netbsd-cgd-partition", "openbsd-preferences",
+                     "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "openbsd-preferences",
                      DRAGONFLY_LUKS1_PROFILE,
-                     DRAGONFLY_LUKS1_PARTITION, OPENBSD_SOFTRAID_METADATA}:
+                     OPENBSD_SOFTRAID_METADATA}:
         return {"python", "cc"}
     if operation in {'file-output', 'file-truncated'}:
         return {'age': {'python'}, 'gnupg': {'python', 'gpg'},
@@ -477,7 +455,6 @@ def execute(request, job, *, archive_inputs=None):
         from .macos.macos_guard import case_directory
         case_root = case_directory(job)
     context = {"inputs": inputs, "identity": identity, "test_in_home": host.test_in_home, "state": state, "roots": roots, "lock": owner,
-               "assigned_devices": (),
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(case_root / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     if qa:

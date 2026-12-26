@@ -22,20 +22,16 @@ from lurker_lab.suites.interfaces.credential_smoke import credential_smoke
 from lurker_lab.suites.packages.deb_install import cycle_deb, install_deb
 from lurker_lab.suites.packages.arch_install import cycle_arch, install_arch
 from lurker_lab.suites.packages.gentoo_install import cycle_gentoo, install_gentoo
-from lurker_lab.suites.packages.gentoo_device_case import gentoo_ufs1_device
 from lurker_lab.suites.freebsd.freebsd_smoke import cli_smoke as freebsd_cli_smoke
 from lurker_lab.suites.freebsd.freebsd_backing_case import OPERATION as FREEBSD_PEFS, freebsd_backing_case
 from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR, freebsd_cryptomator_case
 from lurker_lab.suites.freebsd.freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE, freebsd_guardian_file_case
-from lurker_lab.suites.freebsd.freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
-from lurker_lab.suites.freebsd.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE, VERACRYPT_PARTITION_OPERATION,
+from lurker_lab.suites.freebsd.freebsd_guardian_storage import (OPERATION as FREEBSD_GUARDIAN_STORAGE,
                                        freebsd_guardian_storage_case)
 from lurker_lab.suites.dragonfly.dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
 from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32, dragonfly_fat32_case
 from lurker_lab.suites.bsd.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_case
-from lurker_lab.suites.dragonfly.dragonfly_partition_case import dragonfly_partition_case
 from lurker_lab.suites.dragonfly.dragonfly_luks1_case import dragonfly_luks1_profile_case
-from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION, dragonfly_luks1_partition_case
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from lurker_lab.suites.linux.linux_smoke import cli_smoke
 from lurker_lab.suites.interfaces.cli_contract import cli_contract
@@ -49,7 +45,6 @@ from lurker_lab.suites.macos.macos_image_case import macos_image_case
 from lurker_lab.suites.macos.macos_storage_smoke import macos_storage_smoke
 from lurker_lab.suites.macos.macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
 from lurker_lab.suites.macos.macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_guardian_case
-from lurker_lab.suites.macos.macos_device_refusal import macos_device_policy
 from lurker_lab.suites.macos.macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
 from lurker_lab.suites.macos.macos_directory_storage import OPERATION as MACOS_DIRECTORY_STORAGE, macos_directory_storage_case
 from lurker_lab.suites.macos.macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
@@ -69,19 +64,15 @@ from lurker_lab.suites.macos.macos_reopen import OPERATION as MACOS_NATIVE_REOPE
 from lurker_lab.suites.macos.macos_image_storage import OPERATION as MACOS_IMAGE_STORAGE, macos_image_storage_case
 from lurker_lab.suites.macos.macos_ext4_storage import OPERATION as MACOS_EXT4_STORAGE, macos_ext4_storage_case
 from lurker_lab.suites.macos.macos_veracrypt_storage import OPERATION as MACOS_VERACRYPT_STORAGE, macos_veracrypt_storage_case
-from lurker_lab.suites.macos.macos_partition_storage import OPERATION as MACOS_PARTITION_STORAGE, macos_partition_storage_case
 from lurker_lab.suites.macos.macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_case
 from lurker_lab.suites.netbsd.netbsd_install import cycle_netbsd, install_netbsd
 from lurker_lab.suites.netbsd.netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
 from lurker_lab.suites.netbsd.netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
-from lurker_lab.suites.netbsd.netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION, netbsd_partition_case
 from lurker_lab.suites.netbsd.netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from lurker_lab.suites.openbsd.openbsd_install import cycle_openbsd, install_openbsd
-from lurker_lab.suites.openbsd.openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, openbsd_crypto_disk_case
 from lurker_lab.suites.openbsd.openbsd_preferences import OPERATION as OPENBSD_PREFERENCES, openbsd_preferences_case
 from lurker_lab.suites.openbsd.openbsd_softraid_case import openbsd_softraid_metadata_case
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
-from lurker_lab.suites.openbsd.openbsd_veracrypt_partition_case import openbsd_veracrypt_partition_case
 from lurker_lab.suites.bsd.bsd_reader_case import bsd_reader_case
 from lurker_lab.suites.bsd.bsd_reader_recipe import FREEBSD as FREEBSD_READER_IMPORT, OPENBSD as OPENBSD_READER_IMPORT
 from lurker_lab.suites.openbsd.openbsd_smoke import cli_smoke as openbsd_cli_smoke
@@ -99,10 +90,8 @@ from lurker_lab.suites.netbsd.netbsd_preferences import OPERATION as NETBSD_PREF
 from lurker_lab.suites.linux.linux_create_policy import linux_create_policy
 from lurker_lab.suites.linux.linux_destination_recipe import OPERATION as LINUX_CREATE_REFUSAL
 from lurker_lab.suites.linux.linux_destination_refusal import linux_destination_refusal
-from lurker_lab.suites.linux.linux_device_policy import linux_device_policy
 from lurker_lab.suites.linux.linux_keyslot_payload import OPERATION as LINUX_KEYSLOT_PAYLOAD, keyslot_payload
 from lurker_lab.suites.linux.linux_keyslots import linux_keyslots
-from lurker_lab.suites.linux.linux_luks_device import OPERATION as LINUX_LUKS_DEVICE, linux_luks_device
 from lurker_lab.suites.linux.linux_metadata import linux_metadata
 from lurker_lab.suites.linux.linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, VERACRYPT_OPERATION
 from lurker_lab.suites.storage.storage_options import storage_option_refusal
@@ -143,7 +132,6 @@ def supported_operations(host_id):
         result.add(BSD_VERACRYPT_PROFILE)
     if host_id == "dragonflybsd":
         result.update({DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE,
-                       DRAGONFLY_LUKS1_PARTITION,
                        'cli-storage', 'sqlite-profile'})
     result.update({"admit-product", "restore-product", "package-install", "package-cycle", "cli-actions", "cli-contract", "cli-smoke", "credential-smoke"})
     if host_id in STORAGE_OPTION_HOSTS:
@@ -152,34 +140,31 @@ def supported_operations(host_id):
         result.add(BSD_DESTINATION_REFUSAL)
     if host_id == "macos":
         result.update({MACOS_NATIVE_IMAGE, MACOS_IMAGE_STORAGE, MACOS_EXT4_STORAGE, MACOS_VERACRYPT_STORAGE,
-                       MACOS_PARTITION_STORAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
+                       MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
                        MACOS_DIRECTORY_BACKING, MACOS_DIRECTORY_STORAGE, MACOS_PREFERENCES, MACOS_KEYFILE,
-                       MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
+                       MACOS_VERACRYPT_PROFILE,
                        'cli-storage', 'sqlite-profile'})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
-                       FREEBSD_PEFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
-                       FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
+                       FREEBSD_PEFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE,
+                       FREEBSD_GUARDIAN_STORAGE,
                        FREEBSD_PREFERENCES})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
-                       NETBSD_PREFERENCES, NETBSD_CGD_PARTITION})
+                       NETBSD_PREFERENCES})
     if host_id == "openbsd":
         result.update({"cli-storage", "sqlite-profile", OPENBSD_READER_IMPORT,
-                       OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA,
-                       OPENBSD_CRYPTO_DEVICE})
+                       OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA})
     if host_id in LINUX:
-        result.update({"cli-storage", "linux-create-policy", "linux-device-policy",
+        result.update({"cli-storage", "linux-create-policy",
                        "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
                        "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", LINUX_CREATE_REFUSAL,
                        LINUX_LUKS_METADATA, VERACRYPT_OPERATION, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
                        LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
                        LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE, USERSPACE_VERACRYPT_REFUSAL, USERSPACE_VERACRYPT_FILE,
-                       LINUX_LUKS_DEVICE, "linux-ufs1-file"})
+                       "linux-ufs1-file"})
     if host_id == "fedora":
         result.add("fedora-ufs2-namespace")
-    if host_id == "gentoo":
-        result.add("gentoo-ufs1-device")
     return result
 
 
@@ -196,13 +181,6 @@ def execute_case(case, context):
         return dragonfly_fat32_case(case, inputs, identity, state, context['lock'])
     if operation == DRAGONFLY_LUKS1_PROFILE:
         return dragonfly_luks1_profile_case(case, inputs, identity, state, context["lock"])
-    if operation == DRAGONFLY_LUKS1_PARTITION:
-        return dragonfly_luks1_partition_case(case, inputs, identity, state, context['archive'], context['lock'],
-                                              context.get('assigned_devices', ()))
-    if operation == "gentoo-ufs1-device":
-        return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
-    if operation == LINUX_LUKS_DEVICE:
-        return linux_luks_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == FREEBSD_GELI_PROFILE:
         return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
     if operation == FREEBSD_PEFS:
@@ -214,19 +192,12 @@ def execute_case(case, context):
     if operation == FREEBSD_GUARDIAN_FILE:
         fixture = Path(context["archive"]) / "fixtures" / case.recipe["parameters"]["input"]["sha256"]
         return freebsd_guardian_file_case(case, inputs, identity, state, fixture, context["lock"])
-    if operation == FREEBSD_GUARDIAN_DEVICE:
-        fixture = Path(context["archive"]) / "fixtures" / case.recipe["parameters"]["input"]["sha256"]
-        return freebsd_guardian_file_case(case, inputs, identity, state, fixture, context["lock"], context["assigned_devices"])
-    if operation in {FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION}:
-        return freebsd_guardian_storage_case(case, inputs, identity, state, context['archive'], context['lock'],
-                                              context.get('assigned_devices', ()))
+    if operation == FREEBSD_GUARDIAN_STORAGE:
+        return freebsd_guardian_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == OPENBSD_PREFERENCES:
         return openbsd_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation == OPENBSD_SOFTRAID_METADATA:
         return openbsd_softraid_metadata_case(case, inputs, identity, state, context["lock"])
-    if operation == OPENBSD_CRYPTO_DEVICE:
-        return openbsd_crypto_disk_case(case, inputs, identity, state, context['archive'], context['lock'],
-                                        context.get('assigned_devices', ()))
     if operation in {OPENBSD_READER_IMPORT, FREEBSD_READER_IMPORT}:
         return bsd_reader_case(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == NETBSD_CRYFS_MAPPING:
@@ -235,9 +206,6 @@ def execute_case(case, context):
         return netbsd_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation == NETBSD_CGD_METADATA:
         return netbsd_cgd_metadata_case(case, inputs, identity, state, context["lock"])
-    if operation == NETBSD_CGD_PARTITION:
-        return netbsd_partition_case(case, inputs, identity, state, context['archive'], context['lock'],
-                                     context['assigned_devices'])
     if operation == LINUX_FOLDER_RECOVERY:
         return linux_folder_recovery_case(case, inputs, identity, state, context['lock'])
     if operation == LINUX_PREFERENCES:
@@ -275,8 +243,6 @@ def execute_case(case, context):
         return linux_create_policy(case, inputs, identity, state)
     if operation == LINUX_CREATE_REFUSAL:
         return linux_destination_refusal(case, inputs, identity, state)
-    if operation == 'linux-device-policy':
-        return linux_device_policy(case,inputs,identity,state,context['lock'])
     if operation == "linux-keyslots":
         return linux_keyslots(case, inputs, identity, state)
     if operation == LINUX_KEYSLOT_PAYLOAD:
@@ -301,8 +267,6 @@ def execute_case(case, context):
         return macos_ext4_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == MACOS_VERACRYPT_STORAGE:
         return macos_veracrypt_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
-    if operation == MACOS_PARTITION_STORAGE:
-        return macos_partition_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == MACOS_KEYFILE:
         return macos_keyfile_case(case, inputs, identity, state)
     if operation == MACOS_VERACRYPT_PROFILE:
@@ -310,9 +274,6 @@ def execute_case(case, context):
     if operation == BSD_VERACRYPT_KEYFILE:
         return bsd_veracrypt_keyfile_case(case, inputs, identity, state, context['lock'])
     if operation == BSD_VERACRYPT_PROFILE:
-        if case.recipe['parameters'].get('assigned_partition') is True:
-            run_partition = openbsd_veracrypt_partition_case if identity.host_id == 'openbsd' else dragonfly_partition_case
-            return run_partition(case, inputs, identity, state, context['archive'], context['lock'], context['assigned_devices'])
         if case.recipe['id'] in {'V01', 'Y02'}:
             return bsd_veracrypt_lifecycle_case(case, inputs, identity, state, context['archive'], context['lock'])
         return bsd_veracrypt_profile_case(case, inputs, identity, state, context['lock'])
@@ -332,8 +293,6 @@ def execute_case(case, context):
         return macos_directory_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == MACOS_PREFERENCES:
         return macos_preferences_case(case, inputs, identity, state)
-    if operation == 'macos-device-policy':
-        return macos_device_policy(case, inputs, identity, state, context['lock'])
     if operation == "package-install":
         transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
         if identity.host_id == "macos":

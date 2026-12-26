@@ -10,7 +10,6 @@ from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from lurker_lab.suites.file_crypto.isolation_devfs import ROOT_BASE as FILE_ROOT_BASE
 from lurker_lab.suites.freebsd.freebsd_geli_profile import freebsd_geli_image_bytes
 from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTURE_ROOT
-from lurker_lab.suites.macos.macos_partition_evidence import PARTITION_IMAGE_BYTES
 from lurker_lab.suites.openbsd.openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from lurker_lab.suites.openbsd.openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
 
@@ -104,20 +103,17 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["reader-auxiliary"] = ("/tmp", GIB)
     elif operation == "freebsd-pefs-ufs2":
         allocations["pefs-backing"] = ("/srv/build/lurker/protected/lab/freebsd-pefs-fixtures", 256 * MIB)
-    elif operation in {"freebsd-guardian-file", "freebsd-guardian-device"}:
+    elif operation == "freebsd-guardian-file":
         image = freebsd_geli_image_bytes(recipe["parameters"]["filesystem"])
-        copies = 1 if operation == "freebsd-guardian-device" else 2
-        allocations["guardian-fixture"] = (FREEBSD_GUARDIAN_FIXTURE_ROOT, copies * image + 256 * MIB)
+        allocations["guardian-fixture"] = (FREEBSD_GUARDIAN_FIXTURE_ROOT, 2 * image + 256 * MIB)
     elif operation in {'macos-veracrypt-storage', 'macos-veracrypt-keyfile', 'macos-native-guardian', 'macos-ufs2-rename'}:
         work = 2 * recipe['parameters']['image_mib'] * MIB
     elif operation == 'macos-native-reopen' and recipe['parameters']['backend'] == 'veracrypt':
         work = 2 * recipe['parameters']['image_mib'] * MIB
-    elif operation in {'macos-partition-storage', 'macos-device-policy'}:
-        work = PARTITION_IMAGE_BYTES
     elif operation == 'macos-directory-storage':
         work, temporary = 512 * MIB, 256 * MIB
     elif (operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal'}
-          or operation == 'bsd-veracrypt-profile' and not recipe.get('parameters', {}).get('assigned_partition')
+          or operation == 'bsd-veracrypt-profile'
           or host_id == 'macos' and operation in {'cli-storage', 'storage-option-refusal'}):
         work = GIB
     elif operation == DRAGONFLY_LUKS1_PROFILE:
@@ -135,8 +131,6 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work = GIB
     elif operation == "linux-tagged-mount":
         work = 2 * GIB
-    elif operation == 'linux-device-policy':
-        allocations['policy-device'] = ('/srv/build/lurker/protected/lab/policy-devices', GIB)
     finalization = recipe["phase"] == "finalize"
     if finalization:
         work = reports = temporary = 0
