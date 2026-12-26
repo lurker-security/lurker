@@ -321,6 +321,7 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         from lurker_lab.suites.resources import CaseResources
 
         case = Mock(work=work, retained=[], recipe={'id': 'R02'}, started='start', resuming=False,
+                    plan=dict(round='control', deadline='2099-01-01T00:00:00Z'),
                     planned=dict(host='freebsd', key='R02', recipe_sha256='a' * 64), plan_sha256='1' * 64)
         case.resources = CaseResources(case, None)
         case.resources.run_actions = lambda actions: actions(case)

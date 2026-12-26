@@ -397,8 +397,13 @@ The privileged runtime ends in `lurker-run/0/` under `/run` on Linux,
 
 The executor saves each grant in `resources.json` in the private case
 directory. It binds the grant to the host, plan, recipe and directory
-identity. It records each private directory before use. It checks the
-original device, inode, owner and mode before removal. An incomplete
+identity. Each record includes the round ID, case start time, last
+change, execution deadline, boot ID, executor PID and process start
+signature. After a planned reboot, the executor checks the checkpoint
+digest before it updates the process and boot data. It keeps the
+original case start time. It records each private directory before use.
+It checks the original device, inode, owner and mode before removal.
+An incomplete
 command record or a changed identity prevents removal. After release,
 the executor accepts only an absent path. A directory that returns with
 the same inode has no grant. A planned restart keeps the active grant

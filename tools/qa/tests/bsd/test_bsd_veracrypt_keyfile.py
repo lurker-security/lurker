@@ -10,6 +10,7 @@ from lurker_lab.suites.bsd.bsd_veracrypt_keyfile import BSDVeraCryptKeyfile, PAY
 
 def vault_resources(case, work, recipe):
     case.work, case.recipe = work, recipe
+    case.plan = dict(round='control', deadline='2099-01-01T00:00:00Z')
     case.planned = dict(host=recipe['host'], key=recipe['key'], recipe_sha256='2'*64)
     case.resuming, case.retained, case.started, case.plan_sha256 = False, [], 'control', '1'*64
     case.resources = CaseResources(case, None)

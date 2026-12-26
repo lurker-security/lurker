@@ -4,6 +4,7 @@ from datetime import timedelta
 import hashlib
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import subprocess
 import sys
 import tempfile
@@ -13,12 +14,13 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.records import json_bytes, load_json, read_json
 from lurker_lab.common.source import package_tools
+from lurker_lab.common.transport.jobs import birth_signature
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.interfaces.private_cleanup import grant_directories, private_payload
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.packages.retained_host import RELEASE_GRANTS, late_exit_program, recorded_grants
-from lurker_lab.suites.resources import commands_closed, release_recorded_trees, retained_grant
+from lurker_lab.suites.resources import CaseResources, commands_closed, release_recorded_trees, retained_grant
 
 
 def confirm_exit(work, terminal):
@@ -47,6 +49,27 @@ class ResourceTests(unittest.TestCase):
                 (payload / 'secret-name').write_text('secret-bytes')
                 action(case)
         return self.case.run(lambda case: execute_child(case, procedure), report_script_errors=True)
+
+    def test_grant_tracks_the_current_executor_across_a_planned_reboot(self):
+        case = self.case
+        original = CaseResources(case, {'identity': SimpleNamespace(boot='first')})
+        original.finish(complete=False, reboot=True)
+        checkpoint = case.checkpoint()
+        saved = read_json(self.journal)
+        self.assertEqual((saved['phase'], saved['round'], saved['boot_id']), ('reboot', 'control', 'first'))
+        self.assertEqual(saved['executor_pid'], os.getpid())
+        self.assertEqual(saved['executor_started'], birth_signature(os.getpid(), 'UTC'))
+        self.assertEqual(saved['deadline'], case.plan['deadline'])
+        self.assertLessEqual(case.started, saved['updated'])
+        resumed = Case(case.plan, case.planned, case.recipe, case.plan_sha256, case.result_root,
+                       case.work.parent, checkpoint=checkpoint)
+        with patch('lurker_lab.suites.resources.executor_started', return_value='second-start'):
+            CaseResources(resumed, {'identity': SimpleNamespace(boot='second')})
+        current = read_json(self.journal)
+        self.assertEqual(current['owner'], saved['owner'])
+        self.assertEqual(current['executor_started'], 'second-start')
+        self.assertEqual((current['phase'], current['boot_id']), ('active', 'second'))
+        self.assertLessEqual(saved['updated'], current['updated'])
 
     def test_workload_receipt_is_not_a_second_command(self):
         root = self.work / 'mounted-write'

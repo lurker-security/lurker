@@ -47,7 +47,7 @@ class NetBSDCgdMetadataCaseTests(unittest.TestCase):
         recipe = netbsd_cgd_metadata_recipe()
         row = {"host": "netbsd", "key": recipe["key"], "recipe_sha256": hashlib.sha256(json_bytes(recipe)).hexdigest(),
                "assertions": [check["id"] for check in recipe["assertions"]]}
-        case = Case({"deadline": utc_text(utc_now() + timedelta(seconds=600))}, row, recipe, "a" * 64,
+        case = Case({"round": "control", "deadline": utc_text(utc_now() + timedelta(seconds=600))}, row, recipe, "a" * 64,
                     root / "result", root / "work")
         identity = SimpleNamespace(uid=os.getuid(), system="NetBSD")
         inputs = SimpleNamespace(environment={})

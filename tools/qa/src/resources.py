@@ -1,13 +1,16 @@
 """Grants and release checks owned by one host executor."""
 
+from functools import cache
 import hashlib
 import os
 from pathlib import Path
 import stat
 from types import SimpleNamespace
 
+from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import atomic_json, bounded_regular_file, json_bytes, load_json
+from lurker_lab.common.transport.jobs import birth_signature
 from .interfaces.private_cleanup import TREES, cleanup_private_trees, record_release
 
 
@@ -133,6 +136,12 @@ def release_recorded_trees(*, sha256, after_boot=False, **grant):
     return proof
 
 
+@cache
+def executor_started(pid):
+    """Read the executor start time once per worker, including a reboot continuation."""
+    return birth_signature(pid, 'UTC')
+
+
 class CaseResources:
     def __init__(self, case, context):
         self.case = case
@@ -157,12 +166,16 @@ class CaseResources:
                 raise ValueError('Reboot grant differs from the original case')
         elif os.path.lexists(self.path):
             raise ValueError('Case resources already have a grant')
+        identity = (context or {}).get('identity')
+        self.record.update(round=case.plan['round'], deadline=case.plan['deadline'],
+                           boot_id=getattr(identity, 'boot', None), executor_pid=os.getpid(),
+                           executor_started=executor_started(os.getpid()))
         self.save('active')
 
     def save(self, phase):
         if directory_id(self.case.work) != self.binding['work']:
             raise ValueError('The case directory changed')
-        self.record['phase'] = phase
+        self.record.update(phase=phase, updated=utc_text(utc_now()))
         atomic_json(self.path, self.record)
 
     def grant(self, names):
