@@ -24,7 +24,7 @@ from lurker_lab.common.formats.macos_app import (
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 
 RELEASE = inputs("macos-filesystems", ROOT)
-SCRIPTS = ROOT / "tools/environment/scripts"
+SCRIPTS = ROOT / "tools/environment/src/builders"
 
 
 def run(directory, *command, env=None):

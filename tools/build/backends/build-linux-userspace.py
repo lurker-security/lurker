@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/common/scripts"))
+sys.path.insert(0, str(ROOT / "tools/common/src/lurker_lab/common"))
 try:
     from linux_sources import SOURCES, SOURCE_ARCHIVE_SHA256, prepare, run
 finally:

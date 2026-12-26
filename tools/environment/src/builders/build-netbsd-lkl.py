@@ -15,7 +15,7 @@ import sys
 import tarfile
 import time
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import fetch_pinned
@@ -238,7 +238,7 @@ def build_refuse_bridge(cache, output, timeout):
     if patch.is_symlink() or digest(patch) != REFUSE_PATCH_SHA256:
         raise RuntimeError("Diagnostic ReFUSE patch checksum differs")
     # Build from the same checked sources and access policy as the private package.
-    spec = importlib.util.spec_from_file_location("native_fuse_inputs", ROOT / "tools/environment/scripts/build-netbsd-fuse-prerequisite.py")
+    spec = importlib.util.spec_from_file_location("native_fuse_inputs", ROOT / "tools/environment/src/builders/build-netbsd-fuse-prerequisite.py")
     base = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(base)
     if base.PATCH.is_symlink() or digest(base.PATCH) != base.PATCH_SHA256:

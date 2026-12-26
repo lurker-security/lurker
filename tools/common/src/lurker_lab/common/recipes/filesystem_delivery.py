@@ -68,7 +68,7 @@ def stage_freebsd(prefix, source):
     root = Path(installed["manifest"]).parent
     record = read_json(root / "host-tool.json")
     release = source.dependency(role)
-    builder = "tools/environment/scripts/build-freebsd-lkl.py"
+    builder = "tools/environment/src/builders/build-freebsd-lkl.py"
     if (any(record.get(key) != value for key, value in release.items())
             or record["guardian_protocol"] != "freebsd-lkl-guardian-5" or installed["sha256"] != record["binary_sha256"]):
         raise ValueError("installed FreeBSD guardian differs from the selected release")

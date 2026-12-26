@@ -19,7 +19,7 @@ import tarfile
 import time
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 DEPENDENCIES = ROOT / "tools/common/src/lurker_lab/common/dependencies"
 LKL = json.loads((DEPENDENCIES / "linux-filesystem.json").read_bytes())["lkl"]
 ELF_HEADER = json.loads((DEPENDENCIES / "glibc-elf.json").read_bytes())

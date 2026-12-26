@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts/build-netbsd-fuse-prerequisite.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "src/builders/build-netbsd-fuse-prerequisite.py"
 spec = importlib.util.spec_from_file_location("netbsd_fuse_builder", SCRIPT)
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)

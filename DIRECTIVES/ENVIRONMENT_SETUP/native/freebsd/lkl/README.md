@@ -18,7 +18,7 @@ Build as an ordinary user on FreeBSD amd64 with the port's native GCC,
 binutils, GNU make, GNU bc, GNU stat, GNU sed, Bison, Python and FUSE 2 headers:
 
 ```sh
-python3 tools/environment/scripts/build-freebsd-lkl.py --guardian \
+python3 tools/environment/src/builders/build-freebsd-lkl.py --guardian \
   --work-dir /absolute/user-owned/build/lkl \
   --output /absolute/user-owned/output/lkl
 ```

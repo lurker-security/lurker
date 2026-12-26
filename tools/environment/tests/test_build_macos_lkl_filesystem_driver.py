@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 SPEC = importlib.util.spec_from_file_location(
-    "macos_lkl_builder", (Path(__file__).parents[1] / "scripts/build-macos-lkl-filesystem-driver.py"))
+    "macos_lkl_builder", (Path(__file__).parents[1] / "src/builders/build-macos-lkl-filesystem-driver.py"))
 builder = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(builder)
 

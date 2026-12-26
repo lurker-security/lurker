@@ -12,8 +12,8 @@ import tarfile
 import tempfile
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[3]
-DEPENDENCIES = ROOT / "tools/common/src/lurker_lab/common/dependencies"
+ROOT = Path(__file__).resolve().parents[5]
+DEPENDENCIES = Path(__file__).resolve().with_name("dependencies")
 FILESYSTEM = json.loads((DEPENDENCIES / "linux-filesystem.json").read_bytes())
 ARCHIVES = {"lkl": FILESYSTEM["lkl"]}
 PATCHES = FILESYSTEM["patches"].copy()

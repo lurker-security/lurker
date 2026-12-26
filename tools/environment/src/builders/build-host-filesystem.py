@@ -19,11 +19,11 @@ import tempfile
 import time
 from types import SimpleNamespace
 
-ROOT = Path(__file__).resolve().parents[3] / 'lurker'
+ROOT = Path(__file__).resolve().parents[4] / 'lurker'
 
 
 def source_builder():
-    script = ROOT.parent / 'tools/common/scripts/linux_sources.py'
+    script = ROOT.parent / 'tools/common/src/lurker_lab/common/linux_sources.py'
     return SimpleNamespace(**runpy.run_path(str(script)))
 
 

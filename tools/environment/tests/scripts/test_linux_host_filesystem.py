@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[4]
-spec = importlib.util.spec_from_file_location('host_filesystem', Path(__file__).resolve().parents[2] / 'scripts/build-host-filesystem.py')
+spec = importlib.util.spec_from_file_location('host_filesystem', Path(__file__).resolve().parents[2] / 'src/builders/build-host-filesystem.py')
 host = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(host)
 
@@ -71,9 +71,9 @@ class RetainedHostDriver(unittest.TestCase):
 
     def test_export_reuses_compressed_downloads_and_loads_without_the_lab_or_veracrypt(self):
         checkout = self.output / 'checkout'
-        builder = 'tools/environment/scripts/build-host-filesystem.py'
+        builder = 'tools/environment/src/builders/build-host-filesystem.py'
         manifest = 'tools/common/src/lurker_lab/common/dependencies/linux-filesystem.json'
-        recipe = {builder, manifest, 'tools/common/scripts/linux_sources.py',
+        recipe = {builder, manifest, 'tools/common/src/lurker_lab/common/linux_sources.py',
                   'lurker/native/linux/userspace/patches/lkl.patch',
                   'lurker/native/linux/userspace/patches/host-io-error.patch'}
         for relative in recipe:

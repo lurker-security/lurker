@@ -96,7 +96,7 @@ def veracrypt_inputs(system):
     common = ["tools/common/src/lurker_lab/common/dependencies/veracrypt.json",
               "tools/common/src/lurker_lab/common/recipes/veracrypt.py", "lurker/native/shared/veracrypt"]
     if system == "Linux":
-        return common + ["tools/build/backends/build-linux-userspace.py", "tools/common/scripts/linux_sources.py",
+        return common + ["tools/build/backends/build-linux-userspace.py", "tools/common/src/lurker_lab/common/linux_sources.py",
                 "tools/build/backends/linux_wx.py",
                 "tools/build/backends/linux_private_elf.py", "lurker/native/linux/userspace"]
     return common + ["tools/build/backends/build-bsd-backends.py", "lurker/native/shared/bsd-veracrypt"]
@@ -207,14 +207,14 @@ def recipe(args, system, selected, artifacts, cache, work, module):
         exported = work / "linux-filesystem"
         installed = module.filesystem_delivery.LINUX_PROGRAM.resolve().parent
         stages.insert(0, ("linux-filesystem", [
-            python, str(ROOT / "tools/environment/scripts/build-host-filesystem.py"),
+            python, str(ROOT / "tools/environment/src/builders/build-host-filesystem.py"),
             "--verify-output", str(installed), "--source-dir", str(cache.parents[1] / "downloads"),
             "--release-sources", str(exported)]))
         stage += ["--filesystem-sources", str(exported)]
     if system == "NetBSD":
         providers = work / "netbsd-fuse"
         stages.append(("netbsd-providers", [
-            python, str(ROOT / "tools/environment/scripts/build-netbsd-fuse-prerequisite.py"),
+            python, str(ROOT / "tools/environment/src/builders/build-netbsd-fuse-prerequisite.py"),
             "--private", "--cache", str(cache / "netbsd-sources"), "--output", str(providers)]))
         stage += ["--netbsd-fuse", str(providers)]
     if not args.cli_only:

@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 
-SCRIPT = Path(__file__).parents[1] / "scripts/build-linux-apfs.py"
+SCRIPT = Path(__file__).parents[1] / "src/builders/build-linux-apfs.py"
 SPEC = importlib.util.spec_from_file_location("build_linux_apfs", SCRIPT)
 APFS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(APFS)

@@ -1064,7 +1064,7 @@ def stage_netbsd_providers(prefix, directory, source):
         fail("NetBSD requires the private FUSE build (--netbsd-fuse)")
     root = safe_root(directory)
     manifest = json_file(root / "manifest.json")
-    builder = "tools/environment/scripts/build-netbsd-fuse-prerequisite.py"
+    builder = "tools/environment/src/builders/build-netbsd-fuse-prerequisite.py"
     recipe = json.loads(source.read("tools/common/src/lurker_lab/common/dependencies/netbsd-fuse.json"))
     original = recipe["sources"] | recipe["relay_sources"]
     patched = recipe["patched"] | recipe["relay_patched"]

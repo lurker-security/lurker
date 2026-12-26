@@ -20,7 +20,10 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
     if identity.system != "Linux":
         raise ValueError("the Linux host filesystem recipe requires a native Linux host")
     if apply:
-        key, inputs = fingerprint(source, RECIPE, context)
+        recipe = RECIPE
+        if not (Path(source) / BUILDER).is_file():
+            recipe = ("tools/environment/scripts/build-host-filesystem.py", "tools/common/scripts/linux_sources.py", *RECIPE[2:])
+        key, inputs = fingerprint(source, recipe, context)
     else:
         key = expected.get("fingerprint") if expected else None
         inputs = expected.get("inputs") if expected else None
@@ -49,7 +52,7 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
             observed = {"free_bytes": available, "required_bytes": RESERVE, "path": roots["cache_root"]}
             return [], capability("host.linux-filesystem", {"protocol": 5}, observed, False,
                                   "Provide 10 GiB free in the host prerequisite cache."), record
-        builder = Path(source) / BUILDER
+        builder = Path(source) / recipe[0]
         python = host.tools["python"]
         proof = {"fingerprint": key, "inputs": inputs, "source": source_record, "operation": lock["operation"]}
         state = directory / "build.json"

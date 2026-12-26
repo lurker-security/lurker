@@ -13,7 +13,7 @@ import time
 
 SCRIPT = Path(__file__).resolve()
 NATIVE = SCRIPT.parents[4] / "lurker/native/openbsd/lkl"
-CONTROLLER = SCRIPT.parents[2] / "scripts/build-openbsd-lkl.py"
+CONTROLLER = SCRIPT.parents[2] / "src/builders/build-openbsd-lkl.py"
 CONTROLS = ("caller", "abi", "credential", "disk", "shutdown")
 
 

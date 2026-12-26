@@ -47,10 +47,10 @@ class LinuxFilesystemTests(unittest.TestCase):
     def test_checkout_includes_the_driver_builder_and_source_helper_in_its_cache_key(self):
         source = Path(__file__).resolve().parents[3]
         _, inputs = fingerprint(source, RECIPE, {})
-        self.assertIn("tools/environment/scripts/build-host-filesystem.py", inputs["files"])
+        self.assertIn("tools/environment/src/builders/build-host-filesystem.py", inputs["files"])
         self.assertIn(f"{DIRECTORY}/linux-filesystem.json", inputs["files"])
         self.assertNotIn("lurker/native/linux/userspace/patches/veracrypt.patch", inputs["files"])
-        self.assertIn("tools/common/scripts/linux_sources.py", inputs["files"])
+        self.assertIn("tools/common/src/lurker_lab/common/linux_sources.py", inputs["files"])
         self.assertIn("lurker/native/linux/userspace/patches/lkl.patch", inputs["files"])
 
     def test_success_releases_only_the_new_source_and_object_tree(self):

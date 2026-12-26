@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common/src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "common/src"))
 from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.recipes.linux_experimental import prepare_sources, publish
 

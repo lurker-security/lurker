@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 
-SCRIPT = Path(__file__).parents[1] / "scripts/build-linux-hammer2.py"
+SCRIPT = Path(__file__).parents[1] / "src/builders/build-linux-hammer2.py"
 SPEC = importlib.util.spec_from_file_location("build_linux_hammer2", SCRIPT)
 HAMMER2 = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(HAMMER2)

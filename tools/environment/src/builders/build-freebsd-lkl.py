@@ -19,7 +19,7 @@ import urllib.request
 SCRIPT = Path(__file__).resolve()
 # The shipped sources can be rebuilt directly, without fetching the port again.
 BUNDLE = SCRIPT.parent if SCRIPT.parent.name == "sources" else None
-ROOT = BUNDLE or SCRIPT.parents[3] / "lurker"
+ROOT = BUNDLE or SCRIPT.parents[4] / "lurker"
 RELEASE_FILE = (BUNDLE / "freebsd-guardian.json" if BUNDLE else
                 ROOT.parent / "tools/common/src/lurker_lab/common/dependencies/freebsd-guardian.json")
 RELEASE = json.loads(RELEASE_FILE.read_bytes())

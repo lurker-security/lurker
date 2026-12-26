@@ -93,12 +93,12 @@ build as the login user with the running stable kernel's headers and Cargo.
 workspace=/srv/build/lurker/workspace
 out="$workspace/packages"
 export CARGO_HOME="$workspace/cache/cargo" TMPDIR="$workspace/tmp"
-python3 tools/environment/scripts/build-linux-hammer2.py \
+python3 tools/environment/src/builders/build-linux-hammer2.py \
   --cache "$workspace/cache/lurker/downloads" --output "$out/hammer2"
 tar -czf "$out/linux-hammer2-$(uname -r).tgz" -C "$out" hammer2
 ```
 
-The [builder](../../../tools/environment/scripts/build-linux-hammer2.py)
+The [builder](../../../tools/environment/src/builders/build-linux-hammer2.py)
 checks the module against the running kernel and formats a disposable image.
 Ship the complete directory with its sources, notices and manifest.
 Use the bundle only on its recorded kernel and architecture.
