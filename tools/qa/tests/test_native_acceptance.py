@@ -17,10 +17,16 @@ class NativeSequenceTests(unittest.TestCase):
         self.config = root / "site.toml"
         self.config.write_bytes(b"test")
         self.packages = release(root / "packages", SUFFIX)
-        self.enterContext(patch.object(acceptance, "files")).return_value.joinpath.return_value.is_file.return_value = True
         self.enterContext(patch.object(acceptance, "tools_identity", return_value={"commit": "a"*40}))
         self.enterContext(patch.object(acceptance, "load_site", return_value=SimpleNamespace(roots={"test_root": self.output, "package_root": self.packages.parent})))
         self.calls = []
+
+    def test_invokes_checkout_launcher(self):
+        folder = self.config.parent
+        with patch.object(acceptance.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+            acceptance.invoke(folder, "round", ["all", "--config", self.config])
+        launcher = Path(__file__).resolve().parents[1] / "lurker_test.py"
+        self.assertEqual(run.call_args.args[0], [str(launcher), "all", "--config", str(self.config)])
 
     def simulate(self, folder, label, args):
         self.calls.append(label)

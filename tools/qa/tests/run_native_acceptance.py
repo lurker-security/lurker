@@ -1,11 +1,14 @@
-"""Run the fixed package-only acceptance sequence with an installed suite."""
+#!/usr/bin/env python3
+"""Run package-only acceptance with the QA launcher from this checkout."""
 
 import argparse
-from importlib.resources import files
 import os
 from pathlib import Path
 import subprocess
 import sys
+
+QA = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(QA.parent / "common/src"))
 
 from lurker_lab.common.layout import prepare_layout, qa_base
 from lurker_lab.common.inventory import HOST_IDS, add_site_argument, load_site
@@ -19,7 +22,7 @@ from lurker_lab.suites.snapshots import exit_code
 
 
 def invoke(folder, label, args):
-    argv = [str(Path(sys.executable).with_name("lurker-test")), *map(str, args)]
+    argv = [str(QA / "lurker_test.py"), *map(str, args)]
     with (folder / (label + ".log")).open("xb") as log, (folder / (label + ".err")).open("xb") as err:
         code = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=err).returncode
     atomic_json(folder / (label + ".json"), {"argv": argv, "exit": code})
@@ -29,8 +32,7 @@ def invoke(folder, label, args):
 
 
 def run(config, build):
-    if not files("lurker_lab").joinpath("_build.json").is_file():
-        raise ValueError("use the installed wheel outside the checkout")
+    suite = tools_identity("qa")["commit"]
     site = load_site(config, package_qa=True)
     prepare_layout(site.roots)
     root = private_directory(qa_base(site))
@@ -38,7 +40,6 @@ def run(config, build):
         raise ValueError("native acceptance requires a fresh output root")
     folder = root / "acceptance"
     folder.mkdir(mode=0o700)
-    suite = tools_identity()["commit"]
     assignments, _ = read_release(release_path(site.roots["package_root"], build), HOST_IDS)
     atomic_json(folder / "assignments.json", assignments)
     code = invoke(folder, "round", ["all", "--config", config, "--build", build])
