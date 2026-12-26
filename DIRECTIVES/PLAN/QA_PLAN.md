@@ -8,7 +8,7 @@ See revision `8db0ad243` for the earlier checks.
 
 ## Case ownership and recovery
 
-- [ ] Check A02 with empty and populated session lists. Protect user data.
+- [x] Check A02 with empty and populated session lists. Protect user data.
 - [ ] Record the case sessions, executor identity, times and release
   state in the host resource record.
 - [ ] Check for abandoned work at startup. Reuse the release procedure.

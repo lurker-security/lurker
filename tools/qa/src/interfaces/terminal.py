@@ -12,6 +12,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.common.commands import command_environment, utc_now, utc_text
 from lurker_lab.suites.schema import digest, integer, sequence, text, timestamp
 from .generated_passphrase import PASSPHRASES
+from .session_output import SESSION_LISTS
 from .terminal_worker import WITHHELD_LOG, output_options, redact
 from .terminal_credentials import TERMINAL_INPUT_ERROR, encode_terminal_credentials
 from lurker_lab.suites.storage.storage_commands import storage_cli_command
@@ -123,6 +124,8 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
                 (result.get('protocol_valid') is True and bool(result.get('exit'))) or exited_during_prompts(result))
     if output_profile in PASSPHRASES and valid:
         valid = type(result.get('generated_passphrase_valid')) is bool
+    if output_profile in SESSION_LISTS and valid:
+        valid = type(result.get('session_list_valid')) is bool
     if output_profile == 'tcrypt-header' and valid:
         header = result.get('tcrypt_header')
         checks = result.get('tcrypt_checks')
@@ -148,6 +151,8 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         result.setdefault('diagnostics', {name: None for name in options['diagnostics']})
         if output_profile in PASSPHRASES:
             result.setdefault('generated_passphrase_valid', False)
+        if output_profile in SESSION_LISTS:
+            result.setdefault('session_list_valid', False)
         if output_profile == 'tcrypt-header':
             result.setdefault('tcrypt_header', None)
     if not result["retained"]:

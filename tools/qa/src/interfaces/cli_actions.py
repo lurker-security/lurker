@@ -9,7 +9,6 @@ import secrets
 import stat
 
 from lurker_lab.suites.cases import matches_recipe
-from lurker_lab.suites.storage.storage_inventory import idle_session_tracking
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, load_json
 from lurker_lab.suites.file_crypto.cms_certificates import native_command
 from lurker_lab.suites.file_crypto.cms_selection import select_provider, verified_selection
@@ -61,8 +60,8 @@ def _signature_steps(wrong_signer):
 # label checks a file or a resource. Only comparisons enter the report.
 PROFILES = {
     "session": ("none", (
-        ("list-text", 0, {"line": "No active sessions."}),
-        ("list-json", 0, {"line": "[]"}),
+        ("list-text", 0),
+        ("list-json", 0),
         ("status-unknown", 1, "Target is untracked."),
     )),
     "age-benchmark": ("age", (("benchmark-json", 0), "one-file-round-trip")),
@@ -131,8 +130,11 @@ def cli_action_recipes(host):
                 diagnostics[label]["gnupg-packet-policy"] = "Only public-key-only GnuPG messages support --add."
             if label == "encrypt-original" and backend == "openssl":
                 diagnostics[label].update(CMS_FAILURES)
-            checks.append(assertion(label, {"status": "completed", "protocol_valid": True, "exit": code,
-                                            "diagnostics": {key: key.startswith("text-") for key in diagnostics[label]}}))
+            expected = {"status": "completed", "protocol_valid": True, "exit": code,
+                        "diagnostics": {key: key.startswith("text-") for key in diagnostics[label]}}
+            if label in ("list-text", "list-json"):
+                expected["session_list_valid"] = True
+            checks.append(assertion(label, expected))
         checks.extend((assertion("installed-source-unchanged"), assertion("cleanup-complete")))
         recipes.append({
             "schema": 1, "id": "A02", "host": host, "suite": "smoke", "key": "/".join(parts),
@@ -147,6 +149,8 @@ def cli_action_recipes(host):
 
 def _check_result(case, label, result):
     observed = {name: result[name] for name in ("status", "protocol_valid", "exit", "diagnostics")}
+    if "session_list_valid" in result:
+        observed["session_list_valid"] = result["session_list_valid"]
     case.check(label, observed, argv=result["argv"], exit_value=result["exit"], duration_ms=result["duration_ms"],
                log=result["published_log"], failure_reason="timeout" if result["status"] == "timeout" else "assertion")
 
@@ -469,10 +473,11 @@ def cli_actions(case, inputs, identity, state):
     environment = private_environment(case, inputs)
     with private_payload(case) as payload:
         if variant == "session":
-            idle_session_tracking(case, identity, "session-tracking-before", required=True)
-            for label, args in (("list-text", []), ("list-json", ["list", "--json"]),
-                                ("status-unknown", ["status", str(payload / "absent"), "--json"])):
-                result = case.private_operation(label, [binary, "session", *args], case.work, environment, inputs)
+            for label, args, profile in (("list-text", [], "session-text"),
+                                         ("list-json", ["list", "--json"], "session-json"),
+                                         ("status-unknown", ["status", str(payload / "absent"), "--json"], None)):
+                result = case.private_operation(label, [binary, "session", *args], case.work, environment, inputs,
+                                                output_profile=profile)
                 _check_result(case, label, result)
         elif variant == "age-benchmark":
             path = payload / "benchmark"

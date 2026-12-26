@@ -24,6 +24,7 @@ from lurker_lab.suites.storage.storage_commands import storage_cli_command
 from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt, visible_terminal_text
 from .terminal_credentials import PASSPHRASE_ENTRY, decode_terminal_credentials
 from .generated_passphrase import PASSPHRASES, generated_passphrase_valid
+from .session_output import SESSION_LISTS, valid_session_list
 from lurker_lab.suites.storage.tcrypt_header import tcrypt_header_profile
 from lurker_lab.suites.storage.veracrypt_device_confirmation import QUICK_FORMAT_PROMPT, verify_veracrypt_quick_format_loop
 
@@ -35,7 +36,7 @@ WITHHELD_LOG = b'Native command output is withheld for this private-file case.\n
 def output_options(withhold_output, diagnostics, output_profile=None):
     if type(withhold_output) is not bool:
         raise ValueError('terminal output policy must be Boolean')
-    if output_profile is not None and (not withhold_output or output_profile not in (*PASSPHRASES, 'tcrypt-header')):
+    if output_profile is not None and (not withhold_output or output_profile not in (*PASSPHRASES, *SESSION_LISTS, 'tcrypt-header')):
         raise ValueError('private terminal observation requires withheld output and its fixed profile')
     if not withhold_output:
         if diagnostics not in (None, {}):
@@ -187,7 +188,11 @@ def serve(root, credentials):
                 if any(secret in transcript for secret in secrets):
                     failure = "credential-exposed"
                     break
-                event, consumed = terminal_prompt(transcript, consumed, prompts, supplied, pending,matcher)
+                # Paths in a listing can contain words such as sudo. No input is sent.
+                if options.get('output_profile') in SESSION_LISTS and not prompts:
+                    event = 'waiting'
+                else:
+                    event, consumed = terminal_prompt(transcript, consumed, prompts, supplied, pending, matcher)
                 if event not in {'prompt','waiting'}:
                     failure = event
                     break
@@ -334,6 +339,9 @@ def serve(root, credentials):
         if options.get('output_profile') in PASSPHRASES:
             result['generated_passphrase_valid'] = bool(not failure and child_status is not None and eof
                                                        and generated_passphrase_valid(transcript, options['output_profile']))
+        if options.get('output_profile') in SESSION_LISTS:
+            result['session_list_valid'] = (not failure and result['exit'] == 0 and eof
+                                            and valid_session_list(visible_terminal_text(transcript), options['output_profile']))
         if options.get('output_profile') == 'tcrypt-header':
             checks = {}
             valid_read = not failure and result['exit'] == 0 and eof

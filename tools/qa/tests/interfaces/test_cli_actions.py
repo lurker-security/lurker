@@ -23,7 +23,8 @@ from lurker_lab.suites.schema import plan_row
 CLI = r'''import os,sys
 from pathlib import Path
 action, *args = sys.argv[1:]
-print('private-test-content', file=sys.stderr)
+if action != 'session' or args[:1] == ['status']:
+    print('private-test-content', file=sys.stderr)
 if action == 'session':
     if not args:
         print('No active sessions.')
@@ -232,7 +233,7 @@ class ActionTests(unittest.TestCase):
         cls.archive = Path(temporary.name) / "tools.zip"
         cls.archive_sha256 = package_tools(cls.archive)["sha256"]
 
-    def execute(self, variant, script=CLI, *, idle=True, provider=True):
+    def execute(self, variant, script=CLI, *, provider=True):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -266,7 +267,7 @@ class ActionTests(unittest.TestCase):
                 patch.object(actions, "GnuPGRecipients", PrivateKeyrings), \
                 patch.object(actions, "secrets", SimpleNamespace(token_urlsafe=lambda _: "private-test-content")), \
                 patch("lurker_lab.suites.storage.storage_inventory.PlatformAdapter.session_tracking",
-                      return_value="empty" if idle else "occupied"):
+                      side_effect=AssertionError("A02 must use the CLI")):
             result = case.run(lambda current: actions.cli_actions(current, inputs, identity, {}))
         self.assertEqual(result["cleanup"], "clean")
         self.assertFalse(any((case.work / name).exists() for name in ("payload", "tmp", "home")))
@@ -291,9 +292,25 @@ class ActionTests(unittest.TestCase):
     def test_sessions_on_idle_host(self):
         self.assertEqual(self.execute("session")["status"], "PASS")
 
-    def test_sessions_do_not_reconcile_an_active_directory(self):
-        result = self.execute("session", "raise AssertionError()", idle=False)
-        self.assertEqual((result["status"], len(result["steps"])), ("BLOCKED", 1))
+    def test_populated_session_lists_stay_private(self):
+        rows = [{"state": "Mounted", "kind": "Directory", "method": "CryFS",
+                 "source_path": "/private-test-content with spaces", "mountpoint": "/private-test-content sudo"},
+                {"state": "Opened (Suspended)", "kind": "Vault", "method": "LUKS2",
+                 "source_path": "/private-test-content.img", "mountpoint": None}]
+        text = ("STATE               KIND       METHOD       SOURCE  MOUNTPOINT\n"
+                "Mounted             Directory  CryFS        /private-test-content with spaces  /private-test-content sudo\n"
+                "Opened (Suspended)  Vault      LUKS2        /private-test-content.img  —")
+        script = CLI.replace("'No active sessions.'", repr(text)).replace("'[]'", repr(json_bytes(rows).decode()))
+        self.assertEqual(self.execute("session", script)["status"], "PASS")
+        rows[0]["mountpoint"] = None
+        malformed = script.replace("Mounted", "Opened", 1)
+        self.assertEqual(self.execute("session", malformed)["steps"][-1]["id"], "list-text")
+        malformed = CLI.replace("'[]'", repr(json_bytes(rows).decode()))
+        self.assertEqual(self.execute("session", malformed)["steps"][-1]["id"], "list-json")
+
+    def test_unknown_session_requires_the_exact_refusal(self):
+        result = self.execute("session", CLI.replace("Target is untracked.", "Something went wrong."))
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "status-unknown"))
 
     def test_unexpected_session_list_fails(self):
         result = self.execute("session", CLI.replace("print('[]')", "print('{}')"))

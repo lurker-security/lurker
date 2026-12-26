@@ -384,9 +384,11 @@ exit for that mount only. A later mount requires a new observation.
 If the child stops before close, the executor checks the original session
 before it issues a cleanup command. It never repeats a recorded close.
 
-The platform adapter checks the session directory before the CLI lists
-sessions. It permits an absent or empty private directory. A failed
-query blocks the list. Use the login account's
+Run A02 with empty or populated session lists. Check the text table and
+JSON rows in memory. Only the check results enter the report. Use a
+missing target in the private case directory for the status check.
+The CLI can remove stale entries during normal session listing.
+Use the login account's
 `~/.lurker/run/` and `~/.lurker/session/` on every system. Cases keep a
 private process `HOME` for their other inputs. The executor only observes
 the app directories. It never creates them or changes their permissions.

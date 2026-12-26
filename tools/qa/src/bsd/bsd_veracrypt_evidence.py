@@ -1,11 +1,11 @@
 """Match the original installed BSD VeraCrypt session and its native filesystem."""
 
-import json
 import re
 
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_VERACRYPT_MOUNTS, dragonfly_veracrypt_mount_pattern
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from lurker_lab.suites.freebsd.freebsd_zfs_identity import FREEBSD_VAULT_ZFS_POOL
+from lurker_lab.suites.interfaces.session_output import session_rows
 from lurker_lab.suites.storage.mounted_identity import mount_unescape
 from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 
@@ -14,24 +14,7 @@ VERACRYPT_AUXILIARY = r'/tmp/\.veracrypt_aux_mnt-[a-f0-9]{32}'
 
 
 def native_session_listing(output):
-    if type(output) is not bytes or not 0 < len(output) <= 1024**2 or b'\0' in output:
-        raise ValueError('Native volume list is absent or exceeds its bound')
-    rows = json.loads(output.decode('utf-8', 'strict'))
-    if not isinstance(rows, list):
-        raise ValueError('Expected the full session list')
-    entries = []
-    for row in rows:
-        if not isinstance(row, dict) or row.get('state') not in ('Mounted', 'Opened', 'Mounted (Suspended)', 'Opened (Suspended)'):
-            raise ValueError('Unknown native session state')
-        source, target = row.get('source_path'), row.get('mountpoint')
-        if (not isinstance(source, str) or not source.startswith('/') or
-                (target is not None and (not isinstance(target, str) or not target.startswith('/'))) or
-                row['state'].startswith('Mounted') != (target is not None)):
-            raise ValueError('Invalid native session paths')
-        entries.append((source, target or ''))
-    if len(entries) != len(set(entries)):
-        raise ValueError('Repeated native session')
-    return sorted(entries)
+    return sorted((row['source_path'], row.get('mountpoint') or '') for row in session_rows(output))
 
 
 def owned_native_session(before, after, source, target):
