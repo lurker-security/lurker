@@ -135,8 +135,9 @@ class FailedFolderChecks(unittest.TestCase):
         self.commands = Mock()
         self.commands.check_output.side_effect = [self.identity, ""]
         self.probe = Mock(side_effect=ProcessLookupError)
+        self.group = Mock(side_effect=ProcessLookupError)
         scope.update(Path=lambda p: cli if p == "/usr/local/bin/lurker" else Path(p),
-                     os=SimpleNamespace(getuid=os.getuid, kill=self.probe), sha256_file=lambda p: "verified",
+                     os=SimpleNamespace(getuid=os.getuid, kill=self.probe, killpg=self.group), sha256_file=lambda p: "verified",
                      case_sessions=self.sessions, subprocess=self.commands)
         self.close = scope["close_failed_mount"]
 
@@ -157,6 +158,14 @@ class FailedFolderChecks(unittest.TestCase):
         self.assertTrue(self.close(self.request)["closed"])
         self.assertEqual(self.commands.run.call_args.args[0], ["/sbin/umount", self.request["point"]])
         self.assertEqual(self.probe.call_count, 2)
+        self.group.assert_called_once_with(self.request["profile"][1], 0)
+
+    def test_live_profile_group_prevents_unmount_after_wrapper_exit(self):
+        self.set_profile()
+        self.group.side_effect = None
+        with self.assertRaisesRegex(ValueError, "group is still active"):
+            self.close(self.request)
+        self.commands.run.assert_not_called()
 
     def test_profile_cannot_close_a_changed_mount_or_live_process(self):
         for change in ("session", "writable", "live"):
