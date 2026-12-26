@@ -14,7 +14,7 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Use one QA launcher. Move the inventory command and test data.
 - [x] Keep the native components that the executor needs. Remove the
   standalone QA scripts and their private unit tests.
-- [ ] Verify the commands, worker archives, case selections and references.
+- [x] Verify the commands, worker archives, case selections and references.
 
 ## CLI scope reduction
 
