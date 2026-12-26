@@ -19,14 +19,8 @@ def stop_requested(job, request):
     return marker == worker_marker(request)
 
 
-def stop_worker(job, request_sha256, tools_sha256, plan_sha256, host):
-    """Check the original claim on the host. Never use a process name or PID."""
-    from lurker_lab.common.source import private_directory
-
-    job = Path(job)
-    if not job.is_dir() or job.is_symlink():
-        return False
-    private_directory(job)
+def worker_request(job, request_sha256, tools_sha256, plan_sha256, host):
+    """Match the original host dispatch before abort or recovery."""
     raw = bounded_regular_file(job / "request.json", 1024 * 1024)
     request = load_json(raw)
     claim = load_json(bounded_regular_file(job / "claim.json", 1024))
@@ -35,7 +29,19 @@ def stop_worker(job, request_sha256, tools_sha256, plan_sha256, host):
             or request["host"]["id"] != host or request["identity"]["host_id"] != host
             or claim != dict(token=request["token"], request_sha256=request_sha256,
                              tools_sha256=tools_sha256, module="lurker_lab.suites.worker")):
-        raise ValueError("The stop request differs from the worker claim.")
+        raise ValueError("The request differs from the worker claim.")
+    return request
+
+
+def stop_worker(job, request_sha256, tools_sha256, plan_sha256, host):
+    """Check the original claim on the host. Never use a process name or PID."""
+    from lurker_lab.common.source import private_directory
+
+    job = Path(job)
+    if not job.is_dir() or job.is_symlink():
+        return False
+    private_directory(job)
+    request = worker_request(job, request_sha256, tools_sha256, plan_sha256, host)
     if not stop_requested(job, request):
         atomic_json(job / "abort.json", worker_marker(request))
     return True

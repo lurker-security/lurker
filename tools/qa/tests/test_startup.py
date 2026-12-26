@@ -1,0 +1,126 @@
+"""Use a frozen QA plan and a stopped process. Do not install or start the product."""
+
+import os
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.inventory import Host
+from lurker_lab.common.layout import qa_directory
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.common.source import private_directory
+from lurker_lab.common.transport.collection_lock import collection_lock
+from lurker_lab.common.transport.guest_reboot import owner_record
+from lurker_lab.common.transport.jobs import start_worker
+from lurker_lab.suites.cases import Case
+from lurker_lab.suites.inputs_transfer import unpack_inputs
+from lurker_lab.suites.planning.execution_order import execution_order
+from lurker_lab.suites.qa_planner import prepare_qa
+from lurker_lab.suites.resources import CaseResources
+from lurker_lab.suites.startup import settle_job
+from release_fixture import BUILD, release
+import test_planner
+import test_worker
+
+
+class StartupTests(unittest.TestCase):
+    def setUp(self):
+        control = test_worker.NativeWorkerControlTests()
+        control.setUp()
+        self.addCleanup(control.doCleanups)
+        site, identity = control.fixture.site, control.identity
+        release(site.roots['package_root'], ['debian'])
+        archive = prepare_qa(site, BUILD, pilot='debian', suites=('cli',), cases=('A01',),
+                             version=test_planner.tool_identity())
+        request = control.packet(archive)
+        roots = Host(**request['host']).resolved_roots(identity.home)
+        self.job = job = private_directory(qa_directory(roots, archive.name))
+        facts = Path(roots['result_root']) / archive.name / 'debian/facts'
+        atomic_json(job / 'request.json', request)
+        claim = dict(token=request['token'], module='lurker_lab.suites.worker',
+                     request_sha256=sha256_file(job / 'request.json'), tools_sha256=request['tools_sha256'])
+        atomic_json(job / 'claim.json', claim)
+        frozen = unpack_inputs(request['archive'], request['archive_sha256'], job / 'inputs')
+        plan, recipes = frozen['plan'], frozen['catalog']['recipes']
+        rows = execution_order(plan['plan'], recipes)
+        admit, item, restore = rows[0], rows[1], rows[-1]
+        self.assertEqual([row['id'] for row in (admit, item, restore)], ['B05', 'A01', 'B06'])
+        package = read_json(archive / 'packages.json')['debian'] | dict(host='debian', files={'bin': {}}, native={})
+
+        def case(row):
+            return Case(plan, row, recipes[row['recipe_sha256']], request['plan_sha256'], facts,
+                        job / 'cases', package['sha256'])
+
+        admission = case(admit)
+        admission.add_evidence('package-inventory', package)
+        admission.add_evidence('installation-mode', dict(sha256=package['sha256'], mode='verified-in-place'))
+        for check in admission.recipe['assertions']:
+            admission.check(check['id'], check['expected'])
+        admission.finish()
+        self.admission = facts / 'cases' / (admission.prefix + '.json')
+        atomic_json(facts / 'evidence/preflight.json',
+                    dict(environment=dict(HOME=identity.home, PATH='/usr/bin:/bin'), selected={}))
+        atomic_json(job / 'temporary.json', None)
+        atomic_json(job / 'progress.json', dict(host='debian', round=job.name, completed=1, current_key=item['key']))
+        active = case(item)
+        self.work = active.work
+        pid = os.fork()
+        if pid == 0:
+            try:
+                with collection_lock(job):
+                    start_worker(job)
+                    resources = CaseResources(active, {'identity': identity})
+                    resources.private_files('cli-cleanup')
+                os._exit(0)
+            except BaseException:
+                os._exit(1)
+        self.assertEqual(os.waitpid(pid, 0), (pid, 0))
+        self.owner = owner_record(identity, request['token'], job.name)
+        self.arguments = job, self.owner, claim['request_sha256'], request['tools_sha256'], request['plan_sha256'], plan['deadline']
+        self.enterContext(patch('lurker_lab.suites.worker.native_identity', return_value=identity))
+        self.lock = self.enterContext(patch('lurker_lab.suites.startup.HostLock')).return_value
+        self.lock.inspect.return_value = self.owner
+
+    def test_stopped_worker_releases_only_its_grant_and_preserves_original_evidence(self):
+        before = self.admission.read_bytes()
+        files = dict(bytes_match=True, admin_owned=True)
+        self.lock.release.side_effect = [RuntimeError('lost lock response'), None]
+        with patch('lurker_lab.suites.packages.qa_install.existing_installation', return_value=({}, files)), \
+             patch('lurker_lab.suites.packages.qa_install.installed_package_unchanged', return_value=files) as verify:
+            with self.assertRaisesRegex(RuntimeError, 'lock response'):
+                settle_job(*self.arguments)
+            proof = settle_job(*self.arguments)
+        verify.assert_called_once()
+        self.assertEqual(proof['reason'], 'stopped')
+        self.assertEqual(read_json(self.job / 'recovery/released.json'), proof)
+        self.assertEqual(self.admission.read_bytes(), before)
+        self.assertFalse((self.work / 'payload').exists())
+        self.assertTrue((self.work / 'resources-released.json').exists())
+        self.assertEqual(self.lock.release.call_count, 2)
+
+    def test_published_hold_requires_existing_recovery_and_never_removes_files_directly(self):
+        atomic_json(self.job / 'terminal.json', dict(status='FAIL', manifest_sha256='1' * 64, lock_retained=True))
+        self.assertEqual(settle_job(*self.arguments), dict(action='recover', round=self.job.name))
+        self.assertTrue((self.work / 'payload').is_dir())
+        self.lock.release.assert_not_called()
+
+    def test_changed_package_keeps_the_lock_after_private_file_release(self):
+        files = dict(bytes_match=False, admin_owned=True)
+        with patch('lurker_lab.suites.packages.qa_install.existing_installation', return_value=({}, files)), \
+             patch('lurker_lab.suites.packages.qa_install.installed_package_unchanged', return_value=files), \
+             self.assertRaisesRegex(ValueError, 'restoration'):
+            settle_job(*self.arguments)
+        self.lock.release.assert_not_called()
+        self.assertFalse((self.job / 'recovery/released.json').exists())
+
+    def test_running_child_reboot_or_changed_claim_prevents_recovery(self):
+        with collection_lock(self.job), self.assertRaisesRegex(ValueError, 'holds'):
+            settle_job(*self.arguments)
+        atomic_json(self.job / 'terminal.json', dict(status='reboot-pending'))
+        with self.assertRaisesRegex(ValueError, 'reboot'):
+            settle_job(*self.arguments)
+        self.lock.inspect.return_value = self.owner | dict(token='2' * 32)
+        with self.assertRaisesRegex(ValueError, 'lock'):
+            settle_job(*self.arguments)
+        self.assertTrue((self.work / 'payload').is_dir())
+        self.lock.release.assert_not_called()
