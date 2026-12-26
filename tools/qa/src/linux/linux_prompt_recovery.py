@@ -8,12 +8,11 @@ import re
 from lurker_lab.common.records import atomic_json, load_json
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.collection import collection_lock
-from lurker_lab.suites.interfaces.helper_create_facts import failed_create_source
 from lurker_lab.suites.packages import deb_transaction
 from lurker_lab.suites.packages.retained_host import RetainedHost, run
 from lurker_lab.suites.schema import digest
 from .linux_install import native_programs
-from .linux_prompt_refusal import refusal_program, refused_format, refused_login_create
+from .linux_prompt_refusal import refusal_program, refused_login_create
 from .linux_state import _unattached_loop, activated_binfmt, mount_inventory, storage_restored, storage_state
 from .linux_storage_fixture import administrator_storage_fixture_source, STORAGE_FIXTURE_BASE
 
@@ -73,7 +72,7 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
-            or (r['id'] in {'L02', 'R02', 'R06', 'S04', 'S06', 'V02'}
+            or (r['id'] in {'L02', 'R02', 'V02'}
                 or r['key'] == f'{host}/S03/luks/btrfs/container/file/mixed/cli/passphrase/aes/default'
                 or r['key'] in {f'{host}/L03/luks/btrfs/inner/file/mixed/cli/{method}/aes/default'
                                 for method in ('keyfile', 'passphrase')}
@@ -123,8 +122,7 @@ def recovery_inputs(target):
     resources = evidence(selected, 'retained-resources')['resources']
     if (not re.fullmatch(r'/usr/bin/python3\.[0-9]+', python) or claim['lock'] != target.owner
             or claim['transaction'] != fixture or claim['source'] is not None or expected['state']['status'] != 'prepared'
-            or claim['image'] != f'{STORAGE_FIXTURE_BASE}/{fixture}/source/image'
-            or (selected in {'S06', 'R06'} and evidence(selected, 'desktop-storage-cleanup')['desktop_closed'] is not True)):
+            or claim['image'] != f'{STORAGE_FIXTURE_BASE}/{fixture}/source/image'):
         raise ValueError('The retained host does not match its storage fixture.')
     before = evidence(selected, 'storage-before')
     step = cases[selected]['steps'][-1]['id']
@@ -146,25 +144,6 @@ def recovery_inputs(target):
         from .linux_open_refusal import open_inputs
         bound, request = open_inputs(cases[selected], evidence, expected, job, package)
         return python, installed, package, bound, request, before
-    if selected == 'S04':
-        helper = evidence(selected, 'create-private-json')
-        source = failed_create_source(helper)
-        if (not source or step != 'create-response-ok'
-                or helper['log'] != str(job / 'create/observed.log')
-                or resources != [dict(kind='installed-storage-fixture', reason='protocol', operation=str(job),
-                                      transaction=fixture)]):
-            raise ValueError('The original helper and its file are unresolved.')
-        return python, installed, package, expected, {'failed_source': source}, before
-    if selected == 'S06':
-        desktop = evidence(selected, 'desktop-input')
-        if (step != 'create-input-completed' or desktop['status'] != 'failed'
-                or desktop['reason'] != 'desktop-storage-transition-timeout'
-                or desktop['retained'] or desktop['cleanup'] != 'clean'
-                or desktop['observations']['desktop_exit'] != 0 or not desktop['observations']['normal_close_sent']
-                or resources != [dict(kind='desktop-storage-fixture', reason='protocol', operation=str(job),
-                                      transaction=fixture)]):
-            raise ValueError('The original desktop and its processes are unresolved.')
-        return python, installed, package, expected, 'preserve-stage', before
     result = evidence(selected, 'create-terminal')
     if result['log'] != str(job / 'create/observed.log'):
         raise ValueError('The original terminal directory changed.')
@@ -187,25 +166,12 @@ def recovery_inputs(target):
         source = replacement_source(claim, job, result, evidence(selected, 'force-closed-terminal'),
                                     evidence(selected, 'force-closed-publication'))
         return python, installed, package, expected, {'replacement': source, 'job': str(job)}, before
-    if selected == 'R06' and step == 'native-inventory-restored':
-        retired = evidence('R06', 'storage-fixture-12-retire-observation')
-        if (resources != [dict(kind='desktop-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]
-                or not evidence('R06', 'desktop-storage-cleanup')['retired']
-                or any(s['status'] != 'PASS' for s in cases['R06']['steps'][:-1])
-                or retired['claim']['lock'] != target.owner or retired['claim']['transaction'] != fixture
-                or retired['claim']['image'] != claim['image'] or retired['state']['status'] != 'retired'
-                or retired['state']['next_phase'] != 3 or retired['state']['current_chain'] is not None):
-            raise ValueError('The original R06 fixture is unresolved.')
-        return python, installed, package, retired, None, before
-    login = selected == 'V01'
-    if login and (claim['luks_format'] != 'tcrypt' or claim['filesystem'] != {'type': 'ext4'}):
+    if selected != 'V01' or claim['luks_format'] != 'tcrypt' or claim['filesystem'] != {'type': 'ext4'}:
         raise ValueError('The original VeraCrypt filesystem changed.')
-    refused = refused_login_create if login else refused_format
-    kind = 'installed-storage-fixture' if login else 'desktop-storage-fixture'
-    if (step != 'create-completed' or not refused(result, claim['image'])
+    if (step != 'create-completed' or not refused_login_create(result, claim['image'])
             or resources != [dict(result['guardian'], kind='terminal-guardian', reason='protocol', operation=str(job / 'create')),
                              dict(result['process'], kind='process', reason='protocol', operation=str(job / 'create')),
-                             dict(kind=kind, reason='protocol', operation=str(job), transaction=fixture)]):
+                             dict(kind='installed-storage-fixture', reason='protocol', operation=str(job), transaction=fixture)]):
         raise ValueError('The original create prompt is unresolved.')
     return python, installed, package, expected, result, before
 
@@ -218,7 +184,7 @@ def restore_package(target, python, installed, package):
         request.update(files=package['files'], version=package['version'], architecture=package['native']['architecture'])
     else:
         program = native_programs(kind)[1]
-        request['attempt'] = hashlib.sha256((installed + '/R06/recovery').encode()).hexdigest()[:32]
+        request['attempt'] = hashlib.sha256((installed + '/recovery').encode()).hexdigest()[:32]
     proof = run(target, python, program, request, admin=True, timeout=1200)
     if (proof['transaction'] != installed or proof['action'] != 'restore' or proof['exit'] != 0
             or proof['initial_restored'] is not True or (kind != 'deb' and
@@ -310,7 +276,6 @@ def recover_linux(root, site, host):
                     return run(target, python, administrator_storage_fixture_source(**options), request, admin=True)
 
                 observed = fixture('inspect')
-                helper_failure = isinstance(result, dict) and set(result) == {'failed_source'}
                 if isinstance(result, dict) and 'stopped' in result:
                     if observed == expected:
                         if run(target, python, inventory_program(), dict(action='inventory', before=before)) is not True:
@@ -330,15 +295,6 @@ def recover_linux(root, site, host):
                     clean = run(target, python, keyfile_cleanup_program(), dict(action='keyfiles', job=result['job']))
                     if clean is not True:
                         raise ValueError('The two private key files are unresolved.')
-                elif result == 'preserve-stage' or helper_failure:
-                    if observed == expected:
-                        observed = fixture('preserve-stage', **(result if helper_failure else {}))
-                    if (observed['claim'] != claim or observed['state']['status'] != 'retired'
-                            or (helper_failure and observed['state']['preserved']['source'] != result['failed_source'])
-                            or observed['state']['preserved']['release']['kernel_loops'] != 0
-                            or observed['state']['preserved']['release']['process_references'] != 0):
-                        raise ValueError('The failed helper stage is unresolved.')
-                    atomic_json(target.output / 'preserved.json', observed['state']['preserved'])
                 elif result is None:
                     if observed != expected:
                         raise ValueError('The original retirement record changed.')

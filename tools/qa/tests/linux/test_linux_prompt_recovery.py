@@ -8,19 +8,19 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.linux import linux_open_refusal as opening
-from lurker_lab.suites.linux.linux_prompt_refusal import cancel_refusal, refusal_program, refused_format
+from lurker_lab.suites.linux.linux_prompt_refusal import cancel_refusal, refusal_program, refused_login_create
 
 
-class RejectedFormat(unittest.TestCase):
+class RejectedCreate(unittest.TestCase):
     def setUp(self):
         self.dir = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve() / 'create'
         self.dir.mkdir(mode=0o700)
         self.image = str(self.dir / 'image')
         self.claim = dict(image=self.image, source=None, lock={'uid': 1000})
         self.result = dict(status='protocol-error', protocol_valid=False, prompts=0, terminal_eof=False,
-                           retained=True, exit=None, protocol_error='storage-prompt-source-mismatch',
-                           lease_retirement=dict(required=True, complete=False, observation=None),
-                           argv=['/usr/lib/lurker/bin/lurker', 'create', self.image, '--size=512MiB'],
+                           retained=True, exit=None, protocol_error='unexpected-credential-prompt',
+                           argv=['/usr/lib/lurker/bin/lurker', 'create', '--method', 'veracrypt', '--cipher',
+                                 'aes', '--filesystem', 'ext4', self.image, '--size=512MiB'],
                            loop_proof_processes=[], log=str(self.dir / 'observed.log'),
                            guardian=dict(pid=100), process=dict(pid=101))
         for name, value in {
@@ -29,29 +29,16 @@ class RejectedFormat(unittest.TestCase):
         }.items():
             (self.dir / (name + '.json')).write_text(json.dumps(value))
 
-    def test_only_a_refused_format_without_credentials_matches(self):
-        self.assertTrue(refused_format(self.result, self.image))
-        for change in (dict(prompts=1), dict(exit=1), dict(protocol_error='deadline'), dict(status='timeout'),
-                       dict(retained=False), dict(loop_proof_processes=[{}]), dict(terminal_eof=True),
-                       dict(lease_retirement=None), dict(protocol_valid=True), dict(argv=['other'])):
-            with self.subTest(**change):
-                self.assertFalse(refused_format(self.result | change, self.image))
-        self.assertFalse(refused_format(self.result, self.image + '1'))
-
     def test_login_create_must_have_no_input_or_dispatch(self):
-        from lurker_lab.suites.linux.linux_prompt_refusal import refused_login_create
-        record = self.result | dict(protocol_error='unexpected-credential-prompt', argv=[
-            '/usr/lib/lurker/bin/lurker', 'create', '--method', 'veracrypt', '--cipher', 'aes',
-            '--filesystem', 'ext4', self.image, '--size=512MiB'])
-        del record['lease_retirement']
+        record = self.result
         self.assertTrue(refused_login_create(record, self.image))
         for change in (dict(prompts=1), dict(status='timeout'), dict(lease_retirement=None),
                        dict(argv=record['argv'] + ['--force']), dict(exit=1)):
             self.assertFalse(refused_login_create(record | change, self.image))
 
     def test_foreign_record_or_reused_identity_never_receives_input_or_signal(self):
-        with (patch('lurker_lab.suites.linux.linux_prompt_refusal.check_formatter',
-                    side_effect=[({'pid': 17}, {}), ({'pid': 18}, {})]),
+        with (patch('lurker_lab.suites.linux.linux_prompt_refusal.check_creator',
+                    side_effect=[{'pid': 17}, {'pid': 18}]),
               patch('os.pidfd_open', return_value=400, create=True),
               patch('os.close'), patch('signal.pidfd_send_signal', create=True) as send):
             for result in (self.result, self.result | dict(process=dict(pid=501))):
@@ -79,6 +66,8 @@ class RejectedFormat(unittest.TestCase):
         bound = dict(claim=claim | dict(source=image, profile={'test': True}),
                      state=dict(status='closed', next_phase=0, current_chain=None))
         result = self.result | dict(log=str(job / 'open-write/observed.log'),
+                                    protocol_error='storage-prompt-source-mismatch',
+                                    lease_retirement=dict(required=True, complete=False, observation=None),
                                     argv=[binary, 'mount', '--method', 'luks2', self.image, claim['mountpoint']])
         resources = [dict(pid=pid, kind=kind, reason='protocol', operation=str(job / 'open-write'))
                      for pid, kind in ((100, 'terminal-guardian'), (101, 'process'))]
@@ -111,6 +100,7 @@ class RejectedFormat(unittest.TestCase):
         bound = dict(claim=claim | dict(source=source, profile={'format': 'tcrypt'}), state=state)
         pending = dict(pid=105, original_start_ticks=5, authority='proc-start-ticks', boot='boot', original_absence='unconfirmed')
         result = dict(self.result, exit=-15, protocol_error='storage-prompt-proof-unavailable', loop_proof_processes=[pending],
+                      lease_retirement=dict(required=True, complete=False, observation=None),
                       log=str(operation / 'observed.log'), guardian=dict(pid=100, signature='linux:boot:1'),
                       process=dict(pid=101, signature='linux:boot:2'), argv=['/usr/lib/lurker/bin/lurker', 'mount',
                       '--method', 'veracrypt', '--mode', 'privileged', self.image, claim['mountpoint']])
@@ -182,9 +172,8 @@ class RejectedFormat(unittest.TestCase):
         self.assertLess(len(source.encode()), 128 * 1024)
         scope = {}
         exec(source.rsplit('\nprint(', 1)[0], scope)
-        self.assertTrue(scope['refused_format'](self.result, self.image))
-        for function in ('check_formatter', 'linux_process_identity', 'native_cryptsetup_tool',
-                         'vault_stage', 'cryptsetup_create_policy', 'root_path'):
+        self.assertTrue(scope['refused_login_create'](self.result, self.image))
+        for function in ('check_creator', 'linux_process_identity', 'linux_process_stat', 'check_terminal'):
             self.assertIn(function, scope)
 
 
