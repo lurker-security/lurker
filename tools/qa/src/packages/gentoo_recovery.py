@@ -1,4 +1,4 @@
-"""Recover a verified Gentoo preparation, installation or pre-input failure."""
+"""Recover a verified Gentoo preparation or installation failure."""
 
 import hashlib
 from pathlib import Path
@@ -11,7 +11,7 @@ from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.linux.linux_program import BASE_SOURCE
 from lurker_lab.suites.schema import digest
 from .retained_host import RetainedHost
-from .gentoo_desktop_recovery import refused_desktop, restore_desktop, restore_transaction
+from .gentoo_mutation import ROOT_MUTATE
 
 
 # No package commands or deletion. In particular, an inaccessible journal
@@ -115,30 +115,33 @@ def restore_installation(transport, owner, sudo, python, transaction, artifact):
             or proof['terminal_record_saved'] is not True or proof['native_command_repeated'] is not False
             or proof['original_observer_failure_preserved'] is not True):
         raise ValueError('Gentoo native installation is unresolved. ' + str(proof.get('error', '')))
-    restore_transaction(transport, owner, sudo, python, transaction, artifact, 'B05')
+    attempt = hashlib.sha256((transaction + '/B05/recovery').encode()).hexdigest()[:32]
+    command = dict(schema=1, lock=owner, transaction=transaction, action='restore', attempt=attempt)
+    result = transport.run([sudo, '-n', python, '-I', '-S', '-B', '-c', ROOT_MUTATE],
+                           data=json_bytes(command), timeout=3900)
+    restored = load_json(result.stdout)
+    if (result.stderr or restored['transaction'] != transaction or restored['sha256'] != artifact
+            or restored['action'] != 'restore' or restored['attempt'] != attempt or restored['stage'] != 'restored'
+            or restored['candidate_processes'] != [] or restored['exit'] != 0 or restored['initial_restored'] is not True):
+        raise ValueError('Gentoo initial package state could not be verified')
     return proof | {'restored': True, 'sha256': artifact}
 
 
 def recover_gentoo(root, site):
     with collection_lock(root / 'launch'):
         target = RetainedHost(root, site, 'gentoo')
-        plan, sha, bundle, job = target.plan, target.sha, target.bundle, target.job
+        plan, sha, bundle = target.plan, target.sha, target.bundle
         inventory = bundle.json('host.json')
         transport, identity, owner = target.transport, target.identity, target.owner
-        workspace = artifact = None
-        if any(name.endswith('-desktop-mismatch.json') for name in bundle.files):
-            transaction, python, artifact, workspace = refused_desktop(bundle, plan, sha, job)
-        elif any(name.endswith('-package-install-observation.json') for name in bundle.files):
+        artifact = None
+        if any(name.endswith('-package-install-observation.json') for name in bundle.files):
             transaction, python, artifact = failed_installation(bundle, plan, sha)
         else:
             prefix, transaction, pid, python = failed_preparation(bundle, plan, sha)
             if inventory['retained'] != [prefix, 'native-process-ownership']:
                 raise ValueError('additional Gentoo preparation resources remain')
         with target.restore(transaction) as pending:
-            if pending and workspace is not None:
-                proof = restore_desktop(transport, owner, identity.sudo, python, transaction, artifact, workspace)
-                atomic_json(target.output / 'restoration.json', proof)
-            elif pending and artifact is not None:
+            if pending and artifact is not None:
                 proof = restore_installation(transport, owner, identity.sudo, python, transaction, artifact)
                 atomic_json(target.output / 'restoration.json', proof)
             elif pending:

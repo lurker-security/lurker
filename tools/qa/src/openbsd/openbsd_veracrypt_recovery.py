@@ -89,7 +89,7 @@ def exchange_inputs(target, case, work, evidence):
         raise ValueError("The session does not identify an OpenBSD VeraCrypt provider.")
     files = evidence("B05", "package-inventory")["files"]
     hashes = {name: files[name.lstrip("/")]["sha256"] for name in (CLI, str(ENGINE))}
-    return before, None, dict(session=session, mounted=mounted, point=point, filesystem=filesystem,
+    return before, dict(session=session, mounted=mounted, point=point, filesystem=filesystem,
                              source=source, hashes=hashes, uid=target.identity.uid, **extra)
 
 

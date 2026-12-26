@@ -1,13 +1,9 @@
 import hashlib
-import json
-from pathlib import Path
 import subprocess
-import sys
-import tempfile
 import unittest
 from unittest.mock import Mock
 
-from lurker_lab.suites.packages.gentoo_desktop_recovery import CHECK, ROOT_MUTATE, refused_desktop, restore_desktop
+from lurker_lab.suites.packages.gentoo_mutation import ROOT_MUTATE
 from lurker_lab.suites.packages.gentoo_recovery import PROBE, case_path, failed_preparation
 
 
@@ -70,81 +66,3 @@ class InstallationRecovery(unittest.TestCase):
                 else:
                     self.assertTrue(restore_installation(*inputs)["restored"])
                     self.assertEqual([c.args[0][-1] for c in transport.run.call_args_list], [ROOT_RECONCILE, ROOT_MUTATE])
-
-
-class DesktopRecovery(unittest.TestCase):
-    def test_workspace_probe_requires_absent_target_and_closed_observer(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp).resolve()
-            home, watch = root / 'display/home', root / 'helper-execution'
-            (root / 'display').mkdir(mode=0o700)
-            home.mkdir(mode=0o700)
-            watch.mkdir(mode=0o700)
-            pid = 99999999
-            (watch / 'eventual.json').write_text(json.dumps(dict(process=dict(pid=pid), controls_reaped=True, exit=1)))
-            (watch / 'refused.json').write_text(json.dumps(dict(state='refused', resources_closed=True,
-                    error_type='OSError', failure_site=dict(function='watch', line=6))))
-
-            def probe():
-                return subprocess.run([sys.executable, '-I', '-S', '-B', '-c', CHECK],
-                        input=json.dumps([str(root), pid, [pid]]), capture_output=True, text=True)
-
-            self.assertEqual(probe().returncode, 0)
-            for path in (watch / 'ready.json', home / 'unexpected', root / 'negative-target'):
-                path.touch()
-                self.assertNotEqual(probe().returncode, 0)
-                path.unlink()
-            fonts = home / '.cache/fontconfig'
-            fonts.mkdir(parents=True)
-            cache = fonts / ('a' * 32 + '-le64.cache-9')
-            cache.write_bytes(b'font cache')
-            (fonts / 'ba17c59a-f486-46b8-8bcc-01156d1c9ebb-le64.cache-8').touch()
-            link = fonts / ('b' * 32 + '-le64.cache-8')
-            link.symlink_to('missing-cache')
-            (watch / 'launch.json').touch()
-            self.assertEqual(json.loads(probe().stdout)[2], 1)
-            self.assertTrue(link.is_symlink())
-            (fonts / 'unexpected').touch()
-            self.assertNotEqual(probe().returncode, 0)
-            (fonts / 'unexpected').unlink()
-            (watch / 'launch.json').touch()
-            (watch / 'ready.json').write_text(json.dumps(dict(state='ready', guardian=dict(pid=27),
-                    observer=dict(pid=pid, boot='boot'))))
-            self.assertNotEqual(probe().returncode, 0)
-            (watch / 'before.json').write_text(json.dumps(dict(process=dict(pid=pid-1, ppid=27, boot='boot'))))
-            self.assertEqual(probe().returncode, 0)
-            (watch / 'after.json').touch()
-            self.assertNotEqual(probe().returncode, 0)
-            (watch / 'after.json').unlink()
-            (watch / 'eventual.json').unlink()
-            self.assertNotEqual(probe().returncode, 0)
-
-    def test_live_evidence_cannot_trigger_package_mutation(self):
-        transport = Mock()
-        transport.run.side_effect = ValueError('outstanding process')
-        with self.assertRaises(ValueError):
-            restore_desktop(transport, {}, 'sudo', 'python', 'a' * 32, '1' * 64, [])
-        self.assertEqual(transport.run.call_count, 1)
-        self.assertEqual(transport.run.call_args.args[0][-1], CHECK)
-
-    def test_only_the_admitted_portage_transaction_can_restore(self):
-        transport = Mock()
-        transaction, artifact = 'a' * 32, '1' * 64
-        attempt = hashlib.sha256((transaction + '/S07/recovery').encode()).hexdigest()[:32]
-        clean = dict(action='restore', stage='restored', attempt=attempt, transaction=transaction, sha256=artifact,
-                     exit=0, candidate_processes=[], initial_restored=True)
-
-        def run(change):
-            transport.run.side_effect = [
-                Mock(stdout=b'["OSError", {"function":"watch","line":6}, 0]', stderr=b''),
-                Mock(stdout=json.dumps(clean | change).encode(), stderr=b'')]
-            return restore_desktop(transport, {}, 'sudo', 'python', transaction, artifact, [])
-
-        self.assertTrue(run({})['restored'])
-        self.assertEqual(transport.run.call_args.args[0][-1], ROOT_MUTATE)
-        for change in (dict(transaction='other'), dict(candidate_processes=[1]), dict(attempt='wrong'),
-                       dict(initial_restored=False), dict(sha256='2' * 64), dict(exit=1)):
-            with self.assertRaises(ValueError):
-                run(change)
-        with self.assertRaises(ValueError):
-            refused_desktop(Mock(), {'plan': []}, '2' * 64, Path('/test'))

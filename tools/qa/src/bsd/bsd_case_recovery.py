@@ -59,23 +59,20 @@ def recovery_inputs(target):
     if case['artifact_sha256'] != artifact or case['status'] != 'FAIL':
         raise ValueError('The original installed case must have failed.')
     if grant := open_grant(target, row, case, work, evidence):
-        return python, transaction, artifact, work, grant['before'], None, grant
+        return python, transaction, artifact, work, grant['before'], grant
     if host == 'dragonflybsd' and selected == 'E11':
         from ..file_crypto.isolation_transaction import retained_preparation
-        return python, transaction, artifact, work, None, None, retained_preparation(target, case, python, evidence)
+        return python, transaction, artifact, work, None, retained_preparation(target, case, python, evidence)
     if host == 'dragonflybsd' and selected == 'A02':
         from ..dragonfly.dragonfly_cli_recovery import refusal_inputs
-        return python, transaction, artifact, work, None, None, refusal_inputs(case, work, evidence)
+        return python, transaction, artifact, work, None, refusal_inputs(case, work, evidence)
     if host == 'openbsd' and selected in {'V01', 'V05'}:
         from ..openbsd.openbsd_veracrypt_recovery import exchange_inputs
         return python, transaction, artifact, work, *exchange_inputs(target, case, work, evidence)
     if host == 'netbsd' and selected == 'V05':
         from ..netbsd.netbsd_close_recovery import pending_close
         check = pending_close(target, case, work, evidence)
-        return python, transaction, artifact, work, evidence('V05', 'storage-before'), None, check
-    if host == 'openbsd' and selected == 'S06':
-        from ..openbsd.openbsd_desktop_recovery import desktop_inputs
-        return python, transaction, artifact, work, *desktop_inputs(target, case, work, evidence)
+        return python, transaction, artifact, work, evidence('V05', 'storage-before'), check
     if selected != 'V07':
         raise ValueError('The retained case does not have a verified release procedure.')
     before = evidence('V07', 'before-storage')
@@ -99,7 +96,7 @@ def recovery_inputs(target):
                 or original['sha256'] != hashlib.sha256(SENTINEL).hexdigest()
                 or evidence('V07', 'retained-resources')['resources'] != expected):
             raise ValueError('The original destination refusal differs.')
-        return python, transaction, artifact, work, before, None, dict(terminal=terminal, destination=original)
+        return python, transaction, artifact, work, before, dict(terminal=terminal, destination=original)
     if (case['key'] != bsd_destination_recipe(host, case['key'].split('/')[2])['key']
             or [(s['id'], s['status']) for s in case['steps']] != [
                 ('installed-artifact-match', 'PASS'), ('native-state-readable', 'PASS'), ('fixture-ready', 'FAIL')]
@@ -109,7 +106,7 @@ def recovery_inputs(target):
                 dict(kind='bsd-create-destination', operation=str(work), reason='protocol')]
             or before['valid'] is not True or before != evidence('V07', 'cleanup-storage')):
         raise ValueError('The original case did not stop at the untouched V07 file.')
-    return python, transaction, artifact, work, before, None, []
+    return python, transaction, artifact, work, before, []
 
 
 def verify_destination(work, uid, marker, original=None):
@@ -150,15 +147,7 @@ def verify_state(request):
 
     if 'destination' in request:
         verify_refusal_exit(request['terminal'], request['uid'])
-    if request['pids']:
-        import os
-        for pid in request['pids']:
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                continue
-            raise ValueError('A retained desktop process ID is still in use.')
-    elif not request.get('released') and not verify_destination(request['work'], request['uid'], SENTINEL, request.get('destination')):
+    if not request.get('released') and not verify_destination(request['work'], request['uid'], SENTINEL, request.get('destination')):
         raise ValueError('The destination changed.')
     archive = Path(request['archive'])
     if archive.is_symlink() or hashlib.sha256(archive.read_bytes()).hexdigest() != request['sha256']:
@@ -172,7 +161,7 @@ def verify_state(request):
 def recover_bsd(root, site, host):
     with collection_lock(root / 'launch'):
         target = RetainedHost(root, site, host)
-        python, transaction, artifact, work, before, desktop, resource = recovery_inputs(target)
+        python, transaction, artifact, work, before, resource = recovery_inputs(target)
         storage = isinstance(resource, dict) and 'grant' in resource
         check = resource if host == 'netbsd' and isinstance(resource, dict) and not storage else None
         module, mutation = HOSTS[host]
@@ -199,13 +188,12 @@ def recover_bsd(root, site, host):
                                          inspect.getsource(verify_destination), inspect.getsource(verify_state),
                                          'print(json.dumps(verify_state(json.load(sys.stdin))))'])
                     request = dict(action='check-storage', work=str(work), uid=target.identity.uid, module=module,
-                                   pids=[] if storage or check is not None else resource, released=storage or check is not None,
+                                   released=storage or check is not None,
                                    archive=launch['tools_path'], sha256=sha256_file(root / 'tools.zip'), sudo=target.identity.sudo)
                     def observe():
                         return run(target, launch['python'], program, request, timeout=180)
 
                     if host == 'openbsd' and isinstance(resource, dict) and not storage:
-                        request.update(pids=[])
                         if 'destination' in resource:
                             program = inspect.getsource(verify_refusal_exit) + '\n' + program
                             request.update(resource)
@@ -214,12 +202,9 @@ def recover_bsd(root, site, host):
                             close_exchange(target, python, resource, observe, before)
                     if observe() != before:
                         raise ValueError('The original BSD storage inventory changed.')
-                if desktop:
-                    from ..openbsd.openbsd_desktop_recovery import retire_desktop
-                    retire_desktop(target, python, desktop)
                 packet = dict(schema=1, transaction=transaction, lock=target.owner, action='restore')
                 if host != 'dragonflybsd':
-                    name = resource['row']['id'] if storage else 'S06' if desktop else 'V07'
+                    name = resource['row']['id'] if storage else 'V07'
                     packet['attempt'] = hashlib.sha256(f'{transaction}/{name}/restore'.encode()).hexdigest()[:32]
                 proof = run(target, python, mutation.ROOT_MUTATE, packet, admin=True, timeout=600)
                 if (proof['transaction'] != transaction or proof['action'] != 'restore' or proof['exit'] != 0

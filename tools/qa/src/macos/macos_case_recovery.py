@@ -57,7 +57,7 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = set(bundle.json('host.json')['retained'])
     keys = {r['id']: r['key'] for r in target.plan['plan'] if r['host'] == 'macos'
-            and (r['id'] in {'B05', 'B06'} or r['id'] in {'R03', 'R06', 'V08'} and Path(case_path(r['key'])).stem in retained)}
+            and (r['id'] in {'B05', 'B06'} or r['id'] in {'R03', 'V08'} and Path(case_path(r['key'])).stem in retained)}
     if len(keys) != 3:
         raise ValueError('One retained Mac storage case is required.')
     selected, = keys.keys() - {'B05', 'B06'}
@@ -88,37 +88,20 @@ def recovery_inputs(target):
         from .macos_folder_recovery import retained_mount
         claim = retained_mount(case, evidence, probe)
         return python, transaction, probe, claim['before'], claim
-    if selected == 'V08':
-        before = evidence('V08', 'storage-before')
-        resources = evidence('V08', 'retained-resources')['resources']
-        work = resources[0]['operation']
-        if (keys[selected] != 'macos/V08/apple/apfs/inner/file/login-user/cli/passphrase/aes/default'
-                or case['status'] != 'FAIL' or [(s['id'], s['status']) for s in case['steps']] != [
-                    ('installed-artifact-match', 'PASS'), ('storage-inventory-readable', 'PASS'),
-                    ('options-file-fixture-ready', 'FAIL')]
-                or resources != [dict(kind='macos-option-fixture', operation=work, reason='protocol')]
-                or not work.endswith('/cases/' + names['V08']) or before['valid'] is not True
-                or before != evidence('V08', 'option-mounts-1-disks')
-                or evidence('V08', 'options-file-fixture-ready-observation-error') != {
-                    'problem': "[Errno 20] Not a directory: 'var'"}):
-            raise ValueError('The Mac option case differs from the initial cache lookup failure.')
-        return python, transaction, probe, before, work + '/payload'
-    desktop = evidence('R06', 'desktop-input')
-    observed = desktop['observations']
-    before = evidence('R06', 'native-before')
-    resources = evidence('R06', 'retained-resources')['resources']
-    image = resources[0]['operation']
-    if (case['status'] != 'FAIL' or case['steps'][-1]['id'] != 'open-append-input-completed'
-            or case['steps'][-1]['status'] != 'FAIL' or any(s['status'] != 'PASS' for s in case['steps'][:-1])
-            or desktop['status'] != 'failed' or desktop['cleanup'] != 'clean' or desktop['retained']
-            or observed['normal_close_sent'] is not True or observed['desktop_exit'] != 0
-            or resources != [dict(kind='macos-test-image', operation=image, reason='protocol')]
-            or not image.endswith('/cases/' + names['R06'] + '/payload/image.dmg')
-            or before['valid'] is not True or before != evidence('R06', 'before-ui-open-append')):
-        raise ValueError('The original Mac desktop must close after its CLI write.')
-    return python, transaction, probe, before, image
-
-
+    before = evidence('V08', 'storage-before')
+    resources = evidence('V08', 'retained-resources')['resources']
+    work = resources[0]['operation']
+    if (keys[selected] != 'macos/V08/apple/apfs/inner/file/login-user/cli/passphrase/aes/default'
+            or case['status'] != 'FAIL' or [(s['id'], s['status']) for s in case['steps']] != [
+                ('installed-artifact-match', 'PASS'), ('storage-inventory-readable', 'PASS'),
+                ('options-file-fixture-ready', 'FAIL')]
+            or resources != [dict(kind='macos-option-fixture', operation=work, reason='protocol')]
+            or not work.endswith('/cases/' + names['V08']) or before['valid'] is not True
+            or before != evidence('V08', 'option-mounts-1-disks')
+            or evidence('V08', 'options-file-fixture-ready-observation-error') != {
+                'problem': "[Errno 20] Not a directory: 'var'"}):
+        raise ValueError('The Mac option case differs from the initial cache lookup failure.')
+    return python, transaction, probe, before, work + '/payload'
 def verify_unstarted(owner, transaction, pid):
     """The installer exited before creating any protected transaction directory."""
     import re
