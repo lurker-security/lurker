@@ -11,7 +11,7 @@ from lurker_lab.suites.planning.catalog import BITCOIN
 from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.freebsd.freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FILE
 from lurker_lab.suites.freebsd.freebsd_guardian_file import guardian_case_key, guardian_file_checks
-from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import administrator_guardian_file_source, guardian_file_request
+from lurker_lab.suites.freebsd.freebsd_guardian_file_admin import GUARDIAN, administrator_guardian_file_source, guardian_file_request
 from lurker_lab.suites.freebsd.freebsd_guardian_storage import FreeBSDVaultStorage
 from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.planning.qualification_requirements import other_qualification_gaps
@@ -19,6 +19,13 @@ from lurker_lab.suites.worker import required_capabilities
 
 
 class FreeBSDGuardianFileTests(unittest.TestCase):
+    def test_live_lease_and_file_administrator_use_the_installed_guardian(self):
+        from lurker_lab.common.recipes.filesystem_delivery import FREEBSD_BINARY
+        from lurker_lab.suites.native.freebsd_guardian_close import COMPONENT
+
+        self.assertEqual(COMPONENT, Path("/usr/local") / FREEBSD_BINARY)
+        self.assertEqual(GUARDIAN, str(COMPONENT))
+
     def test_profile_runs_each_guardian_file_case(self):
         catalog, rows = development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="freebsd-profile")
         selected = [row for row in rows if row["id"] == "F02"]
