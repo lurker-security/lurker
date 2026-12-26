@@ -16,7 +16,6 @@ OBSERVE = runpy.run_path(str(SCRIPT))
 FRAME = OBSERVE["guardian_frame"]
 QUERY = OBSERVE["live_query"]
 CLOSE = OBSERVE["close_volume"]
-RUN_PARTITION = OBSERVE["run_partition_cli"]
 
 
 class GuardianRegistryTests(unittest.TestCase):
@@ -138,44 +137,3 @@ class GuardianCloseTests(unittest.TestCase):
                     pread.return_value = bytes(4096)
                     with self.assertRaisesRegex(ValueError, "assigned filesystem"):
                         read(provider, kind, [8, 9, 536870400, 10])
-
-    def test_partition_create_requires_a_fresh_original_identity_and_device_flush(self):
-        identity = {"partition_uuid": "test-uuid", "serial": "test-disk", "offset_bytes": 512,
-                    "sector_bytes": 512, "length_bytes": 512 * 1024**2, "source_identity": {"rdev": 8}}
-        self.assertEqual(OBSERVE["physical_binding"](identity), {"rdev": 8, "bytes": 512 * 1024**2,
-                        "metadata_id": "gpt:test-uuid;disk:test-disk;offset:512;sector:512"})
-        assignment = {"serial": "test-disk"}
-        claim = {"identity": identity, "assignment": assignment, "filesystem": "xfs"}
-        binary, source, target = map(Path, ("/usr/local/bin/lurker", "/dev/vtbd1p1", "/owned/scratch/mount"))
-        observe = Mock(return_value=identity | {"offset_bytes": 1024})
-        flush = Mock(return_value=1)
-        with (patch.dict(RUN_PARTITION.__globals__, {"veracrypt_device_flush": flush}),
-              patch("os.execv") as execv):
-            with self.assertRaisesRegex(ValueError, "partition changed"):
-                RUN_PARTITION("create", binary, source, target, "veracrypt", "xfs", 501, claim, observe)
-            execv.assert_not_called()
-            observe.return_value = identity
-            flush.side_effect = ValueError("device-flush protocol missing")
-            with self.assertRaisesRegex(ValueError, "device-flush"):
-                RUN_PARTITION("create", binary, source, target, "veracrypt", "xfs", 501, claim, observe)
-            execv.assert_not_called()
-            flush.side_effect = None
-            RUN_PARTITION("create", binary, source, target, "veracrypt", "xfs", 501, claim, observe)
-            execv.assert_called_once_with(binary, [str(binary), "create", "--method", "veracrypt", "--color=never",
-                                                   "--filesystem", "xfs", "--force", str(source)])
-
-    def test_partition_auto_mount_keeps_the_original_guarded_assignment(self):
-        identity = {"source": "/dev/vtbd1p1", "offset_bytes": 2048}
-        claim = {"identity": identity, "assignment": {"serial": "test-disk"}, "filesystem": "xfs"}
-        binary, source, target = map(Path, ("/usr/local/bin/lurker", identity["source"], "/owned/scratch/mount"))
-        directory = SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=501)
-        observe = Mock(return_value=identity | {"offset_bytes": 4096})
-        with (patch.object(Path, "lstat", return_value=directory), patch.object(Path, "iterdir", return_value=iter(())),
-              patch("os.path.ismount", return_value=False), patch("os.execv") as execv):
-            with self.assertRaisesRegex(ValueError, "partition changed"):
-                RUN_PARTITION("mount", binary, source, target, "geli", "xfs", 501, claim, observe, auto_mount=True)
-            execv.assert_not_called()
-            observe.return_value = identity
-            RUN_PARTITION("mount", binary, source, target, "geli", "xfs", 501, claim, observe, auto_mount=True)
-            execv.assert_called_once_with(binary, [str(binary), "mount", "--color=never",
-                                                   str(source), str(target)])

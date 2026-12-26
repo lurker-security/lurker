@@ -4,7 +4,6 @@
 Uses the established conformance terminal prompt handling. Every invocation
 allocates a fresh private fixture and retains receipt/logs, including failures.
 """
-import runpy
 import argparse
 import errno
 import hashlib
@@ -153,13 +152,11 @@ def redact(data, secrets):
             data = data.replace(secret.encode(), b"[REDACTED]")
     return data.decode("utf-8", "replace")
 
-def terminal(args, password, timeout, log, confirm_quick_format=False):
+def terminal(args, password, timeout, log):
     """Drive real CLI/native password prompts over its own controlling TTY.
 
     Only the process we forked is signalled on timeout. Its storage is retained
     for investigation; killing a CLI is never treated as successful cleanup.
-    The caller must verify its disposable device and destructive authorization
-    before opting into the single native VeraCrypt Quick Format confirmation.
     """
     pid, master = pty.fork()
     if pid == 0:
@@ -180,7 +177,6 @@ def terminal(args, password, timeout, log, confirm_quick_format=False):
     status = None
     pending_prompt = None
     echo_off_since = None
-    quick_confirmations = 0
     try:
         while time.monotonic() < deadline:
             ready = [] if eof else select.select([master], [], [], 0.01 if pending_prompt else 0.1)[0]
@@ -204,17 +200,6 @@ def terminal(args, password, timeout, log, confirm_quick_format=False):
                     match = None if pending_prompt else PROMPT.search(visible[consumed:])
                     if match and match.group("authorization"):
                         raise RuntimeError("Unexpected authorization prompt; run with the explicit required privilege route")
-                    if confirm_quick_format and not pending_prompt:
-                        quick = re.search(
-                            rb"Are you sure you want to use Quick Format\? \(y=Yes/n=No\) \[No\]:[ \t]*",
-                            visible[consumed:])
-                        if quick and (not match or quick.start() < match.start()):
-                            if quick_confirmations:
-                                raise RuntimeError("Unexpected repeated Quick Format confirmation")
-                            os.write(master, b"y\n")
-                            quick_confirmations += 1
-                            consumed += quick.end()
-                            match = PROMPT.search(visible[consumed:])
                     if match:
                         # This suite never supplies administrator credentials.
                         if match.group("authorization"):
@@ -270,8 +255,6 @@ def terminal(args, password, timeout, log, confirm_quick_format=False):
             raise RuntimeError("CLI exposed a credential in its terminal output")
         result = {"exit_code": os.waitstatus_to_exitcode(status), "prompts": prompts,
                   "timed_out": timed_out}
-        if confirm_quick_format:
-            result["native_quick_confirmations"] = quick_confirmations
         return result
     finally:
         if not finished:
@@ -455,8 +438,7 @@ def payload_mounted(mountpoint, backend, source):
 
 
 def payload_phase(mountpoint, expected, phase, filesystem=None, backend=None, source=None,
-                  freebsd_snapshot=None, namespace_receipt=None, deleted_namespace=None,
-                  privacy_receipt=None):
+                  freebsd_snapshot=None, privacy_receipt=None):
     if not payload_mounted(mountpoint, backend, source):
         raise RuntimeError("Mount missing; refusing payload write to underlay")
     result = {}
@@ -486,14 +468,6 @@ def payload_phase(mountpoint, expected, phase, filesystem=None, backend=None, so
             result[phase + "_backing_mount"] = backing
             # FUSE/native UFS family labels require independent format proof.
             result[phase + "_filesystem_identity"] = "native-backing-recorded-format-proof-required"
-    if deleted_namespace:
-        try:
-            (mountpoint / deleted_namespace).lstat()
-        except FileNotFoundError:
-            pass
-        else:
-            raise RuntimeError("Deleted namespace returned after normal reopen")
-        result[phase + "_deleted_namespace_absent"] = True
     if phase == "write":
         metadata = mountpoint.stat()
         result["initial_root_metadata"] = {
@@ -550,20 +524,6 @@ print(json.dumps(r))
                 not all(item["denied"] for item in privacy["actions"])):
             raise RuntimeError("Unrelated-user privacy control failed")
         result["privacy_receipt"] = str(privacy_receipt)
-    if namespace_receipt:
-        argv = [sys.executable, str(Path(__file__).with_name("test-mounted-namespace.py")),
-                str(mountpoint), "--expect-mount-id", mounted["mount_id"],
-                "--expect-source", mounted["source"], "--expect-fstype", mounted["filesystem"],
-                "--expect-euid", str(os.geteuid()), "--receipt", str(namespace_receipt),
-                "--protect-tree", "Lurker payload"]
-        if freebsd_snapshot:
-            argv += ["--freebsd-mount-snapshot", str(freebsd_snapshot)]
-        subprocess.run(argv, check=True, timeout=55, capture_output=True)
-        namespace = json.loads(namespace_receipt.read_text())
-        if namespace["status"] != "passed" or not namespace["worker_exited_zero"]:
-            raise RuntimeError("Namespace probe did not pass")
-        result.update(namespace_receipt=str(namespace_receipt),
-                      deleted_namespace=Path(namespace["test_directory"]).name)
     return result
 
 
@@ -575,7 +535,7 @@ def main():
     parser.add_argument("--credential", choices=("password", "keyfile"), default="password")
     parser.add_argument("--auto-detect", action="store_true", help="Reopen with --type auto")
     parser.add_argument("--filesystem", help="Create selection; backing-store label only for directory engines")
-    parser.add_argument("--root", type=Path)
+    parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--mount-root", type=Path,
                         help="Separate plaintext mount parent for directory backing-store tests")
     parser.add_argument("--mountpoint", type=Path,
@@ -588,15 +548,10 @@ def main():
     parser.add_argument("--unprivileged", action="store_true")
     parser.add_argument("--sudo-cli", action="store_true",
                         help="FreeBSD: invoke installed CLI through noninteractive sudo; payload stays the caller")
-    parser.add_argument("--freebsd-device", type=Path,
-                        help="Destructive: explicit owned data partition already verified by the host controller")
     parser.add_argument("--freebsd-guardian-close", type=Path,
                         help="Administrator-owned marker-5 observer for a FreeBSD vault close")
-    parser.add_argument("--freebsd-partition-claim", type=Path,
-                        help="Administrator-owned original identity for a FreeBSD guardian partition test")
     parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--freebsd-mount-snapshot", type=Path)
-    parser.add_argument("--namespace-probe", action="store_true")
     parser.add_argument("--password-file", type=Path,
                         help="Existing private caller-owned recovery credential; never logged")
     parser.add_argument("--freebsd-privacy", action="store_true")
@@ -608,23 +563,13 @@ def main():
         if (platform.system() != "FreeBSD" or not args.sudo_cli
                 or args.backend not in {"geli", "veracrypt"} or args.filesystem not in {"xfs", "btrfs"}):
             parser.error("Guardian close observation requires a FreeBSD GELI or VeraCrypt XFS or Btrfs vault")
-        if bool(args.freebsd_device) != bool(args.freebsd_partition_claim):
-            parser.error("Guardian device tests require the original administrator partition claim")
         guardian_close = protected_guardian_command(args.freebsd_guardian_close)
-    if args.freebsd_partition_claim and (not guardian_close or not args.mountpoint
-                                         or args.auto_detect or args.cipher or args.credential != "password"):
-        parser.error("Guardian partition tests require a fixed password profile and an assigned mountpoint")
     if args.mountpoint and args.mount_root:
         parser.error("--mountpoint and --mount-root are mutually exclusive")
     if args.sudo_cli and args.unprivileged:
         parser.error("--sudo-cli cannot be combined with --unprivileged")
     if args.sudo_cli and platform.system() != "FreeBSD":
         parser.error("--sudo-cli currently requires FreeBSD")
-    if args.freebsd_device and (platform.system() != "FreeBSD" or not args.sudo_cli
-                               or args.backend not in {"geli", "veracrypt"} or not args.filesystem):
-        parser.error("--freebsd-device requires a privileged FreeBSD native backend and filesystem")
-    if args.namespace_probe and platform.system() != "Linux" and not args.freebsd_mount_snapshot:
-        parser.error("Native namespace probe requires --freebsd-mount-snapshot on FreeBSD")
     if args.freebsd_privacy and (platform.system() != "FreeBSD" or not args.freebsd_mount_snapshot):
         parser.error("FreeBSD privacy control requires native mount identity")
     if args.password_file and args.credential != "password":
@@ -643,8 +588,7 @@ def main():
             metadata = path.lstat()
             if metadata.st_uid != 0 or metadata.st_mode & 0o022 or stat.S_ISLNK(metadata.st_mode):
                 raise ValueError("Privileged CLI and every ancestor must be administrator-controlled")
-    paths = runpy.run_path(str(Path(__file__).with_name("lab_paths.py"))) if args.root is None else None
-    parent = paths["fixture_parent"]() if paths else args.root.resolve(strict=True)
+    parent = args.root.resolve(strict=True)
     directory = Path(tempfile.mkdtemp(prefix="lurker-fs-cli-", dir=parent))
     directory.chmod(0o700)
     if args.mountpoint:
@@ -662,12 +606,6 @@ def main():
         mountpoint = directory / "mount"
         mountpoint.mkdir(mode=0o700)
     source = directory / ("encrypted" if args.backend in DIRECTORIES else "vault.img")
-    if args.freebsd_device:
-        source = args.freebsd_device.resolve(strict=True)
-        metadata = source.lstat()
-        if (source.parent != Path("/dev") or not stat.S_ISCHR(metadata.st_mode)
-                or metadata.st_uid != 0):
-            raise ValueError("FreeBSD device must be a canonical root-owned character provider")
     # Meet ordinary host password policies without changing their settings.
     password = "Lurker9!" + secrets.token_urlsafe(24)
     if args.password_file:
@@ -699,7 +637,7 @@ def main():
               "keyfile_sha256": file_hash(keyfile) if keyfile else None,
               "unprivileged": args.unprivileged,
               "sudo_cli": args.sudo_cli,
-              "source_kind": "device" if args.freebsd_device else "file-container",
+              "source_kind": "file-container",
               "payload_dir": str(args.payload_dir.resolve()) if args.payload_dir else None,
               "input_sha256": {name: hashlib.sha256(data).hexdigest()
                                for name, data in expected.items()},
@@ -730,11 +668,9 @@ def main():
         command.extend(map(str, operands))
         log = directory / f"{len(result['cases']):02d}-{action}.log"
         observe_close = guardian_close is not None and action == "unmount"
-        if observe_close or args.freebsd_partition_claim:
+        if observe_close:
             command = [*guardian_close, "--source", str(source), "--target", str(mountpoint),
                        "--backend", args.backend, "--filesystem", args.filesystem]
-            if args.freebsd_partition_claim:
-                command.extend(["--partition-claim", str(args.freebsd_partition_claim), "--action", action])
         status = terminal(command, None if observe_close else password, args.timeout, log)
         if observe_close and status["exit_code"] == 0 and not status["timed_out"]:
             proof = json.loads(log.read_text())
@@ -752,9 +688,7 @@ def main():
         if args.filesystem and args.backend not in DIRECTORIES:
             operands.extend(["--filesystem", args.filesystem])
         operands.append(source)
-        if args.freebsd_device:
-            operands.insert(0, "--force")
-        elif args.backend not in DIRECTORIES:
+        if args.backend not in DIRECTORIES:
             operands.extend(["--size", args.size_gb + "GiB"])
         cli("create", operands)
         if args.backend == "pefs":
@@ -769,8 +703,6 @@ def main():
             result.update(bounded_payload_call(
                 lambda: payload_phase(mountpoint, expected, phase, args.filesystem,
                                       args.backend, source, args.freebsd_mount_snapshot,
-                                      directory / "namespace.json" if args.namespace_probe and phase == "write" else None,
-                                      result.get("deleted_namespace"),
                                       directory / "privacy.json" if args.freebsd_privacy and phase == "write" else None), args.timeout))
             if phase == "append":
                 expected["page.txt"] += APPEND
@@ -803,8 +735,6 @@ def main():
             result["status"] = "failed"
         result["finished"] = time.time()
         atomic_json(receipt, result)
-    if paths:
-        receipt = paths["publish_json"](Path(directory.name) / "result.json", result)
     print(json.dumps({"status": result["status"], "receipt": str(receipt),
                       "cases": len(result["cases"]), "mount_remaining": result["mount_remaining"]}))
     return 0 if result["status"] == "passed" and not result["mount_remaining"] else 1
