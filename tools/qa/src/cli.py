@@ -13,6 +13,7 @@ from lurker_lab.suites.packages.candidates import publish_candidates
 from lurker_lab.suites.planning.development_catalog import DEVELOPMENT_SUITES
 from lurker_lab.suites.planning.product_scope import DISABLED_SUITES
 from lurker_lab.suites.planning.groups import SELECTIONS
+from .planning import inventory
 from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa
 from lurker_lab.suites.bsd.bsd_case_recovery import HOSTS as BSD_HOSTS, recover_bsd
@@ -57,6 +58,7 @@ def recover_host(root, site, host):
 def main(argv=None):
     parser = UsageParser(prog=sys.argv[0])
     commands = parser.add_subparsers(dest="action", required=True)
+    inventory.add_arguments(commands.add_parser("inventory", help="generate or check the case catalog and selection CSV"))
     comparison = commands.add_parser("compare", help="replay and compare three complete package rounds offline")
     comparison.add_argument("archives", nargs=3, type=Path, metavar="ROUND_DIRECTORY")
     verify = commands.add_parser("verify-report", help="check one copied host or coordinator report offline")
@@ -114,6 +116,9 @@ def main(argv=None):
     recover.add_argument("--host", choices=("macos", "gentoo", "freebsd", *BSD_HOSTS, *PROMPT_HOSTS), required=True)
     args = parser.parse_args(argv)
     try:
+        if args.action == "inventory":
+            inventory.generate(args, parser)
+            return 0
         if args.action == "verify-report":
             from .reports.verify_package import verify_package
             sys.stdout.write(json_bytes(verify_package(args.directory)).decode())

@@ -44,17 +44,17 @@ variants that apply to all hosts, to some hosts and to one host.
 Use the platform and group filters to see individual procedures.
 The list gives planned coverage. The [report](REPORT.md) gives actual results.
 
-The [generator](../../tools/qa/generate_inventory.py) uses the product plan,
-[case descriptions](../../tools/qa/cases/inventory.json),
+The [generator](../../tools/qa/src/planning/inventory.py) uses the product plan,
+[case descriptions](../../tools/qa/src/planning/inventory.json),
 [labels](../../tools/qa/templates/report-labels.json) and
 [inventory template](../../tools/qa/templates/test-cases.html.j2).
 After a change, run the first two commands from the repository root.
 Use the third command for a separate list with private site permissions.
 
 ```bash
-./tools/qa/generate_inventory.py
-./tools/qa/generate_inventory.py --check
-./tools/qa/generate_inventory.py --output /path/to/private/inventory.html
+./tools/qa/lurker_test.py inventory
+./tools/qa/lurker_test.py inventory --check
+./tools/qa/lurker_test.py inventory --output /path/to/private/inventory.html
 ```
 
 ## CLI and storage

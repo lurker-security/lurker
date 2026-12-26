@@ -155,6 +155,10 @@ Use the trusted system Python path for that machine. For example, run
 `sudo -n /usr/bin/python3 -ISB - < tools/check-cleanup.py` from a trusted
 checkout on Linux. The check deletes nothing. A nonzero exit blocks cleanup.
 
+Use `./tools/qa/lurker_test.py inventory` to update the case catalog.
+Add `--csv` to update the example selection matrix. Add `--check` to
+compare the selected file without writing it.
+
 [Test inventory](../docs/qa/TEST_CASES.html) · [QA guide](../DIRECTIVES/TEST_SUITES/README.md) · [Report format](../DIRECTIVES/TEST_SUITES/REPORT.md)
 
 ## Other files in tools/

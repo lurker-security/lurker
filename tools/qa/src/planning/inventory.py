@@ -1,21 +1,13 @@
-#!/usr/bin/env python3
 """Render the case inventory from the installed product plan."""
 
-from argparse import ArgumentParser
 from collections import Counter, defaultdict
 import csv
 from hashlib import sha256
 from io import StringIO
 import json
 from pathlib import Path
-import sys
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
-
-ROOT = Path(__file__).resolve().parent
-DEFAULT_OUTPUT = ROOT.parents[1] / "docs/qa/TEST_CASES.html"
-EXAMPLE_CSV = ROOT.parent / "conf/test-selection.example.csv"
-sys.path.insert(0, str(ROOT.parent / "common/src"))
 
 from lurker_lab.common.inventory import HOST_IDS, default_site_path, load_site
 from lurker_lab.common.records import atomic_bytes, json_bytes, load_json
@@ -28,6 +20,9 @@ from lurker_lab.suites.planning.selection_csv import HEADER
 from lurker_lab.suites.reports.report_scope import report_labels
 
 
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_OUTPUT = ROOT.parents[1] / "docs/qa/TEST_CASES.html"
+EXAMPLE_CSV = ROOT.parent / "conf/test-selection.example.csv"
 SECTIONS = {"common": "All hosts", "shared": "Some hosts", "unique": "One host"}
 
 
@@ -76,7 +71,7 @@ def inventory(cases):
 
 def render(config=None):
     labels = report_labels()["procedures"]
-    descriptions = json.loads((ROOT / "cases/inventory.json").read_text(encoding="utf-8"))["actions"]
+    descriptions = json.loads(Path(__file__).with_name("inventory.json").read_text(encoding="utf-8"))["actions"]
     cases = selected_cases(config)
     procedures = {r["id"] for r in cases.values()}
     if (set(descriptions) != set(labels) - OPERATIONS or not procedures <= set(descriptions)
@@ -173,8 +168,7 @@ def selection_csv(config=None, failed_from=None, remaining_from=None):
     return output.getvalue()
 
 
-def main():
-    parser = ArgumentParser(description=__doc__)
+def add_arguments(parser):
     parser.add_argument("--config", type=Path, help="override tools/conf/site.toml for a private inventory")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--csv", action="store_true", help="write the selection matrix")
@@ -183,7 +177,9 @@ def main():
                         help="mark pending cases and unverified dispatch or kernel changes in report order")
     source.add_argument("--failed-from", type=Path, metavar="REPORT", help="mark failed cases in a verified report")
     parser.add_argument("--check", action="store_true", help="compare without writing")
-    args = parser.parse_args()
+
+
+def generate(args, parser):
     output = args.output or (EXAMPLE_CSV if args.csv else DEFAULT_OUTPUT)
     reports = args.failed_from or args.remaining_from
     if reports and not args.csv:
@@ -207,7 +203,3 @@ def main():
         atomic_bytes(output, data)
     else:
         output.write_bytes(data)
-
-
-if __name__ == "__main__":
-    main()

@@ -50,8 +50,8 @@ class FullReportScopeTests(unittest.TestCase):
         import subprocess
         import sys
         root = Path(__file__).resolve().parents[2]
-        subprocess.run([sys.executable, "-B", "generate_inventory.py", "--check"], cwd=root, check=True)
-        subprocess.run([sys.executable, "-B", "generate_inventory.py", "--csv", "--check"], cwd=root, check=True)
+        subprocess.run([sys.executable, "-B", "lurker_test.py", "inventory", "--check"], cwd=root, check=True)
+        subprocess.run([sys.executable, "-B", "lurker_test.py", "inventory", "--csv", "--check"], cwd=root, check=True)
 
     def test_each_key_has_its_own_host_group_and_ordered_results(self):
         from collections import Counter

@@ -2,16 +2,15 @@
 
 from hashlib import sha256
 from pathlib import Path
-from runpy import run_path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.planning.inventory import remaining_keys, selection_csv
 from lurker_lab.suites.planning.selection_csv import read_selection
 
 
-generator = run_path(str(Path(__file__).resolve().parents[2] / "generate_inventory.py"))
 verify = "lurker_lab.suites.reports.verify_package.verified_report"
 
 
@@ -37,10 +36,10 @@ class RemainingSelection(unittest.TestCase):
         third = report("pilot", dict(ubuntu="BLOCKED"))
         with patch(verify, side_effect=[self.first, second, third]), TemporaryDirectory() as temp:
             output = Path(temp) / "remaining.csv"
-            output.write_text(generator["selection_csv"](remaining_from=["one", "two", "three"]))
+            output.write_text(selection_csv(remaining_from=["one", "two", "three"]))
             self.assertEqual(read_selection(output), [key("ubuntu")])
         with patch(verify, side_effect=[self.first, second, report("pilot", dict(ubuntu="ERROR"))]):
-            self.assertEqual(generator["remaining_keys"](["one", "two", "three"]), set())
+            self.assertEqual(remaining_keys(["one", "two", "three"]), set())
 
     def test_retry_unverified_dispatch_and_kernel_changes_only(self):
         first = report("qualification", dict(ubuntu="ERROR", fedora="ERROR", macos="ERROR", debian="ERROR"))
@@ -48,9 +47,9 @@ class RemainingSelection(unittest.TestCase):
             row["reason"] = reason
         first[0]["cases"][-1]["receipt_sha256"] = "b" * 64
         with patch(verify, return_value=first):
-            self.assertEqual(generator["remaining_keys"](["one"]), {key("ubuntu"), key("fedora")})
+            self.assertEqual(remaining_keys(["one"]), {key("ubuntu"), key("fedora")})
         with patch(verify, side_effect=[first, report("pilot", dict(ubuntu="PASS", fedora="FAIL"))]):
-            self.assertEqual(generator["remaining_keys"](["one", "two"]), set())
+            self.assertEqual(remaining_keys(["one", "two"]), set())
 
     def test_runner_fix_requires_the_same_recipe_and_package(self):
         recipe = {"action": "close"}
@@ -61,15 +60,15 @@ class RemainingSelection(unittest.TestCase):
             result["cases"][0]["data"] = "case.json"
             files["case.json"] = json_bytes(dict(recipe_sha256=stamp))
         with patch(verify, side_effect=[first, later]):
-            self.assertEqual(generator["remaining_keys"](["one", "two"]), set())
+            self.assertEqual(remaining_keys(["one", "two"]), set())
         with patch(verify, return_value=first), self.assertRaisesRegex(ValueError, "current recipe"):
-            generator["remaining_keys"](["one"], {key("ubuntu"): {"action": "different"}})
+            remaining_keys(["one"], {key("ubuntu"): {"action": "different"}})
         for field, value in (("case.json", dict(recipe_sha256="c"*64)),
                              ("installation.json", dict(artifact_sha256=None)),
                              ("installation.json", dict(artifact_sha256="b"*64))):
             changed = (later[0], later[1] | {field: json_bytes(value)})
             with patch(verify, side_effect=[first, changed]), self.assertRaisesRegex(ValueError, "does not prove"):
-                generator["remaining_keys"](["one", "two"])
+                remaining_keys(["one", "two"])
 
     def test_refuse_wrong_report_or_a_repeat_of_an_executed_case(self):
         for bad in (report("pilot", dict(debian="PASS")), report("pilot", dict(ubuntu="RUNNING")),
@@ -78,14 +77,14 @@ class RemainingSelection(unittest.TestCase):
                     report("pilot", dict(ubuntu="PASS"), product_commit="4" * 40),
                     report("pilot", dict(ubuntu="PASS"), scope="ubuntu")):
             with patch(verify, side_effect=[self.first, bad]), self.assertRaises(ValueError):
-                generator["remaining_keys"](["one", "two"])
+                remaining_keys(["one", "two"])
 
     def test_do_not_generate_a_selection_from_an_unverified_report(self):
         with patch(verify, side_effect=ValueError("bad manifest")), self.assertRaisesRegex(ValueError, "bad manifest"):
-            generator["remaining_keys"](["bad"])
+            remaining_keys(["bad"])
 
     def test_failed_only_still_skips_blocked_and_error_cases(self):
         with patch(verify, return_value=self.first), TemporaryDirectory() as temp:
             output = Path(temp) / "failed.csv"
-            output.write_text(generator["selection_csv"](failed_from="one"))
+            output.write_text(selection_csv(failed_from="one"))
             self.assertEqual(read_selection(output), [key("debian")])

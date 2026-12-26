@@ -584,7 +584,7 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPT
 | [tools/common/](../tools/common/) | Shared SSH transport, site configuration, package formats and worker archive support |
 | [tools/environment/](../tools/environment/) | Host preparation and prerequisite builders |
 | [tools/build/](../tools/build/) | Source checks, private backends and packaging |
-| [tools/qa/](../tools/qa/) | Package tests, [case descriptions](../tools/qa/cases/inventory.json), [fixtures](../tools/qa/fixtures/) and [templates](../tools/qa/templates/) |
+| [tools/qa/](../tools/qa/) | Package tests, [case descriptions](../tools/qa/src/planning/inventory.json), [fixtures](../tools/qa/fixtures/) and [templates](../tools/qa/templates/) |
 | `DIRECTIVES/` | Markdown instructions, specifications, open plans and roadmap |
 | [docs/qa/](qa/) | Generated [test case inventory](qa/TEST_CASES.html) |
 | [docs/research/](research/) | Engineering studies and inactive source and patch samples |

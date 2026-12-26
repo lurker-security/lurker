@@ -66,7 +66,7 @@ verifies the report and replaces the local selection. It skips blocked
 cases and host operations.
 
 ```bash
-./tools/qa/generate_inventory.py --csv --failed-from /path/to/report \
+./tools/qa/lurker_test.py inventory --csv --failed-from /path/to/report \
   --output tools/conf/test-selection.csv
 ```
 
@@ -77,7 +77,7 @@ cycle. If the suite revision changes, each pilot must show the same case
 recipe and package digests as the full report. Keep the reports separate.
 
 ```bash
-./tools/qa/generate_inventory.py --csv --config tools/conf/site.toml \
+./tools/qa/lurker_test.py inventory --csv --config tools/conf/site.toml \
   --remaining-from FULL_REPORT --remaining-from PILOT_REPORT \
   --output /srv/build/lurker/workspace/remaining.csv
 ```
@@ -89,7 +89,7 @@ host and case key for the cycle. If there are no marks, stop. Verify host
 release before dispatch. Keep the original reports for failure analysis.
 Use the full CLI plan again only after the suite changes.
 
-Run `./tools/qa/generate_inventory.py --csv` to update the example.
+Run `./tools/qa/lurker_test.py inventory --csv` to update the example.
 Add `--check` to compare the files without writing.
 
 ## Identity and exclusions
