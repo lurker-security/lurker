@@ -68,7 +68,7 @@ The coordinator uses `environment/`, `build/`, `packages/` and `test/`. It can a
 | `setup_root` | `environment/OPERATION_ID/` | Setup plan, inputs, worker log, receipts and recovery records. Reboots use `environment/reboot/`. |
 | `build_root` | `build/build-…/` | Build plan, source bundle, tools, worker files, staging, checks, logs and report. |
 | `package_root` | `packages/build-…/` | Finished installers under the host IDs and a manifest. Each worker publishes its own package. The mother collects the verified set. QA reads both in place. |
-| `test_root` | `test/` | `rounds/`, `pilots/`, `campaigns/`, and the mother's `full-report/`. Each run keeps its frozen inputs and evidence. |
+| `test_root` | `test/` | `rounds/`, `pilots/` and the coordinator’s `full-report/`. Each run keeps its frozen inputs and evidence. |
 | `cache_root` | `cache/` | Downloads, DMG libraries and Cargo, Go, Maven, Homebrew, uv and XDG caches. |
 | `fixture_cache` | `fixtures/` | Verified reusable test inputs. |
 | `work_root` | `work/` | Transfers and staging for collection. |

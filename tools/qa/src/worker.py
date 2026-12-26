@@ -101,9 +101,7 @@ def required_capabilities(recipe):
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'freebsd-pefs-ufs2':
         return set()
-    if recipe["operation"] == "sqlite" and recipe["host"] in LINUX:
-        return {"fuse.device-access"}
-    if recipe['operation'] in {FREEBSD_CRYPTOMATOR, 'linux-folder-recovery', 'full-storage', 'io-error'}:
+    if recipe['operation'] in {FREEBSD_CRYPTOMATOR, 'linux-folder-recovery'}:
         return {'fuse.device-access'}
     if recipe['operation'] in {FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_STORAGE}:
         return {'host.freebsd-guardian', 'fuse.device-access'}
@@ -369,10 +367,6 @@ def execute(request, job, *, archive_inputs=None):
             if plan["hosts"] != sorted(HOST_IDS) or selection not in (None, {"suites": ["cli"]}):
                 raise ValueError("package QA requires all eleven targets and a complete suite")
             selection = selection or {}
-        elif frozen["presentation"]["kind"] == "campaign":
-            if (set(selection) != {"campaign", "disposable"} or selection["disposable"] is not True
-                    or not plan["round"].startswith("campaign-")):
-                raise ValueError("campaign requires a disposable host assignment")
         elif (frozen["presentation"]["kind"] != "pilot" or set(selection) != {"suites", "cases"}
               or any(not isinstance(items, list) for items in selection.values())):
             raise ValueError("invalid package QA pilot selection")
@@ -552,12 +546,6 @@ def execute(request, job, *, archive_inputs=None):
                 return install_assignment(current, context)
             if qa and recipe["operation"] == "restore-product":
                 return restore_assignment(current, context)
-            if qa and "campaign" in selection and recipe["operation"] == selection["campaign"]:
-                if selection["campaign"] == "sqlite":
-                    from lurker_lab.suites.campaigns.conformance_worker import run_conformance
-                    return run_conformance(current, context)
-                from lurker_lab.suites.campaigns.campaign_worker import run_campaign
-                return run_campaign(current, context)
             dispatch(current, context)
             if recipe["operation"] == "package-install":
                 record_installed_package(current, identity, profile["sha256"], state)

@@ -29,7 +29,7 @@ suite. Run no product checkout, source checks, compilation of Lurker or package
 creation in QA. A case may compile a native observation probe. Check the compiler
 only for cases that need it.
 
-For a normal vault case, create a vault, mount it, write data, close it, reopen it, and verify the data. For a full-storage or worker-crash case, start with a separate disposable fixture. Commit known data, apply the fault to that fixture, and verify the committed data after recovery. Keep the release fixed across these cases. Recover or retire a damaged fixture before reusing its resources. If a fault damages the installation, restore it from the same verified package. Stop affected cases when safe recovery or the installed file check fails.
+For a normal vault case, create a vault, mount it, write data, close it, reopen it, and verify the data. For a worker loss case, start with a separate disposable fixture. Commit known data, apply the fault to that fixture, and verify the committed data after recovery. Keep the release fixed across these cases. Recover or retire a damaged fixture before reusing its resources. If a fault damages the installation, restore it from the same verified package. Stop affected cases when safe recovery or the installed file check fails.
 
 ## Candidate reuse across runs
 

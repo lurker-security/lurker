@@ -112,6 +112,4 @@ class FullReportScopeTests(unittest.TestCase):
         self.assertEqual(set(labels["Coordinator controls"]), {f"T{i:02d}" for i in range(1, 20) if i != 4} | {"T04-preflight"})
         self.assertIn("prepared-host", labels["Saved package controls"])
         self.assertEqual(set(labels["Historical controls"]), {"T04", "stale-setup"})
-        from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
-        self.assertEqual(set(labels["Campaigns"]), set(CAMPAIGNS))
         self.assertEqual(len(labels["Saved package controls"]), 8)

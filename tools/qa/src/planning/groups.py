@@ -27,7 +27,7 @@ def case_group(key):
         return "cli-options"
     if identifier.startswith(("L", "D", "M", "F", "N", "O", "Y")):
         return "cli-platform"
-    if identifier.startswith(("R", "C")):
+    if identifier.startswith("R"):
         return "cli-recovery"
     if role == "backing":
         return "cli-directory"

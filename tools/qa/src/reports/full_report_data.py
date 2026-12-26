@@ -52,21 +52,7 @@ def case_row(key, category, history, labels, current):
 
 
 def full_report_data(scope, labels, rounds, supplements):
-    history = history_by_key(run for run in rounds if "campaign" not in run)
-    supplements = {key: list(records) for key, records in supplements.items()}
-    for run in rounds:
-        if "campaign" not in run:
-            continue
-        for revision in run["revisions"]:
-            cases = revision["cases"]
-            statuses = {case["status"] for case in cases}
-            status = next(name for name in ("FAIL", "ERROR", "BLOCKED", "RUNNING", "NOT RUN", "PASS") if name in statuses)
-            details = [{"name": case["key"] + " · " + (case.get("blocker") or case.get("detail") or case["reason"]),
-                        "status": case["status"], "logs": case.get("logs", [])} for case in cases]
-            supplements.setdefault(run["campaign"], []).append({
-                "host": run["hosts"][0], "scope": run["round"] + " · revision " + str(revision["revision"]),
-                "status": status, "details": details, "note": revision["cutoff"],
-                "file": "campaigns/" + run["round"] + "/round.json", "sha256": run["plan_sha256"]})
+    history = history_by_key(rounds)
     # read_rounds orders by creation time and then by round ID.
     active = next((run for kind in ("qualification", "pilot") for run in reversed(rounds)
                    if run["kind"] == kind and run["revisions"]), None)
@@ -103,5 +89,5 @@ def full_report_data(scope, labels, rounds, supplements):
             "groups": groups, "rounds": list(reversed(rounds)), "published": len(snapshots),
             "active": active, "snapshot": snapshot, "cutoff": snapshot["cutoff"] if snapshot else None,
             "products": len({r["product_commit"] for r in rounds if r["revisions"]}),
-            "kinds": {key: kinds[key] for key in ("pilot", "qualification", "campaign")},
+            "kinds": {key: kinds[key] for key in ("pilot", "qualification")},
             "catalog_count": len(scope)}

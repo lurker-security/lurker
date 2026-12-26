@@ -16,7 +16,7 @@ class FullReportDataTests(unittest.TestCase):
         run = {"round": "first", "kind": "pilot", "product_commit": "a" * 40, "keys": [key], "revisions": [first]}
         pending = dict(run, round="new", keys=[key, second], revisions=[])
         data = full_report_data(scope, report_labels(), [run, pending], {})
-        self.assertEqual(data["kinds"], {"pilot": 2, "qualification": 0, "campaign": 0})
+        self.assertEqual(data["kinds"], {"pilot": 2, "qualification": 0})
         self.assertEqual(data["totals"]["counts"]["FAIL"], 1)
         self.assertEqual(sum(row["observation"].startswith("Selected in a plan")
                              for host in data["hosts"] for row in host["rows"]), 1)

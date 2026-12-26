@@ -141,12 +141,12 @@ copy passes its integrity checks. Read the verdict separately.
 
 The suite uses the published release on each host and restores the initial
 installation. It does not run Setup or Build. The [host plan](../DIRECTIVES/TEST_SUITES/SCOPE.md#host-permissions)
-uses private files and directories. Run [campaigns](../DIRECTIVES/TEST_SUITES/CAMPAIGNS.md)
-separately. Use `--campaign sqlite` for the SQLite WAL persistence check.
+uses private files and directories. The CLI suite includes the
+[SQLite WAL persistence check](../DIRECTIVES/TEST_SUITES/REGRESSION.md#r01-sql-workload).
 
 The site settings `keep_builds` and `keep_test_rounds` control automatic
 cleanup. Each defaults to five. A repeated full run uses one test slot.
-A pilot, a campaign and an incomplete collection have separate retention rules.
+Pilots and incomplete collections have separate retention rules.
 Copy reports that you want to keep before the next cleanup.
 
 Before manual cleanup of a full lab tree, stop new jobs. Check every machine

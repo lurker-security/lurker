@@ -51,12 +51,6 @@
     "M03": "Directory namespace and permissions",
     "M05": "Extra normal reopen"
   },
-  "Campaigns": {
-    "full-storage": "Full backing store",
-    "io-error": "Injected device I/O error",
-    "sqlite": "SQLite WAL and application data",
-    "cryptomator-fence": "Cryptomator mountpoint recovery"
-  },
   "Coordinator controls": {
     "T01": "Parse the inventory example. Change every SSH alias and all four Mac tool paths.",
     "T02": "Remove one host, repeat an alias, overlap two roots or give an unknown key. Test each separately.",

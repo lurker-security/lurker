@@ -8,9 +8,9 @@ See revision `8db0ad243` for the earlier checks.
 
 ## CLI test scope
 
-- [ ] Remove the separate campaigns and their private tests.
-- [ ] Remove campaign commands, report sections and instructions.
-- [ ] Verify the 1,521 main cases and 205 disabled experimental cases
+- [x] Remove the four separate campaigns and their 65 case assignments.
+- [x] Remove the command, private tests, report sections and instructions.
+- [x] Verify the 1,521 main cases and 205 disabled experimental cases
   against the original definitions. Check the CLI and report tools.
 
 ## Tool layout
@@ -94,7 +94,7 @@ See revision `8db0ad243` for the earlier checks.
   BSD settings, Gentoo USE flags and optional graphical test settings.
 - [x] Verify the changes with local controls and the packaged tools. Check
   the original Mac B05 evidence without releasing the live lock.
-- [ ] Keep the campaign paused. When work resumes, verify the retained
+- [ ] Keep CLI runs paused. When work resumes, verify the retained
   resources on the hosts and check the changes in the next approved run.
 
 ## Development

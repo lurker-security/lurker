@@ -98,11 +98,9 @@ Use private files and directories on each assigned host. The QA plan gives
 the worker no storage device, reboot or hardware stress permission.
 Collect existing results only from old rounds with these permissions.
 
-Ordinary refusals and worker recovery checks run in the CLI suite.
-Run the [separate campaigns](CAMPAIGNS.md) with `--disposable` on the
-specified targets. Keep full storage and injected I/O errors on bounded
-private fixtures. The suite excludes disabled cases from the plan and
-totals. It rejects explicit requests for these cases before SSH.
+The CLI suite includes refusals and worker recovery checks. It excludes
+disabled experimental cases from the plan and totals. It rejects explicit
+requests for these cases before SSH.
 
 ### Protect the physical Mac
 
@@ -135,8 +133,7 @@ product failure. Leave prerequisite installation to Setup or the administrator.
   Restore any package changes after safe cleanup. Use the same bytes for
   lifecycle checks, repeats and recovery. Leave Lurker application code unchanged.
 - Run ordinary use, feature and functional regression cases first. Then run
-  rejection, process interruption and recovery cases. Run full storage and
-  injected I/O errors in [separate campaigns](CAMPAIGNS.md).
+  rejection, process interruption and recovery cases.
 - From launch through final exit, scripts alone select cases, execute them,
   evaluate assertions, collect logs and generate the consolidated report.
   Do not use an agent, a manual result or OCR for a test decision.

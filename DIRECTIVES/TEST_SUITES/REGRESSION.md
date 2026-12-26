@@ -24,7 +24,6 @@ Do not treat a missing mount row as proof of a successful backend exit.
 For R07, cancel during a fresh create prompt. Test invalid unlock against an existing closed fixture.
 For R08, include zero and newline bytes in the keyfile. Use a private file with restrictive permissions.
 
-The [SQLite campaign](../../tools/qa/src/native/sqlite_campaign.py) checks persistence on the installed CLI.
 Use the [Linux R03 recipe](../../tools/qa/src/linux/linux_folder_recovery.py)
 for the expected results. The [SQLite writer](../../tools/qa/src/native/sqlite_writer.py)
 reports the sizes of the files after the commit.
@@ -109,7 +108,6 @@ If the CLI reports a busy directory and keeps the session, fail the
 case. Do not reopen the directory. The executor waits for FSKit to
 remove the mount. It can then use the [verified release procedure](ROUND.md)
 once. The report shows the failed check and the release result separately.
-Keep the [Cryptomator fence campaign](CAMPAIGNS.md) separate.
 Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac).
 
 ## R04 configured close
@@ -139,9 +137,3 @@ Select `--suite regression` to run the file-backed cases. On Linux, use LUKS2 an
 Create the vault with the original file. Open it with the identical copy and verify the normal mounted payload. After the first close, try the changed keyfile. Require the native authentication refusal. Verify that the encrypted image is the same. Verify that the host released the mount and its native storage devices. Open the vault again with the identical copy. Verify the payload and the original keyfiles before cleanup.
 
 On the shared Mac, select `--suite macos-preferences` for the file-backed VeraCrypt case with exFAT. Apply the same changed-keyfile refusal and recovery checks. Verify the native volume and payload, and release the mount after each successful open.
-
-## Separate campaigns
-
-Keep full storage and injected I/O errors in the bounded campaigns in [separate campaigns](CAMPAIGNS.md).
-Do not schedule those campaigns from the eleven-host entry point.
-Show these scope limits in the report. A passing ordinary round has no crash-durability claim.

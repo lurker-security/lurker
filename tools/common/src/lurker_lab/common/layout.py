@@ -72,6 +72,6 @@ def qa_base(site):
 
 def qa_directory(roots, identifier):
     kind = identifier.partition("-")[0]
-    if kind not in {"round", "pilot", "campaign"} or Path(identifier).name != identifier:
+    if kind not in {"round", "pilot"} or Path(identifier).name != identifier:
         raise ValueError("invalid QA archive name")
     return Path(roots["test_root"]) / (kind + "s") / identifier

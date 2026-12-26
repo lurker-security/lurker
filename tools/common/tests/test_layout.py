@@ -54,7 +54,7 @@ class LayoutTests(unittest.TestCase):
             for entry in root.iterdir():
                 self.assertEqual(entry.stat().st_mode & 0o777, 0o700)
             for directory, name in ((setup_directory, "setup-1"), (build_directory, "build-1"),
-                                    (qa_directory, "round-1"), (qa_directory, "campaign-2"), (qa_directory, "pilot-3")):
+                                    (qa_directory, "round-1"), (qa_directory, "pilot-3")):
                 self.assertEqual(directory(site.roots, name).relative_to(site.output_root),
                                  directory(paths, name).relative_to(root))
         qa = self.load(self.text, package_qa=True)

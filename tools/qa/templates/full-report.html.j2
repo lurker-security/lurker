@@ -179,7 +179,7 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 <nav aria-label="Report sections"><div class="wrap">
 <a href="#top">Overview</a><a href="#hosts">Hosts</a><a href="#suites">Suites</a>
 <a href="#exceptions">Failures, errors and blockers</a><a href="#cases">All cases</a>
-<a href="#additional">Other scope</a><a href="#supplements">Campaigns and controls</a><a href="#runs">Run history</a>
+<a href="#additional">Other scope</a><a href="#supplements">Controls and component checks</a><a href="#runs">Run history</a>
 </div></nav>
 <main class="wrap">
 <section class="summary">
@@ -192,7 +192,7 @@ footer { padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule) }
 <span class="{{ label|replace(' ', '-') }}" style="flex:{{ totals.counts[label] }}"></span>{% endfor %}</div>
 {% if active %}<p><b>{{ active.kind|capitalize }}</b> · <a href="#run-{{ active.round }}">{{ active.round }}</a> · Revision {{ snapshot.revision }} · {{ status(snapshot.verdict) }}{% if snapshot.functional_verdict is defined %} · Functional {{ status(snapshot.functional_verdict) }}{% endif %}</p>
 {% else %}<p>No published qualification or pilot.</p>{% endif %}
-<p><b>{{ "Selected runs" if filtered else "Supplied plans" }}</b> · {{ kinds.pilot }} development pilots · {{ kinds.qualification }} qualification runs · {{ kinds.campaign }} campaign plans</p>
+<p><b>{{ "Selected runs" if filtered else "Supplied plans" }}</b> · {{ kinds.pilot }} development pilots · {{ kinds.qualification }} qualification runs</p>
 <details><summary>How coverage and retries are counted</summary>
 <p>BLOCKED means a prerequisite prevented completion. ERROR means the automation could not establish the outcome. History keeps the original MISSING and INVALID labels.</p>
 <p>NOT RUN means that no case start was recorded. RUNNING requires a recorded start.</p>
@@ -225,7 +225,7 @@ Experimental filesystem tests are disabled.</p>
 <h3>Historical keys outside the catalog</h3>
 {% if historical %}{{ case_table(historical) }}{% else %}<p>No additional keys in the supplied archives.</p>{% endif %}
 </section>
-<section id="supplements"><h2>Campaigns and controls</h2>
+<section id="supplements"><h2>Controls and component checks</h2>
 {% if filtered %}<p>This report includes selected runs only. Standalone observations have no round ID and are excluded.</p>
 {% else %}<p>Standalone checks have their own fixtures and evidence. Each status applies to the named observation. NO RESULT means no standalone record was supplied.</p>{% endif %}
 {% for group in groups %}<h3>{{ group.name }}</h3>

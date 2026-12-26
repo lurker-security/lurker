@@ -96,9 +96,8 @@ the published revision. Use `--host HOST` to select a host result. Omit
 `--revision` to check the latest revision. A new pilot or recovery does
 not replace the original result.
 
-## Separate campaigns and controls
+## Controls
 
-[Campaigns](CAMPAIGNS.md) and [controls](CONTROL_TESTS.md) have their own
-results. Keep them outside the ordinary product totals. Use `full-report`
+Keep [control results](CONTROL_TESTS.md) outside the product totals. Use `full-report`
 only for a separate review across archives or for a catalog view. It does
 not change a published run. Keep older reports with their original tools.

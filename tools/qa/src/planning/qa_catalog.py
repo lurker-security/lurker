@@ -42,9 +42,6 @@ def pilot_catalog(hosts, suites):
 def assigned_catalog(assignments, selection, exclusions=None):
     """Use the same frozen hosts and exclusions for planning and worker validation."""
     hosts = sorted(assignments)
-    if "campaign" in selection:
-        from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
-        return campaign_catalog(hosts, selection["campaign"])
     if any((key.split("/")[1] if "/" in key else key) in {"B05", "B06"} for key in selection.get("cases", ())):
         raise ValueError("Installation and restoration are automatic. Select a product case.")
     return qa_catalog(hosts=hosts, exclusions=exclusions, **selection)

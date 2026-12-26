@@ -1,4 +1,3 @@
-from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -12,16 +11,15 @@ from unittest.mock import Mock, patch
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case
-from lurker_lab.suites.macos import macos_worker_loss as loss, macos_fence_campaign as fence
-from lurker_lab.suites.campaigns.campaign_catalog import campaign_catalog
+from lurker_lab.suites.macos import macos_worker_loss as loss
 from lurker_lab.suites.storage.mounted_payload import payload_actions
 from test_schema import plan
 
 
-class MacWorkerFixture(unittest.TestCase):
-    def prepare(self, backend, *, recipe=None, lifecycle=loss.MacWorkerLoss):
+class MacWorkerLossControls(unittest.TestCase):
+    def prepare(self, backend):
         work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        recipe = recipe or loss.macos_worker_loss_recipe(backend)
+        recipe = loss.macos_worker_loss_recipe(backend)
         row = {name: recipe[name] for name in ('key', 'id', 'host', 'suite', 'requires')}
         row.update(recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(),
                    assertions=[s['id'] for s in recipe['assertions']])
@@ -34,7 +32,7 @@ class MacWorkerFixture(unittest.TestCase):
                     side_effect=lambda current, _: current.check('installed-artifact-match', True) and '/app/lurker'),
               patch('lurker_lab.suites.macos.macos_directory_storage.prepare_storage_case_inputs',
                     side_effect=lambda current, _: current.check('pinned-inputs-match', True))):
-            self.life = life = lifecycle(case, inputs, identity, {'installed': {}}, None, None)
+            self.life = life = loss.MacWorkerLoss(case, inputs, identity, {'installed': {}}, None, None)
         life.root = work / 'sessions'
         life.root.mkdir(mode=0o700)
         life.processes = Mock()
@@ -123,8 +121,6 @@ class MacWorkerFixture(unittest.TestCase):
     def exercise(self):
         return self.case.run(lambda _: self.life.run())
 
-
-class MacWorkerLossControls(MacWorkerFixture):
     def prepare_busy(self, *, mounted=False, changed=False):
         self.prepare('cryfs')
         self.life.installed = {'files': {'Contents/MacOS/lurker': {'sha256': 'original'}}}
@@ -223,121 +219,3 @@ class MacWorkerLossControls(MacWorkerFixture):
         with patch.object(loss, 'DarwinProcesses', side_effect=AttributeError('unavailable')):
             self.assertEqual(self.exercise()['status'], 'BLOCKED')
         self.life.image.attach.assert_not_called()
-
-
-class FenceCampaignControls(MacWorkerFixture):
-    def prepare_campaign(self):
-        with patch.object(fence, 'require_sqlite_runtime',
-                          side_effect=lambda current, *_: current.check('sqlite-runtime-ready', True)):
-            self.prepare('cryptomator', recipe=fence.fence_recipe(), lifecycle=fence.MacFenceCampaign)
-        self.point = Path(self.life.mountpoint)
-        self.life.rename = self.rename
-        self.life.processes.token.return_value = b'monitor'
-        self.life.processes.interrupt.side_effect = self.detach
-        self.enterContext(patch.object(fence, 'fence_payload', self.records))
-        self.enterContext(patch.object(fence, 'case_sessions', return_value=[]))
-        self.writer = Mock()
-        self.writer.poll.return_value = None
-        self.refusal = b'Fence restoration refused'
-        self.damage = None
-
-    @contextmanager
-    def records(self, lifecycle, phase):
-        self.events.append(('records', phase))
-        yield self.writer
-
-    def rename(self, source_fd, source, target_fd, target, flags):
-        self.assertEqual(source_fd, target_fd)
-        self.assertEqual(flags, 4)
-        if os.fsdecode(target) in os.listdir(target_fd):
-            raise FileExistsError('occupied')
-        os.rename(source, target, src_dir_fd=source_fd, dst_dir_fd=target_fd)
-        return 0
-
-    def detach(self, token):
-        self.events.append(('interrupt', token))
-        self.active = False
-        self.point.chmod(0 if self.damage != 'plaintext' else 0o700)
-        self.record('backend-result.json', self.result)
-        if self.damage == 'occupied':
-            self.point.with_name('original-underlay').mkdir()
-        if self.damage == 'guardian':
-            self.life.processes.token.return_value = b'replaced'
-
-    def operation(self, label, argv, *args, **kwargs):
-        self.assertFalse(self.active)
-        if label == 'replacement-close-cli':
-            self.assertEqual(argv, [self.life.binary, 'unmount', '--method', 'cryptomator', str(self.life.source)])
-            self.events.append((label, None))
-            self.assertNotEqual(self.point.lstat().st_ino, self.life.underlay['inode'])
-            if self.damage == 'replacement':
-                self.point.chmod(0o750)
-            elif self.damage == 'original':
-                self.point.with_name('original-underlay').chmod(0o750)
-            self.record('fence-restore-request.json', {'nonce': '211'})
-            self.record('fence-restore-result.json', {'nonce': '211', 'restored': self.damage == 'refusal-ack'})
-            path = self.case.work / 'replacement.log'
-            path.write_bytes(self.refusal)
-            return {'status': 'completed', 'exit': 1, 'log': path, 'published_log': 'logs/replacement.txt'}
-        self.assertEqual(self.point.lstat().st_ino, self.life.underlay['inode'])
-        self.point.chmod(0o750 if self.damage != 'restored' else 0o700)
-        return super().operation(label, argv, *args, **kwargs)
-
-    def test_campaign_requires_the_separate_disposable_mac_selection(self):
-        catalog, rows = campaign_catalog(['macos'], 'cryptomator-fence')
-        self.assertEqual([row['id'] for row in rows], ['B05', 'B06', 'C07'])
-        self.assertEqual(catalog['recipes'][rows[-1]['recipe_sha256']], fence.fence_recipe())
-        for hosts in (['debian'], ['macos', 'debian']):
-            with self.assertRaises(ValueError):
-                campaign_catalog(hosts, 'cryptomator-fence')
-        self.prepare_campaign()
-        with self.assertRaisesRegex(ValueError, 'disposable Mac campaign'):
-            loss.worker_loss_case(self.case, None, None, None, None, None)
-
-    def test_full_fence_recovery_demands_both_inodes_and_live_committed_writer(self):
-        self.prepare_campaign()
-        result = self.exercise()
-        self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
-        self.assertEqual(self.events, [('create', None), ('write', None), ('records', 'commit'),
-                                       ('interrupt', b'child'), ('replacement-close-cli', None),
-                                       ('fault-close-cli', None), ('reopen', None), ('records', 'recover')])
-        self.assertEqual(self.writer.poll.call_count, 2)
-
-    def test_no_writer_or_unbound_worker_prevents_interruption(self):
-        for damage in ('writer', 'worker'):
-            with self.subTest(damage=damage):
-                self.prepare_campaign()
-                if damage == 'writer':
-                    self.writer.poll.return_value = 1
-                else:
-                    self.tokens.side_effect = ValueError('no proof')
-                self.assertEqual(self.exercise()['status'], 'BLOCKED')
-                self.life.processes.interrupt.assert_not_called()
-
-    def test_an_occupied_destination_does_not_replace_an_empty_directory(self):
-        self.prepare_campaign()
-        self.damage = 'occupied'
-        result = self.exercise()
-        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
-        self.assertEqual(self.point.lstat().st_ino, self.life.underlay['inode'])
-        self.assertTrue(self.point.with_name('original-underlay').is_dir())
-        self.assertNotIn(('replacement-close-cli', None), self.events)
-
-    def test_unexpected_fault_or_changed_fence_never_authorizes_reopen(self):
-        for damage in ('plaintext', 'replacement', 'original', 'restored', 'guardian', 'signal', 'diagnostic',
-                       'refusal-ack'):
-            with self.subTest(damage=damage):
-                self.prepare_campaign()
-                self.damage = damage
-                if damage == 'signal':
-                    self.result['signal'] = 15
-                if damage == 'diagnostic':
-                    self.refusal = b'unrelated refusal'
-                result = self.exercise()
-                self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
-                self.assertNotIn(('records', 'recover'), self.events)
-                self.life.image.retire.assert_not_called()
-
-
-if __name__ == '__main__':
-    unittest.main()

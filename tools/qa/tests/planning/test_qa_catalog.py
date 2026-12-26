@@ -86,12 +86,6 @@ class PermissionSelection(unittest.TestCase):
             self.assertEqual({r["key"].split("/")[2] for r in rows if r["id"] == identifier},
                              {"apple", "veracrypt", "cryfs", "gocryptfs", "cryptomator"})
 
-    def test_package_signatures_are_outside_product_qa(self):
-        from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
-
-        self.assertNotIn("signatures", CAMPAIGNS)
-        with self.assertRaisesRegex(ValueError, "unavailable"):
-            assigned_catalog({"openbsd": {}}, {"campaign": "signatures"})
 
 class PackageOnlyCatalog(unittest.TestCase):
     @classmethod

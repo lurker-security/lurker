@@ -32,7 +32,7 @@ def publish_full_report(output_roots, destination=None, selected=()):
         if not Path(root).is_dir():
             raise ValueError(f"missing site output directory: {root}")
         if any(destination.resolve().is_relative_to((Path(root) / group).resolve())
-               for group in ("rounds", "pilots", "campaigns", "supplemental", "signature-evidence")):
+               for group in ("rounds", "pilots", "supplemental", "signature-evidence")):
             raise ValueError("report destination overlaps an input archive")
     with collection_lock(destination, wait=True):
         page = destination / "index.html"

@@ -48,7 +48,7 @@ class PortableReportTests(unittest.TestCase):
         self.assertFalse(document.links - {"#" + anchor for anchor in document.anchors})
         self.assertEqual(len(document.rows), len(report_scope()))
         self.assertEqual(set(document.rows.values()), {"NOT RUN"})
-        self.assertIn("check-full-storage", document.anchors)
+        self.assertIn("check-guardian", document.anchors)
         self.assertIn("check-T19", document.anchors)
         self.assertNotIn("<script", content)
 
@@ -58,7 +58,7 @@ class PortableReportTests(unittest.TestCase):
             left, right = root / "a", root / "b"
             path = left / "supplemental/T01/coordinator/example.json"
             atomic_json(path, {"status": "FAIL", "report_note": "<script> & ø"})
-            atomic_json(right / "supplemental/sqlite/freebsd/probe.json", {"status": "PARTIAL"})
+            atomic_json(right / "supplemental/guardian/freebsd/probe.json", {"status": "PARTIAL"})
             with patch("lurker_lab.suites.reports.full_report.report_scope", return_value={}):
                 page = publish_full_report([left, right], root / "combined")
                 data = page.read_bytes()

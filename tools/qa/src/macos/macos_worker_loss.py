@@ -63,7 +63,6 @@ def wait_until(predicate, timeout=20):
 
 class MacWorkerLoss(MacDirectoryStorage):
     interrupted = False
-    require_signal = False
     busy_session = None
 
     def run(self):
@@ -121,7 +120,7 @@ class MacWorkerLoss(MacDirectoryStorage):
             raise ValueError('the original FSKit table entry changed')
         return binding, worker_tokens(self.processes, binding, self.installed, self.root)
 
-    def interrupt(self, writer=None):
+    def interrupt(self):
         try:
             binding, tokens = self.live_worker('fault-first')
             self.case.add_evidence('fault-worker', {'session': binding, 'mount': self.volume,
@@ -129,8 +128,6 @@ class MacWorkerLoss(MacDirectoryStorage):
                                    'audit_sha256': [hashlib.sha256(token).hexdigest() for token in tokens]})
             if self.live_worker('fault-final') != (binding, tokens):
                 raise ValueError('original task tokens or private session changed')
-            if writer is not None and writer.poll() is not None:
-                raise ValueError('C07 SQLite writer exited before the fault')
             self.monitor_token = tokens[0]
             self.processes.interrupt(tokens[1])
         except (OSError, KeyError, ValueError, TypeError, RuntimeError) as error:
@@ -147,7 +144,7 @@ class MacWorkerLoss(MacDirectoryStorage):
                 or case_sessions(self.source, self.mountpoint)
                 or any(self.processes.info(binding[role]['pid']) is not None for role in ('worker', 'monitor'))):
             return False
-        return (not self.require_signal and b'Backend exit result is unavailable' in output
+        return (b'Backend exit result is unavailable' in output
                 or b'Backend did not confirm a clean close' in output
                 and f'signal Some({int(signal.SIGKILL)})'.encode() in output)
 
@@ -166,8 +163,7 @@ class MacWorkerLoss(MacDirectoryStorage):
                         argv=argv, exit_value=result['exit'], log=result['published_log'],
                         failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
         output = bounded_regular_file(result['log'], 65536)
-        if (self.case.recipe['id'] == 'R03'
-                and b'Directory is busy or native unmount failed; session preserved.' in output):
+        if b'Directory is busy or native unmount failed; session preserved.' in output:
             self.busy_session = binding
             self.case.add_evidence('fault-busy', dict(session_preserved=True))
         released = (not self.probe.mount_present(self.mountpoint) and self.plaintext_closed('fault-closed')
@@ -240,15 +236,9 @@ class MacWorkerLoss(MacDirectoryStorage):
 
 
 def worker_loss_case(case, inputs, identity, state, owner, archive):
-    if case.recipe['id'] == 'C07':
-        from .macos_fence_campaign import MacFenceCampaign, fence_recipe
-        if case.plan['schema'] != 3 or not case.plan['round'].startswith('campaign-'):
-            raise ValueError('C07 requires its own disposable Mac campaign')
-        lifecycle, expected = MacFenceCampaign, fence_recipe()
-    else:
-        lifecycle, expected = MacWorkerLoss, macos_worker_loss_recipe(case.recipe['parameters']['backend'])
+    expected = macos_worker_loss_recipe(case.recipe['parameters']['backend'])
     admit_image_case(case, identity, expected)
     if not isinstance(owner, dict) or any(owner.get(field) != getattr(identity, field)
                                           for field in ('host_id', 'uid', 'machine', 'boot')):
         raise ValueError('Mac worker loss requires the original host identity')
-    lifecycle(case, inputs, identity, state, owner, archive).run()
+    MacWorkerLoss(case, inputs, identity, state, owner, archive).run()

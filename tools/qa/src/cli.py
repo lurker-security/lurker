@@ -89,13 +89,6 @@ def main(argv=None):
                        help="run all enabled cases or only CLI cases on all hosts")
     scope.add_argument("--selection", type=Path, metavar="CSV",
                        help="run a pilot for the marked cases and hosts in a selection CSV")
-    from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
-    campaign = commands.add_parser("campaign", help="run one native campaign on a disposable host")
-    add_site_argument(campaign)
-    campaign.add_argument("--build", metavar="BUILD_ID", required=True)
-    campaign.add_argument("--host", required=True)
-    campaign.add_argument("--campaign", choices=CAMPAIGNS, required=True)
-    campaign.add_argument("--disposable", action="store_true", required=True)
     pilot = commands.add_parser("pilot", help="run selected cases against a published build")
     add_site_argument(pilot)
     pilot.add_argument("--build", metavar="BUILD_ID", required=True)
@@ -155,7 +148,7 @@ def main(argv=None):
             result = replay_snapshot(directory, args.revision, args.host or "round")
             sys.stdout.write(json_bytes(result).decode())
             return exit_code(result["verdict"])
-        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "campaign", "abort", "collect", "recover"}
+        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "abort", "collect", "recover"}
                 else load_site(args.config))
         if args.action == "prepare-reader-seeds":
             prepare_layout(site.roots)
@@ -163,13 +156,11 @@ def main(argv=None):
             return 0
         if args.action == "all":
             result = start_round(prepare_qa(site, args.build, suites=(args.suite,), selection=args.selection), site)
-        elif args.action == "campaign":
-            result = start_round(prepare_qa(site, args.build, pilot=args.host, campaign=args.campaign), site)
         elif args.action == "pilot":
             result = run_pilot(site, args.build, args.host, suites=args.suite or (["all"] if args.case_keys else ["smoke"]), cases=args.case_keys)
         else:
             identifier = round_id(args.round)
-            roots = [qa_base(site) / name / identifier for name in ("pilots", "rounds", "campaigns")]
+            roots = [qa_base(site) / name / identifier for name in ("pilots", "rounds")]
             available = [path for path in roots if path.is_dir() and not path.is_symlink()]
             if len(available) != 1:
                 raise ValueError("round archive is missing or ambiguous")

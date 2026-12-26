@@ -36,12 +36,12 @@ def qa_tools(version):
                                 if not path.startswith(("build/", "environment/")) and path != reader_bundle}}
 
 
-def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=(), campaign=None, selection=None):
+def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=(), selection=None):
     hosts = sorted(HOST_IDS)
     if sorted(site.hosts) != hosts:
         raise ValueError("package QA requires all eleven configured targets")
     if selection is not None:
-        if pilot is not None or campaign is not None or cases or tuple(suites) != ("all",):
+        if pilot is not None or cases or tuple(suites) != ("all",):
             raise ValueError("Use the selection CSV on its own.")
         cases = read_selection(selection)
         hosts = sorted({key.split("/", 1)[0] for key in cases})
@@ -62,12 +62,7 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
         inventory["selection"] = {"suites": list(suites), "cases": list(cases)}
     else:
         inventory["selection"] = {"suites": ["cli"]}
-    if campaign is not None:
-        if cases or tuple(suites) != ("all",):
-            raise ValueError("campaigns cannot include pilot cases")
-        inventory["selection"] = {"campaign": campaign, "disposable": True}
-        kind = "campaign"
-    if campaign is None and (rules := load_exclusions(site)):
+    if rules := load_exclusions(site):
         inventory["exclusions"] = rules
     catalog, rows = assigned_catalog(host_records, inventory.get("selection", {}), inventory.get("exclusions"))
     version = qa_tools(version or tools_identity("qa"))
@@ -86,10 +81,7 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
         fixtures, inputs = qualification_fixtures()
         if any("reader_seed" in recipe["parameters"] for recipe in catalog["recipes"].values()):
             add_reader_bundle(fixtures, inputs, site.fixture_cache)
-        text = load_json(asset_path("_assets/report-labels.json").read_bytes())
-        labels = text["procedures"]
-        if campaign:
-            labels.update({row["id"]: text["Campaigns"][campaign] for row in rows if row["id"].startswith("C")})
+        labels = load_json(asset_path("_assets/report-labels.json").read_bytes())["procedures"]
         products = {a.get("product_commit") for a in assignments.values()}
         presentation = {"schema": 3, "kind": kind, "platforms": {name: PLATFORMS[name] for name in hosts},
                         "labels": {row["id"]: labels[row["id"]] for row in rows},

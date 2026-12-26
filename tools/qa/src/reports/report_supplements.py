@@ -1,4 +1,4 @@
-"""Read standalone campaign and control results outside the native case totals."""
+"""Read control and component results outside the native case totals."""
 
 from collections import defaultdict
 from hashlib import sha256

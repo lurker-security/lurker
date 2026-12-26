@@ -145,25 +145,6 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertIsNone(record["profile_sha256"])
         self.assertEqual(record["packages"], [])
 
-    def test_campaign_workers_rederive_catalog_and_refuse_absent_packages(self):
-        from lurker_lab.suites.qa_planner import prepare_qa
-
-        release(self.fixture.site.roots["package_root"])
-        linux = self.identity
-        for identity, campaign, expected in ((linux, "sqlite", 3),
-                                             (linux, "io-error", 5),
-                                             (linux, "full-storage", 8)):
-            with self.subTest(campaign=campaign):
-                self.identity = identity
-                self.job = self.root / campaign
-                self.job.mkdir(mode=0o700)
-                archive = prepare_qa(self.fixture.site, BUILD, version=fixtures.tool_identity(),
-                                     pilot=identity.host_id, campaign=campaign)
-                result = self.check_blocked_preflight(self.packet(archive), expected, host_ready=True, package_round=True)
-                probes = list((Path(result["bundle"]) / "evidence").glob("*-blocked-probe.json"))
-                self.assertEqual(len(probes), expected)
-                self.assertTrue(all(read_json(path)["capability"] == "assigned-package" for path in probes))
-
     def test_blocked_preflight_produces_all_predefined_receipts_and_an_offline_incomplete_report(self):
         self.check_blocked_preflight(self.request, 8)
 

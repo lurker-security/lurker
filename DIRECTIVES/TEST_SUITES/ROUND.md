@@ -306,7 +306,7 @@ The original report keeps the cleanup result. The coordinator retains the verifi
 bundle for offline replay. The site setting `keep_test_rounds` limits
 completed full rounds. It counts all revisions of a round once. The
 coordinator protects pending rounds, retained resources and the baseline.
-Pilots and campaigns are separate. Copy a report before its round expires.
+The limit excludes pilots. Copy a report before its round expires.
 
 ## Run the native acceptance sequence
 

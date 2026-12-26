@@ -27,8 +27,8 @@ bytes after normal close and reopen.
 4. Check ownership and unrelated-user denial where supported. Record
    relevant journaling, copy-on-write and ACL observations.
 5. Exercise the applicable busy, wrong-credential, duplicate, alias,
-   overwrite and recovery cases. Keep database, full-storage,
-   I/O fault and crash checks specific to the affected behavior.
+   overwrite and recovery cases. Use the database and worker loss checks
+   that apply to the affected behavior.
 
 Follow the [physical Mac safeguards](SCOPE.md#protect-the-physical-mac)
 and use the additional close and reopen checks there. Test the required

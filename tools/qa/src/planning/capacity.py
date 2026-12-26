@@ -88,11 +88,6 @@ def case_capacity(roots, job, environment, host_id, recipe):
             work = 256 * MIB
             allocations["candidate"] = ("/srv/build/lurker/protected/gentoo-candidates", GIB)
             allocations["portage"] = ("/srv/build/lurker/protected/gentoo-distfiles", 2 * GIB)
-    elif operation == "sqlite":
-        scratch = str(job) if recipe.get("privilege") == "login-user" else "/srv/build/lurker/protected/lab"
-        allocations["campaign-fixture"] = (scratch, 512 * MIB)
-    elif operation == "io-error":
-        allocations["io-error-fixture"] = ("/srv/build/lurker/protected/lab", 64 * MIB)
     elif operation == "file-dependencies":
         if host_id == "macos":
             work = 2 * GIB

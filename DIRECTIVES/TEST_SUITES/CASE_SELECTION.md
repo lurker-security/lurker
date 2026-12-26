@@ -29,7 +29,6 @@ unavailable selection. A pilot with no selection uses the smoke suite.
 Each product case has one group. For example, V01 uses the
 [reference column](FILESYSTEMS.md) for `cli-vault` and the other writable
 formats for `cli-filesystem`.
-Campaigns have separate plans and reports.
 
 ## CSV selection
 
@@ -107,7 +106,7 @@ and one.
 
 The [scope check](../../tools/qa/src/planning/product_scope.py) excludes
 retired procedures. The [experimental filesystem module](../../tools/qa/src/planning/experimental_filesystems.py)
-is disabled. A suite name, case key or campaign cannot override these
+is disabled. A suite name or case key cannot override these
 exclusions. B05 and B06 are automatic operations. A user cannot select
 them as product cases. Source validation and package creation belong to Build.
 

@@ -24,4 +24,4 @@ or unavailable exit result produces a nonzero CLI/helper result. Lurker
 reports the failure to the caller and removes the private runtime files.
 A busy close keeps the state needed for retry.
 
-See the [supervision and fault cases](../TEST_SUITES/CAMPAIGNS.md).
+See the [worker loss and recovery checks](../TEST_SUITES/REGRESSION.md).

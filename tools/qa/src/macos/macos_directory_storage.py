@@ -162,9 +162,6 @@ class MacDirectoryStorage(MacDirectoryImage):
     def __init__(self, case, inputs, identity, state, owner, archive):
         super().__init__(case, inputs, identity, state)
         prepare_directory_access(self, identity, owner, state)
-        self.prepare_payload(archive)
-
-    def prepare_payload(self, archive):
         self.payload_inputs = prepare_storage_case_inputs(self.case, archive)
 
     def workload(self, passphrase):
@@ -200,7 +197,7 @@ class MacFuseDirectoryStorage(MacDirectoryLifecycle):
 
 
 def macos_directory_storage_case(case, inputs, identity, state, archive, owner):
-    if case.recipe['id'] in ('R03', 'C07'):
+    if case.recipe['id'] == 'R03':
         from .macos_worker_loss import worker_loss_case
         return worker_loss_case(case, inputs, identity, state, owner, archive)
     parameters = case.recipe['parameters']

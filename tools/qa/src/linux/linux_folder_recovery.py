@@ -5,8 +5,8 @@ import os
 from pathlib import Path
 import platform
 import signal
+from zipfile import ZipFile
 
-from lurker_lab.suites.campaigns.campaign_assets import stage_scripts
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, sha256_file
 from lurker_lab.suites.directories.worker_loss import DirectoryWorkerLoss
@@ -154,5 +154,12 @@ def linux_folder_recovery_case(case, inputs, identity, state, owner):
     if runtime["status"] == "completed" and runtime["exit"] != 0 and not case.retained:
         case.block("setup", {"capability": "linux.sqlite3-pidfd"})
     case.check("linux-recovery-runtime-ready", runtime["status"] == "completed" and runtime["exit"] == 0 and not case.retained)
-    fixture.script = stage_scripts(inputs, case.work, ("sqlite_writer.py",))
+    if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
+        raise ValueError("The SQLite writer requires the frozen suite archive")
+    fixture.script = case.work / "sqlite_writer.py"
+    with ZipFile(inputs.tools_archive) as archive:
+        writer = archive.getinfo("lurker_lab/suites/native/sqlite_writer.py")
+        if not 0 < writer.file_size <= 256 * 1024:
+            raise ValueError("Invalid SQLite writer size")
+        atomic_bytes(fixture.script, archive.read(writer))
     fixture.run()
