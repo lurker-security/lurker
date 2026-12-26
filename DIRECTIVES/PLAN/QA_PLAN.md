@@ -8,7 +8,7 @@ See revision `8db0ad243` for the earlier checks.
 
 ## Tool layout
 
-- [ ] Remove the independent DragonFly pilots.
+- [x] Remove the independent DragonFly pilots.
 - [ ] Move shared code, host builders and package builders into source
   directories. Keep independent Build and Environment checks separate.
 - [ ] Use one QA launcher. Move the inventory command and test data.
