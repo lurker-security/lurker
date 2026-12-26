@@ -7,7 +7,6 @@ import platform
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 from .dragonfly_luks1_chain import dragonfly_chain_matches
 from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE, administrator_dragonfly_mount_source
 from .dragonfly_storage_fixture import DRAGONFLY_FIXTURE_SCOPE, administrator_dragonfly_fixture_source
@@ -23,9 +22,7 @@ class DragonFlyStorageFixture(StorageFixture):
 
     def __init__(self, case, inputs, identity, environment, owner):
         identifier = case.recipe['id']
-        if identifier == 'S06':
-            expected = desktop_storage_recipe('dragonflybsd')
-        elif identifier == 'V09':
+        if identifier == 'V09':
             profile = case.recipe['parameters']['profile']
             expected = storage_case_recipe('dragonflybsd', identifier, backend=profile['backend'],
                                            credential=profile['credential'], cipher=profile['cipher'])
@@ -34,7 +31,7 @@ class DragonFlyStorageFixture(StorageFixture):
         if (identity.host_id != 'dragonflybsd' or identity.system != 'DragonFly' or platform.system() != 'DragonFly'
                 or platform.machine() != 'x86_64' or identity.sudo != '/usr/local/bin/sudo'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid or case.status != 'PASS' or case.retained
-                or identifier not in {'S03', 'S04', 'S06', 'R01', 'R04', 'R06', 'R07', 'R08', 'V01', 'V04', 'V05', 'V06', 'V08', 'V09'}
+                or identifier not in {'S03', 'S04', 'R01', 'R04', 'R07', 'R08', 'V01', 'V04', 'V05', 'V06', 'V08', 'V09'}
                 or case.recipe != expected
                 or case.planned['key'] != expected['key'] or not isinstance(owner, dict)
                 or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid

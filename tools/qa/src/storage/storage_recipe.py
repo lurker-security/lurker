@@ -91,11 +91,6 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     if identifier == 'R01':
         from .sqlite_recipe import sqlite_profile_recipe
         return sqlite_profile_recipe(host)
-    if identifier == 'R06':
-        from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_handoff_recipe
-        if filesystem is not None or backend not in (None, default_storage_profile(host)['backend']):
-            raise ValueError('desktop handoff requires the default native file profile')
-        return desktop_handoff_recipe(host)
     if identifier == 'R07':
         from lurker_lab.suites.dragonfly.dragonfly_credential import dragonfly_credential_recipe
         if (host != 'dragonflybsd' or filesystem is not None or backend not in (None, 'luks1')

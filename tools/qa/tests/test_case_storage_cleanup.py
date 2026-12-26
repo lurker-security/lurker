@@ -91,17 +91,6 @@ class CaseStorageCleanupControls(unittest.TestCase):
         self.assertEqual(self.close()['argv'], self.argv)
         self.assertEqual(self.native.call_args.kwargs['credentials'], [])
 
-    def test_only_the_cli_handoff_admits_an_ordinary_cli_cleanup(self):
-        self.set_case('debian', identifier='R06', operation='desktop-storage',
-                      cleanup='release-desktop-and-owned-storage', parameters={'frontend': 'cli-desktop-cli'})
-        self.case.status = 'FAIL'
-        self.assertEqual(self.close()['argv'], self.argv)
-        self.set_case('debian', identifier='S06', operation='desktop-storage',
-                      cleanup='release-desktop-and-owned-storage', parameters={'frontend': 'desktop'})
-        with self.assertRaises(ValueError):
-            self.close()
-        self.assertEqual(self.native.call_count, 1)
-
     def test_create_unlock_force_root_device_and_noncanonical_targets_cannot_enter_cleanup(self):
         for argv in ([self.argv[0],'create','/image','--size=512MiB'],[self.argv[0],'mount','/mnt'],
                      self.argv+['--force'],self.argv[:-1]+['/'],self.argv[:-1]+['/dev/sda'],

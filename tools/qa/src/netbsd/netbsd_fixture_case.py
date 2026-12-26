@@ -7,7 +7,6 @@ import platform
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.suites.storage.mount_probe import NativeMountProbe, compile_mount_probe
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
@@ -33,10 +32,9 @@ class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         identifier = case.recipe.get("id")
         filesystem = case.recipe["parameters"].get("filesystem_option") if identifier == 'V01' else None
-        expected = (desktop_storage_recipe(identity.host_id) if identifier == 'S06'
-                    else storage_case_recipe(identity.host_id, identifier, filesystem=filesystem))
+        expected = storage_case_recipe(identity.host_id, identifier, filesystem=filesystem)
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or identifier not in {"S03", "S04", "S06", "N01", "N03", "R01", "R04", "R06",
+                or identifier not in {"S03", "S04", "N01", "N03", "R01", "R04",
                                                  "V01", "V04", "V05", "V06", "V08", "V09"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
@@ -56,8 +54,7 @@ class NetBSDStorageFixture(StorageFixture):
         self.base, self.scope = NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
         self.observed_mount = None
-        if identifier not in {"S06", "R06"}:
-            case.add_evidence("cgd-temporary-parent", cgd_temporary_parent(Path("/tmp/lurker")))
+        case.add_evidence("cgd-temporary-parent", cgd_temporary_parent(Path("/tmp/lurker")))
         self.closed_metadata = expected["operation"] == CGD_METADATA
         if self.closed_metadata:
             return

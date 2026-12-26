@@ -1,1 +1,1 @@
-"""Local tests for desktop modules."""
+"""Unit checks for the standalone window probe."""

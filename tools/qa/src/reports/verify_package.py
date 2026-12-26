@@ -6,7 +6,7 @@ from hashlib import sha256
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import load_json
 from ..bundles import regular_bytes, tree_files
-from ..desktop.screenshots import check_image
+from .screenshots import check_image
 from ..schema import QA_STATUSES
 from .product_packages import manifest, prefix_links, verify_links
 

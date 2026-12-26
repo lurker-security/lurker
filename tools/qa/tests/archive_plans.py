@@ -174,7 +174,6 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "bsd-directory-storage": "build, BSD V02 directory vault lifecycle including FreeBSD UFS1, UFS2, exFAT and NTFS, S01 and age passphrase cases",
                      "linux-ufs2-namespace": "build, Linux L05 UFS2 file and directory namespace and V01 LUKS2 and VeraCrypt UFS2 file cases, S01 and age passphrase cases",
                      "linux-tagged-mount": "build, Linux L06 tagged LUKS2 source close, S01 and age passphrase cases",
-                     "linux-wayland": "build, installed Linux L07 private Wayland input and normal close, S01 and age passphrase cases",
                      "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",
                      "implemented": "B01 through B06, S01, S03 and S08, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
         if suite == "candidate":

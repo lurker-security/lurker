@@ -88,18 +88,6 @@ class Case:
         self.evidence.append(name)
         return name
 
-    def add_screenshot(self, label, data):
-        from .desktop.screenshots import check_image, image_names
-
-        self.guard()
-        name = image_names(self.recipe).get(label)
-        if not name or not name.startswith("screenshots/" + self.prefix + "-") or (self.result_root / name).exists():
-            raise ValueError("Unknown or duplicate desktop screenshot")
-        check_image(data)
-        atomic_bytes(self.result_root / name, data)
-        self.evidence.append(name)
-        return name
-
     def add_log(self, label, data):
         data.decode("utf-8", errors="strict")
         name = "logs/" + self.prefix + "-" + slug(label) + ".txt"
@@ -202,11 +190,8 @@ class Case:
                                                          'fedora-ufs2-namespace', 'linux-ufs2-namespace',
                                                          'openbsd-softraid-metadata', 'dragonfly-luks1-profile'}
                         and self.recipe.get('cleanup') == 'release-owned-storage')
-        cli_handoff = (self.recipe.get('id') == 'R06' and self.recipe.get('operation') == 'desktop-storage'
-                       and self.recipe.get('parameters', {}).get('frontend') == 'cli-desktop-cli'
-                       and self.recipe.get('cleanup') == 'release-desktop-and-owned-storage')
         if (self.status not in {'PASS','FAIL'} or self.retained
-                or not (storage_case or cli_handoff)
+                or not storage_case
                 or not isinstance(argv,list) or any(not isinstance(value,str) for value in argv)):
             raise ValueError('private terminal cleanup requires its declared ordinary CLI storage close')
         host = self.recipe.get('host')

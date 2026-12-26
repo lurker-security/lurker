@@ -14,7 +14,6 @@ from lurker_lab.suites.linux.linux_storage_identity import linux_storage_route
 from .mounted_identity import MountGuard
 from .storage_commands import TCRYPT_BLOCK_FILESYSTEMS
 from .storage_recipe import storage_case_recipe
-from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 
 
 STORAGE_OBSERVATIONS = {'prepare', 'inspect', 'bind-source', 'verify-closed',
@@ -132,7 +131,7 @@ class StorageFixture:
         self.case.guard()
         actions = STORAGE_OBSERVATIONS | {'retire'}
         preserve = (action == 'preserve-stage' and cleanup and self.identity.system == 'Linux'
-                    and self.case.recipe['id'] in {'S04', 'S06'} and self.case.status == 'FAIL')
+                    and self.case.recipe['id'] == 'S04' and self.case.status == 'FAIL')
         if preserve:
             actions.add(action)
         resources = vars(self.case).get('resources')
@@ -208,11 +207,10 @@ class LinuxStorageFixture(StorageFixture):
             expected = linux_metadata_recipe(identity.host_id, **metadata, credential=parameters['credential'],
                                              privilege=case.recipe['privilege'])
         else:
-            expected=(desktop_storage_recipe(identity.host_id) if identifier=='S06' else
-                      storage_case_recipe(identity.host_id,identifier,
-                                          filesystem=case.recipe['parameters'].get('filesystem_option'),
-                                          backend=case.recipe['parameters']['profile']['backend'],
-                                          credential=case.recipe['parameters']['profile']['credential']))
+            expected = storage_case_recipe(identity.host_id, identifier,
+                                           filesystem=case.recipe['parameters'].get('filesystem_option'),
+                                           backend=case.recipe['parameters']['profile']['backend'],
+                                           credential=case.recipe['parameters']['profile']['credential'])
         if (platform.system()!='Linux' or identity.system!='Linux' or os.geteuid()==0
                 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid()
                 or case.status!='PASS' or case.retained or json_bytes(case.recipe)!=json_bytes(expected)

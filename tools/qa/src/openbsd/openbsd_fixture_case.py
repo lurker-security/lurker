@@ -2,12 +2,10 @@
 
 import hashlib
 import os
-from pathlib import Path
 import platform
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
@@ -22,12 +20,11 @@ class OpenBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         identifier = case.recipe['id']
         filesystem = case.recipe['parameters'].get('filesystem_option') if identifier == 'V01' else None
-        expected = (desktop_storage_recipe('openbsd') if identifier == 'S06'
-                    else storage_case_recipe('openbsd', identifier, filesystem=filesystem))
+        expected = storage_case_recipe('openbsd', identifier, filesystem=filesystem)
         if (identity.host_id != 'openbsd' or identity.system != 'OpenBSD' or platform.system() != 'OpenBSD'
                 or platform.machine() != 'amd64' or identity.sudo != '/usr/local/bin/sudo'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid or case.status != 'PASS' or case.retained
-                or identifier not in {'S03', 'S04', 'S06', 'R01', 'R04', 'R06', 'V01', 'V04', 'V05', 'V06', 'V08', 'V09'}
+                or identifier not in {'S03', 'S04', 'R01', 'R04', 'V01', 'V04', 'V05', 'V06', 'V08', 'V09'}
                 or case.recipe != expected
                 or case.planned['key'] != expected['key'] or not isinstance(owner, dict)
                 or owner.get('host_id') != 'openbsd' or owner.get('uid') != identity.uid

@@ -77,4 +77,4 @@ class StorageRecipeControls(unittest.TestCase):
         catalog, rows = qualification_catalog()
         [row] = [row for row in rows if row['key'] == first['key']]
         self.assertEqual(catalog['recipes'][row['recipe_sha256']], storage_smoke_recipe('debian', 'S03'))
-        with self.assertRaises(ValueError):storage_smoke_key('debian','S05')
+        with self.assertRaises(ValueError):storage_smoke_key('debian','S01')

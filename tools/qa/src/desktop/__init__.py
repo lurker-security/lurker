@@ -1,1 +1,1 @@
-"""Desktop session and interaction checks."""
+"""X11 observer for the standalone window script."""

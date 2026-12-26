@@ -7,7 +7,6 @@ import platform
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bundles import load_json
-from lurker_lab.suites.desktop.desktop_storage_recipe import desktop_storage_recipe
 from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE, administrator_freebsd_fixture_source
 from lurker_lab.common.mount_paths import open_mount_directory
 from lurker_lab.suites.storage.mount_probe import NativeMountProbe, compile_mount_probe
@@ -20,8 +19,7 @@ class FreeBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         identifier = case.recipe.get('id')
         filesystem = case.recipe['parameters'].get('filesystem_option') if identifier == 'V01' else None
-        expected = (desktop_storage_recipe(identity.host_id) if identifier == 'S06'
-                    else storage_case_recipe(identity.host_id, identifier, filesystem=filesystem))
+        expected = storage_case_recipe(identity.host_id, identifier, filesystem=filesystem)
         self._initialize(case, inputs, identity, environment, owner, expected)
         self.observed_mount = None
 

@@ -74,7 +74,7 @@ def prepare_storage_case_inputs(case,archive):
     cgd_wedge = operation == 'netbsd-cgd-partition' and host == 'netbsd' and identifier in {'N02', 'V01'}
     luks1_partition = operation == 'dragonfly-luks1-partition' and host == 'dragonflybsd' and identifier == 'V01'
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or case.status!='PASS' or case.retained
-            or (not (bsd_lifecycle or bsd_veracrypt or cgd_wedge or luks1_partition) and operation not in {'cli-storage','helper-storage','desktop-storage','linux-ufs1-file',
+            or (not (bsd_lifecycle or bsd_veracrypt or cgd_wedge or luks1_partition) and operation not in {'cli-storage','helper-storage','linux-ufs1-file',
                                                         'fedora-ufs2-namespace','gentoo-ufs1-device','debian-ufs2-helper','linux-luks-device',
                                                         'linux-ufs2-namespace','linux-directory-lifecycle',
                                                         'macos-native-reopen','macos-image-storage','macos-veracrypt-storage',
