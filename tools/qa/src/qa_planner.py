@@ -95,7 +95,7 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
                         "labels": {row["id"]: labels[row["id"]] for row in rows},
                         "product_commit": next(iter(products)) if len(products) == 1 else None,
                         "matrix": {host: report_matrix(host) for host in hosts},
-                        "limits": ["Physical disk tests and experimental filesystem tests are disabled."]}
+                        "limits": ["Experimental filesystem tests are disabled."]}
         if kind == "pilot":
             presentation["limits"].append("This pilot covers only the selected cases.")
         if kind == "qualification" and "selection" in inventory:

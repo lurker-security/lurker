@@ -76,14 +76,11 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
 def prepare_qualification(site, repo, revision, *, version=None, identifier=None):
     if set(site.hosts) != set(HOST_IDS):
         raise ValueError("full qualification requires all eleven configured host IDs")
-    usb = any(device["kind"] == "physical-sample" for device in site.hosts["macos"].test_devices)
-    return prepare_round(site, repo, revision, sorted(HOST_IDS),
-                         partial(qualification_catalog, mac_usb_assigned=usb),
-                         version=version, identifier=identifier, mac_usb_assigned=usb)
+    return prepare_round(site, repo, revision, sorted(HOST_IDS), qualification_catalog,
+                         version=version, identifier=identifier)
 
 
-def prepare_round(site, repo, revision, hosts, select, *, version=None, identifier=None, suite=None,
-                  mac_usb_assigned=False, candidate=None):
+def prepare_round(site, repo, revision, hosts, select, *, version=None, identifier=None, suite=None, candidate=None):
     qualification = suite is None
     # Adapter coverage is checked before source transfers or SSH.
     select("0" * 64)
@@ -128,37 +125,32 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                 "hosts": hosts, "plan": rows}
         selection = {"smoke": "build, installed CLI and age passphrase cases",
                      "dragonfly-platform": "Y02 HAMMER2 file and Y08 FAT32 exchange",
-                     "dragonfly-device": "one build, V01 LUKS1 and VeraCrypt on DragonFly files and assigned partitions, Y02 VeraCrypt on the file and assigned partition",
                      "dragonfly-luks1-metadata": "build, DragonFly LUKS1 V09 create profiles and UFS1 authentication",
-                     "dragonfly-disk-metadata": "one build, DragonFly LUKS1 and VeraCrypt V09, S01 and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
                      "frontend": "build, S01 and S08, and age passphrase cases",
                      "storage": "build, installed native S03, S01 and age passphrase cases",
-                     "linux-btrfs": "build, LUKS2 and kernel VeraCrypt Btrfs file and owned-device V01, V04–V06, LUKS2 V08, S01 and age passphrase cases",
+                     "linux-btrfs": "build, LUKS2 and kernel VeraCrypt Btrfs file V01, V04–V06, LUKS2 V08, S01 and age passphrase cases",
                      "linux-userspace-veracrypt": "build, login-user VeraCrypt V01 on Btrfs, ext4, XFS, exFAT, NTFS and FAT32, Btrfs V04–V06, S01 and age passphrase cases",
-                     "linux-ext4": "build, installed LUKS2 and kernel VeraCrypt ext4 V01 on files and owned devices, S01 and age passphrase cases",
-                     "linux-xfs": "build, installed LUKS2 and kernel VeraCrypt XFS V01 on files and owned devices, S01 and age passphrase cases",
-                     "linux-ntfs": "build, NTFS V01 in LUKS2 and kernel VeraCrypt files and owned devices, V02 on NTFS backing, S01 and age passphrase cases",
-                     "linux-exfat": "build, installed exFAT V01 in LUKS2 and kernel VeraCrypt files and owned devices, V02 on exFAT backing, S01 and age passphrase cases",
-                     "linux-hammer2": "build, installed HAMMER2 file and owned-device V01 and directory-backed V02, S01 and age passphrase cases",
-                     "linux-zfs": "build, installed OpenZFS file and owned-device V01 and directory-backed V02, S01 and age passphrase cases",
-                     "linux-apfs": "build, installed APFS file and owned-device V01 and directory-backed V02, S01 and age passphrase cases",
+                     "linux-ext4": "build, installed LUKS2 and kernel VeraCrypt ext4 V01 on files, S01 and age passphrase cases",
+                     "linux-xfs": "build, installed LUKS2 and kernel VeraCrypt XFS V01 on files, S01 and age passphrase cases",
+                     "linux-ntfs": "build, NTFS V01 in LUKS2 and kernel VeraCrypt files, V02 on NTFS backing, S01 and age passphrase cases",
+                     "linux-exfat": "build, installed exFAT V01 in LUKS2 and kernel VeraCrypt files, V02 on exFAT backing, S01 and age passphrase cases",
+                     "linux-hammer2": "build, installed HAMMER2 file V01 and directory-backed V02, S01 and age passphrase cases",
+                     "linux-zfs": "build, installed OpenZFS file V01 and directory-backed V02, S01 and age passphrase cases",
+                     "linux-apfs": "build, installed APFS file V01 and directory-backed V02, S01 and age passphrase cases",
                      "linux-create-refusal": "build, Linux V07 disk-file and directory create refusals, S01 and age passphrase cases",
-                     "freebsd-profile": "build, installed FreeBSD F01, F02 and F05 with assigned F02 partitions, R02, V03, GELI V09, S01 and age passphrase cases",
-                     "freebsd-device-storage": "one build, all FreeBSD V01 GELI and VeraCrypt files and assigned partitions, S01 and age passphrase cases",
+                     "freebsd-profile": "build, installed FreeBSD F01, F02 and F05, R02, V03, GELI V09, S01 and age passphrase cases",
                      "openbsd": "build, V03 and O05 reader imports, S01 and age passphrase cases",
-                     "openbsd-device-storage": "build and installed OpenBSD V01 CRYPTO whole disks and VeraCrypt data partitions",
-                     "netbsd": "build, NetBSD N02 and V01 on the assigned CGD wedge, N03 NTFS access, N05 CryFS mapping, V09 CGD metadata, S01 and age passphrase cases",
-                     "netbsd-wedge": "build, NetBSD N02 and V01 on the assigned CGD wedge, V01 file cases, S01 and age passphrase cases",
+                     "netbsd": "build, NetBSD N03 NTFS access, N05 CryFS mapping, V09 CGD metadata, S01 and age passphrase cases",
                      "macos-images": "build, macOS M01 Apple disk image case, Apple and VeraCrypt V09 profiles, S01 and age passphrase cases",
-                     "macos-storage": "build, V01 Apple, APFS and VeraCrypt files, V01 APFS and VeraCrypt virtual GPT partitions, and V02 directory engines on plain APFS, ext4, exFAT, UFS2, NTFS and ZFS",
+                     "macos-storage": "build, V01 Apple, APFS and VeraCrypt files, and V02 directory engines on plain APFS, ext4, exFAT, UFS2, NTFS and ZFS",
                      "macos-reopen": "build, macOS M05 on six backends with M01, M03 and M04 prerequisites, S01 and age passphrase cases",
-                     "macos-platform": "build, macOS M02 through M04 file-backed cases, M06 private GPT refusals, S01 and age passphrase cases",
+                     "macos-platform": "build, macOS M02 through M04 file-backed cases, S01 and age passphrase cases",
                      "macos-directory": "build, macOS M03 gocryptfs and CryFS directory cases, S01 and age passphrase cases",
                      "macos-preferences": "build, Mac R01 SQLite, R02 preferences, R07 password entry, R08 VeraCrypt keyfiles, S01 and age passphrase cases",
                      "linux-preferences": "build, Linux R02 preferences on three installed directory engines, S01 and age passphrase cases",
                      "linux-directory": "build, Linux V02 lifecycle on Btrfs, ext4, XFS, exFAT, NTFS, HAMMER2, OpenZFS, APFS, UFS1 and UFS2, V04–V06 directory refusals, V09 metadata for all three directory engines, S01 and age passphrase cases",
-                     "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
+                     "policy": "build, Linux L08 file refusals, S01 and age passphrase cases",
                      "regression": "build, Linux and BSD R01, R02, R04, R07 and R08 routes, Linux, FreeBSD, NetBSD and OpenBSD R03, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS2 header and mounted payload checks, S01 and age passphrase cases",
                      "linux-luks-metadata": "build, Linux V09 LUKS2 profiles, S01 and age passphrase cases",
@@ -175,19 +167,17 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-ufs2-namespace": "build, Linux L05 UFS2 file and directory namespace and V01 LUKS2 and VeraCrypt UFS2 file cases, S01 and age passphrase cases",
                      "linux-tagged-mount": "build, Linux L06 tagged LUKS2 source close, S01 and age passphrase cases",
                      "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",
-                     "implemented": "B01 through B06, S01, S03 and S08, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
+                     "implemented": "B01 through B06, S01, S03 and S08, E01 through E11 and Linux L08 file refusals"}.get(suite)
         if suite == "candidate":
             matrix = {host: ["not selected"] * 10 for host in hosts}
             limits = ["Product tests use an existing candidate. Build and package-cycle cases are outside this plan."]
         elif qualification:
-            matrix = {host: filesystem_scope(host, mac_usb_assigned=mac_usb_assigned and host == "macos")
-                      for host in hosts}
-            limits = ["FAT32 exchange cases are listed separately in the case results.",
-                      "Mac USB sample assignment is " + ("present." if mac_usb_assigned else "absent.")]
+            matrix = {host: filesystem_scope(host) for host in hosts}
+            limits = ["FAT32 exchange cases are listed separately in the case results."]
         else:
             matrix = {host: ["not selected"] * 10 for host in hosts}
             limits = ["Development pilot: " + selection + " only.",
-                      "Complete filesystem, device and recovery qualification remains outside this pilot scope."]
+                      "Complete filesystem and recovery qualification remains outside this pilot scope."]
         presentation = {"schema": 1, "kind": "qualification" if qualification else "pilot",
                         "platforms": {host: PLATFORMS[host] for host in hosts}, "matrix": matrix, "limits": limits}
         if not qualification and any(row["id"] == "S03" for row in rows):
@@ -195,7 +185,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         if any(row["id"] == "N01" for row in rows):
             presentation["limits"].append("NetBSD N01 checks that CGD requires the original sidecar and verifies the reopened files after restoration.")
         if not qualification and any(row["id"] == "L08" for row in rows):
-            presentation["limits"].append("L08 covers APFS, UFS2, HAMMER2 and ZFS file refusals and one owned-loop device refusal. This gives no physical-device qualification credit.")
+            presentation["limits"].append("L08 covers APFS, UFS1, UFS2 and HAMMER2 file refusals.")
         if suite == "linux-keyslots":
             presentation["limits"].append("L01 checks regular-file keyslots and volume-key authentication. Mounted plaintext checks remain open.")
         inputs = {"catalog.json": json_bytes(catalog), "fixtures.json": fixture_data, "inventory.json": inventory_data,

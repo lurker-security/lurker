@@ -162,7 +162,7 @@ class PackagePlannerTests(unittest.TestCase):
             self.assertNotIn("ufs1", presentation["matrix"]["debian"]["luks"])
             self.assertIn("ext4 (read only)", presentation["matrix"]["openbsd"]["veracrypt"])
             self.assertEqual(presentation["limits"], [
-                "Physical disk tests and experimental filesystem tests are disabled.",
+                "Experimental filesystem tests are disabled.",
                 "This round covers only the CLI on all eleven hosts.",
             ])
             self.assertFalse(any(name.startswith(("packages/", "source", "profiles")) for name in frozen["files"]))

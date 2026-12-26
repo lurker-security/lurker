@@ -71,31 +71,10 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
         self.assertFalse(self.site.output_root.exists())
 
-    def test_freebsd_device_storage_freezes_both_storage_kinds_before_ssh(self):
-        frozen = verify_archive(self.prepare(host='freebsd', suite='freebsd-device-storage'))
-        self.assertEqual(frozen['catalog']['kind'], 'freebsd-device-storage-pilot')
-        self.assertIn('all FreeBSD V01 GELI and VeraCrypt files and assigned partitions', frozen['presentation']['limits'][0])
-        cases = [row['key'].split('/') for row in frozen['plan']['plan'] if row['id'] == 'V01']
-        self.assertEqual(len(cases), 36)
-        self.assertEqual({(parts[2], parts[3], parts[5]) for parts in cases},
-                         {(backend, fs, kind) for backend in ('geli', 'veracrypt')
-                          for fs in ('xfs', 'btrfs', 'ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs', 'zfs')
-                          for kind in ('file', 'device')})
-
-    def test_netbsd_wedge_selection_freezes_and_describes_the_assigned_cases(self):
-        frozen = verify_archive(self.prepare(host='netbsd', suite='netbsd-wedge'))
-        self.assertEqual(frozen['catalog']['kind'], 'netbsd-wedge-pilot')
-        self.assertIn('assigned CGD wedge', frozen['presentation']['limits'][0])
-        cases = [row['key'].split('/') for row in frozen['plan']['plan'] if row['id'] == 'V01']
-        file_systems = {'fat32', 'ntfs', 'ext4', 'exfat', 'hammer2', 'zfs'}
-        self.assertEqual({parts[3] for parts in cases if parts[5] == 'device'}, file_systems | {'ufs1', 'ufs2'})
-        self.assertEqual({parts[3] for parts in cases if parts[5] == 'file'}, file_systems)
-
     def test_admitted_round_freezes_all_hosts_scope_and_exact_source_revision(self):
         registered = {host: supported_operations(host) for host in HOST_IDS}
 
-        def control_catalog(lockfile_sha256, *, mac_usb_assigned):
-            self.assertFalse(mac_usb_assigned)
+        def control_catalog(lockfile_sha256):
             catalog, rows = pilot_catalog(HOST_IDS, lockfile_sha256, registered)
             return catalog | {"kind": "qualification"}, rows
 
@@ -116,7 +95,6 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(len(cells), 10)
         self.assertIn("reader-only", cells[FILESYSTEMS.index("apfs")])
         self.assertEqual(read_json(root / "fixtures.json")["kind"], "qualification")
-        self.assertIn("Mac USB sample assignment is absent.", presentation["limits"])
 
     def test_reader_recipe_freezes_available_or_missing_input_before_dispatch(self):
         def reader_catalog(*args, **kwargs):
@@ -254,19 +232,13 @@ class FrozenPilotPlannerTests(unittest.TestCase):
 
     def test_macos_platform_selection_freezes_owned_files_and_virtual_refusals(self):
         frozen = verify_archive(self.prepare(host='macos', suite='macos-platform'))
-        cases = [row for row in frozen['plan']['plan'] if row['id'] in {'M02', 'M04', 'M06'}]
-        included = [row for row in cases if row['id'] != 'M06']
+        included = [row for row in frozen['plan']['plan'] if row['id'] in {'M02', 'M04'}]
         self.assertEqual(frozen['catalog']['kind'], 'macos-platform-pilot')
         self.assertEqual({row['key'].split('/')[3] for row in included}, {'btrfs', 'xfs', 'ufs2'})
         self.assertEqual({row['key'].split('/')[5] for row in included}, {'file'})
-        self.assertEqual(len(cases), 7)
+        self.assertEqual(len(included), 6)
         self.assertEqual({row['key'].split('/')[-1] for row in included if row['id'] == 'M04'},
                          {'same-parent', 'cross-parent-refusal'})
-        [device] = [row for row in cases if row['id'] == 'M06']
-        self.assertTrue(device['key'].endswith('/device-create-refusals'))
-        recipe = frozen['catalog']['recipes'][device['recipe_sha256']]
-        self.assertEqual(recipe['fixture'], 'private-virtual-gpt-partition')
-        self.assertEqual(recipe['artifact_kind'], 'installed')
         self.assertEqual({row['key'].split('/')[3] for row in included if row['key'].endswith('/apple-refusal')},
                          {'btrfs', 'xfs'})
 
@@ -279,18 +251,18 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
 
     def test_distribution_plan_freezes_the_registered_recipes_storage_fixtures(self):
-        root = self.prepare(host="gentoo", suite="distribution")
+        root = self.prepare(host="fedora", suite="distribution")
         frozen = verify_archive(root)
         self.assertEqual(frozen["catalog"]["kind"], "distribution-pilot")
         fixture_lock = read_json(root / "fixtures.json")
         self.assertEqual(fixture_lock["kind"], "qualification")
         self.assertTrue(fixture_lock["payloads"]["page.txt"]["available"])
-        self.assertEqual([row["id"] for row in frozen["plan"]["plan"] if row["id"].startswith("D")], ["D06"])
+        self.assertEqual([row["id"] for row in frozen["plan"]["plan"] if row["id"].startswith("D")], ["D04"])
 
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 306)
+        self.assertEqual(len(frozen["plan"]["plan"]), 300)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.roots["test_root"] / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -321,7 +293,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.roots["setup_root"] / "001/hosts/openbsd/receipt.json", {"action": "apply", "invalid": True})
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 306)
+        self.assertEqual(len(frozen["plan"]["plan"]), 300)
         self.assertFalse((root / "setup").exists())
         self.assertFalse(any("setup" in item.lower() for item in frozen["presentation"]["limits"]))
 
@@ -353,7 +325,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 self.assertEqual(recipe['parameters']['profile']['filesystem'], 'ufs2')
                 self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
 
-    def test_ufs2_freezes_input_lock_for_file_device_and_directory_cases(self):
+    def test_ufs2_freezes_input_lock_for_file_and_directory_cases(self):
         from lurker_lab.suites.storage.payload_spec import storage_sources
         root = self.prepare(host="fedora", suite="linux-ufs2-namespace")
         frozen = verify_archive(root)
@@ -361,11 +333,10 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual((lock["kind"], set(lock["payloads"])), ("qualification", set(storage_sources())))
         rows = {(row['id'], row['key'].split('/')[2], row['key'].split('/')[5]): row
                 for row in frozen['plan']['plan'] if row['id'] in {'L05', 'V01'}}
-        self.assertEqual(len(frozen['plan']['plan']), 16)
+        self.assertEqual(len(frozen['plan']['plan']), 14)
         directory = {'cryfs', 'gocryptfs', 'cryptomator'}
         self.assertEqual(set(rows), {('L05', 'luks', 'file')}
-                         | {('V01', backend, source) for backend in ('luks', 'veracrypt')
-                            for source in ('file', 'device')}
+                         | {('V01', backend, 'file') for backend in ('luks', 'veracrypt')}
                          | {('L05', backend, 'file-backed-dir') for backend in directory})
         for (identifier, backend, source), row in rows.items():
             self.assertEqual(row['requires'][0].split('/')[:2], ['fedora', 'B05'])
@@ -374,15 +345,11 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 self.assertIn('namespace-payload-move-file-between-parents', row['assertions'])
                 self.assertIn('plain-ufs2-retired', row['assertions'])
                 continue
-            if source == 'device':
-                self.assertIn('namespace-source-chain-stable', row['assertions'])
-                self.assertIn('close-verify-native-resources-released', row['assertions'])
-            else:
-                self.assertIn('namespace-worker-exit', row['assertions'])
-                self.assertIn('close-verify-ufs2-driver-terminal', row['assertions'])
-            if identifier == 'V01':
-                self.assertIn('reopened-ufs2-unrelated-access-denied', row['assertions'])
-                self.assertIn('ufs2-feature-observations-recorded', row['assertions'])
+            self.assertIn('namespace-worker-exit', row['assertions'])
+            self.assertIn('close-verify-ufs2-driver-terminal', row['assertions'])
+        if identifier == 'V01':
+            self.assertIn('reopened-ufs2-unrelated-access-denied', row['assertions'])
+            self.assertIn('ufs2-feature-observations-recorded', row['assertions'])
 
     def test_netbsd_storage_freezes_the_installed_cgd_ffs_lifecycle(self):
         frozen = verify_archive(self.prepare(host='netbsd', suite='storage'))
@@ -400,11 +367,10 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 self.prepare(suite="unknown")
         self.assertFalse(self.site.output_root.exists())
 
-    def test_policy_selection_freezes_four_file_requests_and_one_owned_device_without_physical_credit(self):
+    def test_policy_selection_freezes_four_file_requests(self):
         frozen = verify_archive(self.prepare(suite="policy"))
-        self.assertEqual((frozen["catalog"]["kind"], len(frozen["plan"]["plan"])), ("policy-pilot", 13))
-        self.assertEqual(len([row for row in frozen["plan"]["plan"] if row["id"] == "L08"]), 5)
-        self.assertTrue(any("no physical-device qualification credit" in item for item in frozen["presentation"]["limits"]))
+        self.assertEqual((frozen["catalog"]["kind"], len(frozen["plan"]["plan"])), ("policy-pilot", 12))
+        self.assertEqual(len([row for row in frozen["plan"]["plan"] if row["id"] == "L08"]), 4)
 
     def test_native_source_bundle_catalog_assets_and_missing_prerequisites_are_frozen_before_ssh(self):
         root = self.prepare()

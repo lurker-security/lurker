@@ -20,10 +20,10 @@ class QualificationStorageScopeTests(unittest.TestCase):
 
     def test_expands_both_storage_layers_and_all_reader_rows_on_each_profile(self):
         expected = {
-            "archlinux": (54, 30, 0), "debian": (54, 30, 0), "fedora": (54, 30, 0),
-            "gentoo": (54, 30, 0), "opensuse": (54, 30, 0), "ubuntu": (54, 30, 0),
-            "freebsd": (36, 26, 1), "netbsd": (16, 6, 0), "openbsd": (16, 3, 3),
-            "dragonflybsd": (21, 0, 0), "macos": (17, 18, 0),
+            "archlinux": (34, 30, 0), "debian": (34, 30, 0), "fedora": (34, 30, 0),
+            "gentoo": (34, 30, 0), "opensuse": (34, 30, 0), "ubuntu": (34, 30, 0),
+            "freebsd": (18, 26, 1), "netbsd": (8, 6, 0), "openbsd": (8, 3, 3),
+            "dragonflybsd": (11, 0, 0), "macos": (15, 18, 0),
         }
         self.assertEqual(set(expected), set(HOST_IDS))
         for host, counts in expected.items():
@@ -34,10 +34,8 @@ class QualificationStorageScopeTests(unittest.TestCase):
                 self.assertEqual(tuple(counts_by_id[name] for name in ("V01", "V02", "V03")), counts)
                 self.assertEqual(keys, tuple(sorted(set(keys))))
                 self.assertEqual(len(filesystem_scope(host)), 10)
-                for key in parts:
-                    if key[5] in {"device", "device-backed-dir"}:
-                        file_source = "file" if key[5] == "device" else "file-backed-dir"
-                        self.assertTrue(any(entry[:5] == key[:5] and entry[5] == file_source for entry in parts), key)
+                self.assertTrue(all(row[5] == ("file-backed-dir" if row[1] == "V02" else "file")
+                                    for row in parts))
 
     def test_reader_and_backing_scope_have_distinct_meanings(self):
         freebsd = dict(zip(FILESYSTEMS, filesystem_scope("freebsd"), strict=True))
@@ -50,16 +48,6 @@ class QualificationStorageScopeTests(unittest.TestCase):
         self.assertNotIn("fat32", FILESYSTEMS)
         fat32 = [case_key(key) for key in storage_scope_keys("dragonflybsd") if "/fat32/" in key]
         self.assertEqual([(key[2], key[5], key[-1]) for key in fat32], [("veracrypt", "file", "exchange")])
-
-    def test_mac_usb_extension_adds_only_the_assigned_native_sample(self):
-        usual = set(storage_scope_keys("macos"))
-        extended = set(storage_scope_keys("macos", mac_usb_assigned=True))
-        self.assertTrue(usual < extended)
-        extra = [case_key(key) for key in extended - usual]
-        self.assertEqual({(key[2], key[3], key[5]) for key in extra},
-                         {("apple", "apfs", "physical-sample"), ("veracrypt", "exfat", "physical-sample")})
-        with self.assertRaisesRegex(ValueError, "requires the macOS profile"):
-            storage_scope_keys("freebsd", mac_usb_assigned=True)
 
     def test_storage_refusals_cover_default_routes_and_both_linux_veracrypt_modes(self):
         for host in HOST_IDS:

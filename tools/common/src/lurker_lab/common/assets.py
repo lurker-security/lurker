@@ -65,8 +65,8 @@ def read_test_modules():
     import tomllib
 
     modules = tomllib.loads(asset_bytes("_assets/test-modules.toml").decode())
-    if (modules.keys() != {"desktop", "physical_disk", "experimental_filesystems"}
-            or type(modules["desktop"]) is not bool or modules["physical_disk"] is not False
+    if (modules.keys() != {"desktop", "experimental_filesystems"}
+            or type(modules["desktop"]) is not bool
             or modules["experimental_filesystems"] is not False):
-        raise ValueError("Invalid test modules. Physical disk and experimental filesystem tests must stay disabled.")
+        raise ValueError("Invalid test modules. Experimental filesystem tests must stay disabled.")
     return modules

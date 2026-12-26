@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.planning.catalog import LINUX, key_for, qualification_catalog
+from lurker_lab.suites.planning.catalog import LINUX, qualification_catalog
 from lurker_lab.suites.planning.development_catalog import DIRECTORY_METADATA_HOSTS, development_catalog
 from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
@@ -124,29 +124,6 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('write-original-native-mount'), checks.index('namespace-move-file-between-parents'))
             self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-detached'))
 
-    def test_mac_partition_storage_freezes_both_device_routes_and_their_cleanup(self):
-        catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
-        cases = [row for row in rows if row['id'] == 'V01' and '/inner/device/' in row['key']]
-        required = {key for key in storage_scope_keys('macos') if '/V01/' in key and '/inner/device/' in key}
-        self.assertEqual(len(cases), 2)
-        self.assertEqual({row['key'] for row in cases}, required)
-        for row in cases:
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            veracrypt = recipe['parameters']['backend'] == 'veracrypt'
-            self.assertEqual(recipe['operation'], 'macos-partition-storage')
-            self.assertEqual(recipe['fixture'], 'private-virtual-gpt-partition')
-            self.assertEqual(required_capabilities(recipe), {'macos.macfuse-installation'} if veracrypt else set())
-            self.assertEqual(required_tools(recipe), {'python', 'cc'})
-            paired = row['key'].replace('/device/mixed/', '/file/login-user/')
-            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05', 'V01'])
-            self.assertEqual(row['requires'][1], paired)
-            checks = row['assertions']
-            self.assertLess(checks.index('virtual-data-partition-admitted'), checks.index('create-exit'))
-            self.assertLess(checks.index('write-partition-closed'), checks.index('append-original-native-mount'))
-            self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-partition-closed'))
-            self.assertEqual('original-headers-preserved' in checks, veracrypt)
-            self.assertEqual(checks[-2:], ['installed-source-unchanged', 'cleanup-complete'])
-
     def test_mac_directory_storage_freezes_separate_plain_native_backings(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         directories = [row for row in rows if row['id'] == 'V02']
@@ -216,16 +193,6 @@ class QualificationCandidateTests(unittest.TestCase):
             else:
                 self.assertEqual(profile['kdf'], 'HMAC-SHA-512')
             self.assertIn('original-headers-preserved', row['assertions'])
-
-    def test_dragonfly_disk_metadata_reuses_one_package_for_both_formats(self):
-        host = 'dragonflybsd'
-        _, rows = development_catalog([host], '1' * 64, self.registered, suite='dragonfly-disk-metadata')
-        expected = {key for key in metadata_scope_keys(host) if key.split('/')[2] in {'luks1', 'veracrypt'}}
-        self.assertEqual({row['key'] for row in rows if row['id'] == 'V09'}, expected)
-        self.assertEqual(sum(row['id'] == 'B04' for row in rows), 1)
-        self.assertEqual(sum(row['id'] == 'B05' for row in rows), 1)
-        with self.assertRaisesRegex(ValueError, 'requires the DragonFly BSD host'):
-            development_catalog(['freebsd'], '1' * 64, self.registered, suite='dragonfly-disk-metadata')
 
     def test_openbsd_softraid_metadata_binds_the_native_profile_to_ffs2(self):
         host = 'openbsd'
@@ -297,20 +264,16 @@ class QualificationCandidateTests(unittest.TestCase):
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in routes},
                          {(host, backend) for host in hosts for backend in ('luks', 'veracrypt')})
-        self.assertEqual(len(routes), 4 * len(hosts))
+        self.assertEqual(len(routes), 2 * len(hosts))
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
-            device = '/device/' in row['key']
             self.assertLess(steps.index('ufs-module-selected'), steps.index('create-exit'))
-            match = 'open-verify-ufs-driver-match' if device else 'open-verify-ufs-module-match'
-            close = 'close-verify-exit' if device else 'close-verify-completed'
-            self.assertLess(steps.index(match), steps.index('reopened-ufs1-owner-access'))
+            self.assertLess(steps.index('open-verify-ufs-module-match'), steps.index('reopened-ufs1-owner-access'))
             self.assertLess(steps.index('reopened-ufs1-unrelated-access-denied'), steps.index('ufs1-feature-observations-recorded'))
-            self.assertLess(steps.index('ufs1-feature-observations-recorded'), steps.index(close))
-            if device:
-                recipe = catalog['recipes'][row['recipe_sha256']]
-                self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.ufs'})
+            self.assertLess(steps.index('ufs1-feature-observations-recorded'), steps.index('close-verify-completed'))
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.ufs'})
 
     def test_linux_ufs1_directory_lifecycle_requires_the_original_loaded_module(self):
         hosts = sorted(LINUX)
@@ -355,30 +318,6 @@ class QualificationCandidateTests(unittest.TestCase):
                 else:
                     self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', f'kernel.module.{filesystem}'})
 
-    def test_linux_block_device_selections_match_the_frozen_cases(self):
-        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs'):
-            catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite=f'linux-{filesystem}')
-            routes = [row for row in rows if row['id'] == 'V01' and '/device/' in row['key']]
-            backends = ('luks', 'veracrypt')
-            self.assertEqual({row['key'] for row in routes}, {
-                f'{host}/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default'
-                for host in LINUX for backend in backends})
-            for row in routes:
-                self.assertIn(row['key'], storage_scope_keys(row['host']))
-                recipe = catalog['recipes'][row['recipe_sha256']]
-                kernel = set() if filesystem == 'ntfs' else {f'kernel.module.{filesystem}'}
-                self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt'} | kernel)
-                self.assertIs(recipe['parameters']['profile']['physical_device_credit'], False)
-                if '/veracrypt/' in row['key']:
-                    self.assertIn('device-tcrypt-profile-match', row['assertions'])
-                if filesystem == 'ntfs':
-                    self.assertIn('native-ntfs-ready', row['assertions'])
-                    for phase in ('write', 'append', 'verify'):
-                        self.assertIn(f'{phase}-ntfs-unrelated-access-denied', row['assertions'])
-                else:
-                    self.assertIn(f'reopened-{filesystem}-unrelated-access-denied', row['assertions'])
-                self.assertIn(f'{filesystem}-feature-observations-recorded', row['assertions'])
-
     def test_dragonfly_v01_luks1_checks_native_profile_and_five_reopened_hashes(self):
         from lurker_lab.suites.storage.storage_commands import storage_cli_command
         from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
@@ -405,25 +344,7 @@ class QualificationCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires the DragonFly BSD host'):
             development_catalog(['freebsd'], '1' * 64, self.registered, suite='dragonfly-platform')
 
-    def test_dragonfly_assigned_disk_routes_require_the_matching_file_before_dispatch(self):
-        from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
-        from lurker_lab.suites.planning.execution_order import execution_order
-
-        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
-        ordered = [row['key'] for row in execution_order(rows, catalog['recipes'])]
-        devices = [key for key in ordered if '/inner/device/' in key]
-        self.assertEqual(len(devices), 11)
-        for key in devices:
-            with self.subTest(key=key):
-                original = key.replace('/inner/device/', '/inner/file/')
-                self.assertLess(ordered.index(original), ordered.index(key))
-                selected, plan = candidate_catalog(['dragonflybsd'], '1' * 64, self.registered,
-                                                   suites=['dragonfly-device'], cases=[key])
-                file, partition = execution_order(plan, selected['recipes'])
-                self.assertEqual((file['key'], file['requires']), (original, []))
-                self.assertEqual((partition['key'], partition['requires']), (key, [original]))
-
-    def test_dragonfly_y02_freezes_namespace_and_requires_a_separate_device_route(self):
+    def test_dragonfly_y02_freezes_namespace_on_the_vault_file(self):
         _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
         _, file_rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
         [file] = [row for row in rows if row['id'] == 'Y02']
@@ -433,54 +354,9 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertLess(checks.index('write-hammer2-data-cluster-stable'), checks.index('namespace-create-file'))
         self.assertLess(checks.index('namespace-phase-complete'), checks.index('write-volume-before-close'))
         self.assertIn('verify-hammer2-data-cluster-stable', checks)
-        device = file['key'].replace('/inner/file/', '/inner/device/')
-        self.assertIn('1 DragonFly Y02 HAMMER2 routes, starting with ' + device, other_qualification_gaps(rows))
-        catalog, partitions = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
-        assigned = [row for row in partitions if row['id'] in {'V01', 'Y02'} and '/veracrypt/hammer2/inner/device/' in row['key']]
-        self.assertEqual([row['key'] for row in assigned], [device.replace('/Y02/', '/V01/'), device])
-        for row in assigned:
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
-            self.assertEqual(required_capabilities(recipe), {'setting.dragonfly.device-mapper'})
-            self.assertEqual(row['requires'], [key_for('dragonflybsd', 'B05'),
-                                               row['key'].replace('/inner/device/', '/inner/file/')])
-            checks = row['assertions']
-            self.assertLess(checks.index('assigned-partition-admitted'), checks.index('create-exit'))
-            self.assertLess(checks.index('write-hammer2-data-cluster-stable'), checks.index('namespace-create-file'))
-            self.assertIn('original-headers-preserved', checks)
-        self.assertFalse(any(row['id'] == 'V02' for row in partitions))
-        with self.assertRaises(ValueError):
-            development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-directory-storage')
 
-    def test_dragonfly_luks1_partition_requires_the_assignment_and_original_mappings(self):
-        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
-        prefix = 'dragonflybsd/V01/luks1/'
-        suffix = '/inner/device/mixed/cli/passphrase/aes/default'
-        routes = {row['key']: row for row in rows if row['key'].startswith(prefix) and '/inner/device/' in row['key']}
-        expected_routes = {key for key in storage_scope_keys('dragonflybsd') if key.startswith(prefix)}
-        self.assertEqual(set(routes), {key for key in expected_routes if key.endswith(suffix)})
-        _, file_rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
-        self.assertFalse(set(routes) & {row['key'] for row in file_rows})
-        self.assertEqual(set(routes) | {row['key'] for row in file_rows if row['key'].startswith(prefix)}, expected_routes)
-        for row in routes.values():
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
-            self.assertEqual(recipe['operation'], 'dragonfly-luks1-partition')
-            capabilities = {'setting.dragonfly.device-mapper'}
-            if recipe['parameters']['filesystem'] in {'ext4', 'exfat', 'ntfs'}:
-                capabilities.update({'fuse.device-access', 'setting.dragonfly.stock-fuse'})
-            self.assertEqual(required_capabilities(recipe), capabilities)
-            self.assertEqual(row['requires'], [key_for('dragonflybsd', 'B05'),
-                                               row['key'].replace('/inner/device/', '/inner/file/')])
-            expected = ('assigned-partition-admitted', 'create-exit', 'original-luks1-metadata-bound',
-                        'write-original-partition-mounted', 'namespace-create-file', 'write-partition-released',
-                        'verify-original-partition-mounted', 'bsd-unrelated-access-denied',
-                        'verify-partition-released', 'native-inventory-restored', 'cleanup-complete')
-            positions = [row['assertions'].index(check) for check in expected]
-            self.assertEqual(sorted(positions), positions)
-
-    def test_dragonfly_veracrypt_ufs1_runs_on_both_sources_in_one_package_cycle(self):
-        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
+    def test_dragonfly_veracrypt_ufs1_runs_on_a_vault_file_in_one_package_cycle(self):
+        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
         routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/ufs1/' in row['key']]
         self.assertEqual({row['key'] for row in routes}, {
             key for key in storage_scope_keys('dragonflybsd') if '/V01/veracrypt/ufs1/' in key
@@ -488,29 +364,24 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(sum(row['id'] == 'B04' for row in rows), 1)
         for row in routes:
             recipe = catalog['recipes'][row['recipe_sha256']]
-            assigned = '/device/' in row['key']
-            self.assertEqual(recipe['parameters'].get('assigned_partition', False), assigned)
             self.assertEqual(recipe['parameters']['filesystem_option'], 'ufs1')
             steps = row['assertions']
-            self.assertEqual('assigned-partition-admitted' in steps, assigned)
             self.assertIn('verify-original-ufs1-mount', steps)
             self.assertNotIn('verify-hammer2-data-cluster-stable', steps)
             self.assertLess(steps.index('verify-original-ufs1-mount'), steps.index('original-headers-preserved'))
 
-    def test_dragonfly_veracrypt_file_and_partition_selections_cover_all_storage_profiles(self):
-        catalog, device = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
-        _, files = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
+    def test_dragonfly_veracrypt_file_selections_cover_all_storage_profiles(self):
+        catalog, files = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
         prefix = 'dragonflybsd/V01/veracrypt/'
-        self.assertEqual({row['key'] for row in device + files if row['key'].startswith(prefix)},
+        self.assertEqual({row['key'] for row in files if row['key'].startswith(prefix)},
                          {key for key in storage_scope_keys('dragonflybsd') if key.startswith(prefix)})
-        for row in device:
+        for row in files:
             parts = row['key'].split('/')
             if not row['key'].startswith(prefix) or parts[3] not in {'ext4', 'exfat', 'ntfs'}:
                 continue
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse',
                                                               'setting.dragonfly.device-mapper'})
-            self.assertEqual(parts[5] == 'device', recipe['parameters'].get('assigned_partition', False))
             self.assertIn('verify-original-' + parts[3] + '-mount', row['assertions'])
             self.assertIn('verify-released', row['assertions'])
 
@@ -685,50 +556,10 @@ class QualificationCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires native BSD hosts'):
             development_catalog(['debian'], '1' * 64, self.registered, suite='bsd-file-refusals')
 
-    def test_netbsd_wedge_selection_keeps_the_native_device_recipes_and_base_cycle(self):
-        _, platform = development_catalog(['netbsd'], '1' * 64, self.registered, suite='netbsd')
-        _, wedge = development_catalog(['netbsd'], '1' * 64, self.registered, suite='netbsd-wedge')
-        self.assertEqual([row for row in wedge if row['id'] in {'N02', 'V01'} and '/inner/device/' in row['key']],
-                         [row for row in platform if row['id'] in {'N02', 'V01'}])
-        self.assertEqual({row['key'].split('/')[3] for row in wedge if '/V01/cgd/' in row['key'] and '/inner/file/' in row['key']},
-                         {'fat32', 'ntfs', 'hammer2', 'ext4', 'exfat', 'zfs'})
+    def test_netbsd_cgd_files_cover_the_profile(self):
         _, files = development_catalog(['netbsd'], '1' * 64, self.registered, suite='bsd-file-storage')
-        self.assertEqual({row['key'] for row in wedge + files if row['id'] == 'V01'},
+        self.assertEqual({row['key'] for row in files if row['id'] == 'V01'},
                          {key for key in storage_scope_keys('netbsd') if '/V01/cgd/' in key})
-        self.assertEqual({row['id'] for row in wedge}, {'B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'E01', 'S01', 'N02', 'V01'})
-        with self.assertRaisesRegex(ValueError, 'requires the NetBSD host'):
-            development_catalog(['freebsd'], '1' * 64, self.registered, suite='netbsd-wedge')
-
-    def test_openbsd_crypto_on_assigned_disks_uses_the_full_storage_workload(self):
-        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd-device-storage')
-        routes = [row for row in rows if row['id'] == 'V01' and '/softraid/' in row['key']]
-        self.assertEqual({row['key'] for row in routes}, {
-            key for key in storage_scope_keys('openbsd') if '/V01/softraid/' in key and '/inner/device/' in key})
-        for row in routes:
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['fixture'], 'assigned-openbsd-whole-disk')
-            self.assertEqual(required_tools(recipe), {'python', 'cc'})
-            checks = row['assertions']
-            self.assertLess(checks.index('assigned-whole-disk-ready'), checks.index('create-exit'))
-            self.assertLess(checks.index('namespace-move-file-between-parents'), checks.index('write-native-mapping-released'))
-            self.assertLess(checks.index('bsd-unrelated-access-denied'), checks.index('verify-identity-before-close'))
-            self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
-
-    def test_openbsd_veracrypt_on_assigned_partitions_uses_the_native_workload(self):
-        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd-device-storage')
-        routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/' in row['key']]
-        self.assertEqual({row['key'] for row in routes}, {
-            key for key in storage_scope_keys('openbsd') if '/V01/veracrypt/' in key and '/inner/device/' in key})
-        for row in routes:
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
-            self.assertTrue(recipe['parameters']['assigned_partition'])
-            self.assertEqual(required_tools(recipe), {'python', 'cc'})
-            checks = row['assertions']
-            self.assertLess(checks.index('assigned-partition-admitted'), checks.index('create-exit'))
-            self.assertLess(checks.index('native-encryption-profile-match'), checks.index('namespace-move-file-between-parents'))
-            self.assertLess(checks.index('bsd-unrelated-access-denied'), checks.index('verify-released'))
-            self.assertLess(checks.index('verify-released'), checks.index('original-headers-preserved'))
 
     def test_bsd_default_file_lifecycle_checks_access_and_native_features_before_close(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
@@ -984,7 +815,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual({row["host"] for row in rows}, set(HOST_IDS))
         counted = {(row["host"], row["id"]) for row in rows}
         self.assertFalse({"R05", "Y03"} & {row["id"] for row in rows})
-        for expected in (("dragonflybsd", "Y08"), ("macos", "M05"), ("archlinux", "L06"), ("gentoo", "D06"),
+        for expected in (("dragonflybsd", "Y08"), ("macos", "M05"), ("archlinux", "L06"),
                          ("freebsd", "V03"), ("netbsd", "V09"), ("netbsd", "R01"), ("macos", "R01"), ("openbsd", "O05")):
             self.assertIn(expected, counted)
         self.assertIn("debian/V01/luks/ext4/inner/file/mixed/cli/passphrase/aes/default", available)

@@ -1,4 +1,5 @@
-# The coordinator and host workers use the copy in the same tool package.
+# Environment Setup can install prerequisites for the standalone desktop scripts.
 desktop = false
-physical_disk = false
+
+# The CLI suite excludes experimental filesystems.
 experimental_filesystems = false

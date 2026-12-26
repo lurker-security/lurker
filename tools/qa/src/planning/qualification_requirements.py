@@ -14,7 +14,7 @@ from lurker_lab.suites.storage.storage_recipe import storage_smoke_key
 PLATFORM_RANGES = {
     "freebsd": ("F", 5),
     "netbsd": ("N", 5),
-    "macos": ("M", 6),
+    "macos": ("M", 5),
 }
 
 
@@ -51,12 +51,11 @@ def other_qualification_gaps(rows):
     platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in (1, 2, 3, 5, 6, 8))
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
                      for i in range(1, count + 1))
-    platforms.difference_update({"netbsd/N04", "freebsd/F02", "freebsd/F03", "freebsd/F04"})
+    platforms.difference_update({"netbsd/N02", "netbsd/N04", "freebsd/F02", "freebsd/F03", "freebsd/F04"})
     platforms.update({"dragonflybsd/Y08", "openbsd/O05"})
-    guardian = {guardian_case_key(backend, filesystem, source) for backend in GUARDIAN_BACKENDS
-                for filesystem in GUARDIAN_FILESYSTEMS for source in ("file", "device")}
-    dragonfly_hammer2_file = bsd_veracrypt_lifecycle_recipe('dragonflybsd', 'Y02')['key']
-    dragonfly_hammer2 = {dragonfly_hammer2_file, dragonfly_hammer2_file.replace('/inner/file/', '/inner/device/')}
+    guardian = {guardian_case_key(backend, filesystem, "file") for backend in GUARDIAN_BACKENDS
+                for filesystem in GUARDIAN_FILESYSTEMS}
+    dragonfly_hammer2 = {bsd_veracrypt_lifecycle_recipe('dragonflybsd', 'Y02')['key']}
     linux_ufs2 = {f"{host}/L05/luks/ufs2/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}
     linux_ufs2.update(f"{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
                       for host in LINUX for backend in DIRECTORY_ENGINES)

@@ -28,7 +28,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertIn('native-create-profile-match', row['assertions'])
             self.assertIn('created-vault-closed', row['assertions'])
 
-    def test_linux_btrfs_selection_implements_frozen_file_and_device_v01_rows(self):
+    def test_linux_btrfs_selection_implements_frozen_file_v01_rows(self):
         from lurker_lab.suites.planning.qualification_scope import refusal_scope_keys, storage_scope_keys
 
         registry = {host: supported_operations(host) for host in LINUX}
@@ -36,26 +36,14 @@ class DevelopmentCatalogTests(unittest.TestCase):
         cases = [row for row in rows if row["id"] == "V01"]
         self.assertEqual(catalog["kind"], "btrfs-pilot")
         self.assertEqual({(row['host'], row['key'].split('/')[2], row['key'].split('/')[5]) for row in cases},
-                         {(host, backend, source) for host in LINUX for backend in ('luks', 'veracrypt')
-                          for source in ('file', 'device')})
-        self.assertEqual(len(cases), 4 * len(LINUX))
+                         {(host, backend, 'file') for host in LINUX for backend in ('luks', 'veracrypt')})
+        self.assertEqual(len(cases), 2 * len(LINUX))
         for row in cases:
             self.assertIn(row["key"], storage_scope_keys(row["host"]))
             observations = row["assertions"].index("payload-verify-source-chain-stable") + 1
             self.assertEqual(row["assertions"][observations:observations + 3],
                              ["reopened-btrfs-owner-access", "reopened-btrfs-unrelated-access-denied",
                               "btrfs-feature-observations-recorded"])
-            if '/device/' in row['key']:
-                recipe = catalog['recipes'][row['recipe_sha256']]
-                file_case = row['key'].replace('/device/', '/file/')
-                self.assertIn(file_case, {case['key'] for case in cases})
-                self.assertIn(file_case, row['requires'])
-                self.assertEqual(recipe['requires'], row['requires'])
-                self.assertIs(recipe['parameters']['profile']['physical_device_credit'], False)
-                self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.btrfs'})
-                self.assertIn('namespace-move-file-between-parents', row['assertions'])
-                if '/veracrypt/' in row['key']:
-                    self.assertIn('device-tcrypt-profile-match', row['assertions'])
         refused = [row for row in rows if row["id"] == "V04"]
         self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in refused},
                          {(host, backend) for host in LINUX for backend in ('luks', 'veracrypt')})
@@ -93,14 +81,12 @@ class DevelopmentCatalogTests(unittest.TestCase):
 
     def test_distribution_selection_uses_only_the_assigned_native_recipes(self):
         expected = {"archlinux": "D01", "ubuntu": "D03", "fedora": "D04",
-                    "opensuse": "D05", "gentoo": "D06"}
+                    "opensuse": "D05"}
         registry = {host: supported_operations(host) for host in LINUX}
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, registry, suite="distribution")
         self.assertEqual(catalog["kind"], "distribution-pilot")
         ufs1 = {f'{host}/V01/{backend}/ufs1/inner/file/mixed/cli/passphrase/aes/default'
                 for host in LINUX for backend in ('luks', 'veracrypt')}
-        ufs1.update(f'{host}/V01/{backend}/ufs1/inner/device/mixed/cli/passphrase/aes/default'
-                    for host in LINUX for backend in ('luks', 'veracrypt'))
         self.assertEqual({row['key'] for row in rows if row['id'] == 'V01'}, ufs1)
         directories = {f'{host}/V02/{backend}/ufs1/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                        for host in LINUX for backend in ('gocryptfs', 'cryfs', 'cryptomator')}
@@ -200,23 +186,13 @@ class DevelopmentCatalogTests(unittest.TestCase):
         registry = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, registry, suite="linux-ufs2-namespace")
         self.assertEqual(catalog["kind"], "ufs2-namespace-pilot")
-        self.assertEqual(len(rows), 16 * len(LINUX))
+        self.assertEqual(len(rows), 14 * len(LINUX))
         routes = {row["key"] for row in rows if row["id"] in {"L05", "V01"}}
         self.assertEqual(routes, {f'{host}/{identifier}/{backend}/ufs2/inner/file/mixed/cli/passphrase/aes/default'
                                   for host in LINUX
                                   for identifier, backend in (('L05', 'luks'), ('V01', 'luks'), ('V01', 'veracrypt'))}
                          | {f'{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
-                            for host in LINUX for backend in ('cryfs', 'gocryptfs', 'cryptomator')}
-                         | {f'{host}/V01/{backend}/ufs2/inner/device/mixed/cli/passphrase/aes/default'
-                            for host in LINUX for backend in ('luks', 'veracrypt')})
-        for row in rows:
-            if '/inner/device/' in row['key']:
-                recipe = catalog['recipes'][row['recipe_sha256']]
-                self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.fuse', 'host.linux-ufs2'})
-                self.assertIn('corrected-ufs2-driver-match', row['assertions'])
-                self.assertIn('close-verify-native-resources-released', row['assertions'])
-                if '/V01/veracrypt/' in row['key']:
-                    self.assertIn('invalid-private-creator-library-manifest', recipe['parameters']['private_diagnostics']['create'])
+                            for host in LINUX for backend in ('cryfs', 'gocryptfs', 'cryptomator')})
         with self.assertRaisesRegex(ValueError, "requires Linux hosts"):
             development_catalog(["openbsd"], "1" * 64, registry, suite="linux-ufs2-namespace")
 
@@ -227,9 +203,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-hammer2')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['key'] for row in routes}, {
-            f'{host}/V01/{backend}/hammer2/inner/{source}/mixed/cli/passphrase/aes/default'
+            f'{host}/V01/{backend}/hammer2/inner/file/mixed/cli/passphrase/aes/default'
             for host in LINUX for backend in ('luks', 'veracrypt')
-            for source in ('file', 'device')
         })
         for row in routes:
             recipe = catalog['recipes'][row['recipe_sha256']]
@@ -254,9 +229,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-zfs')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['key'] for row in routes}, {
-            f'{host}/V01/{backend}/zfs/inner/{source}/mixed/cli/passphrase/aes/default'
+            f'{host}/V01/{backend}/zfs/inner/file/mixed/cli/passphrase/aes/default'
             for host in LINUX for backend in ('luks', 'veracrypt')
-            for source in ('file', 'device')
         })
         for row in routes:
             recipe = catalog['recipes'][row['recipe_sha256']]
@@ -326,7 +300,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 306)
+        self.assertEqual(len(rows), 300)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
@@ -339,7 +313,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             {'netbsd': 26}.get(host, 30 if host in LINUX else 25))
+                             {'netbsd': 26}.get(host, 29 if host in LINUX else 25))
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -408,22 +382,18 @@ class DevelopmentCatalogTests(unittest.TestCase):
                 self.assertEqual(len(row["requires"]), 1)
                 self.assertEqual(row["requires"][0].split("/")[1], "B05")
 
-    def test_policy_selection_keeps_four_file_variants_and_one_owned_device_per_linux_host(self):
+    def test_policy_selection_keeps_four_file_variants_per_linux_host(self):
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, supported_operations("debian"), suite="policy")
-        self.assertEqual((catalog["kind"], len(rows)), ("policy-pilot", 78))
+        self.assertEqual((catalog["kind"], len(rows)), ("policy-pilot", 72))
         selected = [catalog["recipes"][row["recipe_sha256"]] for row in rows if row["id"] == "L08"]
-        self.assertEqual(len(selected), 30)
+        self.assertEqual(len(selected), 24)
         files=[recipe for recipe in selected if recipe['parameters']['source']=='file']
-        devices=[recipe for recipe in selected if recipe['parameters']['source']=='device']
         self.assertEqual({recipe["parameters"]["filesystem"] for recipe in files}, {"apfs", "ufs2", "hammer2", "ufs1"})
-        self.assertEqual(len(files),24);self.assertEqual({recipe['host'] for recipe in devices},LINUX)
-        self.assertTrue(all(recipe['parameters']['force'] and not recipe['parameters']['physical_device_credit'] for recipe in devices))
+        self.assertEqual(len(files), 24)
         with self.assertRaisesRegex(ValueError, "requires Linux"):
             development_catalog(["macos"], "1" * 64, supported_operations("macos"), suite="policy")
         with self.assertRaisesRegex(ValueError, "linux-create-policy"):
             development_catalog(["debian"], "1" * 64, supported_operations("debian") - {"linux-create-policy"}, suite="policy")
-        with self.assertRaisesRegex(ValueError, 'linux-device-policy'):
-            development_catalog(['debian'],'1'*64,supported_operations('debian')-{'linux-device-policy'},suite='policy')
 
     def test_mac_file_negative_routes_have_distinct_frozen_variants(self):
         catalog, _ = development_catalog(["macos"], "1" * 64, supported_operations("macos"), suite="file")

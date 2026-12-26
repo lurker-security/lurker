@@ -11,7 +11,7 @@ class PermissionSelection(unittest.TestCase):
     def test_disabled_modules_stay_out_of_live_plans_and_worker_dispatch(self):
         from lurker_lab.suites.planning.product_scope import MODULES, require_product_scope
 
-        self.assertEqual(MODULES, dict(desktop=False, physical_disk=False, experimental_filesystems=False))
+        self.assertEqual(MODULES, dict(desktop=False, experimental_filesystems=False))
         hosts = {name: {} for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
         self.assertEqual(rows, assigned_catalog(hosts, {"suites": ["cli"]})[1])
@@ -63,21 +63,9 @@ class PermissionSelection(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No applicable case"):
             assigned_catalog({"archlinux": {}}, {}, [rule | {"filesystem": "typo"}])
 
-    def test_disk_permissions_do_not_enable_disabled_procedures(self):
-        hosts = {name: dict(allow_physical_device_tests=False, devices=[])
-                 for name in HOST_IDS}
-        catalog, rows = assigned_catalog(hosts, {})
-        self.assertEqual({row["host"] for row in rows if row["id"] == "V01"}, set(HOST_IDS))
-        for host in hosts.values():
-            host.update(allow_physical_device_tests=True, devices=[{"kind": "guest-disk"}, {"kind": "physical-sample"}])
-        self.assertEqual((catalog, rows), assigned_catalog(hosts, {}))
-        self.assertFalse(any(r["fixture"].startswith("assigned-") for r in catalog["recipes"].values()))
-        self.assertFalse(any(r["key"].split("/")[5] in {"device", "device-backed-dir", "physical-sample"}
-                             for r in rows))
-
     def test_mac_refusals_and_recovery_use_stable_installed_fixtures(self):
         from collections import Counter
-        catalog, rows = assigned_catalog({"macos": {"devices": []}}, {})
+        catalog, rows = assigned_catalog({"macos": {}}, {})
         negative = {"R07": "credential-refusals", "R08": "changed-keyfile",
                     "M02": "apple-refusal"}
         expected = {"E10": 3, "E11": 2, "R03": 3, "R07": 1, "R08": 1,
@@ -100,23 +88,6 @@ class PermissionSelection(unittest.TestCase):
             self.assertEqual({r["key"].split("/")[2] for r in rows if r["id"] == identifier},
                              {"apple", "veracrypt", "cryfs", "gocryptfs", "cryptomator"})
 
-    def test_private_virtual_disk_exempts_only_the_external_disk_requirement(self):
-        from lurker_lab.suites.planning.permissions import missing_permission
-        recipe = {"operation": "freebsd-guardian-device", "host": "freebsd",
-                  "fixture": "assigned-gpt-partition", "parameters": {"native_virtual_disk": True}}
-        host = {"devices": [], "allow_physical_device_tests": False}
-        self.assertIsNone(missing_permission(recipe, host))
-        self.assertEqual(missing_permission(recipe | {"parameters": {}}, host), "an assigned disposable disk")
-        self.assertEqual(missing_permission(recipe | {"fixture": "physical-sample"}, host),
-                         "allow_physical_device_tests = true")
-
-    def test_physical_sample_requires_opt_in_and_adapter_support(self):
-        from lurker_lab.suites.planning.permissions import has_assigned_disk
-        media = {"devices": [{"kind": "physical-sample"}]}
-        self.assertFalse(has_assigned_disk("freebsd", media))
-        media["allow_physical_device_tests"] = True
-        self.assertEqual({name for name in HOST_IDS if has_assigned_disk(name, media)}, {"freebsd", "netbsd"})
-
     def test_package_signatures_are_outside_product_qa(self):
         from lurker_lab.suites.campaigns.campaign_catalog import CAMPAIGNS
 
@@ -127,8 +98,7 @@ class PermissionSelection(unittest.TestCase):
     def test_future_stress_case_requires_opt_in(self):
         recipe = {"operation": "stress", "fixture": "none", "parameters": {"hardware_stress": True}}
         self.assertEqual(list(required_permissions(recipe)), ["allow_hardware_stress_tests"])
-        self.assertEqual(list(required_permissions(dict(recipe, fixture="physical-sample"))),
-                         ["allow_hardware_stress_tests", "allow_physical_device_tests"])
+
 
 class PackageOnlyCatalog(unittest.TestCase):
     @classmethod
@@ -207,12 +177,10 @@ class PackageOnlyCatalog(unittest.TestCase):
         for suite in DISABLED_SUITES:
             with self.subTest(suite=suite), self.assertRaisesRegex(ValueError, "unavailable QA suite"):
                 qa_catalog(hosts=["debian"], suites=[suite])
-        for identifier in ("M04", "M06", "L04", "L05", "L08", "Y01", "Y07", "Y05", "D06", "N02"):
+        for identifier in ("M04", "L04", "L05", "L08", "Y01", "Y07", "Y05"):
             with self.subTest(identifier=identifier), self.assertRaisesRegex(ValueError, "unavailable QA"):
                 qa_catalog(cases=[identifier])
-        for host, token in (("macos", "/device/"), ("openbsd", "/device/"), ("netbsd", "/device/"),
-                            ("freebsd", "/device/"),
-                            ("debian", "/ufs1/"), ("macos", "/ext4/"), ("freebsd", "/hammer2/")):
+        for host, token in (("debian", "/ufs1/"), ("macos", "/ext4/"), ("freebsd", "/hammer2/")):
             item = next(r for r in self.original[0]["recipes"].values() if r["host"] == host and token in r["key"])
             with self.subTest(key=item["key"]), self.assertRaisesRegex(ValueError, "disabled"):
                 require_product_scope(item)

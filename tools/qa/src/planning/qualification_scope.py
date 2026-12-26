@@ -8,47 +8,43 @@ from .catalog import LINUX, LINUX_VAULTS
 
 FILESYSTEMS = ("ext4", "btrfs", "xfs", "apfs", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs")
 DIRECTORY_ENGINES = ("gocryptfs", "cryfs", "cryptomator")
-DISK_SOURCES = ("file", "device")
-FILE_BACKING = ("file-backed-dir",)
 
-# Each entry gives the backend, source kinds, filesystems, privilege and key
+# Each entry gives the backend, filesystems, privilege and key
 # variant. The profile declares the cases independently of host capabilities.
-DISK_SCOPE = {
+VAULT_SCOPE = {
     "linux": (
-        (LINUX_VAULTS, DISK_SOURCES, FILESYSTEMS, "mixed", "default"),
-        (LINUX_VAULTS, ("file",), ("fat32",), "mixed", "default"),
-        (LINUX_VAULTS, ("file",), ("btrfs", "ext4", "xfs", "ntfs", "exfat", "fat32"), "login-user", "default"),
+        (LINUX_VAULTS, FILESYSTEMS, "mixed", "default"),
+        (LINUX_VAULTS, ("fat32",), "mixed", "default"),
+        (LINUX_VAULTS, ("btrfs", "ext4", "xfs", "ntfs", "exfat", "fat32"), "login-user", "default"),
     ),
     "freebsd": (
-        (("geli", "veracrypt"), DISK_SOURCES, ("ext4", "btrfs", "xfs", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs"), "mixed", "default"),
+        (("geli", "veracrypt"), ("ext4", "btrfs", "xfs", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs"), "mixed", "default"),
     ),
     "netbsd": (
-        (("cgd",), DISK_SOURCES, ("ext4", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs", "fat32"), "mixed", "default"),
+        (("cgd",), ("ext4", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs", "fat32"), "mixed", "default"),
     ),
     "openbsd": (
-        (("softraid", "veracrypt"), DISK_SOURCES, ("ufs1", "ufs2", "ntfs", "exfat"), "mixed", "default"),
+        (("softraid", "veracrypt"), ("ufs1", "ufs2", "ntfs", "exfat"), "mixed", "default"),
     ),
     "dragonflybsd": (
-        (("luks1", "veracrypt"), DISK_SOURCES, ("ext4", "ufs1", "hammer2", "ntfs", "exfat"), "mixed", "default"),
-        (("veracrypt",), ("file",), ("fat32",), "mixed", "exchange"),
+        (("luks1", "veracrypt"), ("ext4", "ufs1", "hammer2", "ntfs", "exfat"), "mixed", "default"),
+        (("veracrypt",), ("fat32",), "mixed", "exchange"),
     ),
     "macos": (
-        (("apple",), ("file",), ("apfs", "exfat", "ext4", "ntfs", "zfs", "fat32"), "login-user", "default"),
-        (("apple",), ("device",), ("apfs",), "mixed", "default"),
-        (("veracrypt",), ("file",), ("apfs", "exfat", "ext4", "ntfs", "ufs2", "zfs", "btrfs", "xfs", "fat32"), "login-user", "default"),
-        (("veracrypt",), ("device",), ("exfat",), "mixed", "default"),
+        (("apple",), ("apfs", "exfat", "ext4", "ntfs", "zfs", "fat32"), "login-user", "default"),
+        (("veracrypt",), ("apfs", "exfat", "ext4", "ntfs", "ufs2", "zfs", "btrfs", "xfs", "fat32"), "login-user", "default"),
     ),
 }
 DIRECTORY_SCOPE = {
-    "linux": ((DIRECTORY_ENGINES, FILE_BACKING, FILESYSTEMS),),
+    "linux": ((DIRECTORY_ENGINES, FILESYSTEMS),),
     "freebsd": (
-        (DIRECTORY_ENGINES, FILE_BACKING, ("ext4", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs")),
-        (("pefs",), FILE_BACKING, ("ext4", "ufs1", "ufs2", "hammer2", "zfs")),
+        (DIRECTORY_ENGINES, ("ext4", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs")),
+        (("pefs",), ("ext4", "ufs1", "ufs2", "hammer2", "zfs")),
     ),
-    "netbsd": ((("cryfs",), FILE_BACKING, ("ext4", "ufs1", "ufs2", "hammer2", "ntfs", "zfs")),),
-    "openbsd": ((("cryfs",), FILE_BACKING, ("ufs1", "ufs2", "ntfs")),),
+    "netbsd": ((("cryfs",), ("ext4", "ufs1", "ufs2", "hammer2", "ntfs", "zfs")),),
+    "openbsd": ((("cryfs",), ("ufs1", "ufs2", "ntfs")),),
     "dragonflybsd": (),
-    "macos": ((DIRECTORY_ENGINES, FILE_BACKING, ("apfs", "exfat", "ext4", "ntfs", "ufs2", "zfs")),),
+    "macos": ((DIRECTORY_ENGINES, ("apfs", "exfat", "ext4", "ntfs", "ufs2", "zfs")),),
 }
 READER_SCOPE = {"freebsd": ("apfs",), "openbsd": ("ext4", "xfs", "apfs")}
 DEFAULT_FILE_ROUTES = {
@@ -70,28 +66,22 @@ SELECTABLE_CIPHERS = {"luks", "luks1", "veracrypt"}
 BINARY_KEYFILE_BACKENDS = SELECTABLE_CIPHERS | {"geli", "pefs"}
 
 
-def storage_scope_keys(host, *, mac_usb_assigned=False):
+def storage_scope_keys(host):
     if host not in HOST_IDS:
         raise ValueError("unknown qualification host")
-    if mac_usb_assigned and host != "macos":
-        raise ValueError("the Mac USB extension requires the macOS profile")
     family = "linux" if host in LINUX else host
     keys = []
-    for backends, sources, filesystems, privilege, variant in DISK_SCOPE[family]:
-        for backend, source, filesystem in product(backends, sources, filesystems):
-            keys.append("/".join((host, "V01", backend, filesystem, "inner", source, privilege,
+    for backends, filesystems, privilege, variant in VAULT_SCOPE[family]:
+        for backend, filesystem in product(backends, filesystems):
+            keys.append("/".join((host, "V01", backend, filesystem, "inner", "file", privilege,
                                   "cli", "passphrase", "aes", variant)))
-    for backends, sources, filesystems in DIRECTORY_SCOPE[family]:
-        for backend, source, filesystem in product(backends, sources, filesystems):
-            keys.append("/".join((host, "V02", backend, filesystem, "backing", source,
+    for backends, filesystems in DIRECTORY_SCOPE[family]:
+        for backend, filesystem in product(backends, filesystems):
+            keys.append("/".join((host, "V02", backend, filesystem, "backing", "file-backed-dir",
                                   "mixed", "cli", "passphrase", "none", "default")))
     for filesystem in READER_SCOPE.get(family, ()):
         keys.append("/".join((host, "V03", "veracrypt", filesystem, "inner", "file",
                               "mixed", "cli", "passphrase", "none", "reader")))
-    if mac_usb_assigned:
-        for backend, filesystem in (("apple", "apfs"), ("veracrypt", "exfat")):
-            keys.append("/".join((host, "V01", backend, filesystem, "inner", "physical-sample",
-                                  "mixed", "cli", "passphrase", "aes", "usb")))
     if len(keys) != len(set(keys)):
         raise ValueError("duplicate native storage scope key")
     return tuple(sorted(keys))
@@ -102,8 +92,8 @@ PLATFORMS = {"archlinux": "Arch Linux", "debian": "Debian", "ubuntu": "Ubuntu", 
              "openbsd": "OpenBSD", "dragonflybsd": "DragonFly BSD", "macos": "macOS"}
 
 
-def filesystem_scope(host, *, mac_usb_assigned=False):
-    routes = [key.split("/") for key in storage_scope_keys(host, mac_usb_assigned=mac_usb_assigned)]
+def filesystem_scope(host):
+    routes = [key.split("/") for key in storage_scope_keys(host)]
     cells = []
     for filesystem in FILESYSTEMS:
         selected = [parts for parts in routes if parts[3] == filesystem and parts[4] == "inner"]
@@ -124,7 +114,7 @@ def default_storage_routes(family, *, alternate_privilege=True):
     if family == "linux" and alternate_privilege:
         disk.append(("veracrypt", "btrfs", "inner", "file", "login-user"))
     backing = [(backend, DEFAULT_BACKING[family], "backing", "file-backed-dir", "mixed")
-               for engines, sources, _ in DIRECTORY_SCOPE[family] if sources == FILE_BACKING
+               for engines, _ in DIRECTORY_SCOPE[family]
                for backend in engines]
     return disk + backing
 

@@ -417,9 +417,8 @@ def execute(request, job, *, archive_inputs=None):
         if kind == "qualification":
             if plan["hosts"] != sorted(HOST_IDS) or set(inventory["hosts"]) != set(HOST_IDS):
                 raise ValueError("native qualification requires the complete eleven-host assignment")
-            usb = any(device["kind"] == "physical-sample" for device in inventory["hosts"]["macos"]["devices"])
-            expected_catalog, expected_rows = qualification_catalog(lockfile_sha256, mac_usb_assigned=usb)
-            matrix = {name: filesystem_scope(name, mac_usb_assigned=usb and name == "macos") for name in plan["hosts"]}
+            expected_catalog, expected_rows = qualification_catalog(lockfile_sha256)
+            matrix = {name: filesystem_scope(name) for name in plan["hosts"]}
             if frozen["presentation"]["kind"] != "qualification" or frozen["presentation"]["matrix"] != matrix:
                 raise ValueError("native qualification filesystem scope differs from the fixed profile")
         elif candidate is not None:

@@ -177,17 +177,16 @@ class NativeWorkerControlTests(unittest.TestCase):
 
     def test_combined_selection_keeps_all_linux_receipts_and_reports(self):
         archive = self.fixture.prepare(identifier="pilot-implemented-control", suite="implemented")
-        self.check_blocked_preflight(self.packet(archive), 30)
+        self.check_blocked_preflight(self.packet(archive), 29)
 
     def test_worker_executes_only_its_linux_keys_from_an_eleven_host_plan(self):
         archive = self.fixture.prepare(identifier="pilot-all-hosts-control", host="all", suite="implemented")
-        self.check_blocked_preflight(self.packet(archive), 30)
+        self.check_blocked_preflight(self.packet(archive), 29)
 
     def test_worker_revalidates_an_admitted_full_round_before_native_phases(self):
         registered = {host: supported_operations(host) for host in HOST_IDS}
 
-        def control_catalog(lockfile_sha256, *, mac_usb_assigned):
-            self.assertFalse(mac_usb_assigned)
+        def control_catalog(lockfile_sha256):
             catalog, rows = pilot_catalog(HOST_IDS, lockfile_sha256, registered)
             return catalog | {"kind": "qualification"}, rows
 
@@ -197,15 +196,15 @@ class NativeWorkerControlTests(unittest.TestCase):
         request = self.packet(archive)
         with patch("lurker_lab.suites.worker.qualification_catalog", side_effect=control_catalog) as admission:
             self.check_blocked_preflight(request, 8)
-            admission.assert_called_once_with(sha256_file(self.fixture.source / "lurker/Cargo.lock"), mac_usb_assigned=False)
+            admission.assert_called_once_with(sha256_file(self.fixture.source / "lurker/Cargo.lock"))
 
     def test_storage_selection_reports_every_linux_case_when_preflight_blocks(self):
         archive = self.fixture.prepare(identifier="pilot-storage-control", suite="storage")
         self.check_blocked_preflight(self.packet(archive), 9)
 
-    def test_policy_selection_reports_all_five_refusals_when_preflight_blocks(self):
+    def test_policy_selection_reports_all_four_file_refusals_when_preflight_blocks(self):
         archive = self.fixture.prepare(identifier="pilot-policy-control", suite="policy")
-        self.check_blocked_preflight(self.packet(archive), 13)
+        self.check_blocked_preflight(self.packet(archive), 12)
 
     def test_insufficient_checkout_space_reports_every_case_without_cloning(self):
         self.check_blocked_preflight(self.request, 8, capacity_ready=False, host_ready=True)
@@ -353,7 +352,7 @@ class NativeWorkerControlTests(unittest.TestCase):
             lock.return_value.release.assert_called_once()
         self.assertEqual(executed, ["B01", "B02", "B03", "B04"])
         results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
-        self.assertEqual((result["status"], results["counts"]["FAIL"], results["counts"]["BLOCKED"]), ("FAIL", 4, 26))
+        self.assertEqual((result["status"], results["counts"]["FAIL"], results["counts"]["BLOCKED"]), ("FAIL", 4, 25))
         for identifier in ("S03", "S08"):
             storage = next(read_json(path) for path in (Path(result["bundle"]) / "cases").glob("*.json")
                            if read_json(path)["key"].split("/")[1] == identifier)
