@@ -2,10 +2,9 @@
 
 from pathlib import PurePosixPath
 
-from lurker_lab.suites.planning.catalog import LINUX
+from lurker_lab.suites.planning.catalog import LINUX, native_system
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
-from lurker_lab.suites.interfaces.helper_recipe import helper_system
 from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_HAMMER2_FILE_MIB
 
 
@@ -15,7 +14,7 @@ LINUX_STORAGE_FILESYSTEMS = TCRYPT_STORAGE_FILESYSTEMS = (*TCRYPT_BLOCK_FILESYST
 
 
 def default_storage_profile(host):
-    system=helper_system(host)
+    system=native_system(host)
     backend,filesystem,native=(('luks','btrfs','btrfs') if host in LINUX else {
         'freebsd':('geli','ufs2','ufs'),'netbsd':('cgd','ufs2','ffs'),
         'openbsd':('softraid','ufs2','ffs'),'dragonflybsd':('luks1','ufs1','ufs'),

@@ -119,7 +119,7 @@ sys.exit(code)
                 self.assertEqual(recipe["requires"], [key_for(host, "B05")])
                 self.assertEqual((recipe["phase"], recipe["artifact_kind"]), ("exercise", "installed"))
                 name = recipe["parameters"]["action"]
-                _, args, _ = next(contract._probes(name, contract.helper_system(host)))
+                _, args, _ = next(contract._probes(name, contract.native_system(host)))
                 self.assertEqual(args[-4:], ["--", "-one", "two", "three"])
                 options = {"--" + key for key in contract.COMMANDS[name][1].split()}
                 self.assertEqual({arg.partition("=")[0] for arg in args[2:-4]}, options)

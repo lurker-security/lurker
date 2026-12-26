@@ -5,6 +5,7 @@ import hashlib
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
+from lurker_lab.common.transport.ssh import NATIVE_IDENTITIES
 from lurker_lab.common.assertions import validate_expected
 from lurker_lab.common.recipes.release_profile import BACKENDS, LINUX, PRODUCTS
 from lurker_lab.common.recipes.source_recipes import WORKSPACE, allowed_skips, assertion, source_definitions
@@ -23,6 +24,12 @@ CLI_ACTIONS = (
 ).split()
 BITCOIN = {"name": "bitcoin.pdf", "url": "https://bitcoin.org/bitcoin.pdf", "bytes": 184292,
            "sha256": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553"}
+
+
+def native_system(host):
+    if host not in NATIVE_IDENTITIES:
+        raise ValueError("Unknown native host")
+    return NATIVE_IDENTITIES[host][0]
 
 
 def key_for(host, identifier, *, backend=None):

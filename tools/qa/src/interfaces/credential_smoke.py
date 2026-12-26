@@ -8,7 +8,7 @@ from lurker_lab.suites.cases import matches_recipe
 from lurker_lab.suites.file_crypto.age_passphrase import terminal_check
 from .generated_passphrase import PASSPHRASES
 from .credential_recipe import credential_smoke_recipe
-from .helper_recipe import helper_system
+from lurker_lab.suites.planning.catalog import native_system
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .private_cleanup import private_payload
@@ -43,7 +43,7 @@ def keyfile_snapshot(path):
 
 def credential_smoke(case, inputs, identity, state):
     expected = credential_smoke_recipe(identity.host_id)
-    if not matches_recipe(case, expected) or identity.system != helper_system(identity.host_id):
+    if not matches_recipe(case, expected) or identity.system != native_system(identity.host_id):
         raise ValueError("credential generation requires its frozen native recipe")
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)

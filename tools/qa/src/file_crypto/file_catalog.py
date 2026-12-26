@@ -3,8 +3,7 @@
 import copy
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.planning.catalog import BITCOIN, assertion, key_for
-from lurker_lab.suites.interfaces.helper_recipe import helper_system
+from lurker_lab.suites.planning.catalog import BITCOIN, assertion, key_for, native_system
 from .cms_metadata import (AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, DATA, HMAC_SHA1, PBKDF2,
                            PWRI_KEK, RSA_OAEP, SHA256)
 
@@ -31,7 +30,7 @@ GPG_REFERENCE_STATUSES = GPG_AES_STATUSES | {'authenticated': {'line': '[GNUPG:]
 
 def require_file_recipe(recipe, identity, identifier, *, backend=None):
     """Reject a different host or a reduced historical variant before any operation."""
-    if (recipe["host"] != identity.host_id or identity.system != helper_system(identity.host_id)
+    if (recipe["host"] != identity.host_id or identity.system != native_system(identity.host_id)
             or recipe["key"] != key_for(identity.host_id, identifier, backend=backend)):
         raise ValueError("file operation requires its assigned native recipe")
 

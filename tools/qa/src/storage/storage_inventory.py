@@ -15,7 +15,7 @@ from lurker_lab.suites.freebsd import freebsd_smoke
 from lurker_lab.suites.macos import macos_smoke
 from lurker_lab.suites.netbsd import netbsd_smoke
 from lurker_lab.suites.openbsd import openbsd_smoke
-from lurker_lab.suites.interfaces.helper_recipe import helper_system
+from lurker_lab.suites.planning.catalog import native_system
 from lurker_lab.suites.linux.linux_state import mount_inventory, storage_state
 from lurker_lab.suites.freebsd.freebsd_state import GELI_ZFS_KEY, storage_restored as freebsd_storage_restored
 from lurker_lab.suites.linux.linux_state import storage_restored as linux_storage_restored
@@ -209,7 +209,7 @@ ADAPTERS = {system: PlatformAdapter(system, observer) for system, observer in (
 
 
 def adapter_for(identity):
-    if identity.system != platform.system() or identity.system != helper_system(identity.host_id):
+    if identity.system != platform.system() or identity.system != native_system(identity.host_id):
         raise ValueError('storage observation requires the assigned native host system')
     return ADAPTERS[identity.system]
 

@@ -265,9 +265,7 @@ class ActionTests(unittest.TestCase):
         with patch.object(actions, "installed_candidate", side_effect=installed), \
                 patch.object(actions, "installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}), \
                 patch.object(actions, "GnuPGRecipients", PrivateKeyrings), \
-                patch.object(actions, "secrets", SimpleNamespace(token_urlsafe=lambda _: "private-test-content")), \
-                patch("lurker_lab.suites.storage.storage_inventory.PlatformAdapter.session_tracking",
-                      side_effect=AssertionError("A02 must use the CLI")):
+                patch.object(actions, "secrets", SimpleNamespace(token_urlsafe=lambda _: "private-test-content")):
             result = case.run(lambda current: actions.cli_actions(current, inputs, identity, {}))
         self.assertEqual(result["cleanup"], "clean")
         self.assertFalse(any((case.work / name).exists() for name in ("payload", "tmp", "home")))

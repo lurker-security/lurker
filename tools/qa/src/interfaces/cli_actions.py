@@ -17,8 +17,7 @@ from lurker_lab.suites.file_crypto.gpg_recipient_metadata import observe_recipie
 from lurker_lab.suites.file_crypto.gpg_recipients_fixture import GnuPGRecipients, PRIVATE_STDOUT
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
-from lurker_lab.suites.planning.catalog import assertion, key_for
-from .helper_recipe import helper_system
+from lurker_lab.suites.planning.catalog import assertion, key_for, native_system
 from .private_cleanup import private_payload
 
 
@@ -109,7 +108,7 @@ for action, message in (("scramble", "File overwritten and verified."),
 
 
 def cli_action_recipes(host):
-    system = helper_system(host)
+    system = native_system(host)
     recipes = []
     for variant, (backend, steps) in PROFILES.items():
         parts = key_for(host, "A02").split("/")
@@ -464,7 +463,7 @@ class _Files:
 
 
 def cli_actions(case, inputs, identity, state):
-    if (identity.system != helper_system(identity.host_id)
+    if (identity.system != native_system(identity.host_id)
             or not any(matches_recipe(case, recipe) for recipe in cli_action_recipes(identity.host_id))
             or not identity.uid or os.geteuid() != identity.uid):
         raise ValueError("A02 requires the installed login-user CLI and the frozen native recipe")
