@@ -11,10 +11,9 @@ from .qualification_scope import (DIRECTORY_ENGINES, bsd_macos_worker_loss_keys,
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_key
 
 
-PLATFORM_RANGES = {
-    "freebsd": ("F", 5),
-    "netbsd": ("N", 5),
-    "macos": ("M", 5),
+PLATFORM_CASES = {
+    "freebsd/F01", "freebsd/F05", "netbsd/N01", "netbsd/N03", "netbsd/N05", "openbsd/O05", "dragonflybsd/Y08",
+    "macos/M01", "macos/M02", "macos/M03", "macos/M04", "macos/M05",
 }
 
 
@@ -49,10 +48,7 @@ def other_qualification_gaps(rows):
     regression.difference_update("/".join(key.split("/")[:2]) for key in configured_close)
     platforms = {f"{host}/{case}" for host, case in DISTRIBUTION_CASES.items()}
     platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in (1, 2, 3, 5, 6, 8))
-    platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
-                     for i in range(1, count + 1))
-    platforms.difference_update({"netbsd/N02", "netbsd/N04", "freebsd/F02", "freebsd/F03", "freebsd/F04"})
-    platforms.update({"dragonflybsd/Y08", "openbsd/O05"})
+    platforms.update(PLATFORM_CASES)
     guardian = {guardian_case_key(backend, filesystem) for backend in GUARDIAN_BACKENDS
                 for filesystem in GUARDIAN_FILESYSTEMS}
     dragonfly_hammer2 = {bsd_veracrypt_lifecycle_recipe('dragonflybsd', 'Y02')['key']}

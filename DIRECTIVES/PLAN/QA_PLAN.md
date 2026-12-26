@@ -11,7 +11,7 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Remove the power loss and Firefox cases. Keep SQLite checks.
 - [x] Remove reboot cases and their execution steps.
 - [x] Remove desktop and helper cases.
-- [ ] Remove the device cases, including loops and virtual disks.
+- [x] Remove the device cases, including loops and virtual disks.
 - [ ] Remove tests that only support the deleted cases. Check the
   remaining CLI and SQLite cases. Verify the unchanged standalone scripts.
 - [ ] Update the specifications, catalog and selections. Check all hosts

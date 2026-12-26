@@ -93,13 +93,13 @@ class StorageOptionControls(unittest.TestCase):
         for suite in ('storage-options', 'macos-platform'):
             catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite=suite)
             for row in rows:
-                if row['id'] not in {'V04', 'V05', 'V06', 'V07', 'V08', 'M02', 'M04', 'M06'}:
+                if row['id'] not in {'V04', 'V05', 'V06', 'V07', 'V08', 'M02', 'M04'}:
                     continue
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 backend = row['key'].split('/')[2]
                 directory = backend in {'gocryptfs', 'cryfs', 'cryptomator'}
                 capabilities = set()
-                if row['id'] not in {'V07', 'V08', 'M06'}:
+                if row['id'] not in {'V07', 'V08'}:
                     if directory:
                         capabilities = {'macos.fuse-t-installation'}
                     elif backend == 'veracrypt':
