@@ -1,6 +1,6 @@
 # Storage fixtures
 
-The test package includes the three PDFs in [the payload directory](../../tools/qa/src/payloads/).
+The test package includes the three PDFs in [the fixture directory](../../tools/qa/fixtures/).
 The coordinator reads them locally and creates `page.txt` before dispatch. The URLs below identify the original sources only.
 Do not download the PDFs or put them in a cache. Check each file against its fixed length and SHA-256 digest.
 Never set an expected digest from test output. The [reader seed images](#reader-fixtures) have separate requirements.
@@ -33,7 +33,7 @@ Select `--third-paper transformer.pdf`. After append, require these two digests 
 
 ## Reader fixtures
 
-The QA suite includes `payloads/reader-seeds-v1.tar.gz`. No site
+The QA suite includes `tools/qa/fixtures/reader-seeds-v1.tar.gz`. No site
 cache, network download or image creation is necessary. FreeBSD uses APFS
 for V03. OpenBSD uses APFS, XFS and ext4 for V03 and O05. The planner
 checks the sealed length and SHA-256 and adds the archive to the frozen
@@ -42,7 +42,7 @@ inputs only for a selection that needs it.
 The [reader seed lock](../../tools/qa/fixtures/reader-seeds.json) identifies the raw
 images, their layout, native formatter commands and two known files.
 The images contain this project's `page.txt` and the same `bitcoin.pdf`
-as the other tests. The [upstream notice](../../tools/qa/src/payloads/bitcoin.LICENSE)
+as the other tests. The [upstream notice](../../tools/qa/fixtures/bitcoin.LICENSE)
 ships with the suite. The PDF matches the copy at
 https://github.com/bitcoin-dot-org/Bitcoin.org/blob/dc56bce7eda4ab58e52b5c5abbd513d7c89508c1/bitcoin.pdf
 

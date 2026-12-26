@@ -1,9 +1,9 @@
 """Freeze verified public payload bytes, including an unavailable input state."""
 
 import hashlib
-from importlib.resources import files
 from pathlib import Path
 
+from lurker_lab.common.assets import asset_bytes, asset_path
 from lurker_lab.suites.planning.catalog import BITCOIN
 from lurker_lab.suites.storage.payload_spec import PAGE_SOURCE, generated_page, storage_sources
 from lurker_lab.suites.storage.reader_seeds import BUNDLE_BYTES, BUNDLE_NAME, BUNDLE_SHA256, read_sealed_bundle
@@ -73,7 +73,7 @@ def add_reader_bundle(lock, payloads, cache):
         try:
             data = read_sealed_bundle(Path(cache) / BUNDLE_NAME)
         except FileNotFoundError:
-            data = read_sealed_bundle(Path(__file__).parent / "payloads" / BUNDLE_NAME)
+            data = read_sealed_bundle(asset_path("suites/payloads/" + BUNDLE_NAME))
     except (OSError, ValueError):
         record.update(available=False, path=None, problem="pinned-input-unavailable")
     else:
@@ -86,7 +86,7 @@ def add_reader_bundle(lock, payloads, cache):
 
 def bundled_pdf(name):
     """Read the exact test input shipped in the checkout or installed wheel."""
-    return files("lurker_lab.suites").joinpath("payloads", name).read_bytes()
+    return asset_bytes("suites/payloads/" + name)
 
 
 def _freeze_payloads(kind, sources):
