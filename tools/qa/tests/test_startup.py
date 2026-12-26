@@ -2,12 +2,14 @@
 
 import os
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.inventory import HOST_IDS, Host
 from lurker_lab.common.layout import qa_directory
-from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.common.transport.guest_reboot import owner_record
@@ -150,7 +152,14 @@ class StartupTests(unittest.TestCase):
             result = acquire_for_test(self.launcher, self.roots, self.next, site=self.site)
             self.assertEqual(result, 'acquired')
             recover.assert_called_once_with(self.archive, self.site, 'debian')
-            self.assertEqual(run.call_args.args[3]['job']['owner'], self.owner)
+            program, packet = run.call_args.args[2:4]
+            self.assertEqual(packet['job']['owner'], self.owner)
+            # Run the original archive in isolation. The live worker's lock must stop it.
+            with collection_lock(self.job):
+                blocked = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program],
+                                         input=json_bytes(packet), capture_output=True, timeout=30)
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertIn(b'another coordinator holds the collection lock', blocked.stderr)
             atomic_json(launch / 'request.json', request | dict(token='changed'))
             self.launcher.acquire.side_effect = RuntimeError('busy')
             with self.assertRaisesRegex(ValueError, 'dispatch changed'):
