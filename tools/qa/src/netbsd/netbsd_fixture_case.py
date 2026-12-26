@@ -32,12 +32,12 @@ def cgd_temporary_parent(path):
 class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner, *, after_reboot=False):
         identifier = case.recipe.get("id")
-        filesystem = case.recipe["parameters"].get("filesystem_option") if identifier in {'V01', 'N06'} else None
-        allow_reboot = identifier in {'V10', 'N06'}
+        filesystem = case.recipe["parameters"].get("filesystem_option") if identifier == 'V01' else None
+        allow_reboot = identifier == 'V10'
         expected = (desktop_storage_recipe(identity.host_id) if identifier == 'S06'
                     else storage_case_recipe(identity.host_id, identifier, filesystem=filesystem))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or identifier not in {"S03", "S04", "S06", "N01", "N03", "N06", "R01", "R04", "R06",
+                or identifier not in {"S03", "S04", "S06", "N01", "N03", "R01", "R04", "R06",
                                                  "V01", "V04", "V05", "V06", "V08", "V09", "V10"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
@@ -113,8 +113,6 @@ class NetBSDStorageFixture(StorageFixture):
         if self.allow_reboot:
             required.add('boot')
             optional.update({'reboot_from', 'reboot_after'})
-            if self.filesystem == 'zfs':
-                optional.add('shutdown_export')
         if (value["claim"].get("filesystem", "ffs") != self.filesystem
                 or value["claim"].get("configured_close", False) is not self.configured_close
                 or value["claim"].get("reboot", False) is not self.allow_reboot

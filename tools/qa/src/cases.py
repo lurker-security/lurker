@@ -45,6 +45,12 @@ class CaseBlocked(Exception):
     """A measured prerequisite prevented execution."""
 
 
+class RebootCasePending(Exception):
+    def __init__(self, request):
+        self.request = request
+        super().__init__('waiting for coordinator guest reboot')
+
+
 class Case:
     def __init__(self, plan, planned, recipe, plan_sha256, result_root, work_root, artifact_sha256=None, *, checkpoint=None, aborted=False):
         if hashlib.sha256(json_bytes(recipe)).hexdigest() != planned["recipe_sha256"]:

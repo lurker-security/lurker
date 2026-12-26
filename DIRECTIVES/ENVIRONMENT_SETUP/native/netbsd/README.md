@@ -49,19 +49,6 @@ Setup checks the live limit and the value in `/etc/sysctl.conf`. Apply raises
 low limits and keeps larger settings. Use `/sbin/sysctl -n kern.sbmax` to
 check the live value before running the NTFS cases.
 
-## ZFS shutdown hook for N06
-
-Install this hook on the assigned disposable NetBSD guest. Use the native CGD and ZFS modules and the base system `zpool` and `zfs` commands. In the site file, set `hosts.netbsd.allow_reboot = true`. Make sure that normal shutdown runs the scripts in `/etc/rc.d` and that SSH starts again after reboot.
-
-From the suite checkout on that guest, use the Python from the development environment. Use the same suite revision that the coordinator uses.
-
-```sh
-PYTHONPATH=tools/common/src python -m lurker_lab.environment.netbsd_zfs_shutdown install
-PYTHONPATH=tools/common/src python -m lurker_lab.environment.netbsd_zfs_shutdown verify
-```
-
-The installer uses `sudo -n`. It creates `/etc/rc.d/lurker_qa_zfs` with owner `root`, group `wheel`, and mode `0555`. If a file is already at this path, the installer requires the same bytes. Verify checks the bytes, ownership, and native shutdown order. Ordinary shutdown without an active N06 request has no pool to export.
-
 ## Desktop test prerequisites
 
 Use X11 sets for the target NetBSD release and architecture. Install `xbase`

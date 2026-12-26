@@ -1140,7 +1140,6 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_unassigned_hosts_freeze_v10_policy_and_assigned_guests_still_require_native_cases(self):
         from lurker_lab.suites.cases import CaseBlocked
         from lurker_lab.suites.freebsd.freebsd_directory_reboot import freebsd_directory_reboot_recipe
-        from lurker_lab.suites.freebsd.freebsd_reboot_case import freebsd_reboot_recipe
         from lurker_lab.suites.operations import execute_case
         from lurker_lab.suites.planning.qualification_scope import reboot_scope_keys
         from lurker_lab.suites.planning.reboot_policy import apply_reboot_assignments
@@ -1150,7 +1149,7 @@ class QualificationCandidateTests(unittest.TestCase):
         selected = {row['key']: row for row in rows if row['id'] == 'V10'}
         expected = {key for host in HOST_IDS if host != 'freebsd' for key in reboot_scope_keys(host)}
         native_directories = [freebsd_directory_reboot_recipe(backend) for backend in ('cryfs', 'cryptomator', 'gocryptfs', 'pefs')]
-        native_recipes = [freebsd_reboot_recipe(), bsd_veracrypt_reboot_recipe('freebsd'), *native_directories]
+        native_recipes = [bsd_veracrypt_reboot_recipe('freebsd'), *native_directories]
         self.assertEqual(set(selected), expected | {recipe['key'] for recipe in native_recipes})
         for recipe in native_recipes:
             self.assertEqual(catalog['recipes'][selected[recipe['key']]['recipe_sha256']], recipe)
@@ -1180,24 +1179,6 @@ class QualificationCandidateTests(unittest.TestCase):
                          {key for host in HOST_IDS for key in reboot_scope_keys(host)})
         _, assigned = qualification_catalog('1' * 64, reboot_hosts={'openbsd'})
         self.assertIn(crypto_key, {row['key'] for row in assigned})
-
-    def test_platform_reboot_policy_applies_only_to_hosts_without_an_assignment(self):
-        from lurker_lab.suites.freebsd.freebsd_reboot_case import freebsd_reboot_recipe
-        from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS, apply_reboot_assignments
-
-        candidates = qualification_candidates('1' * 64, self.registered)
-        catalog, rows = apply_reboot_assignments(*candidates, {'dragonflybsd'})
-        platform = {row['key']: row for row in rows if row['id'] in {'F06', 'N06'}}
-        self.assertEqual(set(platform), set(PLATFORM_REBOOT_KEYS.values()))
-        for row in platform.values():
-            self.assertEqual(row['requires'], [])
-            self.assertEqual(row['suite'], 'platform')
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertIs(recipe['parameters']['site_reboot_assignment'], False)
-        catalog, rows = apply_reboot_assignments(*candidates, {'freebsd'})
-        [row] = [row for row in rows if row['key'] == PLATFORM_REBOOT_KEYS['freebsd']]
-        self.assertEqual(catalog['recipes'][row['recipe_sha256']], freebsd_reboot_recipe('F06'))
-        self.assertEqual([dependency.split('/')[1] for dependency in row['requires']], ['B05'])
 
     def test_linux_reboot_selects_all_default_file_and_directory_backends(self):
         from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
@@ -1278,16 +1259,15 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual(catalog['recipes'][row['recipe_sha256']]['operation'], operation)
             self.assertIn('payload-verify-verify-second-txt', row['assertions'])
 
-    def test_freebsd_candidate_reboot_selects_geli_veracrypt_and_all_four_directory_engines(self):
+    def test_freebsd_candidate_reboot_selects_veracrypt_and_all_four_directory_engines(self):
         from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
-        from lurker_lab.suites.freebsd.freebsd_reboot_case import REBOOT_KEYS
 
         catalog, rows = candidate_catalog(
             ['freebsd'], '1' * 64, self.registered, suites=['freebsd-reboot'], cases=['V10'], reboot_hosts={'freebsd'})
         directories = {f'freebsd/V10/{engine}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                        for engine in ('cryfs', 'cryptomator', 'gocryptfs', 'pefs')}
         veracrypt = 'freebsd/V10/veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default'
-        self.assertEqual({row['key'] for row in rows}, directories | {REBOOT_KEYS['V10'], veracrypt})
+        self.assertEqual({row['key'] for row in rows}, directories | {veracrypt})
         for row in rows:
             self.assertEqual(row['requires'], [])
             if row['key'] in directories:

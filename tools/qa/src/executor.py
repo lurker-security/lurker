@@ -10,8 +10,7 @@ import time
 
 from lurker_lab.common.commands import execute, utc_now
 from lurker_lab.common.records import json_bytes, load_json
-from .cases import Case, CaseBlocked, CaseFailed, action_steps
-from .freebsd.freebsd_reboot_case import RebootCasePending
+from .cases import Case, CaseBlocked, CaseFailed, RebootCasePending, action_steps
 from .interfaces.terminal import execute_terminal
 from .interfaces.terminal_credentials import decode_terminal_credentials, encode_terminal_credentials
 from .planning.execution_order import REBOOT_OPERATIONS

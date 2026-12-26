@@ -82,7 +82,7 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Select unexecuted host and case keys from verified reports. Keep
   completed results and exclusions. Check the selection with local controls.
 - [x] Verify the CLI plan, inventory and local controls before dispatch.
-  The plan has 1,699 eligible host and case pairs, 29 exclusions and 22
+  The plan has 1,696 eligible host and case pairs, 29 exclusions and 22
   installation operations. Each eligible case requires only B05.
 
 ## Validation

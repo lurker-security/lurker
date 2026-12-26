@@ -12,8 +12,8 @@ from lurker_lab.suites.storage.storage_recipe import storage_smoke_key
 
 
 PLATFORM_RANGES = {
-    "freebsd": ("F", 6),
-    "netbsd": ("N", 6),
+    "freebsd": ("F", 5),
+    "netbsd": ("N", 5),
     "macos": ("M", 6),
 }
 

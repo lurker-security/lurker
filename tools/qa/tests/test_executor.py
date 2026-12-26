@@ -13,9 +13,8 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.common.records import json_bytes, read_json
-from lurker_lab.suites.cases import Case, matches_recipe
+from lurker_lab.suites.cases import Case, RebootCasePending, matches_recipe
 from lurker_lab.suites.executor import execute_child
-from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.storage.storage_inventory import ADAPTERS
 

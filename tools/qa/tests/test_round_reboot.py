@@ -5,11 +5,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
+from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.transport.ssh import Identity
-from lurker_lab.suites.freebsd.freebsd_shutdown import V10_KEY
-from lurker_lab.suites.storage.payload_spec import payload_expectations
-from lurker_lab.suites.round_reboot import FIXTURE_ROOT, reboot_stage_name, run_reboot_case
+from lurker_lab.suites.round_reboot import reboot_stage_name, run_reboot_case
 
 
 class RoundRebootTests(unittest.TestCase):
@@ -17,32 +15,22 @@ class RoundRebootTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        self.local = self.root / 'launch/freebsd/reboot'
-        self.local.mkdir(parents=True, mode=0o700)
         self.job = Path('/private/native/job')
-        self.host = SimpleNamespace(id='freebsd')
         before = Identity('freebsd', 'FreeBSD', 'amd64', '15.1-RELEASE', None, None, 1001,
                           '/home/test', '1' * 64, 'original boot', '/usr/local/bin/sudo')
         self.request = {'identity': before.record(), 'round': 'original-round', 'token': '2' * 32,
                         'tools_path': '/private/native/tools.zip', 'tools_sha256': '3' * 64}
-        self.boot = {'status': 'verified', 'after': before.record() | {'boot': 'new boot'}}
-        prefix = hashlib.sha256(V10_KEY.encode()).hexdigest()
-        self.checkpoint = {'case_key': V10_KEY, 'request': {'target': str(FIXTURE_ROOT / 'assigned/mount'),
-                                       'payloads': str(self.job / 'cases' / prefix / 'storage-inputs'),
-                                       'cli_sha256': '4' * 64}}
-        self.intent = {'probe': 'original native probe', 'ready': {'status': 'ready'},
-                       'append': {'files': payload_expectations('append')}}
-        atomic_json(self.local / 'boot-intent.json', self.intent)
-        atomic_bytes(self.local / 'credential', b'original credential')
 
     def test_interrupted_resume_observes_the_same_claim_without_relaunch(self):
         from lurker_lab.common.transport.ssh import RemoteError
         from lurker_lab.suites.round_reboot import continue_reboot_case
         host = SimpleNamespace(id='freebsd', allow_reboot=True, allow_hardware_stress_tests=False)
-        plan = {'schema': 3, 'round': 'round', 'plan': [{'key': V10_KEY}], 'deadline': '2099-01-01T00:00:00Z'}
-        state = {'result': {'case_key': V10_KEY, 'host': host.id, 'round': plan['round']}}
+        key = 'freebsd/V10/veracrypt/ufs2/inner/file/mixed/cli/passphrase/aes/default'
+        plan = {'schema': 3, 'round': 'round', 'plan': [{'key': key}], 'deadline': '2099-01-01T00:00:00Z'}
+        state = {'result': {'case_key': key, 'checkpoint_schema': 2, 'host': host.id, 'round': plan['round']}}
         args = (self.root, None, host, {'job_root': str(self.job), 'bootstrap': 'python'}, self.request, state, plan)
-        local = self.local.parent / 'reboot-resume.json'
+        local = self.root / 'launch' / host.id / reboot_stage_name(key) / 'resume.json'
+        local.parent.mkdir(parents=True, mode=0o700)
         atomic_json(local, self.request)
         digest = hashlib.sha256(local.read_bytes()).hexdigest()
         atomic_json(local.with_suffix('.launch.json'), {'request_sha256': digest})
@@ -81,12 +69,12 @@ class RoundRebootTests(unittest.TestCase):
             with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, "checkpoint"):
                 checkpoint_outcomes(rows, checkpoint | changed)
 
-    def test_netbsd_shutdown_requires_the_original_per_case_checkpoint(self):
-        from lurker_lab.suites.planning.reboot_policy import PLATFORM_REBOOT_KEYS
+    def test_netbsd_v10_requires_the_original_per_case_checkpoint(self):
+        from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
         from lurker_lab.suites.round_reboot import continue_reboot_case
 
         host = SimpleNamespace(id='netbsd', allow_reboot=True, allow_hardware_stress_tests=False)
-        key = PLATFORM_REBOOT_KEYS[host.id]
+        key = netbsd_reboot_recipe()['key']
         plan = {'round': 'round', 'plan': [{'key': key}]}
         state = {'result': {'case_key': key, 'host': host.id, 'round': plan['round']}}
         args = (self.root, None, host, {'job_root': str(self.job), 'bootstrap': 'python'}, self.request, state, plan)
@@ -141,44 +129,6 @@ class RoundRebootTests(unittest.TestCase):
             self.assertEqual(call.args[4]['boot'], original['boot'])
             self.assertEqual(call.args[4]['token'], self.request['token'])
             self.assertEqual(call.args[5], capture.return_value)
-
-    def run_case(self):
-        return run_reboot_case(self.root, None, self.host, self.request, self.job, self.checkpoint)
-
-    @patch('lurker_lab.suites.round_reboot.exercise')
-    @patch('lurker_lab.suites.round_reboot.verify_shutdown')
-    @patch('lurker_lab.suites.round_reboot.reboot_and_observe')
-    @patch('lurker_lab.suites.round_reboot.NativeShutdown')
-    def test_saved_intent_observes_one_reboot_and_reuses_the_completed_readback(self, native, boot, verify, exercise):
-        native.return_value.archive_sha256 = self.request['tools_sha256']
-        boot.return_value = self.boot
-        verify.return_value = {'boot': self.boot, 'files': payload_expectations('verify'), 'cleanup': 'clean'}
-
-        first = self.run_case()
-        self.assertEqual(first['status'], 'PASS')
-        self.assertEqual(self.run_case(), first)
-        boot.assert_called_once_with(native.return_value, self.host, self.intent['probe'], launch=False, handoff=True)
-        verify.assert_called_once_with(native.return_value, b'original credential', self.intent['ready'],
-                                       self.intent['append'], self.boot)
-        exercise.assert_not_called()
-        self.assertFalse((self.local / 'credential').exists())
-
-    @patch('lurker_lab.suites.round_reboot.exercise')
-    @patch('lurker_lab.suites.round_reboot.verify_shutdown')
-    @patch('lurker_lab.suites.round_reboot.reboot_and_observe')
-    @patch('lurker_lab.suites.round_reboot.NativeShutdown')
-    def test_uncertain_readback_keeps_the_fixture_and_does_not_repeat_storage(self, native, boot, verify, exercise):
-        native.return_value.archive_sha256 = self.request['tools_sha256']
-        atomic_json(self.local / 'readback-started.json', self.boot)
-
-        result = self.run_case()
-        self.assertEqual((result['status'], result['cleanup']), ('FAIL', 'retained'))
-        self.assertEqual(result['boot'], self.boot)
-        self.assertIn('readback already started', result['reason'])
-        self.assertTrue((self.local / 'credential').exists())
-        boot.assert_not_called()
-        verify.assert_not_called()
-        exercise.assert_not_called()
 
     @patch('lurker_lab.suites.round_reboot.capture')
     @patch('lurker_lab.suites.round_reboot.HostLock')

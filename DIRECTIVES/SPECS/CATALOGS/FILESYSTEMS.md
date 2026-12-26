@@ -78,8 +78,7 @@ and `orphan_file` features. See the [import fixtures](../../TEST_SUITES/FIXTURES
 
 ### NetBSD
 
-CGD supports FFSv1 and FFSv2 with journaling, FAT32 and ZFS. Reboot
-coverage for ZFS requires [graceful export](../../ENVIRONMENT_SETUP/native/netbsd/README.md#zfs-shutdown-hook-for-n06).
+CGD supports FFSv1 and FFSv2 with journaling, FAT32 and ZFS.
 Keep the CGD recovery parameters with each image.
 
 - **NTFS** uses pkgsrc NTFS-3G with Lurker's private perfuse relay and

@@ -377,7 +377,7 @@ Check that any required helper or driver is available for your release before ch
 - **¹** A separate native guardian is required. macOS supports VeraCrypt regular files only. FreeBSD supports GELI and private VeraCrypt files and guarded data partitions.
 - **²** NetBSD requires a [matching module package](DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-hammer2). See the DragonFly BSD reliability warning above.
 - **³** NetBSD NTFS uses fixed ownership and permissions. Named ACL changes are unavailable.
-- **⁴** Linux OpenZFS requires compatible tools and a module for the stable distribution kernel. Availability varies by distribution. NetBSD reboot tests require graceful pool export.
+- **⁴** Linux OpenZFS requires compatible tools and a module for the stable distribution kernel. Availability varies by distribution.
 
 With the [LUKS worker](lurker/native/linux/luks/README.md) or the private VeraCrypt engine, Linux login-user mode supports regular files with Btrfs, ext4, XFS, NTFS, exFAT or FAT32. DragonFly BSD offers FAT32 for [VeraCrypt file exchange](docs/usage.md#dragonfly-bsd-veracrypt-file-containers). OpenBSD reads a [restricted ext4 profile](DIRECTIVES/SPECS/CATALOGS/FILESYSTEMS.md#openbsd).
 

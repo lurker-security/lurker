@@ -11,7 +11,6 @@ import re
 import tempfile
 
 from lurker_lab.common.records import reject_constant, unique_object
-from lurker_lab.common.netbsd_zfs_shutdown import RECEIPT_NAME, REQUEST_NAME
 from lurker_lab.suites.bsd.bsd_mounts import parse_native_mounts
 from lurker_lab.suites.bsd.bsd_vnodes import bsd_active_references
 from lurker_lab.suites.bundles import load_json
@@ -147,34 +146,6 @@ def observe_netbsd_fixture_payload(journal, claim, state, expected_mount, *, boo
     return chain
 
 
-def shutdown_export_record(owner, boot, chain, *, observe=False):
-    active = root_path('/srv/build/lurker/protected/lab/active', True)
-    handoff, receipt = active / REQUEST_NAME, active / RECEIPT_NAME
-    pool = chain['zfs']['pool']
-    validate_netbsd_cgd_pool_name(pool)
-    guid = chain['zfs']['pool_guid']
-    unit = chain['cgd']['unit']
-    provider = '/dev/' + unit + 'a'
-    if (re.fullmatch(r'cgd(?:0|[1-9][0-9]{0,4})', unit) is None
-            or '/dev/r' + unit + 'a' != chain['zfs']['raw_partition']
-            or re.fullmatch('[1-9][0-9]{0,19}', guid) is None):
-        raise ValueError('NetBSD shutdown export requires the original CGD slice and pool GUID')
-    expected = f"{owner['token']} {boot} {pool} {guid} {provider}\n"
-    if observe:
-        for path in (handoff, receipt):
-            record = root_path(path, single=True)
-            if record.stat().st_size > 256 or record.read_text() != expected:
-                raise ValueError('NetBSD shutdown export receipt differs from the original pool')
-        return {'boot': boot, 'pool': pool, 'pool_guid': guid, 'provider': provider}
-    if os.path.lexists(receipt):
-        raise ValueError('NetBSD shutdown export already has a receipt')
-    fd = os.open(handoff, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, 'w') as file:
-        file.write(expected)
-        file.flush()
-        os.fsync(file.fileno())
-
-
 def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, allow_reboot=False, recheck=None):
     actions = {"prepare", "inspect", "bind-source", "verify-closed", "retire", "observe-payload", "observe-detached"}
     actions.update(prefix + phase for prefix in ("observe-open-", "observe-close-") for phase in NETBSD_FIXTURE_PHASES)
@@ -187,9 +158,8 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
     action, transaction = request["action"], request["transaction"]
     expected_fields = {"schema", "action", "transaction", "lock"}
     filesystem = request.get("filesystem", "ffs")
-    if allow_reboot and (filesystem not in {'ffs', 'zfs'} or configured_close):
+    if allow_reboot and (filesystem != 'ffs' or configured_close):
         raise ValueError('NetBSD reboot requires its assigned CGD file fixture')
-    export_at_shutdown = allow_reboot and filesystem == 'zfs'
     if ffs1 != (filesystem == "ufs1") or ffs1 and configured_close:
         raise ValueError("NetBSD fixture requires its planned filesystem")
     if "filesystem" in request:
@@ -316,8 +286,6 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
             netbsd_fixture_source(claim)
             if state["current_chain"]["boot"] != boot or "reboot_from" in state:
                 raise ValueError("NetBSD reboot requires the original open append fixture")
-            if export_at_shutdown:
-                shutdown_export_record(owner, boot, state['current_chain'])
             state["reboot_from"] = boot
         elif action == "observe-reboot":
             marker = root_path("/srv/build/lurker/protected/lab/active/reboot-handoff/from", single=True)
@@ -326,8 +294,6 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
                     or state["boot"] != previous or previous == boot or "reboot_after" in state):
                 raise ValueError("NetBSD confirmed reboot does not match the original open fixture")
             netbsd_fixture_source(claim)
-            if export_at_shutdown:
-                state['shutdown_export'] = shutdown_export_record(owner, previous, state['current_chain'], observe=True)
             release = netbsd_storage_released(claim, state["current_chain"], query)
             state.update(status="closed", current_chain=None, next_phase=index + 1, release=release,
                          boot=boot, reboot_after=boot)
@@ -350,10 +316,6 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False, all
                 os.unlink(claim["image"])
             os.rmdir(claim["source_parent"])
             os.rmdir(claim["mountpoint"])
-            if export_at_shutdown and 'shutdown_export' in state:
-                active = root_path('/srv/build/lurker/protected/lab/active', True)
-                for name in (REQUEST_NAME, RECEIPT_NAME):
-                    root_path(active / name, single=True).unlink()
             state["status"] = "retired"
         guard_owner(owner, allow_confirmed_reboot=allow_reboot)
         state["pending_action"] = None
@@ -368,8 +330,7 @@ def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False, a
               "from pathlib import Path\n_probe_children = []\n")
     for name, value in (("NETBSD_FIXTURE_BASE", NETBSD_FIXTURE_BASE), ("NETBSD_FIXTURE_SCOPE", NETBSD_FIXTURE_SCOPE),
                         ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES), ("CONFIGURED_CLOSE", configured_close),
-                        ("FFS1", ffs1), ("ALLOW_REBOOT", allow_reboot), ("RECHECK", recheck),
-                        ("RECEIPT_NAME", RECEIPT_NAME), ("REQUEST_NAME", REQUEST_NAME)):
+                        ("FFS1", ffs1), ("ALLOW_REBOOT", allow_reboot), ("RECHECK", recheck)):
         source += name + " = " + repr(value) + "\n"
     source += f'CGD_PARAMETERS = re.compile({CGD_PARAMETERS.pattern!r})\nCGD_DISKLABEL_MOUNTS = {CGD_DISKLABEL_MOUNTS!r}\n'
     source += f'CGD_HAMMER2_FILE_MIB = {CGD_HAMMER2_FILE_MIB}\nHAMMER2_UUID = {HAMMER2_UUID!r}\n'
@@ -388,7 +349,7 @@ def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False, a
         cgd_slice_extent, cgd_hammer2_identity, cgd_ext4_identity, cgd_partition_identity,
         observe_mounted_cgd, cgd_parameters, read_cgd_sidecar,
         ffs_mount_record, ffs_superblock_identity, device_units, netbsd_storage_released, netbsd_fixture_mounts,
-        netbsd_fixture_source, netbsd_fixture_query, detached_cgd_source, observe_netbsd_fixture_payload, shutdown_export_record,
+        netbsd_fixture_source, netbsd_fixture_query, detached_cgd_source, observe_netbsd_fixture_payload,
         netbsd_fixture_operation))
     source += """
 try:

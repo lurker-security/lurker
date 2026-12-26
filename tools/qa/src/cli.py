@@ -17,8 +17,6 @@ from .coordinator import collect_round, run_pilot, start_round
 from .qa_planner import prepare_qa
 from lurker_lab.suites.bsd.bsd_case_recovery import HOSTS as BSD_HOSTS, recover_bsd
 from lurker_lab.suites.freebsd.freebsd_guardian_recovery import recover_freebsd
-from lurker_lab.suites.freebsd.freebsd_shutdown import resume_shutdown, run_shutdown
-from lurker_lab.suites.freebsd.freebsd_shutdown_payload import SHUTDOWN_CASES
 from lurker_lab.suites.reports.full_report import publish_full_report
 from lurker_lab.suites.linux.linux_prompt_recovery import HOSTS as PROMPT_HOSTS, recover_linux
 from lurker_lab.suites.linux.linux_reboot_recovery import interrupted_reboot, recover_reboot
@@ -84,14 +82,6 @@ def main(argv=None):
     seeds = commands.add_parser("prepare-reader-seeds", help="verify and cache the sealed native reader inputs")
     add_site_argument(seeds)
     seeds.add_argument("--bundle", type=Path, required=True)
-    shutdown = commands.add_parser("freebsd-shutdown", help="run F06 or V10 on the assigned disposable FreeBSD guest")
-    shutdown.add_argument("--case", choices=SHUTDOWN_CASES)
-    add_site_argument(shutdown)
-    shutdown.add_argument("--mountpoint", type=Path)
-    shutdown.add_argument("--product-commit")
-    shutdown.add_argument("--cli-sha256")
-    shutdown.add_argument("--shutdown-reserve", type=int, help="seconds needed by other shutdown services")
-    shutdown.add_argument("--resume", metavar="OPERATION_ID", help="observe an original reboot and finish its readback")
     packages = commands.add_parser("all", help="run all installed-product cases against a published build")
     add_site_argument(packages)
     packages.add_argument("--build", metavar="BUILD_ID", required=True)
@@ -169,18 +159,6 @@ def main(argv=None):
             prepare_layout(site.roots)
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
             return 0
-        if args.action == "freebsd-shutdown":
-            inputs = (args.mountpoint, args.cli_sha256, args.product_commit, args.shutdown_reserve)
-            if args.resume is not None:
-                if args.case is not None or any(value is not None for value in inputs):
-                    raise ValueError("FreeBSD shutdown resume uses the original inputs. Use --resume with the original site file.")
-                result = resume_shutdown(site, args.resume)
-            else:
-                if any(value is None for value in inputs):
-                    raise ValueError("FreeBSD shutdown requires --mountpoint, --cli-sha256, --product-commit and --shutdown-reserve.")
-                result = run_shutdown(site, *inputs, case_id=args.case or 'F06')
-            sys.stdout.buffer.write(json_bytes(result))
-            return exit_code("INCOMPLETE" if result["status"] == "BLOCKED" else result["status"])
         if args.action == "all":
             result = start_round(prepare_qa(site, args.build, suites=(args.suite,), selection=args.selection), site)
         elif args.action == "campaign":

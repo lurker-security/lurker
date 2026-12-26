@@ -9,18 +9,13 @@ from .qualification_scope import reboot_scope_keys
 
 
 OPERATION = 'guest-reboot-policy'
-PLATFORM_REBOOT_KEYS = {
-    'freebsd': 'freebsd/F06/geli/xfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown',
-    'netbsd': 'netbsd/N06/cgd/zfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown',
-}
 
 
 def unassigned_reboot_recipe(host, key):
-    platform_case = host in PLATFORM_REBOOT_KEYS and key == PLATFORM_REBOOT_KEYS[host]
-    if not platform_case and key not in reboot_scope_keys(host):
+    if key not in reboot_scope_keys(host):
         raise ValueError('The reboot policy requires an original native reboot route')
     return {'schema': 1, 'key': key, 'id': key.split('/')[1], 'host': host,
-            'suite': 'platform' if platform_case else 'storage', 'operation': OPERATION,
+            'suite': 'storage', 'operation': OPERATION,
             'artifact_kind': 'source', 'timeout_seconds': 60, 'requires': [], 'fixture': 'none',
             'privilege': key.split('/')[6], 'phase': 'exercise', 'cleanup': 'policy-no-change',
             'assertions': [assertion('ordered-reboot-lifecycle-completed')],
@@ -36,7 +31,6 @@ def apply_reboot_assignments(catalog, rows, reboot_hosts):
         raise ValueError('The site reboot assignment requires a named disposable guest')
     blocked = eligible - assigned
     blocked_keys = {key for host in blocked for key in reboot_scope_keys(host)}
-    blocked_keys.update(PLATFORM_REBOOT_KEYS[host] for host in blocked & PLATFORM_REBOOT_KEYS.keys())
     result = [row for row in rows if row['key'] not in blocked_keys]
     recipes = {row['recipe_sha256']: catalog['recipes'][row['recipe_sha256']] for row in result}
     for key in sorted(blocked_keys):

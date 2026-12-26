@@ -37,7 +37,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
     Setup selects the SQLite binding for the active Python.
   - Use `exfat-utils` for the CryFS backing test. Check experimental APFS
     imports read-only.
-- **NetBSD.** Install the X11 sets and pkgsrc tools. Check the [puffs, perfuse and ReFUSE capabilities](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Do not replace base libraries to qualify stable support. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. On the assigned N06 guest, install the [ZFS shutdown hook](native/netbsd/README.md#zfs-shutdown-hook-for-n06) to export the test pool before CGD teardown. Preserve existing shutdown hooks.
+- **NetBSD.** Install the X11 sets and pkgsrc tools. Check the [puffs, perfuse and ReFUSE capabilities](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Do not replace base libraries to qualify stable support. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem.
   Apply prepares [X11](native/netbsd/README.md#desktop-test-prerequisites) and raises `kern.sbmax` to at least 4194304 for libperfuse.
 - **OpenBSD.** Install the matching X sets, sudo, package tools and FUSE. Setup installs the native `uv` package for the CryFS build. Verify bioctl, vnconfig and softraid, administrator-owned CryFS and its helper.
   OpenBSD QA uses `procmap` before package removal. It detects mapped files

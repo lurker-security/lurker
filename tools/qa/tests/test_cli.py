@@ -130,29 +130,6 @@ class ReportCommandTests(unittest.TestCase):
                                    "--host", "debian", "--suite", "storage"]), 2)
         run.assert_called_once_with("site", BUILD, "debian", suites=["storage"], cases=[])
 
-    def test_freebsd_console_dispatches_the_selected_reboot_case(self):
-        output = SimpleNamespace(buffer=io.BytesIO())
-        with (patch("lurker_lab.suites.cli.load_site", return_value="site"),
-              patch("lurker_lab.suites.cli.run_shutdown", return_value={"status": "BLOCKED"}) as run,
-              redirect_stdout(output)):
-            code = main(["freebsd-shutdown", "--case", "V10", "--config", "/site.toml",
-                         "--mountpoint", "/srv/build/lurker/protected/lab/freebsd-shutdown-fixture/test/mount",
-                         "--product-commit", "a" * 40, "--cli-sha256", "b" * 64, "--shutdown-reserve", "45"])
-        self.assertEqual(code, 2)
-        run.assert_called_once_with("site", Path("/srv/build/lurker/protected/lab/freebsd-shutdown-fixture/test/mount"),
-                                    "b" * 64, "a" * 40, 45, case_id="V10")
-        self.assertIn(b"BLOCKED", output.buffer.getvalue())
-
-    def test_freebsd_console_resumes_with_the_original_inputs(self):
-        output = SimpleNamespace(buffer=io.BytesIO())
-        args = ["freebsd-shutdown", "--config", "/site.toml", "--resume", "20261212T000000Z-a1b2c3d4"]
-        with (patch("lurker_lab.suites.cli.load_site", return_value="site"),
-              patch("lurker_lab.suites.cli.resume_shutdown", return_value={"status": "PASS"}) as resume,
-              redirect_stdout(output), redirect_stderr(io.StringIO())):
-            self.assertEqual(main(args), 0)
-            self.assertEqual(main(args + ["--case", "V10"]), 64)
-        resume.assert_called_once_with("site", "20261212T000000Z-a1b2c3d4")
-
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
         site = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example", package_qa=True)
         absent = "macos/V01/apple/apfs/inner/device/mixed/cli/passphrase/aes/default"

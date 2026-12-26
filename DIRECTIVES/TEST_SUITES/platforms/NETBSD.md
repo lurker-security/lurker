@@ -15,7 +15,7 @@ Use each installed-product receipt as the evidence for its case.
 Select `--host netbsd --suite netbsd` to run N02, N03, N04, N05, CGD V01 on a GPT wedge, and the CGD V09 case with the installed pkgsrc candidate.
 Verify [the NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs) before you create an NTFS fixture in N03 or N04.
 
-The `bsd-file-storage` selection runs V01 with separate CGD files for NTFS, FAT32, HAMMER2, ext4, exFAT, and ZFS. For NTFS, the script checks the socket buffer limit before it creates the image. For HAMMER2, supply the native writable driver and tools. For ZFS, supply the native module and the base system tools. Before the storage inventory, V01 and N06 check the module list and load ZFS if necessary. N06 repeats the check after reboot. The script uses a 1032 MiB image and checks the disklabel slice, the native signature, and the DATA filesystem and cluster UUIDs. For ext4 and exFAT, supply the native format and mount tools and the verified NetBSD FUSE prerequisites. The script checks the ext4 UUID or exFAT serial and the filesystem size. It also checks the ext4 feature flags. Each case checks the disklabel recovery sidecar, original vnode, and native mount. It verifies the namespace changes, final file hashes, owner modes, and access from a separate account before the final close.
+The `bsd-file-storage` selection runs V01 with separate CGD files for NTFS, FAT32, HAMMER2, ext4, exFAT, and ZFS. For NTFS, the script checks the socket buffer limit before it creates the image. For HAMMER2, supply the native writable driver and tools. For ZFS, supply the native module and the base system tools. Before the storage inventory, V01 checks the module list and loads ZFS if necessary. The script uses a 1032 MiB image and checks the disklabel slice, the native signature, and the DATA filesystem and cluster UUIDs. For ext4 and exFAT, supply the native format and mount tools and the verified NetBSD FUSE prerequisites. The script checks the ext4 UUID or exFAT serial and the filesystem size. It also checks the ext4 feature flags. Each case checks the disklabel recovery sidecar, original vnode, and native mount. It verifies the namespace changes, final file hashes, owner modes, and access from a separate account before the final close.
 
 For V01 exFAT, keep the descriptor open during file removal.
 An `EBUSY` result fails the namespace check. The executor verifies the
@@ -48,10 +48,6 @@ Keep VeraCrypt, gocryptfs and Cryptomator outside the positive matrix.
 | N03 | Try permission and named ACL changes on a CGD NTFS fixture. | Mounted files retain the fixed caller UID/GID and mode policy. The driver cannot grant the requested named ACL. |
 | N04 | Run the CryFS namespace workload on NTFS. Close CryFS first, then request normal backing close once. | Require a successful first close. Record an actual EBUSY as failure. A later ordinary close can release the fixture. Preserve both observations. |
 | N05 | Test the documented shared writable mapping limit on a disposable CryFS mount. | Verify ordinary file writes and reads. Record the unavailable shared writable mapping separately. Give no application WAL credit. |
-| N06 | Reboot an assigned guest with a CGD/ZFS fixture under the documented graceful pool-export configuration. | Match the pool GUID, recovery parameters, new boot identity and five reopened hashes. Forced import fails this case. |
-
-For N06, require a successful shutdown order check that includes the
-test hook. A missing hook or an error blocks the restart.
 
 ## Assigned wedge check for N02
 

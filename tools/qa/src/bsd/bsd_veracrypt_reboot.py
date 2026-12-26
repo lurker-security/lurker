@@ -13,7 +13,7 @@ from .bsd_vault_workload import verify_bsd_vault_payload
 from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case, vault_mount
 from .bsd_veracrypt_lifecycle import BSDVeraCryptLifecycle, bsd_veracrypt_lifecycle_recipe
 from lurker_lab.suites.bundles import regular_bytes
-from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
+from lurker_lab.suites.cases import RebootCasePending
 from lurker_lab.suites.linux.linux_reboot_case import begin_storage_reboot_case, confirmed_round_handoff
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.common.openbsd_guard import administrator_python as openbsd_python

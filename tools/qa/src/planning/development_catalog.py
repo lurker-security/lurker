@@ -21,7 +21,6 @@ from lurker_lab.suites.linux.linux_directory_wrong_credential import linux_direc
 from lurker_lab.suites.linux.linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from lurker_lab.suites.freebsd.freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
-from lurker_lab.suites.freebsd.freebsd_reboot_case import freebsd_reboot_recipe
 from lurker_lab.suites.freebsd.freebsd_directory_reboot import freebsd_directory_reboot_recipe
 from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import dragonfly_reboot_recipe
 from lurker_lab.suites.linux.linux_reboot_recipe import BACKENDS as LINUX_REBOOT_BACKENDS, linux_reboot_recipe
@@ -259,13 +258,12 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {'freebsd-reboot', 'openbsd-reboot', 'dragonfly-reboot'}:
             additions.append(bsd_veracrypt_reboot_recipe(host))
         if suite == 'freebsd-reboot':
-            additions.extend(freebsd_reboot_recipe(identifier) for identifier in ('F06', 'V10'))
             additions.extend(freebsd_directory_reboot_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
         if suite == 'linux-reboot':
             additions.extend(linux_reboot_recipe(host, backend=backend) for backend in LINUX_REBOOT_BACKENDS)
             additions.extend(linux_directory_reboot_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == 'netbsd-reboot':
-            additions.extend((netbsd_reboot_recipe(), netbsd_directory_reboot_recipe(), netbsd_reboot_recipe('N06')))
+            additions.extend((netbsd_reboot_recipe(), netbsd_directory_reboot_recipe()))
         if suite == 'openbsd-reboot':
             additions.extend((openbsd_reboot_recipe(), openbsd_directory_reboot_recipe()))
         if suite == 'dragonfly-reboot':

@@ -75,7 +75,6 @@ from lurker_lab.suites.linux.linux_directory_profile import OPERATION as LINUX_D
 from lurker_lab.suites.linux.linux_userspace_file import OPERATION as USERSPACE_VERACRYPT_FILE, linux_userspace_file_case
 from lurker_lab.suites.linux.linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL, linux_userspace_veracrypt_case
 from lurker_lab.suites.freebsd.freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
-from lurker_lab.suites.freebsd.freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, freebsd_reboot_case
 from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import OPERATION as DRAGONFLY_REBOOT
 from lurker_lab.suites.freebsd.freebsd_directory_reboot import OPERATION as FREEBSD_DIRECTORY_REBOOT, freebsd_directory_reboot_case
 from lurker_lab.suites.linux.linux_reboot_case import dragonfly_reboot_case, linux_reboot_case, netbsd_reboot_case, openbsd_reboot_case
@@ -186,7 +185,7 @@ def supported_operations(host_id):
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
                        FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
-                       FREEBSD_PREFERENCES, FREEBSD_REBOOT, FREEBSD_DIRECTORY_REBOOT})
+                       FREEBSD_PREFERENCES, FREEBSD_DIRECTORY_REBOOT})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
                        NETBSD_PREFERENCES, NETBSD_CGD_PARTITION, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT})
@@ -222,8 +221,6 @@ def execute_case(case, context):
         return inputs.run_source(case, context)
     if operation == GUEST_REBOOT_POLICY:
         return guest_reboot_policy(case, identity, context['allow_reboot'])
-    if operation == FREEBSD_REBOOT:
-        return freebsd_reboot_case(case, context)
     if operation == BSD_VERACRYPT_REBOOT:
         return bsd_veracrypt_reboot_case(case, context)
     if operation == LINUX_REBOOT:

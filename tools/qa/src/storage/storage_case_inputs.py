@@ -82,7 +82,7 @@ def prepare_storage_case_inputs(case,archive):
                                                         'macos-directory-backing',
                                                         'linux-userspace-veracrypt-file','freebsd-guardian-storage',
                                                         'freebsd-geli-partition-storage','freebsd-veracrypt-partition-storage',
-                                                        'openbsd-crypto-device','freebsd-geli-reboot',
+                                                        'openbsd-crypto-device',
                                                         'linux-storage-reboot','linux-directory-reboot',
                                                         'netbsd-storage-reboot','netbsd-directory-reboot',
                                                         'openbsd-storage-reboot','openbsd-directory-reboot',

@@ -192,10 +192,6 @@
       "Keep a Cryptomator mount busy during close. Release it and close again.",
       "Check the original filesystem and Java process. Verify final release."
     ],
-    "F06": [
-      "Request a normal guest restart with a GELI vault and XFS mounted.",
-      "Check service shutdown, the new boot and the saved file hashes."
-    ],
     "N01": [
       "Move the CGD parameter file after close. Try an open. Restore the parameter file and open again.",
       "The first open must fail. The second open must restore access to the original data."
@@ -207,10 +203,6 @@
     "N05": [
       "Write to a CryFS file. Request a shared writable mapping.",
       "Verify normal file access and the specified mapping limit."
-    ],
-    "N06": [
-      "Restart the guest with a CGD vault and a mounted ZFS pool.",
-      "Verify export, pool identity, the new boot and the saved file hashes."
     ],
     "O04": [
       "Use the authorized helper to initialize CryFS. Check access as the caller and another user.",

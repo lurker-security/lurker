@@ -24,7 +24,7 @@ from .bundles import load_json, publish_manifest
 from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
 from lurker_lab.suites.packages.candidate_installation import RESTORERS, admit_candidate, installation_check
 from lurker_lab.suites.packages.candidates import record_installed_package
-from .cases import Case
+from .cases import Case, RebootCasePending
 from .linux.linux_state import linux_mount_type
 from .executor import execute_child
 from .resources import resource_conflict
@@ -45,7 +45,6 @@ from lurker_lab.suites.dragonfly.dragonfly_luks1_partition_case import OPERATION
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
-from lurker_lab.suites.freebsd.freebsd_reboot_case import OPERATION as FREEBSD_REBOOT, RebootCasePending
 from lurker_lab.suites.linux.linux_reboot_recipe import OPERATION as LINUX_REBOOT
 from lurker_lab.suites.linux.linux_directory_reboot import OPERATION as LINUX_DIRECTORY_REBOOT
 from .abort import stop_requested
@@ -237,7 +236,7 @@ def required_tools(recipe):
         tool = {"gnupg": "gpg", "openssl": "openssl"}.get(recipe["parameters"]["backend"])
         return {"python", tool} if tool else {"python"}
     operation = recipe["operation"]
-    if operation in {FREEBSD_REBOOT, NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT,
+    if operation in {NETBSD_REBOOT, NETBSD_DIRECTORY_REBOOT, OPENBSD_REBOOT, OPENBSD_DIRECTORY_REBOOT,
                      DRAGONFLY_REBOOT, FREEBSD_DIRECTORY_REBOOT, BSD_VERACRYPT_REBOOT}:
         return {"python", "cc"}
     if operation in {LINUX_REBOOT, LINUX_DIRECTORY_REBOOT}:

@@ -9,10 +9,10 @@ from lurker_lab.suites.linux.linux_zfs_identity import decode_zfs_pool
 from .netbsd_guard import root_path
 
 
-def enable_cgd_zfs(case, identity, environment, *, after_reboot=False):
+def enable_cgd_zfs(case, identity, environment):
     """Load the NetBSD CGD prerequisite before we take the storage inventory."""
     profile = case.recipe['parameters']['profile']
-    if (identity.system != 'NetBSD' or case.recipe['id'] not in {'V01', 'N06'}
+    if (identity.system != 'NetBSD' or case.recipe['id'] != 'V01'
             or profile['backend'] != 'cgd' or profile['filesystem'] != 'zfs'):
         raise ValueError('An assigned NetBSD ZFS vault is required.')
     script = """modules=$(/sbin/modstat)
@@ -21,11 +21,9 @@ if ! echo "$modules" | /usr/bin/grep -q '^zfs[[:space:]]'; then
     /sbin/modload zfs
 fi
 /sbin/zpool list -o name"""
-    result = case.operation('reboot-enable-netbsd-zfs' if after_reboot else 'enable-netbsd-zfs',
+    result = case.operation('enable-netbsd-zfs',
                             [identity.sudo, '-n', '/bin/sh', '-ec', script], case.work, environment, timeout_seconds=30)
     if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
-        if after_reboot:
-            case.check('original-reboot-resources-released', False)
         case.block('setup', {'capability': 'netbsd.zfs-module'})
 
 
@@ -82,14 +80,3 @@ def require_netbsd_zfs_export(pool, output):
     validate_netbsd_cgd_pool_name(pool)
     if pool in netbsd_zfs_pool_names(output) or os.path.lexists('/var/run/lurker-run/0/bsd/zfs-' + pool):
         raise ValueError('NetBSD CGD ZFS pool or its scoped import directory is still active')
-
-
-def normal_reboot_import(history, pool):
-    validate_netbsd_cgd_pool_name(pool)
-    arguments = [line.split()[1:] for line in history.splitlines()
-                 if re.match(r'^\d{4}-\d{2}-\d{2}\.\d{2}:\d{2}:\d{2} zpool (?:import|export) ', line)]
-    directory = '/var/run/lurker-run/0/bsd/zfs-' + pool
-    opening = ['zpool', 'import', '-d', directory, '-N', '-o', 'cachefile=none', '-o', 'readonly=off', pool]
-    # N06 creates a fresh pool. A later normal reopen cannot excuse an earlier forced import.
-    return (arguments[-2:] == [['zpool', 'export', pool], opening]
-            and all(command == opening for command in arguments if command[1] == 'import'))

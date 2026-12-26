@@ -40,12 +40,12 @@ Include the probe output. An unsupported optional feature does not excuse failed
 | V07 | Create at an existing protected destination without replacement permission. | Creation fails. The sentinel bytes, owner and mode remain intact. No new lease remains. |
 | V08 | Request a user-selected read-only mount and an invalid filesystem selection. | Both requests fail. There is no format, new mount, new lease or added credential prompt. |
 | V09 | For each admitted file backend, inspect its create profile on its default filesystem. | Match the native header, engine configuration or equivalent independent metadata to the frozen encryption directive. Record the actual fields. |
-| V10 | On a disposable guest, reboot with a test vault open after the append phase. | Observe a new boot ID. Reopen normally and match five hashes. Record shutdown configuration and clean final resource inventory. |
+| V10 | On a disposable guest, reboot with a test vault open after the append phase. | Observe a new boot ID. Reopen normally and match five hashes. Record the OS reboot method and verify release of the test resources. |
 
 Run V04 through V07 once per admitted backend on the default fixture, including directory backends.
 Run V08 on one default file fixture per host. Use a directory backend with an inner filesystem option for the invalid selection.
 Run V09 for each accepted cipher and credential class. Use separate cases for each combination.
 Use the fixed directory profiles from [folder encryption](../SPECS/CATALOGS/FOLDERS.md). Read existing metadata without changing ownership.
-Run V10 once per admitted backend on its default fixture for each guest. Use one checkpoint and one reboot per case. Verify release before reusing a device or mountpoint.
+Run V10 on the default fixtures that use only the OS reboot command. On FreeBSD, use VeraCrypt, CryFS, Cryptomator, gocryptfs and PEFS. On NetBSD, use CGD and CryFS on FFSv2. Use one checkpoint and one reboot per case. Verify release before reusing a device or mountpoint.
 Exclude V10 when the guest lacks [reboot permission](SCOPE.md#host-permissions). macOS has a separate reopen test.
 Keep abrupt power loss, manual repair, force and recovery evidence separate from normal close and reboot.

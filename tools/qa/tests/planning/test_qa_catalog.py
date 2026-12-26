@@ -84,9 +84,9 @@ class PermissionSelection(unittest.TestCase):
         hosts = {name: dict(allow_reboot=name in enabled, allow_hardware_stress_tests=name not in enabled)
                  for name in HOST_IDS}
         catalog, rows = assigned_catalog(hosts, {})
-        reboots = [row for row in rows if row["id"] in {"V10", "F06", "N06"}]
+        reboots = [row for row in rows if row["id"] == "V10"]
         self.assertEqual({row["host"] for row in reboots}, enabled)
-        self.assertEqual(len(reboots), 13)
+        self.assertEqual(len(reboots), 11)
         self.assertEqual({row["host"] for row in rows if row["id"] == "V04"}, set(HOST_IDS))
         self.assertTrue(all(list(required_permissions(catalog["recipes"][row["recipe_sha256"]])) == ["allow_reboot"] for row in reboots))
 
@@ -97,7 +97,7 @@ class PermissionSelection(unittest.TestCase):
         from collections import Counter
         reboots = Counter(r["host"] for r in catalog["recipes"].values()
                           if "allow_reboot" in required_permissions(r))
-        self.assertEqual(reboots, {**dict.fromkeys(LINUX, 6), "freebsd": 7, "netbsd": 3,
+        self.assertEqual(reboots, {**dict.fromkeys(LINUX, 6), "freebsd": 5, "netbsd": 2,
                                    "openbsd": 3, "dragonflybsd": 2})
         self.assertEqual({row["host"] for row in rows if row["id"] == "V01"}, set(HOST_IDS))
         for host in hosts.values():

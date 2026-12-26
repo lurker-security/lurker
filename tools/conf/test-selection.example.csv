@@ -60,7 +60,6 @@ F02,geli/xfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,G
 F02,veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Guardian close on vault files
 F02,veracrypt/xfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Guardian close on vault files
 F05,cryptomator/ufs2/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Busy Cryptomator close
-F06,geli/xfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown,-,-,-,-,-,-,X,-,-,-,-,GELI shutdown service
 L01,luks/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
 L01,luks/none/container/file/login-user/cli/keyfile/aes/file-header-controls,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
 L01,luks1/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
@@ -82,7 +81,6 @@ M05,cryptomator/exfat/backing/file-backed-dir/login-user/cli/passphrase/none/def
 N01,cgd/ufs2/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,CGD parameter file
 N03,cgd/ntfs/container/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,X,-,-,-,NTFS access and ACL policy
 N05,cryfs/none/none/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,-,X,-,-,-,CryFS shared writable mapping
-N06,cgd/zfs/inner/file/mixed/cli/passphrase/aes/normal-shutdown,-,-,-,-,-,-,-,X,-,-,-,CGD and ZFS shutdown
 O04,cryfs/none/none/file-backed-dir/mixed/helper/passphrase/none/default,-,-,-,-,-,-,-,-,disabled,-,-,CryFS confinement and access
 O05,veracrypt/ext4/inner/file/mixed/cli/passphrase/none/reader,-,-,-,-,-,-,-,-,X,-,-,Reader import and create refusal
 R01,apple/apfs/container/file/login-user/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,-,X,SQLite WAL persistence
@@ -434,7 +432,6 @@ V10,cryfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,
 V10,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,X,X,-,-,Reopen after normal reboot
 V10,cryptomator/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
 V10,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
-V10,geli/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
 V10,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
 V10,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
 V10,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot

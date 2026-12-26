@@ -4,7 +4,7 @@ import os
 
 from lurker_lab.common.records import bounded_regular_file, load_json
 from .campaign_assets import stage_scripts
-from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
+from lurker_lab.suites.cases import RebootCasePending
 from lurker_lab.suites.packages.installed import installed_candidate, private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .power_campaign import power_recipe

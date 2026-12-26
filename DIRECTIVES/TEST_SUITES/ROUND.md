@@ -511,8 +511,6 @@ lurker-test pilot --build BUILD_ID \
 
 The script installs the saved package once. For each case, it writes and closes a new vault, opens it again, and appends data. It requests a normal reboot with the vault open. On the new boot, it checks the installed package and the release of the old mount and devices. For CGD it checks the original image and sidecar. For CryFS it mounts the original FFSv2 image and checks the original ciphertext directory. It opens the same vault, compares all five file hashes, closes the vault, and removes the fixture. After the last case, it restores the initial package state. The round runs zero Lurker builds.
 
-For N06, verify the existing [NetBSD ZFS shutdown hook](../ENVIRONMENT_SETUP/native/netbsd/README.md#zfs-shutdown-hook-for-n06). Use the same command with `--case N06`. This case uses one CGD file with a ZFS data slice. After the append, the test records the original pool GUID and requests a normal reboot with the vault open. During shutdown the hook exports that pool. After reboot the test checks the export record and the original CGD recovery file. It requires the original pool GUID, a normal import in the ZFS history, and all five file hashes. A forced import fails the case.
-
 If the coordinator stops after the reboot request, wait for SSH on the guest. Use the current site file and original round ID with `lurker-test collect`. Keep the original lock and fixture if the readback result is uncertain. A new pilot checks the current host and boot directly.
 
 ### OpenBSD CRYPTO reboot in a round
@@ -557,27 +555,6 @@ This selection uses a saved PKG and one LUKS1 file with UFS1. The test writes an
 
 If the coordinator stops after the reboot request, wait for SSH on the guest. Collect the same round with the current site file. A new pilot checks the current host and boot directly.
 
-### FreeBSD GELI reboot in a round
-
-Use the saved package to run F06 on GELI and XFS and V10 on GELI and UFS2.
-Set `hosts.freebsd.allow_reboot = true` for the assigned disposable guest.
-Have the guest administrator enable the FreeBSD shutdown service for one private test mountpoint under `/srv/build/lurker/protected/lab/freebsd-shutdown-fixture/`.
-The service plan must list that mountpoint for the `root` account.
-Before the run, create the mountpoint with mode `0700` and give ownership to the SSH login account.
-Keep the parent directory under root ownership with write access for root only.
-Use an empty mountpoint and a parent without an existing `vault.img` file.
-Give the service a shutdown watchdog greater than 45 seconds. The case reserves 45 seconds for other shutdown services.
-
-```sh
-lurker-test pilot --build BUILD_ID \
-  --host freebsd --suite freebsd-reboot --case F06 \
-  --case freebsd/V10/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default
-```
-
-The worker runs both cases in order with the same installation. It uses a fresh image for each case and retires it before the next case uses the mountpoint. It saves a separate checkpoint for each reboot under the original host lock. It verifies the new boot of the same kernel and the installed CLI before readback. Each case checks five hashes in its original vault and verifies the installed package. The worker restores the initial package state after the last case. The report records one result per case and the original and new boots.
-
-If collection stops after a reboot request, use `lurker-test collect --round ROUND_ID`. The coordinator observes that request and uses the checkpoint for its case. Completed cases keep their original results. The round runs zero Lurker builds. If readback started and its completion is uncertain, preserve the original lock and fixture for reconciliation.
-
 ### BSD VeraCrypt file reboot
 
 Use the saved package and an assigned disposable guest with `allow_reboot = true`. Use a guest that keeps `/srv/build/lurker/workspace/test/` across a normal reboot and starts SSH again.
@@ -604,17 +581,7 @@ Keep the installed package and the original plain UFS2 image.
 After reboot, verify release of the previous mounts and devices, remount
 the original filesystem, reopen the vault and compare the five hashes.
 
-### Standalone FreeBSD reboot
-
-Use `lurker-test freebsd-shutdown --case V10` for the standalone GELI and UFS2 reboot pilot. Set `hosts.freebsd.allow_reboot = true` for the assigned disposable guest. Supply the private mountpoint, the exact product commit and installed CLI digest, and the seconds necessary for other shutdown services. The guest administrator must enable the installed FreeBSD shutdown service for that mountpoint. The pilot checks that the configured service can close the vault. It starts a normal reboot with the vault open, verifies the new boot, and compares all five hashes after reopen. The existing F06 selection uses GELI and XFS.
-
-If the coordinator exits after it requests the reboot, keep the original operation directory and use the current site file. Read the operation ID from the directory printed by the command.
-
-```sh
-lurker-test freebsd-shutdown --resume OPERATION_ID
-```
-
-Resume verifies the saved reboot request, guest, kernel, and host lock. It uses the original installed CLI digest and committed payload to finish the readback. It sends no second reboot request and creates no new vault. If readback already started and has no verified completion record, retain the original fixture and logs for reconciliation. If readback completed, resume can finish releasing the lock and return the saved result.
+### Guest requirements
 
 Without `allow_reboot = true`, exclude all reboot cases on that host.
 An assigned guest requires the applicable native case for its platform.
@@ -634,11 +601,6 @@ machine and account before continuing. A changed alias cannot start work on
 a host whose identity the coordinator has never recorded for this round.
 Retain the lock and boot checks. A reboot still requires permission in both
 the original assignment and the current site file.
-
-For standalone FreeBSD shutdown recovery, use the work root recorded in
-the operation manifest. Older manifests omit
-this path. For those operations, supply the original FreeBSD work root
-in the current site file.
 
 ## Failure and interruption
 
@@ -707,10 +669,10 @@ Use the same round ID to collect late evidence and publish a new snapshot.
 
 ## Execute the normal reboot cases
 
-Use the saved-package round procedures for [Linux vaults](ROUND.md#linux-vault-reboot-in-a-round), [NetBSD vaults](ROUND.md#netbsd-vault-reboot-in-a-round), [OpenBSD CRYPTO](ROUND.md#openbsd-crypto-reboot-in-a-round), [OpenBSD CryFS](ROUND.md#openbsd-cryfs-reboot-in-a-round), [DragonFly LUKS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round), [FreeBSD GELI](ROUND.md#freebsd-geli-reboot-in-a-round), and [FreeBSD directory vaults](#freebsd-directory-vault-reboot). Use the [standalone FreeBSD procedure](ROUND.md#standalone-freebsd-reboot) for separate native checks. The coordinator stays on the original machine while the assigned guest restarts. Share the host lock, native reboot request and new-boot checks through `common/`. Never invoke Setup.
+Use the saved-package round procedures for [Linux vaults](ROUND.md#linux-vault-reboot-in-a-round), [NetBSD vaults](ROUND.md#netbsd-vault-reboot-in-a-round), [OpenBSD CRYPTO](ROUND.md#openbsd-crypto-reboot-in-a-round), [OpenBSD CryFS](ROUND.md#openbsd-cryfs-reboot-in-a-round), [DragonFly LUKS1](ROUND.md#dragonfly-bsd-luks1-reboot-in-a-round), [BSD VeraCrypt](#bsd-veracrypt-file-reboot), and [FreeBSD directory vaults](#freebsd-directory-vault-reboot). The coordinator stays on the original machine while the assigned guest restarts. Share the host lock, native reboot request and new-boot checks through `common/`. Never invoke Setup.
 
 1. Freeze the [host permissions](SCOPE.md#host-permissions) before dispatch. Exclude normal reboot cases unless the guest has `allow_reboot = true`. An assigned host requires an executable native case.
-2. On the old boot, verify the installed candidate, the shutdown configuration, and the assigned fixture. Write and append the fixed payload. Save the five expected hashes and the original mount and backing identities outside the vault.
+2. On the old boot, verify the installed candidate, the OS reboot command and the assigned fixture. Write and append the fixed payload. Save the five expected hashes and the original mount and backing identities outside the vault.
 3. Record the original case, operation token, boot identity, and reboot request before the guest restarts. An interrupted coordinator observes that request under the same lock. It does not repeat the writes or send a second reboot.
 4. Verify the same guest, a new boot, and the expected kernel. Verify the installed candidate again. Use the platform adapter to verify release of the original native resources before the ordinary reopen.
 5. Verify the same backing fixture and five hashes. Close and retire the fixture. Save the case evidence. Release the host lock after the round finishes and verifies package and fixture cleanup.

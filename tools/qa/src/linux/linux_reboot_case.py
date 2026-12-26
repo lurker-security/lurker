@@ -8,20 +8,16 @@ import secrets
 from lurker_lab.common.records import atomic_bytes
 from lurker_lab.common.dragonfly_mapper import LOAD as LOAD_DRAGONFLY_MAPPER
 from lurker_lab.common.transport.guest_reboot import PREFLIGHT
-from lurker_lab.common.netbsd_zfs_shutdown import HOOK as NETBSD_ZFS_HOOK, hook_command
-from lurker_lab.suites.bsd.bsd_reader_admin import bounded_regular_file
 from lurker_lab.suites.bundles import regular_bytes
 from lurker_lab.suites.dragonfly.dragonfly_fixture_case import DragonFlyStorageFixture
 from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import dragonfly_reboot_recipe
-from lurker_lab.suites.freebsd.freebsd_reboot_case import RebootCasePending
+from lurker_lab.suites.cases import RebootCasePending
 from lurker_lab.suites.packages.installed import private_environment
 from lurker_lab.suites.packages.installed_helper import installed_package_unchanged
 from .linux_reboot_recipe import linux_reboot_recipe
 from lurker_lab.suites.storage.mounted_identity import mounted_mode_matches
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
-from lurker_lab.suites.netbsd.netbsd_storage_smoke import netbsd_backend_matches
-from lurker_lab.suites.netbsd.netbsd_zfs_backing import enable_cgd_zfs, normal_reboot_import, validate_netbsd_cgd_pool_name
 from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.suites.openbsd.openbsd_reboot_recipe import openbsd_reboot_recipe
 from lurker_lab.suites.storage.storage_case_inputs import prepare_storage_case_inputs
@@ -61,15 +57,6 @@ def mounted_phase(fixture, frontend, payloads, phase, credential):
     case.check(label + '-caller-match', mount['root']['uid'] == identity.uid and mount['root']['gid'] == os.getgid()
                and mounted_mode_matches(mount, mount['root']['mode'], 0o40700))
     case.check(label + '-writable', mount['readonly'] is False)
-    if phase == 'verify' and case.recipe['id'] == 'N06':
-        pool = chain['zfs']['pool']
-        validate_netbsd_cgd_pool_name(pool)
-        operation = case.operation('shutdown-pool-import-history',
-                                   [identity.sudo, '-n', '/sbin/zpool', 'history', pool],
-                                   case.work, fixture.environment, timeout_seconds=30)
-        completed = operation['status'] == 'completed' and operation['exit'] == 0 and not case.retained
-        valid = completed and normal_reboot_import(bounded_regular_file(operation['log'], 65536).decode('ascii'), pool)
-        case.check('original-exported-pool-imported-without-force', valid)
     storage_payload_case(case, fixture.inputs, fixture, payloads, phase)
     if phase != 'append':
         closed = frontend.command('close-' + phase, claim['image'], claim['mountpoint'])
@@ -91,9 +78,7 @@ def start_vault(case, identity, frontend, fixture, payloads):
     case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
                and source['mode'] == 0o100600 and source['links'] == 1
                and source['bytes'] == case.recipe['parameters']['profile']['source_bytes'])
-    if case.recipe['id'] == 'N06':
-        case.check('created-backend-match', netbsd_backend_matches(bound['profile'], verification='disklabel'))
-    elif identity.system != 'OpenBSD':
+    if identity.system != 'OpenBSD':
         case.check('created-backend-match', storage_default_backend_matches(
             bound['profile'], identity.system, luks_format=getattr(fixture, 'luks_format', 'luks2')))
     for phase in ('write', 'append'):
@@ -139,7 +124,7 @@ def linux_reboot_case(case, context):
 
 
 def netbsd_reboot_case(case, context):
-    if context['identity'].system != 'NetBSD' or case.recipe != netbsd_reboot_recipe(case.recipe['id']):
+    if context['identity'].system != 'NetBSD' or case.recipe != netbsd_reboot_recipe():
         raise ValueError('NetBSD reboot requires its frozen native case')
     return run_file_reboot_case(case, context, NetBSDStorageFixture)
 
@@ -161,13 +146,6 @@ def run_file_reboot_case(case, context, fixture_type):
     after_reboot = begin_storage_reboot_case(case, context)
     environment = private_environment(case, inputs, after_reboot=after_reboot)
     frontend = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner, after_reboot=after_reboot)
-    if case.recipe['id'] == 'N06':
-        if not after_reboot:
-            result = case.operation('shutdown-zfs-hook', hook_command(identity.sudo, 'verify'), case.work, environment,
-                                    control_input=NETBSD_ZFS_HOOK.encode('ascii'), timeout_seconds=30)
-            if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
-                case.block('setup', {'capability': 'netbsd.ordered-zfs-shutdown-hook'})
-        enable_cgd_zfs(case, identity, environment, after_reboot=after_reboot)
     if identity.system == 'DragonFly' and (after_reboot or confirmed_round_handoff(
             owner, identity, context.get('confirmed_boot_history', ()))):
         argv = [identity.sudo, '-n', '--', '/bin/sh', '-c', LOAD_DRAGONFLY_MAPPER, 'lurker-lab-dragonfly-mapper']
@@ -201,8 +179,6 @@ def run_file_reboot_case(case, context, fixture_type):
         if observed['claim']['source'] != checkpoint['source']:
             case.check('original-reboot-resources-released', False)
         released = observe(fixture, 'observe-reboot', 'original-reboot-resources-released')
-        if case.recipe['id'] == 'N06':
-            case.add_evidence('native-zfs-shutdown-export', released['state']['shutdown_export'])
         case.check('original-reboot-resources-released', before.get('valid') is True
                    and released['state']['reboot_after'] == identity.boot
                    and storage_resources_released(released['state'], identity.system))

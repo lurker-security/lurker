@@ -98,8 +98,7 @@ class NativeExecutionOrderTests(unittest.TestCase):
                     else:
                         self.assertLess(ids.index("S03"), ids.index("R03"))
                         self.assertLess(ids.index("V08"), ids.index("R03"))
-                    reboot = {"V10", "F06", "N06"}
-                    tail = [row["key"] for row in native if row["id"] in reboot]
+                    tail = [row["key"] for row in native if row["id"] == "V10"]
                     self.assertEqual([row["key"] for row in ordered[-len(tail)-1:-1]], sorted(tail))
                     if host == "macos":
                         variants = [row["key"].split("/")[-1] for row in ordered if row["id"] == "M04"]

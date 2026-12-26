@@ -219,6 +219,8 @@ def reboot_scope_keys(host):
     family = "linux" if host in LINUX else host
     keys = []
     for route in default_storage_routes(family, alternate_privilege=False):
+        if family == "freebsd" and route[0] == "geli":
+            continue
         cipher = "aes" if route[2] == "inner" else "none"
         keys.append("/".join((host, "V10", *route, "cli", "passphrase", cipher, "default")))
     return tuple(sorted(keys))

@@ -41,11 +41,11 @@ def linux_installed_lease_tools(state,binary):
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner, after_reboot=False):
         if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','V10','R01','R04','R06','R07','R08','D02','D04','D05',
-                                         'L03','L05','N01','N03','N06',*UFS1_FILE_CASES}:
+                                         'L03','L05','N01','N03',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         parameters = case.recipe['parameters']
         profile = parameters['profile']
-        reboot_case = case.recipe['id'] in {'V10', 'N06'}
+        reboot_case = case.recipe['id'] == 'V10'
         cipher = profile['cipher'] if identity.host_id == 'dragonflybsd' and case.recipe['id'] == 'V09' else None
         expected = storage_case_recipe(identity.host_id, case.recipe['id'], filesystem=parameters.get('filesystem_option'),
                                        backend=profile['backend'], credential=profile['credential'], cipher=cipher)
