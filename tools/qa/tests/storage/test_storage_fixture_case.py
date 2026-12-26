@@ -75,14 +75,14 @@ class StorageFixtureCaseControls(unittest.TestCase):
         with self.assertRaises(ValueError):self.fixture.call('retire')
 
     def test_confirmed_linux_reboot_accepts_only_device_numbers_on_the_original_filesystems(self):
-        recipe = linux_reboot_recipe('debian', backend='luks1')
+        recipe = linux_reboot_recipe('debian')
         self.case.recipe = recipe
         self.case.planned = {'key': recipe['key']}
         self.identity.boot = 'next'
         fixture = LinuxStorageFixture(self.case, SimpleNamespace(), self.identity, {}, self.owner, after_reboot=True)
         root = fixture.base + '/' + fixture.transaction
         self.claim.update(transaction=fixture.transaction, image=root+'/source/image', source_parent=root+'/source',
-                          mountpoint=root+'/mnt', reboot=True, luks_format='luks1', profile={'uuid': 'original'})
+                          mountpoint=root+'/mnt', reboot=True, profile={'uuid': 'original'})
         binding = {'source': {'inode': 42, 'device': 10}, 'source_parent_identity': {'inode': 43, 'device': 10},
                    'mountpoint_identity': {'inode': 44, 'device': 10}}
         self.claim.update(binding)

@@ -6,6 +6,11 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
+Remove all Linux LUKS1 test cases. Keep DragonFly BSD LUKS1 coverage.
+Keep the product, installed packages and earlier test results intact.
+
+## Case ownership and recovery
+
 Keep one resource record for each case on its build host. The Test
 Executor owns only the resources it grants. Let other users and other
 applications use Lurker sessions during a test. Keep their paths private.

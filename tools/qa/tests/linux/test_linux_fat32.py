@@ -19,7 +19,7 @@ class LinuxFat32(unittest.TestCase):
         keys = {row["key"] for row in rows}
         verify_coverage(keys, LINUX)
         for host in LINUX:
-            for method in ("luks", "luks1", "veracrypt"):
+            for method in ("luks", "veracrypt"):
                 prefix = f"{host}/V01/{method}/fat32/inner/file/"
                 self.assertEqual({key.split("/")[6] for key in keys if key.startswith(prefix)},
                                  {"login-user", "mixed"})
@@ -43,7 +43,7 @@ class LinuxFat32(unittest.TestCase):
         struct.pack_into("<HBHB", packet, 11, 512, 8, 32, 2)
         struct.pack_into("<IIHHI", packet, 32, 1048576, 1024, 0, 0, 2)
         struct.pack_into("<BI", packet, 66, 0x29, 0x1234abcd)
-        for suffix, method in (("", "luks2"), ("luks1-", "luks1"), ("tcrypt-", "tcrypt")):
+        for suffix, method in (("", "luks2"), ("tcrypt-", "tcrypt")):
             route = storage_payload_profile("installed-linux-" + suffix + "fat32-v1")
             self.assertEqual(route["native_filesystem"], "fat32")
             self.assertEqual(route.get("luks_format", "luks2"), method)

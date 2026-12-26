@@ -39,14 +39,16 @@ class StoragePromptControls(unittest.TestCase):
     def test_filesystem_request_requires_the_installed_create_proof(self):
         base = self.context()
         valid = base | {"lease_tools": {"cli_sha256": "a" * 64, "helper_sha256": "b" * 64}, "filesystem": "ufs1"}
-        self.assertEqual(validate_linux_prompt_context(valid), valid)
-        for malformed in (base | {"filesystem": "ufs1"}, valid | {"filesystem": "fat32"},
+        for filesystem in LINUX_STORAGE_FILESYSTEMS:
+            selected = valid | {"filesystem": filesystem}
+            self.assertEqual(validate_linux_prompt_context(selected), selected)
+        for malformed in (base | {"filesystem": "ufs1"}, valid | {"filesystem": "fat16"},
                           valid | {"filesystem": None}, self.context("open-write") | {"filesystem": "ufs1"}):
             with self.assertRaises(ValueError):
                 validate_linux_prompt_context(malformed)
 
     def test_explicit_native_cipher_is_only_valid_for_protected_default_filesystem_create(self):
-        profile = {'backend': 'luks1', 'cipher': 'serpent'}
+        profile = {'backend': 'luks', 'cipher': 'serpent'}
         base = self.context()
         lease = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
         bound = base | {'lease_tools': lease, 'create_profile': profile}
@@ -57,15 +59,6 @@ class StoragePromptControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_linux_prompt_context(changed)
 
-    def test_explicit_luks1_aes_create_can_select_an_admitted_block_filesystem(self):
-        lease = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
-        context = self.context() | {'lease_tools': lease, 'create_profile': {'backend': 'luks1', 'cipher': 'aes'}}
-        for filesystem in LINUX_STORAGE_FILESYSTEMS:
-            selected = context | {'filesystem': filesystem}
-            self.assertEqual(validate_linux_prompt_context(selected), selected)
-        with self.assertRaises(ValueError):
-            validate_linux_prompt_context(context | {'filesystem': 'fat32'})
-
     def test_explicit_veracrypt_create_keeps_the_private_terminal_bound_to_its_filesystem(self):
         context = self.context() | {'create_profile': {'backend': 'veracrypt', 'cipher': 'aes'}}
         for filesystem in TCRYPT_STORAGE_FILESYSTEMS:
@@ -74,7 +67,7 @@ class StoragePromptControls(unittest.TestCase):
             self.assertEqual(storage_prompt_sequence(selected),
                              ['linux-veracrypt-password', 'linux-veracrypt-confirm', 'linux-initialize'])
         with self.assertRaises(ValueError):
-            validate_linux_prompt_context(context | {'filesystem': 'fat32'})
+            validate_linux_prompt_context(context | {'filesystem': 'fat16'})
 
     def test_luks1_first_open_is_bound_at_both_terminal_dispatch_checks(self):
         base = self.context('open-write')

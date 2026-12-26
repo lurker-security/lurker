@@ -297,8 +297,8 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='distribution')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in routes},
-                         {(host, backend) for host in hosts for backend in ('luks', 'luks1', 'veracrypt')})
-        self.assertEqual(len(routes), 6 * len(hosts))
+                         {(host, backend) for host in hosts for backend in ('luks', 'veracrypt')})
+        self.assertEqual(len(routes), 4 * len(hosts))
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
@@ -360,7 +360,7 @@ class QualificationCandidateTests(unittest.TestCase):
         for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs'):
             catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite=f'linux-{filesystem}')
             routes = [row for row in rows if row['id'] == 'V01' and '/device/' in row['key']]
-            backends = ('luks', 'luks1', 'veracrypt') if filesystem in ('exfat', 'ntfs') else ('luks', 'veracrypt')
+            backends = ('luks', 'veracrypt')
             self.assertEqual({row['key'] for row in routes}, {
                 f'{host}/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default'
                 for host in LINUX for backend in backends})
@@ -1077,14 +1077,13 @@ class QualificationCandidateTests(unittest.TestCase):
                         self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'host.linux-ufs2'})
                     else:
                         self.assertEqual(required_capabilities(recipe), {'fuse.device-access', f'kernel.module.{filesystem}'})
-            for backend in ('luks', 'luks1'):
-                for filesystem in ('ntfs', 'exfat'):
-                    key = f'{host}/V01/{backend}/{filesystem}/inner/file/mixed/cli/passphrase/aes/default'
-                    [case] = [row for row in rows if row['key'] == key]
-                    self.assertIn(f'{filesystem}-feature-observations-recorded', case['assertions'])
-                    if filesystem == 'exfat':
-                        recipe = catalog['recipes'][case['recipe_sha256']]
-                        self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.exfat'})
+            for filesystem in ('ntfs', 'exfat'):
+                key = f'{host}/V01/luks/{filesystem}/inner/file/mixed/cli/passphrase/aes/default'
+                [case] = [row for row in rows if row['key'] == key]
+                self.assertIn(f'{filesystem}-feature-observations-recorded', case['assertions'])
+                if filesystem == 'exfat':
+                    recipe = catalog['recipes'][case['recipe_sha256']]
+                    self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.exfat'})
         self.assertEqual({row['host'] for row in rows if row['id'] == 'L07'}, LINUX)
         self.assertNotIn("R02 default directory routes", gaps)
         netbsd_default = "netbsd/R02/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
@@ -1273,28 +1272,6 @@ class QualificationCandidateTests(unittest.TestCase):
             if row['key'] in directories:
                 self.assertEqual(catalog['recipes'][row['recipe_sha256']]['operation'], 'freebsd-directory-reboot')
                 self.assertIn('verify-payload-verify-second-txt', row['assertions'])
-
-    def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
-        catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')
-        selected = {row['key']: row for row in rows if row['id'].startswith('V')}
-        expected = {f'{host}/{identifier}/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default'
-                    for host in LINUX for identifier in ('V01', 'V04', 'V05', 'V06')}
-        expected.update(f'{host}/V01/luks1/{filesystem}/inner/file/mixed/cli/passphrase/aes/default'
-                        for host in LINUX for filesystem in ('ext4', 'xfs'))
-        expected.update(f'{host}/V01/luks1/{filesystem}/inner/device/mixed/cli/passphrase/aes/default'
-                        for host in LINUX for filesystem in ('btrfs', 'ext4', 'xfs'))
-        self.assertEqual(set(selected), expected)
-        for row in selected.values():
-            recipe = catalog['recipes'][row['recipe_sha256']]
-            if '/device/' in row['key']:
-                self.assertEqual(recipe['parameters']['profile']['backend'], 'luks1')
-                self.assertIn('device-luks1-profile-match', row['assertions'])
-            else:
-                self.assertEqual(recipe['parameters']['create_profile'], {'backend': 'luks1', 'cipher': 'aes'})
-            filesystem = recipe['parameters']['profile']['filesystem']
-            self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.' + filesystem})
-        _, qualification = qualification_candidates('1' * 64, self.registered)
-        self.assertTrue(expected <= {row['key'] for row in qualification})
 
     def test_a_changed_recipe_for_the_same_key_refuses_the_round(self):
         def conflicting_selection(hosts, lockfile, registered, *, suite):

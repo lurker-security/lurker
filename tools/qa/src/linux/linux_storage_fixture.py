@@ -16,7 +16,7 @@ from lurker_lab.common.mount_paths import mount_root_metadata,open_mount_directo
 from lurker_lab.suites.storage.mounted_identity import linux_mount_identity
 from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .linux_luks2_profile import read_luks2_profile
-from lurker_lab.suites.storage.storage_commands import linux_create_cipher, linux_veracrypt_create_cipher
+from lurker_lab.suites.storage.storage_commands import luks_create_cipher, linux_veracrypt_create_cipher
 
 
 STORAGE_FIXTURE_BASE='/srv/build/lurker/protected/lab/storage-fixtures'
@@ -84,7 +84,7 @@ def storage_fixture_source(claim):
         if claim.get('luks_format') == 'tcrypt':
             profile = read_tcrypt_geometry(descriptor)
         else:
-            backend, cipher = linux_create_cipher(claim.get('metadata_profile'))
+            backend, cipher = luks_create_cipher(claim.get('metadata_profile'))
             if claim.get('luks_format') == 'luks1':
                 backend = 'luks1'
             reader = read_luks1_profile if backend == 'luks1' else read_luks2_profile
@@ -217,7 +217,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     if allow_metadata:
         if (metadata is None or request['action'] not in {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire'}):
             raise ValueError('metadata fixture requires its original closed-file profile and action')
-        validator = linux_veracrypt_create_cipher if luks_format == 'tcrypt' else linux_create_cipher
+        validator = linux_veracrypt_create_cipher if luks_format == 'tcrypt' else luks_create_cipher
         validator(metadata)
     owner=guard_owner(request['lock'], allow_confirmed_reboot=allow_reboot)
     action=request['action'];transaction=request['transaction']
@@ -391,7 +391,7 @@ def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=Fals
     source+='\nSTORAGE_FIXTURE_BASE='+repr(STORAGE_FIXTURE_BASE)+'\n'
     functions = [root_directory, save_record, encrypted_control_unreferenced, storage_fixture_directories,
                  vault_stage, preserve_failed_stage, protect_configured_close_directory,
-                 linux_create_cipher, storage_fixture_source, storage_fixture_reboot_filesystems,
+                 luks_create_cipher, storage_fixture_source, storage_fixture_reboot_filesystems,
                  storage_fixture_reboot, storage_fixture_operation]
     if allow_metadata and luks_format == 'tcrypt':
         functions.append(linux_veracrypt_create_cipher)

@@ -46,12 +46,12 @@ def storage_paths(image, mountpoint):
     return image,mountpoint
 
 
-def linux_create_cipher(profile):
+def luks_create_cipher(profile, *, backend="luks"):
     if profile is None:
-        return 'luks', 'aes'
+        return backend, 'aes'
     if (not isinstance(profile, dict) or set(profile) != {'backend', 'cipher'}
-            or profile['backend'] not in ('luks', 'luks1') or profile['cipher'] not in ('aes', 'serpent', 'twofish')):
-        raise ValueError('unknown explicit Linux LUKS create profile')
+            or profile['backend'] != backend or profile['cipher'] not in ('aes', 'serpent', 'twofish')):
+        raise ValueError('unknown explicit LUKS create profile')
     return profile['backend'], profile['cipher']
 
 
@@ -63,8 +63,8 @@ def linux_veracrypt_create_cipher(profile):
 
 
 def linux_explicit_create_profile(profile, filesystem):
-    backend, cipher = linux_create_cipher(profile)
-    if filesystem is not None and (filesystem not in LINUX_STORAGE_FILESYSTEMS or (backend, cipher) != ('luks1', 'aes')):
+    backend, cipher = luks_create_cipher(profile)
+    if filesystem is not None:
         raise ValueError('the explicit Linux LUKS profile has no admitted filesystem combination')
     return backend, cipher
 
@@ -111,9 +111,7 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
         return [binary, 'mount', *method_options(open_backend), *mode, image, mountpoint]
     if create_profile is not None:
         if host == 'dragonflybsd' and action == 'create' and filesystem is None:
-            backend, cipher = linux_create_cipher(create_profile)
-            if backend != 'luks1':
-                raise ValueError('DragonFly explicit create requires its LUKS1 profile')
+            backend, cipher = luks_create_cipher(create_profile, backend='luks1')
             return [binary, 'create', *method_options(backend), '--cipher', cipher, image, cli_size(profile['size_gb'])]
         if host not in LINUX or action != 'create':
             raise ValueError('explicit Linux crypto profile requires its create action')

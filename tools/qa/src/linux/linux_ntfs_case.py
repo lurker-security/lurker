@@ -3,14 +3,14 @@
 from pathlib import Path
 import shutil
 
-from lurker_lab.suites.planning.catalog import LINUX, assertion
+from lurker_lab.suites.planning.catalog import LINUX, LINUX_VAULTS, assertion
 from .linux_guard import root_path
 from .linux_ntfs_identity import NTFS_MOUNTS
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 def linux_ntfs_recipe(host, *, backend='luks'):
-    if host not in LINUX or backend not in {'luks', 'luks1', 'veracrypt'}:
+    if host not in LINUX or backend not in LINUX_VAULTS:
         raise ValueError('The native NTFS lifecycle requires an assigned Linux case')
     recipe = storage_smoke_recipe(host, 'S03')
     recipe.update(key=f'{host}/V01/{backend}/ntfs/inner/file/mixed/cli/passphrase/aes/default',

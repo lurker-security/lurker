@@ -7,16 +7,15 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from linux.test_linux_luks1_profile import header
 from linux.test_linux_luks2_profile import fixture_copy, fixture_metadata
 from lurker_lab.suites.linux import linux_userspace_file as files
 from lurker_lab.suites.linux import linux_userspace_veracrypt as vault
 
 
 class LoginUserLuksTests(unittest.TestCase):
-    def fixture(self, backend):
+    def fixture(self):
         work = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        recipe = files.linux_userspace_file_recipe('archlinux', 'ext4', backend)
+        recipe = files.linux_userspace_file_recipe('archlinux', 'ext4', 'luks')
         case = Mock(work=work, recipe=recipe, retained=[])
         identity = SimpleNamespace(uid=os.getuid(), sudo=str(work))
         with (patch.object(vault, 'installed_candidate', return_value='/installed/lurker'),
@@ -48,39 +47,31 @@ class LoginUserLuksTests(unittest.TestCase):
             libc.return_value.prctl.return_value = 0
             self.assertIsNone(files.missing_luks_capability())
 
-    def write_profile(self, session, backend):
+    def write_profile(self, session):
         with session.source.open('wb') as stream:
             os.fchmod(stream.fileno(), 0o600)
-            if backend == 'luks1':
-                stream.write(header('aes'))
-            else:
-                stream.write(fixture_copy(fixture_metadata()))
-                stream.write(fixture_copy(fixture_metadata(), 16384))
+            stream.write(fixture_copy(fixture_metadata()))
+            stream.write(fixture_copy(fixture_metadata(), 16384))
             stream.truncate(512 * 1024**2)
         session.original = session.source_record()
 
     def test_fresh_profile_has_the_selected_version_and_decrypted_size(self):
-        for backend, sector, mib in (('luks1', 512, 510), ('luks', 4096, 496)):
-            with self.subTest(backend=backend):
-                session = self.fixture(backend)
-                self.write_profile(session, backend)
-                self.assertEqual(session.luks_profile(), sector)
-                self.assertEqual(session.provider.raw_bytes, mib * 1024**2)
-                session.case.check.assert_called_once_with('created-luks-profile', True)
-                self.write_profile(session, 'luks1' if backend == 'luks' else 'luks')
-                with self.assertRaises(ValueError):
-                    session.luks_profile()
+        session = self.fixture()
+        self.write_profile(session)
+        self.assertEqual(session.luks_profile(), 4096)
+        self.assertEqual(session.provider.raw_bytes, 496 * 1024**2)
+        session.case.check.assert_called_once_with('created-luks-profile', True)
 
     def test_replaced_source_must_fail_before_header_admission(self):
-        session = self.fixture('luks')
-        self.write_profile(session, 'luks')
+        session = self.fixture()
+        self.write_profile(session)
         session.original['inode'] += 1
         with self.assertRaisesRegex(ValueError, 'changed before'):
             session.luks_profile()
         session.case.add_evidence.assert_not_called()
 
     def test_raw_extent_and_filesystem_block_size_match_the_luks_volume(self):
-        session = self.fixture('luks')
+        session = self.fixture()
         raw = session.case.work.resolve() / 'raw'
         raw.mkdir()
         volume = raw / 'volume'
@@ -109,33 +100,31 @@ class LoginUserLuksTests(unittest.TestCase):
                         session.filesystem()
 
     def test_create_and_all_reopens_use_the_selected_cli_method_and_private_prompts(self):
-        for backend, method in (('luks1', 'luks1'), ('luks', 'luks2')):
-            with self.subTest(backend=backend):
-                session = self.fixture(backend)
-                self.write_profile(session, backend)
-                case = session.case
-                case.private_terminal_operation.return_value = {
-                    'status': 'completed', 'exit': 0, 'protocol_valid': True,
-                    'duration_ms': 1, 'published_log': 'private', 'argv': [],
-                }
-                session.observe = Mock(return_value='mount')
-                session.filesystem = Mock(return_value={'filesystem': 'ext4'})
-                session.released = Mock(return_value=True)
-                session.access = Mock()
-                with patch.object(files, 'execute_directory_payload') as payload:
-                    session.exercise()
-                self.assertEqual([call.args[1] for call in payload.call_args_list],
-                                 ['write', 'namespace', 'append', 'verify'])
-                calls = case.private_terminal_operation.call_args_list
-                self.assertEqual([call.args[0] for call in calls], ['create', 'write', 'append', 'verify'])
-                for index, call in enumerate(calls):
-                    _, argv, _, environment, _, prompts, credentials = call.args
-                    self.assertEqual(argv[1:6], ['mount' if index else 'create', '--method', method,
-                                                  '--mode', 'unprivileged'])
-                    self.assertEqual(prompts, ['Passphrase: '] if index else ['Passphrase: ', 'Confirm passphrase: '])
-                    self.assertEqual(credentials, [calls[0].args[6][0]] * len(prompts))
-                    self.assertNotIn(credentials[0].decode(), str((argv, environment)))
-                self.assertEqual(case.command.call_count, 3)
-                for call in case.command.call_args_list:
-                    self.assertEqual(call.args[1][1:], ['close', '--method', method, '--mode', 'unprivileged',
-                                                        str(session.target)])
+        session = self.fixture()
+        self.write_profile(session)
+        case = session.case
+        case.private_terminal_operation.return_value = {
+            'status': 'completed', 'exit': 0, 'protocol_valid': True,
+            'duration_ms': 1, 'published_log': 'private', 'argv': [],
+        }
+        session.observe = Mock(return_value='mount')
+        session.filesystem = Mock(return_value={'filesystem': 'ext4'})
+        session.released = Mock(return_value=True)
+        session.access = Mock()
+        with patch.object(files, 'execute_directory_payload') as payload:
+            session.exercise()
+        self.assertEqual([call.args[1] for call in payload.call_args_list],
+                         ['write', 'namespace', 'append', 'verify'])
+        calls = case.private_terminal_operation.call_args_list
+        self.assertEqual([call.args[0] for call in calls], ['create', 'write', 'append', 'verify'])
+        for index, call in enumerate(calls):
+            _, argv, _, environment, _, prompts, credentials = call.args
+            self.assertEqual(argv[1:6], ['mount' if index else 'create', '--method', 'luks2',
+                                          '--mode', 'unprivileged'])
+            self.assertEqual(prompts, ['Passphrase: '] if index else ['Passphrase: ', 'Confirm passphrase: '])
+            self.assertEqual(credentials, [calls[0].args[6][0]] * len(prompts))
+            self.assertNotIn(credentials[0].decode(), str((argv, environment)))
+        self.assertEqual(case.command.call_count, 3)
+        for call in case.command.call_args_list:
+            self.assertEqual(call.args[1][1:], ['close', '--method', 'luks2', '--mode', 'unprivileged',
+                                                str(session.target)])

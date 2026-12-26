@@ -98,9 +98,9 @@ class DevelopmentCatalogTests(unittest.TestCase):
         catalog, rows = development_catalog(sorted(expected), "1" * 64, registry, suite="distribution")
         self.assertEqual(catalog["kind"], "distribution-pilot")
         ufs1 = {f'{host}/V01/{backend}/ufs1/inner/file/mixed/cli/passphrase/aes/default'
-                for host in expected for backend in ('luks', 'luks1', 'veracrypt')}
+                for host in expected for backend in ('luks', 'veracrypt')}
         ufs1.update(f'{host}/V01/{backend}/ufs1/inner/device/mixed/cli/passphrase/aes/default'
-                    for host in expected for backend in ('luks', 'luks1', 'veracrypt'))
+                    for host in expected for backend in ('luks', 'veracrypt'))
         self.assertEqual({row['key'] for row in rows if row['id'] == 'V01'}, ufs1)
         directories = {f'{host}/V02/{backend}/ufs1/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                        for host in expected for backend in ('gocryptfs', 'cryfs', 'cryptomator')}
@@ -191,7 +191,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         keyfiles = [row for row in rows if row['id'] == 'R08']
         self.assertEqual({row['key'] for row in keyfiles},
                          {f'{host}/R08/{backend}/btrfs/inner/file/mixed/cli/keyfile/aes/default'
-                          for host in LINUX for backend in ('luks', 'luks1', 'veracrypt')}
+                          for host in LINUX for backend in ('luks', 'veracrypt')}
                          | {'freebsd/R08/geli/ufs2/inner/file/mixed/cli/keyfile/aes/default',
                             'dragonflybsd/R08/luks1/ufs1/inner/file/mixed/cli/keyfile/aes/default',
                             'freebsd/R08/veracrypt/ufs2/inner/file/mixed/cli/keyfile/aes/default',
@@ -217,15 +217,15 @@ class DevelopmentCatalogTests(unittest.TestCase):
         registry = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, registry, suite="linux-ufs2-namespace")
         self.assertEqual(catalog["kind"], "ufs2-namespace-pilot")
-        self.assertEqual(len(rows), 18 * len(LINUX))
+        self.assertEqual(len(rows), 16 * len(LINUX))
         routes = {row["key"] for row in rows if row["id"] in {"L05", "V01"}}
         self.assertEqual(routes, {f'{host}/{identifier}/{backend}/ufs2/inner/file/mixed/cli/passphrase/aes/default'
                                   for host in LINUX
-                                  for identifier, backend in (('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1'), ('V01', 'veracrypt'))}
+                                  for identifier, backend in (('L05', 'luks'), ('V01', 'luks'), ('V01', 'veracrypt'))}
                          | {f'{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                             for host in LINUX for backend in ('cryfs', 'gocryptfs', 'cryptomator')}
                          | {f'{host}/V01/{backend}/ufs2/inner/device/mixed/cli/passphrase/aes/default'
-                            for host in LINUX for backend in ('luks', 'luks1', 'veracrypt')})
+                            for host in LINUX for backend in ('luks', 'veracrypt')})
         for row in rows:
             if '/inner/device/' in row['key']:
                 recipe = catalog['recipes'][row['recipe_sha256']]
@@ -245,7 +245,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['key'] for row in routes}, {
             f'{host}/V01/{backend}/hammer2/inner/{source}/mixed/cli/passphrase/aes/default'
-            for host in LINUX for backend in ('luks', 'luks1', 'veracrypt')
+            for host in LINUX for backend in ('luks', 'veracrypt')
             for source in ('file', 'device')
         })
         for row in routes:
@@ -272,7 +272,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['key'] for row in routes}, {
             f'{host}/V01/{backend}/zfs/inner/{source}/mixed/cli/passphrase/aes/default'
-            for host in LINUX for backend in ('luks', 'luks1', 'veracrypt')
+            for host in LINUX for backend in ('luks', 'veracrypt')
             for source in ('file', 'device')
         })
         for row in routes:
@@ -310,11 +310,10 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=["archlinux"], plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "keyslots-pilot")
-        self.assertEqual(len(rows), 12)
+        self.assertEqual(len(rows), 10)
         variants = [row for row in rows if row["id"] == "L01"]
         self.assertEqual({(row["key"].split("/")[2], row["key"].split("/")[-1]) for row in variants},
-                         {(backend, variant) for backend in ("luks1", "luks")
-                          for variant in ("file-header-controls", "mounted-payload")})
+                         {("luks", variant) for variant in ("file-header-controls", "mounted-payload")})
         self.assertTrue(all(row["requires"][0].split("/")[:2] == ["archlinux", "B05"] for row in variants))
         with self.assertRaisesRegex(ValueError, "linux-keyslots"):
             development_catalog(["archlinux"], "1" * 64, registry - {"linux-keyslots"}, suite="linux-keyslots")

@@ -21,7 +21,6 @@ class Provider(NamedTuple):
 
 
 PROVIDERS = {
-    'luks1': Provider('luks1', 'luks1_v1', 'lurker-luks', 'raw', IMAGE_BYTES - 2 * 1024**2),
     'luks': Provider('luks2', 'luks2_v1', 'lurker-luks', 'raw', IMAGE_BYTES - 16 * 1024**2),
     'veracrypt': Provider('veracrypt', 'veracrypt4', 'veracrypt', 'raw/.veracrypt_aux_mnt1', IMAGE_BYTES - 256 * 1024),
 }

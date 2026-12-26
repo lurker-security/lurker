@@ -13,11 +13,11 @@ from .linux_process_identity import linux_process_identity
 from .linux_process_identity import linux_original_process_absence
 from .linux_process_watch import linux_process_pidfd_witness
 from lurker_lab.common.mount_paths import open_mount_directory
-from lurker_lab.suites.storage.storage_commands import linux_create_cipher
+from lurker_lab.suites.storage.storage_commands import luks_create_cipher
 
 
 def expected_cryptsetup_create(phase, *, profile=None, sector_bytes=None, mapper=None):
-    backend, cipher = linux_create_cipher(profile)
+    backend, cipher = luks_create_cipher(profile)
     if sector_bytes is not None and (profile is not None or type(sector_bytes) is not int or sector_bytes != 512
                                      or phase == 'initialize'):
         raise ValueError('native create sector override requires the default UFS1 profile')
@@ -228,7 +228,7 @@ def observe_cli_create_invocation(request, *, allow_confirmed_reboot=False):
 
 def cryptsetup_policy_primitives_source(*, allow_confirmed_reboot=False):
     source=lease_primitives_source(allow_confirmed_reboot=allow_confirmed_reboot)+'\n'+'\n'.join(inspect.getsource(function) for function in
-              (trusted_process_executable,linux_original_ancestry,linux_process_pidfd_witness,linux_create_cipher,
+              (trusted_process_executable,linux_original_ancestry,linux_process_pidfd_witness,luks_create_cipher,
                vault_stage, vault_target, expected_cryptsetup_create,cryptsetup_create_policy,native_cryptsetup_tool,
                linux_cryptsetup_invocation,observe_cli_create_invocation))
     if len(source.encode())>=128*1024:raise ValueError('native invocation library exceeds its bound')

@@ -1,6 +1,6 @@
 """S03/S04 frozen lifecycle expectations; registration requires every native adapter."""
 
-from lurker_lab.suites.planning.catalog import DIMENSIONS, assertion, key_for
+from lurker_lab.suites.planning.catalog import DIMENSIONS, LINUX_VAULTS, assertion, key_for
 from lurker_lab.suites.interfaces.helper_protocol import helper_capabilities
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
@@ -39,8 +39,8 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
             if filesystem is not None or backend not in (None, 'luks1') or credential not in (None, 'passphrase'):
                 raise ValueError('DragonFly V10 requires a LUKS1 passphrase vault with its default UFS1')
             return dragonfly_reboot_recipe()
-        from lurker_lab.suites.linux.linux_reboot_recipe import BACKENDS, linux_reboot_recipe
-        if filesystem is not None or linux_backend not in BACKENDS or credential not in (None, 'passphrase'):
+        from lurker_lab.suites.linux.linux_reboot_recipe import linux_reboot_recipe
+        if filesystem is not None or linux_backend not in LINUX_VAULTS or credential not in (None, 'passphrase'):
             raise ValueError('Linux V10 requires an assigned passphrase vault with Btrfs')
         return linux_reboot_recipe(host, backend=linux_backend)
     if identifier == 'L03':
@@ -148,7 +148,7 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
 
 
 def linux_ufs1_lifecycle_recipe(host, backend):
-    if host not in UFS1_FILE_PACKAGES or backend not in {'luks', 'luks1', 'veracrypt'}:
+    if host not in UFS1_FILE_PACKAGES or backend not in LINUX_VAULTS:
         raise ValueError('V01 requires the assigned Linux UFS1 file profile')
     key = f'{host}/V01/{backend}/ufs1/inner/file/mixed/cli/passphrase/aes/default'
     recipe = ufs1_file_recipe(host, 'V01', key, 'storage', UFS1_FILE_PACKAGES[host])

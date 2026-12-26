@@ -5,7 +5,6 @@ from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 
 
 OPERATION = 'linux-storage-reboot'
-BACKENDS = ('luks', 'luks1', 'veracrypt')
 
 
 def linux_reboot_recipe(host, *, backend='luks'):

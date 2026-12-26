@@ -6,6 +6,12 @@ context reset. Keep reports outside Git. Use the current published release
 on the 11 hosts. The previous cleanup removed the old rounds and packages.
 See revision `8db0ad243` for the earlier checks.
 
+## Linux vault scope
+
+- [x] Remove Linux LUKS1 cases from plans, the catalog and selections.
+- [ ] Remove their execution paths and standalone cases. Keep DragonFly BSD
+  coverage and verify the remaining Linux cases on the coordinator.
+
 ## Case ownership and recovery
 
 - [x] Check A02 with empty and populated session lists. Protect user data.
@@ -82,7 +88,7 @@ See revision `8db0ad243` for the earlier checks.
 - [x] Select unexecuted host and case keys from verified reports. Keep
   completed results and exclusions. Check the selection with local controls.
 - [x] Verify the CLI plan, inventory and local controls before dispatch.
-  The plan has 1,696 eligible host and case pairs, 29 exclusions and 22
+  The plan has 1,537 eligible host and case pairs, 26 exclusions and 22
   installation operations. Each eligible case requires only B05.
 
 ## Validation

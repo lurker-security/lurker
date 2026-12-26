@@ -15,7 +15,7 @@ from lurker_lab.suites.packages import interrupted_recovery as recovery
 class InterruptedInstallTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
-        self.key = "debian/V01/luks1/fat32/inner/file/login-user/cli/passphrase/aes/default"
+        self.key = "debian/V01/luks/fat32/inner/file/login-user/cli/passphrase/aes/default"
         first = "debian/B05/none/none/none/none/mixed/none/none/none/default"
         sha, stamp = "1" * 64, "2" * 64
         self.transaction = sha256((stamp + "/" + first).encode()).hexdigest()[:32]

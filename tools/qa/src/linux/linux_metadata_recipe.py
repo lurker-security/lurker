@@ -3,14 +3,15 @@
 from itertools import product
 
 from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
-from lurker_lab.suites.storage.storage_commands import linux_create_cipher, linux_veracrypt_create_cipher
+from lurker_lab.suites.storage.storage_commands import luks_create_cipher, linux_veracrypt_create_cipher
 from lurker_lab.suites.storage.tcrypt_header import TCRYPT_CIPHERS
 from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
 
 
 OPERATION = 'linux-luks-metadata'
 VERACRYPT_OPERATION = 'linux-veracrypt-metadata'
-METADATA_PROFILES = tuple(product(('luks1', 'luks'), ('aes', 'serpent', 'twofish'), ('passphrase', 'keyfile')))
+METADATA_PROFILES = tuple(('luks', cipher, credential)
+                          for cipher, credential in product(('aes', 'serpent', 'twofish'), ('passphrase', 'keyfile')))
 VERACRYPT_METADATA_PROFILES = tuple(
     ('veracrypt', cipher, credential, privilege)
     for cipher, credential, privilege in product(TCRYPT_CIPHERS, ('passphrase', 'keyfile'), ('mixed', 'login-user'))
@@ -23,7 +24,7 @@ def linux_metadata_recipe(host, backend, cipher, credential, privilege='mixed'):
     if veracrypt:
         linux_veracrypt_create_cipher(profile)
     else:
-        linux_create_cipher(profile)
+        luks_create_cipher(profile)
     if (host not in LINUX or privilege not in (('mixed', 'login-user') if veracrypt else ('mixed',))
             or credential not in ('passphrase', 'keyfile')):
         raise ValueError('V09 requires its assigned Linux file and credential profile')

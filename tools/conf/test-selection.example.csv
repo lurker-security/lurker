@@ -62,8 +62,6 @@ F02,veracrypt/xfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,X,-,-,
 F05,cryptomator/ufs2/backing/file-backed-dir/login-user/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Busy Cryptomator close
 L01,luks/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
 L01,luks/none/container/file/login-user/cli/keyfile/aes/file-header-controls,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
-L01,luks1/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
-L01,luks1/none/container/file/login-user/cli/keyfile/aes/file-header-controls,X,X,X,X,X,X,-,-,-,-,-,LUKS credential slots
 L02,veracrypt/ext4/container/file/mixed/cli/keyfile/aes/cross-mode,X,X,X,X,X,X,-,-,-,-,-,VeraCrypt privilege modes
 L03,luks/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Forced file replacement
 L03,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Forced file replacement
@@ -126,7 +124,6 @@ R07,cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-
 R07,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Password entry and cancellation
 R08,geli/ufs2/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,X,-,-,-,-,Binary keyfile identity
 R08,luks/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Binary keyfile identity
-R08,luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Binary keyfile identity
 R08,luks1/ufs1/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,-,-,-,X,-,Binary keyfile identity
 R08,veracrypt/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Binary keyfile identity
 R08,veracrypt/exfat/inner/file/login-user/cli/keyfile/aes/changed-keyfile,-,-,-,-,-,-,-,-,-,-,X,Binary keyfile identity
@@ -198,21 +195,8 @@ V01,luks/ntfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,
 V01,luks/xfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks/xfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks/zfs/inner/file/mixed/cli/passphrase/aes/default,excluded,X,X,excluded,excluded,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/btrfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/exfat/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/exfat/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/ext4/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/ext4/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/fat32/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/fat32/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks1/hammer2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,File vault lifecycle
-V01,luks1/ntfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/ntfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
 V01,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,File vault lifecycle
-V01,luks1/xfs/inner/file/login-user/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/xfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,File vault lifecycle
-V01,luks1/zfs/inner/file/mixed/cli/passphrase/aes/default,excluded,X,X,excluded,excluded,X,-,-,-,-,-,File vault lifecycle
 V01,softraid/exfat/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
 V01,softraid/ntfs/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
 V01,softraid/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,File vault lifecycle
@@ -282,7 +266,6 @@ V04,gocryptfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-
 V04,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Wrong credential
 V04,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Wrong credential
 V04,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Wrong credential
-V04,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Wrong credential
 V04,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Wrong credential
 V04,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Wrong credential
 V04,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Wrong credential
@@ -304,7 +287,6 @@ V05,gocryptfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-
 V05,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Duplicate mount
 V05,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Duplicate mount
 V05,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Duplicate mount
-V05,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Duplicate mount
 V05,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Duplicate mount
 V05,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Duplicate mount
 V05,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Duplicate mount
@@ -326,7 +308,6 @@ V06,gocryptfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-
 V06,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Busy close
 V06,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Busy close
 V06,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Busy close
-V06,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Busy close
 V06,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Busy close
 V06,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Busy close
 V06,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Busy close
@@ -348,7 +329,6 @@ V07,gocryptfs/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-
 V07,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Protected destination
 V07,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Protected destination
 V07,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Protected destination
-V07,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Protected destination
 V07,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Protected destination
 V07,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Protected destination
 V07,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Protected destination
@@ -382,12 +362,6 @@ V09,luks/btrfs/inner/file/mixed/cli/keyfile/twofish/default,X,X,X,X,X,X,-,-,-,-,
 V09,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
 V09,luks/btrfs/inner/file/mixed/cli/passphrase/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
 V09,luks/btrfs/inner/file/mixed/cli/passphrase/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
-V09,luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
-V09,luks1/btrfs/inner/file/mixed/cli/keyfile/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
-V09,luks1/btrfs/inner/file/mixed/cli/keyfile/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
-V09,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
-V09,luks1/btrfs/inner/file/mixed/cli/passphrase/serpent/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
-V09,luks1/btrfs/inner/file/mixed/cli/passphrase/twofish/default,X,X,X,X,X,X,-,-,-,-,-,Encryption metadata
 V09,luks1/ufs1/inner/file/mixed/cli/keyfile/aes/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
 V09,luks1/ufs1/inner/file/mixed/cli/keyfile/serpent/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
 V09,luks1/ufs1/inner/file/mixed/cli/keyfile/twofish/default,-,-,-,-,-,-,-,-,-,X,-,Encryption metadata
@@ -435,7 +409,6 @@ V10,cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-
 V10,gocryptfs/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
 V10,gocryptfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
 V10,luks/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
-V10,luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default,X,X,X,X,X,X,-,-,-,-,-,Reopen after normal reboot
 V10,luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,-,X,-,Reopen after normal reboot
 V10,pefs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default,-,-,-,-,-,-,X,-,-,-,-,Reopen after normal reboot
 V10,softraid/ufs2/inner/file/mixed/cli/passphrase/aes/default,-,-,-,-,-,-,-,-,X,-,-,Reopen after normal reboot

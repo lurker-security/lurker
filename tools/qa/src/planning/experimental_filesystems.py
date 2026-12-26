@@ -1,6 +1,6 @@
 """Keep experimental filesystem procedures outside the stable product matrix."""
 
-from .catalog import LINUX
+from .catalog import LINUX, LINUX_VAULTS
 
 
 SUITES = frozenset({"linux-hammer2", "linux-ufs2-namespace", "linux-apfs", "distribution", "policy"})
@@ -11,7 +11,7 @@ FREEBSD_FORMATS = ("ufs2", "ufs1", "ext4", "btrfs", "xfs", "ntfs", "exfat", "zfs
 OPENBSD_FORMATS = ("ufs2", "ufs1", "ntfs", "exfat")
 APPLE_FORMATS = ("apfs", "exfat", "fat32", "ntfs", "zfs")
 WRITABLE = {
-    "linux": dict.fromkeys(("luks", "luks1", "veracrypt"), LINUX_FORMATS),
+    "linux": dict.fromkeys(LINUX_VAULTS, LINUX_FORMATS),
     "freebsd": dict.fromkeys(("geli", "veracrypt"), FREEBSD_FORMATS),
     "openbsd": dict.fromkeys(("softraid", "veracrypt"), OPENBSD_FORMATS),
     "netbsd": {"cgd": ("ufs2", "ufs1", "fat32", "ntfs", "exfat", "hammer2", "zfs")},

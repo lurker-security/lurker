@@ -1,14 +1,14 @@
 """Freeze native Linux regular-file lifecycles for selected filesystems."""
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.planning.catalog import LINUX, assertion
+from lurker_lab.suites.planning.catalog import LINUX, LINUX_VAULTS, assertion
 from .linux_plain_btrfs import plain_tool
 from .linux_state import linux_mount_type
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 def linux_block_file_recipe(host, filesystem, *, backend="luks"):
-    if host not in LINUX or filesystem not in ("ext4", "xfs", "exfat", "fat32", "hammer2", "zfs", "apfs") or backend not in ("luks", "luks1", "veracrypt"):
+    if host not in LINUX or filesystem not in ("ext4", "xfs", "exfat", "fat32", "hammer2", "zfs", "apfs") or backend not in LINUX_VAULTS:
         raise ValueError("V01 requires an admitted Linux native file filesystem")
     recipe = storage_smoke_recipe(host, "S03")
     recipe.update(key=f"{host}/V01/{backend}/{filesystem}/inner/file/mixed/cli/passphrase/aes/default",

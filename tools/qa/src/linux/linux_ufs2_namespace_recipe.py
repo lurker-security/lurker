@@ -8,7 +8,7 @@ from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 def linux_ufs2_namespace_recipe(host, identifier='L05', *, backend='luks'):
     if host not in LINUX:
         raise ValueError('The UFS2 route requires its assigned Linux host')
-    if (identifier, backend) not in {('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1'), ('V01', 'veracrypt')}:
+    if (identifier, backend) not in {('L05', 'luks'), ('V01', 'luks'), ('V01', 'veracrypt')}:
         raise ValueError('The UFS2 route requires its assigned format and case identifier')
     recipe = storage_smoke_recipe(host, "S03")
     recipe.update(
@@ -21,7 +21,7 @@ def linux_ufs2_namespace_recipe(host, identifier='L05', *, backend='luks'):
     recipe["parameters"].update(create_selection="explicit-native-cli", filesystem_option="ufs2",
                                 driver_capability="host.linux-ufs2")
     recipe['parameters']['profile'].update(backend=backend, filesystem='ufs2', native_filesystem='fuse-ufs')
-    if backend in ('luks1', 'veracrypt'):
+    if backend == 'veracrypt':
         recipe['parameters']['create_profile'] = {'backend': backend, 'cipher': 'aes'}
     steps = []
     for step in recipe["assertions"]:

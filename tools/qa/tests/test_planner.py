@@ -246,15 +246,15 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires the macOS host'):
             self.prepare(host='freebsd', suite='macos-images')
 
-    def test_luks_metadata_freezes_twelve_installed_linux_cases(self):
+    def test_luks_metadata_freezes_six_installed_linux_cases(self):
         frozen = verify_archive(self.prepare(host='debian', suite='linux-luks-metadata'))
         rows = frozen['plan']['plan']
         selected = [row for row in rows if row['id'] == 'V09']
         install = next(row['key'] for row in rows if row['id'] == 'B05')
         self.assertEqual(frozen['catalog']['kind'], 'luks-metadata-pilot')
-        self.assertEqual(len(selected), 12)
+        self.assertEqual(len(selected), 6)
         self.assertTrue(all(row['requires'] == [install] for row in selected))
-        self.assertIn('V09 LUKS1 and LUKS2 profiles', frozen['presentation']['limits'][0])
+        self.assertIn('V09 LUKS2 profiles', frozen['presentation']['limits'][0])
 
     def test_veracrypt_metadata_freezes_twelve_installed_linux_cases(self):
         frozen = verify_archive(self.prepare(host='debian', suite='linux-veracrypt-metadata'))
@@ -404,10 +404,10 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual((lock["kind"], set(lock["payloads"])), ("qualification", set(storage_sources())))
         rows = {(row['id'], row['key'].split('/')[2], row['key'].split('/')[5]): row
                 for row in frozen['plan']['plan'] if row['id'] in {'L05', 'V01'}}
-        self.assertEqual(len(frozen['plan']['plan']), 18)
+        self.assertEqual(len(frozen['plan']['plan']), 16)
         directory = {'cryfs', 'gocryptfs', 'cryptomator'}
         self.assertEqual(set(rows), {('L05', 'luks', 'file')}
-                         | {('V01', backend, source) for backend in ('luks', 'luks1', 'veracrypt')
+                         | {('V01', backend, source) for backend in ('luks', 'veracrypt')
                             for source in ('file', 'device')}
                          | {('L05', backend, 'file-backed-dir') for backend in directory})
         for (identifier, backend, source), row in rows.items():
@@ -426,11 +426,6 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             if identifier == 'V01':
                 self.assertIn('reopened-ufs2-unrelated-access-denied', row['assertions'])
                 self.assertIn('ufs2-feature-observations-recorded', row['assertions'])
-            if backend == 'luks1':
-                recipe = frozen['catalog']['recipes'][row['recipe_sha256']]
-                parameters = recipe['parameters']
-                profile = parameters['profile'] if source == 'device' else parameters['create_profile']
-                self.assertEqual((profile['backend'], profile['cipher']), ('luks1', 'aes'))
 
     def test_netbsd_storage_freezes_the_installed_cgd_ffs_lifecycle(self):
         frozen = verify_archive(self.prepare(host='netbsd', suite='storage'))

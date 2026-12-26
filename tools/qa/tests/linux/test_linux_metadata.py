@@ -21,10 +21,10 @@ class LinuxMetadataControls(unittest.TestCase):
     def test_linux_selection_covers_every_luks_cipher_and_credential_key(self):
         registry = {host: supported_operations(host) for host in LINUX}
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-luks-metadata')
-        expected = {key for host in LINUX for key in metadata_scope_keys(host) if key.split('/')[2] in ('luks', 'luks1')}
+        expected = {key for host in LINUX for key in metadata_scope_keys(host) if key.split('/')[2] == 'luks'}
         self.assertEqual(catalog['kind'], 'luks-metadata-pilot')
         actual = [row['key'] for row in rows if row['id'] == 'V09']
-        self.assertEqual(len(actual), 72)
+        self.assertEqual(len(actual), 36)
         self.assertEqual(set(actual), expected)
 
     def test_veracrypt_registration_covers_every_linux_cipher_credential_and_mode(self):
@@ -41,7 +41,7 @@ class LinuxMetadataControls(unittest.TestCase):
         _, qualification = qualification_candidates('1' * 64, registry)
         self.assertTrue(expected <= {row['key'] for row in qualification})
 
-    def make_case(self, credential, backend='luks1', privilege='mixed'):
+    def make_case(self, credential, backend='luks', privilege='mixed'):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.binary, self.cryptsetup = '/usr/lib/lurker/bin/lurker', '/usr/bin/cryptsetup'
         self.recipe = linux_metadata_recipe('debian', backend, 'twofish', credential, privilege)
@@ -60,7 +60,7 @@ class LinuxMetadataControls(unittest.TestCase):
         claim = {'source': None, 'image': self.image, 'mountpoint': str(root / 'mount'),
                  'source_parent': str(root / 'source'), 'source_parent_identity': object(), 'mountpoint_identity': object()}
         self.header = ({'format': 'tcrypt', 'payload_bytes': 536608768} if backend == 'veracrypt'
-                       else {'format': 'luks1', 'cipher': 'twofish-xts-plain64', 'key_bits': 512, 'keyslots': 1})
+                       else {'format': 'luks2', 'cipher': 'twofish-xts-plain64', 'key_bits': 512, 'keyslots': 1})
         bound = {'claim': claim | {'source': {'inode': 1}, 'profile': self.header},
                  'state': {'status': 'closed', 'next_phase': 0, 'release': {'kernel_loops': 0, 'process_references': 0}}}
         fixture = SimpleNamespace(identity=SimpleNamespace(host_id='debian'), environment={'TMPDIR': root / 'tmp'},
@@ -81,7 +81,7 @@ class LinuxMetadataControls(unittest.TestCase):
         self.exercise('keyfile', case, fixture)
         create, authenticate = (call.args[1] for call in case.private_operation.call_args_list)
         key = str(case.work / 'payload' / 'credential.bin')
-        self.assertEqual(create, [self.binary, 'create', '--method', 'luks1', '--cipher', 'twofish', '--key-file', key, self.image, '--size=512MiB'])
+        self.assertEqual(create, [self.binary, 'create', '--method', 'luks2', '--cipher', 'twofish', '--key-file', key, self.image, '--size=512MiB'])
         self.assertEqual(authenticate[-3:], ['--key-file', key, self.image])
         self.assertIn('--test-passphrase', authenticate)
         case.private_terminal_operation.assert_not_called()
@@ -92,7 +92,7 @@ class LinuxMetadataControls(unittest.TestCase):
         case, fixture = self.make_case('passphrase')
         self.exercise('passphrase', case, fixture)
         create, authenticate = case.private_terminal_operation.call_args_list
-        self.assertEqual(create.kwargs['storage_context']['create_profile'], {'backend': 'luks1', 'cipher': 'twofish'})
+        self.assertEqual(create.kwargs['storage_context']['create_profile'], {'backend': 'luks', 'cipher': 'twofish'})
         self.assertEqual(create.args[5], ['linux-format', 'linux-verify', 'linux-initialize'])
         self.assertEqual(authenticate.args[5], ['Enter passphrase for ' + self.image + ': '])
         self.assertEqual(create.args[6], authenticate.args[6] * 3)

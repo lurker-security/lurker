@@ -6,7 +6,7 @@ from lurker_lab.suites.schema import case_key
 
 
 def linux_keyslots_recipe(host, backend):
-    if host not in LINUX or backend not in {"luks1", "luks"}:
+    if host not in LINUX or backend != "luks":
         raise ValueError("L01 keyslot controls require a Linux host and LUKS backend")
     dimensions = dict.fromkeys(DIMENSIONS, "none")
     dimensions.update(backend=backend, role="container", source="file", privilege="login-user", frontend="cli",
@@ -18,6 +18,6 @@ def linux_keyslots_recipe(host, backend):
             "operation": "linux-keyslots", "artifact_kind": "installed", "timeout_seconds": 1200,
             "requires": [key_for(host, "B05")], "fixture": "private-files", "privilege": "login-user",
             "phase": "exercise", "cleanup": "private-files-removed",
-            "parameters": {"backend": backend, "format_version": 1 if backend == "luks1" else 2,
+            "parameters": {"backend": backend, "format_version": 2,
                            "scope": "header and volume-key authentication without a mounted filesystem"},
             "assertions": [assertion(name) for name in names]}

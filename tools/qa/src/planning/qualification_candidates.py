@@ -18,7 +18,6 @@ SELECTION_HOSTS = {
     "linux-userspace-luks": LINUX,
     "linux-preferences": LINUX,
     "linux-directory": LINUX,
-    "linux-luks1": LINUX,
     "linux-ext4": LINUX,
     "linux-xfs": LINUX,
     "linux-ntfs": LINUX,

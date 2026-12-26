@@ -4,7 +4,7 @@ import hashlib
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.assertions import validate_expected
-from .catalog import LINUX, pilot_catalog
+from .catalog import LINUX, LINUX_VAULTS, pilot_catalog
 from lurker_lab.suites.bsd.bsd_file_lifecycle import BSD_FILE_HOSTS as BSD_STORAGE_HOSTS, bsd_file_lifecycle_recipe
 from lurker_lab.suites.bsd.bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphrase_refusal_recipe
 from lurker_lab.suites.linux.linux_folder_recovery import linux_folder_recovery_recipe
@@ -23,7 +23,7 @@ from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_MD_FILESYS
 from lurker_lab.suites.freebsd.freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from lurker_lab.suites.freebsd.freebsd_directory_reboot import freebsd_directory_reboot_recipe
 from lurker_lab.suites.dragonfly.dragonfly_reboot_recipe import dragonfly_reboot_recipe
-from lurker_lab.suites.linux.linux_reboot_recipe import BACKENDS as LINUX_REBOOT_BACKENDS, linux_reboot_recipe
+from lurker_lab.suites.linux.linux_reboot_recipe import linux_reboot_recipe
 from lurker_lab.suites.netbsd.netbsd_directory_reboot import netbsd_directory_reboot_recipe
 from lurker_lab.suites.netbsd.netbsd_reboot_recipe import netbsd_reboot_recipe
 from lurker_lab.suites.openbsd.openbsd_directory_reboot import openbsd_directory_reboot_recipe
@@ -126,7 +126,7 @@ from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount_recipe
 from lurker_lab.suites.desktop.wayland_recipe import wayland_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-fat32", "linux-hammer2", "linux-zfs", "linux-apfs", "linux-create-refusal",
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-fat32", "linux-hammer2", "linux-zfs", "linux-apfs", "linux-create-refusal",
                       "policy", "regression", "implemented", "linux-reboot",
                       "freebsd-profile", "freebsd-device-storage", "freebsd-reboot", "linux-keyslots", "linux-cross-mode", "linux-force",
                       "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
@@ -139,7 +139,6 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "dragonfly-disk-metadata", "openbsd-softraid-metadata")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs", "linux-reboot-pilot": "linux-reboot",
-                  "luks1-pilot": "linux-luks1",
                   "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs", "ntfs-pilot": "linux-ntfs", "exfat-pilot": "linux-exfat", "fat32-pilot": "linux-fat32",
                   "linux-hammer2-pilot": "linux-hammer2", "linux-zfs-pilot": "linux-zfs", "linux-apfs-pilot": "linux-apfs",
                   "create-refusal-pilot": "linux-create-refusal",
@@ -192,8 +191,6 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("Linux preferences selection requires Linux hosts")
     if suite == "linux-directory" and not set(hosts) <= LINUX:
         raise ValueError("Linux directory selection requires Linux hosts")
-    if suite == "linux-luks1" and not set(hosts) <= LINUX:
-        raise ValueError("LUKS1/Btrfs development selection requires Linux hosts")
     if suite == "linux-ext4" and not set(hosts) <= LINUX:
         raise ValueError("ext4 development selection requires Linux hosts")
     if suite == "linux-xfs" and not set(hosts) <= LINUX:
@@ -260,7 +257,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'freebsd-reboot':
             additions.extend(freebsd_directory_reboot_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
         if suite == 'linux-reboot':
-            additions.extend(linux_reboot_recipe(host, backend=backend) for backend in LINUX_REBOOT_BACKENDS)
+            additions.extend(linux_reboot_recipe(host, backend=backend) for backend in LINUX_VAULTS)
             additions.extend(linux_directory_reboot_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == 'netbsd-reboot':
             additions.extend((netbsd_reboot_recipe(), netbsd_directory_reboot_recipe()))
@@ -275,7 +272,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(linux_folder_recovery_recipe(host, backend) for backend in DIRECTORY_ENGINES)
                 additions.append(linux_busy_recipe(host, identifier='R04'))
                 additions.append(directory_credential_recipe(linux_preferences_recipe(host, 'cryfs')))
-                additions.extend(linux_keyfile_regression_recipe(host, backend) for backend in ('luks', 'luks1', 'veracrypt'))
+                additions.extend(linux_keyfile_regression_recipe(host, backend) for backend in LINUX_VAULTS)
             additions.append(desktop_handoff_recipe(host))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(bsd_busy_recipe(host, identifier='R04'))
@@ -297,23 +294,14 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(directory_credential_recipe(freebsd_preferences_recipe('cryfs')))
                 additions.append(freebsd_keyfile_regression_recipe())
         if suite == "linux-btrfs":
-            for backend in ('luks', 'veracrypt'):
+            for backend in LINUX_VAULTS:
                 additions.extend((linux_btrfs_recipe(host, backend=backend), linux_duplicate_recipe(host, backend=backend),
                                   linux_busy_recipe(host, backend=backend), linux_luks_refusal_recipe(host, backend=backend)))
                 additions.append(luks_device_recipe(host, 'btrfs', backend=backend))
             additions.append(storage_options_recipe(host))
-        if suite == "linux-luks1":
-            additions.extend((linux_btrfs_recipe(host, backend="luks1"),
-                              linux_luks_refusal_recipe(host, backend="luks1"),
-                              linux_duplicate_recipe(host, backend="luks1"),
-                              linux_busy_recipe(host, backend="luks1")))
-            additions.extend(linux_block_file_recipe(host, filesystem, backend="luks1")
-                             for filesystem in ("ext4", "xfs"))
-            additions.extend(luks_device_recipe(host, filesystem, backend='luks1')
-                             for filesystem in ('btrfs', 'ext4', 'xfs'))
         if suite in ("linux-ext4", "linux-xfs"):
             filesystem = suite.removeprefix("linux-")
-            for backend in ('luks', 'veracrypt'):
+            for backend in LINUX_VAULTS:
                 additions.extend((linux_block_file_recipe(host, filesystem, backend=backend),
                                   luks_device_recipe(host, filesystem, backend=backend)))
         if suite == "linux-create-refusal":
@@ -448,8 +436,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'linux-force':
             additions.extend(linux_force_recipe(host, credential) for credential in FORCE_CREDENTIALS)
         if suite == "linux-keyslots":
-            additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
-            additions.extend(keyslot_payload_recipe(host, backend) for backend in ("luks1", "luks"))
+            additions.extend((linux_keyslots_recipe(host, "luks"), keyslot_payload_recipe(host, "luks")))
         if suite == 'linux-luks-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in METADATA_PROFILES)
         if suite in {'dragonfly-luks1-metadata', 'dragonfly-disk-metadata'}:
@@ -463,8 +450,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(bsd_veracrypt_profile_recipe(host, cipher, credential) for cipher in VERACRYPT_CIPHERS
                              for credential in VERACRYPT_CREDENTIALS)
         if suite == 'linux-userspace-luks':
-            additions.extend(linux_userspace_file_recipe(host, filesystem, backend)
-                             for backend in ('luks', 'luks1') for filesystem in USERSPACE_FILESYSTEMS)
+            additions.extend(linux_userspace_file_recipe(host, filesystem, 'luks')
+                             for filesystem in USERSPACE_FILESYSTEMS)
         if suite == 'linux-userspace-veracrypt':
             additions.extend(linux_userspace_file_recipe(host, filesystem) for filesystem in USERSPACE_FILESYSTEMS)
             additions.extend(linux_userspace_veracrypt_recipe(host, identifier) for identifier in ('V04', 'V05', 'V06'))
@@ -509,26 +496,26 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "linux-ufs2-namespace":
             additions.append(storage_case_recipe(host, "L05"))
             additions.extend(storage_case_recipe(host, 'V01', filesystem='ufs2', backend=backend)
-                             for backend in ('luks', 'luks1', 'veracrypt'))
+                             for backend in LINUX_VAULTS)
             additions.extend(luks_device_recipe(host, 'ufs2', backend=backend)
-                             for backend in ('luks', 'luks1', 'veracrypt'))
+                             for backend in LINUX_VAULTS)
             additions.extend(linux_directory_lifecycle_recipe(host, backend, 'ufs2', identifier='L05')
                              for backend in DIRECTORY_ENGINES)
         if suite == "linux-tagged-mount":
             additions.append(tagged_mount_recipe(host))
         if suite == "linux-ntfs":
             additions.extend(storage_case_recipe(host, 'V01', filesystem='ntfs', backend=backend)
-                             for backend in ('luks', 'luks1', 'veracrypt'))
+                             for backend in LINUX_VAULTS)
         if suite in {"linux-exfat", "linux-fat32"}:
             additions.extend(linux_block_file_recipe(host, suite.removeprefix("linux-"), backend=backend)
-                             for backend in ("luks", "luks1", "veracrypt"))
+                             for backend in LINUX_VAULTS)
         if suite in {'linux-ntfs', 'linux-exfat'}:
             filesystem = suite.removeprefix('linux-')
             additions.extend(linux_directory_lifecycle_recipe(host, backend, filesystem) for backend in DIRECTORY_ENGINES)
-            additions.extend(luks_device_recipe(host, filesystem, backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
+            additions.extend(luks_device_recipe(host, filesystem, backend=backend) for backend in LINUX_VAULTS)
         if suite in {'linux-hammer2', 'linux-zfs', 'linux-apfs'}:
             filesystem = suite.removeprefix('linux-')
-            for backend in ('luks', 'luks1', 'veracrypt'):
+            for backend in LINUX_VAULTS:
                 additions.extend((linux_block_file_recipe(host, filesystem, backend=backend),
                                   luks_device_recipe(host, filesystem, backend=backend)))
             additions.extend(linux_directory_lifecycle_recipe(host, backend, filesystem) for backend in DIRECTORY_ENGINES)
@@ -538,8 +525,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(gentoo_device_recipe() if host == "gentoo" else storage_case_recipe(host, DISTRIBUTION_CASES[host]))
             if host in UFS1_FILE_PACKAGES:
                 additions.extend(storage_case_recipe(host, 'V01', filesystem='ufs1', backend=backend)
-                                 for backend in ('luks', 'luks1', 'veracrypt'))
-                additions.extend(luks_device_recipe(host, 'ufs1', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
+                                 for backend in LINUX_VAULTS)
+                additions.extend(luks_device_recipe(host, 'ufs1', backend=backend) for backend in LINUX_VAULTS)
             additions.extend(linux_directory_lifecycle_recipe(host, backend, 'ufs1') for backend in DIRECTORY_ENGINES)
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])

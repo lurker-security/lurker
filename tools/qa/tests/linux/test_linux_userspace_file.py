@@ -59,7 +59,7 @@ class UserspaceFileTests(unittest.TestCase):
     def test_each_linux_host_has_distinct_recipes_for_all_stable_login_user_vaults(self):
         filesystems = ('btrfs', 'ext4', 'xfs', 'exfat', 'ntfs', 'fat32')
         keys = set()
-        for host, backend, filesystem in product(LINUX, ('luks1', 'luks', 'veracrypt'), filesystems):
+        for host, backend, filesystem in product(LINUX, ('luks', 'veracrypt'), filesystems):
             with self.subTest(host=host, backend=backend, filesystem=filesystem):
                 recipe = linux_userspace_file_recipe(host, filesystem, backend)
                 self.assertEqual(recipe['key'],
@@ -75,12 +75,12 @@ class UserspaceFileTests(unittest.TestCase):
                 self.assertEqual([step for step in steps if step.endswith('-resources-released')],
                                  ['write-resources-released', 'append-resources-released', 'verify-resources-released'])
                 keys.add(recipe['key'])
-        self.assertEqual(len(keys), 108)
+        self.assertEqual(len(keys), 72)
 
     def test_invalid_routes_do_not_create_recipes(self):
         for filesystem in ('apfs', 'ufs1', 'ufs2', 'hammer2', 'zfs', 'none'):
             with self.subTest(filesystem=filesystem), self.assertRaises(ValueError):
                 linux_userspace_file_recipe('archlinux', filesystem, 'luks')
-        for host, backend in (('freebsd', 'luks1'), ('archlinux', 'luks2'), ('archlinux', 'cryfs')):
+        for host, backend in (('freebsd', 'luks'), ('archlinux', 'luks2'), ('archlinux', 'cryfs')):
             with self.subTest(host=host, backend=backend), self.assertRaises(ValueError):
                 linux_userspace_file_recipe(host, 'btrfs', backend)

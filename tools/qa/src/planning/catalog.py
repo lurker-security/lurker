@@ -11,6 +11,7 @@ from lurker_lab.common.recipes.source_recipes import WORKSPACE, allowed_skips, a
 from lurker_lab.suites.schema import case_key, digest, fields, sequence, slug
 
 
+LINUX_VAULTS = ("luks", "veracrypt")
 DIMENSIONS = ("backend", "filesystem", "role", "source", "privilege", "frontend", "credential", "cipher", "variant")
 PILOT_IDS = ("B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01")
 CLI_ACTIONS = (

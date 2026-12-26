@@ -20,7 +20,7 @@ OPERATION = "linux-keyslot-payload"
 
 
 def keyslot_payload_recipe(host, backend):
-    if host not in LINUX or backend not in {"luks1", "luks"}:
+    if host not in LINUX or backend != "luks":
         raise ValueError("L01 mounted payload requires a Linux LUKS backend")
     dimensions = dict.fromkeys(DIMENSIONS, "none")
     dimensions.update(backend=backend, filesystem="ext4", role="container", source="file", privilege="privileged",

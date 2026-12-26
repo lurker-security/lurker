@@ -88,7 +88,7 @@ class PackagePlannerTests(unittest.TestCase):
                     self.assertEqual(row["key"].split("/")[7], "cli")
                     self.assertNotIn("/device/", row["key"])
             recipes = frozen["catalog"]["recipes"].values()
-            self.assertEqual(sum("not_applicable" in r["parameters"] for r in recipes), 29)
+            self.assertEqual(sum("not_applicable" in r["parameters"] for r in recipes), 26)
 
     def test_build_assignment_without_ssh_or_package_copy(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -139,8 +139,8 @@ class PackagePlannerTests(unittest.TestCase):
             rebuilt, rows = assigned_catalog(inventory["hosts"], {}, rules)
             self.assertEqual((rebuilt, rows), (frozen["catalog"], frozen["plan"]["plan"]))
             excluded = [r for r in rebuilt["recipes"].values() if "not_applicable" in r["parameters"]]
-            self.assertEqual(len(excluded), 29)
-            for rule, count in zip(rules, [4, 18, 5, 2]):
+            self.assertEqual(len(excluded), 26)
+            for rule, count in zip(rules, [4, 15, 5, 2]):
                 matched = [r for r in excluded if r["parameters"]["not_applicable"] == rule["reason"]]
                 self.assertEqual(len(matched), count)
                 self.assertEqual({r["host"] for r in matched}, set(rule["hosts"]))

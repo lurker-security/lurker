@@ -1,11 +1,11 @@
 """Freeze V01 for native Btrfs in regular LUKS or VeraCrypt files."""
 
-from lurker_lab.suites.planning.catalog import LINUX, assertion
+from lurker_lab.suites.planning.catalog import LINUX, LINUX_VAULTS, assertion
 from lurker_lab.suites.storage.storage_recipe import storage_smoke_recipe
 
 
 def linux_btrfs_lifecycle_recipe(host, identifier, *, backend):
-    if host not in LINUX or backend not in ("luks", "luks1", "veracrypt"):
+    if host not in LINUX or backend not in LINUX_VAULTS:
         raise ValueError("Btrfs storage requires an admitted format and native Linux host")
     recipe = storage_smoke_recipe(host, "S03")
     recipe.update(key=f"{host}/{identifier}/{backend}/btrfs/inner/file/mixed/cli/passphrase/aes/default",

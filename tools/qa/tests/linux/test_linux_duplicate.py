@@ -126,21 +126,6 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.assertEqual(observe.call_count, 4)
         self.assertEqual(set(self.parent.iterdir()), {self.image, sidecar})
 
-    def test_luks1_fixture_requires_its_own_duplicate_case(self):
-        self.fixture.claim['luks_format'] = 'luks1'
-        with self.assertRaisesRegex(ValueError, 'original open native file vault'):
-            self.run_case()
-        self.case.private_operation.assert_not_called()
-
-        self.case.recipe = linux_duplicate_recipe('debian', backend='luks1')
-        self.case.steps = self.case.recipe['assertions'][:len(self.case.steps)]
-        self.frontend.command_argv.side_effect = lambda _action, image, target: [
-            'lurker', 'mount', '--method', 'luks1', image, target]
-        self.run_case()
-        self.assertEqual([call.args[1][3] for call in self.case.private_operation.call_args_list], ['luks1', 'luks1'])
-        self.assertEqual(list(self.parent.iterdir()), [self.image])
-        self.assertFalse(self.fixture.uncertain)
-
     def test_dragonfly_hardlink_may_change_only_the_original_vnode_display_path(self):
         from lurker_lab.suites.storage.storage_duplicate_recipe import bsd_duplicate_recipe
 

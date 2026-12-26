@@ -81,26 +81,26 @@ article{padding:12px 8px}
 <header id="top"><strong>Lurker Test Suites</strong><span>Product catalog · 59 procedures · 11 build hosts</span></header>
 <main>
 <h1>Test case inventory</h1>
-<p class="intro">The plan has <strong>1,725 host assignments</strong>.
-1,696 are eligible and 29 are not applicable.
+<p class="intro">The plan has <strong>1,563 host assignments</strong>.
+1,537 are eligible and 26 are not applicable.
 The catalog also lists 136 disabled assignments for reference.</p>
 <p class="intro">Open a variant to see its case keys, exclusion reasons and checks in execution order.</p>
 <nav aria-label="Host coverage">
 <a href="#common">All hosts <span>55</span></a>
-<a href="#shared">Some hosts <span>177</span></a>
+<a href="#shared">Some hosts <span>150</span></a>
 <a href="#unique">One host <span>213</span></a>
 </nav>
 <div class="filters">
 <label>Search<input type="search" id="search" autocomplete="off" placeholder="Case, method or filesystem"></label>
 <label>Host<select id="host"><option value="">All hosts</option>
-<option value="archlinux">Arch Linux (207)</option><option value="debian">Debian (207)</option><option value="ubuntu">Ubuntu (207)</option><option value="fedora">Fedora (207)</option><option value="opensuse">openSUSE (207)</option><option value="gentoo">Gentoo (207)</option><option value="freebsd">FreeBSD (167)</option><option value="netbsd">NetBSD (100)</option><option value="openbsd">OpenBSD (111)</option><option value="dragonflybsd">DragonFly BSD (102)</option><option value="macos">macOS (139)</option></select></label>
+<option value="archlinux">Arch Linux (180)</option><option value="debian">Debian (180)</option><option value="ubuntu">Ubuntu (180)</option><option value="fedora">Fedora (180)</option><option value="opensuse">openSUSE (180)</option><option value="gentoo">Gentoo (180)</option><option value="freebsd">FreeBSD (167)</option><option value="netbsd">NetBSD (100)</option><option value="openbsd">OpenBSD (111)</option><option value="dragonflybsd">DragonFly BSD (102)</option><option value="macos">macOS (139)</option></select></label>
 <label>Test group<select id="group"><option value="">All groups</option>
 <option value="cli-vault">CLI · Vaults and reference filesystems</option><option value="cli-filesystem">CLI · Other vault filesystems</option><option value="cli-directory">CLI · Directory encryption</option><option value="cli-file">CLI · File encryption</option><option value="cli-platform">CLI · Platform features</option><option value="cli-options">CLI · Actions, options and arguments</option><option value="cli-recovery">CLI · Recovery, credentials and persistence</option><option value="desktop-ui">Desktop · Windows, controls and rendering</option><option value="desktop-features">Desktop · Features and interoperability</option><option value="desktop-helper">Desktop · Helper integration</option></select></label>
 <label>Assignment status<select id="status">
 <option value="">All assignments</option>
-<option value="planned">Planned (1,725)</option>
-<option value="eligible">Eligible (1,696)</option>
-<option value="excluded">Not applicable (29)</option>
+<option value="planned">Planned (1,563)</option>
+<option value="eligible">Eligible (1,537)</option>
+<option value="excluded">Not applicable (26)</option>
 <option value="disabled">Disabled (136)</option></select></label>
 <button type="button" id="reset">Reset</button>
 </div>
@@ -847,7 +847,7 @@ The catalog also lists 136 disabled assignments for reference.</p>
 </details>
 </section>
 <section id="shared">
-<div class="heading"><h2>Some hosts</h2><small>177 variants</small></div>
+<div class="heading"><h2>Some hosts</h2><small>150 variants</small></div>
 <details data-key="E11/gnupg/none/none/file/mixed/cli/passphrase/none/missing-dependency">
 <summary><b>E11</b><strong>Missing external dependency</strong>
 <span>gnupg · passphrase · missing-dependency</span>
@@ -898,32 +898,6 @@ The catalog also lists 136 disabled assignments for reference.</p>
 <strong>CLI · Platform features</strong>
 <small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 15 checks</small>
 <code data-host="archlinux">archlinux/L01/luks/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code><code data-host="debian">debian/L01/luks/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code><code data-host="fedora">fedora/L01/luks/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code><code data-host="gentoo">gentoo/L01/luks/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code><code data-host="opensuse">opensuse/L01/luks/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code><code data-host="ubuntu">ubuntu/L01/luks/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code></article>
-</div>
-</details>
-<details data-key="L01/luks1/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload">
-<summary><b>L01</b><strong>LUKS credential slots</strong>
-<span>luks1 · ext4 · keyfile · aes · mounted-payload</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Add a second LUKS key. Open the vault with each key. Remove the first key.</p>
-<p><strong>Expected result</strong> &nbsp;The removed key must fail. The second key must still give access to the original data.</p>
-<article data-group="cli-platform" data-check="50" data-status="eligible">
-<strong>CLI · Platform features</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 11 checks</small>
-<code data-host="archlinux">archlinux/L01/luks1/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload</code><code data-host="debian">debian/L01/luks1/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload</code><code data-host="fedora">fedora/L01/luks1/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload</code><code data-host="gentoo">gentoo/L01/luks1/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload</code><code data-host="opensuse">opensuse/L01/luks1/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload</code><code data-host="ubuntu">ubuntu/L01/luks1/ext4/container/file/privileged/cli/keyfile/aes/mounted-payload</code></article>
-</div>
-</details>
-<details data-key="L01/luks1/none/container/file/login-user/cli/keyfile/aes/file-header-controls">
-<summary><b>L01</b><strong>LUKS credential slots</strong>
-<span>luks1 · keyfile · aes · file-header-controls</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Add a second LUKS key. Open the vault with each key. Remove the first key.</p>
-<p><strong>Expected result</strong> &nbsp;The removed key must fail. The second key must still give access to the original data.</p>
-<article data-group="cli-platform" data-check="51" data-status="eligible">
-<strong>CLI · Platform features</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 15 checks</small>
-<code data-host="archlinux">archlinux/L01/luks1/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code><code data-host="debian">debian/L01/luks1/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code><code data-host="fedora">fedora/L01/luks1/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code><code data-host="gentoo">gentoo/L01/luks1/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code><code data-host="opensuse">opensuse/L01/luks1/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code><code data-host="ubuntu">ubuntu/L01/luks1/none/container/file/login-user/cli/keyfile/aes/file-header-controls</code></article>
 </div>
 </details>
 <details data-key="L02/veracrypt/ext4/container/file/mixed/cli/keyfile/aes/cross-mode">
@@ -1173,19 +1147,6 @@ The catalog also lists 136 disabled assignments for reference.</p>
 <strong>CLI · Recovery, credentials and persistence</strong>
 <small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 124 checks</small>
 <code data-host="archlinux">archlinux/R08/luks/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="debian">debian/R08/luks/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="fedora">fedora/R08/luks/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="gentoo">gentoo/R08/luks/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="opensuse">opensuse/R08/luks/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="ubuntu">ubuntu/R08/luks/btrfs/inner/file/mixed/cli/keyfile/aes/default</code></article>
-</div>
-</details>
-<details data-key="R08/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default">
-<summary><b>R08</b><strong>Binary keyfile identity</strong>
-<span>luks1 · btrfs · keyfile · aes</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Use a binary key file, a copy and a changed copy.</p>
-<p><strong>Expected result</strong> &nbsp;The original and its copy must work. The changed file must fail and preserve the ciphertext.</p>
-<article data-group="cli-recovery" data-check="63" data-status="eligible">
-<strong>CLI · Recovery, credentials and persistence</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 124 checks</small>
-<code data-host="archlinux">archlinux/R08/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="debian">debian/R08/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="fedora">fedora/R08/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="gentoo">gentoo/R08/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="opensuse">opensuse/R08/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="ubuntu">ubuntu/R08/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code></article>
 </div>
 </details>
 <details data-key="R08/veracrypt/btrfs/inner/file/mixed/cli/keyfile/aes/default">
@@ -1511,180 +1472,6 @@ The catalog also lists 136 disabled assignments for reference.</p>
 <small><span>Arch Linux, Fedora, openSUSE</span> · 120 checks</small>
 <p><strong>NOT APPLICABLE</strong> · OpenZFS is unavailable for the installed kernel.</p>
 <code data-host="archlinux">archlinux/V01/luks/zfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks/zfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks/zfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/btrfs/inner/file/login-user/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · btrfs · passphrase · aes · login-user</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-vault" data-check="78" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 84 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/btrfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/btrfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/btrfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/btrfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/btrfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/btrfs/inner/file/login-user/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · btrfs · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-vault" data-check="79" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 119 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/exfat/inner/file/login-user/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · exfat · passphrase · aes · login-user</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="78" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 84 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/exfat/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/exfat/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/exfat/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/exfat/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/exfat/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/exfat/inner/file/login-user/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/exfat/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · exfat · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="80" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 119 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/exfat/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/exfat/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/exfat/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/exfat/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/exfat/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/exfat/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/ext4/inner/file/login-user/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · ext4 · passphrase · aes · login-user</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="78" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 84 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/ext4/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/ext4/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/ext4/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/ext4/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/ext4/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/ext4/inner/file/login-user/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/ext4/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · ext4 · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="81" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 119 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/ext4/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/ext4/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/ext4/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/ext4/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/ext4/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/ext4/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/fat32/inner/file/login-user/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · fat32 · passphrase · aes · login-user</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="78" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 84 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/fat32/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/fat32/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/fat32/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/fat32/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/fat32/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/fat32/inner/file/login-user/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/fat32/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · fat32 · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="82" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 119 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/fat32/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/fat32/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/fat32/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/fat32/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/fat32/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/fat32/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/ntfs/inner/file/login-user/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · ntfs · passphrase · aes · login-user</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="78" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 84 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/ntfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/ntfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/ntfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/ntfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/ntfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/ntfs/inner/file/login-user/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/ntfs/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · ntfs · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="83" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 124 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/ntfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/ntfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/ntfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/ntfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/ntfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/ntfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/xfs/inner/file/login-user/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · xfs · passphrase · aes · login-user</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="78" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 84 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/xfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/xfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/xfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/xfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/xfs/inner/file/login-user/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/xfs/inner/file/login-user/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/xfs/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · xfs · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="84" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 119 checks</small>
-<code data-host="archlinux">archlinux/V01/luks1/xfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V01/luks1/xfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/xfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/xfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/xfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/xfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V01/luks1/zfs/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V01</b><strong>File vault lifecycle</strong>
-<span>luks1 · zfs · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Create a vault file. Mount it, write data, close it and open it again.</p>
-<p><strong>Expected result</strong> &nbsp;Check the filesystem, access rights and file contents. Check that close releases the mount.</p>
-<article data-group="cli-filesystem" data-check="85" data-status="eligible">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Debian, Gentoo, Ubuntu</span> · 120 checks</small>
-<code data-host="debian">debian/V01/luks1/zfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V01/luks1/zfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V01/luks1/zfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-<article data-group="cli-filesystem" data-check="85" data-status="excluded">
-<strong>CLI · Other vault filesystems</strong>
-<small><span>Arch Linux, Fedora, openSUSE</span> · 120 checks</small>
-<p><strong>NOT APPLICABLE</strong> · OpenZFS is unavailable for the installed kernel.</p>
-<code data-host="archlinux">archlinux/V01/luks1/zfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V01/luks1/zfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V01/luks1/zfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
 </div>
 </details>
 <details data-key="V01/veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default">
@@ -2343,19 +2130,6 @@ The catalog also lists 136 disabled assignments for reference.</p>
 <code data-host="archlinux">archlinux/V04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
 </div>
 </details>
-<details data-key="V04/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V04</b><strong>Wrong credential</strong>
-<span>luks1 · btrfs · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Try to open the vault or directory with an incorrect credential. Repeat with the correct credential.</p>
-<p><strong>Expected result</strong> &nbsp;The first request leaves no new mount. The second request gives access to the original data.</p>
-<article data-group="cli-vault" data-check="94" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 122 checks</small>
-<code data-host="archlinux">archlinux/V04/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V04/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V04/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V04/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V04/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V04/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
 <details data-key="V04/veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default">
 <summary><b>V04</b><strong>Wrong credential</strong>
 <span>veracrypt · btrfs · passphrase · aes · login-user</span>
@@ -2458,19 +2232,6 @@ The catalog also lists 136 disabled assignments for reference.</p>
 <strong>CLI · Vaults and reference filesystems</strong>
 <small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 127 checks</small>
 <code data-host="archlinux">archlinux/V05/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V05/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V05/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V05/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V05/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V05/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V05/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V05</b><strong>Duplicate mount</strong>
-<span>luks1 · btrfs · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Try to open a mounted source a second time. Include the specified alias.</p>
-<p><strong>Expected result</strong> &nbsp;The second open must fail. The first mount must keep its identity and data.</p>
-<article data-group="cli-vault" data-check="97" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 127 checks</small>
-<code data-host="archlinux">archlinux/V05/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V05/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V05/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V05/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V05/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V05/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
 </div>
 </details>
 <details data-key="V05/veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default">
@@ -2577,19 +2338,6 @@ The catalog also lists 136 disabled assignments for reference.</p>
 <code data-host="archlinux">archlinux/V06/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V06/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V06/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V06/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V06/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V06/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
 </div>
 </details>
-<details data-key="V06/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V06</b><strong>Busy close</strong>
-<span>luks1 · btrfs · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Keep a process in the mount. Request a normal close. Release the process and close again.</p>
-<p><strong>Expected result</strong> &nbsp;The busy mount stays open. The last close releases it.</p>
-<article data-group="cli-vault" data-check="100" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 124 checks</small>
-<code data-host="archlinux">archlinux/V06/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V06/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V06/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V06/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V06/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V06/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
 <details data-key="V06/veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default">
 <summary><b>V06</b><strong>Busy close</strong>
 <span>veracrypt · btrfs · passphrase · aes · login-user</span>
@@ -2692,19 +2440,6 @@ The catalog also lists 136 disabled assignments for reference.</p>
 <strong>CLI · Vaults and reference filesystems</strong>
 <small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 11 checks</small>
 <code data-host="archlinux">archlinux/V07/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V07/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V07/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V07/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V07/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V07/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V07/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V07</b><strong>Protected destination</strong>
-<span>luks1 · btrfs · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Request creation at an existing file or directory without permission to replace it.</p>
-<p><strong>Expected result</strong> &nbsp;Lurker must refuse creation and preserve the original object.</p>
-<article data-group="cli-vault" data-check="103" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 11 checks</small>
-<code data-host="archlinux">archlinux/V07/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V07/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V07/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V07/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V07/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V07/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
 </div>
 </details>
 <details data-key="V07/veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default">
@@ -2891,84 +2626,6 @@ The catalog also lists 136 disabled assignments for reference.</p>
 <strong>CLI · Vaults and reference filesystems</strong>
 <small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 12 checks</small>
 <code data-host="archlinux">archlinux/V09/luks/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code><code data-host="debian">debian/V09/luks/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code><code data-host="fedora">fedora/V09/luks/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code><code data-host="gentoo">gentoo/V09/luks/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code><code data-host="opensuse">opensuse/V09/luks/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code><code data-host="ubuntu">ubuntu/V09/luks/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code></article>
-</div>
-</details>
-<details data-key="V09/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default">
-<summary><b>V09</b><strong>Encryption metadata</strong>
-<span>luks1 · btrfs · keyfile · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Inspect the encryption settings of a new vault file or directory.</p>
-<p><strong>Expected result</strong> &nbsp;Compare the stored settings with the required encryption profile.</p>
-<article data-group="cli-vault" data-check="107" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 13 checks</small>
-<code data-host="archlinux">archlinux/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="debian">debian/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="fedora">fedora/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="gentoo">gentoo/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="opensuse">opensuse/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code><code data-host="ubuntu">ubuntu/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/aes/default</code></article>
-</div>
-</details>
-<details data-key="V09/luks1/btrfs/inner/file/mixed/cli/keyfile/serpent/default">
-<summary><b>V09</b><strong>Encryption metadata</strong>
-<span>luks1 · btrfs · keyfile · serpent · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Inspect the encryption settings of a new vault file or directory.</p>
-<p><strong>Expected result</strong> &nbsp;Compare the stored settings with the required encryption profile.</p>
-<article data-group="cli-vault" data-check="107" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 13 checks</small>
-<code data-host="archlinux">archlinux/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/serpent/default</code><code data-host="debian">debian/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/serpent/default</code><code data-host="fedora">fedora/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/serpent/default</code><code data-host="gentoo">gentoo/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/serpent/default</code><code data-host="opensuse">opensuse/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/serpent/default</code><code data-host="ubuntu">ubuntu/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/serpent/default</code></article>
-</div>
-</details>
-<details data-key="V09/luks1/btrfs/inner/file/mixed/cli/keyfile/twofish/default">
-<summary><b>V09</b><strong>Encryption metadata</strong>
-<span>luks1 · btrfs · keyfile · twofish · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Inspect the encryption settings of a new vault file or directory.</p>
-<p><strong>Expected result</strong> &nbsp;Compare the stored settings with the required encryption profile.</p>
-<article data-group="cli-vault" data-check="107" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 13 checks</small>
-<code data-host="archlinux">archlinux/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/twofish/default</code><code data-host="debian">debian/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/twofish/default</code><code data-host="fedora">fedora/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/twofish/default</code><code data-host="gentoo">gentoo/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/twofish/default</code><code data-host="opensuse">opensuse/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/twofish/default</code><code data-host="ubuntu">ubuntu/V09/luks1/btrfs/inner/file/mixed/cli/keyfile/twofish/default</code></article>
-</div>
-</details>
-<details data-key="V09/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V09</b><strong>Encryption metadata</strong>
-<span>luks1 · btrfs · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Inspect the encryption settings of a new vault file or directory.</p>
-<p><strong>Expected result</strong> &nbsp;Compare the stored settings with the required encryption profile.</p>
-<article data-group="cli-vault" data-check="108" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 12 checks</small>
-<code data-host="archlinux">archlinux/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V09/luks1/btrfs/inner/file/mixed/cli/passphrase/serpent/default">
-<summary><b>V09</b><strong>Encryption metadata</strong>
-<span>luks1 · btrfs · passphrase · serpent · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Inspect the encryption settings of a new vault file or directory.</p>
-<p><strong>Expected result</strong> &nbsp;Compare the stored settings with the required encryption profile.</p>
-<article data-group="cli-vault" data-check="108" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 12 checks</small>
-<code data-host="archlinux">archlinux/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/serpent/default</code><code data-host="debian">debian/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/serpent/default</code><code data-host="fedora">fedora/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/serpent/default</code><code data-host="gentoo">gentoo/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/serpent/default</code><code data-host="opensuse">opensuse/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/serpent/default</code><code data-host="ubuntu">ubuntu/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/serpent/default</code></article>
-</div>
-</details>
-<details data-key="V09/luks1/btrfs/inner/file/mixed/cli/passphrase/twofish/default">
-<summary><b>V09</b><strong>Encryption metadata</strong>
-<span>luks1 · btrfs · passphrase · twofish · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Inspect the encryption settings of a new vault file or directory.</p>
-<p><strong>Expected result</strong> &nbsp;Compare the stored settings with the required encryption profile.</p>
-<article data-group="cli-vault" data-check="108" data-status="eligible">
-<strong>CLI · Vaults and reference filesystems</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 12 checks</small>
-<code data-host="archlinux">archlinux/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code><code data-host="debian">debian/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code><code data-host="fedora">fedora/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code><code data-host="gentoo">gentoo/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code><code data-host="opensuse">opensuse/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code><code data-host="ubuntu">ubuntu/V09/luks1/btrfs/inner/file/mixed/cli/passphrase/twofish/default</code></article>
 </div>
 </details>
 <details data-key="V09/veracrypt/btrfs/inner/file/login-user/cli/keyfile/aes/default">
@@ -3268,19 +2925,6 @@ The catalog also lists 136 disabled assignments for reference.</p>
 <strong>CLI · Recovery, credentials and persistence</strong>
 <small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 99 checks</small>
 <code data-host="archlinux">archlinux/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V10/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
-</div>
-</details>
-<details data-key="V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default">
-<summary><b>V10</b><strong>Reopen after normal reboot</strong>
-<span>luks1 · btrfs · passphrase · aes · mixed</span>
-<small>6 hosts</small></summary>
-<div class="body">
-<p><strong>Action</strong> &nbsp;Restart the assigned guest with the test vault or directory open. Open it after restart.</p>
-<p><strong>Expected result</strong> &nbsp;Check for a new boot and verify the saved file hashes.</p>
-<article data-group="cli-recovery" data-check="112" data-status="eligible">
-<strong>CLI · Recovery, credentials and persistence</strong>
-<small><span>Arch Linux, Debian, Fedora, Gentoo, openSUSE, Ubuntu</span> · 99 checks</small>
-<code data-host="archlinux">archlinux/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="debian">debian/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="fedora">fedora/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="gentoo">gentoo/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="opensuse">opensuse/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code><code data-host="ubuntu">ubuntu/V10/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default</code></article>
 </div>
 </details>
 <details data-key="V10/veracrypt/btrfs/inner/file/mixed/cli/passphrase/aes/default">

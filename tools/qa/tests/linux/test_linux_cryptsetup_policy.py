@@ -65,7 +65,6 @@ class CryptsetupOptionPolicyControls(unittest.TestCase):
     def test_explicit_profiles_preserve_the_exact_required_format_options(self):
         switches = [b'-v', b'--use-urandom', b'--batch-mode', b'--verify-passphrase']
         for backend, cipher, version, options in (
-                ('luks1', 'serpent', b'luks1', [b'--pbkdf', b'pbkdf2', b'--hash', b'sha512', b'-i', b'10000']),
                 ('luks', 'serpent', b'luks2', [b'--pbkdf', b'argon2id', b'--pbkdf-memory', b'2097152',
                                              b'--pbkdf-parallel', b'4', b'-i', b'10000']),
                 ('luks', 'twofish', b'luks2', [b'--pbkdf', b'argon2id', b'--pbkdf-memory', b'1048576',
@@ -84,7 +83,7 @@ class CryptsetupOptionPolicyControls(unittest.TestCase):
         argv = [self.arguments[0], b'open', b'--type', b'luks2', b'--disable-external-tokens', b'--perf-no_read_workqueue',
                 b'--perf-no_write_workqueue', b'--perf-submit_from_crypt_cpus', self.stage.encode(), b'lurker_image']
         self.assertTrue(cryptsetup_create_policy(argv, self.stage, 'initialize', profile=profile)['twofish_performance_flags'])
-        for command, selected in ((argv[:5] + argv[6:], profile), (argv, profile | {'backend': 'luks1'})):
+        for command, selected in ((argv[:5] + argv[6:], profile), (argv, profile | {'cipher': 'aes'})):
             with self.assertRaises(ValueError):
                 cryptsetup_create_policy(command, self.stage, 'initialize', profile=selected)
 

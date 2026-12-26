@@ -3,7 +3,7 @@
 from itertools import product
 
 from lurker_lab.common.inventory import HOST_IDS
-from .catalog import LINUX
+from .catalog import LINUX, LINUX_VAULTS
 
 
 FILESYSTEMS = ("ext4", "btrfs", "xfs", "apfs", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs")
@@ -15,9 +15,9 @@ FILE_BACKING = ("file-backed-dir",)
 # variant. The profile declares the cases independently of host capabilities.
 DISK_SCOPE = {
     "linux": (
-        (("luks", "luks1", "veracrypt"), DISK_SOURCES, FILESYSTEMS, "mixed", "default"),
-        (("luks", "luks1", "veracrypt"), ("file",), ("fat32",), "mixed", "default"),
-        (("luks", "luks1", "veracrypt"), ("file",), ("btrfs", "ext4", "xfs", "ntfs", "exfat", "fat32"), "login-user", "default"),
+        (LINUX_VAULTS, DISK_SOURCES, FILESYSTEMS, "mixed", "default"),
+        (LINUX_VAULTS, ("file",), ("fat32",), "mixed", "default"),
+        (LINUX_VAULTS, ("file",), ("btrfs", "ext4", "xfs", "ntfs", "exfat", "fat32"), "login-user", "default"),
     ),
     "freebsd": (
         (("geli", "veracrypt"), DISK_SOURCES, ("ext4", "btrfs", "xfs", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs"), "mixed", "default"),
@@ -52,7 +52,7 @@ DIRECTORY_SCOPE = {
 }
 READER_SCOPE = {"freebsd": ("apfs",), "openbsd": ("ext4", "xfs", "apfs")}
 DEFAULT_FILE_ROUTES = {
-    "linux": (("luks", "btrfs"), ("luks1", "btrfs"), ("veracrypt", "btrfs")),
+    "linux": (("luks", "btrfs"), ("veracrypt", "btrfs")),
     "freebsd": (("geli", "ufs2"), ("veracrypt", "ufs2")),
     "netbsd": (("cgd", "ufs2"),),
     "openbsd": (("softraid", "ufs2"), ("veracrypt", "ufs2")),

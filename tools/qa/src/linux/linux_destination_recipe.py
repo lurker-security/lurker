@@ -5,7 +5,6 @@ from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 
 LINUX_DESTINATION_ROUTES = (
     ("luks", "mixed"),
-    ("luks1", "mixed"),
     ("veracrypt", "mixed"),
     ("veracrypt", "login-user"),
 )

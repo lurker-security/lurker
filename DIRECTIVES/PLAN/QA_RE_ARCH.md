@@ -75,7 +75,7 @@ Keep the resource manager inside the executor.
 
 Test the installed Lurker CLI on macOS, six Linux distributions and
 four BSD systems. Use the [support catalog](../SPECS/CATALOGS/README.md)
-to define coverage for each platform.
+to define coverage. Test LUKS1 only on DragonFly BSD.
 
 | Scope | Status |
 | --- | --- |

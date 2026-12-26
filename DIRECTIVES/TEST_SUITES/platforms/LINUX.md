@@ -16,8 +16,8 @@ and stock drivers. Include ZFS where OpenZFS is available.
 
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
-| V01 | Privileged LUKS2 (`luks`), LUKS1 and VeraCrypt on files and assigned devices | ext4, btrfs, xfs, ntfs, exfat, zfs |
-| V01 | Login-user VeraCrypt on regular files | btrfs, ext4, xfs, ntfs, exfat, fat32 |
+| V01 | Privileged LUKS2 (`luks`) and VeraCrypt on files | btrfs, ext4, xfs, ntfs, exfat, fat32, zfs |
+| V01 | Login-user LUKS2 and VeraCrypt on regular files | btrfs, ext4, xfs, ntfs, exfat, fat32 |
 | V02 | gocryptfs, CryFS and Cryptomator on plain scratch filesystems | ext4, btrfs, xfs, ntfs, exfat, zfs |
 
 For privileged V01 files and plain V02 backings, select `ntfs3` first.
@@ -34,14 +34,14 @@ use disposable images or their loop devices. Apply V01 with the kernel
 backends and V02 on plain backing only where the release enables UFS1,
 UFS2 or HAMMER2. Keep APFS writes disabled.
 
-Use Btrfs for the default fixtures. Test each LUKS and VeraCrypt cipher with a password and a binary keyfile.
+Use Btrfs for the default fixtures. Test each LUKS2 and VeraCrypt cipher with a password and a binary keyfile.
 Use a password and the fixed profile for each directory engine.
 
 ## Linux regressions
 
 | ID | Procedure | Required result |
 | --- | --- | --- |
-| L01 | Run `metadataDump --json`, `addKey` and `removeKey` on LUKS1 and LUKS2. Try an occupied slot, wrong survivor credential and last usable slot. | Only authorized changes occur. Each surviving slot opens the same data. A removed credential fails. Preserve the cipher and KDF profile. |
+| L01 | Run `metadataDump --json`, `addKey` and `removeKey` on LUKS2. Try an occupied slot, wrong survivor credential and last usable slot. | Only authorized changes occur. Each surviving slot opens the same data. A removed credential fails. Preserve the cipher and KDF profile. |
 | L02 | Open one VeraCrypt file across privileged and login-user modes. Use `open --no-mount` as the login user. Check the raw mount and the absence of a filesystem mount. Close by source. Run the simultaneous-open control. Require exit 1 and a source conflict for the rejected open. Hide the kernel backing path in a root-only directory and try its hard link and an independent login-owned file on a filesystem with leases. | Only one owner obtains the source, including through the hard link. The independent file creates and mounts. Both modes reopen the original sequentially. Verify bytes and the loop backing device/inode before release. |
 | L03 | Exercise `--force` on a closed test file and on an attached file. Test password and binary keyfile routes. | Replacement publishes only after successful creation. Refusal preserves the attached source and mount. |
 | L05 | For experimental UFS2, run the namespace sequence separately through LUKS2 and each directory engine on plain UFS2. | Each unlink, rename, directory listing and normal close succeeds. The driver exits normally. All five reopened hashes match. |

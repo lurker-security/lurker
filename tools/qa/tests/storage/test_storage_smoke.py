@@ -95,10 +95,6 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         root='/srv/build/lurker/protected/lab/storage-fixtures/'+'c'*32
         claim={'source_parent':root+'/source','source_parent_identity':{},'image':root+'/source/image',
                'mountpoint':root+'/mnt','mountpoint_identity':{},'source':None,'profile':None}
-        if case.recipe['parameters']['profile']['backend']=='luks1':
-            claim['luks_format']='luks1'
-            profile={'format':'luks1','cipher':'aes-xts-plain64','key_bits':512,'kdf':'pbkdf2',
-                     'kdf_hash':'sha512','sector_bytes':512,'keyslots':1,'payload_bytes':520093696}
         if ufs2_driver_sha256 is not None:
             claim['filesystem']={'type':'ufs2','driver_sha256':ufs2_driver_sha256}
         elif case.recipe["parameters"]["profile"]["filesystem"] in ("ext4", "xfs"):
@@ -244,9 +240,6 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
     def test_btrfs_observations_use_the_final_reopen_before_normal_release(self):
         self.check_btrfs_lifecycle('luks')
 
-    def test_luks1_creates_explicitly_and_reopens_through_auto_discovery(self):
-        self.check_btrfs_lifecycle('luks1')
-
     def check_btrfs_lifecycle(self, backend):
         case = self.make_case('V01', backend=backend)
         account = SimpleNamespace(pw_uid=65534)
@@ -272,8 +265,6 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ('PASS', 'clean', 'retire'))
         commands = {step['id']: step['argv'] for step in case.steps if step['id'] in {
             'create-completed', 'open-write-completed', 'open-append-completed', 'open-verify-completed'}}
-        if backend == 'luks1':
-            self.assertEqual(commands['create-completed'][2:6], ['--method', 'luks1', '--cipher', 'aes'])
         self.assertEqual(commands['open-write-completed'][2:4], ['--method', 'luks2' if backend == 'luks' else backend])
         for phase in ('append', 'verify'):
             self.assertNotIn('--method', commands[f'open-{phase}-completed'])
@@ -335,12 +326,6 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
 
     def test_xfs_checks_payload_and_access_on_the_original_mounted_device(self):
         self.check_native_filesystem("xfs")
-
-    def test_luks1_ext4_checks_payload_and_access_on_the_original_mounted_device(self):
-        self.check_native_filesystem("ext4", "luks1")
-
-    def test_luks1_xfs_checks_payload_and_access_on_the_original_mounted_device(self):
-        self.check_native_filesystem("xfs", "luks1")
 
     def check_native_filesystem(self, selected_filesystem, backend="luks"):
         case = self.make_case("V01", filesystem=selected_filesystem, backend=backend)

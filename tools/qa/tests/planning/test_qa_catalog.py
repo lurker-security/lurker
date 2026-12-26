@@ -86,7 +86,7 @@ class PermissionSelection(unittest.TestCase):
         catalog, rows = assigned_catalog(hosts, {})
         reboots = [row for row in rows if row["id"] == "V10"]
         self.assertEqual({row["host"] for row in reboots}, enabled)
-        self.assertEqual(len(reboots), 11)
+        self.assertEqual(len(reboots), 10)
         self.assertEqual({row["host"] for row in rows if row["id"] == "V04"}, set(HOST_IDS))
         self.assertTrue(all(list(required_permissions(catalog["recipes"][row["recipe_sha256"]])) == ["allow_reboot"] for row in reboots))
 
@@ -97,7 +97,7 @@ class PermissionSelection(unittest.TestCase):
         from collections import Counter
         reboots = Counter(r["host"] for r in catalog["recipes"].values()
                           if "allow_reboot" in required_permissions(r))
-        self.assertEqual(reboots, {**dict.fromkeys(LINUX, 6), "freebsd": 5, "netbsd": 2,
+        self.assertEqual(reboots, {**dict.fromkeys(LINUX, 5), "freebsd": 5, "netbsd": 2,
                                    "openbsd": 3, "dragonflybsd": 2})
         self.assertEqual({row["host"] for row in rows if row["id"] == "V01"}, set(HOST_IDS))
         for host in hosts.values():
@@ -309,7 +309,7 @@ class PackageOnlyCatalog(unittest.TestCase):
         _, rows = qa_catalog(reboot_hosts=set())
         keys = [r["key"] for r in rows]
         self.assertNotIn("N04", {r["id"] for r in rows})
-        for route in ("debian/V01/luks1/fat32", "ubuntu/V01/luks/ext4/inner/file/login-user",
+        for route in ("debian/V01/luks/fat32", "ubuntu/V01/luks/ext4/inner/file/login-user",
                       "netbsd/V01/cgd/hammer2", "freebsd/V02/pefs", "openbsd/V03/veracrypt/ext4"):
             with self.subTest(route=route), self.assertRaisesRegex(ValueError, "coverage"):
                 verify_coverage([key for key in keys if not key.startswith(route)], HOST_IDS)

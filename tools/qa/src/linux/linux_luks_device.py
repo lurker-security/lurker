@@ -32,7 +32,7 @@ from lurker_lab.suites.storage.storage_smoke import storage_default_backend_matc
 
 OPERATION = 'linux-luks-device'
 PHASES = ('write', 'append', 'verify')
-FORMATS = {'luks': 'luks2', 'luks1': 'luks1', 'veracrypt': 'tcrypt'}
+FORMATS = {'luks': 'luks2', 'veracrypt': 'tcrypt'}
 OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features, 'xfs': observe_xfs_features,
                     'exfat': observe_exfat_features, 'ntfs': observe_ntfs_features, 'ufs1': observe_ufs1_features,
                     'ufs2': observe_ufs2_features, 'hammer2': observe_hammer2_features, 'zfs': observe_zfs_features,

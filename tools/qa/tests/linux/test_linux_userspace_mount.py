@@ -23,7 +23,6 @@ class PrivateMountTests(unittest.TestCase):
 
     def fixture(self, backend='luks', filesystem='ext4', driver='ext4'):
         provider, raw, name = {'luks': ('luks2_v1', 'raw', 'lurker-luks'),
-                               'luks1': ('luks1_v1', 'raw', 'lurker-luks'),
                                'veracrypt': ('veracrypt4', 'raw/.veracrypt_aux_mnt1', 'veracrypt')}[backend]
         self.vault.provider = mounts.PROVIDERS[backend]
         self.vault.filesystem_name = filesystem
@@ -51,7 +50,7 @@ class PrivateMountTests(unittest.TestCase):
         return mounts.login_session(self.vault, self.rows)
 
     def test_session_matches_the_provider_and_the_native_filesystem(self):
-        for backend in ('veracrypt', 'luks1', 'luks'):
+        for backend in ('veracrypt', 'luks'):
             for fs, native in (('xfs', 'xfs'), ('fat32', 'vfat'), ('ntfs', 'ntfs3')):
                 with self.subTest(backend=backend, fs=fs):
                     self.fixture(backend, fs, native)
@@ -61,7 +60,7 @@ class PrivateMountTests(unittest.TestCase):
                     self.assertEqual(len(session['workers']), 1 if backend == 'veracrypt' else 2)
 
     def test_changed_session_or_reused_worker_fails(self):
-        for key, value in (('owner_uid', self.uid + 1), ('version', 1), ('provider', 'luks1_v1'),
+        for key, value in (('owner_uid', self.uid + 1), ('version', 1), ('provider', 'other'),
                            ('source_inode', 4), ('readonly', True), ('raw_mount_id', 45),
                            ('filesystem', 'exfat'), ('crypto_process', {'pid': 18, 'start_time': 910})):
             self.fixture()

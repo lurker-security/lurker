@@ -10,14 +10,18 @@ from lurker_lab.suites.planning.qualification_scope import (
 from lurker_lab.suites.schema import case_key
 
 
+TEST_BACKENDS = {family: set(methods) for family, methods in BACKENDS.items()}
+TEST_BACKENDS["linux"] = {"luks", "veracrypt", "cryfs", "cryptomator", "gocryptfs"}
+
+
 class QualificationStorageScopeTests(unittest.TestCase):
     def test_dragonfly_stable_package_excludes_pending_directory_engines(self):
         self.assertEqual(set(BACKENDS["dragonflybsd"]), {"luks1", "veracrypt"})
 
     def test_expands_both_storage_layers_and_all_reader_rows_on_each_profile(self):
         expected = {
-            "archlinux": (81, 30, 0), "debian": (81, 30, 0), "fedora": (81, 30, 0),
-            "gentoo": (81, 30, 0), "opensuse": (81, 30, 0), "ubuntu": (81, 30, 0),
+            "archlinux": (54, 30, 0), "debian": (54, 30, 0), "fedora": (54, 30, 0),
+            "gentoo": (54, 30, 0), "opensuse": (54, 30, 0), "ubuntu": (54, 30, 0),
             "freebsd": (36, 26, 1), "netbsd": (16, 6, 0), "openbsd": (16, 3, 3),
             "dragonflybsd": (21, 0, 0), "macos": (17, 18, 0),
         }
@@ -68,8 +72,8 @@ class QualificationStorageScopeTests(unittest.TestCase):
                 parts = [case_key(key) for key in keys]
                 for identifier in ("V04", "V05", "V06", "V07"):
                     cases = [p for p in parts if p[1] == identifier]
-                    self.assertEqual({p[2] for p in cases}, set(BACKENDS[family]))
-                    self.assertEqual(len(cases), len(BACKENDS[family]) + (family == "linux"))
+                    self.assertEqual({p[2] for p in cases}, TEST_BACKENDS[family])
+                    self.assertEqual(len(cases), len(TEST_BACKENDS[family]) + (family == "linux"))
                     self.assertTrue(all(tuple(p[2:7]) in base_routes for p in cases))
                     if family == "linux":
                         self.assertEqual({p[6] for p in cases if p[2] == "veracrypt"}, {"mixed", "login-user"})
@@ -77,7 +81,7 @@ class QualificationStorageScopeTests(unittest.TestCase):
                 self.assertEqual({p[-1] for p in parts}, {"default"})
 
     def test_metadata_selects_only_supported_cipher_and_credential_pairs(self):
-        counts = {"linux": 27, "freebsd": 13, "netbsd": 2, "openbsd": 8, "dragonflybsd": 12, "macos": 10}
+        counts = {"linux": 21, "freebsd": 13, "netbsd": 2, "openbsd": 8, "dragonflybsd": 12, "macos": 10}
         for host in HOST_IDS:
             with self.subTest(host=host):
                 family = "linux" if host in LINUX else host
@@ -85,7 +89,7 @@ class QualificationStorageScopeTests(unittest.TestCase):
                 self.assertEqual(keys, tuple(sorted(set(keys))))
                 self.assertEqual(len(keys), counts[family])
                 cases = [case_key(key) for key in keys]
-                self.assertEqual({p[2] for p in cases}, set(BACKENDS[family]))
+                self.assertEqual({p[2] for p in cases}, TEST_BACKENDS[family])
                 self.assertTrue(all(p[8] == "passphrase" for p in cases if p[2] in
                                     {"apple", "cgd", "softraid", "cryfs"}))
                 if family == "freebsd":
@@ -104,7 +108,7 @@ class QualificationStorageScopeTests(unittest.TestCase):
                     continue
                 family = "linux" if host in LINUX else host
                 cases = [case_key(key) for key in keys]
-                self.assertEqual(Counter(p[2] for p in cases), dict.fromkeys(BACKENDS[family], 1))
+                self.assertEqual(Counter(p[2] for p in cases), dict.fromkeys(TEST_BACKENDS[family] - {'geli'}, 1))
                 self.assertTrue(all(p[5] in {"file", "file-backed-dir"} and p[8] == "passphrase" for p in cases))
 
     def test_preferences_require_each_directory_engine_on_its_default_backing(self):
@@ -131,7 +135,7 @@ class QualificationStorageScopeTests(unittest.TestCase):
                     'dragonflybsd': {'luks1', 'veracrypt'}, 'macos': {'veracrypt'}}
         for host in HOST_IDS:
             keys = [case_key(key) for key in keyfile_regression_keys(host)]
-            backends = {'luks', 'luks1', 'veracrypt'} if host in LINUX else expected[host]
+            backends = {'luks', 'veracrypt'} if host in LINUX else expected[host]
             self.assertEqual({row[2] for row in keys}, backends)
             for row in keys:
                 self.assertEqual((row[1], row[4], row[5], row[7], row[8]), ('R08', 'inner', 'file', 'cli', 'keyfile'))
