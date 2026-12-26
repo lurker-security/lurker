@@ -26,7 +26,7 @@ class DestinationScopeControls(unittest.TestCase):
         self.assertEqual(catalog["kind"], "create-refusal-pilot")
         planned = {row["key"] for row in rows if row["id"] == "V07"}
         expected = {key for host in LINUX for key in refusal_scope_keys(host) if "/V07/" in key}
-        self.assertEqual(len(planned), 42)
+        self.assertEqual(len(planned), 6 * len(LINUX))
         self.assertEqual(planned, expected)
 
     def test_directory_create_refusal_compares_the_protected_file_and_directory(self):
