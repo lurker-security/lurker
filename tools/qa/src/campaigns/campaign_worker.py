@@ -54,7 +54,7 @@ def run_campaign(case, context):
         argv = [*python, cli, str(root), "--commit", commit, "--type", parameters["backend"],
                 "--fault", parameters["fault"], "--runtime-tests"]
     else:
-        argv = [identity.sudo, "-n", "--", *python, "--disposable", "--json-output",
+        argv = [identity.sudo, "-n", "--", *python, "--disposable",
                 "--login", pwd.getpwuid(identity.uid).pw_name, "--binary", cli,
                 "--commit", commit, "--backend", parameters["backend"]]
     case.cleanup = "unknown"

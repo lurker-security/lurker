@@ -1,25 +1,9 @@
-#!/usr/bin/env python3
-"""Native CLI conformance on disposable /tmp vaults; never invoke on endeavour.
+"""Send credentials to the directory campaign CLI prompts."""
 
-Requires a built Lurker CLI and its private backend directory. Prints one JSON
-result per backend; keeps failed vaults for investigation, without forced detach.
-"""
-from __future__ import annotations
-
-import runpy
-import argparse
 import errno
-import hashlib
-import json
 import os
-from pathlib import Path
 import pty
-import platform
 import select
-import shutil
-import sqlite3
-import subprocess
-import tempfile
 import time
 
 
@@ -70,86 +54,3 @@ def terminal(args, secrets=(), ok=True, timeout=150):
             os.kill(pid, 9)
             os.waitpid(pid, 0)
         os.close(master)
-
-
-def check_backend(cli: str, kind: str, root: Path) -> int:
-    vault, mountpoint = root / "cipher directory 密碼", root / "open directory 密碼"
-    alias = root / "alias"
-    secret = "  folder test 密碼  "
-    terminal([cli, "create", "--method", kind, str(vault)], [secret, secret])
-    terminal([cli, "create", "--method", kind, str(vault)], ok=False)
-    terminal([cli, "mount", "--method", kind, str(vault), str(mountpoint)], ["wrong credential"], ok=False)
-    terminal([cli, "mount", "--method", kind, str(vault), str(mountpoint)], [secret])
-    alias.symlink_to(vault, target_is_directory=True)
-    try:
-        terminal([cli, "mount", "--method", kind, str(alias), str(root / "duplicate")], [secret], ok=False)
-        payload = b"durable folder integration content\x00\xff\n"
-        target = mountpoint / "profile data 密碼"
-        with target.open("wb") as stream:
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-        database = sqlite3.connect(mountpoint / "firefox-like.sqlite")
-        if database.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
-            raise AssertionError("SQLite did not enable WAL mode")
-        database.execute("CREATE TABLE test (id INTEGER PRIMARY KEY, value TEXT)")
-        database.execute("INSERT INTO test VALUES (1, 'durable WAL')")
-        database.commit()
-        database.close()
-        temporary = mountpoint / "atomic.tmp"
-        temporary.write_bytes(b"atomic rename")
-        temporary.rename(mountpoint / "atomic")
-        with target.open("rb"):
-            terminal([cli, "unmount", str(mountpoint)], ok=False)
-        terminal([cli, "unmount", str(mountpoint)])
-        terminal([cli, "mount", str(vault), str(mountpoint)], [secret])
-        if target.read_bytes() != payload:
-            raise AssertionError("Payload differed after reopen")
-        database = sqlite3.connect(mountpoint / "firefox-like.sqlite")
-        if database.execute("SELECT value FROM test").fetchone()[0] != "durable WAL":
-            raise AssertionError("SQLite row differed after reopen")
-        database.close()
-        with target.open("ab") as stream:
-            stream.write(b"appended after reopen")
-            stream.flush()
-            os.fsync(stream.fileno())
-        terminal([cli, "unmount", str(vault)])
-    except BaseException:
-        # Best-effort ordinary unmount; preserve evidence if it is busy or fails.
-        subprocess.run([cli, "unmount", str(mountpoint)], capture_output=True, timeout=30)
-        raise
-    return 12
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cli", type=Path)
-    parser.add_argument("backends", nargs="+", choices=["gocryptfs", "cryfs", "cryptomator"])
-    parser.add_argument("--source-commit", help="Verified deployment commit, supplied by the remote coordinator")
-    args = parser.parse_args()
-    cli = str(args.cli.resolve())
-    identity = {"cli_sha256": hashlib.sha256(Path(cli).read_bytes()).hexdigest(),
-                "source_commit": args.source_commit, "os": platform.system(),
-                "release": platform.release(), "architecture": platform.machine()}
-    if os.geteuid() == 0:
-        parser.error("Run as the login user without sudo")
-    failed = False
-    for kind in args.backends:
-        scratch = runpy.run_path(str(Path(__file__).with_name("lab_paths.py")))["fixture_parent"]()
-        root = Path(tempfile.mkdtemp(prefix=f"lurker-folder-{kind}-", dir=scratch))
-        started = time.monotonic()
-        try:
-            count = check_backend(cli, kind, root)
-            shutil.rmtree(root)
-            result = {"backend": kind, "status": "passed", "checks": count}
-        except Exception as error:
-            failed = True
-            result = {"backend": kind, "status": "failed", "error": str(error)[:2048], "retained": str(root)}
-        result["duration_seconds"] = round(time.monotonic() - started, 2)
-        result.update(identity)
-        print(json.dumps(result), flush=True)
-    return int(failed)
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

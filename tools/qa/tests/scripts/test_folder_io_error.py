@@ -75,7 +75,7 @@ class FolderIOErrorTests(unittest.TestCase):
                     patch.object(FAULT.tempfile, 'mkdtemp', return_value=directory), \
                     patch.object(FAULT.Backing, 'prepare', side_effect=ValueError('failed preparation')), \
                     redirect_stdout(output):
-                code = FAULT.campaign('/example/bin/lurker', 'cryfs', 'a' * 40, Mock(), json_output=True)
+                code = FAULT.campaign('/example/bin/lurker', 'cryfs', 'a' * 40, Mock())
             self.assertEqual(code, 1)
             result = json.loads(output.getvalue())
             self.assertEqual(result.pop('fixture'), directory)
