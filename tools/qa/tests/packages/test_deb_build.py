@@ -56,7 +56,7 @@ class NativeDebBuilderTests(unittest.TestCase):
         (controls / "control").write_text("Package: lurker\nVersion: 0.1.0\nArchitecture: amd64\nMaintainer: Native fixture\nDepends: " + dependencies + "\nDescription: Native builder fixture\n")
         (controls / "control").chmod(0o644)
         self.seed = self.root / "seed.deb"
-        script = self.source / "tools/build/packaging/build-linux-package.py"
+        script = self.source / "tools/build/src/packaging/build-linux-package.py"
         script.parent.mkdir(parents=True)
         script.write_text("import pathlib,shutil,sys\nshutil.copyfile(" + repr(str(self.seed)) + ",pathlib.Path(sys.argv[sys.argv.index('--output')+1]))\n")
         archive = self.root / "tools.zip"

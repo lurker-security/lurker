@@ -21,7 +21,7 @@ import sys
 import tempfile
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[3] / "lurker"
+ROOT = Path(__file__).resolve().parents[4] / "lurker"
 sys.path.insert(0, str(ROOT.parent / "tools/common/src"))
 try:
     from lurker_lab.common.layout import use_build_defaults

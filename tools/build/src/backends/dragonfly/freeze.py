@@ -3,7 +3,7 @@
 import argparse,hashlib,json,os,pathlib,platform,shutil,subprocess,tarfile,time,zipfile
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "common/src"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[4] / "common/src"))
 from lurker_lab.common.dragonfly_recipe import FOLDERS, GO_MINIMUM, go_tool, SOURCES, native_go
 
 ENGINE = FOLDERS["gocryptfs"]["revision"]
@@ -49,7 +49,7 @@ def main():
  assert resources['/tmp']['free_bytes']>64*1024**2
  a.workspace.mkdir();a.evidence.mkdir();r={'status':'freezing','pid':os.getpid(),'uid':os.getuid(),'started':time.time(),'workspace':str(a.workspace),'scope':'native userspace source/ABI only; no LKL, mount, FUSE FD adoption or product admission','engine_pin':ENGINE,'go_fuse_pin':FUSE,'commands':[],'inputs':[],'budget':{'new_bytes':256*1024**2,'work_reserve_bytes':512*1024**2,'root_reserve_bytes':768*1024**2}}
  r['resource_preflight']=resources
- source=pathlib.Path(__file__).resolve().parents[4]/'lurker/native/folder/gocryptfs/dragonfly/abi-probe.c'
+ source=pathlib.Path(__file__).resolve().parents[5]/'lurker/native/folder/gocryptfs/dragonfly/abi-probe.c'
  for p in [pathlib.Path(__file__),source]:durable(a.evidence/p.name,p.read_bytes())
  temp=a.workspace/'tmp';temp.mkdir();syncdir(a.workspace)
  env=os.environ|{'TMPDIR':str(temp),'GOMAXPROCS':'1','GOTOOLCHAIN':'local','GOTELEMETRY':'off','GOENV':'off','GOPROXY':'off','GOSUMDB':'off','CGO_ENABLED':'0','PYTHONDONTWRITEBYTECODE':'1'}

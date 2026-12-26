@@ -11,7 +11,7 @@ import sys
 import tarfile
 import urllib.request
 
-PROJECT = Path(__file__).resolve().parents[3]
+PROJECT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(PROJECT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import inputs

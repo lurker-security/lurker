@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned

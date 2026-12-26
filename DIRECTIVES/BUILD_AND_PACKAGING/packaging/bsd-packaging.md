@@ -1,13 +1,13 @@
 # Native BSD packages
 
 Build and stage the exact product commit on the target BSD using
-`tools/build/packaging/build-unix.py`. Then wrap that archive
+`tools/build/src/packaging/build-unix.py`. Then wrap that archive
 on the same guest, as the build user. The wrapper verifies the archive digest,
 source commit, native audit, packaged payload bytes, links and file ownership.
 It preserves the original staged manifest inside the native package.
 
 ```sh
-python tools/build/packaging/build-bsd-package.py \
+python tools/build/src/packaging/build-bsd-package.py \
   --archive /absolute/stage/package.tar.gz \
   --sha256 FULL_STAGED_ARCHIVE_SHA256 --commit FULL_SOURCE_COMMIT \
   --version 0.1.0 --output /absolute/output/lurker-0.1.0.pkg
@@ -65,7 +65,7 @@ and tools as an ordinary user. Ship the [package and source](../BUILD.md#select-
 with the release.
 
 ```sh
-python3 tools/build/backends/build-netbsd-hammer2.py --output-dir /path/to/packages
+python3 tools/build/src/backends/build-netbsd-hammer2.py --output-dir /path/to/packages
 ```
 
 ## Other BSD engines

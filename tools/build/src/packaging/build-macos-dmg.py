@@ -19,7 +19,7 @@ from macos_backend import (
     verify_cryptomator_manifest, verify_folder_manifest, verify_gocryptfs_fuse_helper, verify_veracrypt_manifest,
 )
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.layout import use_build_defaults
@@ -81,7 +81,7 @@ def layout_tools():
         raise SystemExit(
             "Install DMG build dependencies first:\n"
             "uv venv build/macos-dmg-tools\n"
-            "uv pip install --python build/macos-dmg-tools/bin/python -r tools/build/packaging/requirements-macos-dmg.txt"
+            "uv pip install --python build/macos-dmg-tools/bin/python -r tools/build/src/packaging/requirements-macos-dmg.txt"
         )
 
 
@@ -138,7 +138,7 @@ def main():
     backend_root = Path(metadata["target_directory"]) / "release/macos-backends"
     provenance_file = backend_root / "provenance.json"
     if not provenance_file.is_file():
-        raise SystemExit("Build the private backend first: python tools/build/packaging/build-macos-backends.py")
+        raise SystemExit("Build the private backend first: python tools/build/src/packaging/build-macos-backends.py")
     provenance = json.loads(provenance_file.read_text())
     selected_fuse = verify_veracrypt_manifest(backend_root, provenance, ROOT)
     output = ROOT / "dist"
@@ -168,7 +168,7 @@ def main():
         filesystem_root = backend_root.parent / "macos-filesystems"
         if options.prebuilt_dir is None:
             filesystem_root = working / "macos-filesystems"
-            run(sys.executable, "-I", "-B", ROOT / "tools/build/backends/build-macos-filesystems.py",
+            run(sys.executable, "-I", "-B", ROOT / "tools/build/src/backends/build-macos-filesystems.py",
                 "--output-dir", filesystem_root, "--jobs", os.environ.get("CARGO_BUILD_JOBS", "1"))
         verify_filesystem_stage(ROOT, filesystem_root, architecture)
         for helper in FILESYSTEM_HELPERS:

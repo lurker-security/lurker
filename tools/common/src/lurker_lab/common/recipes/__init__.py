@@ -7,8 +7,9 @@ def checkout_scripts(source):
     """Use the selected product revision's recipes, including pre-move checkouts."""
     source = Path(source)
     build = source / "tools/build"
-    if (build / "packaging").is_dir() or (build / "backends").is_dir():
-        return build
+    for root in (build / "src", build):
+        if (root / "packaging").is_dir() or (root / "backends").is_dir():
+            return root
     return legacy_scripts(source)
 
 

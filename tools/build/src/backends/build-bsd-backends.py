@@ -18,7 +18,7 @@ import tarfile
 import tempfile
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[3] / "lurker"
+ROOT = Path(__file__).resolve().parents[4] / "lurker"
 sys.path.insert(0, str(ROOT.parent / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import inputs as release_inputs

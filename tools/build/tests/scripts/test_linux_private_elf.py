@@ -10,7 +10,7 @@ from lurker_lab.common.scratch import scratch_root
 import unittest
 from unittest import mock
 
-SPEC = importlib.util.spec_from_file_location("linux_private_elf", Path(__file__).parents[2] / "backends/linux_private_elf.py")
+SPEC = importlib.util.spec_from_file_location("linux_private_elf", Path(__file__).parents[2] / "src/backends/linux_private_elf.py")
 elf = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(elf)
 

@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packaging"))
-spec = importlib.util.spec_from_file_location("linux_builder", Path(__file__).resolve().parents[2] / "packaging/build-linux-package.py")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/packaging"))
+spec = importlib.util.spec_from_file_location("linux_builder", Path(__file__).resolve().parents[2] / "src/packaging/build-linux-package.py")
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 

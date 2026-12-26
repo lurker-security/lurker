@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-SCRIPT = Path(__file__).resolve().parents[2] / "backends/build-netbsd-hammer2.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "src/backends/build-netbsd-hammer2.py"
 spec = importlib.util.spec_from_file_location("netbsd_hammer2_builder", SCRIPT)
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)

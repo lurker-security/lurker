@@ -10,7 +10,7 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
-SPEC = importlib.util.spec_from_file_location("cryptomator_build", Path(__file__).resolve().parents[2] / "backends/build-cryptomator.py")
+SPEC = importlib.util.spec_from_file_location("cryptomator_build", Path(__file__).resolve().parents[2] / "src/backends/build-cryptomator.py")
 BUILD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BUILD)
 

@@ -21,7 +21,7 @@ fn window_icon() {
         assert_eq!(
             expected.as_str().unwrap(),
             hex::encode(Sha256::digest(bytes)),
-            "Stale application icon. Run python tools/build/packaging/desktop_icons.py --generate"
+            "Stale application icon. Run python tools/build/src/packaging/desktop_icons.py --generate"
         );
     }
     // winit expects straight RGBA, including on the translucent rim of the badge.

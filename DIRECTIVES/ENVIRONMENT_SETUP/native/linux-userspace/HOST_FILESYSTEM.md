@@ -91,7 +91,7 @@ package or administrator-controlled host prerequisite.
 Build application crypto separately:
 
 ```sh
-python tools/build/backends/build-linux-userspace.py --crypto-only \
+python tools/build/src/backends/build-linux-userspace.py --crypto-only \
   --output-dir /path/to/new-private-crypto-output
 ```
 

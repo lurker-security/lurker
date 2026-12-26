@@ -6,7 +6,7 @@ and [DMG Python dependencies](../../ENVIRONMENT_SETUP/HOSTS.md#python-tools-for-
 Add the verified Python site only to the build subprocess. Keep it separate
 from the system Python, the application payload and installed product commands.
 
-Build VeraCrypt with `python tools/build/packaging/build-macos-backends.py --fuse-runtime macfuse`. Stage gocryptfs and CryFS with `tools/build/backends/build-folder-backends.py` and the private Java runtime with `tools/build/backends/build-cryptomator.py`. From the same checkout build the full artifact with `python tools/build/packaging/build-macos-dmg.py --folder-backends gocryptfs cryfs cryptomator`. Use the native tools and deployment target recorded in the builder manifests.
+Build VeraCrypt with `python tools/build/src/packaging/build-macos-backends.py --fuse-runtime macfuse`. Stage gocryptfs and CryFS with `tools/build/src/backends/build-folder-backends.py` and the private Java runtime with `tools/build/src/backends/build-cryptomator.py`. From the same checkout build the full artifact with `python tools/build/src/packaging/build-macos-dmg.py --folder-backends gocryptfs cryfs cryptomator`. Use the native tools and deployment target recorded in the builder manifests.
 
 Include the [Btrfs and XFS guardian](../../ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md)
 and [patched exFAT driver for CryFS](../../ENVIRONMENT_SETUP/native/macos/exfat-macfuse.md)

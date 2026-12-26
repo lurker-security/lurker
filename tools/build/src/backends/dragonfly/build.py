@@ -10,11 +10,11 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "common/src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "common/src"))
 from lurker_lab.common.dragonfly_recipe import FOLDERS, GO_MINIMUM, go_tool, native_go
 
 
-NATIVE = Path(__file__).resolve().parents[4] / "lurker/native/folder/gocryptfs/dragonfly"
+NATIVE = Path(__file__).resolve().parents[5] / "lurker/native/folder/gocryptfs/dragonfly"
 ADAPTER_TESTS = (
     "TestNativeReadlinkAndTimes",
     "TestNativeDirectoryCookies",

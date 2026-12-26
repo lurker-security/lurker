@@ -44,7 +44,7 @@ uses `lurker-fish-shield.svg` separately. The adjacent full-size PNGs are
 previews. Builds use the master and its checked-in exports in
 `assets/branding/generated/`.
 
-Run `python tools/build/packaging/desktop_icons.py --generate` from the
+Run `python tools/build/src/packaging/desktop_icons.py --generate` from the
 repository root after changing the master. Commit the SVG, the eleven PNGs
 and their SHA-256 manifest together. Run the same command with `--check`
 to compare all rendered bytes. Both operations use `rsvg-convert`.

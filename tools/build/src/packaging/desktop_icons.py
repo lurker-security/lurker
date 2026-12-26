@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 SOURCE = "assets/branding/lurker.svg"
 GENERATED = "assets/branding/generated"
 MANIFEST = GENERATED + "/manifest.json"
@@ -52,7 +52,7 @@ def verified_icons(read=read_file):
     icons = {n: read(png(n)) for n in SIZES}
     record = json.loads(read(MANIFEST))
     if not isinstance(record, dict) or record != metadata(source, icons, record.get("renderer")):
-        raise ValueError("stale application icons, run tools/build/packaging/desktop_icons.py --generate")
+        raise ValueError("stale application icons, run tools/build/src/packaging/desktop_icons.py --generate")
     return {SOURCE: source, **{png(n): data for n, data in icons.items()}}
 
 

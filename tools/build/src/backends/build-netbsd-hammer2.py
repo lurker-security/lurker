@@ -13,7 +13,7 @@ import tarfile
 import tempfile
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 DEPENDENCIES = ROOT / "tools/common/src/lurker_lab/common/dependencies"
 NETBSD = json.loads((DEPENDENCIES / "netbsd.json").read_bytes())
 HAMMER2 = json.loads((DEPENDENCIES / "netbsd-hammer2.json").read_bytes())

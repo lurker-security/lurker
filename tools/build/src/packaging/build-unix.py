@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.layout import use_build_defaults
@@ -96,10 +96,10 @@ def veracrypt_inputs(system):
     common = ["tools/common/src/lurker_lab/common/dependencies/veracrypt.json",
               "tools/common/src/lurker_lab/common/recipes/veracrypt.py", "lurker/native/shared/veracrypt"]
     if system == "Linux":
-        return common + ["tools/build/backends/build-linux-userspace.py", "tools/common/src/lurker_lab/common/linux_sources.py",
-                "tools/build/backends/linux_wx.py",
-                "tools/build/backends/linux_private_elf.py", "lurker/native/linux/userspace"]
-    return common + ["tools/build/backends/build-bsd-backends.py", "lurker/native/shared/bsd-veracrypt"]
+        return common + ["tools/build/src/backends/build-linux-userspace.py", "tools/common/src/lurker_lab/common/linux_sources.py",
+                "tools/build/src/backends/linux_wx.py",
+                "tools/build/src/backends/linux_private_elf.py", "lurker/native/linux/userspace"]
+    return common + ["tools/build/src/backends/build-bsd-backends.py", "lurker/native/shared/bsd-veracrypt"]
 
 
 def native_key(source, system, prefixes, java_home=None):
@@ -406,14 +406,14 @@ def main():
             raise ValueError("package output must not exist")
         artifacts = supplied_artifacts(args.backend, selected, system, module)
         args.native_keys = {
-            "cryptomator": native_key(source, system, ["tools/build/backends/build-cryptomator.py",
+            "cryptomator": native_key(source, system, ["tools/build/src/backends/build-cryptomator.py",
                                      "tools/common/src/lurker_lab/common/recipes/cryptomator.py",
                                      "lurker/native/folder/cryptomator"]
-                                     + (["tools/build/backends/build-freebsd-cryptomator.py"] if system == "FreeBSD" else []), args.java_home),
+                                     + (["tools/build/src/backends/build-freebsd-cryptomator.py"] if system == "FreeBSD" else []), args.java_home),
         }
         if selected & {"gocryptfs", "cryfs"}:
             args.native_keys["folders"] = native_key(source, system, [
-                "tools/build/backends/build-folder-backends.py", "tools/build/backends/linux_private_elf.py",
+                "tools/build/src/backends/build-folder-backends.py", "tools/build/src/backends/linux_private_elf.py",
                 "tools/common/src/lurker_lab/common/dependencies/folders.json",
                 "tools/common/src/lurker_lab/common/dependencies/veracrypt.json",
                 "lurker/native/folder/cryfs", "lurker/native/folder/gocryptfs"])

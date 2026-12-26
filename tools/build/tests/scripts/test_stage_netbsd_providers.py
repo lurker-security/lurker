@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock
 
 
-SCRIPT = Path(__file__).resolve().parents[2] / "packaging/stage-unix.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "src/packaging/stage-unix.py"
 spec = importlib.util.spec_from_file_location("unix_stager", SCRIPT)
 stager = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stager)

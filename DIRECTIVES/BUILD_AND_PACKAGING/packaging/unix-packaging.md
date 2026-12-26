@@ -4,11 +4,11 @@ The installed core creates its [runtime and session directories](../../SPECS/ARC
 on first use. Omit runtime startup scripts, tmpfiles rules and runtime
 installation hooks. The OS handles shutdown.
 
-From a clean checkout at an exact commit, `tools/build/packaging/build-unix.py` builds both
+From a clean checkout at an exact commit, `tools/build/src/packaging/build-unix.py` builds both
 products, builds missing private engines, and stages the applicable locked scope:
 
 ```bash
-python tools/build/packaging/build-unix.py --source-commit "$(git rev-parse HEAD)" \
+python tools/build/src/packaging/build-unix.py --source-commit "$(git rev-parse HEAD)" \
   --java-home "$JAVA_HOME" --output target/packages/lurker-native
 ```
 
@@ -19,7 +19,7 @@ supplying an already verified image avoids those build prerequisites.
 The builder never installs prerequisites or runs storage tests. `--cli-only`
 explicitly requests a CLI-only development artifact. `--select BACKEND` limits a
 development build. Without an explicit selection the standalone builder
-uses the [stager's allowed set](../../../tools/build/packaging/stage-unix.py)
+uses the [stager's allowed set](../../../tools/build/src/packaging/stage-unix.py)
 for the target.
 
 Pass existing engine outputs with repeated `--backend KIND=DIRECTORY` to reuse
@@ -56,7 +56,7 @@ Then run the native wrapper as the login user, supplying the archive checksum
 from the build receipt:
 
 ```bash
-python tools/build/packaging/build-linux-package.py \
+python tools/build/src/packaging/build-linux-package.py \
   --archive target/packages/lurker-native/package.tar.gz \
   --sha256 FULL_ARCHIVE_SHA256 --source-commit FULL_SOURCE_SHA \
   --version 0.1.0 --output target/packages/lurker_0.1.0_amd64.deb
@@ -86,7 +86,7 @@ privately.
 
 ## Portable Unix archives
 
-`tools/build/packaging/stage-unix.py` stages Linux, FreeBSD, DragonFly BSD, NetBSD and OpenBSD artifacts. It does not build, install, elevate, run a payload, qualify encryption operations or change host permissions. macOS uses `tools/build/packaging/build-macos-dmg.py` instead.
+`tools/build/src/packaging/stage-unix.py` stages Linux, FreeBSD, DragonFly BSD, NetBSD and OpenBSD artifacts. It does not build, install, elevate, run a payload, qualify encryption operations or change host permissions. macOS uses `tools/build/src/packaging/build-macos-dmg.py` instead.
 
 The package layout is:
 
@@ -137,7 +137,7 @@ Build the Rust products in a clean checkout at one exact commit, then record the
 
 ```bash
 cargo build --manifest-path lurker/Cargo.toml --locked --release -p lurker-cli -p lurker-helper
-python tools/build/packaging/stage-unix.py record --kind binaries \
+python tools/build/src/packaging/stage-unix.py record --kind binaries \
   --directory lurker/target/release --source-commit "$COMMIT" \
   --output lurker/target/rust-binaries.json
 ```
@@ -146,11 +146,11 @@ Record mode is a build-caller attestation linking hashes to the verified clean s
 
 Backend build entry points (no installation):
 
-- Linux LUKS uses `tools/build/backends/build-linux-luks.py` for the unprivileged file worker.
-- Linux VeraCrypt uses `tools/build/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone.
-- gocryptfs and stable CryFS: `tools/build/backends/build-folder-backends.py`.
-- Cryptomator and reduced private JRE: `tools/build/backends/build-cryptomator.py`.
-- FreeBSD and OpenBSD VeraCrypt: `tools/build/backends/build-bsd-backends.py` produces `lurker-veracrypt-bsd`, private `lib/`, notices and `bsd-veracrypt-source.json`.
+- Linux LUKS uses `tools/build/src/backends/build-linux-luks.py` for the unprivileged file worker.
+- Linux VeraCrypt uses `tools/build/src/backends/build-linux-userspace.py` for private crypto and the creator. Use `--only-creator` for the creator alone.
+- gocryptfs and stable CryFS: `tools/build/src/backends/build-folder-backends.py`.
+- Cryptomator and reduced private JRE: `tools/build/src/backends/build-cryptomator.py`.
+- FreeBSD and OpenBSD VeraCrypt: `tools/build/src/backends/build-bsd-backends.py` produces `lurker-veracrypt-bsd`, private `lib/`, notices and `bsd-veracrypt-source.json`.
 
 The Linux Cryptomator build uses `patch` and the JDK's `javac` and `jar` tools
 to compile the private CryptoFS and FUSE adapter patches from the Maven sources
@@ -180,7 +180,7 @@ For Linux userspace VeraCrypt, record the output hashes separately from
 the sources in `sources.json`.
 
 ```bash
-python tools/build/packaging/stage-unix.py record --kind veracrypt-userspace \
+python tools/build/src/packaging/stage-unix.py record --kind veracrypt-userspace \
   --directory lurker/target/release/userspace --source-commit "$COMMIT" \
   --output lurker/target/release/userspace/artifact-manifest.json
 ```
@@ -191,7 +191,7 @@ A Linux example stages the privileged VeraCrypt route and native LUKS support:
 
 ```bash
 mkdir -p -m 700 target/packages
-python tools/build/packaging/stage-unix.py stage --binaries lurker/target/release \
+python tools/build/src/packaging/stage-unix.py stage --binaries lurker/target/release \
   --binary-manifest lurker/target/rust-binaries.json --source-commit "$COMMIT" \
   --select luks --select veracrypt \
   --backend veracrypt-create=lurker/target/release/userspace \

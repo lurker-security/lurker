@@ -14,7 +14,7 @@ import unittest
 import zipfile
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[2] / "packaging/stage-unix.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "src/packaging/stage-unix.py"
 spec = importlib.util.spec_from_file_location("unix_stager", SCRIPT)
 stager = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stager)
@@ -997,7 +997,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
         source = mock.Mock()
         source.files.return_value = list(inputs)
         source.read.side_effect = inputs.__getitem__
-        inputs["tools/build/backends/build-cryptomator.py"] = (SCRIPT.parents[1] / "backends/build-cryptomator.py").read_bytes()
+        inputs["tools/build/src/backends/build-cryptomator.py"] = (SCRIPT.parents[1] / "backends/build-cryptomator.py").read_bytes()
         source.constant.side_effect = lambda path, key: stager.Source.constant(source, path, key)
         stager.verify_cryptomator_patches(self.root, manifest, source, lock)
         with self.assertRaisesRegex(ValueError, "module is unreviewed"):
@@ -1042,8 +1042,8 @@ Version needs section '.gnu.version_r' contains 2 entries:
         prefix = "lurker/native/folder/cryptomator/"
         source_bytes = {prefix + "freebsd/sources.json": json.dumps({"archives": {}}).encode(),
                         prefix + "src/main/java/Main.java": b"native helper",
-                        "tools/build/backends/build-freebsd-cryptomator.py": b"native builder",
-                        "tools/build/backends/build-cryptomator.py": b"shared builder",
+                        "tools/build/src/backends/build-freebsd-cryptomator.py": b"native builder",
+                        "tools/build/src/backends/build-cryptomator.py": b"shared builder",
                         "tools/common/src/lurker_lab/common/recipes/cryptomator.py": b"jar names"}
         source = mock.Mock()
         source.files.return_value = [name for name in source_bytes if name.startswith(prefix)]

@@ -63,7 +63,7 @@ class NativeNetbsdBuilderControls(unittest.TestCase):
         self.contents = {'usr/pkg/' + name: value for name, value in self.contents.items()}
         self.contents['usr/pkg/share/lurker/manifest.json'] = json_bytes(manifest)
         self.seed = self.root/'seed.tgz'
-        script = self.source/'tools/build/packaging/build-bsd-package.py'
+        script = self.source/'tools/build/src/packaging/build-bsd-package.py'
         script.parent.mkdir(parents=True)
         script.write_text('import pathlib,shutil,sys\nshutil.copyfile(' + repr(str(self.seed)) + ',pathlib.Path(sys.argv[sys.argv.index("--output")+1]))\n')
         tool_archive = self.root/'tools.zip'
@@ -107,7 +107,7 @@ class NativeNetbsdBuilderControls(unittest.TestCase):
 
     def test_successful_wrapper_with_no_package_is_a_fixed_failed_assertion(self):
         self.native = {}
-        (self.source/'tools/build/packaging/build-bsd-package.py').write_text('raise SystemExit(0)\n')
+        (self.source/'tools/build/src/packaging/build-bsd-package.py').write_text('raise SystemExit(0)\n')
         result, state = self.run_builder()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'native-package-valid'))
         self.assertNotIn('candidate', state)

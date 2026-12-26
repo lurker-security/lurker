@@ -18,7 +18,7 @@ import tempfile
 import tomllib
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.dependencies import DIRECTORY
@@ -446,7 +446,7 @@ def verify_dragonfly_cryptomator(root, manifest, source, lock):
     jars = {*cryptomator.bindings(lock), cryptomator.provider(lock, "dragonfly"), cryptomator.helper_jar(root / "source")}
     if not isinstance(proof, dict) or not isinstance(proof.get("jars"), dict) or set(proof["jars"]) != jars:
         fail("DragonFly Cryptomator derived module inventory differs")
-    if manifest.get("mount") != source.constant("tools/build/backends/build-cryptomator.py", "MOUNT_PROFILES")["DragonFly"] or not proof.get("jextract"):
+    if manifest.get("mount") != source.constant("tools/build/src/backends/build-cryptomator.py", "MOUNT_PROFILES")["DragonFly"] or not proof.get("jextract"):
         fail("DragonFly Cryptomator native provider/generator provenance is missing")
     for name, expected in proof["jars"].items():
         if digest(root / "mods" / name) != expected:
@@ -501,7 +501,7 @@ def verify_freebsd_cryptomator(root, manifest, source, lock):
             or manifest.get("crypto_algorithms_changed") is not False):
         fail("FreeBSD Cryptomator requires the native managed-close contract")
     prefix = "lurker/native/folder/cryptomator/"
-    names = source.files(prefix) + ["tools/build/backends/build-freebsd-cryptomator.py", "tools/build/backends/build-cryptomator.py",
+    names = source.files(prefix) + ["tools/build/src/backends/build-freebsd-cryptomator.py", "tools/build/src/backends/build-cryptomator.py",
                                      "tools/common/src/lurker_lab/common/recipes/cryptomator.py"]
     inputs = {name: hashlib.sha256(source.read(name)).hexdigest() for name in names}
     if manifest.get("source_files") != inputs or manifest.get("complete_build_source_kit") != inputs:
@@ -557,7 +557,7 @@ def verify_cryptomator_patches(root, manifest, source, lock):
         return
     configuration = source.read(prefix + "manifest.json")
     expected = json.loads(configuration)
-    allowed = source.constant("tools/build/backends/build-cryptomator.py", "LINUX_PATCH_MODULES")
+    allowed = source.constant("tools/build/src/backends/build-cryptomator.py", "LINUX_PATCH_MODULES")
     if expected.get("schema") != 1 or not expected.get("modules") or not isinstance(proof, dict):
         fail("Cryptomator Linux patch provenance is missing")
     if proof.get("configuration_sha256") != hashlib.sha256(configuration).hexdigest():
@@ -638,7 +638,7 @@ def verify_linux_static_wx(root, manifest, source):
     verify_files(root, {name: manifest["files"][name]})
     receipt = json_file(root / name)
     inputs = receipt.get("inputs", {})
-    constants = {key: source.constant("tools/build/backends/linux_wx.py", key) for key in ("FLAGS", "LICENSES", "ENV_FLAGS")}
+    constants = {key: source.constant("tools/build/src/backends/linux_wx.py", key) for key in ("FLAGS", "LICENSES", "ENV_FLAGS")}
     wx = source.dependency("veracrypt")["wxwidgets"]
     if (receipt.get("schema") != 1 or inputs.get("version") != wx["version"]
             or inputs.get("url") != wx["url"] or inputs.get("archive_sha256") != wx["sha256"]):
@@ -837,7 +837,7 @@ def verify_linux_luks(root, source):
             for name in names):
         fail("Linux LUKS executable, provenance or notice inventory differs")
     provenance = json_file(root / "luks-source.json")
-    builder = "tools/build/backends/build-linux-luks.py"
+    builder = "tools/build/src/backends/build-linux-luks.py"
 
     expected = pin | {
         "configure": source.constant(builder, "OPTIONS"),
@@ -849,7 +849,7 @@ def verify_linux_luks(root, source):
     dependencies = provenance.get("dependencies")
     if (type(provenance.get("schema")) is not int or any(provenance.get(k) != v for k, v in expected.items())
             or expected["signing_key_sha256"] != hashlib.sha256(
-                source.read("tools/build/backends/cryptsetup-release.gpg")).hexdigest()
+                source.read("tools/build/src/backends/cryptsetup-release.gpg")).hexdigest()
             or expected["patch_sha256"] != native["cryptsetup.patch"]
             or not isinstance(dependencies, dict) or set(dependencies) != set(source.constant(builder, "LIBRARIES"))
             or not all(isinstance(v, str) and v.strip() for v in [*dependencies.values(), provenance.get("compiler")])):
@@ -953,7 +953,7 @@ def validate_backend(kind, directory, source):
                 fail("BSD VeraCrypt private library checksum differs")
         if not manifest.get("files"):
             fail("BSD VeraCrypt complete runtime file inventory is missing")
-        notices = source.constant("tools/build/backends/build-bsd-backends.py", "WX_NOTICES")
+        notices = source.constant("tools/build/src/backends/build-bsd-backends.py", "WX_NOTICES")
         if not {f"licenses/{name}" for name in notices.values()} <= manifest["files"].keys():
             fail("BSD VeraCrypt wxWidgets license texts are missing from its manifest")
         verify_files(root, manifest["files"])

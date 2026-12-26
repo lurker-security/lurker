@@ -24,7 +24,7 @@ import traceback
 import urllib.request
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/common/src"))
 try:
     from lurker_lab.common.layout import use_build_defaults
@@ -164,8 +164,8 @@ def main():
                        and '__pycache__' not in p.parts}
     jar_recipe = 'tools/common/src/lurker_lab/common/recipes/cryptomator.py'
     source_manifest[jar_recipe] = digest(ROOT / jar_recipe)
-    source_manifest['tools/build/backends/build-freebsd-cryptomator.py'] = digest(__file__)
-    source_manifest['tools/build/backends/build-cryptomator.py'] = digest(ROOT / 'tools/build/backends/build-cryptomator.py')
+    source_manifest['tools/build/src/backends/build-freebsd-cryptomator.py'] = digest(__file__)
+    source_manifest['tools/build/src/backends/build-cryptomator.py'] = digest(ROOT / 'tools/build/src/backends/build-cryptomator.py')
     report = {'schema': 1, 'role': 'FreeBSD Cryptomator source candidate only',
               'status': 'running', 'uid': os.getuid(), 'euid': os.geteuid(),
               'pid': os.getpid(), 'uname': list(platform.uname()),
@@ -231,7 +231,7 @@ def main():
         report['abi'] = json.loads((output / 'abi/probe-result.json').read_text())
         if report['abi']['status'] != 'passed-native-header-and-ffm':
             raise RuntimeError('Native ABI gate incomplete')
-        shared = load_module('cryptomator_shared_builder', ROOT / 'tools/build/backends/build-cryptomator.py')
+        shared = load_module('cryptomator_shared_builder', ROOT / 'tools/build/src/backends/build-cryptomator.py')
         sys.path.insert(0, str(PORT))
         import prepare
         import generate

@@ -12,7 +12,7 @@ from unittest import mock
 import json
 from types import SimpleNamespace
 
-SCRIPT = Path(__file__).resolve().parents[2] / 'backends/build-linux-userspace.py'
+SCRIPT = Path(__file__).resolve().parents[2] / 'src/backends/build-linux-userspace.py'
 
 
 class NativeSourcePreparation(unittest.TestCase):

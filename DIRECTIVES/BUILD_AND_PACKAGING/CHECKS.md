@@ -58,7 +58,7 @@ dependent work if the proof is missing or mismatched. Leave the driver unchanged
 ### Native development scripts
 
 The inactive DragonFly Y03 recipe uses `freeze.py` and `build.py` in
-`tools/build/backends/dragonfly/`. The native adapter, patches,
+`tools/build/src/backends/dragonfly/`. The native adapter, patches,
 ABI probe and Go tests stay in `lurker/native/folder/gocryptfs/dragonfly/`.
 
 The separate OpenBSD checks in `tools/environment/standalone/openbsd/`
