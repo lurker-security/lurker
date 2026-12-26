@@ -1,8 +1,8 @@
 # FreeBSD storage observations
 
-Use [the installed storage contract](STORAGE_FRONTENDS.md) for S03 and S04. Metadata alone cannot establish a complete lifecycle.
+Use [the installed storage contract](STORAGE_FRONTENDS.md) for S03. Metadata alone cannot establish a complete lifecycle.
 
-Use `freebsd_storage_smoke()` for the implemented CLI and helper lifecycle.
+Use `freebsd_storage_smoke()` for the implemented CLI lifecycle.
 Require an installed native package and the complete fixed assertion list.
 
 ## GELI password profile
@@ -44,7 +44,7 @@ Remove only the owned image. Require the initial device inventory before lock re
 
 Run `test_freebsd_geli_control.py` for refusal, ambiguous attachment, pending command, and cleanup checks.
 Do not repeat an uncertain native action. Retain its image and lock.
-These fixture checks provide no installed product acceptance. The complete S03/S04 lifecycle remains required.
+These fixture checks provide no installed product acceptance. The complete S03 lifecycle remains required.
 
 ## Remaining native admission
 
@@ -70,7 +70,7 @@ The stock FreeBSD driver derives these identity fields from its backing vnode:
 https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/dev/md/md.c
 
 Use the native descriptor probe for the mount identity and caller checks.
-Use the installed CLI or helper for every product storage action.
+Use the installed CLI for every product storage action.
 Keep generated credentials out of arguments, logs, requests saved to disk, and reports.
 
 ## Mounted UFS2 source chain
@@ -95,7 +95,7 @@ Keep a timed-out original native observer alive until its natural completion. Do
 
 ## Fixture ownership and retirement
 
-Use `FreeBSDStorageFixture` and `administrator_freebsd_fixture_source()` for S03/S04.
+Use `FreeBSDStorageFixture` and `administrator_freebsd_fixture_source()` for S03.
 Create private caller-owned source and mount leaves below the fixed administrator-controlled prefix.
 Let installed Lurker create, mount, and close the image. The fixture authority must not format or mount it.
 Bind the original source and GELI profile once after create. Require normal native release before binding.

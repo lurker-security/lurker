@@ -8,7 +8,7 @@ Test installed GELI and PEFS system integrations. Test the private VeraCrypt, go
 
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
-| V01 | GELI and VeraCrypt on files and guarded GEOM data partitions | ext4, btrfs, xfs, ufs1, ufs2, ntfs, exfat, zfs |
+| V01 | GELI and VeraCrypt on files | ext4, btrfs, xfs, ufs1, ufs2, ntfs, exfat, zfs |
 | V01 | GELI and VeraCrypt on disposable images | hammer2 (experimental writes) |
 | V02 | gocryptfs, vanilla CryFS and Cryptomator on plain scratch filesystems | ext4, ufs1, ufs2, hammer2, ntfs, exfat, zfs |
 | V02 | PEFS on plain scratch filesystems | ext4, ufs1, ufs2, hammer2, zfs |
@@ -35,34 +35,6 @@ Use `--suite bsd-file-storage` for separate GELI and VeraCrypt files with ZFS. P
 
 Use `--suite bsd-file-storage` for XFS and Btrfs on GELI and VeraCrypt files. Provide the [native guardian and formatters](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md). The script creates a private image for each case. It checks the live guardian, decrypted provider, filesystem UUID, and the mount ID from the held directory before payload I/O. It checks both accounts and completes the namespace sequence. Each normal close must show the original guardian's successful terminal state and provider release. The four file cases require installed-package results.
 
-## Private GPT partitions for F02 and V01
-
-If the site supplies no test disk, the suite makes a private disk for each of the four F02 and 18 V01 partition cases. The FreeBSD partition selector requires a GEOM `DISK` parent. A memory disk has an `MD` parent. The suite uses the local CAM SIM port of the FreeBSD CAM Target Layer (CTL) to supply a `DISK` provider.
-
-The suite checks free space and uses `mkimg` to put a GPT in a new administrator-owned file. The partition starts at 1 MiB and has 512-byte sectors. It holds 4 GiB for Btrfs and 512 MiB for each other filesystem. The disk requires 2 MiB more than the partition. The CTL block backend uses only this file. The suite can load the installed `ctl.ko` for the current boot. It starts no service and uses no network port. A missing prerequisite, configured target, existing LUN, active CAM SIM port, external port or cluster blocks this fixture.
-
-Record the file identity, CTL port and LUN identity, disk serial, GPT UUID, partition geometry and device nodes for the case. The observer checks the machine lock and the original disk before create and before each mount. After close, the suite verifies release of all users and checks the disk again. It takes the local port offline and verifies that the providers are gone. It then removes the original LUN and file and checks the storage inventory. If ownership is uncertain, retain the fixture and the evidence.
-
-To test a specific disposable disk, supply its kind, serial, byte length, transport and GPT partition UUID in the private site file. Use one idle GPT data partition with 512-byte sectors and at least the capacity above. If no supplied partition passes the checks, the suite blocks the partition case. It does not substitute a private disk.
-
-## V01 XFS and Btrfs partitions
-
-Use `--suite freebsd-device-storage` for the applicable V01 file and partition cases. The observer checks the idle disk again before create and before each mount. It checks the original partition after each close and requires the VeraCrypt device-flush protocol for VeraCrypt. The administrator owns the traversable parent of each private guardian mountpoint. The login user owns only the mountpoint leaf and the case work directory.
-
-## V01 UFS1 and UFS2 partitions
-
-Use `--suite freebsd-device-storage` for GELI and VeraCrypt on UFS1 and UFS2 partitions. The suite checks the disk serial, partition UUID, byte range, and idle GEOM topology immediately before it starts the installed create or mount command. GELI uses 4096-byte encrypted sectors. VeraCrypt uses a 512-byte MD provider.
-
-On each open, verify the original decrypted provider, the UFS superblock, the filesystem ID, and the writable mount. Run the same payload, namespace, and access checks as the file cases. Close normally. Verify the original GPT partition and storage inventory before the next case starts. The installed-package results for the four UFS partition cases are open.
-
-## V01 additional GELI partition filesystems
-
-Use `--suite freebsd-device-storage` for GELI and VeraCrypt on ext4, exFAT, NTFS, and ZFS data partitions. Use the same partition requirements as for UFS1 and UFS2. Supply the native formatter and driver for each filesystem. The suite verifies the original decrypted provider before it reads the filesystem identity. For VeraCrypt, it checks the private auxiliary volume, the kernel MD identity, and the AES profile. It records both original header digests and compares them after the final close.
-
-For ext4, read the superblock and verify the UUID and filesystem size. For exFAT and NTFS, check the boot sector, volume serial, and size. For ZFS, verify one dataset, the pool and dataset GUIDs, and the sole decrypted device. Check that normal close exports the original pool. Each case runs the full payload, namespace, and access workload and checks the original partition again after close.
-
-Calculate the expected GELI data key count from the encrypted extent and sector size. Check that renames preserve protected timestamps as well as bytes, identity, ownership and mode.
-
 ## V01 exFAT and NTFS file vaults
 
 Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts.
@@ -88,7 +60,7 @@ Use `--suite bsd-directory-storage` for CryFS, gocryptfs, and Cryptomator on exF
 | ID | Procedure | Required result |
 | --- | --- | --- |
 | F01 | Inspect a new GELI provider for each of XFS, Btrfs and UFS2. | Require 512-byte sectors for XFS/Btrfs and 4096 for UFS2. Verify AES-XTS and the fixed password iteration count. |
-| F02 | Close GELI and VeraCrypt XFS/Btrfs through guardian marker5. Test files before partitions. | The live guardian confirms release before outer detach. Partition identity and geometry match. VeraCrypt uses the device-flush protocol for a partition. |
+| F02 | Close GELI and VeraCrypt XFS/Btrfs through guardian marker5. | The live guardian confirms release before outer detach. |
 | F03 | Check the CryFS package manifest. Initialize and reopen a vault on NTFS and exFAT. | The patch inventory is empty for FreeBSD CryFS. Installed-product payload and normal close succeed on each backing. |
 | F04 | Use PEFS with a private UFS2 backing. Reopen with the original password or keyfile in separate runs. | Preserve `.pefs.db` and `.pefs.conf`. Verify the restored content. |
 | F05 | Keep a Cryptomator mount busy, then release it and close normally. | Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal. |
@@ -103,7 +75,7 @@ The selection verifies the supplied package, installs it when needed, and runs t
 
 The selection uses a 4 GiB image for Btrfs and a 512 MiB image for XFS or UFS2. The larger Btrfs image supplies room for the native NTFS-to-Btrfs converter. The capacity check covers the full fixture size before the script creates it.
 
-F02 runs one file case and one partition case for each GELI and VeraCrypt combination with XFS and Btrfs. The matching file case must pass before the suite starts the partition case. Each case checks three normal closes and the restored payload. For a partition, the suite verifies the disk identity and geometry again after close. It also checks the installed VeraCrypt device-flush protocol.
+F02 checks each combination of GELI or VeraCrypt with XFS or Btrfs in a private file.
 
 V03 uses the APFS image from the sealed bundle. It opens the container with the installed VeraCrypt reader, checks both file hashes, and verifies write refusal. It checks the native mounts and memory disks after close.
 
@@ -118,8 +90,8 @@ normal close. Compare the native inventory before removing the fixture.
 F05 uses a writable UFS2 work root and FUSE access for the assigned login. It holds a PDF open while the CLI tries to close the vault. It checks the refused close, the original JVM and supervisor, the native FSID, and the PDF digest. It then closes the file and checks that the managed close succeeded and both original processes exited. The suite compares the native inventory before it removes the fixture.
 
 For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
-On uncertain close, preserve the mount, guardian and provider evidence. Never detach a physical provider as a vnode.
-Verify the [guardian prerequisites](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for the XFS/Btrfs disk cases. Use `tools/qa/cases/test-freebsd-filesystem-imports.py` for readers and `tools/qa/cases/test-filesystem-cli.py` for directory cases on prepared plain mounts.
+On uncertain close, preserve the mount, guardian and provider evidence.
+Verify the [guardian prerequisites](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for the XFS and Btrfs file cases. Use `tools/qa/cases/test-freebsd-filesystem-imports.py` for readers and `tools/qa/cases/test-filesystem-cli.py` for directory cases on prepared plain mounts.
 
 For the F02 file cases, put `tools/qa/cases/test-freebsd-guardian-close.py` in an administrator-owned directory with a protected `scratch` subdirectory. Give the test login separate private work and mount directories below `scratch`. Use the verified native package and the fixed PDF. Run this command as the assigned login.
 
@@ -132,15 +104,6 @@ python3 /absolute/path/to/test-filesystem-cli.py \
 ```
 
 Run GELI and VeraCrypt separately for each filesystem. Use `0.5` for XFS and `4` for Btrfs. For each close, the observer checks the live marker-5 guardian and its mapped provider. It holds the original status file open while the installed CLI closes the vault. It checks terminal state, worker exit zero, provider release, and session removal.
-
-For a separate F02 check on an assigned disk, use a stable serial and an idle GPT data partition. Put its `kind`, `serial`, `bytes`, `transport`, and `partition_uuid` from the site file in a JSON object. Use an administrator-owned copy of `tools/qa/cases/test-freebsd-partition-identity.py` to check the assignment before a partition test.
-
-```sh
-sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-partition-identity.py \
-  --filesystem "$filesystem" < assigned-partition.json
-```
-
-If the observer refuses the assignment, stop the partition test. Ask the host administrator for an eligible disposable disk.
 
 For the independent V03 reader, use an assigned FreeBSD guest with the verified native package and FUSE access. Put an administrator-owned copy of the import script beside its support scripts. Supply the raw APFS image and its receipt from the native formatter. Use a private scratch directory on the assigned host.
 

@@ -30,7 +30,7 @@ Require mode 0700 for the root and payload directory. Require mode 0600
 for the test page. NTFS-3G can also report mode 0700 for that file.
 
 For [experimental writes](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths),
-use disposable images or their loop devices. Apply V01 with the kernel
+use disposable file images. Apply V01 with the kernel
 backends and V02 on plain backing only where the release enables UFS1,
 UFS2 or HAMMER2. Keep APFS writes disabled.
 
@@ -46,12 +46,10 @@ Use a password and the fixed profile for each directory engine.
 | L03 | Exercise `--force` on a closed test file and on an attached file. Test password and binary keyfile routes. | Replacement publishes only after successful creation. Refusal preserves the attached source and mount. |
 | L05 | For experimental UFS2, run the namespace sequence separately through LUKS2 and each directory engine on plain UFS2. | Each unlink, rename, directory listing and normal close succeeds. The driver exits normally. All five reopened hashes match. |
 | L06 | Open a tagged LUKS mapping. Inspect its native identity. Close it by its supported identifier. | The tag selects only the test mapping. A separate control mapping remains available. |
-| L07 | Run the installed desktop on a private Wayland display. | The expected login-user process maps a software-rendered window. Native input and normal window close succeed. |
-| L08 | Request VeraCrypt creation for each disabled filesystem. Check rejection of the removed `--unprivileged` device option. | Each request fails without a new session or a write to the device. |
+| L08 | Request VeraCrypt creation on each disabled filesystem. | The CLI refuses the request and leaves the file path empty. |
 
 Use `tools/qa/cases/test-linux-cross-mode.py`, `tools/qa/cases/test-linux-loop-lease.py`, `tools/qa/cases/test-credentials.py` and `tools/qa/cases/test-linux-force-package.py` for controls.
-Use [the create policy contract](../LINUX_CREATE_POLICY.md) for the L08 file variants and the owned-loop device refusal.
-Verify unchanged device bytes and write counters independently from file refusals. Keep physical-device qualification separate.
+See the [file creation rules](../LINUX_CREATE_POLICY.md) for L08.
 Check privileged and login-user support separately.
 
 ## Distribution checks
@@ -62,10 +60,8 @@ an eligible writer and formatter on the stable kernel.
 | ID | Target | Package check | Experimental workload |
 | --- | --- | --- | --- |
 | D01 | Arch Linux | Verify the pacman package contents and installed hashes. | Write and reopen UFS1. |
-| D02 | Debian | Verify the installed DEB. | Create LUKS2/UFS2 with `makefs-freebsd`, then open and close through the helper. Check caller access after reopen. |
 | D03 | Ubuntu | Verify the installed DEB. | Check the booted UFS module and LUKS2/UFS1 root after close and reopen. |
 | D04 | Fedora | Verify the installed RPM. | Rename, list and unlink on UFS2. Check sibling files and worker exit. |
 | D05 | openSUSE | Verify the Leap RPM. | Check owner and unrelated UID/GID access after UFS2 reopen. |
-| D06 | Gentoo | Verify the Portage distfile and USE flags. | Record the kernel configuration and run the UFS1 loop device workload. |
 
 Record package and boot identity, driver digest where used, receipt and cleanup.

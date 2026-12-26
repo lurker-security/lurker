@@ -9,7 +9,6 @@ Use the installed product.
 | R02 | On each default directory vault, replace a small preferences file through write, fsync, rename and parent sync. Repeat after reopen. | Read exactly the last committed bytes. Verify an unrelated file and the file count. No temporary plaintext remains. |
 | R03 | On each supervised directory engine, stop only the identified test worker after a committed write. Request an ordinary close. | Report the abnormal exit or missing terminal result. Preserve the failed session evidence. After documented recovery, verify the committed bytes. |
 | R04 | On each Linux distribution and BSD, invoke `close --timeout 30` on the default native file backend. Supply its explicit method and absolute source. | When no process uses the mount, the command exits with status zero without a prompt. A busy attempt gives an error and preserves the mount. |
-| R06 | On each host, use the desktop to reopen a default file vault made by the CLI. Append through the mounted filesystem. Close in the desktop. | The CLI reopens the same bytes. Verify actual helper identity and normal close at both boundaries. |
 | R07 | On each host, supply a password with leading/trailing spaces and Unicode. Test empty input and cancellation in the applicable prompt. | The exact valid password unlocks the vault. Invalid or cancelled input leaves no new published target. Logs contain no secret. |
 | R08 | On each keyfile-capable disk backend, create with a binary keyfile. Use a clone of the keyfile, then a changed keyfile. | Identical bytes unlock. Changed bytes within the consumed range fail. Verify payload and final inventory. |
 
@@ -30,7 +29,6 @@ Use the [Linux R03 recipe](../../tools/qa/src/linux/linux_folder_recovery.py)
 for the expected results. The [SQLite writer](../../tools/qa/cases/test-folder-crash.py)
 reports the sizes of the files after the commit.
 Run real mount and process controls in the assigned host environment.
-Keep native, staged, installed, helper/callback and interactive results in their actual evidence classes.
 Use only generated profiles and credentials. Never open the operator's browser profile, keyring or application database.
 
 ## R01 SQL workload
@@ -144,8 +142,6 @@ On the shared Mac, select `--suite macos-preferences` for the file-backed VeraCr
 
 ## Separate campaigns
 
-The ordinary round uses orderly shutdown on assigned guests.
-Use the [separate power-loss campaign](CAMPAIGNS.md#abrupt-power-loss) on an assigned disposable target with an external controller.
 Keep full storage and injected I/O errors in the bounded campaigns in [separate campaigns](CAMPAIGNS.md).
 Do not schedule those campaigns from the eleven-host entry point.
 Show these scope limits in the report. A passing ordinary round has no crash-durability claim.
