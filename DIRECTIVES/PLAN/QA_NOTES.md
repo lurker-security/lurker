@@ -6,6 +6,16 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
+Keep one resource record for each case on its build host. The Test
+Executor owns only the resources it grants. Let other users and other
+applications use Lurker sessions during a test. Keep their paths private.
+Use the same release procedure after an abort, a crash or a timeout.
+Check the executor and its resources before recovery. Keep unresolved
+records and planned reboot checkpoints. Work on the Test Suites only.
+Run focused checks on the coordinator. Leave hosts and reports intact.
+
+## Previous failure review
+
 Review each failed and blocked CLI case. Fix the cause in the product,
 Environment Setup, Ansible, Build or Test Suites as needed. This request
 extends the earlier CLI scope. Use the defaults of a fresh OS installation

@@ -6,10 +6,16 @@ context reset. Keep reports outside Git. Use the current published release
 on the 11 hosts. The previous cleanup removed the old rounds and packages.
 See revision `8db0ad243` for the earlier checks.
 
-## Current failure review
+## Case ownership and recovery
 
-Use [the current scope](QA_NOTES.md#current-request) for this work. The
-earlier full cycle and suite-only limits do not apply to these fixes.
+- [ ] Check A02 with empty and populated session lists. Protect user data.
+- [ ] Record the case sessions, executor identity, times and release
+  state in the host resource record.
+- [ ] Check for abandoned work at startup. Reuse the release procedure.
+  Protect live work, planned reboots and uncertain ownership.
+- [ ] Verify the changes with focused tests on the coordinator.
+
+## Previous failure review
 
 - [x] Check the first failure and release result for each selected case.
   Compare all 11 host reports with the combined report. Count B05 and B06
@@ -25,7 +31,7 @@ earlier full cycle and suite-only limits do not apply to these fixes.
   verification with a new package. Do not start a new full round.
 - [ ] Verify the affected cases with updated packages. On macOS, install
   macFUSE after FUSE-T for the native Btrfs and XFS driver. Check A02
-  session listing only with an idle account on Ubuntu and Fedora.
+  session listing with other sessions present on Ubuntu and Fedora.
 - [ ] Keep the Mac access failures open until unrelated users cannot
   access the mounted files. Keep the access test unchanged.
 - [ ] Verify the retained FreeBSD and NetBSD resources before the next
