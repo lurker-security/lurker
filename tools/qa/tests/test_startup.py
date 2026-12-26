@@ -167,11 +167,27 @@ class StartupTests(unittest.TestCase):
         self.assertTrue((self.work / 'payload').is_dir())
         self.lock.release.assert_not_called()
 
-    def test_coordinator_requires_the_original_dispatch_and_uses_the_native_adapter_once(self):
+    def dispatch(self):
         launch = private_directory(self.archive / 'launch/debian')
         request = read_json(self.job / 'request.json')
         atomic_json(launch / 'request.json', request)
         atomic_json(launch / 'dispatch.json', dict(request_sha256=self.arguments[2], job_root=str(self.job)))
+        return launch, request
+
+    def test_original_tools_without_startup_require_explicit_recovery(self):
+        self.dispatch()
+        inventory = self.archive / 'tools.json'
+        tools = read_json(inventory)
+        del tools['files']['suites/startup.py']
+        atomic_json(inventory, tools)
+        with patch('lurker_lab.suites.packages.retained_host.run') as run:
+            command = f'lurker-test recover --round {self.job.name} --host debian'
+            with self.assertRaisesRegex(ValueError, command):
+                acquire_for_test(self.launcher, self.roots, self.next, site=self.site)
+            run.assert_not_called()
+
+    def test_coordinator_requires_the_original_dispatch_and_uses_the_native_adapter_once(self):
+        launch, request = self.dispatch()
         with patch('lurker_lab.suites.packages.retained_host.run',
                    return_value=dict(action='recover', round=self.job.name)) as run, \
              patch('lurker_lab.suites.cli.recover_host') as recover:

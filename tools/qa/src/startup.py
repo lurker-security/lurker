@@ -173,6 +173,9 @@ def recover_previous(lock, owner, job, deadline, site):
             or sha256_file(root / 'round.json') != request['plan_sha256']
             or dispatch['job_root'] != str(job)):
         raise ValueError('The previous QA dispatch changed')
+    if 'suites/startup.py' not in read_json(root / 'tools.json')['files']:
+        raise ValueError(f'{host} retains {root.name}. That round predates automatic recovery. '
+                         f'Use lurker-test recover --round {root.name} --host {host}.')
     script = GRANT_TOOLS + """
 from lurker_lab.suites.startup import settle_job
 print(json.dumps(settle_job(**request['job'])))
