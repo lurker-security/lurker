@@ -158,8 +158,6 @@ class PortablePkgTests(unittest.TestCase):
             self.payload[pkg.LICENSES + "veracrypt-bsd/" + name] = (b"license", 0o644)
             veracrypt["files"]["licenses/" + name] = self.notice
         self.payload[pkg.PROVENANCE + "veracrypt-bsd/bsd-veracrypt-source.json"] = (encode(veracrypt), 0o644)
-        for name in ("README.md", "lurker_shutdown"):
-            self.payload["share/lurker/host-setup/freebsd/" + name] = (b"fixture", 0o644)
 
     def add_native(self, name):
         self.payload[name] = (self.binary, 0o755)

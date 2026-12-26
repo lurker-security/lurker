@@ -79,9 +79,8 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
         engine = "lurker-veracrypt-bsd"
         proof = metadata[PROVENANCE + "veracrypt-bsd/bsd-veracrypt-source.json"]
         required = {"licenses/VeraCrypt.txt", "licenses/wxWidgets.txt", "licenses/wxWidgets-LGPL.txt"}
-        if (proof["binary_sha256"] != inventory[BACKENDS + engine]["sha256"]
-                or not {"README.md", "lurker_shutdown"} <= subtree("share/lurker/host-setup/freebsd/").keys()):
-            raise ValueError("PKG lacks verified FreeBSD VeraCrypt or shutdown materials")
+        if proof["binary_sha256"] != inventory[BACKENDS + engine]["sha256"]:
+            raise ValueError("PKG FreeBSD VeraCrypt binary differs from provenance")
         license_root = LICENSES + "veracrypt-bsd/"
         if not (required | {engine}) <= proof["files"].keys():
             raise ValueError("PKG lacks private VeraCrypt files or notices")
@@ -112,9 +111,7 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
     allowed.update(verify_desktop(inventory))
     if not libraries <= needed.keys():
         raise ValueError("PKG private libraries must be native ELF files")
-    if freebsd:
-        allowed.update({"share/lurker/host-setup/freebsd/README.md", "share/lurker/host-setup/freebsd/lurker_shutdown"})
-    else:
+    if not freebsd:
         allowed -= {PROVENANCE + "cryfs.json", PROVENANCE + "gocryptfs.json", CRYPTO + "manifest.json",
                     PROVENANCE + "freebsd-guardian.json", PROVENANCE + "veracrypt-bsd/bsd-veracrypt-source.json"}
     for path, file in inventory.items():

@@ -168,24 +168,7 @@ Preserve native cleanup, Linux userspace worker shutdown and FreeBSD
 XFS/Btrfs flush checks. Keep Cryptomator's JVM hook on Linux and macOS
 and its managed close on FreeBSD.
 
-**Two minutes is the limit for the whole shutdown or reboot.** All Lurker
-hooks and sessions share the remaining time. Respect any earlier OS
-deadline and leave time for the OS to finish. Lurker can bound its own
-waits only. If the remaining time is unknown, let the OS proceed without
-waiting for cleanup.
-
-Follow the [platform shutdown rules](../SPECS/CATALOGS/PLATFORMS.md#shutdown-and-reboot).
-Never block shutdown or reboot, request more time, prompt or require a
-successful close. Use existing authority only. Stop waiting at the deadline.
-Never force a detach or report an unfinished close as successful.
-A hardware power cut can interrupt writes before any hook runs.
-
-Keep the [FreeBSD service](../../lurker/native/freebsd/lurker_shutdown)
-opt-in. A reboot stalled with a suspended ZFS pool on a physical VeraCrypt
-vault. In a separate test, sending VeraCrypt `SIGTERM` left the pool active.
-The service gives ZFS time to export while VeraCrypt still handles I/O.
-A rehearsal took 111 seconds to close 43 mounts. The service now shares
-one deadline across all mounts.
+Leave shutdown and reboot to the OS. Lurker installs no shutdown service.
 
 ## Other runtime and temporary paths
 
@@ -194,7 +177,7 @@ including paths created by helpers, native tools, build scripts and tests.
 
 | Parent | Examples |
 | --- | --- |
-| `/var/run/lurker/` | FreeBSD initialization mountpoints and shutdown snapshots |
+| `/var/run/lurker/` | FreeBSD initialization mountpoints |
 | `/tmp/lurker/` | Temporary mounts, CGD parameter snapshots and test fixtures |
 
 Apply the same layout to macOS paths spelled with `/private`. Preserve
@@ -315,15 +298,6 @@ behavior unchanged.
   again when writable. Compare saved data. Verify successful close removes
   the record and stale cleanup runs on close, list and screen entry.
   Verify no tracking on creation or single-file encryption.
-- [ ] Verify Linux and BSD [shutdown scripts](../ENVIRONMENT_SETUP/SHUTDOWN.md)
-  close configured sources noninteractively, respect shorter caller timeouts
-  within the shared deadline and let shutdown proceed if a worker stalls.
-- [ ] Fix the FreeBSD service's obsolete `--type auto` argument, enforce the
-  shared deadline and remove the [251-second timeout example](../../lurker/native/freebsd/README.md).
-  Verify ZFS export before VeraCrypt dismount on a disposable test host.
-- [ ] Measure total shutdown and reboot time with multiple sessions, recent
-  writes, a busy mount and a stalled close. Check the two-minute limit,
-  reopen storage and verify filesystem health and saved data.
-- [ ] Update the action catalog, help, usage, helper capabilities, shutdown
-  hooks, QA expectations and owning specifications together. Retire this
+- [ ] Update the action catalog, help, usage, helper capabilities,
+  QA expectations and owning specifications together. Retire this
   plan only after native verification.

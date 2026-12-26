@@ -1424,15 +1424,6 @@ def desktop_authorization(selected, desktop):
             "qualification": "executable presence checked only; authorization policy and login-user desktop operation require native testing"}
 
 
-def stage_freebsd_host_setup(prefix, source):
-    # Dormant administrator materials only: never install an rc.d service or
-    # enable host policy as a packaging side effect.
-    destination = prefix / "share/lurker/host-setup/freebsd"
-    destination.mkdir(parents=True)
-    (destination / "README.md").write_bytes(source.read("lurker/native/freebsd/README.md"))
-    (destination / "lurker_shutdown").write_bytes(source.read("lurker/native/freebsd/lurker_shutdown"))
-
-
 def release_target(system):
     if system != "Linux":
         return {"os": system, "release": platform.release()}
@@ -1535,8 +1526,6 @@ def stage(args):
             fonts.mkdir()
             for name in ("InterTight-OFL.txt", "JetBrainsMono-OFL.txt", "README.md"):
                 (fonts / name).write_bytes(source.read("lurker/crates/lurker-desktop/ui/fonts/" + name))
-        if system == "FreeBSD":
-            stage_freebsd_host_setup(prefix, source)
         if "rust_notices" in provenance:
             notices = args.binary_manifest.parent / "rust-notices"
             expected = provenance["rust_notices"]["files"]

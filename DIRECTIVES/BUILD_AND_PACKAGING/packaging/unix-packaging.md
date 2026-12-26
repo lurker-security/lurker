@@ -132,7 +132,7 @@ install a distro font package or configure Fontconfig to expose an existing
 font. This requirement is recorded in `desktop_runtime.system_fonts` in
 `manifest.json` and applies only to the desktop.
 
-For FreeBSD mount authorization, FUSE and shutdown configuration see [host setup](../../ENVIRONMENT_SETUP/HOSTS.md).
+For FreeBSD mount authorization and FUSE configuration, see [host setup](../../ENVIRONMENT_SETUP/HOSTS.md).
 
 Build the Rust products in a clean checkout at one exact commit, then record their identities. Use the user's managed toolchains. `--source-commit` requires the full 40-character SHA. A deployed Git archive uses its verified `--source-manifest source-manifest.json` instead of Git metadata. Build outputs should be outside the immutable deployed source tree.
 

@@ -132,7 +132,7 @@ be verified. This procedure does not apply to the macOS release adapter.
 
 ## Unix staging controls
 
-Run `python -m unittest discover -s tools/build/tests/scripts -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Verify FreeBSD ships the dormant shutdown materials at their expected package paths.
+Run `python -m unittest discover -s tools/build/tests/scripts -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Omit startup and shutdown services from the package.
 
 For FreeBSD, admit `/libexec/ld-elf.so.1` as an external native dependency.
 Require that exact original and resolved path. Check administrator ownership, parent permissions, and the recorded digest.
