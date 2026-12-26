@@ -6,6 +6,17 @@ context reset. Keep reports outside Git. Use the current published release
 on the 11 hosts. The previous cleanup removed the old rounds and packages.
 See revision `8db0ad243` for the earlier checks.
 
+## CLI scope reduction
+
+- [ ] Remove the power loss and Firefox cases. Keep SQLite checks.
+- [ ] Remove reboot cases and their execution steps.
+- [ ] Remove desktop and helper cases.
+- [ ] Remove the device cases, including loops and virtual disks.
+- [ ] Remove tests that only support the deleted cases. Check the
+  remaining CLI and SQLite cases. Verify the unchanged standalone scripts.
+- [ ] Update the specifications, catalog and selections. Check all hosts
+  with the coordinator planner.
+
 ## Linux vault scope
 
 - [x] Remove Linux LUKS1 cases from plans, the catalog and selections.

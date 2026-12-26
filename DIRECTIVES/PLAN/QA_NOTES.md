@@ -6,8 +6,12 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
-Remove all Linux LUKS1 test cases. Keep DragonFly BSD LUKS1 coverage.
-Keep the product, installed packages and earlier test results intact.
+Remove the reboot, sudden power loss, Firefox, device and desktop test
+cases. Remove the unit tests that only support those cases. Keep SQLite
+coverage, including failure tests, except for reboot and power loss.
+Keep the SQLite workload that shared the Firefox campaign. Leave the
+standalone scripts in section 8 unchanged. Keep the product, hosts and
+previous reports intact. Use focused checks on the coordinator.
 
 ## Case ownership and recovery
 

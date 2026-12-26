@@ -84,12 +84,14 @@ to define coverage. Test LUKS1 only on DragonFly BSD.
 | All supported directory and file encryption methods | Enabled |
 | CLI actions, options, arguments and error handling | Enabled |
 | Platform-specific behavior and interoperability | Enabled |
-| Desktop application | Disabled |
-| Physical disk encryption | Disabled |
+| Desktop application and helper tests | Outside the suite |
+| Device encryption tests | Outside the suite |
+| Reboot, sudden power loss and Firefox tests | Outside the suite |
+| SQLite persistence and failure tests | Enabled |
 | Experimental filesystems | Disabled |
 | Environment Setup, Build and Packaging | Outside this revision |
 
-Keep the disabled modules in the suite. Control them in
+Control experimental filesystems in
 [test-modules.toml](../../tools/conf/test-modules.toml).
 Maintain [host exclusions](../../tools/conf/test-exclusions.toml)
 between rounds. Review them after relevant package or host changes.
