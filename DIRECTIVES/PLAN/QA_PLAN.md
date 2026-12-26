@@ -6,6 +6,13 @@ context reset. Keep reports outside Git. Use the current published release
 on the 11 hosts. The previous cleanup removed the old rounds and packages.
 See revision `8db0ad243` for the earlier checks.
 
+## CLI test scope
+
+- [ ] Remove the separate campaigns and their private tests.
+- [ ] Remove campaign commands, report sections and instructions.
+- [ ] Verify the 1,521 main cases and 205 disabled experimental cases
+  against the original definitions. Check the CLI and report tools.
+
 ## Tool layout
 
 - [x] Remove the independent DragonFly pilots.
@@ -26,9 +33,6 @@ See revision `8db0ad243` for the earlier checks.
   remaining CLI and SQLite cases.
 - [x] Update the specifications, catalog and selections. Check all hosts
   with the coordinator planner.
-
-The planner keeps 29 SQLite checks in the CLI suite and 65 in separate
-campaigns.
 
 ## Linux vault scope
 

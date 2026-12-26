@@ -6,12 +6,10 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
-Restructure Common, Build, Environment and QA. Keep one launcher for each
-command. Put implementation code in `src/` and unit tests in `tests/`.
-Remove the standalone DragonFly tools and the standalone QA scripts.
-Keep the components that the suite uses. Preserve the CLI and SQLite
-coverage. Leave Ansible, operator settings, hosts and reports intact.
-Use local checks. Limit other edits to references to the moved files.
+Remove all separate test campaigns and their private code, tests and
+report sections. Keep the main CLI tests, including SQLite and worker
+loss checks. Keep the disabled experimental cases. Verify the case
+definitions on the coordinator. Leave hosts and saved reports intact.
 
 ## Case ownership and recovery
 
