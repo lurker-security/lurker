@@ -6,12 +6,12 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
-Remove the reboot, sudden power loss, Firefox, device and desktop test
-cases. Remove the unit tests that only support those cases. Keep SQLite
-coverage, including failure tests, except for reboot and power loss.
-Keep the SQLite workload that shared the Firefox campaign. Leave the
-standalone scripts in section 8 unchanged. Keep the product, hosts and
-previous reports intact. Use focused checks on the coordinator.
+Restructure Common, Build, Environment and QA. Keep one launcher for each
+command. Put implementation code in `src/` and unit tests in `tests/`.
+Remove the standalone DragonFly tools and the standalone QA scripts.
+Keep the components that the suite uses. Preserve the CLI and SQLite
+coverage. Leave Ansible, operator settings, hosts and reports intact.
+Use local checks. Limit other edits to references to the moved files.
 
 ## Case ownership and recovery
 

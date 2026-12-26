@@ -6,6 +6,16 @@ context reset. Keep reports outside Git. Use the current published release
 on the 11 hosts. The previous cleanup removed the old rounds and packages.
 See revision `8db0ad243` for the earlier checks.
 
+## Tool layout
+
+- [ ] Remove the independent DragonFly pilots.
+- [ ] Move shared code, host builders and package builders into source
+  directories. Keep independent Build and Environment checks separate.
+- [ ] Use one QA launcher. Move the inventory command and test data.
+- [ ] Keep the native components that the executor needs. Remove the
+  standalone QA scripts and their private unit tests.
+- [ ] Verify the commands, worker archives, case selections and references.
+
 ## CLI scope reduction
 
 - [x] Remove the power loss and Firefox cases. Keep SQLite checks.
