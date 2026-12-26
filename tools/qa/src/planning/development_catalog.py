@@ -436,7 +436,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'linux-force':
             additions.extend(linux_force_recipe(host, credential) for credential in FORCE_CREDENTIALS)
         if suite == "linux-keyslots":
-            additions.extend((linux_keyslots_recipe(host, "luks"), keyslot_payload_recipe(host, "luks")))
+            additions.extend((linux_keyslots_recipe(host), keyslot_payload_recipe(host)))
         if suite == 'linux-luks-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in METADATA_PROFILES)
         if suite in {'dragonfly-luks1-metadata', 'dragonfly-disk-metadata'}:

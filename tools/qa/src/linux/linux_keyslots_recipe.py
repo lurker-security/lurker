@@ -5,11 +5,11 @@ from .linux_keyslot_control import STEPS
 from lurker_lab.suites.schema import case_key
 
 
-def linux_keyslots_recipe(host, backend):
-    if host not in LINUX or backend != "luks":
-        raise ValueError("L01 keyslot controls require a Linux host and LUKS backend")
+def linux_keyslots_recipe(host):
+    if host not in LINUX:
+        raise ValueError("L01 keyslot controls require a Linux host")
     dimensions = dict.fromkeys(DIMENSIONS, "none")
-    dimensions.update(backend=backend, role="container", source="file", privilege="login-user", frontend="cli",
+    dimensions.update(backend="luks", role="container", source="file", privilege="login-user", frontend="cli",
                       credential="keyfile", cipher="aes", variant="file-header-controls")
     key = "/".join((host, "L01", *(dimensions[name] for name in DIMENSIONS)))
     case_key(key)
@@ -18,6 +18,6 @@ def linux_keyslots_recipe(host, backend):
             "operation": "linux-keyslots", "artifact_kind": "installed", "timeout_seconds": 1200,
             "requires": [key_for(host, "B05")], "fixture": "private-files", "privilege": "login-user",
             "phase": "exercise", "cleanup": "private-files-removed",
-            "parameters": {"backend": backend, "format_version": 2,
+            "parameters": {"backend": "luks", "format_version": 2,
                            "scope": "header and volume-key authentication without a mounted filesystem"},
             "assertions": [assertion(name) for name in names]}

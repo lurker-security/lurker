@@ -106,7 +106,7 @@ class ResourceTests(unittest.TestCase):
         from lurker_lab.suites.linux.linux_tagged_mount import tagged_mount_recipe
 
         for recipe, expected in (
-                (keyslot_payload_recipe('debian', 'luks'), [('volume.img', 'mnt')]),
+                (keyslot_payload_recipe('debian'), [('volume.img', 'mnt')]),
                 (cross_mode_recipe('debian'), [('volume.hc', 'privileged'), ('volume.hc', 'unprivileged')]),
                 (tagged_mount_recipe('debian'), [('target/volume.img', 'target/mnt'),
                                                   ('control/volume.img', 'control/mnt')])):

@@ -17,7 +17,7 @@ from lurker_lab.suites.storage.storage_commands import luks_create_cipher
 
 
 def expected_cryptsetup_create(phase, *, profile=None, sector_bytes=None, mapper=None):
-    backend, cipher = luks_create_cipher(profile)
+    _, cipher = luks_create_cipher(profile)
     if sector_bytes is not None and (profile is not None or type(sector_bytes) is not int or sector_bytes != 512
                                      or phase == 'initialize'):
         raise ValueError('native create sector override requires the default UFS1 profile')
@@ -25,37 +25,29 @@ def expected_cryptsetup_create(phase, *, profile=None, sector_bytes=None, mapper
     proof = {'policy': policy, 'phase': phase}
     if phase == 'initialize':
         performance = ({b'--perf-no_read_workqueue', b'--perf-no_write_workqueue', b'--perf-submit_from_crypt_cpus'}
-                       if (backend, cipher) == ('luks', 'twofish') else set())
-        version = 'luks1' if backend == 'luks1' else 'luks2'
-        return {'type': version.encode()}, performance | {b'--disable-external-tokens'}, proof | {'type': version, 'readonly': False,
+                       if cipher == 'twofish' else set())
+        return {'type': b'luks2'}, performance | {b'--disable-external-tokens'}, proof | {'type': 'luks2', 'readonly': False,
                     'credential_transport': 'native-tty', 'mapper': mapper,
                     **({'twofish_performance_flags': True} if performance else {})}
     if phase not in ('format', 'verify'):
         raise ValueError('unknown native create phase')
-    version = 'luks1' if backend == 'luks1' else 'luks2'
     encryption = cipher + '-xts-plain64'
     time = 10000 if cipher == 'serpent' else 5000
-    kdf = 'pbkdf2' if version == 'luks1' else 'argon2id'
-    extra = {}
-    if version == 'luks1':
-        values = {'hash': 'sha512'}
-        extra['kdf_hash'] = values['hash']
-    else:
-        memory = 2097152 if cipher == 'serpent' else 1048576
-        values = {'memory': str(memory)}
-        extra['memory_limit_kib'] = memory
-        if cipher in ('serpent', 'twofish'):
-            values['parallel'] = '4'
-            extra['parallel_limit'] = 4
-        if cipher == 'twofish':
-            sector_bytes = 4096
+    memory = 2097152 if cipher == 'serpent' else 1048576
+    values = {'memory': str(memory)}
+    extra = {'memory_limit_kib': memory}
+    if cipher in ('serpent', 'twofish'):
+        values['parallel'] = '4'
+        extra['parallel_limit'] = 4
+    if cipher == 'twofish':
+        sector_bytes = 4096
     if sector_bytes is not None:
         values['sector_bytes'] = str(sector_bytes)
         extra['sector_bytes'] = sector_bytes
-    values.update(type=version, cipher=encryption, key_bits='512', kdf=kdf, time=str(time))
+    values.update(type='luks2', cipher=encryption, key_bits='512', kdf='argon2id', time=str(time))
     switches = {b'-v', b'--use-urandom', b'--batch-mode', b'--verify-passphrase'}
     return ({name: value.encode('ascii') for name, value in values.items()}, switches,
-            proof | {'type': version, 'cipher': encryption, 'key_bits': 512, 'kdf': kdf,
+            proof | {'type': 'luks2', 'cipher': encryption, 'key_bits': 512, 'kdf': 'argon2id',
                      'calibration_target_ms': time, 'random_source_option': 'urandom',
                      'interactive_verification': True, **extra})
 

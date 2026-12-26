@@ -17,7 +17,7 @@ from lurker_lab.suites.interfaces.private_cleanup import private_payload
 
 
 def linux_keyslots(case, inputs, identity, state):
-    expected = linux_keyslots_recipe(identity.host_id, case.recipe["parameters"]["backend"])
+    expected = linux_keyslots_recipe(identity.host_id)
     if (platform.system() != "Linux" or identity.system != "Linux" or os.getuid() != os.geteuid()
             or os.getuid() != identity.uid or os.getuid() == 0 or not matches_recipe(case, expected)
             or case.planned["key"] != expected["key"] or case.retained or case.status != "PASS"):
@@ -32,8 +32,7 @@ def linux_keyslots(case, inputs, identity, state):
     environment = private_environment(case, inputs)
     with private_payload(case, label="keyslot-control-cleanup") as payload:
         runner = files("lurker_lab.suites.linux").joinpath("linux_keyslot_control.py").read_text(encoding="utf-8")
-        argv = [sys.executable, "-I", "-S", "-B", "-c", runner, binary, str(cryptsetup), str(payload),
-                str(expected["parameters"]["format_version"])]
+        argv = [sys.executable, "-I", "-S", "-B", "-c", runner, binary, str(cryptsetup), str(payload)]
         observation = case.operation("native-keyslots", argv, case.work, environment)
         facts = {}
         if observation["status"] == "completed" and observation["exit"] == 0:

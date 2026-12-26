@@ -105,9 +105,8 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
         case.add_evidence('metadata-closed-geometry', header)
         case.check(admission_check, original_hash is not None and header['format'] == 'tcrypt')
     else:
-        version = 'luks1' if profile['backend'] == 'luks1' else 'luks2'
         case.add_evidence('metadata-native-header', header)
-        case.check(admission_check, header['format'] == version and header['cipher'] == profile['cipher'] + '-xts-plain64'
+        case.check(admission_check, header['format'] == 'luks2' and header['cipher'] == profile['cipher'] + '-xts-plain64'
                    and header['key_bits'] == 512 and header['keyslots'] == 1)
 
     if credential == 'keyfile' and keyfile_snapshot(keyfile) != key:

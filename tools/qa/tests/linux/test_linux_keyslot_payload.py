@@ -7,7 +7,7 @@ from lurker_lab.suites.linux.linux_keyslot_payload_control import PayloadVolume,
 
 class LinuxKeyslotPayloadTests(unittest.TestCase):
     def volume(self):
-        return PayloadVolume("/cli", "/sudo", "/losetup", Path("/fixture"), Path("/runtime"), "luks")
+        return PayloadVolume("/cli", "/sudo", "/losetup", Path("/fixture"), Path("/runtime"))
 
     def test_payload_is_reopened_with_both_keys_before_removal_and_the_survivor_after(self):
         volume = Mock()

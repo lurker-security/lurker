@@ -26,11 +26,8 @@ PAYLOAD = b"Lurker L01 original plaintext payload\n"
 
 
 class PayloadVolume(CrossMode):
-    def __init__(self, binary, sudo, losetup, directory, runtime, backend):
+    def __init__(self, binary, sudo, losetup, directory, runtime):
         super().__init__(binary, sudo, losetup, directory, runtime)
-        if backend not in {"luks1", "luks"}:
-            raise ValueError("L01 payload requires LUKS1 or LUKS2")
-        self.backend = backend
         self.source = directory / "volume.img"
         self.survivor = directory / "survivor.key"
         self.mounts = {"privileged": directory / "mnt"}
@@ -50,7 +47,7 @@ class PayloadVolume(CrossMode):
             raise
 
     def storage_command(self, action, *arguments):
-        return self.execute_product(action, "--method", "luks2" if self.backend == "luks" else self.backend, *arguments)
+        return self.execute_product(action, "--method", "luks2", *arguments)
 
     def initialize(self):
         info = self.directory.lstat()
@@ -67,9 +64,8 @@ class PayloadVolume(CrossMode):
         if (info.st_mode != stat.S_IFREG | 0o600 or info.st_uid != os.getuid() or info.st_nlink != 1
                 or info.st_size != FILE_BYTES):
             return False
-        expected = b"\x00\x01" if self.backend == "luks1" else b"\x00\x02"
         with self.source.open("rb") as stream:
-            if stream.read(8) != b"LUKS\xba\xbe" + expected:
+            if stream.read(8) != b"LUKS\xba\xbe\x00\x02":
                 return False
         self.claim = info.st_dev, info.st_ino
         return self.closed()
@@ -122,9 +118,9 @@ def check(volume):
 
 
 def main():
-    binary, sudo, losetup, payload, runtime, backend = sys.argv[1:]
+    binary, sudo, losetup, payload, runtime = sys.argv[1:]
     os.umask(0o077)
-    volume = PayloadVolume(binary, sudo, losetup, Path(payload), Path(runtime), backend)
+    volume = PayloadVolume(binary, sudo, losetup, Path(payload), Path(runtime))
     observations = {}
     try:
         for name, passed in zip(STEPS, check(volume)):

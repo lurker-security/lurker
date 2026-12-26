@@ -19,11 +19,11 @@ from lurker_lab.suites.schema import case_key
 OPERATION = "linux-keyslot-payload"
 
 
-def keyslot_payload_recipe(host, backend):
-    if host not in LINUX or backend != "luks":
-        raise ValueError("L01 mounted payload requires a Linux LUKS backend")
+def keyslot_payload_recipe(host):
+    if host not in LINUX:
+        raise ValueError("L01 mounted payload requires a Linux host")
     dimensions = dict.fromkeys(DIMENSIONS, "none")
-    dimensions.update(backend=backend, filesystem="ext4", role="container", source="file", privilege="privileged",
+    dimensions.update(backend="luks", filesystem="ext4", role="container", source="file", privilege="privileged",
                       frontend="cli", credential="keyfile", cipher="aes", variant="mounted-payload")
     key = "/".join((host, "L01", *(dimensions[name] for name in DIMENSIONS)))
     case_key(key)
@@ -31,11 +31,11 @@ def keyslot_payload_recipe(host, backend):
     return {"schema": 1, "key": key, "id": "L01", "host": host, "suite": "platform", "operation": OPERATION,
             "artifact_kind": "installed", "timeout_seconds": 1800, "requires": [key_for(host, "B05")],
             "fixture": "private-files", "privilege": "login-user", "phase": "exercise", "cleanup": "release-owned-storage",
-            "parameters": {"backend": backend, "filesystem": "ext4"}, "assertions": [assertion(name) for name in names]}
+            "parameters": {"backend": "luks", "filesystem": "ext4"}, "assertions": [assertion(name) for name in names]}
 
 
 def keyslot_payload(case, inputs, identity, state):
-    expected = keyslot_payload_recipe(identity.host_id, case.recipe["parameters"]["backend"])
+    expected = keyslot_payload_recipe(identity.host_id)
     if (platform.system() != "Linux" or identity.system != "Linux" or os.getuid() != identity.uid
             or os.getuid() != os.geteuid() or os.getuid() == 0 or case.recipe != expected
             or case.planned["key"] != expected["key"] or case.retained or case.status != "PASS"):
@@ -62,7 +62,7 @@ def keyslot_payload(case, inputs, identity, state):
         runner = ("import sys;sys.path.insert(0,sys.argv.pop(1));"
                   "from lurker_lab.suites.linux.linux_keyslot_payload_control import main;main()")
         argv = [sys.executable, "-I", "-S", "-B", "-c", runner, str(archive), binary, identity.sudo, str(losetup),
-                str(payload), environment["TMPDIR"], expected["parameters"]["backend"]]
+                str(payload), environment["TMPDIR"]]
         operation = case.operation("native-keyslot-payload", argv, case.work, environment)
         if operation["status"] == "completed" and operation["exit"] == 0:
             try:
