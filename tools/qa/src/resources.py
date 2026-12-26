@@ -75,7 +75,8 @@ def commands_closed(work, supervisors=()):
     return True
 
 
-def retained_grant(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_boot=False, verify_exit=None):
+def retained_grant(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_boot=False,
+                   verify_exit=None, abandoned=None):
     """Match the private case to the grant digest in the published evidence."""
     from lurker_lab.common.records import bounded_regular_file, load_json
     from lurker_lab.suites.macos.macos_guard import case_directory
@@ -90,7 +91,16 @@ def retained_grant(job, host, plan_sha256, key, recipe_sha256, sha256, *, after_
     claim = load_json(bounded_regular_file(work / 'claim.json', 65536))
     identity = dict(key=key, plan_sha256=plan_sha256, recipe_sha256=recipe_sha256, started=claim['started'])
     expected = dict(identity, schema=1, host=host, work=directory_id(work), cleanup=record['owner']['cleanup'])
-    if (record['owner'] != expected or claim != identity or not after_boot and record['phase'] != 'retained'
+    if abandoned is not None:
+        stopped_executor(record, *abandoned)
+        if (record['phase'] not in {'active', 'releasing', 'retained'}
+                or expected['cleanup'] != 'private-files-removed'
+                or set(record) - {'owner', 'phase', 'files', 'trees', 'pending', 'round', 'deadline', 'updated',
+                                  'boot_id', 'executor_pid', 'executor_started'}):
+            raise ValueError('The stopped case requires its native release procedure')
+    elif not after_boot and record['phase'] != 'retained':
+        raise ValueError('The case has no retained grant')
+    if (record['owner'] != expected or claim != identity
             or record['pending'] or not set(record['trees']) <= set(TREES)):
         raise ValueError('Case identity or grant is incomplete')
     verified = ()
@@ -140,6 +150,30 @@ def release_recorded_trees(*, sha256, after_boot=False, **grant):
 def executor_started(pid):
     """Read the executor start time once per worker, including a reboot continuation."""
     return birth_signature(pid, 'UTC')
+
+
+def stopped_executor(record, plan, boot):
+    """Check a grant while holding the original worker lock. Age alone cannot permit release."""
+    from .schema import timestamp
+
+    pid, started = record['executor_pid'], record['executor_started']
+    if (record['round'] != plan['round'] or record['deadline'] != plan['deadline']
+            or not record['boot_id'] or not boot or type(pid) is not int or pid <= 0 or not started
+            or timestamp(record['updated']) < timestamp(record['owner']['started'])):
+        raise ValueError('The executor identity or grant times are incomplete')
+    if record['phase'] == 'reboot':
+        raise ValueError('The case has a planned reboot checkpoint')
+    if record['boot_id'] != boot:
+        return 'boot-changed'
+    expired = utc_now() >= timestamp(record['deadline'])
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return 'expired' if expired else 'stopped'
+    observed = birth_signature(pid, 'UTC')
+    if not observed or observed == started:
+        raise ValueError('The executor is still present or its identity is uncertain')
+    return 'pid-reused'
 
 
 class CaseResources:

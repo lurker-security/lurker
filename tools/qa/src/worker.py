@@ -11,6 +11,7 @@ import traceback
 
 from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.inventory import HOST_IDS, Host
+from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.common.transport.jobs import start_worker
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
@@ -770,6 +771,12 @@ def execute(request, job, *, resume=None, archive_inputs=None):
 
 def main():
     request_path, job = Path(sys.argv[1]), Path(sys.argv[2])
+    # A forked case holds the same lock if its parent exits unexpectedly.
+    with collection_lock(job):
+        return run_worker(request_path, job)
+
+
+def run_worker(request_path, job):
     start_worker(job)
     try:
         request = read_json(request_path)

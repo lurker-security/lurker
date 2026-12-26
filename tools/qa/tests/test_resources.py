@@ -20,7 +20,8 @@ from lurker_lab.suites.executor import execute_child
 from lurker_lab.suites.interfaces.private_cleanup import grant_directories, private_payload
 from lurker_lab.suites.planning.catalog import assertion, key_for
 from lurker_lab.suites.packages.retained_host import RELEASE_GRANTS, late_exit_program, recorded_grants
-from lurker_lab.suites.resources import CaseResources, commands_closed, release_recorded_trees, retained_grant
+from lurker_lab.suites.resources import (CaseResources, commands_closed, release_recorded_trees, retained_grant,
+                                         stopped_executor)
 
 
 def confirm_exit(work, terminal):
@@ -70,6 +71,61 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(current['executor_started'], 'second-start')
         self.assertEqual((current['phase'], current['boot_id']), ('active', 'second'))
         self.assertLessEqual(saved['updated'], current['updated'])
+
+    def test_expired_executor_requires_proof_of_exit_and_preserves_reboot(self):
+        grant = CaseResources(self.case, {'identity': SimpleNamespace(boot='first')})
+        record, plan = grant.record, self.case.plan
+        with patch('lurker_lab.suites.resources.utc_now', return_value=utc_now() + timedelta(hours=1)):
+            with self.assertRaisesRegex(ValueError, 'still present'):
+                stopped_executor(record, plan, 'first')
+            with patch('lurker_lab.suites.resources.birth_signature', return_value=''):
+                with self.assertRaisesRegex(ValueError, 'uncertain'):
+                    stopped_executor(record, plan, 'first')
+            with patch('lurker_lab.suites.resources.birth_signature', return_value='a-new-process'):
+                self.assertEqual(stopped_executor(record, plan, 'first'), 'pid-reused')
+            with patch('os.kill', side_effect=ProcessLookupError):
+                self.assertEqual(stopped_executor(record, plan, 'first'), 'expired')
+        with patch('os.kill', side_effect=ProcessLookupError):
+            self.assertEqual(stopped_executor(record, plan, 'first'), 'stopped')
+        self.assertEqual(stopped_executor(record, plan, 'other'), 'boot-changed')
+        for changed in (dict(round='wrong'), dict(deadline='wrong'), dict(executor_started=''), dict(phase='reboot')):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                stopped_executor(record | changed, plan, 'other')
+
+    def test_abandoned_files_use_normal_release_only_after_command_exit(self):
+        case = self.case
+        resources = CaseResources(case, {'identity': SimpleNamespace(boot='first')})
+        resources.private_files('cli-cleanup')
+        payload = self.work / 'payload'
+        grant = dict(job=self.work.parent.parent, host='debian', plan_sha256=case.plan_sha256,
+                     key=case.planned['key'], recipe_sha256=case.planned['recipe_sha256'],
+                     sha256=hashlib.sha256(self.journal.read_bytes()).hexdigest(), abandoned=(case.plan, 'first'))
+        with self.assertRaisesRegex(ValueError, 'still present'):
+            release_recorded_trees(**grant)
+        with patch('os.kill', side_effect=ProcessLookupError):
+            command = self.work / 'incomplete'
+            command.mkdir()
+            (command / 'intent.json').touch()
+            with self.assertRaisesRegex(ValueError, 'unresolved command'):
+                release_recorded_trees(**grant)
+            self.assertTrue(payload.is_dir())
+            (command / 'result.json').write_bytes(json_bytes(dict(exit=1, retained=False)))
+            proof = release_recorded_trees(**grant)
+            self.assertFalse(payload.exists())
+            self.assertEqual(release_recorded_trees(**grant), proof)
+
+    def test_abandoned_case_with_native_session_keeps_its_grant(self):
+        case = self.case
+        resources = CaseResources(case, {'identity': SimpleNamespace(boot='first')})
+        resources.private_files('cli-cleanup')
+        resources.record['session'] = {'status': 'open'}
+        resources.save('active')
+        with self.assertRaisesRegex(ValueError, 'native release'):
+            release_recorded_trees(job=self.work.parent.parent, host='debian', plan_sha256=case.plan_sha256,
+                                   key=case.planned['key'], recipe_sha256=case.planned['recipe_sha256'],
+                                   sha256=hashlib.sha256(self.journal.read_bytes()).hexdigest(),
+                                   abandoned=(case.plan, 'other'))
+        self.assertTrue((self.work / 'payload').is_dir())
 
     def test_workload_receipt_is_not_a_second_command(self):
         root = self.work / 'mounted-write'
