@@ -22,6 +22,7 @@ from .coordinator import prepare_transfer
 from .frozen import verify_archive
 from .schema import timestamp
 from .snapshots import exit_code
+from .startup import acquire_for_test
 from .worker import native_identity
 
 
@@ -79,7 +80,7 @@ def local_job(plan_path, host_id, result_dir, *, allowed_hosts=None):
             owner = read_json(owner_path)
             if owner != {"schema": 1, "round": round_id, "identity": identity.record(), "token": request["token"]}:
                 raise ValueError("prepared native request has a different lock owner")
-            HostLock(LocalTransport(), identity, request["token"], round_id).acquire()
+            acquire_for_test(HostLock(LocalTransport(), identity, request["token"], round_id), roots, frozen["plan"])
         else:
             python = host.tools.get("python", sys.executable)
             if not Path(python).is_absolute() or not Path(python).is_file():
@@ -91,7 +92,7 @@ def local_job(plan_path, host_id, result_dir, *, allowed_hosts=None):
             else:
                 owner = {"schema": 1, "round": round_id, "identity": identity.record(), "token": uuid.uuid4().hex}
                 atomic_json(owner_path, owner)
-            HostLock(LocalTransport(), identity, owner["token"], round_id).acquire()
+            acquire_for_test(HostLock(LocalTransport(), identity, owner["token"], round_id), roots, frozen["plan"])
             transfer = prepare_transfer(plan_path.parent)
             request = {"schema": 1, "round": round_id, "host": load_json(frozen["files"]["inventory.json"])["hosts"][host_id],
                        "identity": identity.record(), "token": owner["token"], "plan_sha256": frozen["plan_sha256"],

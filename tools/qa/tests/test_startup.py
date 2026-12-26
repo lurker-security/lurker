@@ -3,24 +3,53 @@
 import os
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from lurker_lab.common.inventory import Host
+from lurker_lab.common.inventory import HOST_IDS, Host
 from lurker_lab.common.layout import qa_directory
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.common.transport.guest_reboot import owner_record
 from lurker_lab.common.transport.jobs import start_worker
+from lurker_lab.common.transport.local import LocalTransport
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.inputs_transfer import unpack_inputs
 from lurker_lab.suites.planning.execution_order import execution_order
 from lurker_lab.suites.qa_planner import prepare_qa
 from lurker_lab.suites.resources import CaseResources
-from lurker_lab.suites.startup import settle_job
+from lurker_lab.suites.startup import acquire_for_test, settle_job
 from release_fixture import BUILD, release
 import test_planner
 import test_worker
+
+
+class LockTests(unittest.TestCase):
+    def test_normal_launch_never_scans_old_cases(self):
+        lock = Mock()
+        acquire_for_test(lock, {}, {'schema': 3})
+        lock.acquire.assert_called_once()
+        lock.inspect.assert_not_called()
+
+    def test_only_previous_qa_work_on_the_same_host_enters_recovery(self):
+        plan = dict(schema=3, round='round-next', deadline='2026-12-31T00:00:00Z')
+        for name in HOST_IDS:
+            lock = Mock()
+            lock.identity.host_id = name
+            roots = dict(test_root='/qa')
+            grant = owner_record(lock.identity, 'a' * 32, 'pilot-old')
+            with self.subTest(host=name), patch('lurker_lab.suites.startup.recover_previous') as settle:
+                lock.acquire.side_effect = RuntimeError('busy')
+                for owner in (None, grant | dict(operation='build-old'), grant | dict(operation='setup-old'),
+                              grant | dict(operation=plan['round']), grant | dict(machine='different')):
+                    lock.inspect.return_value = owner
+                    with self.assertRaisesRegex(RuntimeError, 'busy'):
+                        acquire_for_test(lock, roots, plan, site='site')
+                settle.assert_not_called()
+                lock.inspect.return_value = grant
+                lock.acquire.side_effect = [RuntimeError('busy'), 'acquired']
+                self.assertEqual(acquire_for_test(lock, roots, plan, site='site'), 'acquired')
+                settle.assert_called_once_with(lock, grant, Path('/qa/pilots/pilot-old'), plan['deadline'], 'site')
 
 
 class StartupTests(unittest.TestCase):
@@ -80,6 +109,11 @@ class StartupTests(unittest.TestCase):
         self.enterContext(patch('lurker_lab.suites.worker.native_identity', return_value=identity))
         self.lock = self.enterContext(patch('lurker_lab.suites.startup.HostLock')).return_value
         self.lock.inspect.return_value = self.owner
+        self.launcher = Mock(identity=identity, transport=LocalTransport())
+        self.launcher.inspect.return_value = self.owner
+        self.launcher.acquire.side_effect = [RuntimeError('busy'), 'acquired']
+        self.roots, self.site, self.archive = roots, site, archive
+        self.next = plan | dict(round='round-next')
 
     def test_stopped_worker_releases_only_its_grant_and_preserves_original_evidence(self):
         before = self.admission.read_bytes()
@@ -89,7 +123,8 @@ class StartupTests(unittest.TestCase):
              patch('lurker_lab.suites.packages.qa_install.installed_package_unchanged', return_value=files) as verify:
             with self.assertRaisesRegex(RuntimeError, 'lock response'):
                 settle_job(*self.arguments)
-            proof = settle_job(*self.arguments)
+            self.assertEqual(acquire_for_test(self.launcher, self.roots, self.next), 'acquired')
+            proof = read_json(self.job / 'recovery/proof.json')
         verify.assert_called_once()
         self.assertEqual(proof['reason'], 'stopped')
         self.assertEqual(read_json(self.job / 'recovery/released.json'), proof)
@@ -103,6 +138,24 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(settle_job(*self.arguments), dict(action='recover', round=self.job.name))
         self.assertTrue((self.work / 'payload').is_dir())
         self.lock.release.assert_not_called()
+
+    def test_coordinator_requires_the_original_dispatch_and_uses_the_native_adapter_once(self):
+        launch = private_directory(self.archive / 'launch/debian')
+        request = read_json(self.job / 'request.json')
+        atomic_json(launch / 'request.json', request)
+        atomic_json(launch / 'dispatch.json', dict(request_sha256=self.arguments[2], job_root=str(self.job)))
+        with patch('lurker_lab.suites.packages.retained_host.run',
+                   return_value=dict(action='recover', round=self.job.name)) as run, \
+             patch('lurker_lab.suites.cli.recover_host') as recover:
+            result = acquire_for_test(self.launcher, self.roots, self.next, site=self.site)
+            self.assertEqual(result, 'acquired')
+            recover.assert_called_once_with(self.archive, self.site, 'debian')
+            self.assertEqual(run.call_args.args[3]['job']['owner'], self.owner)
+            atomic_json(launch / 'request.json', request | dict(token='changed'))
+            self.launcher.acquire.side_effect = RuntimeError('busy')
+            with self.assertRaisesRegex(ValueError, 'dispatch changed'):
+                acquire_for_test(self.launcher, self.roots, self.next, site=self.site)
+            run.assert_called_once()
 
     def test_changed_package_keeps_the_lock_after_private_file_release(self):
         files = dict(bytes_match=False, admin_owned=True)

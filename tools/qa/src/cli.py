@@ -40,6 +40,25 @@ def round_id(value):
     return value
 
 
+def recover_host(root, site, host):
+    """Use the same native checks for requested and startup recovery."""
+    from .packages.interrupted_recovery import recover_interrupted, needs_boot_recovery
+    from .retention import release_packages
+
+    if needs_boot_recovery(root, host):
+        result = recover_interrupted(root, site, host)
+    elif interrupted_reboot(root, host):
+        result = recover_reboot(root, site, host)
+    elif host in PROMPT_HOSTS:
+        result = recover_linux(root, site, host)
+    elif host in BSD_HOSTS:
+        result = recover_bsd(root, site, host)
+    else:
+        result = {"macos": recover_macos, "gentoo": recover_gentoo, "freebsd": recover_freebsd}[host](root, site)
+    release_packages(root, site)
+    return result
+
+
 def main(argv=None):
     parser = UsageParser(prog="lurker-test")
     commands = parser.add_subparsers(dest="action", required=True)
@@ -175,19 +194,7 @@ def main(argv=None):
             if len(available) != 1:
                 raise ValueError("round archive is missing or ambiguous")
             if args.action == "recover":
-                from .packages.interrupted_recovery import recover_interrupted, needs_boot_recovery
-                from .retention import release_packages
-                if needs_boot_recovery(available[0], args.host):
-                    result = recover_interrupted(available[0], site, args.host)
-                elif interrupted_reboot(available[0], args.host):
-                    result = recover_reboot(available[0], site, args.host)
-                elif args.host in PROMPT_HOSTS:
-                    result = recover_linux(available[0], site, args.host)
-                elif args.host in BSD_HOSTS:
-                    result = recover_bsd(available[0], site, args.host)
-                else:
-                    result = {"macos": recover_macos, "gentoo": recover_gentoo, "freebsd": recover_freebsd}[args.host](available[0], site)
-                release_packages(available[0], site)
+                result = recover_host(available[0], site, args.host)
                 sys.stdout.write(json_bytes(result).decode())
                 return 0
             if args.action == "abort":

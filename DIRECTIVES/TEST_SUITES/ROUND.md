@@ -416,6 +416,25 @@ available. It marks the session as released only after cleanup. An
 entry in the login user's session list cannot authorize close or removal.
 Use the original grant and native observations for these operations.
 
+The build host keeps the resource records. If an earlier QA round or
+pilot holds the machine lock, startup checks that job once. A free lock
+needs no search. Setup and Build locks stay in place. The worker and its
+case process hold the same file lock. A live process, a planned reboot
+or an uncertain owner prevents automatic release. The deadline marks
+expired work for review. Time alone never permits removal.
+
+If the worker stopped during a private file case, the executor checks
+the earlier receipts, the grant and the command exits. It releases only
+the granted files. It runs the B06 checks in the old job's `recovery/`
+directory and verifies temporary file removal before it releases the
+machine lock. The original report stays unchanged. The coordinator
+keeps the release result in `launch/HOST/recovery.json`.
+
+For a published failure, the coordinator uses the same native procedure
+as `lurker-test recover`. A local worker leaves these cases for the
+coordinator. Keep the lock if the original tools lack startup recovery,
+if native evidence is missing or if the procedure cannot confirm release.
+
 If a case retains a grant, the executor includes its digest in the evidence.
 After an interruption, collection records the digest of the stopped case.
 Recovery checks the original host, lock and native release before it uses

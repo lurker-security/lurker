@@ -150,3 +150,62 @@ def settle_job(job, owner, request_sha256, tools_sha256, plan_sha256, deadline):
         lock.release()
         atomic_json(job / 'recovery/released.json', proof)
         return proof
+
+
+def recover_previous(lock, owner, job, deadline, site):
+    """Verify the coordinator's saved dispatch before invoking its original worker tools."""
+    from .cli import recover_host
+    from .packages.retained_host import GRANT_TOOLS, run
+    from lurker_lab.common.records import sha256_file
+
+    host = owner['host_id']
+    root = qa_directory(site.roots, owner['operation'])
+    launch = root / 'launch' / host
+    request = read_json(launch / 'request.json')
+    dispatch = read_json(launch / 'dispatch.json')
+    if (request['token'] != owner['token'] or request['round'] != root.name
+            or sha256_file(launch / 'request.json') != dispatch['request_sha256']
+            or sha256_file(root / 'tools.zip') != request['tools_sha256']
+            or sha256_file(root / 'round.json') != request['plan_sha256']
+            or dispatch['job_root'] != str(job)):
+        raise ValueError('The previous QA dispatch changed')
+    script = GRANT_TOOLS + """
+from lurker_lab.suites.startup import settle_job
+print(json.dumps(settle_job(**request['job'])))
+"""
+    check = dict(job=str(job), owner=owner, request_sha256=dispatch['request_sha256'],
+                 tools_sha256=request['tools_sha256'], plan_sha256=request['plan_sha256'], deadline=deadline)
+    packet = dict(tools=request['tools_path'], tools_sha256=request['tools_sha256'], action='startup', job=check)
+    with collection_lock(root / 'launch'):
+        result = run(lock, request['python'], script, packet, timeout=7800)
+        if result.get('round') != root.name or result.get('action') not in {'recover', 'released'}:
+            raise ValueError('The previous job did not confirm recovery')
+        if result['action'] == 'released':
+            atomic_json(launch / 'recovery.json', result)
+            return
+    recover_host(root, site, host)
+
+
+def acquire_for_test(lock, roots, plan, *, site=None):
+    """On contention, try the previous QA owner's release procedure once."""
+    try:
+        return lock.acquire()
+    except RuntimeError:
+        owner = lock.inspect()
+        if (not owner or plan['schema'] != 3 or owner['operation'] == plan['round']
+                or not owner['operation'].startswith(('round-', 'pilot-'))
+                or owner != (owner_record(lock.identity, owner['token'], owner['operation']) | {'boot': owner['boot']})):
+            raise
+    job = qa_directory(roots, owner['operation'])
+    if site is not None:
+        recover_previous(lock, owner, job, plan['deadline'], site)
+    elif isinstance(lock.transport, LocalTransport):
+        claim = read_json(job / 'claim.json')
+        request = read_json(job / 'request.json')
+        result = settle_job(job, owner, claim['request_sha256'], claim['tools_sha256'],
+                            request['plan_sha256'], plan['deadline'])
+        if result['action'] != 'released':
+            raise ValueError('Use the coordinator to recover the previous native case')
+    else:
+        raise ValueError('The previous QA dispatch is unavailable')
+    return lock.acquire()

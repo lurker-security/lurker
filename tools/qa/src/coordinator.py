@@ -43,6 +43,7 @@ from .qa_planner import prepare_qa
 from lurker_lab.suites.reports.publication import publish_snapshot
 from .progress import observed_progress, record_progress
 from .round_reboot import continue_reboot_case
+from .startup import acquire_for_test
 from .schema import digest, integer, timestamp
 
 
@@ -221,7 +222,7 @@ def wait_worker(transport, request, envelope, local, plan, initial):
     return poll(attempt, deadline, now=time.monotonic, sleep=time.sleep)
 
 
-def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
+def observe_host(root, frozen, host, identity, *, wait, observe_only=False, site=None):
     root = Path(root)
     plan = frozen["plan"]
     local = private_directory(root / "launch" / host.id)
@@ -300,7 +301,7 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False):
                     return record
                 if stopping(local.parent, plan):
                     return release_idle(local, transport, identity, plan)
-                HostLock(transport, identity, token, plan["round"]).acquire()
+                acquire_for_test(HostLock(transport, identity, token, plan["round"]), roots, plan, site=site)
                 transferred = prepare_transfer(root)
                 request = {"schema": 1, "round": plan["round"], "host": load_json(frozen["files"]["inventory.json"])["hosts"][host.id],
                            "identity": identity.record(), "token": token, "plan_sha256": frozen["plan_sha256"],
@@ -560,7 +561,7 @@ def _collect_round(root, site, *, wait, resume_only=False):
         legacy = "allow_hardware_stress_tests" not in saved[host.id]
         withdrawn = any(device not in host.devices for device in original.devices)
         mode = {"observe_only": True} if legacy or withdrawn or (resume_only and not package_round) else {}
-        state = observe_host(root, frozen, target, identity, wait=wait, **mode)
+        state = observe_host(root, frozen, target, identity, wait=wait, site=site, **mode)
         options = {"wait": wait} if package_round else {}
         return collect_host(root, frozen, target, identity, state, publication_lock=publication_lock, **options)
 
