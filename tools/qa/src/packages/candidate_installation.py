@@ -37,6 +37,9 @@ RESTORERS = {
 }
 
 
+LINUX_KINDS = {"archlinux": "arch", "fedora": "rpm", "opensuse": "rpm", "gentoo": "gentoo"}
+
+
 def native_install(case, context, transaction):
     inputs, identity, state = (context[name] for name in ("inputs", "identity", "state"))
     host, lock, assets = identity.host_id, context["lock"], context["assets"]
@@ -46,9 +49,8 @@ def native_install(case, context, transaction):
         install_macos(case, inputs, identity, state, transaction, lock, saved=True)
     elif host in {"debian", "ubuntu"}:
         install_deb(case, inputs, identity, state, assets, transaction, lock, saved=True)
-    elif host in {"archlinux", "fedora", "opensuse", "gentoo"}:
-        kind = {"archlinux": "arch", "fedora": "rpm", "opensuse": "rpm", "gentoo": "gentoo"}[host]
-        install_linux(case, inputs, identity, state, assets, transaction, lock, kind, saved=True)
+    elif host in LINUX_KINDS:
+        install_linux(case, inputs, identity, state, assets, transaction, lock, LINUX_KINDS[host], saved=True)
     else:
         installer = {"freebsd": install_pkg, "dragonflybsd": install_pkg,
                      "netbsd": install_netbsd, "openbsd": install_openbsd}[host]

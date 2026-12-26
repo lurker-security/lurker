@@ -4,7 +4,7 @@ from pathlib import Path
 import hashlib
 
 from lurker_lab.common.records import read_json
-from .candidate_installation import (compatible_target, existing_installation, native_install,
+from .candidate_installation import (LINUX_KINDS, compatible_target, existing_installation, native_install,
                                      verify_arch_dependencies, verify_arch_registration)
 from .installed_helper import installed_package_unchanged
 from .package_lifecycle import check_closed, restore_package
@@ -23,6 +23,16 @@ def mac_site_directory(path):
     if not path.is_absolute() or path != path.resolve(strict=True) or not path.is_dir():
         raise ValueError("linked or invalid native Mac audit directory")
     return path
+
+
+def installation_layout(identity):
+    if identity.system == "Linux":
+        return "linux"
+    return identity.host_id if identity.host_id in {"macos", "netbsd", "openbsd"} else "pkg"
+
+
+def installation_id(plan_sha256, key):
+    return hashlib.sha256((plan_sha256 + "/" + key).encode()).hexdigest()[:32]
 
 
 def install_assignment(case, context):
@@ -53,8 +63,7 @@ def install_assignment(case, context):
     state["candidate"] = candidate
     state["product_commit"] = inputs.product["commit"] = package["product_commit"]
     host = identity.host_id
-    layout = "linux" if identity.system == "Linux" else host if host in {"macos", "netbsd", "openbsd"} else "pkg"
-    installed, files = existing_installation(case, context, layout, package)
+    installed, files = existing_installation(case, context, installation_layout(identity), package)
     case.add_evidence("existing-installation", files)
     if files["bytes_match"] and files["admin_owned"]:
         if host == "archlinux":
@@ -75,8 +84,43 @@ def install_assignment(case, context):
                            "app": scratch / "Lurker.app", "files": package["files"], "version": package["version"],
                            "observation": read_json(scratch / "result.json")}
     case.add_evidence("installation-mode", {"mode": "install-supplied-package", "sha256": package["sha256"]})
-    transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
-    native_install(case, context, transaction)
+    native_install(case, context, installation_id(case.plan_sha256, case.planned["key"]))
+
+
+def installation_adapter(host):
+    from . import deb_install, pkg_install
+    from ..linux import linux_install
+    from ..macos import macos_install
+    from ..netbsd import netbsd_install
+    from ..openbsd import openbsd_install
+
+    return {"debian": deb_install, "ubuntu": deb_install, "archlinux": linux_install,
+            "fedora": linux_install, "gentoo": linux_install, "opensuse": linux_install,
+            "freebsd": pkg_install, "dragonflybsd": pkg_install, "netbsd": netbsd_install,
+            "openbsd": openbsd_install, "macos": macos_install}[host]
+
+
+def restore_interrupted(case, context, admission, package, mode):
+    """Rebuild B06 from the completed B05 receipt. Resolve administrator tools afresh."""
+    identity, lock = context["identity"], context["lock"]
+    host = identity.host_id
+    if (admission["status"] != "PASS" or admission["plan_sha256"] != case.plan_sha256
+            or admission["artifact_sha256"] != package["sha256"] or package["sha256"] != case.artifact_sha256
+            or mode["sha256"] != package["sha256"] or not compatible_target(identity, package)):
+        raise ValueError("The original installation receipt does not match the assigned package")
+    state = context["state"]
+    state["candidate"] = package["native"] | {name: package[name] for name in ("sha256", "files", "version")}
+    if mode["mode"] == "verified-in-place":
+        installed, _ = existing_installation(case, context, installation_layout(identity), package)
+        state.update(installed=installed, verified_installation_lock=lock)
+    elif mode["mode"] == "install-supplied-package":
+        transaction = dict(id=installation_id(case.plan_sha256, admission["key"]), lock=lock, restored=False)
+        if host not in {"debian", "ubuntu"}:
+            transaction.update(python=installation_adapter(host).administrator_python(), kind=LINUX_KINDS.get(host, host))
+        state["package_transaction"] = transaction
+    else:
+        raise ValueError("The package installation mode is unknown")
+    restore_assignment(case, context)
 
 
 def restore_assignment(case, context):
@@ -96,16 +140,6 @@ def restore_assignment(case, context):
         case.cleanup = "clean"
         return
 
-    from . import deb_install, pkg_install
-    from ..linux import linux_install
-    from ..macos import macos_install
-    from ..netbsd import netbsd_install
-    from ..openbsd import openbsd_install
-
-    adapters = {"debian": deb_install, "ubuntu": deb_install, "archlinux": linux_install,
-                "fedora": linux_install, "gentoo": linux_install, "opensuse": linux_install,
-                "freebsd": pkg_install, "dragonflybsd": pkg_install, "netbsd": netbsd_install,
-                "openbsd": openbsd_install, "macos": macos_install}
-    action = adapters[identity.host_id].native_action
+    action = installation_adapter(identity.host_id).native_action
     check_closed(case, inputs, identity, state, action)
     case.check("initial-installation-restored", restore_package(case, inputs, identity, state, action))

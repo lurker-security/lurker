@@ -5,7 +5,8 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.checks.native_probe import NativeProbeTimeout
 from lurker_lab.suites.cases import CaseBlocked
-from lurker_lab.suites.packages.qa_install import install_assignment, restore_assignment
+from lurker_lab.suites.packages.qa_install import (install_assignment, installation_id, restore_assignment,
+                                                  restore_interrupted)
 
 
 class DirectInstallationTests(unittest.TestCase):
@@ -83,6 +84,41 @@ class DirectInstallationTests(unittest.TestCase):
             check_command(self.case, "candidate-install-exit", command, code)
             self.assertEqual(self.case.check.call_args.args, ("candidate-ready", type(code) is int and code == 0))
             self.assertEqual(self.case.check.call_args.kwargs["exit_value"], 0)
+
+    def test_interrupted_private_case_restores_only_the_admitted_package(self):
+        package = self.context["assignment"]
+        self.case.artifact_sha256 = package["sha256"]
+        admission = dict(key="debian/B05", status="PASS", plan_sha256=self.case.plan_sha256,
+                         artifact_sha256=package["sha256"])
+        mode = dict(mode="install-supplied-package", sha256=package["sha256"])
+        original = installation_id(self.case.plan_sha256, admission["key"])
+        probe = dict(transaction=original, action="probe", candidate_processes=[])
+        command = dict(exit=0, argv=[], duration_ms=1, published_log=None, retained=[])
+        with patch("lurker_lab.suites.packages.deb_install.native_action",
+                   side_effect=[(command, probe, 0), (command, {"initial_restored": True}, 0)]) as action:
+            for change in (dict(status="FAIL"), dict(plan_sha256="changed"), dict(artifact_sha256="changed")):
+                with self.assertRaises(ValueError):
+                    restore_interrupted(self.case, self.context, admission | change, package, mode)
+            action.assert_not_called()
+            restore_interrupted(self.case, self.context, admission, package, mode)
+        self.assertEqual([call.args[4] for call in action.call_args_list], ["probe", "restore"])
+        self.assertEqual(self.context["state"]["package_transaction"],
+                         dict(id=original, lock=self.context["lock"], restored=True))
+        self.install.assert_not_called()
+
+    def test_interrupted_case_preserves_a_preexisting_installation(self):
+        package = self.context["assignment"]
+        self.case.artifact_sha256 = package["sha256"]
+        admission = dict(status="PASS", plan_sha256=self.case.plan_sha256, artifact_sha256=package["sha256"])
+        mode = dict(mode="verified-in-place", sha256=package["sha256"])
+        files = dict(bytes_match=True, admin_owned=True)
+        self.existing.return_value = {"path": "/usr/bin/lurker"}, files
+        with patch("lurker_lab.suites.packages.qa_install.installed_package_unchanged", return_value=files), \
+                patch("lurker_lab.suites.packages.deb_install.native_action") as action:
+            restore_interrupted(self.case, self.context, admission, package, mode)
+        self.assertEqual(self.case.cleanup, "clean")
+        action.assert_not_called()
+        self.install.assert_not_called()
 
     def test_invalid_package_stops_before_install(self):
         self.inspect.side_effect = ValueError("unexpected payload")
