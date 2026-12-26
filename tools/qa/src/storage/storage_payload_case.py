@@ -119,16 +119,14 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         profile = 'installed-linux-sqlite-v1' if sqlite else 'installed-linux-storage-v1'
         native = {'loop': chain['loop']['loop']}
         format_name = fixture.claim.get('luks_format')
-        if format_name == 'luks1':
-            profile = 'installed-linux-luks1-v1'
-        elif format_name == 'tcrypt':
+        if format_name == 'tcrypt':
             profile = LINUX_TCRYPT
         if fixture.allow_reboot and owner['boot'] != fixture.identity.boot:
             profile = LINUX_REBOOT_PROFILES[format_name or 'luks2']
             owner = owner | {'boot': fixture.identity.boot}
         if route is not None:
             if not sqlite:
-                prefix = f'{format_name}-' if format_name in ('luks1', 'tcrypt') else ''
+                prefix = 'tcrypt-' if format_name == 'tcrypt' else ''
                 profile = 'installed-linux-' + prefix + route['type'] + '-v1'
             native['filesystem'] = route
     request = {'schema': 1, 'lock': owner, 'image': fixture.claim['image'],

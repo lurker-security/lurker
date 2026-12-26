@@ -93,8 +93,7 @@ def storage_default_backend_matches(profile,system='Linux',*,luks_format='luks2'
             or profile.get('cipher')!='aes-xts-plain64' or profile.get('key_bits')!=512):
         return False
     if luks_format=='luks1':
-        digest = 'sha256' if system == 'DragonFly' else 'sha512'
-        return (profile.get('kdf')=='pbkdf2' and profile.get('kdf_hash') == digest
+        return (system == 'DragonFly' and profile.get('kdf')=='pbkdf2' and profile.get('kdf_hash') == 'sha256'
                 and profile.get('sector_bytes')==512 and profile.get('keyslots')==1)
     return (luks_format=='luks2' and profile.get('kdf')=='argon2id'
             and profile.get('metadata_copies')==2 and profile.get('metadata_checksums_valid') is True)

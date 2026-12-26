@@ -67,7 +67,8 @@ class CliStorageFrontend:
         self.binary=installed_candidate(case,state,after_reboot=after_reboot)
         self.filesystem=expected["parameters"]["filesystem_option"]
         self.create_profile=expected["parameters"].get("create_profile")
-        self.open_backend=self.create_profile['backend'] if identity.system=='Linux' and self.create_profile is not None else None
+        self.open_backend = ('veracrypt' if identity.system == 'Linux' and self.create_profile
+                             and self.create_profile['backend'] == 'veracrypt' else None)
         self.lease_tools=linux_installed_lease_tools(state,self.binary) if identity.system=='Linux' else None
         self.binary_keyfile = expected['parameters']['profile']['credential'] == 'keyfile'
         self.package_state=deepcopy({name:state.get(name) for name in ('installed','candidate','package_transaction')})
@@ -81,7 +82,7 @@ class CliStorageFrontend:
         argv = storage_cli_command(self.identity.host_id, self.binary, action, image, mountpoint,
                                    filesystem=self.filesystem if action == 'create' else None,
                                    create_profile=self.create_profile if action == 'create' else None,
-                                   open_backend=self.open_backend if action == 'open-write' or (action.startswith('open-') and self.open_backend == 'veracrypt') else None)
+                                   open_backend=self.open_backend if action.startswith('open-') else None)
         if configured_close and self.case.recipe['id'] == 'R04' and action.startswith('close-'):
             backend = self.case.recipe['parameters']['profile']['backend']
             root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path,
@@ -162,7 +163,7 @@ class CliStorageFrontend:
                                              lease_tools=None if veracrypt_create else self.lease_tools,
                                              filesystem=self.filesystem if action=="create" else None,
                                              create_profile=self.create_profile if action=="create" else None,
-                                             open_backend=self.open_backend if action=='open-write' or (action.startswith('open-') and self.open_backend=='veracrypt') else None,
+                                             open_backend=self.open_backend if action.startswith('open-') else None,
                                              after_reboot=self.after_reboot and not veracrypt_create)
                 prompts=storage_prompt_sequence(context)
             else:

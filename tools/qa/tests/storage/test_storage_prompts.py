@@ -69,21 +69,20 @@ class StoragePromptControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_linux_prompt_context(context | {'filesystem': 'fat16'})
 
-    def test_luks1_first_open_is_bound_at_both_terminal_dispatch_checks(self):
+    def test_veracrypt_open_is_bound_at_both_terminal_dispatch_checks(self):
         base = self.context('open-write')
         lease = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
-        context = base | {'lease_tools': lease, 'open_backend': 'luks1'}
+        context = base | {'lease_tools': lease, 'open_backend': 'veracrypt'}
         self.assertEqual(validate_linux_prompt_context(context), context)
-        veracrypt = context | {'open_backend': 'veracrypt'}
-        self.assertEqual(validate_linux_prompt_context(veracrypt), veracrypt)
-        wrong_veracrypt = veracrypt | {'wrong_passphrase': True}
-        self.assertEqual(storage_prompt_sequence(validate_linux_prompt_context(wrong_veracrypt)), ['linux-open'] * 3)
-        for changed in (base | {'open_backend': 'luks1'}, context | {'open_backend': 'auto'},
-                        context | {'action': 'open-append'}, base | {'open_backend': 'veracrypt'}):
+        wrong = context | {'wrong_passphrase': True}
+        self.assertEqual(storage_prompt_sequence(validate_linux_prompt_context(wrong)), ['linux-open'] * 3)
+        for changed in (context | {'open_backend': 'auto'}, context | {'action': 'create'},
+                        base | {'open_backend': 'veracrypt'}):
             with self.assertRaises(ValueError):
                 validate_linux_prompt_context(changed)
 
-        argv = ['/usr/lib/lurker/bin/lurker', 'mount', '--method', 'luks1', self.image, self.mountpoint]
+        argv = ['/usr/lib/lurker/bin/lurker', 'mount', '--method', 'veracrypt', '--mode', 'privileged',
+                self.image, self.mountpoint]
         prompts, credentials = ['linux-open'], [b'Assigned original test passphrase']
         deadline = utc_text(utc_now() + timedelta(seconds=30))
         intent = {'argv': argv, 'prompts': prompts, 'deadline': deadline,
@@ -99,7 +98,7 @@ class StoragePromptControls(unittest.TestCase):
             with self.assertRaisesRegex(InterruptedError, 'dispatch'):
                 serve(self.root, credentials)
 
-            foreign = [*argv[:3], 'luks', *argv[4:]]
+            foreign = [*argv[:3], 'luks2', *argv[4:]]
             with self.assertRaisesRegex(ValueError, 'exact frozen command'):
                 execute_terminal(foreign, self.root, {}, self.root/'terminal', 5, deadline, **terminal_args)
             atomic_json(self.root/'intent.json', intent | {'argv': foreign})

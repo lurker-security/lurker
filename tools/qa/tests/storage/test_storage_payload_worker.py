@@ -128,69 +128,6 @@ class StoragePayloadManifestControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'original NetBSD CGD/FAT32'):
             self.load()
 
-    def test_luks1_mounted_payload_refuses_the_other_header_format(self):
-        self.value['profile'] = 'installed-linux-luks1-v1'
-        with self.assertRaises(ValueError):
-            self.load()
-        self.value['expected_chain']['profile']['format'] = 'luks1'
-        self.assertEqual(self.load(), self.value)
-        self.value['profile'] = 'installed-linux-storage-v1'
-        with self.assertRaises(ValueError):
-            self.load()
-
-    def test_luks1_ufs2_payload_checks_header_format_and_assigned_driver(self):
-        self.value['profile'] = 'installed-linux-luks1-ufs2-v1'
-        request = self.value['chain_request']
-        request['lock']['host_id'] = 'fedora'
-        request['filesystem'] = {'type': 'ufs2', 'driver_sha256': 'a' * 64}
-        chain = self.value['expected_chain']
-        del chain['btrfs']
-        chain['ufs2'] = {'filesystem': 'ufs2', 'driver': {'executable': {'sha256': 'a' * 64}}}
-        with self.assertRaisesRegex(ValueError, 'original Linux crypt source chain'):
-            self.load()
-        chain['profile']['format'] = 'luks1'
-        self.assertEqual(self.load(), self.value)
-        request['filesystem']['driver_sha256'] = 'b' * 64
-        with self.assertRaisesRegex(ValueError, 'driver differs from the preflight digest'):
-            self.load()
-
-    def test_luks1_ufs1_payload_keeps_both_the_header_and_host_checks(self):
-        self.value['profile'] = 'installed-linux-luks1-ufs1-v1'
-        request = self.value['chain_request']
-        request['filesystem'] = {'type': 'ufs1'}
-        request['lock']['host_id'] = 'archlinux'
-        chain = self.value['expected_chain']
-        del chain['btrfs']
-        chain['ufs1'] = {'filesystem': 'ufs1'}
-        with self.assertRaisesRegex(ValueError, 'original Linux crypt source chain'):
-            self.load()
-        chain['profile']['format'] = 'luks1'
-        self.assertEqual(self.load(), self.value)
-        request['lock']['host_id'] = 'debian'
-        self.assertEqual(self.load(), self.value)
-        request['lock']['host_id'] = 'netbsd'
-        with self.assertRaisesRegex(ValueError, 'route is not assigned to this host'):
-            self.load()
-
-    def test_luks1_native_block_profiles_check_both_format_and_filesystem(self):
-        original = self.value
-        for filesystem in ('ext4', 'xfs', 'ntfs', 'exfat', 'hammer2', 'zfs', 'apfs'):
-            self.value = json.loads(json.dumps(original))
-            self.value['profile'] = f'installed-linux-luks1-{filesystem}-v1'
-            request = self.value['chain_request']
-            request['lock']['host_id'] = 'debian'
-            request['filesystem'] = {'type': filesystem}
-            chain = self.value['expected_chain']
-            chain[filesystem] = {'filesystem': filesystem}
-            del chain['btrfs']
-            with self.assertRaises(ValueError):
-                self.load()
-            chain['profile']['format'] = 'luks1'
-            self.assertEqual(self.load(), self.value)
-            request['filesystem'] = {'type': 'ufs2'}
-            with self.assertRaises(ValueError):
-                self.load()
-
     def test_tcrypt_payload_requires_its_fixed_native_extent(self):
         self.value['profile'] = 'installed-linux-tcrypt-v1'
         with self.assertRaises(ValueError):
@@ -290,7 +227,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
         output=self.root/'native-output.json';output.write_text(json.dumps(self.value['expected_chain']))
         stderr=self.root/'native-stderr';stderr.write_bytes(b'')
         response={'exit':0,'stdout':{'path':str(output)},'stderr':{'path':str(stderr)}}
-        location = dict(type='ValueError', file='<string>', function='read_luks1_profile', line=80)
+        location = dict(type='ValueError', file='<string>', function='read_luks2_profile', line=80)
         refusal = self.root/'refused.json'
         refusal.write_text(json.dumps(dict(schema=2, state='refused', error_location=location, error='private')))
         after = response | {'exit': 1, 'stdout': {'path': str(refusal)}}
@@ -308,7 +245,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
 
     def test_after_source_failure_keeps_the_observer_location_without_its_message(self):
         result = self.source_refusal({'status': 'PASS'})
-        self.assertEqual(result['error_location']['function'], 'read_luks1_profile')
+        self.assertEqual(result['error_location']['function'], 'read_luks2_profile')
         self.assertEqual(result['receipt']['status'], 'PASS')
 
     def test_after_source_failure_cannot_replace_the_first_payload_failure_receipt(self):
@@ -316,4 +253,4 @@ class StoragePayloadManifestControls(unittest.TestCase):
         result = self.source_refusal(PayloadFailure(receipt))
         self.assertEqual(result['error_type'], 'PayloadFailure')
         self.assertEqual(result['receipt'], receipt)
-        self.assertNotEqual(result['error_location']['function'], 'read_luks1_profile')
+        self.assertNotEqual(result['error_location']['function'], 'read_luks2_profile')

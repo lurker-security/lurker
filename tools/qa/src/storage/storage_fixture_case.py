@@ -229,7 +229,7 @@ class LinuxStorageFixture(StorageFixture):
         self.metadata_profile = load_json(json_bytes(metadata)) if metadata is not None else None
         backend = ('veracrypt' if expected['operation'] == VERACRYPT_OPERATION
                    else expected['parameters'].get('create_profile', {}).get('backend'))
-        self.luks_format = {'luks1': 'luks1', 'veracrypt': 'tcrypt'}.get(backend, 'luks2')
+        self.luks_format = 'tcrypt' if backend == 'veracrypt' else 'luks2'
         selected = 'btrfs' if self.metadata_profile is not None else expected['parameters']['profile']['filesystem']
         self.native_filesystem = selected if selected in TCRYPT_BLOCK_FILESYSTEMS else None
         if selected in {'ufs1', 'ufs2'} and self.luks_format == 'tcrypt':

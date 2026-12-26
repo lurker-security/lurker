@@ -44,7 +44,7 @@ def wrong_luks_passphrase_on_image(case, frontend, fixture, claim, directory, pa
     case.check(WRONG_OPEN_ASSERTIONS[1], original is not None)
 
     image, mountpoint = claim["image"], claim["mountpoint"]
-    open_backend = {'luks1': 'luks1', 'tcrypt': 'veracrypt'}.get(claim.get('luks_format'))
+    open_backend = 'veracrypt' if claim.get('luks_format') == 'tcrypt' else None
     context = linux_prompt_context(fixture.identity.host_id, "open-write", image, mountpoint, fixture.owner,
                                    claim["source"], lease_tools=frontend.lease_tools, wrong_passphrase=True,
                                    open_backend=open_backend)

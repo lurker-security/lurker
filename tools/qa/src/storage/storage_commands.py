@@ -104,11 +104,10 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
             raise ValueError('existing-file replacement requires the default Linux file create')
         return [binary, 'create', '--force', image, cli_size(profile['size_gb'])]
     if open_backend is not None:
-        if (host not in LINUX or (action != 'open-write' and not (action.startswith('open-') and open_backend == 'veracrypt')) or open_backend not in ('luks1', 'veracrypt')
+        if (host not in LINUX or not action.startswith('open-') or open_backend != 'veracrypt'
                 or filesystem is not None or create_profile is not None):
             raise ValueError('explicit encrypted open requires an assigned Linux file mount')
-        mode = ['--mode', 'privileged'] if open_backend == 'veracrypt' else []
-        return [binary, 'mount', *method_options(open_backend), *mode, image, mountpoint]
+        return [binary, 'mount', *method_options(open_backend), '--mode', 'privileged', image, mountpoint]
     if create_profile is not None:
         if host == 'dragonflybsd' and action == 'create' and filesystem is None:
             backend, cipher = luks_create_cipher(create_profile, backend='luks1')
