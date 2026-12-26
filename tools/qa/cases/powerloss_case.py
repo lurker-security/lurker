@@ -48,7 +48,8 @@ def arm(root, identifier):
 
 
 def exercise(root, phase, identifier, cli, digest, backend, expected):
-    if phase not in {"prepare", "recover"} or backend not in {"gocryptfs", "geli", "softraid", "cgd", "luks1"}:
+    if (phase not in {"prepare", "recover"} or backend not in {"gocryptfs", "geli", "softraid", "cgd", "luks1"}
+            or (backend == "luks1" and not sys.platform.startswith("dragonfly"))):
         raise ValueError("unexpected workload phase or backend")
     if (backend == "gocryptfs") == (os.geteuid() == 0):
         raise ValueError("incorrect workload privilege")

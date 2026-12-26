@@ -36,9 +36,9 @@ SCHEMA = 1
 HAMMER2_APPEND_FILE = "hammer2-reopen.bin"
 HAMMER2_APPEND_BYTES = b"DragonFly HAMMER2 second write\n"
 DIRECTORIES = {"gocryptfs", "cryfs", "cryptomator", "pefs"}
-BACKENDS = {"luks", "luks1", "veracrypt", "apple", "geli", "cgd", "softraid", *DIRECTORIES}
+BACKENDS = {"luks", "veracrypt", "apple", "geli", "cgd", "softraid", *DIRECTORIES}
 PRIVILEGED_FIREFOX_BACKENDS = {
-    "Linux": {"luks", "luks1", "veracrypt"},
+    "Linux": {"luks", "veracrypt"},
     "FreeBSD": {"geli", "pefs", "veracrypt"},
     "NetBSD": {"cgd"},
     "OpenBSD": {"softraid", "veracrypt"},
@@ -1108,7 +1108,8 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True, help="Exact CLI artifact; never search PATH")
     parser.add_argument("--worker-report", action="store_true", help="Return the result and private logs as JSON")
-    parser.add_argument("--backend", choices=sorted(BACKENDS), required=True)
+    backends = BACKENDS | {"luks1"} if platform.system() == "DragonFly" else BACKENDS
+    parser.add_argument("--backend", choices=sorted(backends), required=True)
     parser.add_argument("--cipher", choices=["aes", "serpent", "twofish"])
     parser.add_argument("--filesystem", choices=["hammer2", "fat32"],
                         help="Select the DragonFly VeraCrypt create profile. FAT32 tests synced ASCII files.")

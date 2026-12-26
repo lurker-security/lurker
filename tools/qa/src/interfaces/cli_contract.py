@@ -77,7 +77,7 @@ RULES = {
     "metadataDump": ("--json=1 missing", "--json takes no value."),
     "metadataBackup": ("--method luks2 missing", "metadataBackup requires --output."),
     "metadataRestore": ("missing", "metadataRestore requires --input."),
-    "metadataRepair": ("--method luks1 --method=luks2 missing", "Duplicate --method."),
+    "metadataRepair": ("--method luks2 --method=luks2 missing", "Duplicate --method."),
     "recipientExport": ("--method age fingerprint", "Use named key and output options."),
     "recipientSet": ("--method age --add --recipient one in out", "--add is GnuPG-only."),
     "signatureCreate": ("--method gnupg in sig", "signatureCreate requires --signer."),

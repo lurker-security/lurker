@@ -164,7 +164,7 @@ def main():
             wrapper.chmod(0o755); trusted(wrapper)
             env = os.environ.copy(); env.update(PATH=str(tools)+':/usr/bin:/usr/sbin', LURKER_LOOP_GATE=str(directory))
             with (directory/'cli.log').open('wb') as log:
-                active = subprocess.Popen([str(cli),'mount','--method','luks1','--key-file',str(key),str(source),str(point)],env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log)
+                active = subprocess.Popen([str(cli),'mount','--method','luks2','--key-file',str(key),str(source),str(point)],env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log)
                 deadline=time.monotonic()+15
                 while not (directory/'ready.json').exists():
                     if active.poll() is not None:raise RuntimeError('CLI exited before gated header query')

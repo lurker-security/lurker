@@ -95,7 +95,7 @@ def main():
     if any(external.values()) and not args.allow_external_tools:
         parser.error("External VeraCrypt/Java/Go present; use a clean runtime VM or explicitly label a prepared-host run")
     ciphers = ["aes", "serpent", "twofish"] if args.all_ciphers else ["aes"]
-    cases = [(backend, cipher, False) for backend in ["luks", "luks1", "veracrypt"] for cipher in ciphers] if args.route == "kernel" else [
+    cases = [(backend, cipher, False) for backend in ["luks", "veracrypt"] for cipher in ciphers] if args.route == "kernel" else [
         *([("veracrypt", cipher, True) for cipher in ciphers]
           if "veracrypt-userspace" in manifest["bundled_artifacts"] else []),
         ("gocryptfs", None, False), ("cryfs", None, False), ("cryptomator", None, False)]
@@ -122,7 +122,7 @@ def main():
                 raise RuntimeError("Required selected Linux backend missing: " + backend)
             command = [sys.executable, str(args.suite.resolve(strict=True)), "--binary", str(prefix / "bin/lurker"),
                        "--backend", backend, "--commit", args.commit, "--root", str(job), "--size-gb", args.size_gb, "--timeout", str(args.timeout)]
-            if backend in {"luks", "luks1", "veracrypt"}:
+            if backend in {"luks", "veracrypt"}:
                 command.extend(["--cipher", cipher])
             if unprivileged:
                 command.append("--unprivileged")

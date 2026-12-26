@@ -124,6 +124,11 @@ sys.exit(code)
                 options = {"--" + key for key in contract.COMMANDS[name][1].split()}
                 self.assertEqual({arg.partition("=")[0] for arg in args[2:-4]}, options)
 
+    def test_linux_probes_do_not_request_luks1(self):
+        for name in CLI_ACTIONS:
+            for _, args, _ in contract._probes(name, "Linux"):
+                self.assertNotIn("luks1", " ".join(args))
+
     def test_create_records_the_complete_plan_and_logs(self):
         result, case = self.execute(CREATE)
         self.assertEqual(result["status"], "PASS")

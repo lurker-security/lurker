@@ -601,6 +601,8 @@ def main():
                         help="Existing private caller-owned recovery credential; never logged")
     parser.add_argument("--freebsd-privacy", action="store_true")
     args = parser.parse_args()
+    if args.backend == "luks1" and platform.system() != "DragonFly":
+        parser.error("LUKS1 tests require DragonFly BSD.")
     guardian_close = None
     if args.freebsd_guardian_close:
         if (platform.system() != "FreeBSD" or not args.sudo_cli

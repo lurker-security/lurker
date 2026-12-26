@@ -62,7 +62,7 @@ def main():
         observed = tuple(map(int, matches[0]["back-maj:min"].split(":"))) + (matches[0]["back-ino"],)
         if observed != identity: raise RuntimeError("Loop device was replaced; refusing destructive access")
     try:
-        for backend in ["luks", "luks1", "veracrypt"]:
+        for backend in ["luks", "veracrypt"]:
             method = "luks2" if backend == "luks" else backend
             for cipher in ["aes", "serpent", "twofish"]:
                 entry = {"backend": backend, "cipher": cipher, "status": "running"}; report["cases"].append(entry); save()

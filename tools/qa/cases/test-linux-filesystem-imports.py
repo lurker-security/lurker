@@ -20,7 +20,7 @@ def main():
     p.add_argument('--payload', type=Path, required=True, help='JSON map of root filename to SHA256')
     p.add_argument('--filesystem', choices=('ufs1', 'apfs', 'hammer2'), required=True)
     p.add_argument('--commit', required=True)
-    p.add_argument('--backends', default='luks,luks1,veracrypt')
+    p.add_argument('--backends', default='luks,veracrypt')
     p.add_argument('--root', type=Path, required=True)
     a = p.parse_args()
     if os.geteuid() != 0:
@@ -46,7 +46,7 @@ def main():
 
     save()
     backends = a.backends.split(',')
-    if any(backend not in {'luks','luks1','veracrypt'} for backend in backends):
+    if any(backend not in {'luks','veracrypt'} for backend in backends):
         p.error('Unsupported import encryption backend')
     for backend in backends:
         root = Path(tempfile.mkdtemp(prefix='ro-'+backend+'-',dir=a.root))

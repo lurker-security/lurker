@@ -20,7 +20,7 @@ import time
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", type=Path, required=True)
-    parser.add_argument("--types", nargs="+", choices=["luks", "luks1", "veracrypt"], default=["luks", "luks1", "veracrypt"])
+    parser.add_argument("--types", nargs="+", choices=["luks", "veracrypt"], default=["luks", "veracrypt"])
     parser.add_argument("--ciphers", nargs="+", choices=["aes", "serpent", "twofish"], default=["aes", "serpent", "twofish"])
     parser.add_argument("--result", type=Path, required=True)
     parser.add_argument("--timeout", type=float, default=300, help="Per CLI operation deadline in seconds")

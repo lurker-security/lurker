@@ -72,7 +72,7 @@ elif phase=='reopen':
  with (point/'new marker').open('ab') as stream:stream.write(b' reopened');stream.flush();os.fsync(stream.fileno())
 '''
     try:
-        for backend, unprivileged in [("luks", False), ("luks1", False), ("veracrypt", False), ("veracrypt", True)]:
+        for backend, unprivileged in [("luks", False), ("veracrypt", False), ("veracrypt", True)]:
             entry = {"backend": backend, "unprivileged": unprivileged, "cipher": "aes", "status": "running"}
             report["cases"].append(entry); save(); started = time.monotonic()
             directory = root / (backend + ("-user" if unprivileged else "-kernel")); directory.mkdir(mode=0o700)

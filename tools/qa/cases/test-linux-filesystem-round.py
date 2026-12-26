@@ -116,7 +116,7 @@ def main():
     if not a.skip_block:
         for fs in a.filesystems.split(','):
             if not a.only_userspace:
-                for backend in ('luks', 'luks1', 'veracrypt'):
+                for backend in ('luks', 'veracrypt'):
                     run_case(backend, fs, True)
             if not a.skip_userspace and fs in {'btrfs', 'ext4', 'xfs', 'ntfs', 'exfat', 'fat32'}:
                 run_case('veracrypt', fs)
