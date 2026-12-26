@@ -405,11 +405,16 @@ signature. After a planned reboot, the executor checks the checkpoint
 digest before it updates the process and boot data. It keeps the
 original case start time. It records each private directory before use.
 It checks the original device, inode, owner and mode before removal.
-An incomplete
-command record or a changed identity prevents removal. After release,
+An incomplete command record or a changed identity prevents removal. After release,
 the executor accepts only an absent path. A directory that returns with
 the same inode has no grant. A planned restart keeps the active grant
 and its digest in the checkpoint.
+
+The executor records the assigned source, mount point and method before
+open. It records the matching login session and native mount ID when
+available. It marks the session as released only after cleanup. An
+entry in the login user's session list cannot authorize close or removal.
+Use the original grant and native observations for these operations.
 
 If a case retains a grant, the executor includes its digest in the evidence.
 After an interruption, collection records the digest of the stopped case.

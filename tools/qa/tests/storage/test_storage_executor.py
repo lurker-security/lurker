@@ -136,10 +136,20 @@ class StorageExecutorTests(unittest.TestCase):
         return self.case.run(lambda case: execute_child(case, prepare), report_script_errors=True)
 
     def test_native_calls_run_in_the_parent(self):
-        result = self.execute(None)
+        tracking = dict(state='tracked', name='case-volume', mapping='/mapping', owner='privileged')
+        with patch('lurker_lab.suites.storage.storage_inventory.source_tracking',
+                   side_effect=[{'state': 'absent'}, tracking]) as observed:
+            result = self.execute(None)
         self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
         self.assertEqual(self.events, ['prepare', 'bind-source', 'observe-open-write', 'observe-close-write', 'retire'])
-        self.assertTrue(read_json(self.case.work / 'resources.json')['storage']['retired'])
+        record = read_json(self.case.work / 'resources.json')
+        self.assertTrue(record['storage']['retired'])
+        self.assertEqual(record['session']['status'], 'released')
+        self.assertEqual(record['session']['source'], self.claim['image'])
+        self.assertEqual(record['session']['mountpoint'], self.claim['mountpoint'])
+        self.assertEqual(record['session']['mount_id'], 'original')
+        self.assertEqual(record['session']['tracking'], tracking)
+        self.assertEqual([call.args[0] for call in observed.call_args_list], [self.claim['image']] * 2)
 
     def check_administrator_probe(self, system, *, changed=False):
         fixture = self.fixture

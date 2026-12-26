@@ -96,7 +96,11 @@ class PrivateVaultTests(unittest.TestCase):
         self.alive = True
         result = self.execute('failed')
         self.assertEqual((result['reason'], result['cleanup']), ('assertion', 'retained'))
-        grant = read_json(self.case.work / 'resources.json')['vault']
+        record = read_json(self.case.work / 'resources.json')
+        self.assertEqual(record['session']['source'], str(self.vault.source))
+        self.assertEqual(record['session']['status'], 'open')
+        self.assertEqual(record['session']['mount_id'], 'original')
+        grant = record['vault']
         self.assertEqual(grant['session'], self.vault.session)
         self.assertEqual(grant['image']['inode'], self.vault.source.stat().st_ino)
         self.assertEqual(self.events, ['observe', 'observe', 'close'])

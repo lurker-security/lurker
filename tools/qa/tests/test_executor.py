@@ -210,6 +210,32 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual(len(set(seen)), 1)
         self.assertNotEqual(seen[0], parent)
 
+    def test_native_adapter_records_only_its_assigned_session(self):
+        case = self.case(cleanup="release-owned-storage")
+        cli = self.root / "cli"
+        cli.write_text("#!/bin/sh\nexit 0\n")
+        cli.chmod(0o700)
+        context = {"state": {"installed": {"path": str(cli), "sha256": case.artifact_sha256}}}
+        source, point = str(case.work / "vault"), str(case.work / "point")
+
+        def adapter(current):
+            journal = case.work / "resources.json"
+            current.operation("foreign", [str(cli), "mount", "/other", "/unrelated"], case.work, {})
+            self.assertNotIn("session", read_json(journal))
+            current.operation("mount", [str(cli), "mount", source, point], case.work, {})
+            session = read_json(journal)["session"]
+            self.assertEqual((session["source"], session["mountpoint"], session["status"]), (source, point, "open"))
+            current.operation("other", [str(cli), "close", "/unrelated"], case.work, {})
+            self.assertEqual(read_json(journal)["session"], session)
+            current.command("exit", [str(cli), "close", point], case.work, {})
+            current.check("detached", read_json(journal)["session"]["status"] == "closed")
+            current.cleanup = "clean"
+
+        with patch("lurker_lab.suites.storage.storage_inventory.source_tracking", return_value={"state": "absent"}):
+            result = case.run(lambda parent: execute_child(parent, adapter, context=context))
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(read_json(case.work / "resources.json")["session"]["status"], "released")
+
     def test_adapter_cannot_remove_a_replacement_private_root(self):
         from lurker_lab.suites.interfaces.private_cleanup import cleanup_private_trees, grant_directories
 

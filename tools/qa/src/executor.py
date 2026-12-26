@@ -219,6 +219,7 @@ def drive_commands(case, channel, operation):
             if remaining <= 0:
                 raise TimeoutError("The command deadline has passed")
             channel.settimeout(min(limit, remaining) + 15)
+            transition = case.resources.session_command(argv)
             try:
                 send(channel, [argv, str(cwd), environment, root.name, limit, control, terminal])
                 reply = receive(stream)
@@ -229,7 +230,11 @@ def drive_commands(case, channel, operation):
             if "error" in reply:
                 case.add_evidence(root.name + "-observer-error", reply["error"])
                 raise ValueError("The product action did not return a result")
-            return reply["result"]
+            result = reply["result"]
+            if transition and result["status"] == "completed" and result["exit"] == 0 and not result["retained"]:
+                case.resources.observe_session(transition)
+                case.resources.save('active')
+            return result
 
         case.run_command = run
         try:

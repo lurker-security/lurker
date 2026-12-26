@@ -124,6 +124,10 @@ class DirectoryExecutorTests(unittest.TestCase):
         self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
         self.assertEqual(self.events, ['prepare', 'retire'])
         self.assertFalse(self.life.point.exists())
+        session = read_json(self.case.work / 'resources.json')['session']
+        self.assertEqual((session['method'], session['status']), ('cryfs', 'released'))
+        self.assertEqual((session['source'], session['mountpoint']), (str(self.life.vault), str(self.life.point)))
+        self.assertEqual(session['mount_id'], 'original')
 
     def test_a_live_monitor_prevents_retiring_the_backing_after_detach(self):
         self.life.adapter.process.side_effect = lambda pid, _: {'absent': True} if pid == 101 else {'pid': 102}

@@ -146,6 +146,7 @@ class CaseResources:
     def __init__(self, case, context):
         self.case = case
         self.inputs = context.get('inputs') if context else None
+        self.cli = (context or {}).get('state', {}).get('installed', {}).get('path')
         self.recipients = self.isolation = None
         self.closed_supervisors = set()
         self.directory = None
@@ -177,6 +178,58 @@ class CaseResources:
             raise ValueError('The case directory changed')
         self.record.update(phase=phase, updated=utc_text(utc_now()))
         atomic_json(self.path, self.record)
+
+    def assign_session(self, source, point, method=None):
+        """A storage case has one granted source and mount point across reopen calls."""
+        from .storage.storage_inventory import source_tracking
+
+        method = method or self.binding['key'].split('/')[2]
+        self.record['session'] = dict(source=str(source), mountpoint=str(point), method=method,
+                                      status='assigned', before=source_tracking(source)['state'])
+
+    def observe_session(self, status, mount=None):
+        """The optional login record identifies a selection. Native checks authorize close."""
+        from .storage.storage_inventory import source_tracking
+
+        session = self.record['session']
+        session['status'] = status
+        if status == 'open':
+            session['tracking'] = source_tracking(session['source'])
+            if mount is not None:
+                session['mount_id'] = mount.get('mount_id', mount.get('id'))
+
+    def storage_session(self, fixture):
+        claim, state = fixture.claim, fixture.state
+        if 'session' not in self.record:
+            self.assign_session(claim['image'], claim['mountpoint'])
+        if state['status'] == 'open':
+            self.observe_session('open', state['current_chain']['mount'])
+        elif state['status'] in ('closed', 'retired'):
+            self.observe_session('closed')
+
+    def session_command(self, argv):
+        """Record CLI intent when the platform adapter keeps its handles in the executor."""
+        if argv[1:3] == ['-n', '--']:
+            argv = argv[3:]
+        if not self.cli or len(argv) < 3 or argv[0] != self.cli or '--no-mount' in argv:
+            return None
+        session = self.record.get('session')
+        if argv[1] in ('close', 'unmount'):
+            if session and argv[-1] in (session['source'], session['mountpoint']):
+                return 'closed'
+        elif argv[1] in ('open', 'mount') and len(argv) >= 4:
+            source, point = argv[-2:]
+            if session is None:
+                if not (Path(source).is_relative_to(self.case.work) and '..' not in Path(source).parts
+                        and '..' not in Path(point).parts and (Path(point).is_relative_to(self.case.work)
+                        or point == self.record.get('bsd_mount', {}).get('path'))):
+                    return None
+                self.assign_session(source, point)
+                self.save('active')
+                session = self.record['session']
+            if (source, point) == (session['source'], session['mountpoint']):
+                return 'open'
+        return None
 
     def grant(self, names):
         if (not names or len(names) != len(set(names)) or set(names) - set(TREES)
@@ -307,6 +360,7 @@ class CaseResources:
         self.record['vault'] = {'source': str(vault.source), 'mountpoint': str(point),
                                 'source_parent': directory_id(vault.source.parent), 'parent': directory_id(point.parent),
                                 'underlay': mount_root_metadata(point.lstat())}
+        self.assign_session(vault.source, point)
         self.save('active')
         try:
             self.run_actions(vault.actions)
@@ -327,6 +381,7 @@ class CaseResources:
                 if vault.volume is not None and value != vault.volume:
                     raise ValueError('The original vault mount changed')
                 vault.volume = grant['mount'] = value
+                self.observe_session('open', value)
             elif action == 'released' and vault.original:
                 value = vault.read_release(label, cleanup=cleanup)
                 if value:
@@ -334,6 +389,7 @@ class CaseResources:
                     value = mount_root_metadata(point.lstat()) == grant['underlay']
                     if value:
                         vault.volume = grant['mount'] = None
+                        self.observe_session('closed')
             else:
                 raise ValueError('Unexpected private vault observation')
             grant['session'] = vault.session
@@ -412,6 +468,7 @@ class CaseResources:
             fixture.prepare_mountpoint()
             fixture.underlay = grant['underlay'] = mount_root_metadata(fixture.point.lstat())
             self.granted_inventory = fixture.inventory('preferences-storage-granted')
+            self.assign_session(fixture.vault, fixture.point, fixture.backend)
             self.save('active')
             self.run_actions(product)
         finally:
@@ -454,6 +511,7 @@ class CaseResources:
                 or 'interruption' in grant and not grant['interruption']['released']):
             raise ValueError('The mount does not belong to the directory grant')
         fixture.original_mount = grant['mount'] = mount
+        self.observe_session('open', mount)
         first = self.case.recipe.get('id') == 'R03' and 'interruption' not in grant
         try:
             if first:
@@ -530,6 +588,7 @@ class CaseResources:
                 fixture.original_mount = None
                 fixture.processes = ()
                 grant['mount'] = None
+                self.observe_session('closed')
                 self.save('active')
         return state
 
@@ -610,6 +669,8 @@ class CaseResources:
                 except (OSError, ValueError):
                     case.cleanup = 'retained'
             retained = case.cleanup in {'retained', 'unknown'}
+            if not retained and 'session' in self.record:
+                self.observe_session('released')
             self.save('retained' if retained else 'closed')
             if retained:
                 case.add_evidence('resource-grant', {'sha256': hashlib.sha256(json_bytes(self.record)).hexdigest()})

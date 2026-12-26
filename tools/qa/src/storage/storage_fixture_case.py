@@ -182,6 +182,10 @@ class StorageFixture:
             raise StorageFixtureFailure(result) from None
         self.claim,self.state=load_json(json_bytes(claim)),load_json(json_bytes(state))
         self.uncertain=was_uncertain if action=='inspect' else False
+        if resources is not None:
+            resources.storage_session(self)
+            if resources.storage is not self or cleanup:
+                resources.save(resources.record['phase'])
         self.case.add_evidence(label+'-observation',value)
         return value
 
