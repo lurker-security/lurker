@@ -13,26 +13,19 @@ SQLITE_PROFILES = ('installed-linux-sqlite-v1', 'installed-freebsd-sqlite-v1', '
                    'installed-openbsd-sqlite-v1', 'installed-dragonfly-sqlite-v1')
 NETBSD_CONFIGURED_CLOSE = 'installed-netbsd-configured-close-v1'
 NETBSD_FFS1 = 'installed-netbsd-ufs1-v1'
-NETBSD_REBOOT = 'installed-netbsd-reboot-v1'
 NETBSD_NTFS = 'installed-netbsd-ntfs-v1'
 NETBSD_FAT32 = 'installed-netbsd-fat32-v1'
 NETBSD_DISKLABEL_PROFILES = {f'installed-netbsd-{kind}-v1': kind for kind in CGD_DISKLABEL_MOUNTS}
 OPENBSD_CONFIGURED_CLOSE = 'installed-openbsd-configured-close-v1'
 OPENBSD_FFS1 = 'installed-openbsd-ufs1-v1'
-OPENBSD_REBOOT = 'installed-openbsd-reboot-v1'
 OPENBSD_EXCHANGE_PROFILES = {f'installed-openbsd-{kind}-v1': kind for kind in OPENBSD_EXCHANGE_TOOLS}
 DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
 DRAGONFLY_HAMMER2 = 'installed-dragonfly-hammer2-v1'
-DRAGONFLY_REBOOT = 'installed-dragonfly-reboot-v1'
 DRAGONFLY_FUSE_PROFILES = {f'installed-dragonfly-{kind}-v1': kind for kind in DRAGONFLY_ENCRYPTED_FUSE}
 FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
 FREEBSD_UFS1 = 'installed-freebsd-ufs1-v1'
 FREEBSD_MD_PROFILES = {f'installed-freebsd-{kind}-v1': kind for kind in FREEBSD_MD_FILESYSTEM_MOUNTS}
 LINUX_TCRYPT = 'installed-linux-tcrypt-v1'
-LINUX_REBOOT_PROFILES = {
-    'luks2': 'installed-linux-reboot-readback-v1',
-    'tcrypt': 'installed-linux-tcrypt-reboot-v1',
-}
 LINUX_TCRYPT_UFS1 = 'installed-linux-tcrypt-ufs1-v1'
 LINUX_TCRYPT_UFS2 = 'installed-linux-tcrypt-ufs2-v1'
 LINUX_TCRYPT_BLOCK = {f'installed-linux-tcrypt-{kind}-v1': kind for kind in TCRYPT_BLOCK_FILESYSTEMS}
@@ -45,8 +38,6 @@ def storage_payload_profile(name):
     dfly = DRAGONFLY_FIXTURE_BASE.rsplit('/', 1)[1]
     profiles = {
         'installed-linux-storage-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
-        **{profile: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False)
-           for profile in LINUX_REBOOT_PROFILES.values()},
         LINUX_TCRYPT: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         LINUX_TCRYPT_UFS1: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),
         LINUX_TCRYPT_UFS2: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'fuse-ufs', False),
@@ -59,19 +50,16 @@ def storage_payload_profile(name):
         FREEBSD_KEYFILE: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         'installed-netbsd-storage-v1': ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         NETBSD_FFS1: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
-        NETBSD_REBOOT: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         **{name: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', CGD_DISKLABEL_MOUNTS[kind], False)
            for name, kind in NETBSD_DISKLABEL_PROFILES.items()},
         NETBSD_CONFIGURED_CLOSE: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         'installed-openbsd-storage-v1': ('OpenBSD', obsd, '/usr/local/bin/sudo', 'ffs', False),
         OPENBSD_FFS1: ('OpenBSD', obsd, '/usr/local/bin/sudo', 'ffs', False),
-        OPENBSD_REBOOT: ('OpenBSD', obsd, '/usr/local/bin/sudo', 'ffs', False),
         **{name: ('OpenBSD', obsd, '/usr/local/bin/sudo', 'fuse', False) for name in OPENBSD_EXCHANGE_PROFILES},
         OPENBSD_CONFIGURED_CLOSE: ('OpenBSD', obsd, '/usr/local/bin/sudo', 'ffs', False),
         'installed-dragonfly-storage-v1': ('DragonFly', dfly, '/usr/local/bin/sudo', 'ufs', False),
         DRAGONFLY_CONFIGURED_CLOSE: ('DragonFly', dfly, '/usr/local/bin/sudo', 'ufs', False),
         DRAGONFLY_HAMMER2: ('DragonFly', dfly, '/usr/local/bin/sudo', 'hammer2', False),
-        DRAGONFLY_REBOOT: ('DragonFly', dfly, '/usr/local/bin/sudo', 'ufs', False),
         **{name: ('DragonFly', dfly, '/usr/local/bin/sudo', 'fuse', False) for name in DRAGONFLY_FUSE_PROFILES},
         'installed-linux-sqlite-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-freebsd-sqlite-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
@@ -92,10 +80,6 @@ def storage_payload_profile(name):
     if not isinstance(name, str) or name not in profiles:
         raise ValueError('encrypted payload profile is not implemented')
     policy = dict(zip(('system', 'directory', 'sudo', 'filesystem', 'native_control'), profiles[name]))
-    for storage_format, profile in LINUX_REBOOT_PROFILES.items():
-        if name == profile:
-            policy.update(luks_format=storage_format, confirmed_boot=True)
-            return policy
     if name in LINUX_UFS_PROFILES:
         policy['ufs'] = LINUX_UFS_PROFILES[name]
     if name in (LINUX_TCRYPT, LINUX_TCRYPT_UFS1, LINUX_TCRYPT_UFS2) or name in LINUX_TCRYPT_BLOCK:

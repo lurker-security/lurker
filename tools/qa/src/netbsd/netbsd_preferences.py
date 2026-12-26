@@ -54,10 +54,9 @@ def netbsd_cryfs_profile_recipe():
 
 class NetBSDPreferences(DirectoryPreferences):
     filesystem = 'ufs2'
-    reboot_backing = False
 
-    def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
-        super().__init__(case, inputs, identity, state, owner, after_reboot=after_reboot)
+    def __init__(self, case, inputs, identity, state, owner):
+        super().__init__(case, inputs, identity, state, owner)
         self.filesystem = case.recipe['parameters'].get('filesystem', 'ufs2')
         if self.cli != '/usr/pkg/bin/lurker':
             raise ValueError('NetBSD preferences require the native installed CLI')
@@ -77,8 +76,8 @@ class NetBSDPreferences(DirectoryPreferences):
             backing = 'ffs' if self.filesystem in {'ufs1', 'ufs2'} else self.filesystem
             capability = f'netbsd.plain-{backing}-tools'
             case.block('setup', {'capability': capability, 'filesystem': self.filesystem, 'problem': str(error)})
-        self.program = administrator_netbsd_plain_ffs_source(self.filesystem, allow_reboot=self.reboot_backing)
-        self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
+        self.program = administrator_netbsd_plain_ffs_source(self.filesystem)
+        self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
         self.installed = state['installed']
 
     def run(self):

@@ -21,11 +21,8 @@ def directory_payload_actions(phase):
 
 def directory_payload(request):
     system = platform.system()
-    confirmed_reboot = (system == 'OpenBSD' and isinstance(request, dict)
-                        and request.get('phase') == 'verify' and request.get('confirmed_reboot') is True)
     if (system not in {'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD'} or not 0 < os.getuid() == os.geteuid()
-            or not isinstance(request, dict) or set(request) != directory_request_fields(system) | (
-                {'confirmed_reboot'} if confirmed_reboot else set())
+            or not isinstance(request, dict) or set(request) != directory_request_fields(system)
             or type(request['schema']) is not int or request['schema'] != 1
             or request['phase'] not in ('write', 'namespace', 'append', 'verify')):
         raise ValueError('directory payload requires its assigned native caller and action')
@@ -41,8 +38,7 @@ def directory_payload(request):
             raise ValueError('directory payload requires the assigned writable FUSE mount')
         workload = MountGuard(target, mount, os.getuid())
     else:
-        boot_options = {'allow_confirmed_reboot': True} if confirmed_reboot else {}
-        workload = directory_workload_guard(request, system, **boot_options)
+        workload = directory_workload_guard(request, system)
     journal = work / ('directory-payload-' + phase)
     with workload as guard:
         inputs = load_payload_inputs(str(work / 'storage-inputs'))

@@ -59,27 +59,17 @@ class StorageInventoryControls(unittest.TestCase):
             self.assertEqual(source_tracking(source), {"state": "unavailable"})
 
     def test_account_state_is_shared_across_cli_environments_and_never_created(self):
-        for system, adapter in ADAPTERS.items():
-            with (self.subTest(system=system), tempfile.TemporaryDirectory() as name,
-                  patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=name)),
-                  patch.dict(os.environ, HOME="/other")):
-                base = Path(name).resolve() / ".lurker"
-                self.assertEqual(directory_runtime(), base / "run/folders")
-                self.assertEqual(runtime_root("session"), base / "session")
-                self.assertEqual(adapter.session_tracking(), "absent")
-                self.assertFalse(base.exists())
-                base.mkdir(mode=0o700)
-                directory = base / "session"
-                directory.mkdir(mode=0o700)
-                self.assertEqual(adapter.session_tracking(), "empty")
-                (directory / "other").touch()
-                self.assertEqual(adapter.session_tracking(), "occupied")
-                directory.chmod(0o755)
-                self.assertEqual(adapter.session_tracking(), "unavailable")
-                self.assertEqual(directory.stat().st_mode & 0o777, 0o755)
-                (base / "run").symlink_to(name)
-                with self.assertRaises(ValueError):
-                    directory_runtime()
+        with (tempfile.TemporaryDirectory() as name,
+              patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=name)),
+              patch.dict(os.environ, HOME="/other")):
+            base = Path(name).resolve() / ".lurker"
+            self.assertEqual(directory_runtime(), base / "run/folders")
+            self.assertEqual(runtime_root("session"), base / "session")
+            self.assertFalse(base.exists())
+            base.mkdir(mode=0o700)
+            (base / "run").symlink_to(name)
+            with self.assertRaises(ValueError):
+                directory_runtime()
 
     def test_openbsd_processes_come_only_from_the_bound_administrator_record(self):
         observer = ADAPTERS["OpenBSD"]
@@ -91,14 +81,6 @@ class StorageInventoryControls(unittest.TestCase):
             self.assertEqual(rows, [900, 801])
             with self.assertRaises(ValueError):
                 observer.directory_processes("/vault", "/other", "cryfs", source, sessions=[session])
-
-    def test_unsafe_parent_blocks_observation(self):
-        with (tempfile.TemporaryDirectory() as name,
-              patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=name))):
-            (Path(name) / ".lurker").symlink_to(name)
-            for adapter in ADAPTERS.values():
-                self.assertEqual(adapter.session_tracking(), "unavailable")
-
 
     def test_only_an_observed_process_exit_counts_as_absence(self):
         for name, adapter in ADAPTERS.items():

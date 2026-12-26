@@ -7,7 +7,7 @@ import shutil
 import stat
 
 
-TREES = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp', 'storage-inputs')
+TREES = ('payload', 'home', 'tmp', 'storage-inputs')
 
 
 def private_cleanup_source():

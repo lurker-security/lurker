@@ -83,11 +83,10 @@ class LinuxPromptAuthority:
         source=administrator_loop_source()
         if client is not None:
             value.update(client=client,watcher=watcher,**self.context['lease_tools'])
-            reopened = self.context.get('after_reboot', False)
-            source=administrator_cli_lease_source(allow_confirmed_reboot=reopened)
+            source=administrator_cli_lease_source()
             if discover:
                 del value['loop']
-                source=administrator_cli_source_lease_source(allow_confirmed_reboot=reopened)
+                source=administrator_cli_source_lease_source()
         return self._query(value,source,'loop-proof')
 
     def _query(self, value, source, prefix):
@@ -144,7 +143,7 @@ class LinuxPromptAuthority:
             raise ValueError('lease retirement requires one original admitted helper and no previous attempt')
         self.retirement_attempted=True
         if self.watch.active():raise ValueError('original helper has no kernel terminal event')
-        source=administrator_lease_absence_source(allow_confirmed_reboot=self.context.get('after_reboot', False))
+        source=administrator_lease_absence_source()
         value=self._query({'schema':1,'lock':self.context['lock'],'guardian':self.watch.watcher,
                            'helper':self.watch.original}, source, 'lease-absence')
         expected={'schema':1,'pid':self.watch.original['pid'],'boot':self.context['lock']['boot'],

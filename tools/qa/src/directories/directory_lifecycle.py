@@ -27,11 +27,10 @@ def directory_lifecycle_assertions(filesystem, names, *, mount_checks=()):
     return checks
 
 
-def exercise_directory_lifecycle(lifecycle, secret, access_observations, *, reboot=False, resumed=False):
+def exercise_directory_lifecycle(lifecycle, secret, access_observations):
     case = lifecycle.case
-    if not resumed:
-        lifecycle.create_vault(secret)
-    for phase in ('verify',) if resumed else PHASES:
+    lifecycle.create_vault(secret)
+    for phase in PHASES:
         lifecycle.reopen = phase != 'write'
         lifecycle.terminal(phase, 'mount', [lifecycle.vault, lifecycle.point], secret)
         try:
@@ -43,7 +42,7 @@ def exercise_directory_lifecycle(lifecycle, secret, access_observations, *, rebo
             matches = False
         case.check(phase + '-mount-identified', matches)
         execute_directory_payload(lifecycle, phase, native)
-        if phase == 'write' and not reboot:
+        if phase == 'write':
             execute_directory_payload(lifecycle, 'namespace', native)
         if phase == 'verify':
             access_observations(lifecycle, native)
@@ -53,9 +52,6 @@ def exercise_directory_lifecycle(lifecycle, secret, access_observations, *, rebo
         except (OSError, ValueError, TypeError, KeyError) as error:
             case.add_evidence(phase + '-close-mount-error', {'problem': str(error)})
             matches = False
-        if phase == 'append' and reboot:
-            case.check('append-volume-before-reboot', matches)
-            return
         case.check(phase + '-volume-before-close', matches)
         case.command(phase + '-close-exit', lifecycle.close_argv(), case.work, lifecycle.environment)
         case.check(phase + '-detached', lifecycle.directory_state())

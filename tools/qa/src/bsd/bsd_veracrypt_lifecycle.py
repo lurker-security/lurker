@@ -149,15 +149,13 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         if path != self.mountpoint:
             raise ValueError('BSD statfs requires the original VeraCrypt mountpoint')
         self.mount_observations += 1
-        reboot_options = {'allow_confirmed_reboot': True} if self.confirmed_handoff else {}
         source = (administrator_dragonfly_mount_source(veracrypt=True, case_id=self.case.recipe['id'],
-                                                       filesystem=self.dragonfly_filesystem, **reboot_options)
+                                                       filesystem=self.dragonfly_filesystem)
                   if self.identity.system == 'DragonFly'
-                  else openbsd_mount_source(**reboot_options))
+                  else openbsd_mount_source())
         argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', source]
         request = {'schema': 1, 'lock': self.owner, 'path': path}
-        prefix = 'reboot-' if self.after_reboot else ''
-        result = self.native(f'{prefix}veracrypt-mount-statfs-{self.mount_observations}', argv,
+        result = self.native(f'veracrypt-mount-statfs-{self.mount_observations}', argv,
                              control_input=json_bytes(request))
         return load_json(result)
 
@@ -209,9 +207,9 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             raise ValueError('HAMMER2 DATA requires a canonical cluster identity')
         return value
 
-    def prepare_mount_observation(self, *, after_reboot=False):
+    def prepare_mount_observation(self):
         system = self.identity.system
-        _, self.probe = case_mount_probe(self.case, self.inputs.tools['cc'], self.environment, after_reboot=after_reboot)
+        _, self.probe = case_mount_probe(self.case, self.inputs.tools['cc'], self.environment)
         if system == 'DragonFly':
             self.probe.dragonfly_authority = self.read_mount_as_administrator
         elif system == 'OpenBSD':

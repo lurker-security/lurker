@@ -13,23 +13,6 @@ from lurker_lab.common.openbsd_guard import root_path
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
-def reboot_inventory_matches(before, after):
-    def mount(row):
-        # The OpenBSD memory filesystem reports the PID of its new server after boot.
-        if row['type'] == 'mfs' and row['target'] == '/tmp' and re.fullmatch('mfs:[1-9][0-9]*', row['source']):
-            return row | {'source': None}
-        return row
-
-    def valid(inventory):
-        return (inventory.get('valid') is True and isinstance(inventory.get('mounts'), list)
-                and all(isinstance(row, dict) and all(isinstance(row.get(field), str)
-                        for field in ('source', 'target', 'type')) for row in inventory['mounts']))
-
-    return (valid(before) and valid(after)
-            and all(before[name] == after[name] for name in ('disks', 'vnodes', 'softraid'))
-            and list(map(mount, before['mounts'])) == list(map(mount, after['mounts'])))
-
-
 def parse_disks(content):
     if not isinstance(content, str) or '\r' in content or '\0' in content:
         raise ValueError('OpenBSD disk inventory has ambiguous separators')

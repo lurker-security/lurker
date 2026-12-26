@@ -18,9 +18,8 @@ def observe_unrelated_directory(lifecycle, user, *, allow_root_read=False, trust
     case = lifecycle.case
     parent = lifecycle.point.parent
     leaf = lifecycle.point.name
-    allow_confirmed_reboot = getattr(lifecycle, 'reboot_backing', False)
     program = administrator_bsd_access_source(lifecycle.identity.system, directory=True, mount_leaf=leaf,
-                                             trusted_parent=trusted_parent, allow_confirmed_reboot=allow_confirmed_reboot)
+                                             trusted_parent=trusted_parent)
     held = open_mount_directory(str(parent))
     marker = 'traversal-control'
     original_marker = None

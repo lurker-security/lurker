@@ -98,9 +98,8 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
             or os.geteuid()==0 or case.status not in {'PASS','FAIL'}
             or case.recipe.get('operation') not in {'cli-storage','helper-storage','sqlite-profile',
                                                       'linux-ufs1-file','fedora-ufs2-namespace','freebsd-geli-profile',
-                                                      'debian-ufs2-helper','linux-ufs2-namespace','linux-luks-metadata','linux-storage-reboot',
-                                                      'storage-option-refusal', 'netbsd-storage-reboot', 'openbsd-storage-reboot',
-                                                      'dragonfly-storage-reboot',
+                                                      'debian-ufs2-helper','linux-ufs2-namespace','linux-luks-metadata',
+                                                      'storage-option-refusal',
                                                       NETBSD_CGD_METADATA, VERACRYPT_OPERATION,
                                                       DRAGONFLY_LUKS1_PROFILE, OPENBSD_SOFTRAID_METADATA}
             or case.recipe.get('cleanup')!='release-owned-storage' or getattr(case,'_storage_cleanup_started',False)):

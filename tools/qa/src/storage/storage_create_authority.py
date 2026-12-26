@@ -47,7 +47,7 @@ class LinuxCreatePromptAuthority:
         request.update(self.policy_options(phase))
         if self.prompt is not None:
             request['prompt'] = self.prompt
-        source=administrator_create_policy_source(allow_confirmed_reboot=self.context.get('after_reboot', False))
+        source=administrator_create_policy_source()
         return native_storage_query(self,request,source,'create-proof')
 
     def policy_options(self, phase):
@@ -152,7 +152,7 @@ class LinuxCreatePromptAuthority:
             raise ValueError('create retirement requires its complete original prompt and process roles')
         self.retirement_attempted=True
         if any(watch.active() for watch in self.watches.values()):raise ValueError('original crypto process remains kernel live')
-        source=administrator_create_absence_source(allow_confirmed_reboot=self.context.get('after_reboot', False))
+        source=administrator_create_absence_source()
         value=native_storage_query(self,{'schema':1,'lock':self.context['lock'],'guardian':self.watches['format'].watcher,
                      'processes':{role:watch.original for role,watch in self.watches.items()}},source,'create-absence')
         if (not isinstance(value,dict) or set(value)!={'schema','system','boot','processes'} or type(value['schema']) is not int

@@ -101,7 +101,7 @@ def directory_request_fields(system):
     return {'schema', 'phase', 'mount', 'work', *native[system]}
 
 
-def directory_workload_guard(request, system, *, allow_confirmed_reboot=False):
+def directory_workload_guard(request, system):
     work, mount = Path(request['work']), request['mount']
     target = work / 'payload/mount'
     if system == 'Linux':
@@ -126,8 +126,7 @@ def directory_workload_guard(request, system, *, allow_confirmed_reboot=False):
     if system in {'FreeBSD', 'NetBSD'}:
         options['probe'] = NativeMountProbe(request['compiled'])
     if system == 'OpenBSD':
-        boot_options = {'allow_confirmed_reboot': True} if allow_confirmed_reboot else {}
-        read = openbsd_preferences_observer(request['lock'], request['transaction'], **boot_options)
+        read = openbsd_preferences_observer(request['lock'], request['transaction'])
         options['probe'] = NativeMountProbe(request['compiled'], openbsd_authority=lambda path: read('mount'))
     return MountGuard(mount['mountpoint'], mount, os.getuid(), **options)
 
@@ -186,15 +185,13 @@ class DirectoryPreferences:
     original_mount = None
     processes = ()
 
-    def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
+    def __init__(self, case, inputs, identity, state, owner):
         self.case, self.inputs, self.identity = case, inputs, identity
         self.adapter = adapter_for(identity)
         self.backend = case.recipe['parameters']['backend']
-        self.cli = installed_candidate(case, state, after_reboot=after_reboot)
-        self.environment = private_environment(case, inputs, after_reboot=after_reboot)
+        self.cli = installed_candidate(case, state)
+        self.environment = private_environment(case, inputs)
         self.private_trees = ('payload', 'home', 'tmp')
-        if after_reboot:
-            self.private_trees += ('reboot-home', 'reboot-tmp')
         self.owner = owner
         self.transaction = hashlib.sha256((owner['token'] + case.planned['key']).encode()).hexdigest()[:32]
         self.point = vars(case).get('fuse_parent', case.work / 'payload') / 'mount'

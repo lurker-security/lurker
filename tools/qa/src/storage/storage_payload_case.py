@@ -17,9 +17,9 @@ from lurker_lab.suites.netbsd.netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from lurker_lab.suites.netbsd.netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.openbsd.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.suites.openbsd.openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
-from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2, DRAGONFLY_REBOOT,
-                                      FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_REBOOT_PROFILES, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
-                                      NETBSD_FFS1, NETBSD_REBOOT, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1, OPENBSD_REBOOT,
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2,
+                                      FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
+                                      NETBSD_FFS1, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1,
                                       stable_storage_chain)
 
 
@@ -75,9 +75,7 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
     owner = fixture.owner
     if isinstance(fixture, NetBSDStorageFixture):
         profile = 'installed-netbsd-sqlite-v1' if sqlite else 'installed-netbsd-storage-v1'
-        if fixture.allow_reboot:
-            profile = NETBSD_REBOOT
-        elif fixture.configured_close:
+        if fixture.configured_close:
             profile = NETBSD_CONFIGURED_CLOSE
         elif fixture.filesystem == 'ufs1':
             profile = NETBSD_FFS1
@@ -86,9 +84,7 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, OpenBSDStorageFixture):
         profile = 'installed-openbsd-sqlite-v1' if sqlite else 'installed-openbsd-storage-v1'
-        if fixture.allow_reboot:
-            profile = OPENBSD_REBOOT
-        elif fixture.configured_close:
+        if fixture.configured_close:
             profile = OPENBSD_CONFIGURED_CLOSE
         elif fixture.claim.get('filesystem') == 'ufs1':
             profile = OPENBSD_FFS1
@@ -97,9 +93,7 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, DragonFlyStorageFixture):
         profile = 'installed-dragonfly-sqlite-v1' if sqlite else 'installed-dragonfly-storage-v1'
-        if fixture.allow_reboot:
-            profile = DRAGONFLY_REBOOT
-        elif fixture.configured_close:
+        if fixture.configured_close:
             profile = DRAGONFLY_CONFIGURED_CLOSE
         elif fixture.filesystem == 'hammer2':
             profile = DRAGONFLY_HAMMER2
@@ -121,9 +115,6 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         format_name = fixture.claim.get('luks_format')
         if format_name == 'tcrypt':
             profile = LINUX_TCRYPT
-        if fixture.allow_reboot and owner['boot'] != fixture.identity.boot:
-            profile = LINUX_REBOOT_PROFILES[format_name or 'luks2']
-            owner = owner | {'boot': fixture.identity.boot}
         if route is not None:
             if not sqlite:
                 prefix = 'tcrypt-' if format_name == 'tcrypt' else ''

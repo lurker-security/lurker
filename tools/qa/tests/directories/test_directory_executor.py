@@ -113,12 +113,6 @@ class DirectoryExecutorTests(unittest.TestCase):
 
         return self.case.run(lambda case: execute_child(case, prepare), report_script_errors=True)
 
-    def test_reboot_underlay_does_not_select_child_dispatch(self):
-        self.life.underlay = {'device': 17}
-        self.life.record_mount('checkpoint-mount', {'mountpoint': str(self.life.point)})
-        self.assertEqual(self.life.directory_state(), {'mounted': False, 'sessions': 0})
-        self.life.adapter.directory_state.assert_called_once()
-
     def test_parent_releases_before_the_final_assertions(self):
         result = self.execute('success')
         self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))

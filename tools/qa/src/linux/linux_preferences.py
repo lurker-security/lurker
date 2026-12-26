@@ -60,10 +60,9 @@ class LinuxDirectory(DirectoryPreferences):
 
 class LinuxPreferences(LinuxDirectory):
     filesystem = 'btrfs'
-    reboot_backing = False
 
-    def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
-        super().__init__(case, inputs, identity, state, owner, after_reboot=after_reboot)
+    def __init__(self, case, inputs, identity, state, owner):
+        super().__init__(case, inputs, identity, state, owner)
         self.filesystem = case.recipe['parameters'].get('filesystem', 'btrfs')
         try:
             self.sudo = str(root_path(Path(identity.sudo).resolve(strict=True)))
@@ -102,8 +101,7 @@ class LinuxPreferences(LinuxDirectory):
                 self.program = administrator_plain_ufs2_source(formatter, driver_sha256)
             return
         driver = require_native_ntfs(case, identity, self.environment) if self.filesystem == 'ntfs' else self.filesystem
-        self.program = administrator_plain_btrfs_source(self.filesystem, native_filesystem=driver,
-                                                         allow_reboot=self.reboot_backing)
+        self.program = administrator_plain_btrfs_source(self.filesystem, native_filesystem=driver)
 
 
 def linux_preferences_case(case, inputs, identity, state, owner):

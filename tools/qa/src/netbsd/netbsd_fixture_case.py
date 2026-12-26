@@ -30,22 +30,20 @@ def cgd_temporary_parent(path):
 
 
 class NetBSDStorageFixture(StorageFixture):
-    def __init__(self, case, inputs, identity, environment, owner, *, after_reboot=False):
+    def __init__(self, case, inputs, identity, environment, owner):
         identifier = case.recipe.get("id")
         filesystem = case.recipe["parameters"].get("filesystem_option") if identifier == 'V01' else None
-        allow_reboot = identifier == 'V10'
         expected = (desktop_storage_recipe(identity.host_id) if identifier == 'S06'
                     else storage_case_recipe(identity.host_id, identifier, filesystem=filesystem))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
                 or identifier not in {"S03", "S04", "S06", "N01", "N03", "R01", "R04", "R06",
-                                                 "V01", "V04", "V05", "V06", "V08", "V09", "V10"}
+                                                 "V01", "V04", "V05", "V06", "V08", "V09"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
                 or case.planned["key"] != expected["key"] or not isinstance(owner, dict)
                 or owner.get("uid") != identity.uid or owner.get("host_id") != identity.host_id
                 or owner.get("machine") != identity.machine
-                or (owner.get("boot") != identity.boot and not allow_reboot)
-                or (after_reboot and (not allow_reboot or owner.get("boot") == identity.boot))):
+                or owner.get("boot") != identity.boot):
             raise ValueError("NetBSD fixture requires its original assigned login-user storage case")
         case.guard()
         self.case, self.inputs, self.identity = case, inputs, identity
@@ -55,20 +53,18 @@ class NetBSDStorageFixture(StorageFixture):
         self.python = administrator_python()
         self.filesystem = expected["parameters"].get("filesystem_option") or "ffs"
         self.configured_close = expected["id"] == "R04"
-        self.allow_reboot = allow_reboot
         self.base, self.scope = NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
         self.observed_mount = None
-        if not after_reboot and identifier not in {"S06", "R06"}:
+        if identifier not in {"S06", "R06"}:
             case.add_evidence("cgd-temporary-parent", cgd_temporary_parent(Path("/tmp/lurker")))
         self.closed_metadata = expected["operation"] == CGD_METADATA
         if self.closed_metadata:
             return
 
-        stage = "reboot-" if after_reboot else ""
 
         def query(argv):
-            result = case.operation(stage + "compile-storage-mount-probe", argv, case.work, self.environment, timeout_seconds=120)
+            result = case.operation("compile-storage-mount-probe", argv, case.work, self.environment, timeout_seconds=120)
             if result["status"] != "completed" or case.retained:
                 raise StorageFixtureFailure(result)
             with Path(result["log"]).open("rb") as stream:
@@ -77,13 +73,12 @@ class NetBSDStorageFixture(StorageFixture):
                 raise ValueError("NetBSD compiler output exceeds the fixture observation bound")
             return {"exit": result["exit"], "stderr": output}
 
-        self.compiled_probe = compile_mount_probe(case.work / (stage + "storage-mount-probe"), inputs.tools["cc"], query)
+        self.compiled_probe = compile_mount_probe(case.work / "storage-mount-probe", inputs.tools["cc"], query)
         self.probe = NativeMountProbe(self.compiled_probe)
-        case.add_evidence(stage + "compiled-storage-mount-probe", self.compiled_probe)
+        case.add_evidence("compiled-storage-mount-probe", self.compiled_probe)
 
     def source_program(self):
-        return administrator_netbsd_fixture_source(configured_close=self.configured_close, ffs1=self.filesystem == "ufs1",
-                                                   allow_reboot=self.allow_reboot)
+        return administrator_netbsd_fixture_source(configured_close=self.configured_close, ffs1=self.filesystem == "ufs1")
 
     def request_extra(self, action):
         if self.closed_metadata and action not in {"prepare", "inspect", "bind-source", "verify-closed", "retire"}:
@@ -110,12 +105,8 @@ class NetBSDStorageFixture(StorageFixture):
         optional = {'release'}
         if self.filesystem in CGD_DISKLABEL_MOUNTS:
             optional.add(self.filesystem + '_id')
-        if self.allow_reboot:
-            required.add('boot')
-            optional.update({'reboot_from', 'reboot_after'})
         if (value["claim"].get("filesystem", "ffs") != self.filesystem
                 or value["claim"].get("configured_close", False) is not self.configured_close
-                or value["claim"].get("reboot", False) is not self.allow_reboot
                 or not required <= set(state) <= required | optional or type(state["schema"]) is not int or state["schema"] != 1
                 or type(state["sequence"]) is not int or not 1 <= state["sequence"] < 1000000
                 or action != "inspect" and state["pending_action"] is not None):

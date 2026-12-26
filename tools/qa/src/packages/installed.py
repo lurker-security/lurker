@@ -33,7 +33,7 @@ def macos_candidate(installed, state):
     return observe_app_files(trusted_path(app, True), installed["files"])
 
 
-def installed_candidate(case, state, *, after_reboot=False):
+def installed_candidate(case, state):
     installed = state["installed"]
     layout = installed.get("layout", "linux")
     expected = {"linux": "/usr/lib/lurker/bin/lurker", "pkg": "/usr/local/bin/lurker",
@@ -42,15 +42,13 @@ def installed_candidate(case, state, *, after_reboot=False):
         raise ValueError("installed CLI differs from the admitted native package layout")
     case.artifact_sha256 = installed["sha256"]
     observation = macos_candidate(installed, state) if layout == "macos" else observe_files(installed["files"], layout=layout)
-    prefix = "reboot-" if after_reboot else ""
-    case.add_evidence(prefix + "installed-candidate", observation)
-    case.check(prefix + "installed-artifact-match", observation["bytes_match"] and observation["admin_owned"])
+    case.add_evidence("installed-candidate", observation)
+    case.check("installed-artifact-match", observation["bytes_match"] and observation["admin_owned"])
     return installed["path"]
 
 
-def private_environment(case, inputs, *, after_reboot=False):
-    prefix = "reboot-" if after_reboot else ""
-    home, temporary = grant_directories(case, prefix + "home", prefix + "tmp")
+def private_environment(case, inputs):
+    home, temporary = grant_directories(case, "home", "tmp")
     runtime = {name: value for name, value in inputs.environment.items() if name in {"PATH", "USER", "LOGNAME"}}
     return runtime | {"HOME": str(home), "TMPDIR": str(temporary)}
 

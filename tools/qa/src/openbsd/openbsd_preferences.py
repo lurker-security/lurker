@@ -47,10 +47,9 @@ def openbsd_cryfs_profile_recipe():
 
 
 class OpenBSDPreferences(DirectoryPreferences):
-    reboot_backing = False
 
-    def __init__(self, case, inputs, identity, state, owner, crypto=None, *, after_reboot=False):
-        super().__init__(case, inputs, identity, state, owner, after_reboot=after_reboot)
+    def __init__(self, case, inputs, identity, state, owner, crypto=None):
+        super().__init__(case, inputs, identity, state, owner)
         self.filesystem = case.recipe['parameters'].get('filesystem', 'ufs2')
         self.cryfs_crypto = crypto
         if self.cli != '/usr/local/bin/lurker':
@@ -64,10 +63,10 @@ class OpenBSDPreferences(DirectoryPreferences):
             case.block('setup', {'capability': 'openbsd.ffs2-preferences-tools', 'problem': str(error)})
         if self.filesystem == 'ntfs':
             require_openbsd_exchange_tools(case, self.filesystem)
-        self.program = administrator_openbsd_plain_ffs_source(self.filesystem, allow_reboot=self.reboot_backing)
-        self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
+        self.program = administrator_openbsd_plain_ffs_source(self.filesystem)
+        self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
         _, self.point = openbsd_preferences_paths(self.transaction)
-        self.read = openbsd_preferences_observer(owner, self.transaction, allow_confirmed_reboot=after_reboot)
+        self.read = openbsd_preferences_observer(owner, self.transaction)
         self.probe.openbsd_authority = self.observe_native_mount
 
     def cli_argv(self, action, operands):

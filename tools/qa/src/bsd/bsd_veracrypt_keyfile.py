@@ -69,12 +69,10 @@ class BSDVeraCryptKeyfile(PrivateVault):
     freebsd_filesystem = None
     openbsd_filesystem = None
 
-    def __init__(self, case, inputs, identity, state, owner, *, after_reboot=False):
+    def __init__(self, case, inputs, identity, state, owner):
         self.case, self.inputs, self.identity, self.owner = case, inputs, identity, owner
-        self.after_reboot = after_reboot
-        self.confirmed_handoff = after_reboot
-        self.binary = installed_candidate(case, state, after_reboot=after_reboot)
-        self.environment = private_environment(case, inputs, after_reboot=after_reboot)
+        self.binary = installed_candidate(case, state)
+        self.environment = private_environment(case, inputs)
         self.sudo = [administrator_file(identity.sudo)[0], '-n', '--']
         self.source = case.work / 'payload' / 'image'
         self.original = None
@@ -234,7 +232,7 @@ class BSDVeraCryptKeyfile(PrivateVault):
             if not refs.get('valid') or refs.get('processes') != [] or self.case.retained:
                 return {'clean': False, 'problem': 'DragonFly vault references unresolved'}
         vault_mount(self.case, 'release')
-        names = ('payload', 'home', 'tmp', 'reboot-home', 'reboot-tmp') if self.after_reboot else ('payload', 'home', 'tmp')
+        names = ('payload', 'home', 'tmp')
         return self.release_files(names)
 
     def run(self):
@@ -250,13 +248,12 @@ class BSDVeraCryptKeyfile(PrivateVault):
         self.run_actions()
 
 
-def admit_bsd_veracrypt_case(case, identity, owner, expected, *, confirmed_handoff=False):
+def admit_bsd_veracrypt_case(case, identity, owner, expected):
     if (case.recipe != expected or case.planned['key'] != expected['key'] or case.retained or case.status != 'PASS'
             or identity.system != ROUTES[identity.host_id][0] or identity.system != platform.system()
             or not 0 < os.getuid() == os.geteuid() == identity.uid or identity.sudo != '/usr/local/bin/sudo'
             or not isinstance(owner, dict) or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid
-            or (owner.get('boot') != identity.boot) != confirmed_handoff or owner.get('machine') != identity.machine
-            or confirmed_handoff and case.recipe['id'] != 'V10'):
+            or owner.get('boot') != identity.boot or owner.get('machine') != identity.machine):
         raise ValueError('Native VeraCrypt requires its assigned login and original package case')
     case.guard()
 

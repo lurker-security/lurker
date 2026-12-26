@@ -4,28 +4,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.openbsd.openbsd_storage import observe, parse_disks, reboot_inventory_matches, vnode_nodes
+from lurker_lab.suites.openbsd.openbsd_storage import observe, parse_disks, vnode_nodes
 
 
 class OpenbsdStorageParserControls(unittest.TestCase):
-    def test_reboot_allows_only_the_new_tmp_mfs_pid(self):
-        tmp = dict(source='mfs:73228', target='/tmp', type='mfs', flags=['local', 'nosuid'])
-        before = dict(valid=True, mounts=[tmp], disks=[], vnodes=[], softraid={})
-        new = tmp | {'source': 'mfs:53526'}
-        after = before | {'mounts': [new]}
-        self.assertTrue(reboot_inventory_matches(before, after))
-        for row in ('changed', {}, tmp | {'source': None}):
-            malformed = before | {'mounts': [row]}
-            self.assertFalse(reboot_inventory_matches(malformed, malformed))
-        for change in (dict(source='mfs:0'), dict(source='mfs:x'), dict(type='ffs'),
-                       dict(target='/other'), dict(flags=['local'])):
-            self.assertFalse(reboot_inventory_matches(before, after | {'mounts': [new | change]}))
-        for name in ('disks', 'vnodes', 'softraid'):
-            self.assertFalse(reboot_inventory_matches(before, after | {name: ['changed']}))
-        for row in (dict(type='ffs'), dict(target='/other')):
-            self.assertFalse(reboot_inventory_matches(before | {'mounts': [tmp | row]},
-                                                      after | {'mounts': [new | row]}))
-
     def test_native_disk_names_keep_duids_and_disks_without_a_duid(self):
         self.assertEqual(parse_disks('sd0:1edd631dbc790578,fd0:\n'),
                          [{'device': 'fd0', 'duid': None}, {'device': 'sd0', 'duid': '1edd631dbc790578'}])

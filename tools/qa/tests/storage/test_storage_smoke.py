@@ -46,8 +46,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.storage_payload_case',side_effect=self.payload))
         self.enterContext(patch('lurker_lab.suites.storage.storage_smoke.LinuxStorageFixture',side_effect=self.fixture))
 
-    def admit_cli(self, case, state, *, after_reboot=False):
-        self.assertFalse(after_reboot)
+    def admit_cli(self, case, state):
         case.check('installed-artifact-match', True)
         return '/usr/lib/lurker/bin/lurker'
     def admit_helper(self,case,state):

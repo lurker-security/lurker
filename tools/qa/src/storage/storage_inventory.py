@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import platform
 import stat
-import xml.etree.ElementTree as ET
 
 from lurker_lab.common.records import bounded_regular_file, load_json
 from lurker_lab.common.transport.jobs import birth_signature
@@ -16,7 +15,6 @@ from lurker_lab.suites.freebsd import freebsd_smoke
 from lurker_lab.suites.macos import macos_smoke
 from lurker_lab.suites.netbsd import netbsd_smoke
 from lurker_lab.suites.openbsd import openbsd_smoke
-from lurker_lab.suites.openbsd.openbsd_storage import reboot_inventory_matches as openbsd_inventory_matches
 from lurker_lab.suites.interfaces.helper_recipe import helper_system
 from lurker_lab.suites.linux.linux_state import mount_inventory, storage_state
 from lurker_lab.suites.freebsd.freebsd_state import GELI_ZFS_KEY, storage_restored as freebsd_storage_restored
@@ -137,49 +135,10 @@ def case_sessions(vault, point):
     return selected
 
 
-def geom_providers(inventory):
-    # GEOM IDs are kernel addresses. Compare provider names and geometry across boots.
-    root = ET.fromstring(inventory['geom']['xml'])
-    return sorted((category.findtext('name'), provider.findtext('name'), provider.findtext('mediasize'),
-                   provider.findtext('sectorsize')) for category in root.findall('class')
-                  for provider in category.findall('geom/provider'))
-
-
-def reboot_inventory_matches(system, before, after):
-    if before.get('valid') is not True or after.get('valid') is not True:
-        return False
-    if system == 'FreeBSD':
-        return before['mounts'] == after['mounts'] and geom_providers(before) == geom_providers(after)
-    if system == 'OpenBSD':
-        return openbsd_inventory_matches(before, after)
-    if system != 'DragonFly':
-        raise ValueError('Unexpected BSD reboot inventory')
-    return all(before[name] == after[name] for name in ('mounts', 'disks', 'vnodes', 'mapper'))
-
-
 @dataclass(frozen=True)
 class PlatformAdapter:
     system: str
     observer: object
-
-    def session_tracking(self):
-        """Observe the tracking directory after a reboot without creating it."""
-        try:
-            root = runtime_root('session')
-            try:
-                descriptor = os.open(root, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
-            except FileNotFoundError:
-                return 'absent'
-            try:
-                info = os.fstat(descriptor)
-                if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
-                    return 'unsafe'
-                with os.scandir(descriptor) as entries:
-                    return 'empty' if next(entries, None) is None else 'occupied'
-            finally:
-                os.close(descriptor)
-        except (OSError, ValueError):
-            return 'unavailable'
 
     def inventory(self, case, inputs, identity, environment, label):
         if self.system == 'Linux':
@@ -193,9 +152,7 @@ class PlatformAdapter:
             return self.observer.capture_state(case, inputs, environment, label)
         return self.observer.capture_state(case, inputs, identity, environment, label)
 
-    def restored(self, before, after, *, key=None, reboot=False):
-        if reboot and self.system in {'OpenBSD', 'FreeBSD', 'DragonFly'}:
-            return reboot_inventory_matches(self.system, before, after)
+    def restored(self, before, after, *, key=None):
         if self.system == 'FreeBSD':
             return freebsd_storage_restored(before, after, zfs=key == GELI_ZFS_KEY)
         if self.system == 'Linux':
@@ -268,18 +225,6 @@ def untracked_source(case, source, label, *, required=False):
 
 def restored(system, before, after, *, key=None):
     return ADAPTERS[system].restored(before, after, key=key)
-
-
-def reboot_sessions(case, identity, listing):
-    """Observe a missing OpenBSD registry without creating the login user's runtime."""
-    if identity.system == 'OpenBSD':
-        state = adapter_for(identity).session_tracking()
-        case.add_evidence('reboot-session-tracking', {'state': state})
-        if state == 'absent':
-            return []
-        if state not in ('empty', 'occupied'):
-            raise ValueError('Cannot verify the session directory after restart')
-    return listing('reboot-sessions-before')
 
 
 def capture_storage(case, inputs, identity, environment, label, *, cleanup=False):

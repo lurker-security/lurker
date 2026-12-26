@@ -19,7 +19,7 @@ from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 
 
 class OpenBSDStorageFixture(StorageFixture):
-    def __init__(self, case, inputs, identity, environment, owner, *, after_reboot=False):
+    def __init__(self, case, inputs, identity, environment, owner):
         identifier = case.recipe['id']
         filesystem = case.recipe['parameters'].get('filesystem_option') if identifier == 'V01' else None
         expected = (desktop_storage_recipe('openbsd') if identifier == 'S06'
@@ -27,13 +27,12 @@ class OpenBSDStorageFixture(StorageFixture):
         if (identity.host_id != 'openbsd' or identity.system != 'OpenBSD' or platform.system() != 'OpenBSD'
                 or platform.machine() != 'amd64' or identity.sudo != '/usr/local/bin/sudo'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid or case.status != 'PASS' or case.retained
-                or identifier not in {'S03', 'S04', 'S06', 'R01', 'R04', 'R06', 'V01', 'V04', 'V05', 'V06', 'V08', 'V09', 'V10'}
+                or identifier not in {'S03', 'S04', 'S06', 'R01', 'R04', 'R06', 'V01', 'V04', 'V05', 'V06', 'V08', 'V09'}
                 or case.recipe != expected
                 or case.planned['key'] != expected['key'] or not isinstance(owner, dict)
                 or owner.get('host_id') != 'openbsd' or owner.get('uid') != identity.uid
                 or owner.get('machine') != identity.machine
-                or (owner.get('boot') != identity.boot and identifier != 'V10')
-                or (after_reboot and (identifier != 'V10' or owner.get('boot') == identity.boot))):
+                or owner.get('boot') != identity.boot):
             raise ValueError('OpenBSD storage fixture requires its native assigned login and recipe')
         case.guard()
         root_path(identity.sudo, single=True)
@@ -44,22 +43,19 @@ class OpenBSDStorageFixture(StorageFixture):
         self.filesystem = filesystem or 'ufs2'
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.configured_close = expected['id'] == 'R04'
-        self.allow_reboot = identifier == 'V10'
-        self.observation_prefix = 'reboot-' if after_reboot else ''
         self.python = administrator_python()
         self.base, self.scope = OPENBSD_FIXTURE_BASE, OPENBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
         self.observed_mount = None
-        _, probe = case_mount_probe(case, inputs.tools['cc'], self.environment, after_reboot=after_reboot)
+        _, probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
         probe.openbsd_authority = self.observe_mount_as_administrator
         self.probe = probe
 
     def source_program(self):
-        return administrator_openbsd_fixture_source(configured_close=self.configured_close, filesystem=self.filesystem,
-                                                    allow_reboot=self.allow_reboot)
+        return administrator_openbsd_fixture_source(configured_close=self.configured_close, filesystem=self.filesystem)
 
     def mount_command(self, path):
-        program = administrator_mount_source(allow_confirmed_reboot=self.allow_reboot)
+        program = administrator_mount_source()
         argv = [self.identity.sudo, '-n', self.python, '-I', '-S', '-B', '-c', program]
         request = {'schema': 1, 'lock': self.owner, 'path': path}
         return 'openbsd', argv, request
@@ -85,12 +81,8 @@ class OpenBSDStorageFixture(StorageFixture):
         state = value['state']
         required = {'schema', 'status', 'next_phase', 'sequence', 'pending_action', 'original_filesystem', 'current_chain'}
         optional = {'release'}
-        if self.allow_reboot:
-            required.add('boot')
-            optional.update({'reboot_from', 'reboot_after'})
         if (value['claim'].get('configured_close') is not self.configured_close
                 or value['claim'].get('filesystem', 'ufs2') != self.filesystem
-                or value['claim'].get('reboot', False) is not self.allow_reboot
                 or not required <= set(state) <= required | optional
                 or type(state['schema']) is not int or state['schema'] != 1
                 or type(state['sequence']) is not int or not 1 <= state['sequence'] < 1000000):
