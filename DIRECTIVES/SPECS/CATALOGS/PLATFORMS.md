@@ -134,22 +134,14 @@ sandbox guarantee for debugger access, memory dumps, swap or hibernation.
 
 ## Shutdown and reboot
 
-**Lurker never attempts to prevent, cancel or delay shutdown or reboot
-under any circumstances.** This applies to every platform, backend and
-privilege mode, including the desktop, CLI, helpers and optional hooks.
-Lurker never takes a shutdown inhibitor, requests extra time or asks for
-confirmation, credentials or administrator approval during shutdown or
-reboot. An existing prompt cannot hold up either operation.
+The OS controls shutdown and reboot on all platforms. Lurker and its
+development tools install no shutdown service or hook. Lurker never
+prevents, cancels or delays either operation. It never requests more time,
+credentials or confirmation during shutdown.
 
-All cleanup shares the time remaining before the earlier of the OS deadline
-and two minutes from shutdown start. Leave time for the OS to finish. Skip
-waiting if the remaining time is unknown. Shutdown and
-reboot never depend on a successful flush, unmount or close, even with a
-busy vault, expired authorization or an I/O error. Lurker never forces
-a detach or reports a failed close as successful to meet a deadline.
-
-Users may need to cut power immediately by unplugging a computer, removing
-a battery or holding the power button. Lurker assumes cleanup may never run.
+Close vaults and encrypted directories before shutdown. The OS can stop
+a worker before a write or close completes. Lurker never forces a detach
+or reports a failed close as successful to meet a deadline.
 
 ## Integration and release requirements
 

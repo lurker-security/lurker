@@ -22,7 +22,7 @@ Use the [setup tool procedure](TOOL.md) to install it, prepare the private site 
 See [console output and logs](OUTPUT.md) for progress, final results and host logs.
 
 Install the [single-file encryption tools](FILE_TOOLS.md) for the file operations under test. Vault readiness is independent of post-quantum recipient support.
-See the [Linux distribution profiles](LINUX.md) and the [optional session and shutdown hooks](SHUTDOWN.md).
+See the [Linux distribution profiles](LINUX.md).
 
 ## Related commands
 

@@ -157,8 +157,6 @@ The experimental [ext4](native/macos/fuse-ext2-macfuse.md) and
 Keep them out of default Setup. Evaluate packaged versions on
 disposable fixtures only.
 
-For opt-in logout and shutdown integration see [managed close hooks](SHUTDOWN.md).
-
 ## DragonFly native Go component inputs
 
 The retained [Y03 adapter checks](../TEST_SUITES/platforms/DRAGONFLYBSD.md)

@@ -193,7 +193,7 @@ pub(crate) fn change_session(
 
 fn unmount_device(ctx: &mut AppContext, command: UnmountCommand) -> AppResult<()> {
     // Hold the same inode lock used by create and mount for source-addressed
-    // closes, including the opt-in shutdown hook.
+    // closes, including timed closes.
     let source_guard = if source_kind_for_path(&command.target) == Some(SourceKind::File) {
         Some(lock_file_source(&absolute_path(&command.target)?)?)
     } else {

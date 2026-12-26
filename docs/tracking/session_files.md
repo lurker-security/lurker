@@ -22,7 +22,7 @@ data in a temporary directory. Some files are necessary to unlock a vault.
 | Top-level directory | Platform | Use |
 | --- | --- | --- |
 | `~/.config/lurker/` | All | Desktop appearance, saved only when the user selects a setting |
-| `/var/run/lurker/` | FreeBSD | Filesystem initialization and optional shutdown operations |
+| `/var/run/lurker/` | FreeBSD | Filesystem initialization |
 | `/var/db/lurker/` | NetBSD, OpenBSD | Physical CGD parameters on NetBSD and CryFS integrity data on OpenBSD |
 | `/tmp/lurker/` | Linux, BSD | Temporary work |
 | `/private/tmp/lurker/` | macOS | Temporary work. |

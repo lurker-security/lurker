@@ -56,7 +56,15 @@ To mount an unlocked vault, run `open SOURCE MOUNTPOINT`. Some drivers
 require closing the vault first. If locking fails after unmount, release
 any open handles and retry `close SOURCE`.
 
-Close refuses busy storage by default. `close --force` requests a forced close on supported backends and can lose unsaved writes. See [noninteractive shutdown](../DIRECTIVES/ENVIRONMENT_SETUP/SHUTDOWN.md) for timed close.
+Close refuses busy storage by default. `close --force` requests a forced close on supported backends and can lose unsaved writes.
+
+The OS handles shutdown and reboot. Close vaults and encrypted directories
+before you shut down.
+
+On Linux and BSD, use `lurker close --method METHOD --timeout SECONDS /absolute/source`
+for a timed close. Run it with the required permissions. The command waits
+for up to 119 seconds. If it returns 124, the close can still be in progress.
+Check the worker and the mount before you try again.
 
 Use `lurker session [list] [--json]` or `lurker session status TARGET [--json]`.
 Select one source, mapping or mountpoint. Desktop Sessions shows the same
