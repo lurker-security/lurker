@@ -308,6 +308,18 @@ class ActionTests(unittest.TestCase):
         malformed = CLI.replace("'[]'", repr(json_bytes(rows).decode()))
         self.assertEqual(self.execute("session", malformed)["steps"][-1]["id"], "list-json")
 
+    def test_session_list_accepts_an_open_mapper_without_a_known_source(self):
+        row = dict(state="Opened", kind="Vault", method="unknown", source_path=None,
+                   mapper_path="/dev/mapper/lurker_private-test-content", mountpoint=None)
+        text = ("STATE               KIND       METHOD       SOURCE  MOUNTPOINT\n"
+                "Opened              Vault      unknown      /dev/mapper/lurker_private-test-content  —")
+        script = CLI.replace("'No active sessions.'", repr(text))
+        valid = script.replace("'[]'", repr(json_bytes([row]).decode()))
+        self.assertEqual(self.execute("session", valid)["status"], "PASS")
+        row["mapper_path"] = "relative"
+        invalid = script.replace("'[]'", repr(json_bytes([row]).decode()))
+        self.assertEqual(self.execute("session", invalid)["steps"][-1]["id"], "list-json")
+
     def test_unknown_session_requires_the_exact_refusal(self):
         result = self.execute("session", CLI.replace("Target is untracked.", "Something went wrong."))
         self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "status-unknown"))
