@@ -24,10 +24,10 @@ class StandaloneResultsTests(unittest.TestCase):
                 self.assertEqual([case.id() for case in suite], [name])
 
     def test_native_script_results_preserve_retries_and_scoped_observations(self):
-        path = self.root / "supplemental/firefox/debian"
+        path = self.root / "supplemental/sqlite/debian"
         atomic_json(path / "second.json", {"status": "passed", "cases": [{"name": "profile", "status": "passed"}]})
         atomic_json(path / "first.json", {"status": "failed", "report_scope": "first attempt", "secret": "omit"})
-        first, second = read_supplements([self.root, self.root], self.labels)["firefox"]
+        first, second = read_supplements([self.root, self.root], self.labels)["sqlite"]
         self.assertEqual((first["status"], second["status"]), ("FAIL", "PASS"))
         self.assertEqual(second["details"], [{"name": "profile", "status": "PASS"}])
         self.assertNotIn("omit", str(first))

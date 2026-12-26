@@ -4,18 +4,19 @@ from lurker_lab.suites.campaigns.conformance_campaign import conformance_recipe,
 
 
 class ConformanceProofTests(unittest.TestCase):
-    def setUp(self):
-        self.base = {"schema": 1, "source_commit": "a" * 40, "binary_sha256": "b" * 64, "backend": "softraid"}
-        self.inputs = ("a" * 40, "b" * 64, 501)
-
-    def test_profile_must_be_read_by_the_login_user_with_same_browser(self):
-        recipe = conformance_recipe("openbsd", "firefox")
-        profile = dict(uid=501, sha256="4" * 64, read_sha256="3" * 64, write_sha256="3" * 64)
-        self.assertTrue(proof_matches(self.base | {"firefox": profile}, recipe, *self.inputs, "4" * 64))
-        for change in ({"uid": 0}, {"read_sha256": "5" * 64}, {"sha256": "6" * 64}):
-            self.assertFalse(proof_matches(self.base | {"firefox": profile | change}, recipe, *self.inputs, "4" * 64))
+    def test_sqlite_wal_must_pass_in_the_application_step(self):
+        recipe = conformance_recipe("openbsd", "sqlite")
+        proof = {"name": "sqlite-full-wal", "status": "passed"}
+        step = {"name": "application-io", "io_checks": [proof]}
+        report = {"schema": 1, "source_commit": "a" * 40, "binary_sha256": "b" * 64,
+                  "backend": "softraid", "cases": [step]}
+        args = (recipe, "a" * 40, "b" * 64)
+        self.assertTrue(proof_matches(report, *args))
+        for checks in ([], [proof | {"status": "failed"}], [proof | {"name": "other"}]):
+            step["io_checks"] = checks
+            self.assertFalse(proof_matches(report, *args))
         with self.assertRaises(ValueError):
-            conformance_recipe("macos", "firefox")
+            proof_matches(report | {"backend": "other"}, *args)
 
     def test_worker_uses_frozen_scripts_and_only_the_assigned_privilege(self):
         from pathlib import Path
@@ -32,26 +33,23 @@ class ConformanceProofTests(unittest.TestCase):
             package_tools(archive, tool_identity())
             inputs = SimpleNamespace(tools_archive=archive, tools_sha256=sha256_file(archive), environment={"TMPDIR": temp},
                                      product={"commit": "a" * 40}, tools={"python": "/usr/bin/python3"})
-            browser = root / "firefox"
-            browser.write_bytes(b"fixture")
-            browser.chmod(0o700)
-            for host, name in (("openbsd", "firefox"), ("debian", "firefox"), ("freebsd", "firefox")):
-                case = SimpleNamespace(work=root / host, recipe=conformance_recipe(host, name))
+            for host in ("openbsd", "debian", "freebsd"):
+                case = SimpleNamespace(work=root / host, recipe=conformance_recipe(host, "sqlite"))
                 case.work.mkdir()
                 identity = SimpleNamespace(host_id=host, sudo="/usr/bin/sudo")
-                argv, browser_sha = campaign_args(case, inputs, identity, "/installed/lurker", {"PATH": temp})
+                argv = campaign_args(case, inputs, identity, "/installed/lurker")
                 self.assertEqual(argv[0], "/usr/bin/python3" if host == "debian" else identity.sudo)
                 self.assertEqual(argv[argv.index("--root") + 1], str(case.work) if host == "debian" else "/srv/build/lurker/protected/lab")
                 self.assertIn("--worker-report", argv)
                 self.assertIn("/installed/lurker", argv)
-                self.assertEqual(browser_sha, sha256_file(browser))
+                self.assertEqual(argv[-2:], ["--backend", case.recipe["parameters"]["backend"]])
                 self.assertTrue((case.work / "test-backends.py").is_file())
 
     def test_missing_or_reordered_steps_cannot_pass(self):
         from unittest.mock import Mock
         from lurker_lab.suites.campaigns.conformance_worker import check_steps
 
-        case = Mock(recipe=conformance_recipe("openbsd", "firefox"))
+        case = Mock(recipe=conformance_recipe("openbsd", "sqlite"))
         steps = [{"name": name, "status": "passed"} for name in case.recipe["parameters"]["steps"]]
         for rows in (steps[:-1], steps[::-1], steps + steps):
             with self.assertRaises(ValueError):
@@ -65,12 +63,12 @@ class ConformanceProofTests(unittest.TestCase):
         from lurker_lab.suites.planning.execution_order import execution_order
         from lurker_lab.suites.worker import required_capabilities
 
-        for host, operation, identifier in (("openbsd", "firefox", "C05"),
-                                            ("debian", "firefox", "C05")):
+        for host, operation, identifier in (("openbsd", "sqlite", "C05"),
+                                            ("debian", "sqlite", "C05")):
             catalog, rows = campaign_catalog([host], operation)
             ordered = execution_order(rows, catalog["recipes"])
             self.assertEqual([row["id"] for row in ordered], ["B05", identifier, "B06"])
             recipe = catalog["recipes"][ordered[1]["recipe_sha256"]]
             self.assertEqual(required_capabilities(recipe), {"fuse.device-access"} if host == "debian" else set())
         with self.assertRaises(ValueError):
-            campaign_catalog(["macos"], "firefox")
+            campaign_catalog(["macos"], "sqlite")

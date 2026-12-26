@@ -12,7 +12,7 @@ from lurker_lab.suites.schema import plan_row
 from lurker_lab.suites.storage.storage_campaign import BACKENDS, FAULTS, campaign_recipe
 
 
-CAMPAIGNS = (*FAULTS, "firefox", "power-loss", "cryptomator-fence")
+CAMPAIGNS = (*FAULTS, "sqlite", "power-loss", "cryptomator-fence")
 
 
 def campaign_catalog(hosts, campaign, *, stress_hosts=()):
@@ -28,7 +28,7 @@ def campaign_catalog(hosts, campaign, *, stress_hosts=()):
             raise ValueError("power loss requires allow_hardware_stress_tests on a disposable Linux or BSD target")
         recipes = [power_recipe(host)]
         catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
-    elif campaign == "firefox":
+    elif campaign == "sqlite":
         recipes = [conformance_recipe(host, campaign)]
         catalog, rows = qa_catalog(reboot_hosts=set(), hosts=hosts, cases=["B06"])
     elif host in LINUX and campaign in FAULTS:

@@ -122,7 +122,7 @@ def required_capabilities(recipe):
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'freebsd-pefs-ufs2':
         return set()
-    if recipe["operation"] == "firefox" and recipe["host"] in LINUX:
+    if recipe["operation"] == "sqlite" and recipe["host"] in LINUX:
         return {"fuse.device-access"}
     if recipe['operation'] in {FREEBSD_CRYPTOMATOR, 'linux-folder-recovery', 'full-storage', 'io-error'}:
         return {'fuse.device-access'}
@@ -688,7 +688,7 @@ def execute(request, job, *, resume=None, archive_inputs=None):
                 if selection["campaign"] == "power-loss":
                     from lurker_lab.suites.campaigns.power_worker import run_power
                     return run_power(current, context)
-                if selection["campaign"] == "firefox":
+                if selection["campaign"] == "sqlite":
                     from lurker_lab.suites.campaigns.conformance_worker import run_conformance
                     return run_conformance(current, context)
                 from lurker_lab.suites.campaigns.campaign_worker import run_campaign

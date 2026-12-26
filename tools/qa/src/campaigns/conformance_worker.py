@@ -1,11 +1,9 @@
 """Run the installed CLI through the existing profile script."""
 
 import os
-from pathlib import Path
 import re
-import shutil
 
-from lurker_lab.common.records import bounded_regular_file, sha256_file
+from lurker_lab.common.records import bounded_regular_file
 from lurker_lab.suites.bundles import load_json
 from .campaign_assets import stage_scripts
 from .conformance_campaign import conformance_recipe, proof_matches
@@ -14,20 +12,13 @@ from lurker_lab.suites.packages.installed_helper import installed_package_unchan
 from lurker_lab.suites.storage.storage_inventory import capture_storage
 
 
-def campaign_args(case, inputs, identity, cli, env):
+def campaign_args(case, inputs, identity, cli):
     script = stage_scripts(inputs, case.work, "dragonfly-platform", ("test-backends.py",))
     extra = ["--backend", case.recipe["parameters"]["backend"]]
-    browser_sha = None
-    if case.recipe["operation"] == "firefox":
-        browser = shutil.which("firefox", path=env["PATH"]) or shutil.which("firefox-esr", path=env["PATH"])
-        if not browser or not Path(browser).is_absolute():
-            case.block("setup", {"capability": "firefox-headless", "path": env["PATH"]})
-        browser_sha = sha256_file(Path(browser).resolve(strict=True))
-        extra.extend(["--firefox", browser])
     prefix = [] if case.recipe["privilege"] == "login-user" else [identity.sudo, "-n", "--"]
     scratch = "/srv/build/lurker/protected/lab" if prefix else str(case.work)
     return [*prefix, inputs.tools["python"], "-ISB", str(script), "--worker-report", "--binary", cli,
-            "--commit", inputs.product["commit"], "--root", scratch, *extra], browser_sha
+            "--commit", inputs.product["commit"], "--root", scratch, *extra]
 
 
 def check_steps(case, report, detail):
@@ -54,7 +45,7 @@ def run_conformance(case, context):
     if not re.fullmatch("[0-9a-f]{40}", commit or ""):
         case.block("setup", {"capability": "installed-package-revision"})
     env = private_environment(case, inputs)
-    argv, browser_sha = campaign_args(case, inputs, identity, cli, env)
+    argv = campaign_args(case, inputs, identity, cli)
     _, before = capture_storage(case, inputs, identity, env, "campaign-before")
     if case.retained:
         case.check("storage-inventory-readable", False, failure_reason="timeout")
@@ -75,7 +66,7 @@ def run_conformance(case, context):
             case.cleanup = "not-needed"
             case.block("setup", {"capability": operation, "problem": report["diagnostic"]})
         case.add_evidence("campaign-result", {key: value for key, value in report.items() if key != "logs"})
-        proof = proof_matches(report, case.recipe, commit, cli_sha, identity.uid, browser_sha)
+        proof = proof_matches(report, case.recipe, commit, cli_sha)
         check_steps(case, report, detail)
         case.check("campaign-evidence", proof and command["exit"] == 0 and report["status"] == "passed")
         installed = installed_package_unchanged(state)

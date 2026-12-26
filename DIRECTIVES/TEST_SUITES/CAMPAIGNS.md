@@ -14,7 +14,6 @@ Require explicit checks for the fault target, the observed error or exit, and th
 | --- | --- |
 | Full backing store and I/O faults | Run `tools/qa/cases/test-folder-fault.py` for a full backing store. Run `tools/qa/cases/test-folder-io-error.py` for a native Linux I/O error. Record the operation that failed and verify the committed data after reopen. Record failed worker exits and final cleanup. Exclude DragonFly full-storage workloads. |
 | Abrupt power loss | The administrator supplies an isolated disposable host and the external power cut. The suite writes and commits test data on that host, then verifies the data after restart. Record ordinary reopen and any copied-image repair separately. |
-| Browser profile | On supported Linux and BSD fixtures run the installed CLI with `tools/qa/cases/test-backends.py --firefox`, supplying the browser path. As the invoking user write a generated value from a loopback page, close and reopen the vault, then read it in a second Firefox process. |
 | Release signature | Use a disposable signing identity. Verify the signed full inventory and a single downloaded artifact. Alter a copy of the inventory and a copy of an artifact independently and require rejection. On OpenBSD verify that an unenrolled signer is rejected, the enrolled intact package is accepted, and a modified copy fails native verification. |
 | macOS Cryptomator mountpoint | On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use C07. |
 
@@ -93,15 +92,14 @@ It checks for EIO on the device and at the vault. It restores the original mappi
 It verifies the original file, the SQLite row and a new file after normal reopen.
 It records the cleanup of the mount, mapper and loop device.
 
-## Browser profile
+## SQLite persistence
 
-Select one disposable host. Install `firefox` or `firefox-esr` on its command search path.
-The worker starts a new headless profile as the login user. It uses a loopback page.
-It closes and reopens the vault before a second Firefox process reads the saved value.
-The report compares both value hashes, the browser digest and the login UID.
+Run C05 on one disposable host. The test commits a row in WAL mode
+with full synchronization. A second connection must read that row.
+After close and reopen, check database integrity and the original data.
 
 ```sh
-lurker-test campaign --build BUILD_ID --host debian --campaign firefox --disposable
+lurker-test campaign --build BUILD_ID --host debian --campaign sqlite --disposable
 ```
 
 C05 uses the following routes.

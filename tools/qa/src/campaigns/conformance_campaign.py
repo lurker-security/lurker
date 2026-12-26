@@ -1,20 +1,18 @@
-"""Installed browser persistence campaign."""
-
-import re
+"""Installed SQLite WAL persistence campaign."""
 
 from lurker_lab.suites.planning.catalog import LINUX, assertion, key_for
 
 
-FIREFOX_BACKEND = {**dict.fromkeys(LINUX, "gocryptfs"), "freebsd": "geli", "openbsd": "softraid",
+SQLITE_BACKEND = {**dict.fromkeys(LINUX, "gocryptfs"), "freebsd": "geli", "openbsd": "softraid",
                    "netbsd": "cgd", "dragonflybsd": "luks1"}
-PROFILE_STEPS = ("create", "no-overwrite", "unlock", "application-io", "firefox-profile-write", "duplicate",
+PROFILE_STEPS = ("create", "no-overwrite", "unlock", "application-io", "duplicate",
                  "aliased-duplicate", "busy", "close", "wrong-password", "reopen", "persistence",
-                 "firefox-profile-read", "reclose")
+                 "reclose")
 
 
 def conformance_recipe(host, campaign):
-    if campaign == "firefox" and host in FIREFOX_BACKEND:
-        identifier, backend = "C05", FIREFOX_BACKEND[host]
+    if campaign == "sqlite" and host in SQLITE_BACKEND:
+        identifier, backend = "C05", SQLITE_BACKEND[host]
         steps = PROFILE_STEPS
     else:
         raise ValueError("unsupported conformance campaign")
@@ -29,11 +27,10 @@ def conformance_recipe(host, campaign):
                 *steps, "campaign-evidence", "installed-source-unchanged", "native-inventory-restored", "cleanup-complete")]}
 
 
-def proof_matches(report, recipe, commit, cli_sha, uid, browser_sha=None):
+def proof_matches(report, recipe, commit, cli_sha):
     if (report.get("schema") != 1 or report.get("backend") != recipe["parameters"]["backend"]
             or report.get("source_commit") != commit or report.get("binary_sha256") != cli_sha):
         raise ValueError("campaign is not bound to the selected release")
-    profile = report.get("firefox", {})
-    return bool(browser_sha and profile.get("sha256") == browser_sha and profile.get("uid") == uid
-                and re.fullmatch("[0-9a-f]{64}", profile.get("write_sha256", ""))
-                and profile["write_sha256"] == profile.get("read_sha256"))
+    return any(check.get("name") == "sqlite-full-wal" and check.get("status") == "passed"
+               for step in report["cases"] if step["name"] == "application-io"
+               for check in step.get("io_checks", ()))

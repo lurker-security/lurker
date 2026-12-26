@@ -66,7 +66,7 @@
     "full-storage": "Full backing store",
     "io-error": "Injected device I/O error",
     "power-loss": "Abrupt power loss",
-    "firefox": "Firefox profile persistence",
+    "sqlite": "SQLite WAL and application data",
     "cryptomator-fence": "Cryptomator mountpoint recovery"
   },
   "Coordinator controls": {
