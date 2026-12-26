@@ -36,16 +36,17 @@ Use `--suite bsd-file-storage` for the two CRYPTO file cases. Verify the [native
 
 ## V01 VeraCrypt on NTFS and exFAT
 
-Use `--suite bsd-file-storage` for the two VeraCrypt file cases. The suite identifies the original file in the private engine's native listing. It checks that the listed vnode covers the volume file in the new auxiliary mount. It checks the inner partition boundaries, filesystem serial, and native writer. Use an explicit VeraCrypt open for the first mount and Auto for the two reopens. After the final close, compare both original header digests and verify that the native inventory and session list match their initial state.
+Use `--suite bsd-file-storage` for the two VeraCrypt file cases. The suite identifies the original file in the private engine's native listing. It checks that the listed vnode covers the volume file in the new auxiliary mount. It checks the inner partition boundaries, filesystem serial, and native writer. Use an explicit VeraCrypt open for the first mount and Auto for the two reopens. After the final close, compare both original header digests. Verify that the native inventory and the session status for the test image match their initial state.
 
 ## V10 session check after restart
 
 Check the session directory before VeraCrypt readback.
-If the directory is absent, record an empty list. A CLI query can create
-the temporary root with the login user's identity before the privileged
-command starts. If the directory exists, use the CLI list. An unsafe or
-unreadable directory prevents readback. Compare the list with the saved
-list before opening the vault.
+If the directory is absent, record no session for the test image. A CLI
+query can create the temporary root with the login user's identity before
+the privileged command starts. If the directory exists, use
+`session status` for the test image only. An unsafe or unreadable directory
+prevents readback. Compare the result with the saved status before opening
+the vault.
 
 ## V01 device selection
 

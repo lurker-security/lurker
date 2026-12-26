@@ -287,8 +287,9 @@ The recovery command waits for evidence that the CLI and terminal guardian
 have exited. It checks the saved file identity, link and original bytes.
 The package manager checks live references before it restores the installation.
 
-For OpenBSD V01, the session list must identify the requested mount.
-Keep the failure if the CLI lists the VeraCrypt auxiliary mount instead.
+For OpenBSD V01, the session status for the test image must identify
+the requested mount. Keep the failure if the CLI reports the VeraCrypt
+auxiliary mount instead.
 Verify the file, engine, private session, vnode and both native mounts
 before normal close. Require the original inventory before release.
 
@@ -428,8 +429,8 @@ pilot holds the machine lock, startup checks that job once. When several
 hosts need the same old report lock, the coordinator checks them in turn.
 A free lock needs no search. Setup and Build locks stay in place.
 The worker and its case process hold the same file lock.
-A live process, a planned reboot
-or an uncertain owner prevents automatic release. The deadline marks
+A live process, a planned reboot or an uncertain owner prevents
+automatic release. The deadline marks
 expired work for review. Time alone never permits removal.
 
 If the worker stopped during a private file case, the executor checks
