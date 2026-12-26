@@ -3,6 +3,7 @@
 from hashlib import sha256
 import os
 from pathlib import Path
+from threading import Lock
 
 from lurker_lab.common.build_temporary import retire_temporary
 from lurker_lab.common.inventory import Host
@@ -26,6 +27,9 @@ from .planning.execution_order import execution_order
 from .preflight import worker_environment
 from .receipts import receipt
 from .resources import commands_closed, release_recorded_trees, stopped_executor
+
+
+_recovery_locks = {}
 
 
 def restore_private_job(job, roots, identity, owner, request, frozen, rows, grant, deadline):
@@ -198,7 +202,9 @@ def acquire_for_test(lock, roots, plan, *, site=None):
             raise
     job = qa_directory(roots, owner['operation'])
     if site is not None:
-        recover_previous(lock, owner, job, plan['deadline'], site)
+        # Hosts from the same old round share one nonblocking collection lock.
+        with _recovery_locks.setdefault(owner['operation'], Lock()):
+            recover_previous(lock, owner, job, plan['deadline'], site)
     elif isinstance(lock.transport, LocalTransport):
         claim = read_json(job / 'claim.json')
         request = read_json(job / 'request.json')

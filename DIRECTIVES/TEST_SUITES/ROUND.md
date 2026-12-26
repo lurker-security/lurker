@@ -424,9 +424,11 @@ entry in the login user's session list cannot authorize close or removal.
 Use the original grant and native observations for these operations.
 
 The build host keeps the resource records. If an earlier QA round or
-pilot holds the machine lock, startup checks that job once. A free lock
-needs no search. Setup and Build locks stay in place. The worker and its
-case process hold the same file lock. A live process, a planned reboot
+pilot holds the machine lock, startup checks that job once. When several
+hosts need the same old report lock, the coordinator checks them in turn.
+A free lock needs no search. Setup and Build locks stay in place.
+The worker and its case process hold the same file lock.
+A live process, a planned reboot
 or an uncertain owner prevents automatic release. The deadline marks
 expired work for review. Time alone never permits removal.
 

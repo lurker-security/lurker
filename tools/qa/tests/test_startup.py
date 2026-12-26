@@ -1,9 +1,12 @@
 """Use a frozen QA plan and a stopped process. Do not install or start the product."""
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
+from threading import Barrier, Event
 import unittest
 from unittest.mock import Mock, patch
 
@@ -32,6 +35,29 @@ class LockTests(unittest.TestCase):
         acquire_for_test(lock, {}, {'schema': 3})
         lock.acquire.assert_called_once()
         lock.inspect.assert_not_called()
+
+    def test_two_hosts_can_recover_from_the_same_round(self):
+        plan = dict(schema=3, round='round-new', deadline='2026-12-31T00:00:00Z')
+        ready, done = Barrier(2), Event()
+
+        def start(host):
+            lock = Mock()
+            lock.identity.host_id = host
+            lock.inspect.return_value = owner_record(lock.identity, 'a' * 32, 'round-old')
+            lock.acquire.side_effect = [RuntimeError('busy'), 'acquired']
+            ready.wait(timeout=5)
+            return acquire_for_test(lock, dict(test_root=root), plan, site='site')
+
+        def recover(*args):
+            try:
+                with collection_lock(Path(root) / 'launch'):
+                    done.wait(timeout=0.25)
+            finally:
+                done.set()
+
+        with TemporaryDirectory() as root, patch('lurker_lab.suites.startup.recover_previous', recover), \
+             ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(list(pool.map(start, ['ubuntu', 'fedora'])), ['acquired', 'acquired'])
 
     def test_only_previous_qa_work_on_the_same_host_enters_recovery(self):
         plan = dict(schema=3, round='round-next', deadline='2026-12-31T00:00:00Z')
