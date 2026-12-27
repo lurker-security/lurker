@@ -8,6 +8,9 @@ See revision `8db0ad243` for the earlier checks.
 
 ## CLI test scope
 
+- [ ] Remove the macOS check for access by a second account and the
+  tests that apply only to that check. Update the catalog and verify
+  the remaining storage checks on the coordinator.
 - [x] Remove the four separate campaigns and their 65 case assignments.
 - [x] Remove the command, private tests, report sections and instructions.
 - [x] Verify the 1,521 main cases and 205 disabled experimental cases
@@ -66,8 +69,6 @@ See revision `8db0ad243` for the earlier checks.
 - [ ] Verify the affected cases with updated packages. On macOS, install
   macFUSE after FUSE-T for the native Btrfs and XFS driver. Check A02
   session listing with other sessions present on Ubuntu and Fedora.
-- [ ] Keep the Mac access failures open until unrelated users cannot
-  access the mounted files. Keep the access test unchanged.
 - [ ] Verify the retained FreeBSD and NetBSD resources before the next
   storage run. Check CGD release by the original image after mount loss.
 - [ ] Verify removal of an open exFAT file on NetBSD and access to an

@@ -6,10 +6,11 @@ Use ASD-STE100 Simplified Technical English. Keep the design simple.
 
 ## Current request
 
-Remove all separate test campaigns and their private code, tests and
-report sections. Keep the main CLI tests, including SQLite and worker
-loss checks. Keep the disabled experimental cases. Verify the case
-definitions on the coordinator. Leave hosts and saved reports intact.
+Remove the second account access check from all macOS V01 and V02
+cases. Remove the related setup, unit tests and report rules. Keep
+the owner, data and mount checks. Keep the Linux and BSD access tests.
+Verify the case definitions on the coordinator. Leave hosts and saved
+reports intact.
 
 ## Case ownership and recovery
 
