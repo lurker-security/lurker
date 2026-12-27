@@ -8,7 +8,7 @@ See revision `8db0ad243` for the earlier checks.
 
 ## CLI test scope
 
-- [ ] Remove the macOS check for access by a second account and the
+- [x] Remove the macOS check for access by a second account and the
   tests that apply only to that check. Update the catalog and verify
   the remaining storage checks on the coordinator.
 - [x] Remove the four separate campaigns and their 65 case assignments.

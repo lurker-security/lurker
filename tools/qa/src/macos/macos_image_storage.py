@@ -10,7 +10,6 @@ from .macos_image_evidence import NATIVE_DOS_MOUNTS, mounted_dos_image, owned_wh
 from .macos_image_recipe import macos_image_recipe
 from .macos_payload import MacImageMountProbe
 from .macos_plain_ntfs import macos_ntfs_formatter, mounted_ntfs_volume, native_ntfs_boot_sector
-from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from .macos_zfs_vault import MacZFSVault
 from lurker_lab.common.mount_paths import open_mount_directory
@@ -43,18 +42,14 @@ def macos_image_storage_recipe(backend, filesystem='apfs'):
 
 
 class MacImageStorage(MacImageLifecycle):
-    def __init__(self, case, inputs, state, identity, owner, archive):
+    def __init__(self, case, inputs, state, identity, archive):
         super().__init__(case, inputs, state, case.recipe['parameters']['backend'])
         self.mount_parent = self.source.parent / 'plain'
         self.mountpoint = str(self.mount_parent / 'mount')
-        self.identity, self.owner, self.package = identity, owner, state
+        self.identity, self.package = identity, state
         self.sudo = identity.sudo
         self.ntfs_baseline = None
         self.zfs = MacZFSVault(self) if case.recipe['parameters']['filesystem'] == 'zfs' else None
-        try:
-            self.admin = administrator_python()
-        except (OSError, ValueError):
-            case.block('setup', {'capability': 'native-mac-administrator-python'})
         self.payload_inputs = prepare_storage_case_inputs(case, archive)
 
     def detached(self, label, *, cleanup=False):
@@ -161,4 +156,4 @@ def macos_image_storage_case(case, inputs, identity, state, archive, owner):
     if (not isinstance(owner, dict) or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid
             or owner.get('machine') != identity.machine or owner.get('boot') != identity.boot):
         raise ValueError('Mac storage requires the active case host lock')
-    MacImageStorage(case, inputs, state, identity, owner, archive).run()
+    MacImageStorage(case, inputs, state, identity, archive).run()

@@ -1,10 +1,7 @@
 """Freeze and verify the complete native macOS storage workload."""
 
 import os
-from pathlib import Path
-import pwd
 
-from lurker_lab.suites.bsd.bsd_directory_access import observe_unrelated_directory
 from lurker_lab.suites.bsd.bsd_file_lifecycle import observe_pathconf_feature
 from lurker_lab.suites.planning.catalog import assertion
 from .macos_image_evidence import NATIVE_DOS_MOUNTS
@@ -17,8 +14,9 @@ from lurker_lab.suites.storage.payload_spec import payload_expectations
 
 
 PHASES = ('write', 'append', 'verify')
-ACCESS = ('macos-owner-payload-private', 'macos-unrelated-payload-denied', 'macos-filesystem-features-recorded')
+PRIVATE_OWNER_CHECK = 'macos-owner-payload-private'
 MOUNT_OWNER_CHECK = 'macos-owner-payload-match'
+FEATURE_CHECK = 'macos-filesystem-features-recorded'
 
 
 def macos_storage_assertions(*, filesystem=None):
@@ -30,8 +28,8 @@ def macos_storage_assertions(*, filesystem=None):
         if phase == 'write':
             checks.extend(assertion('namespace-' + action) for action in NAMESPACE_ACTIONS)
         if phase == 'verify':
-            owner_check = MOUNT_OWNER_CHECK if filesystem in {*NATIVE_DOS_MOUNTS, 'ntfs'} else ACCESS[0]
-            checks.extend(assertion(name) for name in (owner_check, *ACCESS[1:]))
+            owner_check = MOUNT_OWNER_CHECK if filesystem in {*NATIVE_DOS_MOUNTS, 'ntfs'} else PRIVATE_OWNER_CHECK
+            checks.extend((assertion(owner_check), assertion(FEATURE_CHECK)))
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-detached')))
     return checks
@@ -81,14 +79,11 @@ def verify_macos_storage_access(lifecycle, mount, probe):
         uses_mount_modes = (mount['filesystem'] in NATIVE_DOS_MOUNTS.values()
                             or ntfs and lifecycle.volume['permissions'] is False)
         # Native FAT and NTFS with ownership disabled report mount-wide modes.
-        owner_check = MOUNT_OWNER_CHECK if ntfs or uses_mount_modes else ACCESS[0]
+        owner_check = MOUNT_OWNER_CHECK if ntfs or uses_mount_modes else PRIVATE_OWNER_CHECK
         case.check(owner_check, snapshot['all_bytes_match'] and owned and (uses_mount_modes or private_modes))
-        lifecycle.point = Path(lifecycle.mountpoint)
-        denied = observe_unrelated_directory(lifecycle, pwd.getpwnam('nobody'), allow_root_read=True)
-        case.check(ACCESS[1], denied and guard.check(writable=True) == mount)
         case.add_evidence('macos-filesystem-features', {
             'journal': {'status': 'unknown', 'filesystem': mount['filesystem']},
             'copy-on-write': observe_pathconf_feature(guard.descriptor, ('PC_CLONE', 'PC_REFLINK')),
             'acl': observe_pathconf_feature(guard.descriptor, ('PC_ACL_EXTENDED', 'PC_ACL_NFS4')),
         })
-        case.check(ACCESS[2], guard.check(writable=True) == mount)
+        case.check(FEATURE_CHECK, guard.check(writable=True) == mount)

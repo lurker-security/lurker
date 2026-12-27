@@ -24,8 +24,9 @@ Use case **V01** for each vault file and filesystem combination. Use **V02** for
 
 Use the driver identity and superblock for ambiguous FUSE or UFS labels.
 Record namespace actions individually. Check caller UID, GID and the private root on routes that provide them.
-Attempt access as an unrelated unprivileged account. Record its effective IDs, groups and actual denial.
-Use a traversable test parent to distinguish mount protection from a parent directory denial.
+On macOS, keep the parent directory private. Check the mounted files as the login user only.
+On Linux and BSD, also try to access the files as an unrelated unprivileged account.
+Let that account traverse the test parent. Record its effective IDs, groups and the access denial.
 Record journal, copy-on-write and ACL observations as supported, unsupported, unknown or inapplicable.
 Include the probe output. An unsupported optional feature does not excuse failed payload I/O.
 

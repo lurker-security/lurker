@@ -16,7 +16,6 @@ from .macos_guardian_evidence import mount_record, private_session, registry_ses
 from .macos_image_case import DISKUTIL, admit_image_case, image_identity
 from .macos_image_evidence import NATIVE_DOS_MOUNTS, apfs_volume, image_topology, mounted_volume, owned_whole_image_device
 from .macos_plain_ntfs import macos_ntfs_formatter, mounted_ntfs_volume, native_ntfs_boot_sector
-from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from .macos_ufs_rename import MacUfsRenameLifecycle, macos_ufs_rename_recipe
 from .macos_veracrypt_evidence import veracrypt_case_session
@@ -313,10 +312,6 @@ def macos_veracrypt_storage_case(case, inputs, identity, state, archive, owner):
     if (not isinstance(owner, dict) or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid
             or owner.get('machine') != identity.machine or owner.get('boot') != identity.boot):
         raise ValueError('Mac VeraCrypt storage requires the active case host lock')
-    try:
-        admin = administrator_python()
-    except (OSError, ValueError):
-        case.block('setup', {'capability': 'native-mac-administrator-python'})
     if filesystem == 'zfs':
         lifecycle = MacZFSVeraCryptStorage(case, inputs, state)
     elif filesystem == 'ntfs':
@@ -329,8 +324,8 @@ def macos_veracrypt_storage_case(case, inputs, identity, state, archive, owner):
         lifecycle = MacUfsStorage(case, inputs, state, identity)
     else:
         lifecycle = MacGuardianStorage(case, inputs, state, identity, filesystem)
-    lifecycle.identity, lifecycle.owner, lifecycle.package = identity, owner, state
-    lifecycle.admin, lifecycle.sudo = admin, identity.sudo
+    lifecycle.identity, lifecycle.package = identity, state
+    lifecycle.sudo = identity.sudo
     lifecycle.mount_parent = lifecycle.source.parent / 'plain'
     lifecycle.mountpoint = str(lifecycle.mount_parent / 'mount')
     lifecycle.payload_inputs = prepare_storage_case_inputs(case, archive)

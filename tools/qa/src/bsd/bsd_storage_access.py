@@ -12,7 +12,6 @@ from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from lurker_lab.suites.freebsd.freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
 from lurker_lab.suites.file_crypto.isolation_authority import native_guards
-from lurker_lab.suites.macos import macos_guard
 from lurker_lab.common.mount_paths import mount_root_metadata
 from lurker_lab.suites.netbsd.netbsd_storage_fixture import NETBSD_FIXTURE_BASE
 from lurker_lab.suites.openbsd.openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
@@ -26,28 +25,7 @@ ACTIONS = ('open-root', 'open-payload-directory', 'open-page-read', 'open-page-w
 TRAVERSAL_CONTROL = b'Lurker traversal control\n'
 
 
-def process_groups():
-    import ctypes
-    import os
-    import sys
-
-    if sys.platform != 'darwin':
-        return os.getgroups()
-    # Python selects Darwin's directory-service group list on modern SDKs.
-    # The plain C symbol reports the process groups established by setgroups.
-    native = ctypes.CDLL(None).getgroups
-    native.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_uint32)]
-    native.restype = ctypes.c_int
-    count = native(0, None)
-    if not 0 <= count <= 128:
-        raise ValueError('Mac process groups exceed their native bound')
-    groups = (ctypes.c_uint32 * count)()
-    if native(count, groups) != count:
-        raise ValueError('Mac process group list changed during the native observation')
-    return list(groups)
-
-
-def bsd_access_record(descriptor, mount, observed_parent, *, observe_groups=None):
+def bsd_access_record(descriptor, mount, observed_parent):
     import os
 
     payload = mount + '/' + PAYLOAD_DIRECTORY
@@ -65,9 +43,8 @@ def bsd_access_record(descriptor, mount, observed_parent, *, observe_groups=None
         else:
             observations[action] = 0
             os.close(target)
-    groups = os.getgroups() if observe_groups is None else observe_groups()
     return {'parent': observed_parent, 'uid': os.getuid(), 'euid': os.geteuid(), 'gid': os.getgid(),
-            'egid': os.getegid(), 'groups': groups, 'observations': observations}
+            'egid': os.getegid(), 'groups': os.getgroups(), 'observations': observations}
 
 
 def probe_bsd_access(request):
@@ -126,36 +103,32 @@ def probe_bsd_directory_access(request, *, mount_leaf='mount', trusted_parent=Fa
         foreign = pwd.getpwnam('nobody')
         if foreign.pw_uid in {0, owner['uid']} or foreign.pw_gid in {0, expected['gid']}:
             raise ValueError('BSD directory access requires a distinct unprivileged account')
-        drop_control_user(foreign, observe_groups=process_groups)
+        drop_control_user(foreign)
         marker = os.open('traversal-control', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=descriptor)
         with os.fdopen(marker, 'rb') as control:
             if control.read(len(TRAVERSAL_CONTROL) + 1) != TRAVERSAL_CONTROL:
                 raise ValueError('Unrelated user did not read the assigned traversal control')
-        return bsd_access_record(descriptor, mount_leaf, expected, observe_groups=process_groups)
+        return bsd_access_record(descriptor, mount_leaf, expected)
     finally:
         os.close(descriptor)
 
 
 def administrator_bsd_access_source(system, *, directory=False, mount_leaf='mount', trusted_parent=False):
-    if system not in BASES and (system != 'Darwin' or not directory):
+    if system not in BASES:
         raise ValueError('BSD access requires an assigned file fixture')
     if mount_leaf not in ('mount', 'mnt') or not directory and mount_leaf != 'mount':
         raise ValueError('BSD access requires its fixed plaintext directory name')
     if trusted_parent and (system != 'FreeBSD' or not directory or mount_leaf != 'mount'):
         raise ValueError('administrator-owned directory access requires the assigned FreeBSD guardian fixture')
-    if system == 'Darwin':
-        authority = (macos_guard.trusted_path, macos_guard.boot_fields, macos_guard.guard_owner)
-    else:
-        guards = native_guards(system)
-        boot = (guards.boot_fields, guards.boot_matches) if system in {'FreeBSD', 'DragonFly'} else (guards.boot_identity,)
-        authority = (guards.root_path, *boot, guards.guard_owner)
+    guards = native_guards(system)
+    boot = (guards.boot_fields, guards.boot_matches) if system in {'FreeBSD', 'DragonFly'} else (guards.boot_identity,)
     probe = probe_bsd_directory_access if directory else probe_bsd_access
     arguments = f'load_json(raw), mount_leaf={mount_leaf!r}' if directory else 'load_json(raw)'
     if trusted_parent:
         arguments += ', trusted_parent=True'
-    functions = (unique_object, reject_constant, load_json, *authority,
-                 mount_root_metadata, drop_control_user, process_groups, bsd_access_record, probe)
-    source = ('import json,sys\n' + f'BASE = {BASES.get(system)!r}\nACTIONS = {ACTIONS!r}\nPAYLOAD_DIRECTORY = {PAYLOAD_DIRECTORY!r}\n'
+    functions = (unique_object, reject_constant, load_json, guards.root_path, *boot, guards.guard_owner,
+                 mount_root_metadata, drop_control_user, bsd_access_record, probe)
+    source = ('import json,sys\n' + f'BASE = {BASES[system]!r}\nACTIONS = {ACTIONS!r}\nPAYLOAD_DIRECTORY = {PAYLOAD_DIRECTORY!r}\n'
               + f'TRAVERSAL_CONTROL = {TRAVERSAL_CONTROL!r}\n'
               + '\n'.join(inspect.getsource(function) for function in functions))
     return source + '''
@@ -170,7 +143,7 @@ except (OSError, ValueError, KeyError, TypeError) as error:
 '''.replace('ACCESS_PROBE', f'{probe.__name__}({arguments})')
 
 
-def unrelated_bsd_access_denied(value, parent, uid, gid, *, allow_root_read=False):
+def unrelated_bsd_access_denied(value, parent, uid, gid):
     if not isinstance(value, dict) or set(value) != {'parent', 'uid', 'euid', 'gid', 'egid', 'groups', 'observations'}:
         return False
     actions = value['observations']
@@ -178,8 +151,7 @@ def unrelated_bsd_access_denied(value, parent, uid, gid, *, allow_root_read=Fals
     return (value['parent'] == parent and value['uid'] == value['euid'] == uid and value['gid'] == value['egid'] == gid
             and all(type(value[name]) is int for name in ('uid', 'euid', 'gid', 'egid'))
             and value['groups'] in ([], [gid]) and isinstance(actions, dict) and set(actions) == set(ACTIONS)
-            and all(type(error) is int and (error in permitted or action == 'open-root' and allow_root_read and error == 0)
-                    for action, error in actions.items()))
+            and all(type(error) is int and error in permitted for error in actions.values()))
 
 
 def observe_unrelated_bsd_access(case, fixture, guard):

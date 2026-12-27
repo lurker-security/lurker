@@ -14,6 +14,7 @@ from .macos_backing import exact_transport
 from .macos_guard import boot_fields, guard_owner, trusted_path
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import DISKUTIL, image_identity
+from .macos_program import administrator_python
 from lurker_lab.common.formats.macos_images import native_plist
 from lurker_lab.common.mount_paths import mount_root_metadata, open_mount_directory
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
@@ -239,6 +240,7 @@ class MacPlainZFSImage:
                 'mount_zfs': mount}.items()}
             # macOS allows the login user to execute system sudo without reading it.
             lifecycle.sudo = str(trusted_path(lifecycle.sudo))
+            self.admin = administrator_python()
             self.pools_before = self.pool_inventory('zfs-backing-baseline')
         except (OSError, StopIteration, ValueError) as error:
             if lifecycle.case.retained:
@@ -264,7 +266,7 @@ class MacPlainZFSImage:
         self.inspect_pool('zfs-backing-mounted', mounted=True)
         code = administrator_zfs_directory_source()
         request = json_bytes({'owner': lifecycle.owner, 'mount': mount, 'pool': self.pool})
-        argv = [lifecycle.sudo, '-n', '--', lifecycle.admin, '-I', '-S', '-B', '-c', code]
+        argv = [lifecycle.sudo, '-n', '--', self.admin, '-I', '-S', '-B', '-c', code]
         operation = lifecycle.case.operation('zfs-backing-data-owner', argv, lifecycle.case.work, lifecycle.environment,
                                              timeout_seconds=30, control_input=request)
         if operation['status'] != 'completed' or operation['exit'] != 0 or lifecycle.case.retained:

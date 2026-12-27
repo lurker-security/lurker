@@ -96,8 +96,7 @@ def command_diagnosis(case, bundle, stem):
 
 
 def access_diagnosis(case, bundle, stem):
-    if case.first_step not in {"macos-unrelated-payload-denied", "directory-unrelated-access-denied",
-                               "bsd-unrelated-access-denied", "unrelated-access-denied"}:
+    if case.first_step not in {"directory-unrelated-access-denied", "bsd-unrelated-access-denied", "unrelated-access-denied"}:
         return None
     for label in ("directory-unrelated-observation", "bsd-unrelated-access-observation", "unrelated-credentials"):
         name = f"evidence/{stem}-{label}.json"

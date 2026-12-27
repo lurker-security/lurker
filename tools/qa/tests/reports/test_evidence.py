@@ -194,8 +194,7 @@ class PublicEvidenceTests(unittest.TestCase):
 
     def test_access_diagnosis_reports_only_successful_open_modes(self):
         from lurker_lab.suites.reports.evidence import access_diagnosis
-        for step, label in (("macos-unrelated-payload-denied", "directory-unrelated-observation"),
-                            ("directory-unrelated-access-denied", "directory-unrelated-observation"),
+        for step, label in (("directory-unrelated-access-denied", "directory-unrelated-observation"),
                             ("bsd-unrelated-access-denied", "bsd-unrelated-access-observation"),
                             ("unrelated-access-denied", "unrelated-credentials")):
             case = SimpleNamespace(first_step=step, observation={"evidence": [f"evidence/test-{label}.json"]})

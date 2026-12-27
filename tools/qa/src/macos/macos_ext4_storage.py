@@ -15,7 +15,6 @@ from .macos_guardian_evidence import mount_record, private_session, registry_ses
 from .macos_image_case import MacImageLifecycle, admit_image_case, image_identity
 from .macos_image_evidence import owned_whole_image_device
 from .macos_image_recipe import macos_image_recipe
-from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.suites.storage.payload_spec import storage_sources
@@ -80,9 +79,9 @@ def ext4_provider_identity(path, size, expected, *, block):
 
 
 class MacExt4Storage(MacImageLifecycle):
-    def __init__(self, case, inputs, identity, state, archive, owner):
+    def __init__(self, case, inputs, identity, state, archive):
         super().__init__(case, inputs, state, case.recipe['parameters']['backend'])
-        self.identity, self.owner, self.package = identity, owner, state
+        self.identity, self.package = identity, state
         self.apple = self.backend == 'apple'
         self.plaintext_bytes = IMAGE_BYTES if self.apple else VERACRYPT_FILE_BYTES - 2 * VERACRYPT_HEADER_REGION
         if not self.apple:
@@ -91,12 +90,10 @@ class MacExt4Storage(MacImageLifecycle):
         self.mountpoint = str(self.mount_parent / 'mount')
         self.mount_baseline = self.registry_baseline = self.session = self.mounted = None
         self.payload_inputs = prepare_storage_case_inputs(case, archive)
-        self.sudo = identity.sudo
         roots = ('/usr/local/libexec/lurker-filesystems', '/usr/local/bin', '/usr/local/sbin', '/opt/homebrew/bin', '/opt/homebrew/sbin')
         formatters = [Path(roots[0]) / 'mkfs.ext4', Path('/opt/homebrew/opt/e2fsprogs/sbin/mkfs.ext4'),
                       Path('/usr/local/opt/e2fsprogs/sbin/mkfs.ext4'), *(Path(root) / 'mkfs.ext4' for root in roots[1:])]
         try:
-            self.admin = administrator_python()
             self.driver = administrator_file(next(Path(root) / 'fuse-ext2' for root in roots
                                                   if os.access(Path(root) / 'fuse-ext2', os.X_OK)))
             formatter = next(path.resolve(strict=True) for path in formatters if path.is_file() and os.access(path, os.X_OK))
@@ -227,4 +224,4 @@ def macos_ext4_storage_case(case, inputs, identity, state, archive, owner):
     if (not isinstance(owner, dict) or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid
             or owner.get('machine') != identity.machine or owner.get('boot') != identity.boot):
         raise ValueError('Mac ext4 storage requires its assigned host lock')
-    MacExt4Storage(case, inputs, identity, state, archive, owner).run()
+    MacExt4Storage(case, inputs, identity, state, archive).run()

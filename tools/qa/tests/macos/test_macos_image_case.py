@@ -105,10 +105,9 @@ class MacImageCaseControls(unittest.TestCase):
                 identity = SimpleNamespace(sudo='/usr/bin/sudo')
                 with (patch('lurker_lab.suites.macos.macos_image_case.installed_candidate',
                             side_effect=lambda current, _: current.check('installed-artifact-match', True)),
-                      patch('lurker_lab.suites.macos.macos_image_storage.administrator_python'),
                       patch('lurker_lab.suites.macos.macos_image_storage.prepare_storage_case_inputs',
                             side_effect=lambda current, _: current.check('pinned-inputs-match', True))):
-                    lifecycle = MacImageStorage(case, inputs, {}, identity, None, None)
+                    lifecycle = MacImageStorage(case, inputs, {}, identity, None)
 
                 def inventory(label, *, cleanup=False):
                     if cleanup:
@@ -174,7 +173,6 @@ class MacImageCaseControls(unittest.TestCase):
                 identity = SimpleNamespace(sudo='/usr/bin/sudo')
                 with (patch('lurker_lab.suites.macos.macos_image_case.installed_candidate',
                             side_effect=lambda current, _: current.check('installed-artifact-match', True)),
-                      patch(module + '.administrator_python'),
                       patch(module + '.prepare_storage_case_inputs',
                             side_effect=lambda current, _: current.check('pinned-inputs-match', True))):
                     lifecycle = MacDirectoryStorage(case, inputs, identity, {'installed': {}}, None, None)

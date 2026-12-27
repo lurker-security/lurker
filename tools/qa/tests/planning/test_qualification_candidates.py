@@ -67,8 +67,9 @@ class QualificationCandidateTests(unittest.TestCase):
             checks = row['assertions']
             self.assertLess(checks.index('write-payload-phase-complete'), checks.index('namespace-move-file-between-parents'))
             self.assertLess(checks.index('append-payload-phase-complete'), checks.index('verify-original-native-mount'))
-            self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-close-exit'))
-            self.assertIn('macos-owner-payload-match' if mount_modes or ntfs else 'macos-owner-payload-private', checks)
+            owner = 'macos-owner-payload-match' if mount_modes or ntfs else 'macos-owner-payload-private'
+            self.assertLess(checks.index(owner), checks.index('macos-filesystem-features-recorded'))
+            self.assertLess(checks.index('macos-filesystem-features-recorded'), checks.index('verify-close-exit'))
             self.assertIn('installed-source-unchanged', checks)
             if ext4:
                 self.assertLess(checks.index('pinned-inputs-match'), checks.index('native-ext4-tools-ready'))
@@ -97,7 +98,7 @@ class QualificationCandidateTests(unittest.TestCase):
             checks = row['assertions']
             if filesystem in {'exfat', 'fat32'}:
                 self.assertLess(checks.index('pinned-inputs-match'), checks.index('engine-baseline-readable'))
-                self.assertLess(checks.index('macos-owner-payload-match'), checks.index('macos-unrelated-payload-denied'))
+                self.assertIn('macos-owner-payload-match', checks)
                 self.assertLess(checks.index('verify-detached'), checks.index('original-headers-preserved'))
             elif filesystem == 'ext4':
                 self.assertLess(checks.index('pinned-inputs-match'), checks.index('native-ext4-tools-ready'))
@@ -122,7 +123,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertLess(checks.index(driver), checks.index('pinned-inputs-match'))
                 self.assertIn('macos-owner-payload-private', checks)
             self.assertLess(checks.index('write-original-native-mount'), checks.index('namespace-move-file-between-parents'))
-            self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-detached'))
+            self.assertLess(checks.index('macos-filesystem-features-recorded'), checks.index('verify-close-exit'))
 
     def test_mac_directory_storage_freezes_separate_plain_native_backings(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
@@ -143,6 +144,8 @@ class QualificationCandidateTests(unittest.TestCase):
             retired = f'{filesystem}-backing-retired' if native_image else 'backing-driver-retired'
             self.assertLess(checks.index(backing), checks.index('create-exit'))
             self.assertLess(checks.index('write-payload-phase-complete'), checks.index('namespace-move-file-between-parents'))
+            self.assertLess(checks.index('macos-owner-payload-private'), checks.index('macos-filesystem-features-recorded'))
+            self.assertLess(checks.index('macos-filesystem-features-recorded'), checks.index('verify-close-exit'))
             self.assertLess(checks.index('verify-detached'), checks.index(retired))
 
 

@@ -12,7 +12,6 @@ from .macos_plain_apfs import MacPlainAPFSImage
 from .macos_plain_ntfs import MacPlainNTFSImage
 from .macos_plain_zfs import MacPlainZFSImage
 from .macos_preferences import MacPreferencesLifecycle
-from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from lurker_lab.suites.storage.mount_probe import case_mount_probe
 from lurker_lab.suites.storage.payload_spec import storage_sources
@@ -53,12 +52,6 @@ def prepare_directory_access(lifecycle, identity, owner, state):
     lifecycle.sudo = identity.sudo
     lifecycle.mount_parent = lifecycle.source.parent / 'plain'
     lifecycle.mountpoint = str(lifecycle.mount_parent / 'mount')
-    if lifecycle.case.recipe['id'] != 'V02':
-        return
-    try:
-        lifecycle.admin = administrator_python()
-    except (OSError, ValueError):
-        lifecycle.case.block('setup', {'capability': 'native-mac-administrator-python'})
 
 
 def run_directory_storage(lifecycle, source, passphrase):
